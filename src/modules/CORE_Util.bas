@@ -73,7 +73,7 @@ Option Private Module
 '   ExtendPrintArea.
 '   Output placeholders: WriteOutputPlaceholder.
 '   Log: ResetLog, LogMessage, LogErrorCount, LogWarningCount.
-'   Protection: BeginWrite, EndWrite, CloseWriteWindows.
+'   Protection: BeginWrite, EndWrite, CloseWriteWindows, LiftSheetProtection, RestoreSheetProtection.
 '
 ' STATE OWNERSHIP
 '   Owns the log cursor and the error and warning counters of the current run (mLogRow,
@@ -3736,6 +3736,104 @@ Private Sub UnlockInputCells(ByVal ws As Object)
         For Each InputCell In ws.Range(ws.Cells(1, 1), ws.Cells(LastRow, LastColumn)).Cells
             If InputCell.Interior.Color = COLOR_INPUT_CELL Then InputCell.Locked = False
         Next InputCell
+
+End Sub
+
+Public Function LiftSheetProtection(ByVal ws As Object) As Boolean
+
+'
+'------------------------------------------------------------------------------
+'                        LIFT THE PROTECTION OF A SHEET
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Unprotects a sheet for a change that protection for the interface only does not allow a
+'   macro to make, and tells the caller whether it has to protect the sheet again.
+'
+' WHY THIS EXISTS
+'   Excel refuses a macro some changes on a sheet protected for the interface only, such as
+'   adding a conditional format; the full check found no key highlight after Reset parameters.
+'
+' INPUTS
+'   ws
+'     Sheet to open
+'
+' RETURNS
+'   True when the sheet was protected and is not any more; False when it was not protected,
+'   or when it could not be opened.
+'
+' BEHAVIOR
+'   Unprotects the sheet, which has no password, when it is protected.
+'
+' ERROR POLICY
+'   An error from the host counts as a sheet that stays protected (On Error Resume Next).
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   Pair every call that returns True with RestoreSheetProtection.
+'
+' UPDATED
+'   2026-11-28
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' LIFT
+'------------------------------------------------------------------------------
+    'Unprotect a protected sheet and report whether it is open now
+        On Error Resume Next
+        If ws.ProtectContents Then
+            ws.Unprotect vbNullString
+            LiftSheetProtection = Not ws.ProtectContents
+        End If
+        On Error GoTo 0
+
+End Function
+
+Public Sub RestoreSheetProtection(ByVal ws As Object)
+
+'
+'------------------------------------------------------------------------------
+'                      RESTORE THE PROTECTION OF A SHEET
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Protects a sheet that LiftSheetProtection opened, as every other sheet is protected.
+'
+' WHY THIS EXISTS
+'   A change that Excel refuses on a sheet protected for the interface only is made with the
+'   sheet open, and the sheet must not stay open until the write window closes.
+'
+' INPUTS
+'   ws
+'     Sheet to protect
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Calls ProtectSheet.
+'
+' ERROR POLICY
+'   An error from the host is ignored (On Error Resume Next): SetProtection protects the sheet
+'   again when the window closes.
+'
+' DEPENDENCIES
+'   ProtectSheet
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-11-28
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RESTORE
+'------------------------------------------------------------------------------
+    'Protect the sheet
+        On Error Resume Next
+        ProtectSheet ws
+        On Error GoTo 0
 
 End Sub
 
