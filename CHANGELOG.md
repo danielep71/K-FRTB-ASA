@@ -707,6 +707,21 @@ Unreleased describe integrated work, not a published version.
 
 ### Fixed
 
+- The template build deletes the shapes in a macro, `RemoveSheetShapes`, and no longer from the
+  script. The sheets are protected for the interface only, which covers a macro and not a call
+  from outside the workbook, so `Build-Workbook.ps1 -Template` stopped with "The specified value is
+  out of range" in the full Excel check. `OpenWriteWindow` and `CloseWriteWindow`, which only that
+  script used, are gone.
+
+- `NAVIGATION` counts the name of each sheet in column C of Home from the first table down. The
+  title of Home sits in C2 since the frame moved to column C, so counting the whole column found
+  `Home` twice.
+
+- `KEY_HIGHLIGHTS` reads the fill of the repeated key with the screen updating on. The write window
+  holds it off, Excel does not evaluate a conditional format on a screen it does not update, and the
+  full check found no repeat red on nine tables. A failure now names the number of rules of the
+  cell. The change is not yet shown in Excel.
+
 - Column A, the black column of the navigation bar, stays black below the banner of the output
   sheets. `ClearTableArea` cleared columns 1 to 60 from the header row down, and the engines call it
   on every run and **Clear outputs** calls it too, so the bar was left on white on `Results`, the
