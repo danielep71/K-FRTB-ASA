@@ -68,9 +68,17 @@ def test_home_is_counted_in_its_sheet_list_and_not_in_its_title() -> None:
     assert 'Range("C" & LAYOUT_HEADER_ROW & ":C1000")' in check and 'Range("C:C")' not in check
 
 
-def test_the_key_highlight_probe_reads_the_format_with_the_screen_updating() -> None:
-    # Excel does not evaluate a conditional format on a screen it does not update, and a write window holds it off
+def test_the_key_highlight_probe_names_the_rules_of_a_cell_that_is_not_red() -> None:
     check = body(ACCEPTANCE, "Private Function CheckKeyHighlights", "End Function")
-    assert check.index("Application.ScreenUpdating = True") < check.index("IsRed = (SecondKeyCell.DisplayFormat.Interior.Color")
-    assert check.index("IsRed = (SecondKeyCell.DisplayFormat.Interior.Color") < check.index("Application.ScreenUpdating = ScreenBefore")
-    assert "FormatConditions.Count" in check
+    assert "FormatConditions.Count" in check and "ScreenUpdating" not in check
+
+
+def test_the_rule_is_added_to_a_sheet_opened_for_it_and_protected_again() -> None:
+    # Excel refuses FormatConditions.Add on a sheet protected for the interface only, even from a macro
+    setup = (ROOT / "src" / "modules" / "M_Setup.bas").read_text(encoding="cp1252")
+    rule = body(setup, "Private Sub MarkDuplicateKeys", "End Sub")
+    add = rule.index("Set FormatRule = KeyRange.FormatConditions.Add(")
+    assert rule.index("WasLifted = LiftSheetProtection(ws)") < add < rule.index("If WasLifted Then RestoreSheetProtection ws")
+    lift = body(UTIL, "Public Function LiftSheetProtection", "End Function")
+    assert "ws.Unprotect vbNullString" in lift and "LiftSheetProtection = Not ws.ProtectContents" in lift
+    assert "ProtectSheet ws" in body(UTIL, "Public Sub RestoreSheetProtection", "End Sub")

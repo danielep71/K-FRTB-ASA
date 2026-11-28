@@ -1340,14 +1340,17 @@ Private Sub MarkDuplicateKeys(ByVal ws As Object, ByVal r1 As Long, ByVal r2 As 
 '   Errors are ignored (On Error Resume Next).
 '
 ' DEPENDENCIES
-'   LocalFormula; COLOR_FAIL_FILL, COLOR_FAIL_TEXT (CORE_Config); TableCell (CORE_Util).
+'   LocalFormula; COLOR_FAIL_FILL, COLOR_FAIL_TEXT (CORE_Config); TableCell, LiftSheetProtection,
+'   RestoreSheetProtection (CORE_Util).
 '
 ' NOTES
 '   Excel reads a relative reference in a formula added by a macro from the active cell, so
-'   the formula finds its own cell with ROW.
+'   the formula finds its own cell with ROW. Excel refuses FormatConditions.Add on a sheet
+'   protected for the interface only, even from a macro, so the sheet is opened for the rule and
+'   protected again.
 '
 ' UPDATED
-'   2026-11-20
+'   2026-11-28
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1360,12 +1363,15 @@ Private Sub MarkDuplicateKeys(ByVal ws As Object, ByVal r1 As Long, ByVal r2 As 
     Dim FirstCellAddress        As String       'Address of the first key cell
     Dim KeyExpression           As String       'Formula text that reads the key of the current row
     Dim EnglishFormula          As String       'Rule formula in English
+    Dim WasLifted               As Boolean      'True when the sheet was protected and is open for the rule
 
 '------------------------------------------------------------------------------
 ' ADD THE RULE
 '------------------------------------------------------------------------------
     'Ignore errors from the host
         On Error Resume Next
+    'Open a protected sheet: a macro cannot add a conditional format to one protected for the interface only
+        WasLifted = LiftSheetProtection(ws)
     'Take the key cells and the row below, which the run reads too
         Set KeyRange = ws.Range(TableCell(ws, r1, 1), TableCell(ws, r2 + 1, 1))
     'Build the formula: a key that is not blank and appears more than once
@@ -1382,6 +1388,8 @@ Private Sub MarkDuplicateKeys(ByVal ws As Object, ByVal r1 As Long, ByVal r2 As 
     'Color the repeated key with the fail fill and text
         FormatRule.Interior.Color = COLOR_FAIL_FILL
         FormatRule.Font.Color = COLOR_FAIL_TEXT
+    'Protect the sheet again
+        If WasLifted Then RestoreSheetProtection ws
     'Restore normal error handling
         On Error GoTo 0
 
