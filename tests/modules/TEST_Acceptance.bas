@@ -2263,9 +2263,7 @@ Private Function CheckKeyHighlights(ByRef detail As String) As String
 '   Runs ResetParameters. For each table of AcceptanceKeyTables, reads the first
 '   key cell and the cell below it, and notes whether the first key shows the
 '   fail fill. Opens a write window (BeginWrite), because a key is locked on a
-'   protected sheet, turns screen updating on, because
-'   Excel does not evaluate the conditional formats of a screen it does not update,
-'   copies the first key into the cell below, notes whether that
+'   protected sheet, copies the first key into the cell below, notes whether that
 '   cell shows the fail fill, writes the cell's value back and closes the write
 '   window (EndWrite). Records a problem when the first key is red or when the
 '   repeated key is not red.
@@ -2298,7 +2296,6 @@ Private Function CheckKeyHighlights(ByRef detail As String) As String
     Dim SavedValue              As Variant      'Value of the second cell before the probe
     Dim IsRed                   As Boolean      'True when the repeated key shows the fail fill
     Dim IsPlain                 As Boolean      'True when the first key does not show the fail fill
-    Dim ScreenBefore            As Boolean      'Screen updating before the probe
 
 '------------------------------------------------------------------------------
 ' CHECK HOST
@@ -2329,13 +2326,10 @@ Private Function CheckKeyHighlights(ByRef detail As String) As String
             TableCount = TableCount + 1
             IsPlain = (FirstKeyCell.DisplayFormat.Interior.Color <> COLOR_FAIL_FILL)
             BeginWrite
-            ScreenBefore = Application.ScreenUpdating
-            Application.ScreenUpdating = True
             SavedValue = SecondKeyCell.Value
             SecondKeyCell.Value = FirstKeyCell.Value
             IsRed = (SecondKeyCell.DisplayFormat.Interior.Color = COLOR_FAIL_FILL)
             SecondKeyCell.Value = SavedValue
-            Application.ScreenUpdating = ScreenBefore
             EndWrite
             If Not IsPlain Then
                 Problems = Problems & KeySheet.Name & "!" & FirstKeyCell.Address(False, False) & _

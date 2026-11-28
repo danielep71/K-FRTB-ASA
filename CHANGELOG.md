@@ -717,10 +717,12 @@ Unreleased describe integrated work, not a published version.
   title of Home sits in C2 since the frame moved to column C, so counting the whole column found
   `Home` twice.
 
-- `KEY_HIGHLIGHTS` reads the fill of the repeated key with the screen updating on. The write window
-  holds it off, Excel does not evaluate a conditional format on a screen it does not update, and the
-  full check found no repeat red on nine tables. A failure now names the number of rules of the
-  cell. The change is not yet shown in Excel.
+- A repeated key is highlighted again after **Reset parameters**. The full check found no rule on
+  nine tables (`KEY_HIGHLIGHTS`, "0 rules"). The cause I found is that Excel refuses
+  `FormatConditions.Add` on a sheet that is protected for the interface only, even from a macro, and
+  the rule's own error handling hid the refusal. `MarkDuplicateKeys` opens the sheet with `LiftSheetProtection`, adds the rule and protects
+  the sheet again with `RestoreSheetProtection`. The check's message names the number of rules of
+  the cell. The change is not yet shown in Excel.
 
 - Column A, the black column of the navigation bar, stays black below the banner of the output
   sheets. `ClearTableArea` cleared columns 1 to 60 from the header row down, and the engines call it
