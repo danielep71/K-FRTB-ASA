@@ -443,3 +443,14 @@ def test_the_macros_the_ribbon_stage_runs_exist_with_the_signatures_it_passes():
     for call in ("'M_Main.Ribbon_ToggleNav' @($workbook, $false)", "'M_Main.Ribbon_ToggleNav' @($workbook, $true)",
                  "'M_Main.Ribbon_Clear' @($workbook)", "'M_Setup.NavigationVisible'"):
         assert call in flat, call
+
+
+def test_each_acceptance_check_reports_its_seconds_and_the_log_lists_them():
+    acceptance = (ROOT / "tests" / "modules" / "TEST_Acceptance.bas").read_text(encoding="cp1252")
+    run = acceptance.split("Private Sub RunCheck", 1)[1].split("Private Sub WriteReport", 1)[0]
+    assert "CheckStart = Timer" in run and run.count("Round(Timer - CheckStart, 1)") == 2
+    report = acceptance.split("Private Sub WriteReport", 1)[1].split("End Sub", 1)[0]
+    assert '.Cells(ReportRow, 6).Value = "Seconds"' in report and ".Cells(ReportRow, 6).Value = ReportEntry(3)" in report
+    # The seconds go to the log and not to the summary, whose lines other tools read
+    text = script_text()
+    assert "Cells.Item($r, 6).Value2" in text and "Write-Log ('ACCEPTANCE_SECONDS" in text
