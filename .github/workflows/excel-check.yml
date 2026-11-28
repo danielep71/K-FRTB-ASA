@@ -1,12 +1,12 @@
 name: Excel check
-run-name: Excel check (${{ inputs.profile || 'quick' }}) — ${{ github.ref_name }} @ ${{ github.sha }}
+run-name: Excel check (${{ inputs.profile || 'smoke' }}) — ${{ github.ref_name }} @ ${{ github.sha }}
 
 # Runs the unattended Excel check (tools/Check-FRTB-Excel.ps1) on my own
 # Windows host, through a self-hosted runner with the labels self-hosted,
-# windows and excel. A push to main or a release branch runs the quick profile;
-# a manual run can ask for the full profile. The runner executes the code of
-# the commit, so the workflow never runs for a pull request, and only for my
-# pushes. It uploads no artifact: the bundle stays on the host, because it
+# windows and excel. A push to main or a release branch runs the smoke profile
+# (about a minute); a manual run can ask for the quick profile or the full one.
+# The runner executes the code of the commit, so the workflow never runs for a
+# pull request, and only for my pushes. It uploads no artifact: the bundle stays on the host, because it
 # records the computer name and local paths, and the checkout keeps it between
 # runs (clean: false). See docs/EXCEL_EVIDENCE.md.
 on:
@@ -15,10 +15,10 @@ on:
   workflow_dispatch:
     inputs:
       profile:
-        description: "quick (a few minutes) or full (about ten, and the one to record)"
+        description: "smoke (about a minute), quick (a few minutes) or full (about ten, and the one to record)"
         type: choice
-        options: [quick, full]
-        default: quick
+        options: [smoke, quick, full]
+        default: smoke
 
 permissions:
   contents: read
@@ -30,7 +30,7 @@ concurrency:
 
 jobs:
   excel:
-    name: Excel check (${{ inputs.profile || 'quick' }})
+    name: Excel check (${{ inputs.profile || 'smoke' }})
     if: github.repository == 'danielep71/K-FRTB-ASA' && github.actor == github.repository_owner
     runs-on: [self-hosted, windows, excel]
     timeout-minutes: 45
@@ -48,7 +48,7 @@ jobs:
       - name: Run the check
         shell: cmd
         env:
-          PROFILE: ${{ inputs.profile || 'quick' }}
+          PROFILE: ${{ inputs.profile || 'smoke' }}
           BRANCH: ${{ github.ref_name }}
         run: |
           powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools\Run-Excel-Check-CI.ps1

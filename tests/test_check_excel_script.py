@@ -454,3 +454,71 @@ def test_each_acceptance_check_reports_its_seconds_and_the_log_lists_them():
     # The seconds go to the log and not to the summary, whose lines other tools read
     text = script_text()
     assert "Cells.Item($r, 6).Value2" in text and "Write-Log ('ACCEPTANCE_SECONDS" in text
+
+
+SMOKE_LAUNCHER = ROOT / "tools" / "Check-FRTB-Excel-Smoke.cmd"
+ACCEPTANCE_MODULE = ROOT / "tests" / "modules" / "TEST_Acceptance.bas"
+
+
+def acceptance_names():
+    """The checks of TEST_Acceptance as the module lists them: ALL_CHECKS, SMOKE_CHECKS and the RunAll calls."""
+    text = ACCEPTANCE_MODULE.read_text(encoding="cp1252").replace('" & _\n', '" &').replace("\r", "")
+
+    def constant(name):
+        found = re.search(rf'Const {name}\s+As String = (.*?)\s+\'', text, re.S)
+        assert found is not None, name
+        return re.findall(r'"([A-Z_,]+)"', found.group(1))
+
+    everything = "".join(constant("ALL_CHECKS")).split(",")
+    smoke = "".join(constant("SMOKE_CHECKS")).split(",")
+    run_all = text.split("Private Sub RunAll", 1)[1].split("End Sub", 1)[0]
+    return everything, smoke, re.findall(r'RunCheck "([A-Z_]+)"', run_all)
+
+
+def test_the_smoke_set_leaves_out_the_three_slow_checks_and_every_name_is_a_check():
+    everything, smoke, run = acceptance_names()
+    assert run == everything and len(everything) == 16 and len(set(everything)) == 16
+    assert set(everything) - set(smoke) == {"NUMERIC_TEXT", "DATA_VALIDATION", "KEY_HIGHLIGHTS"}
+    assert [name for name in everything if name in smoke] == smoke  # the order they run in
+    module = ACCEPTANCE_MODULE.read_text(encoding="cp1252").replace("\r", "")
+    cases = module.split("Private Sub RunCheck", 1)[1].split("End Select", 1)[0]
+    assert re.findall(r'Case "([A-Z_]+)"', cases) == everything
+
+
+def test_a_subset_lists_what_it_left_out_and_fails_a_name_that_is_not_a_check():
+    module = ACCEPTANCE_MODULE.read_text(encoding="cp1252").replace("\r", "")
+    run_check = module.split("Private Sub RunCheck", 1)[1].split("Private Sub NoteSubset", 1)[0]
+    assert run_check.index("If InStr(1, mOnly") < run_check.index("CheckStart = Timer")
+    note = module.split("Private Sub NoteSubset", 1)[1].split("End Sub", 1)[0]
+    assert '"FAIL", "Not an acceptance check"' in note and '"LEFT_OUT", "NOT_RUN"' in note
+    # Every public macro that runs the checks sets the list, so a run after a subset is a full run
+    assert module.count("RunAll True, vbNullString") == 1 and module.count("RunAll False, vbNullString") == 1
+    assert "RunAll True, checks" in module and "mOnly = vbNullString" in module.split("Private Sub RunAll", 1)[1]
+
+
+def test_the_smoke_profile_is_the_quick_profile_with_a_subset_and_a_list_of_checks_is_validated():
+    text = script_text()
+    flat = text.replace("\r\n", "\n")
+    assert "[switch]$Smoke" in text and "[ValidatePattern('^[A-Z_]+(,[A-Z_]+)*$')]" in text and "[string]$Checks" in text
+    assert "if ($subset) { $Quick = [switch]$true }" in flat
+    assert "'TEST_Acceptance.Test_RunAcceptanceSubset_Silent' @($subset)" in flat
+    assert '"$short-smoke"' in flat and '"$short-checks"' in flat and "smoke profile, not evidence" in flat
+    assert "'SMOKE'" in flat
+    module = ACCEPTANCE_MODULE.read_text(encoding="cp1252")
+    assert "Public Sub Test_RunAcceptanceSubset_Silent(ByVal checks As String)" in module
+
+
+def test_the_runner_runs_the_smoke_profile_by_default_and_the_wrapper_maps_each_profile():
+    text = WORKFLOW.read_text(encoding="utf-8")
+    assert text.count("inputs.profile || 'smoke'") == 3 and "options: [smoke, quick, full]" in text
+    wrapper = (ROOT / "tools" / "Run-Excel-Check-CI.ps1").read_text(encoding="ascii")
+    assert "if ($env:PROFILE -eq 'quick') { $extra += '-Quick' } elseif ($env:PROFILE -ne 'full') { $extra += '-Smoke' }" in wrapper
+
+
+def test_the_smoke_launcher_asks_nothing_waits_for_no_key_and_returns_the_exit_code():
+    text = SMOKE_LAUNCHER.read_text(encoding="ascii")
+    assert not any(line.strip().lower() == "pause" for line in text.splitlines())
+    assert '-File "%SCRIPT%" -Branch "%BRANCH%" %SELECT% -NoPrompt' in text
+    assert 'set "SELECT=-Smoke"' in text and 'set "SELECT=-Checks %CHECKS%"' in text
+    assert text.count("exit /b %RC%") == 1 and "exit /b 2" in text
+    assert 'set "QUICK=-Smoke"' in VERIFY_LAUNCHER.read_text(encoding="ascii")

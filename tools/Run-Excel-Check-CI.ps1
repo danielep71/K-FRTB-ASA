@@ -9,14 +9,14 @@
     policy is Restricted. The script reads the profile and the branch from the
     environment variables PROFILE and BRANCH, and the commit from GITHUB_SHA: the
     branch name is untrusted, so it never reaches a command line as text. It runs
-    tools\Check-FRTB-Excel.ps1 with -NoPrompt (the quick profile unless PROFILE is
-    full), copies the summary of the bundle into the job summary, and exits with
+    tools\Check-FRTB-Excel.ps1 with -NoPrompt (the smoke profile unless PROFILE is
+    quick or full), copies the summary of the bundle into the job summary, and exits with
     the exit code of the check. The bundle stays under test-results on the host.
 #>
 $ErrorActionPreference = 'Stop'
 
 $extra = @()
-if ($env:PROFILE -ne 'full') { $extra += '-Quick' }
+if ($env:PROFILE -eq 'quick') { $extra += '-Quick' } elseif ($env:PROFILE -ne 'full') { $extra += '-Smoke' }
 
 $script = Join-Path $PSScriptRoot 'Check-FRTB-Excel.ps1'
 & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $script -Branch $env:BRANCH -Commit $env:GITHUB_SHA -NoPrompt @extra

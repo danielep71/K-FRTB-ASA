@@ -7,6 +7,19 @@ Unreleased describe integrated work, not a published version.
 
 ### Added
 
+- A smoke profile of the Excel check, for every change as it is made. `Check-FRTB-Excel.ps1 -Smoke`
+  is the quick profile without the three acceptance checks that take most of the time:
+  `NUMERIC_TEXT`, `DATA_VALIDATION` and `KEY_HIGHLIGHTS` took 10, 38 and 21 of the 100 seconds of the
+  sixteen in the full check of `6b10581` (the last two rewrite every parameter sheet, and Reset
+  parameters takes about 20 s). The summary lists the checks left out as one `ACCEPTANCE_LEFT_OUT`
+  line. `-Checks NAME,NAME` runs only the checks named, for a change to one area, and a name that is
+  not a check is a FAIL; `TEST_Acceptance.Test_RunAcceptanceSubset_Silent` is the macro behind both.
+  `tools\Check-FRTB-Excel-Smoke.cmd` runs it with nobody at the keyboard: no prompt, no wait for a
+  key, and the exit code of the check. The self-hosted runner now runs the smoke profile on a push to
+  `main` or a release branch, and the manual run offers smoke, quick and full; `Verify-FRTB-Branch.cmd`
+  takes `smoke` as its second argument. The profile has not run in Excel yet, so its duration is an
+  estimate (a development build with the regression test of about 20 s, plus about 30 s of checks).
+
 - The seconds each acceptance check takes, in column F of the `Acceptance` sheet and in `check.log`
   as `ACCEPTANCE_SECONDS`, so that the quick profile is cut by what the checks cost and not by a
   guess: the acceptance stage takes 1 min 29 s of the 10 min 20 s of a full check, and nothing
