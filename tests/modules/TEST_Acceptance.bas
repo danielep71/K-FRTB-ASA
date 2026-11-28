@@ -89,7 +89,7 @@ Option Explicit
 '------------------------------------------------------------------------------
 ' PRIVATE STATE
 '------------------------------------------------------------------------------
-    Private mReport                     As Collection   'Array(check, result, detail), one per check
+    Private mReport                     As Collection   'Array(check, result, detail, seconds), one per check
     Private mInExcel                    As Boolean      'True: run the Excel-only checks
 
 
@@ -394,12 +394,12 @@ Private Sub RunCheck(ByVal checkName As String)
 '     INVALID_ROW_VARIANT
 '
 ' RETURNS
-'   Nothing. The line Array(check, result, detail) is added to mReport.
+'   Nothing. The line Array(check, result, detail, seconds) is added to mReport.
 '
 ' BEHAVIOR
 '   Calls the Check function that matches the name, which returns the result
-'   and fills the detail, and adds the line to the report. A name that matches
-'   no check adds a line with an empty result and detail.
+'   and fills the detail, and adds the line to the report with the seconds the
+'   check took. A name that matches no check adds a line with an empty result and detail.
 '
 ' ERROR POLICY
 '   An error inside the check is caught: CloseWriteWindows runs, and the line is
@@ -422,12 +422,15 @@ Private Sub RunCheck(ByVal checkName As String)
 
     Dim CheckDetail             As String       'Detail text the check returns
     Dim CheckResult             As String       'PASS, FAIL or SKIPPED the check returns
+    Dim CheckStart              As Double       'Timer when the check started
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
 '------------------------------------------------------------------------------
     'Report an error inside a check as a FAIL line
         On Error GoTo Failed
+    'Note when the check starts: the seconds it takes are in the report
+        CheckStart = Timer
 
 '------------------------------------------------------------------------------
 ' RUN CHECK
@@ -474,7 +477,7 @@ Private Sub RunCheck(ByVal checkName As String)
 ' RECORD RESULT
 '------------------------------------------------------------------------------
     'Add the check, its result and its detail to the report
-        mReport.Add Array(checkName, CheckResult, CheckDetail)
+        mReport.Add Array(checkName, CheckResult, CheckDetail, Round(Timer - CheckStart, 1))
 
 '------------------------------------------------------------------------------
 ' EXIT PROCEDURE
@@ -489,7 +492,7 @@ Failed:
     'Close a write window the failed check left open
         CloseWriteWindows
     'Add a FAIL line with the error number and description
-        mReport.Add Array(checkName, "FAIL", "Error " & Err.Number & ": " & Err.Description)
+        mReport.Add Array(checkName, "FAIL", "Error " & Err.Number & ": " & Err.Description, Round(Timer - CheckStart, 1))
 
 End Sub
 
@@ -516,8 +519,8 @@ Private Sub WriteReport()
 ' BEHAVIOR
 '   Opens a write window (BeginWrite), because a new sheet needs the structure
 '   unprotected (#349). Clears the Acceptance sheet when it exists, otherwise
-'   adds it after the last sheet. Writes the headers Check, Result and Detail in
-'   row 4 (columns C to E) and one row per check below them. Writes RESULT=FAIL
+'   adds it after the last sheet. Writes the headers Check, Result, Detail and Seconds in
+'   row 4 (columns C to F) and one row per check below them. Writes RESULT=FAIL
 '   in C2 when any line is FAIL, otherwise RESULT=PASS. Closes the write window
 '   (EndWrite).
 '
@@ -571,12 +574,14 @@ Private Sub WriteReport()
         ReportSheet.Cells(ReportRow, 3).Value = "Check"
         ReportSheet.Cells(ReportRow, 4).Value = "Result"
         ReportSheet.Cells(ReportRow, 5).Value = "Detail"
+        ReportSheet.Cells(ReportRow, 6).Value = "Seconds"
     'Write one row per check and note whether any is FAIL
         For Each ReportEntry In mReport
             ReportRow = ReportRow + 1
             ReportSheet.Cells(ReportRow, 3).Value = ReportEntry(0)
             ReportSheet.Cells(ReportRow, 4).Value = ReportEntry(1)
             ReportSheet.Cells(ReportRow, 5).Value = ReportEntry(2)
+            ReportSheet.Cells(ReportRow, 6).Value = ReportEntry(3)
             If ReportEntry(1) = "FAIL" Then AnyFailed = True
         Next ReportEntry
 

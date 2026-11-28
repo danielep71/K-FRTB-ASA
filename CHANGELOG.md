@@ -7,6 +7,11 @@ Unreleased describe integrated work, not a published version.
 
 ### Added
 
+- The seconds each acceptance check takes, in column F of the `Acceptance` sheet and in `check.log`
+  as `ACCEPTANCE_SECONDS`, so that the quick profile is cut by what the checks cost and not by a
+  guess: the acceptance stage takes 1 min 29 s of the 10 min 20 s of a full check, and nothing
+  said which of its sixteen checks does. The summary lines are unchanged.
+
 - Icons of their own for the four commands of the ribbon tab (#353): a play triangle, an eraser, a
   checklist and a window with its column of links, each on a navy tile with a white glyph, in
   `src/ribbon/icons` as `.svg` sources and 64 px `.png` files. `Add-RibbonTab.ps1` writes them to

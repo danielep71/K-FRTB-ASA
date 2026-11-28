@@ -642,16 +642,20 @@ try {
         $ws = $workbook.Worksheets.Item('Acceptance')
         $lines = New-Object System.Collections.Generic.List[string]
         $lines.Add([string]$ws.Range('C2').Value2)
+        $seconds = New-Object System.Collections.Generic.List[string]
         for ($r = 5; $r -le 40; $r++) {
             $name = [string]$ws.Cells.Item($r, 3).Value2
             if (-not $name) { break }
             $result = [string]$ws.Cells.Item($r, 4).Value2
             $detail = [string]$ws.Cells.Item($r, 5).Value2
             $lines.Add("$name=$result | $detail")
+            $seconds.Add(('{0}={1}' -f $name, [string]$ws.Cells.Item($r, 6).Value2))
             $summaryResult = if ($result -eq 'SKIPPED') { 'FAIL' } else { $result }
             Add-Result "ACCEPTANCE_$name" $summaryResult $detail
         }
         $lines | Set-Content -Path (Join-Path $script:bundle 'acceptance.txt') -Encoding UTF8
+        # The seconds of each check, to see which ones the quick profile can leave out
+        Write-Log ('ACCEPTANCE_SECONDS           ' + ($seconds -join ' '))
         [void](Export-SheetPicture $workbook 'Acceptance' 'B2:E14' (Join-Path $script:bundle 'acceptance.png'))
     } catch {
         Add-Result 'ACCEPTANCE' 'FAIL' "stopped: $($_.Exception.Message)"
