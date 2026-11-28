@@ -49,8 +49,7 @@ Option Explicit
 '   LoadSampleData: rewrite the In_* sheets with the sample portfolio.
 '   SetNavigationVisible, NavigationVisible: show, hide and read the navigation bar, for the
 '   ribbon's toggle.
-'   OpenWriteWindow, CloseWriteWindow: lift and restore the protection for a caller outside
-'   the workbook, such as the build script.
+'   RemoveSheetShapes: delete every shape of every sheet, for the build script's template.
 '
 '   Every public macro opens a write window (BeginWrite, EndWrite of CORE_Util) around its
 '   work, because the sheets and the workbook structure are protected without a password
@@ -2725,18 +2724,19 @@ Private Function NavigationShapeNames(ByVal ws As Object) As Variant
 
 End Function
 
-Public Sub OpenWriteWindow()
+Public Sub RemoveSheetShapes()
 
 '
 '------------------------------------------------------------------------------
-'                             OPEN A WRITE WINDOW
+'                       REMOVE THE SHAPES OF THE SHEETS
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Lifts the protection of the sheets and the workbook structure until CloseWriteWindow
-'   restores it (#349).
+'   Deletes every shape on every sheet of the workbook.
 '
 ' WHY THIS EXISTS
-'   For the build script, which deletes the shapes of a template.
+'   For the build script, which saves a template that holds no shapes. The sheets are
+'   protected for the interface only, which covers a macro but not a call from outside
+'   the workbook, so the deletion runs here (#349).
 '
 ' INPUTS
 '   None
@@ -2745,65 +2745,44 @@ Public Sub OpenWriteWindow()
 '   Nothing
 '
 ' BEHAVIOR
-'   Calls BeginWrite.
+'   Opens a write window (BeginWrite), deletes the shapes of each sheet, closes the
+'   window (EndWrite).
 '
 ' ERROR POLICY
-'   Raises what BeginWrite raises.
+'   None: an error stops the build script, which closes the workbook.
 '
 ' DEPENDENCIES
-'   BeginWrite (CORE_Util).
+'   BeginWrite, EndWrite (CORE_Util).
 '
 ' NOTES
-'   Every call must be matched by one call of CloseWriteWindow.
+'   None
 '
 ' UPDATED
-'   2026-11-20
+'   2026-11-28
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
-' OPEN THE WINDOW
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Setup.RemoveSheetShapes"
+
+    Dim SheetItem               As Object       'Sheet being cleared
+    Dim ShapeIndex              As Long         'Shape being deleted, counted down
+
+'------------------------------------------------------------------------------
+' DELETE THE SHAPES
 '------------------------------------------------------------------------------
     'Open the write window
         BeginWrite
-
-End Sub
-
-Public Sub CloseWriteWindow()
-
-'
-'------------------------------------------------------------------------------
-'                             CLOSE A WRITE WINDOW
-'------------------------------------------------------------------------------
-' PURPOSE
-'   Closes a write window opened with OpenWriteWindow and restores the protection.
-'
-' WHY THIS EXISTS
-'   For a caller outside the workbook, such as the build script.
-'
-' INPUTS
-'   None
-'
-' RETURNS
-'   Nothing
-'
-' BEHAVIOR
-'   Calls EndWrite.
-'
-' ERROR POLICY
-'   None: EndWrite does not raise.
-'
-' DEPENDENCIES
-'   EndWrite (CORE_Util).
-'
-' NOTES
-'   None
-'
-' UPDATED
-'   2026-11-20
-'------------------------------------------------------------------------------
+    'Delete the shapes of each sheet, last first
+        For Each SheetItem In ThisWorkbook.Worksheets
+            For ShapeIndex = SheetItem.Shapes.Count To 1 Step -1
+                SheetItem.Shapes(ShapeIndex).Delete
+            Next ShapeIndex
+        Next SheetItem
 
 '------------------------------------------------------------------------------
-' CLOSE THE WINDOW
+' RESTORE
 '------------------------------------------------------------------------------
     'Close the write window
         EndWrite

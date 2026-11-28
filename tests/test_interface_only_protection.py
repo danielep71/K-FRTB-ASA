@@ -49,3 +49,28 @@ def test_the_acceptance_check_requires_the_interface_only_protection_and_a_scrip
     assert "ManagedSheet.ProtectContents And ManagedSheet.ProtectionMode" in check
     assert "If WriteRefused(GetSheet(SH_OUT_SUMMARY).Cells(LAYOUT_HEADER_ROW, LAYOUT_FIRST_COL)) Then" in check
     assert "BeginWrite" in check and "EndWrite" in check
+
+
+def test_the_template_build_deletes_the_shapes_in_a_macro_not_from_the_script() -> None:
+    # A call from outside the workbook is not covered by the protection for the interface only, so the deletion is a macro
+    script = (ROOT / "tools" / "Build-Workbook.ps1").read_text(encoding="utf-8")
+    assert "$excel.Run($prefix + 'RemoveSheetShapes')" in script
+    assert ".Shapes" not in script and "OpenWriteWindow" not in script
+    setup = (ROOT / "src" / "modules" / "M_Setup.bas").read_text(encoding="cp1252")
+    shapes = body(setup, "Public Sub RemoveSheetShapes", "End Sub")
+    assert "BeginWrite" in shapes and "EndWrite" in shapes and ".Delete" in shapes
+    assert "OpenWriteWindow" not in setup and "CloseWriteWindow" not in setup
+
+
+def test_home_is_counted_in_its_sheet_list_and_not_in_its_title() -> None:
+    # The title of Home is in column C, so the list is counted from the first table down
+    check = body(ACCEPTANCE, "Private Function CheckNavigation", "End Function")
+    assert 'Range("C" & LAYOUT_HEADER_ROW & ":C1000")' in check and 'Range("C:C")' not in check
+
+
+def test_the_key_highlight_probe_reads_the_format_with_the_screen_updating() -> None:
+    # Excel does not evaluate a conditional format on a screen it does not update, and a write window holds it off
+    check = body(ACCEPTANCE, "Private Function CheckKeyHighlights", "End Function")
+    assert check.index("Application.ScreenUpdating = True") < check.index("IsRed = (SecondKeyCell.DisplayFormat.Interior.Color")
+    assert check.index("IsRed = (SecondKeyCell.DisplayFormat.Interior.Color") < check.index("Application.ScreenUpdating = ScreenBefore")
+    assert "FormatConditions.Count" in check

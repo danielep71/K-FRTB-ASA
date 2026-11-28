@@ -2033,7 +2033,7 @@ Private Function CheckNavigation(ByRef detail As String) As String
 '     - its number of hyperlinks is not the number of sheets minus one
 '     - it has no shape named Nav_Current
 '     - it has no shape named Nav_ plus the name of another sheet
-'     - column C of Home does not hold its name exactly once
+'     - column C of Home, from its first table down, does not hold its name exactly once
 '   Then, for each sheet, compares the number of button shapes (named btn_) with the number
 '   of buttons SheetButtons defines for it (none when it returns Empty), and requires a
 '   shape named btn_ plus the macro for each of them.
@@ -2052,7 +2052,7 @@ Private Function CheckNavigation(ByRef detail As String) As String
 '
 ' DEPENDENCIES
 '   ManagedSheets, GetSheet, ShapeExists, SheetButtons, SetNavigationVisible, SH_HOME,
-'   LAYOUT_NAV_WIDTH, LAYOUT_FIRST_DATA_ROW, NAV_TOGGLE_HIDE, NAV_TOGGLE_SHOW, mInExcel.
+'   LAYOUT_NAV_WIDTH, LAYOUT_FIRST_DATA_ROW, LAYOUT_HEADER_ROW, NAV_TOGGLE_HIDE, NAV_TOGGLE_SHOW, mInExcel.
 '
 ' NOTES
 '   None
@@ -2131,7 +2131,7 @@ Private Function CheckNavigation(ByRef detail As String) As String
                     End If
                 End If
             Next InnerIndex
-            If Application.WorksheetFunction.CountIf(GetSheet(SH_HOME).Range("C:C"), _
+            If Application.WorksheetFunction.CountIf(GetSheet(SH_HOME).Range("C" & LAYOUT_HEADER_ROW & ":C1000"), _
                 CStr(SheetNames(SheetIndex))) <> 1 Then
                 Problems = Problems & "Home does not list " & SheetNames(SheetIndex) & " once; "
             End If
@@ -2263,7 +2263,9 @@ Private Function CheckKeyHighlights(ByRef detail As String) As String
 '   Runs ResetParameters. For each table of AcceptanceKeyTables, reads the first
 '   key cell and the cell below it, and notes whether the first key shows the
 '   fail fill. Opens a write window (BeginWrite), because a key is locked on a
-'   protected sheet, copies the first key into the cell below, notes whether that
+'   protected sheet, turns screen updating on, because
+'   Excel does not evaluate the conditional formats of a screen it does not update,
+'   copies the first key into the cell below, notes whether that
 '   cell shows the fail fill, writes the cell's value back and closes the write
 '   window (EndWrite). Records a problem when the first key is red or when the
 '   repeated key is not red.
@@ -2296,6 +2298,7 @@ Private Function CheckKeyHighlights(ByRef detail As String) As String
     Dim SavedValue              As Variant      'Value of the second cell before the probe
     Dim IsRed                   As Boolean      'True when the repeated key shows the fail fill
     Dim IsPlain                 As Boolean      'True when the first key does not show the fail fill
+    Dim ScreenBefore            As Boolean      'Screen updating before the probe
 
 '------------------------------------------------------------------------------
 ' CHECK HOST
@@ -2326,10 +2329,13 @@ Private Function CheckKeyHighlights(ByRef detail As String) As String
             TableCount = TableCount + 1
             IsPlain = (FirstKeyCell.DisplayFormat.Interior.Color <> COLOR_FAIL_FILL)
             BeginWrite
+            ScreenBefore = Application.ScreenUpdating
+            Application.ScreenUpdating = True
             SavedValue = SecondKeyCell.Value
             SecondKeyCell.Value = FirstKeyCell.Value
             IsRed = (SecondKeyCell.DisplayFormat.Interior.Color = COLOR_FAIL_FILL)
             SecondKeyCell.Value = SavedValue
+            Application.ScreenUpdating = ScreenBefore
             EndWrite
             If Not IsPlain Then
                 Problems = Problems & KeySheet.Name & "!" & FirstKeyCell.Address(False, False) & _
@@ -2337,7 +2343,8 @@ Private Function CheckKeyHighlights(ByRef detail As String) As String
             End If
             If Not IsRed Then
                 Problems = Problems & "a repeat at " & KeySheet.Name & "!" & _
-                    SecondKeyCell.Address(False, False) & " is not red; "
+                    SecondKeyCell.Address(False, False) & " is not red (" & _
+                    SecondKeyCell.FormatConditions.Count & " rules); "
             End If
         Next KeySpec
 
