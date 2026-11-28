@@ -62,6 +62,9 @@ Option Explicit
 '   (the window panes, the autofilters, the column widths, the displayed
 '   values, the sheet view, the data validation, the navigation bar, the key
 '   highlights and the protection) SKIPPED; the LibreOffice tests run it.
+'   Test_RunAcceptanceSubset_Silent: the same for the checks named in a list, or the smoke
+'   set for SMOKE, which leaves out the three that take most of the time (DATA_VALIDATION,
+'   KEY_HIGHLIGHTS, NUMERIC_TEXT); a LEFT_OUT line of the report names the checks not run.
 '   Test_TimeNavigationToggle: times the navigation bar toggle and shows the times.
 '
 ' STATE OWNERSHIP
@@ -86,11 +89,19 @@ Option Explicit
     Private Const VAR_DATE              As Long = 7         'vbDate, as VarType returns it
     Private Const MAX_LISTED            As Long = 10        'Cells named in a FAIL detail
 
+    Private Const ALL_CHECKS            As String = "SAMPLE_RUN,FAILED_RUN,CLEAR_OUTPUTS,NUMERIC_TEXT,UNDEFINED_SUB_TYPES," & _
+        "FROZEN_PANES,AUTOFILTERS,CONTROL_DESCRIPTIONS,DISPLAYED_VALUES,NO_DATES,SHEET_VIEW,DATA_VALIDATION," & _
+        "NAVIGATION,KEY_HIGHLIGHTS,PROTECTION,INVALID_ROW_VARIANT"                              'Every check, in the order they run
+    Private Const SMOKE_CHECKS          As String = "SAMPLE_RUN,FAILED_RUN,CLEAR_OUTPUTS,UNDEFINED_SUB_TYPES,FROZEN_PANES," & _
+        "AUTOFILTERS,CONTROL_DESCRIPTIONS,DISPLAYED_VALUES,NO_DATES,SHEET_VIEW,NAVIGATION,PROTECTION," & _
+        "INVALID_ROW_VARIANT"                                                                   'The checks of the smoke profile
+
 '------------------------------------------------------------------------------
 ' PRIVATE STATE
 '------------------------------------------------------------------------------
     Private mReport                     As Collection   'Array(check, result, detail, seconds), one per check
     Private mInExcel                    As Boolean      'True: run the Excel-only checks
+    Private mOnly                       As String       'Checks to run as ,NAME,NAME, or empty for every check
 
 
 '
@@ -147,7 +158,7 @@ Public Sub Test_RunAcceptanceInExcel_Silent()
 ' RUN CHECKS
 '------------------------------------------------------------------------------
     'Run the checks, with the Excel-only checks included
-        RunAll True
+        RunAll True, vbNullString
 
 End Sub
 
@@ -196,7 +207,57 @@ Public Sub Test_RunAcceptance_Silent()
 ' RUN CHECKS
 '------------------------------------------------------------------------------
     'Run the checks, with the Excel-only checks skipped
-        RunAll False
+        RunAll False, vbNullString
+
+End Sub
+
+Public Sub Test_RunAcceptanceSubset_Silent(ByVal checks As String)
+
+'
+'------------------------------------------------------------------------------
+'                      RUN SOME OF THE ACCEPTANCE CHECKS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Runs the acceptance checks named in a list, with the Excel-only checks included, and
+'   writes the report to the Acceptance sheet.
+'
+' WHY THIS EXISTS
+'   The smoke profile of tools/Check-FRTB-Excel.ps1 runs the checks that are quick, and a
+'   change to one area can run the checks of that area alone. The three checks that rewrite
+'   every parameter sheet take 70 of the 100 seconds of the sixteen.
+'
+' INPUTS
+'   checks
+'     SMOKE for the smoke set, or check names separated by commas, such as
+'     DATA_VALIDATION,KEY_HIGHLIGHTS
+'
+' RETURNS
+'   Nothing. The report is on the Acceptance sheet: one line per check run, a LEFT_OUT line
+'   (NOT_RUN) with the names of the checks not run, and RESULT=PASS or RESULT=FAIL in cell C2.
+'
+' BEHAVIOR
+'   Calls RunAll with True and the list. A name that is not a check is a FAIL line.
+'
+' ERROR POLICY
+'   None of its own. An error inside a check becomes a FAIL line (see RunCheck).
+'
+' DEPENDENCIES
+'   RunAll.
+'
+' NOTES
+'   Changes the workbook it runs in: run it on a copy and close the copy without saving.
+'   The checks that depend on another check's state (KEY_HIGHLIGHTS after Reset parameters)
+'   rewrite it themselves, so any subset gives the same result as the full run.
+'
+' UPDATED
+'   2026-11-28
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RUN THE CHECKS
+'------------------------------------------------------------------------------
+    'Run the checks of the list, with the Excel-only checks included
+        RunAll True, checks
 
 End Sub
 
@@ -297,36 +358,40 @@ End Sub
 '------------------------------------------------------------------------------
 '
 
-Private Sub RunAll(ByVal inExcel As Boolean)
+Private Sub RunAll(ByVal inExcel As Boolean, ByVal only As String)
 
 '
 '------------------------------------------------------------------------------
 '                                RUN ALL CHECKS
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Runs the sixteen checks in order and writes the report.
+'   Runs the sixteen checks in order, or those of a list, and writes the report.
 '
 ' WHY THIS EXISTS
-'   The two public macros differ only in whether the Excel-only checks run; this
-'   routine holds the shared list and order of the checks.
+'   The public macros differ only in whether the Excel-only checks run and in which checks
+'   are named; this routine holds the shared list and order of the checks.
 '
 ' INPUTS
 '   inExcel
 '     True to run the Excel-only checks; False to have them report
 '     SKIPPED
 '
+'   only
+'     Empty for every check, SMOKE for the smoke set, or check names separated by commas
+'
 ' RETURNS
 '   Nothing
 '
 ' BEHAVIOR
-'   Stores the host flag, starts an empty report, runs each check by name and
-'   writes the report to the Acceptance sheet.
+'   Stores the host flag and the list, starts an empty report, runs each check by name (RunCheck
+'   skips the ones the list leaves out), notes the unknown names and the checks left out
+'   when there is a list, and writes the report to the Acceptance sheet.
 '
 ' ERROR POLICY
 '   None of its own. RunCheck turns an error inside a check into a FAIL line.
 '
 ' DEPENDENCIES
-'   RunCheck, WriteReport, mInExcel, mReport.
+'   RunCheck, NoteSubset, WriteReport, SMOKE_CHECKS, mInExcel, mOnly, mReport.
 '
 ' NOTES
 '   INVALID_ROW_VARIANT runs last because it adds input rows.
@@ -340,6 +405,12 @@ Private Sub RunAll(ByVal inExcel As Boolean)
 '------------------------------------------------------------------------------
     'Remember which host runs the checks
         mInExcel = inExcel
+    'Remember which checks to run: every one, or the list, where SMOKE stands for the smoke set
+        mOnly = vbNullString
+        If Len(only) > 0 Then
+            If UCase$(only) = "SMOKE" Then only = SMOKE_CHECKS
+            mOnly = "," & UCase$(Replace(only, " ", vbNullString)) & ","
+        End If
     'Start an empty report
         Set mReport = New Collection
 
@@ -363,6 +434,12 @@ Private Sub RunAll(ByVal inExcel As Boolean)
         RunCheck "KEY_HIGHLIGHTS"
         RunCheck "PROTECTION"
         RunCheck "INVALID_ROW_VARIANT"
+
+'------------------------------------------------------------------------------
+' NOTE THE SUBSET
+'------------------------------------------------------------------------------
+    'Report a name that is not a check, and the checks left out
+        If mOnly <> vbNullString Then NoteSubset
 
 '------------------------------------------------------------------------------
 ' WRITE REPORT
@@ -427,6 +504,10 @@ Private Sub RunCheck(ByVal checkName As String)
 '------------------------------------------------------------------------------
 ' INITIALIZE
 '------------------------------------------------------------------------------
+    'Skip a check that the list of checks to run leaves out
+        If mOnly <> vbNullString Then
+            If InStr(1, mOnly, "," & checkName & ",", TEXT_COMPARE) = 0 Then Exit Sub
+        End If
     'Report an error inside a check as a FAIL line
         On Error GoTo Failed
     'Note when the check starts: the seconds it takes are in the report
@@ -493,6 +574,72 @@ Failed:
         CloseWriteWindows
     'Add a FAIL line with the error number and description
         mReport.Add Array(checkName, "FAIL", "Error " & Err.Number & ": " & Err.Description, Round(Timer - CheckStart, 1))
+
+End Sub
+
+Private Sub NoteSubset()
+
+'
+'------------------------------------------------------------------------------
+'                         NOTE THE CHECKS OF A SUBSET
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Adds to the report a FAIL line for each name of the list that is not a check, and one
+'   NOT_RUN line that names the checks the list leaves out.
+'
+' WHY THIS EXISTS
+'   A mistyped name would otherwise run nothing and the report would say PASS.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing. The lines are added to mReport.
+'
+' BEHAVIOR
+'   Reads mOnly, which holds ,NAME,NAME, and compares it with ALL_CHECKS.
+'
+' ERROR POLICY
+'   None. Errors are not handled here.
+'
+' DEPENDENCIES
+'   ALL_CHECKS, mOnly, mReport.
+'
+' NOTES
+'   The LEFT_OUT line is not a check and is never FAIL.
+'
+' UPDATED
+'   2026-11-28
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "TEST_Acceptance.NoteSubset"
+
+    Dim CheckName               As Variant      'Name being read
+    Dim LeftOut                 As String       'Checks not run, separated by commas
+
+'------------------------------------------------------------------------------
+' NAME THE UNKNOWN
+'------------------------------------------------------------------------------
+    'A name of the list that is not a check is a FAIL line
+        For Each CheckName In Split(Mid$(mOnly, 2, Len(mOnly) - 2), ",")
+            If InStr(1, "," & ALL_CHECKS & ",", "," & CheckName & ",", TEXT_COMPARE) = 0 Then
+                mReport.Add Array(CStr(CheckName), "FAIL", "Not an acceptance check", 0)
+            End If
+        Next CheckName
+
+'------------------------------------------------------------------------------
+' NAME THE LEFT OUT
+'------------------------------------------------------------------------------
+    'A check that the list leaves out goes to the LEFT_OUT line
+        For Each CheckName In Split(ALL_CHECKS, ",")
+            If InStr(1, mOnly, "," & CheckName & ",", TEXT_COMPARE) = 0 Then
+                LeftOut = LeftOut & IIf(LeftOut = vbNullString, vbNullString, ", ") & CheckName
+            End If
+        Next CheckName
+        If LeftOut <> vbNullString Then mReport.Add Array("LEFT_OUT", "NOT_RUN", LeftOut, 0)
 
 End Sub
 

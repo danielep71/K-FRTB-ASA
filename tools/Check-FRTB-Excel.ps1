@@ -74,6 +74,19 @@
     It is for a change to the workbook's sheets, not evidence: record a full
     run before an integration.
 
+.PARAMETER Smoke
+    The smoke profile: the quick profile with the acceptance checks that take
+    most of the time left out (NUMERIC_TEXT, DATA_VALIDATION, KEY_HIGHLIGHTS,
+    about 70 of the 100 seconds of the sixteen). It asks nothing, is not
+    evidence, and lists the checks it left out as one ACCEPTANCE_LEFT_OUT line.
+    It is for every change as it is made; the quick and full profiles are for
+    before a merge and before an integration.
+
+.PARAMETER Checks
+    Only these acceptance checks, separated by commas, for example
+    DATA_VALIDATION,KEY_HIGHLIGHTS. It is the quick profile with a list, for a
+    change to the area those checks read. A name that is not a check is a FAIL.
+
 .PARAMETER NoPrompt
     Ask nothing: the VBA project access must already be on, and the Trust
     Center error check runs only with -TrustCenterCheck.
@@ -91,6 +104,9 @@ param(
     [int]$TimeoutMinutes = 60,
     [switch]$TrustCenterCheck,
     [switch]$Quick,
+    [switch]$Smoke,
+    [ValidatePattern('^[A-Z_]+(,[A-Z_]+)*$')]
+    [string]$Checks = '',
     [switch]$NoPrompt
 )
 
@@ -98,6 +114,10 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent $PSScriptRoot
 Set-Location $repoRoot
+
+# The smoke profile and a list of checks are the quick profile with fewer acceptance checks
+$subset = if ($Checks) { $Checks } elseif ($Smoke) { 'SMOKE' } else { '' }
+if ($subset) { $Quick = [switch]$true }
 
 $msoAutomationSecurityLow = 1
 $msoAutomationSecurityForceDisable = 3
@@ -518,13 +538,13 @@ if ($LASTEXITCODE -ne 0 -or -not $sha) { Stop-NotStarted "$target is not a commi
 if ($LASTEXITCODE -ne 0) { Stop-NotStarted "git switch --detach $sha failed." }
 $short = $sha.Substring(0, 7)
 
-$profileName = if ($Quick) { "$short-quick" } else { $short }
+$profileName = if ($Checks) { "$short-checks" } elseif ($Smoke) { "$short-smoke" } elseif ($Quick) { "$short-quick" } else { $short }
 $script:bundle = Join-Path $repoRoot ("test-results\excel-check-$profileName-" + (Get-Date -Format 'yyyyMMdd-HHmmss'))
 [void](New-Item -ItemType Directory -Path $script:bundle -Force)
 $script:logPath = Join-Path $script:bundle 'check.log'
 Write-Log "CANDIDATE=$sha"
 Write-Log "BRANCH=$Branch"
-Write-Log "PROFILE=$(if ($Quick) { 'quick' } else { 'full' })"
+Write-Log "PROFILE=$(if ($Checks) { 'checks' } elseif ($Smoke) { 'smoke' } elseif ($Quick) { 'quick' } else { 'full' })"
 Write-Log "START=$(Get-Timestamp)"
 
 # The Excel version tells which registry key holds the VBA project access.
@@ -638,7 +658,11 @@ try {
     try {
         $excel = New-Excel $msoAutomationSecurityLow
         $workbook = $excel.Workbooks.Open($copy)
-        [void](Invoke-Macro $excel $workbook 'TEST_Acceptance.Test_RunAcceptanceInExcel_Silent')
+        if ($subset) {
+            [void](Invoke-Macro $excel $workbook 'TEST_Acceptance.Test_RunAcceptanceSubset_Silent' @($subset))
+        } else {
+            [void](Invoke-Macro $excel $workbook 'TEST_Acceptance.Test_RunAcceptanceInExcel_Silent')
+        }
         $ws = $workbook.Worksheets.Item('Acceptance')
         $lines = New-Object System.Collections.Generic.List[string]
         $lines.Add([string]$ws.Range('C2').Value2)
@@ -984,7 +1008,7 @@ Write-Log "FINISH=$(Get-Timestamp)"
 $failed = @($script:results | Where-Object { $_.Result -eq 'FAIL' })
 $verdict = if ($failed.Count -eq 0) { 'RESULT=PASS' } else { "RESULT=FAIL ($($failed.Count) failed)" }
 $summary = New-Object System.Collections.Generic.List[string]
-$summary.Add("K-FRTB-ASA Excel check$(if ($Quick) { ' (quick profile, not evidence)' }), $Branch at $sha")
+$summary.Add("K-FRTB-ASA Excel check$(if ($Checks) { ' (selected checks, not evidence)' } elseif ($Smoke) { ' (smoke profile, not evidence)' } elseif ($Quick) { ' (quick profile, not evidence)' }), $Branch at $sha")
 $summary.Add("Excel $excelVersion; $(Get-Timestamp)")
 foreach ($item in $script:results) { $summary.Add(('{0,-28} {1,-8} {2}' -f $item.Name, $item.Result, $item.Detail)) }
 $summary.Add($verdict)
