@@ -13,7 +13,7 @@
 [![Framework](https://img.shields.io/badge/Framework-Basel_MAR21--MAR23-1f3a5f?style=for-the-badge)](docs/methodology.md)
 [![Status](https://img.shields.io/badge/Status-Prototype_0.2.0-D93F0B?style=for-the-badge)](#status)
 [![Reconciliation](https://img.shields.io/badge/Reconciliation-LibreOffice_checked-2ea44f?style=for-the-badge)](docs/validation.md)
-[![Excel evidence](https://img.shields.io/badge/Excel_evidence-recorded_6777292-2ea44f?style=for-the-badge)](docs/evidence/2026-11-26-excel-check-6777292.md)
+[![Excel evidence](https://img.shields.io/badge/Excel_evidence-recorded_6b10581-2ea44f?style=for-the-badge)](docs/evidence/2026-11-28-excel-check-6b10581.md)
 [![License](https://img.shields.io/badge/License-MIT-2ea44f?style=for-the-badge)](LICENSE)
 
 <br>
@@ -83,7 +83,9 @@
 > 52 regression items; the failed check found that Reset parameters removed the
 > duplicate-key rule (#350, fixed in #368, [evidence](docs/evidence/2026-11-20-excel-check-15bcf82.md)), and
 > on `6777292`, 28 of 28 PASS after every VBA module was reformatted in the house style
-> and the launchers were added (#374, #386, [evidence](docs/evidence/2026-11-26-excel-check-6777292.md)). The long-term platform decision is open
+> and the launchers were added (#374, #386, [evidence](docs/evidence/2026-11-26-excel-check-6777292.md)), and
+> on `6b10581`, 33 of 33 PASS with the ribbon stage, the realigned sheet frame and the
+> sheets protected for the interface only (#353, #398-#405, [evidence](docs/evidence/2026-11-28-excel-check-6b10581.md)). The long-term platform decision is open
 > ([scope](docs/SCOPE.md#platform-and-environment)), and no result is
 > validated for regulatory use ([validation](docs/validation.md)).
 
@@ -131,8 +133,8 @@ need to **check** an FRTB-SA number:
 | Sensitivities-based method (SBM) | Prototype: GIRR, CSR non-securitization, equity, commodity, FX; delta, vega, curvature |
 | Default risk charge (DRC) | Prototype: non-securitizations |
 | Residual risk add-on (RRAO) | Prototype |
-| Independent benchmarks and runtime evidence | Python reference reconciled with the VBA run in LibreOffice; desktop Excel runs recorded on `323260b` ([evidence](docs/evidence/2026-10-31-excel-run-323260b.md)) `1badef1` ([evidence](docs/evidence/2026-11-12-excel-check-1badef1.md)) `308cbc6` ([evidence](docs/evidence/2026-11-15-excel-check-308cbc6.md)), `27eb55a` ([evidence](docs/evidence/2026-11-20-excel-check-27eb55a.md)) `a7fa207` ([evidence](docs/evidence/2026-11-20-excel-check-a7fa207.md)) and `15bcf82` ([evidence](docs/evidence/2026-11-20-excel-check-15bcf82.md)) and `6777292` ([evidence](docs/evidence/2026-11-26-excel-check-6777292.md)) |
-| Excel round trip and evidence tooling | One-step recorder, read-only VBA export, source comparison and evidence validator; both round trips passed in Excel on `323260b`, `1badef1`, `308cbc6`, `27eb55a`, `a7fa207`, `15bcf82` and `6777292` (#28, #30). The unattended check (#274) passed in Excel on `1badef1`, `308cbc6`, `27eb55a`, `a7fa207` and `6777292` |
+| Independent benchmarks and runtime evidence | Python reference reconciled with the VBA run in LibreOffice; desktop Excel runs recorded on `323260b` ([evidence](docs/evidence/2026-10-31-excel-run-323260b.md)) `1badef1` ([evidence](docs/evidence/2026-11-12-excel-check-1badef1.md)) `308cbc6` ([evidence](docs/evidence/2026-11-15-excel-check-308cbc6.md)), `27eb55a` ([evidence](docs/evidence/2026-11-20-excel-check-27eb55a.md)) `a7fa207` ([evidence](docs/evidence/2026-11-20-excel-check-a7fa207.md)) `15bcf82` ([evidence](docs/evidence/2026-11-20-excel-check-15bcf82.md)), `6777292` ([evidence](docs/evidence/2026-11-26-excel-check-6777292.md)) and `6b10581` ([evidence](docs/evidence/2026-11-28-excel-check-6b10581.md)) |
+| Excel round trip and evidence tooling | One-step recorder, read-only VBA export, source comparison and evidence validator; both round trips passed in Excel on `323260b`, `1badef1`, `308cbc6`, `27eb55a`, `a7fa207`, `15bcf82`, `6777292` and `6b10581` (#28, #30). The unattended check (#274) passed in Excel on `1badef1`, `308cbc6`, `27eb55a`, `a7fa207`, `6777292` and `6b10581` |
 | Market risk and CVA method maps | Five diagrams in [`docs/assets/market-risk/`](docs/assets/market-risk/README.md) (#98, #102) |
 | Issue-only milestones | PR milestones removed automatically (#104) |
 
@@ -239,15 +241,15 @@ role.
 | 🟩 Green | `Test_Expected` | Regression test of the sample portfolio |
 
 In desktop Excel, after a run of the sample portfolio, with the navigation bar
-and the sheets protected (check of November 26, 2026 on `6777292`):
+and the sheets protected (check of November 28, 2026 on `6b10581`):
 
 | Results | Control |
 | --- | --- |
-| <img src="docs/assets/screenshots/check-6777292-results.png" alt="Results sheet after a run of the sample portfolio" width="420"> | <img src="docs/assets/screenshots/check-6777292-control.png" alt="Control sheet with the run settings" width="420"> |
+| <img src="docs/assets/screenshots/check-6b10581-results.png" alt="Results sheet after a run of the sample portfolio" width="420"> | <img src="docs/assets/screenshots/check-6b10581-control.png" alt="Control sheet with the run settings" width="420"> |
 | **In_Delta** | **P_CSR** |
-| <img src="docs/assets/screenshots/check-6777292-in-delta.png" alt="In_Delta sheet with the sample delta sensitivities" width="420"> | <img src="docs/assets/screenshots/check-6777292-p-csr.png" alt="P_CSR sheet with the credit spread buckets and correlations" width="420"> |
+| <img src="docs/assets/screenshots/check-6b10581-in-delta.png" alt="In_Delta sheet with the sample delta sensitivities" width="420"> | <img src="docs/assets/screenshots/check-6b10581-p-csr.png" alt="P_CSR sheet with the credit spread buckets and correlations" width="420"> |
 
-The [record of that check](docs/evidence/2026-11-26-excel-check-6777292.md#-sheet-pictures-347-363)
+The [record of that check](docs/evidence/2026-11-28-excel-check-6b10581.md#-sheet-pictures-347-363)
 links a screenshot of every one of the 23 sheets.
 
 <a id="validation"></a>
@@ -261,7 +263,7 @@ links a screenshot of every one of the 23 sheets.
 | Parameter spot check | The `P_*` sheets equal an independently typed list of the regulatory values |
 | VBA reconciliation | The VBA, run headless in LibreOffice, reproduces every output of the Python reference, with and without the discretions, and logs every invalid row |
 | In-workbook regression | 52 items PASS |
-| Acceptance checks | `TEST_Acceptance` passes in LibreOffice; with its Excel-only checks, it passed in desktop Excel on `1badef1`, `308cbc6`, `27eb55a`, `a7fa207` and `6777292` through `tools\Check-FRTB-Excel.cmd` |
+| Acceptance checks | `TEST_Acceptance` passes in LibreOffice; with its Excel-only checks, it passed in desktop Excel on `1badef1`, `308cbc6`, `27eb55a`, `a7fa207`, `6777292` and `6b10581` through `tools\Check-FRTB-Excel.cmd` |
 
 Static checks, runtime execution, independent numerical comparison and
 methodology review establish different things. The
@@ -273,7 +275,7 @@ what is **not** validated yet.
 ## ⚠️ Limitations
 
 - Desktop Excel runs are recorded on `323260b`, `1badef1`, `308cbc6`,
-  `27eb55a`, `a7fa207`, `15bcf82` and `6777292`, on one host. Changes after `6777292`, other Excel
+  `27eb55a`, `a7fa207`, `15bcf82`, `6777292` and `6b10581`, on one host. Changes after `6b10581`, other Excel
   versions and other regional settings
   are untested in Excel, and LibreOffice's VBA support is not Excel's.
 - CSR securitization (non-CTP and CTP) is not implemented, and its rows are
