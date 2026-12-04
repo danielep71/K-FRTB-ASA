@@ -3287,8 +3287,9 @@ Private Sub BuildOutputSheets()
 '------------------------------------------------------------------------------
     'Build the Log sheet
         Set OutputSheet = GetSheet(SH_LOG)
-        ApplyFrame OutputSheet, "Log", "Every rejected input row with the reason, warnings and the run status; Row and Reference name the row and its ID.", 8
-        SetWidths OutputSheet, Array(9, 24, 110, 7, 24)
+        ApplyFrame OutputSheet, "Log", "Every rejected input row with the reason, warnings and the run status; Row and Reference name the row and its ID, " & _
+            "Code, Field and Origin the rule, the input column and the part of the run.", LAYOUT_FIRST_COL + LOG_COLUMNS
+        SetWidths OutputSheet, Array(9, 24, 110, 7, 24, 28, 16, 9)
         WriteOutputPlaceholder OutputSheet
 
 End Sub

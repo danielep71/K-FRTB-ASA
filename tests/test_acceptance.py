@@ -79,3 +79,37 @@ def test_the_log_names_the_row_and_the_reference_of_every_finding(lo_default_pat
             assert reference == (str(expected_id) if expected_id not in (None, "") else None), (source, reference)
         else:
             assert reference, (level, source, message)  # an obligor-level finding names the obligor
+
+
+def test_every_finding_has_a_code_a_field_and_an_origin(lo_default_path, tmp_path):
+    """After the invalid-row variant, each finding of the Log carries a stable code, the input
+    column it is about and the part of the run that found it, as the findings of the reference
+    template do (#346); the origin is the part of the code before its first hyphen."""
+    out = tmp_path / "variant.xlsx"
+    errors = lo_runner.run(out, ["TEST_Acceptance.Test_RunAcceptance_Silent"], input_book=lo_default_path)
+    assert errors == [], errors
+    wb = openpyxl.load_workbook(out, data_only=True)
+    assert [c.value for c in wb["Log"][5]][7:10] == ["Code", "Field", "Origin"]
+    rows = list(wb["Log"].iter_rows(min_row=6, min_col=3, max_col=10, values_only=True))
+    findings = [r for r in rows if r[0] in ("ERROR", "WARN")]
+    assert len(findings) == 23, findings
+    for _level, _source, message, _row, _reference, code, field, origin in findings:
+        assert code and origin == str(code).split("-")[0] and origin in ("SBM", "DRC", "RRAO", "PARAM"), (message, code)
+        assert field, (message, code)
+    info = [r for r in rows if r[0] == "INFO"]
+    assert info and all(str(r[5]).startswith("RUN-") and r[7] == "RUN" for r in info), info
+
+
+def test_every_log_call_names_its_code():
+    """Each of the 46 LogMessage calls of the engine passes a code whose origin is a known part
+    of the run (#346)."""
+    import re
+    calls = []
+    for module in ("CORE_SBM", "CORE_DRC", "CORE_RRAO", "M_Main", "CORE_Util"):
+        text = (REPO_ROOT / "src" / "modules" / f"{module}.bas").read_text(encoding="cp1252").replace("\r", "")
+        text = re.sub(r" _\n\s*", " ", text)
+        calls += [line for line in text.splitlines() if re.match(r"\s*(If .* Then )?LogMessage \"", line.strip())]
+    assert len(calls) == 46
+    codes = [re.search(r'findingCode:="([A-Z-]+)"', call) for call in calls]
+    assert all(codes), [c for c, m in zip(calls, codes) if not m]
+    assert all(m.group(1).split("-")[0] in ("SBM", "DRC", "RRAO", "RUN", "PARAM") for m in codes if m)

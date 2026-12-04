@@ -223,19 +223,25 @@ empty template's extent.
 | Blue | `Out_RiskClass` | Capital per risk class, component and scenario; `Alternative Sb used` flag |
 | Blue | `Out_Buckets` | `Kb`, `Sb`, risk factor count and notes (`ALT_SB`, `UP`/`DOWN`, `OTHER`) per bucket |
 | Blue | `Out_DRC` | Net long/short per obligor; HBR and charge per bucket |
-| Blue | `Log` | Every rejected input row with the reason, warnings and run status; `Row` and `Reference` name the sheet row and its ID |
+| Blue | `Log` | Every rejected input row with the reason, warnings and run status; `Row` and `Reference` name the sheet row and its ID, `Code`, `Field` and `Origin` the rule, the input column and the part of the run |
 | Green | `Test_Expected` | Expected sample results, actual values and PASS/FAIL per item, with the area, description, source and source status of each |
 
 Input sheets are read from row 6 down to the first row whose `ID` and
 `Risk class` (second) columns are both blank. Invalid rows are skipped and
 logged on `Log`; check the error count on `Results` after every run.
 
-`Log` has five columns: `Level`, `Source`, `Message`, `Row` and `Reference`.
+`Log` has eight columns: `Level`, `Source`, `Message`, `Row`, `Reference`,
+`Code`, `Field` and `Origin`, as the findings of the reference template (#346).
 `ERROR` is red and `WARN` amber in the `Level` column. For a rejected input row,
 `Row` is its sheet row and `Reference` its `ID`, left blank when the row has
 none; for a finding about an obligor, `Reference` is the obligor; for a key
-that a parameter table repeats, it is the key. The messages and the `Source`
-text are the same as before, so a filter on them keeps working. `Results` does
+that a parameter table repeats, it is the key. `Code` names the rule that the
+row broke, stable across versions, for example `SBM-GIRR-TENOR` or
+`DRC-SENIORITY-UNKNOWN`; `Field` is the caption of the input column the
+finding is about; `Origin` is the part of the run that found it, the part of
+the code before its first hyphen: `SBM`, `DRC`, `RRAO`, `PARAM` for a
+parameter table, or `RUN` for the lines of the run itself. The messages and
+the `Source` text are the same as before, so a filter on them keeps working. `Results` does
 not say whether its figures still match the inputs: edit an input, then run
 again. A line that said so would need a worksheet event or a fingerprint of
 every input cell, which a changed value of the same sum would defeat, and I

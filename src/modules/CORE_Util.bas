@@ -641,7 +641,8 @@ Public Function ReadKeyValues(ByVal sheetName As String, ByVal tag As String) As
                 Err.Clear
                 On Error GoTo 0
                 LogMessage "WARN", sheetName, "Duplicate key ignored in [" & tag & "]: " & _
-                    CStr(TableValues(RowIndex, 1)), , CStr(TableValues(RowIndex, 1))
+                    CStr(TableValues(RowIndex, 1)), , CStr(TableValues(RowIndex, 1)), _
+                    findingCode:="PARAM-DUPLICATE-KEY", findingField:="Code"
             End If
             On Error GoTo 0
         Next RowIndex
@@ -2998,7 +2999,7 @@ Public Sub WriteOutputPlaceholder( _
             Case SH_OUT_DRC
                 Headers = Array("Obligor", "Bucket", "CreditQuality", "RW", "NetLong", "NetShort")
             Case SH_LOG
-                Headers = Array("Level", "Source", "Message", "Row", "Reference")
+                Headers = Array("Level", "Source", "Message", "Row", "Reference", "Code", "Field", "Origin")
             Case Else
                 Err.Raise vbObjectError + ERR_APP, PROC_NAME, _
                     "Not an output sheet: " & ws.Name
@@ -3083,7 +3084,7 @@ Public Sub ResetLog()
 '
 ' BEHAVIOR
 '   Gets the Log sheet, clears its table area, writes the header (Level, Source,
-'   Message, Row, Reference) and sets mLogRow to LAYOUT_HEADER_ROW and the two counters
+'   Message, Row, Reference, Code, Field, Origin) and sets mLogRow to LAYOUT_HEADER_ROW and the two counters
 '   to 0.
 '
 ' ERROR POLICY
@@ -3113,7 +3114,7 @@ Public Sub ResetLog()
         Set LogSheet = GetSheet(SH_LOG)
         ClearTableArea LogSheet
         WriteTableHeader LogSheet, LAYOUT_HEADER_ROW, _
-            Array("Level", "Source", "Message", "Row", "Reference"), COLOR_OUTPUT_HEADER
+            Array("Level", "Source", "Message", "Row", "Reference", "Code", "Field", "Origin"), COLOR_OUTPUT_HEADER
 
 '------------------------------------------------------------------------------
 ' RESET STATE
@@ -3130,7 +3131,9 @@ Public Sub LogMessage( _
     ByVal source As String, _
     ByVal message As String, _
     Optional ByVal findingRow As Variant, _
-    Optional ByVal findingReference As Variant)
+    Optional ByVal findingReference As Variant, _
+    Optional ByVal findingCode As Variant, _
+    Optional ByVal findingField As Variant)
 '
 '------------------------------------------------------------------------------
 '                               WRITE A LOG LINE
@@ -3139,8 +3142,9 @@ Public Sub LogMessage( _
 '   Appends one line to the Log sheet and counts it as an error or a warning.
 '
 ' WHY THIS EXISTS
-'   findingRow and findingReference name the finding's row and its ID or key (#350).
-'   They are Variants because LibreOffice does not give an omitted typed argument its
+'   findingRow and findingReference name the finding's row and its ID or key (#350);
+'   findingCode and findingField give a stable code and the input column, as the findings of
+'   the reference template do (#346). They are Variants because LibreOffice does not give an omitted typed argument its
 '   default.
 '
 ' INPUTS
@@ -3159,6 +3163,13 @@ Public Sub LogMessage( _
 '   findingReference
 '     Optional ID or key of the finding
 '
+'   findingCode
+'     Optional code of the finding, ORIGIN-WHAT such as SBM-GIRR-TENOR; the part before the
+'     first hyphen is written as the origin
+'
+'   findingField
+'     Optional input column of the finding, as its caption, for example Tenor
+'
 ' RETURNS
 '   Nothing
 '
@@ -3168,8 +3179,8 @@ Public Sub LogMessage( _
 '       row N" (for example "In_Delta row 7"), takes N as the row and, when no reference
 '       is given, the ID in the first column of that row of the sheet named before " row
 '       "
-'     - adds a line under the last one and writes level, source, message, row and
-'       reference
+'     - adds a line under the last one and writes level, source, message, row,
+'       reference, code, field and origin
 '     - stores the reference as text
 '     - formats the line, with the fail colors for ERROR and the warn colors for WARN
 '     - adds 1 to the error or the warning counter
@@ -3198,6 +3209,8 @@ Public Sub LogMessage( _
     Dim MarkerPosition          As Long     'Position of " row " in the source, 0 when absent
     Dim SheetRow                As Long     'Sheet row of the finding, 0 when none
     Dim ReferenceText           As String   'ID or key of the finding
+    Dim CodeText                As String   'Code of the finding
+    Dim FieldText               As String   'Input column of the finding
 
 '------------------------------------------------------------------------------
 ' PREPARE
@@ -3207,6 +3220,8 @@ Public Sub LogMessage( _
     'Read the optional row and reference
         If Not IsMissing(findingRow) Then SheetRow = CLng(findingRow)
         If Not IsMissing(findingReference) Then ReferenceText = CStr(findingReference)
+        If Not IsMissing(findingCode) Then CodeText = CStr(findingCode)
+        If Not IsMissing(findingField) Then FieldText = CStr(findingField)
 
 '------------------------------------------------------------------------------
 ' DERIVE ROW
@@ -3242,12 +3257,18 @@ Public Sub LogMessage( _
             On Error GoTo 0
             TableCell(LogSheet, mLogRow, 5).Value = ReferenceText
         End If
+    'Write the code, the field and the origin, the part of the code before its first hyphen
+        If CodeText <> vbNullString Then
+            TableCell(LogSheet, mLogRow, 6).Value = CodeText
+            TableCell(LogSheet, mLogRow, 8).Value = Split(CodeText, "-")(0)
+        End If
+        If FieldText <> vbNullString Then TableCell(LogSheet, mLogRow, 7).Value = FieldText
 
 '------------------------------------------------------------------------------
 ' FORMAT LINE
 '------------------------------------------------------------------------------
     'Format the line
-        FormatDataRows LogSheet, mLogRow, mLogRow, 5, 0, vbNullString, False
+        FormatDataRows LogSheet, mLogRow, mLogRow, LOG_COLUMNS, 0, vbNullString, False
     'Color the level cell of an error or a warning, ignoring host errors
         On Error Resume Next
         Select Case level

@@ -7,6 +7,14 @@ Unreleased describe integrated work, not a published version.
 
 ### Added
 
+- Three columns on `Log`, as the findings of the reference template (#346): `Code`, a stable name
+  of the rule a row broke, such as `SBM-GIRR-TENOR` or `DRC-SENIORITY-UNKNOWN`; `Field`, the caption
+  of the input column the finding is about; and `Origin`, the part of the run that found it (`SBM`,
+  `DRC`, `RRAO`, `PARAM` or `RUN`), the part of the code before its first hyphen. Each of the 46
+  calls of `LogMessage` names its code and field through two new optional arguments; the messages,
+  the `Source` text and the first five columns are unchanged. Tests check that every finding of the
+  invalid-row variant has the three, in LibreOffice.
+
 - A note on each column header of the five input sheets, as the reference template has (#346): what
   the column holds and which values the run accepts, with the MAR paragraph it follows. The 40
   notes are in `M_Setup.InputNotes`; `BuildInputSheet` writes them through `CORE_Util.WriteHeaderNotes`,
