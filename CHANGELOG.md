@@ -209,6 +209,11 @@ Unreleased describe integrated work, not a published version.
 
 ### Changed
 
+- Table header rows are 30 points high instead of 42, as in the reference template: room for the
+  two lines of an 11 pt header (#346). `HEADER_ROW_HEIGHT` in `CORE_Config` holds the value, which
+  `WriteTableHeader` applies; the first table of `Home` keeps the 46 pt of its lead row. The test
+  that every header fits its cell in two lines is unchanged and passes; a test pins the height.
+
 - In Excel the sheets are protected for the interface only (`Protect UserInterfaceOnly:=True`): the
   user still cannot change a locked cell, and a macro writes without unprotecting anything. A write
   window used to unprotect and protect 23 sheets, which is most of the time the navigation toggle
@@ -734,6 +739,12 @@ Unreleased describe integrated work, not a published version.
   #95)
 
 ### Fixed
+
+- The template built in LibreOffice protects `Home` again. Since #403, the first closing window
+  found that LibreOffice takes the protection for the interface only and does not keep it, opened
+  the sheet where it found out, `Home`, and protected only the sheets after it the old way.
+  `SetProtection` now protects that sheet the old way too. Excel keeps the option and was not
+  affected; the template committed before this change had not been rebuilt since #403.
 
 - The template build deletes the shapes in a macro, `RemoveSheetShapes`, and no longer from the
   script. The sheets are protected for the interface only, which covers a macro and not a call

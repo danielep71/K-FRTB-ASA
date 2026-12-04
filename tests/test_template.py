@@ -386,3 +386,17 @@ def test_the_normal_style_is_aptos_11_and_the_text_sheets_start_at_46_points():
     wb = openpyxl.load_workbook(build_template.TEMPLATE)
     assert wb["Home"].row_dimensions[6].height == 46 and wb["README"].row_dimensions[6].height == 46
     assert all(round(ws.row_dimensions[4].height, 2) == 9.95 for ws in wb)
+
+
+def test_table_headers_are_30_points_high_like_the_reference_template():
+    """Every navy 11 pt header row is 30 pt high, room for two lines, as in the reference
+    template (#346); the first table of Home keeps the 46 pt of its lead row."""
+    wb = openpyxl.load_workbook(build_template.TEMPLATE)
+    heights = {}
+    for ws in wb:
+        for row in ws.iter_rows():
+            for cell in row:
+                if (cell.fill.fill_type and cell.fill.fgColor.rgb == "FF1F3864" and cell.font.b
+                        and cell.font.sz == 11 and cell.value not in (None, "")):
+                    heights[(ws.title, cell.row)] = ws.row_dimensions[cell.row].height
+    assert heights and {key: value for key, value in heights.items() if value != 30} == {("Home", 6): 46}

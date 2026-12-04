@@ -82,3 +82,11 @@ def test_the_rule_is_added_to_a_sheet_opened_for_it_and_protected_again() -> Non
     lift = body(UTIL, "Public Function LiftSheetProtection", "End Function")
     assert "ws.Unprotect vbNullString" in lift and "LiftSheetProtection = Not ws.ProtectContents" in lift
     assert "ProtectSheet ws" in body(UTIL, "Public Sub RestoreSheetProtection", "End Sub")
+
+
+def test_the_sheet_where_the_host_refuses_the_option_is_protected_the_old_way_when_turning_on() -> None:
+    # LibreOffice takes the option and does not keep it; found on the first sheet of a closing window,
+    # that sheet was left open while the sheets after it were protected (Home in the template)
+    protection = body(UTIL, "Private Sub SetProtection", "End Sub")
+    refused = protection.split("mUiOnlyRefused = True", 1)[1].split("End If", 1)[0]
+    assert "If turnOn Then ProtectSheet TargetSheet" in refused

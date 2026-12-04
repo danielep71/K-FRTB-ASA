@@ -2448,14 +2448,14 @@ Public Sub WriteTableHeader( _
 '   In order:
 '     - writes each caption through HeaderCaption
 '     - sets bold, size, white font, fill, centered alignment and wrap for the header
-'       cells, the first cell left-aligned, and the row height to 42
+'       cells, the first cell left-aligned, and the row height to HEADER_ROW_HEIGHT
 '     - draws the borders and extends the print area
 '
 ' ERROR POLICY
 '   Formatting ignores errors from the host (On Error Resume Next).
 '
 ' DEPENDENCIES
-'   TableCell, HeaderCaption, FormatBorders, ExtendPrintArea, HEADER_FONT_SIZE,
+'   TableCell, HeaderCaption, FormatBorders, ExtendPrintArea, HEADER_FONT_SIZE, HEADER_ROW_HEIGHT,
 '   COLOR_WHITE, COLOR_GRID
 '
 ' NOTES
@@ -2498,7 +2498,7 @@ Public Sub WriteTableHeader( _
             .WrapText = True
         End With
         TableCell(ws, r, 1).HorizontalAlignment = -4131
-        ws.Rows(r).RowHeight = 42
+        ws.Rows(r).RowHeight = HEADER_ROW_HEIGHT
         On Error GoTo 0
 
 '------------------------------------------------------------------------------
@@ -3531,7 +3531,9 @@ Private Sub SetProtection(ByVal turnOn As Boolean)
 '   when it is protected for the interface only; otherwise unprotects it, unlocks its input
 '   cells and protects it for the interface only, so that a macro writes to it and the user
 '   interface still cannot. A sheet is protected that way once a session; a sheet made inside a
-'   window is protected when the window closes. Elsewhere, for each sheet:
+'   window is protected when the window closes. A host that takes the option but does not
+'   keep it, such as LibreOffice, is found on the first sheet: that sheet is opened, and
+'   protected the old way when turning on. Elsewhere, for each sheet:
 '     - unprotects it when protected
 '     - when turning on, unlocks its input cells and protects it
 '     - records the sheet when an error occurred or, when turning off, when it is
@@ -3594,11 +3596,13 @@ Private Sub SetProtection(ByVal turnOn As Boolean)
                             UnlockInputCells TargetSheet
                             ProtectSheet TargetSheet
                         End If
-                        ' A host that takes the option and does not keep it: open the sheet, and use the old way from now on
+                        ' A host that takes the option and does not keep it: open the sheet, use the old way from now on,
+                        ' and protect this sheet the old way when the window closes, as the sheets after it are
                         If Err.Number = 0 Then
                             If Not TargetSheet.ProtectionMode Then
                                 TargetSheet.Unprotect ""
                                 mUiOnlyRefused = True
+                                If turnOn Then ProtectSheet TargetSheet
                             End If
                         End If
                     End If
