@@ -6,6 +6,6 @@
 # Windows or restore its entry; tests/tooling/test_requirements_platforms.py
 # fails without it.
 colorama==0.4.6 ; sys_platform == "win32"
-numpy==2.5.4
+numpy==2.5.5
 openpyxl==3.1.5
 pytest==9.2.0
