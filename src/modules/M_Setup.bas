@@ -2739,7 +2739,7 @@ Public Sub RemoveSheetShapes()
 '                       REMOVE THE SHAPES OF THE SHEETS
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Deletes every shape on every sheet of the workbook.
+'   Deletes every shape on every sheet of the workbook but the boxes of the notes.
 '
 ' WHY THIS EXISTS
 '   For the build script, which saves a template that holds no shapes. The sheets are
@@ -2753,8 +2753,8 @@ Public Sub RemoveSheetShapes()
 '   Nothing
 '
 ' BEHAVIOR
-'   Opens a write window (BeginWrite), deletes the shapes of each sheet, closes the
-'   window (EndWrite).
+'   Opens a write window (BeginWrite), deletes the shapes of each sheet that are not the
+'   box of a note, closes the window (EndWrite).
 '
 ' ERROR POLICY
 '   None: an error stops the build script, which closes the workbook.
@@ -2763,16 +2763,18 @@ Public Sub RemoveSheetShapes()
 '   BeginWrite, EndWrite (CORE_Util).
 '
 ' NOTES
-'   None
+'   Excel lists the box of each note among the shapes of its sheet, as msoComment (4);
+'   the header notes of the input sheets belong in the template (#346).
 '
 ' UPDATED
-'   2026-11-28
+'   2026-12-04
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.RemoveSheetShapes"
+    Const MSO_COMMENT           As Long = 4         'Shape type of the box of a note
 
     Dim SheetItem               As Object       'Sheet being cleared
     Dim ShapeIndex              As Long         'Shape being deleted, counted down
@@ -2782,10 +2784,10 @@ Public Sub RemoveSheetShapes()
 '------------------------------------------------------------------------------
     'Open the write window
         BeginWrite
-    'Delete the shapes of each sheet, last first
+    'Delete the shapes of each sheet, last first, and keep the boxes of the notes
         For Each SheetItem In ThisWorkbook.Worksheets
             For ShapeIndex = SheetItem.Shapes.Count To 1 Step -1
-                SheetItem.Shapes(ShapeIndex).Delete
+                If SheetItem.Shapes(ShapeIndex).Type <> MSO_COMMENT Then SheetItem.Shapes(ShapeIndex).Delete
             Next ShapeIndex
         Next SheetItem
 

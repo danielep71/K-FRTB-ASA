@@ -14,7 +14,8 @@ Unreleased describe integrated work, not a published version.
   saves notes with an empty VML drawing, so `tools/template_presentation.py` writes one box per note
   into the template. A new Excel acceptance check, `HEADER_NOTES`, reads every note after **Load
   sample data**; it is in the smoke profile, and the full check has seventeen acceptance checks.
-  Tests pin the notes, their boxes and that the tenor notes list the vertices of `P_General`.
+  Tests pin the notes, their boxes and that the tenor notes list the vertices of `P_General`. The template build in Excel keeps the boxes of the notes: `RemoveSheetShapes` skips shapes of type
+  `msoComment`.
 
 - The record of the unattended Excel check of November 28, 2026 on `6b10581`
   ([`docs/evidence/2026-11-28-excel-check-6b10581.md`](docs/evidence/2026-11-28-excel-check-6b10581.md),

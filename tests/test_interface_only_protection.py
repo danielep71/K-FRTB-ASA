@@ -90,3 +90,11 @@ def test_the_sheet_where_the_host_refuses_the_option_is_protected_the_old_way_wh
     protection = body(UTIL, "Private Sub SetProtection", "End Sub")
     refused = protection.split("mUiOnlyRefused = True", 1)[1].split("End If", 1)[0]
     assert "If turnOn Then ProtectSheet TargetSheet" in refused
+
+
+def test_the_template_build_keeps_the_boxes_of_the_notes() -> None:
+    # Excel lists the box of a note among the shapes of its sheet; the header notes belong in the template (#346)
+    setup = (ROOT / "src" / "modules" / "M_Setup.bas").read_text(encoding="cp1252")
+    shapes = body(setup, "Public Sub RemoveSheetShapes", "End Sub")
+    assert "Const MSO_COMMENT           As Long = 4" in shapes
+    assert "If SheetItem.Shapes(ShapeIndex).Type <> MSO_COMMENT Then SheetItem.Shapes(ShapeIndex).Delete" in shapes
