@@ -150,8 +150,10 @@ def header_lines(text, width_px):
 
 def test_headers_fit_their_cells():
     """An 11 pt header wraps in at most two lines, none wider than its cell, and a second
-    line leaves room for the filter arrow. The model is an estimate calibrated on the
-    Excel pictures of 27eb55a and 9390788, where it flags exactly the headers that came out cut (#351)."""
+    line leaves room for the filter arrow. The model is an estimate: its text widths are calibrated
+    on the Excel pictures of 27eb55a and 9390788, where it flags exactly the headers that came out
+    cut (#351), and its column widths on those of 425b49a, where it flags exactly the one header
+    that touched its filter arrow (#346)."""
     wb = openpyxl.load_workbook(build_template.TEMPLATE)
     problems = []
     for ws in wb:
@@ -167,7 +169,9 @@ def test_headers_fit_their_cells():
                           and cell.font.sz == 11 and cell.value not in (None, ""))
                 if not header:
                     continue
-                pixels = widths.get(cell.column or 0, 8.43) * 7 + 5
+                # Since #402 the Normal style is Aptos 11, whose widest digit is 8 px: a stored width w
+                # spans about 8w pixels, as the column borders measure in the Excel pictures of 425b49a
+                pixels = widths.get(cell.column or 0, 8.43) * 8
                 lines = header_lines(str(cell.value), pixels)
                 if len(lines) > 2 or any(header_pixels(line) > pixels - 8 for line in lines):
                     problems.append((ws.title, cell.coordinate, cell.value, lines))

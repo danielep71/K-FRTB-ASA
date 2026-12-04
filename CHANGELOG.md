@@ -783,6 +783,13 @@ Unreleased describe integrated work, not a published version.
 
 ### Fixed
 
+- "Credit quality" on `In_DRC` clears its filter arrow: its column is 18 wide instead of 14. The full
+  Excel check of `425b49a` showed it as the one header that still touched the arrow after #415.
+  `test_headers_fit_their_cells` missed it because it measured columns in the pixels of Calibri 11;
+  since #402 the Normal style is Aptos 11, and a stored width w spans about 8w pixels, as the
+  column borders in the pictures of that check measure. With that width the test flags exactly this
+  header on the template before the fix.
+
 - The filter arrow no longer covers the end of a one-line header on the input sheets. With the
   30 pt header rows of #411, a centered line sits within reach of the arrow, and the full Excel check
   of `4bfe3ed` showed it over "Risk class" and "Bucket". Thirteen columns of the input sheets are
