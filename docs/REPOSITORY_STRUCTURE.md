@@ -117,7 +117,7 @@ requirements apply:
    Independently specified numeric expectations remain a separate requirement.
 
 The prototype has source export/build helpers and a LibreOffice runtime gate.
-Desktop Excel runs on `323260b`, `1badef1`, `308cbc6`, `27eb55a`, `a7fa207`, `6777292` and `6b10581` recorded the builds,
+Desktop Excel runs on `323260b`, `1badef1`, `308cbc6`, `27eb55a`, `a7fa207`, `6777292`, `6b10581` and `425b49a` recorded the builds,
 compilation, regression test and both source round trips on one host
 ([Excel run](evidence/2026-10-31-excel-run-323260b.md),
 [Excel check](evidence/2026-11-12-excel-check-1badef1.md),
@@ -125,13 +125,15 @@ compilation, regression test and both source round trips on one host
 [Excel check](evidence/2026-11-20-excel-check-27eb55a.md),
 [Excel check](evidence/2026-11-20-excel-check-a7fa207.md),
 [Excel check](evidence/2026-11-26-excel-check-6777292.md),
-[Excel check](evidence/2026-11-28-excel-check-6b10581.md)); the later six also recorded the
+[Excel check](evidence/2026-11-28-excel-check-6b10581.md),
+[Excel check](evidence/2026-12-04-excel-check-425b49a.md)); the later seven also recorded the
 acceptance checks and the synchronization, the third the formatting of
 every sheet (#206), the fourth the data validation (#348), the fifth the
 start sheet, the navigation bar and the protection (#347, #349), the sixth
 the VBA modules in the house style and the launchers (#374, #386) and the seventh
 the ribbon tab, the realigned sheet frame and the protection for the interface
-only (#353, #398-#405).
+only (#353, #398-#405) and the eighth the header notes, the codes of the findings
+and the ribbon tab in every build (#346, #411-#415).
 
 **Prototype implementation (issues #20, #30).** Exported modules live in
 `src/modules` and `tests/modules`; the committed template at the approved
@@ -142,5 +144,5 @@ personal properties. Excel builds start from the template and
 `M_Setup.FinishWorkbook` adds the buttons and window settings. The automated
 checks run LibreOffice Calc in VBA-compatibility mode, which is not Excel host
 evidence; desktop Excel runs, with both round trips and their digests, are
-recorded on `323260b`, `1badef1`, `308cbc6`, `27eb55a`, `a7fa207`, `6777292` and `6b10581` (#28, #30), and a change after
-`6b10581` needs a new run. See [validation](validation.md).
+recorded on `323260b`, `1badef1`, `308cbc6`, `27eb55a`, `a7fa207`, `6777292`, `6b10581` and `425b49a` (#28, #30), and a change after
+`425b49a` needs a new run. See [validation](validation.md).
