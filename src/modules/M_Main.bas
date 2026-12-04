@@ -1348,8 +1348,9 @@ Public Function ExportResultsTo(ByVal path As String) As String
 '
 ' BEHAVIOR
 '   Opens a new workbook and, for each of the six sheets, copies the cells from column
-'   B to the last used cell: the values, then the formats and the column widths, so no
-'   shape, button or link of the navigation bar comes along. Removes the sheets the new
+'   B to the last used cell: the formats and the column widths, then the values, so no
+'   shape, button or link of the navigation bar comes along, and a text that looks
+'   like a number lands in a text cell and stays text. Removes the sheets the new
 '   workbook started with, saves it as .xlsx (51) and closes it.
 '
 ' ERROR POLICY
@@ -1394,7 +1395,7 @@ Public Function ExportResultsTo(ByVal path As String) As String
         SavedAlerts = Application.DisplayAlerts
         Set NewBook = Application.Workbooks.Add
         FirstSheets = NewBook.Worksheets.Count
-    'Copy each sheet: values first, then formats and column widths, without shapes
+    'Copy each sheet: formats and column widths first, then values, without shapes
         For Each SheetName In Array(SH_RESULTS, SH_OUT_SUMMARY, SH_OUT_CLASS, SH_OUT_BUCKETS, SH_OUT_DRC, SH_LOG)
             Set SourceSheet = GetSheet(CStr(SheetName))
             LastRow = SourceSheet.UsedRange.Row + SourceSheet.UsedRange.Rows.Count - 1
@@ -1402,11 +1403,11 @@ Public Function ExportResultsTo(ByVal path As String) As String
             CopyAddress = SourceSheet.Range(SourceSheet.Cells(1, 2), SourceSheet.Cells(LastRow, LastColumn)).Address
             Set TargetSheet = NewBook.Worksheets.Add(After:=NewBook.Worksheets(NewBook.Worksheets.Count))
             TargetSheet.Name = CStr(SheetName)
-            TargetSheet.Range(CopyAddress).Value = SourceSheet.Range(CopyAddress).Value
             SourceSheet.Range(CopyAddress).Copy
             TargetSheet.Range(CopyAddress).PasteSpecial -4122
             TargetSheet.Range(CopyAddress).PasteSpecial 8
             Application.CutCopyMode = False
+            TargetSheet.Range(CopyAddress).Value = SourceSheet.Range(CopyAddress).Value
             SheetCount = SheetCount + 1
         Next SheetName
 
