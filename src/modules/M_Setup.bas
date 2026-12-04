@@ -2739,7 +2739,7 @@ Public Sub RemoveSheetShapes()
 '                       REMOVE THE SHAPES OF THE SHEETS
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Deletes every shape on every sheet of the workbook.
+'   Deletes every shape on every sheet of the workbook but the boxes of the notes.
 '
 ' WHY THIS EXISTS
 '   For the build script, which saves a template that holds no shapes. The sheets are
@@ -2753,8 +2753,8 @@ Public Sub RemoveSheetShapes()
 '   Nothing
 '
 ' BEHAVIOR
-'   Opens a write window (BeginWrite), deletes the shapes of each sheet, closes the
-'   window (EndWrite).
+'   Opens a write window (BeginWrite), deletes the shapes of each sheet that are not the
+'   box of a note, closes the window (EndWrite).
 '
 ' ERROR POLICY
 '   None: an error stops the build script, which closes the workbook.
@@ -2763,16 +2763,18 @@ Public Sub RemoveSheetShapes()
 '   BeginWrite, EndWrite (CORE_Util).
 '
 ' NOTES
-'   None
+'   Excel lists the box of each note among the shapes of its sheet, as msoComment (4);
+'   the header notes of the input sheets belong in the template (#346).
 '
 ' UPDATED
-'   2026-11-28
+'   2026-12-04
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.RemoveSheetShapes"
+    Const MSO_COMMENT           As Long = 4         'Shape type of the box of a note
 
     Dim SheetItem               As Object       'Sheet being cleared
     Dim ShapeIndex              As Long         'Shape being deleted, counted down
@@ -2782,10 +2784,10 @@ Public Sub RemoveSheetShapes()
 '------------------------------------------------------------------------------
     'Open the write window
         BeginWrite
-    'Delete the shapes of each sheet, last first
+    'Delete the shapes of each sheet, last first, and keep the boxes of the notes
         For Each SheetItem In ThisWorkbook.Worksheets
             For ShapeIndex = SheetItem.Shapes.Count To 1 Step -1
-                SheetItem.Shapes(ShapeIndex).Delete
+                If SheetItem.Shapes(ShapeIndex).Type <> MSO_COMMENT Then SheetItem.Shapes(ShapeIndex).Delete
             Next ShapeIndex
         Next SheetItem
 
@@ -3386,7 +3388,7 @@ Private Sub BuildInputSheet( _
 '
 ' BEHAVIOR
 '   Clears the contents and the formats of the sheet (the data validation stays). Writes the
-'   frame, widths and header row, formats the input rows as input cells, applies the number
+'   frame, widths, header row and a note on each header, formats the input rows as input cells, applies the number
 '   formats and adds the autofilter. Centers the risk class and bucket columns (the second
 '   and third).
 '
@@ -3394,8 +3396,8 @@ Private Sub BuildInputSheet( _
 '   Formatting is best effort (On Error Resume Next); the writes raise normally.
 '
 ' DEPENDENCIES
-'   ClearCells, ApplyFrame, SetWidths; WriteTableHeader, FormatDataRows, TableCell
-'   (CORE_Util).
+'   ClearCells, ApplyFrame, SetWidths, InputNotes; WriteTableHeader, WriteHeaderNotes,
+'   FormatDataRows, TableCell (CORE_Util).
 '
 ' NOTES
 '   None
@@ -3427,6 +3429,8 @@ Private Sub BuildInputSheet( _
         SetWidths InputSheet, widths
     'Write the header row
         WriteTableHeader InputSheet, LAYOUT_HEADER_ROW, headers, COLOR_INPUT_HEADER
+    'Explain each column in a note on its header (#346)
+        WriteHeaderNotes InputSheet, LAYOUT_HEADER_ROW, InputNotes(sheetName)
     'Format the input rows as input cells
         FormatDataRows InputSheet, LAYOUT_FIRST_DATA_ROW, LAYOUT_FIRST_DATA_ROW + INPUT_ROWS - 1, ColumnCount, 0, _
             "", True
@@ -3454,6 +3458,154 @@ Private Sub BuildInputSheet( _
         On Error GoTo 0
 
 End Sub
+
+Private Function InputNotes(ByVal sheetName As String) As Variant
+
+'
+'------------------------------------------------------------------------------
+'                      RETURN THE NOTES OF AN INPUT SHEET
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the note of each column header of an input sheet: what the column holds and
+'   which values the run accepts.
+'
+' WHY THIS EXISTS
+'   The reference template explains each field of its input sheets in a note on the header
+'   (#346); the conventions were only on the README sheet.
+'
+' INPUTS
+'   sheetName
+'     Name of the input sheet
+'
+' RETURNS
+'   An array with one text per column, in the order of the captions of BuildInputSheets, or
+'   an empty array for a sheet that is not an input sheet.
+'
+' BEHAVIOR
+'   Builds the texts that several sheets share once, then the array of the sheet.
+'
+' ERROR POLICY
+'   None. Nothing here raises.
+'
+' DEPENDENCIES
+'   SH_IN_DELTA, SH_IN_VEGA, SH_IN_CURV, SH_IN_DRC, SH_IN_RRAO (CORE_Config).
+'
+' NOTES
+'   The texts say what the run accepts; a change to a rule of the run changes its note.
+'
+' UPDATED
+'   2026-12-04
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Setup.InputNotes"
+
+    Dim Notes()                 As String       'Note of each column
+    Dim IdNote                  As String       'Note of the ID column
+    Dim RiskNote                As String       'Note of the risk class column
+    Dim BucketNote              As String       'Note of the bucket column
+    Dim QualifierNote           As String       'Note of the qualifier column
+    Dim CommentNote             As String       'Note of the comment column
+
+'------------------------------------------------------------------------------
+' WRITE THE SHARED NOTES
+'------------------------------------------------------------------------------
+    'Write the notes that several sheets share
+        IdNote = "Free label of the row; the run does not read it. The Log names a rejected row by its sheet and " & _
+            "row number."
+        RiskNote = "GIRR, CSR_NS (credit spread, non-securitization), EQ, COM or FX. CSR securitization and the " & _
+            "correlation trading portfolio are not implemented: their rows are rejected."
+        BucketNote = "GIRR and FX: the ISO currency code, one for every variant of a currency (KRW, not KRO). CSR_NS " & _
+            "1-18, EQ 1-13, COM 1-11 (MAR21.51, MAR21.72, MAR21.82; see the P_* sheets)."
+        QualifierNote = "GIRR: curve name. CSR_NS and EQ: issuer or index. COM: the commodity; two commodities are " & _
+            "distinct as MAR21.84 says (for electricity, each region and each delivery interval such as peak " & _
+            "or off-peak). FX: the currency."
+        CommentNote = "Free text; the run does not read it."
+
+'------------------------------------------------------------------------------
+' WRITE THE NOTES OF THE SHEET
+'------------------------------------------------------------------------------
+    'Write one note per column of the sheet, in the order of its captions
+        Select Case sheetName
+            Case SH_IN_DELTA
+                ReDim Notes(1 To 8)
+                Notes(1) = IdNote
+                Notes(2) = RiskNote
+                Notes(3) = BucketNote
+                Notes(4) = QualifierNote
+                Notes(5) = "GIRR: YIELD (blank means YIELD), INFLATION or XCCY. CSR_NS: BOND (blank) or CDS. EQ: SPOT " & _
+                    "(blank) or REPO. COM: delivery location, free text. FX: none."
+                Notes(6) = "Years, on a regulatory vertex only: GIRR YIELD 0.25, 0.5, 1, 2, 3, 5, 10, 15, 20, 30; CSR_NS " & _
+                    "0.5, 1, 3, 5, 10; COM 0 (spot), 0.25 ... 30. GIRR INFLATION and XCCY, EQ and FX: not read. " & _
+                    "Assign other maturities to the vertices first (MAR21.8)."
+                Notes(7) = "In the reporting currency, as MAR21.19-MAR21.24 define it: GIRR and CSR_NS, PV change for 1 bp /" & _
+                    " 0.0001; EQ, COM and FX, PV change for a 1% relative shift / 0.01. Rows with the same risk " & _
+                    "factor are netted (MAR21.4(2))."
+                Notes(8) = CommentNote
+            Case SH_IN_VEGA
+                ReDim Notes(1 To 9)
+                Notes(1) = IdNote
+                Notes(2) = RiskNote
+                Notes(3) = BucketNote
+                Notes(4) = QualifierNote
+                Notes(5) = "The delta sub-type of the same risk factor: GIRR YIELD (or blank), INFLATION or XCCY; CSR_NS " & _
+                    "BOND or CDS, merged per name; EQ SPOT or blank (REPO has no vega); COM delivery location; FX " & _
+                    "none."
+                Notes(6) = "Years, on a vega vertex: 0.5, 1, 3, 5 or 10."
+                Notes(7) = "GIRR YIELD only: the residual maturity of the underlying, 0.5, 1, 3, 5 or 10 years. Blank on " & _
+                    "every other row; GIRR INFLATION and XCCY take the option maturity only (MAR21.8 FAQ4)."
+                Notes(8) = "Vega times implied volatility, in the reporting currency (MAR21.25)."
+                Notes(9) = CommentNote
+            Case SH_IN_CURV
+                ReDim Notes(1 To 9)
+                Notes(1) = IdNote
+                Notes(2) = RiskNote
+                Notes(3) = BucketNote
+                Notes(4) = QualifierNote
+                Notes(5) = "GIRR: YIELD or blank (no curvature for INFLATION and XCCY). CSR_NS: BOND or CDS, merged per " & _
+                    "issuer. EQ: SPOT or blank. COM: delivery location, merged per commodity. FX: none."
+                Notes(6) = "CVR up in the reporting currency: net across instruments for the risk factor, positive for a " & _
+                    "loss, after the prescribed upward shock and before any FX divisor (MAR21.5, MAR21.98-MAR21.99)."
+                Notes(7) = "CVR down in the reporting currency: as CVR up, for the downward shock."
+                Notes(8) = "FX only: TRUE when the option references the reporting currency; the FX curvature divisor of " & _
+                    "Control does not apply to that row (MAR21.98)."
+                Notes(9) = CommentNote
+            Case SH_IN_DRC
+                ReDim Notes(1 To 10)
+                Notes(1) = IdNote
+                Notes(2) = "Name of the obligor; required. A short offsets a long of the same obligor when its seniority is " & _
+                    "equal or lower (MAR22.19)."
+                Notes(3) = "CORP, SOV or LGM (local governments and municipalities); see P_DRC."
+                Notes(4) = "AAA, AA, A, BBB, BB, B, CCC, UNRATED or DEFAULTED (MAR22.24); sets the risk weight."
+                Notes(5) = "EQUITY, NON_SENIOR, SENIOR or COVERED; sets the rank for the offset and the LGD: 100%, 100%, " & _
+                    "75%, 25% (MAR22.12)."
+                Notes(6) = "Signed, in the reporting currency: positive for a long, negative for a short."
+                Notes(7) = "Signed market value in the reporting currency. Jump-to-default = LGD x notional + (market value " & _
+                    "- notional)."
+                Notes(8) = "Years, for the maturity scaling: floor three months, cap one year. Blank counts as one year. " & _
+                    "Cash equity: three months or at least one year (MAR22.16)."
+                Notes(9) = "Optional override of the LGD, as a fraction, for example 0.75. Blank: the LGD of the seniority."
+                Notes(10) = CommentNote
+            Case SH_IN_RRAO
+                ReDim Notes(1 To 4)
+                Notes(1) = IdNote
+                Notes(2) = "EXOTIC, an exotic underlying (1.0%), or OTHER, other residual risks (0.1%) (MAR23.8)."
+                Notes(3) = "Gross notional in the reporting currency (MAR23.8)."
+                Notes(4) = CommentNote
+            Case Else
+                InputNotes = Array()
+                Exit Function
+        End Select
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return the notes of the sheet
+        InputNotes = Notes
+
+End Function
 
 '
 '------------------------------------------------------------------------------

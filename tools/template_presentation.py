@@ -116,6 +116,72 @@ def _normal_font(styles: ET.Element) -> None:
     ET.SubElement(normal, _tag("family"), val="2")
 
 
+NOTE_WIDTH_PT = 300.0
+NOTE_LINE_PT = 12.75
+NOTE_LINE_CHARS = 52
+
+
+def _note_shapes(parts: dict[str, bytes], target: str, map_id: int) -> None:
+    """Write the VML shape of each note of a sheet (#346).
+
+    LibreOffice saves the notes of a sheet with an empty VML drawing, which holds the box of
+    each note; Excel draws a note from that box. Each note gets a hidden box 300 pt wide, as
+    high as its text, anchored to the right of its cell, as Excel writes it."""
+    rels_path = target.replace("worksheets/", "worksheets/_rels/") + ".rels"
+    if rels_path not in parts:
+        return
+    rels = ET.fromstring(parts[rels_path])
+    comments_target = vml_target = None
+    for rel in rels:
+        kind = rel.attrib["Type"].rsplit("/", 1)[-1]
+        path = "xl/" + rel.attrib["Target"].replace("../", "")
+        if kind == "comments":
+            comments_target = path
+        elif kind == "vmlDrawing":
+            vml_target = path
+    if comments_target is None or vml_target is None:
+        return
+    sheet = ET.fromstring(parts[target])
+    widths: dict[int, float] = {}
+    for col in sheet.findall(f"{_tag('cols')}/{_tag('col')}"):
+        for number in range(int(col.attrib["min"]), int(col.attrib["max"]) + 1):
+            widths[number] = float(col.attrib.get("width", "8.43"))
+    comments = ET.fromstring(parts[comments_target])
+    shapes = []
+    for index, comment in enumerate(comments.iter(_tag("comment")), start=1):
+        reference = comment.attrib["ref"]
+        column = 0
+        for letter in _group(re.match(r"[A-Z]+", reference)):
+            column = column * 26 + ord(letter) - 64
+        row = int(_group(re.search(r"\d+", reference)))
+        text = "".join(node.text or "" for node in comment.iter(_tag("t")))
+        height = NOTE_LINE_PT * (len(text) // NOTE_LINE_CHARS + 2)
+        # The box starts on the next column and spans the columns its width covers
+        right, covered = column + 1, 0.0
+        while covered < NOTE_WIDTH_PT:
+            covered += (widths.get(right, 8.43) * 7 + 5) * 0.75
+            right += 1
+        bottom = row - 1 + int(height // 20) + 1
+        shapes.append(
+            f'<v:shape id="_x0000_s{map_id * 1024 + index}" type="#_x0000_t202" '
+            f'style="position:absolute;margin-left:0;margin-top:0;width:{NOTE_WIDTH_PT:g}pt;height:{height:g}pt;'
+            f'z-index:{index};visibility:hidden" fillcolor="#ffffe1" o:insetmode="auto">'
+            '<v:fill color2="#ffffe1"/><v:shadow on="t" color="black" obscured="t"/>'
+            '<v:path o:connecttype="none"/><v:textbox style="mso-direction-alt:auto">'
+            '<div style="text-align:left"></div></v:textbox>'
+            '<x:ClientData ObjectType="Note"><x:MoveWithCells/><x:SizeWithCells/>'
+            f"<x:Anchor>{column}, 15, {row - 1}, 10, {right - 1}, 15, {bottom}, 4</x:Anchor>"
+            f"<x:AutoFill>False</x:AutoFill><x:Row>{row - 1}</x:Row><x:Column>{column - 1}</x:Column>"
+            "</x:ClientData></v:shape>")
+    parts[vml_target] = (
+        '<xml xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" '
+        'xmlns:x="urn:schemas-microsoft-com:office:excel">'
+        f'<o:shapelayout v:ext="edit"><o:idmap v:ext="edit" data="{map_id}"/></o:shapelayout>'
+        '<v:shapetype id="_x0000_t202" coordsize="21600,21600" o:spt="202" path="m,l,21600r21600,l21600,xe">'
+        '<v:stroke joinstyle="miter"/><v:path gradientshapeok="t" o:connecttype="rect"/></v:shapetype>'
+        + "".join(shapes) + "</xml>").encode("utf-8")
+
+
 def normalize(path: Path) -> None:
     """Restore presentation only; never change cell values or formulas."""
     palette = _palette()
@@ -193,6 +259,7 @@ def normalize(path: Path) -> None:
         if role != "TAB_OUTPUT":
             ET.SubElement(names, _tag("definedName"), name="_xlnm.Print_Area", localSheetId=str(index)).text = f"{quoted}!$B$1:${last_col}${last_row}"
         parts[target] = ET.tostring(root, encoding="utf-8", xml_declaration=True)
+        _note_shapes(parts, target, index + 1)
     _lock_structure(book)
     # definedNames precedes calcPr/external-link metadata in workbook order.
     book.remove(names)

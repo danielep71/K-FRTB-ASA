@@ -255,6 +255,19 @@ built with `-FromSource` gets them from `M_Setup`. The Excel check
 `KEY_HIGHLIGHTS` types a repeat into every table after **Reset parameters** and
 checks that it turns red.
 
+### 📝 Header notes
+
+Each column header of the five input sheets carries a note, shown when the
+pointer rests on the header, that says what the column holds and which values
+the run accepts: the risk classes, buckets, qualifiers, sub-types and vertices,
+the definition of each amount and the paragraph of MAR21 to MAR23 it follows
+(#346). `M_Setup.InputNotes` holds the texts and `BuildInputSheet` writes them,
+so **Load sample data** writes them again; a protected sheet is opened for the
+notes and protected again. LibreOffice saves notes without their boxes, so
+`tools/template_presentation.py` writes a box for each note into the template.
+The Excel check `HEADER_NOTES` reads every note after **Load sample data**. The
+README sheet keeps the same conventions in one place.
+
 ### 🧭 Navigation
 
 The workbook opens on `Home`, which lists every sheet once with its role and a

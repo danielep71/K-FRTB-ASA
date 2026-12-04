@@ -31,7 +31,7 @@ Option Explicit
 '   Nothing at module level
 '
 ' BEHAVIOR
-'   Runs the sixteen checks in a fixed order and collects one line per check
+'   Runs the seventeen checks in a fixed order and collects one line per check
 '   (check name, PASS, FAIL or SKIPPED, and a detail). Writes the lines to the
 '   Acceptance sheet, which it adds when it is missing, with RESULT=PASS or
 '   RESULT=FAIL in cell C2.
@@ -60,8 +60,8 @@ Option Explicit
 '   tools/Check-FRTB-Excel.ps1 runs it in desktop Excel.
 '   Test_RunAcceptance_Silent: the same, with the checks only Excel can make
 '   (the window panes, the autofilters, the column widths, the displayed
-'   values, the sheet view, the data validation, the navigation bar, the key
-'   highlights and the protection) SKIPPED; the LibreOffice tests run it.
+'   values, the sheet view, the data validation, the header notes, the navigation
+'   bar, the key highlights and the protection) SKIPPED; the LibreOffice tests run it.
 '   Test_RunAcceptanceSubset_Silent: the same for the checks named in a list, or the smoke
 '   set for SMOKE, which leaves out the three that take most of the time (DATA_VALIDATION,
 '   KEY_HIGHLIGHTS, NUMERIC_TEXT); a LEFT_OUT line of the report names the checks not run.
@@ -91,9 +91,9 @@ Option Explicit
 
     Private Const ALL_CHECKS            As String = "SAMPLE_RUN,FAILED_RUN,CLEAR_OUTPUTS,NUMERIC_TEXT,UNDEFINED_SUB_TYPES," & _
         "FROZEN_PANES,AUTOFILTERS,CONTROL_DESCRIPTIONS,DISPLAYED_VALUES,NO_DATES,SHEET_VIEW,DATA_VALIDATION," & _
-        "NAVIGATION,KEY_HIGHLIGHTS,PROTECTION,INVALID_ROW_VARIANT"                              'Every check, in the order they run
+        "HEADER_NOTES,NAVIGATION,KEY_HIGHLIGHTS,PROTECTION,INVALID_ROW_VARIANT"                              'Every check, in the order they run
     Private Const SMOKE_CHECKS          As String = "SAMPLE_RUN,FAILED_RUN,CLEAR_OUTPUTS,UNDEFINED_SUB_TYPES,FROZEN_PANES," & _
-        "AUTOFILTERS,CONTROL_DESCRIPTIONS,DISPLAYED_VALUES,NO_DATES,SHEET_VIEW,NAVIGATION,PROTECTION," & _
+        "AUTOFILTERS,CONTROL_DESCRIPTIONS,DISPLAYED_VALUES,NO_DATES,SHEET_VIEW,HEADER_NOTES,NAVIGATION,PROTECTION," & _
         "INVALID_ROW_VARIANT"                                                                   'The checks of the smoke profile
 
 '------------------------------------------------------------------------------
@@ -185,7 +185,7 @@ Public Sub Test_RunAcceptance_Silent()
 '
 ' BEHAVIOR
 '   Calls RunAll with False, so the checks that read Excel's window, fonts,
-'   column widths, validation rules, shapes, conditional formats or protection
+'   column widths, validation rules, notes, shapes, conditional formats or protection
 '   report SKIPPED.
 '
 ' ERROR POLICY
@@ -224,7 +224,7 @@ Public Sub Test_RunAcceptanceSubset_Silent(ByVal checks As String)
 ' WHY THIS EXISTS
 '   The smoke profile of tools/Check-FRTB-Excel.ps1 runs the checks that are quick, and a
 '   change to one area can run the checks of that area alone. The three checks that rewrite
-'   every parameter sheet take 70 of the 100 seconds of the sixteen.
+'   every parameter sheet took 70 of the 100 seconds of the sixteen of the full check of 6b10581.
 '
 ' INPUTS
 '   checks
@@ -365,7 +365,7 @@ Private Sub RunAll(ByVal inExcel As Boolean, ByVal only As String)
 '                                RUN ALL CHECKS
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Runs the sixteen checks in order, or those of a list, and writes the report.
+'   Runs the seventeen checks in order, or those of a list, and writes the report.
 '
 ' WHY THIS EXISTS
 '   The public macros differ only in whether the Excel-only checks run and in which checks
@@ -430,6 +430,7 @@ Private Sub RunAll(ByVal inExcel As Boolean, ByVal only As String)
         RunCheck "NO_DATES"
         RunCheck "SHEET_VIEW"
         RunCheck "DATA_VALIDATION"
+        RunCheck "HEADER_NOTES"
         RunCheck "NAVIGATION"
         RunCheck "KEY_HIGHLIGHTS"
         RunCheck "PROTECTION"
@@ -467,7 +468,7 @@ Private Sub RunCheck(ByVal checkName As String)
 '     Name of the check: SAMPLE_RUN, FAILED_RUN, CLEAR_OUTPUTS,
 '     NUMERIC_TEXT, UNDEFINED_SUB_TYPES, FROZEN_PANES, AUTOFILTERS,
 '     CONTROL_DESCRIPTIONS, DISPLAYED_VALUES, NO_DATES, SHEET_VIEW,
-'     DATA_VALIDATION, NAVIGATION, KEY_HIGHLIGHTS, PROTECTION or
+'     DATA_VALIDATION, HEADER_NOTES, NAVIGATION, KEY_HIGHLIGHTS, PROTECTION or
 '     INVALID_ROW_VARIANT
 '
 ' RETURNS
@@ -483,7 +484,7 @@ Private Sub RunCheck(ByVal checkName As String)
 '   FAIL with the text "Error <number>: <description>". Nothing is raised.
 '
 ' DEPENDENCIES
-'   The sixteen Check functions, CloseWriteWindows (CORE_Util), mReport.
+'   The seventeen Check functions, CloseWriteWindows (CORE_Util), mReport.
 '
 ' NOTES
 '   CloseWriteWindows is called because a check may fail inside a write window.
@@ -542,6 +543,8 @@ Private Sub RunCheck(ByVal checkName As String)
                 CheckResult = CheckSheetView(CheckDetail)
             Case "DATA_VALIDATION"
                 CheckResult = CheckDataValidation(CheckDetail)
+            Case "HEADER_NOTES"
+                CheckResult = CheckHeaderNotes(CheckDetail)
             Case "NAVIGATION"
                 CheckResult = CheckNavigation(CheckDetail)
             Case "KEY_HIGHLIGHTS"
@@ -1895,6 +1898,100 @@ Private Function CheckNoDates(ByRef detail As String) As String
                 IIf(DateCount > MAX_LISTED, "and more", "")
             CheckNoDates = "FAIL"
         End If
+
+End Function
+
+Private Function CheckHeaderNotes(ByRef detail As String) As String
+
+'
+'------------------------------------------------------------------------------
+'                            CHECK THE HEADER NOTES
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Checks that every column header of the five input sheets carries a note that explains
+'   the field (#346).
+'
+' WHY THIS EXISTS
+'   The notes are written by BuildInputSheet, which Load sample data runs too; on a sheet
+'   protected for the interface only a note may need the sheet opened, as a conditional
+'   format does. In the full run this check follows DATA_VALIDATION, which runs Load sample
+'   data, so it reads the notes that command wrote.
+'
+' INPUTS
+'   detail
+'     Receives the problems found, or the number of notes
+'
+' RETURNS
+'   SKIPPED when the host is not Excel, PASS when every header has a note, otherwise FAIL.
+'
+' BEHAVIOR
+'   For each input sheet, reads the header row from the first column to the first blank
+'   caption and records a header without a note, or with an empty one.
+'
+' ERROR POLICY
+'   None. An error raised by the sheet calls is caught by RunCheck.
+'
+' DEPENDENCIES
+'   GetSheet, TableCell, LAYOUT_HEADER_ROW, SH_IN_DELTA, SH_IN_VEGA, SH_IN_CURV, SH_IN_DRC,
+'   SH_IN_RRAO, mInExcel.
+'
+' NOTES
+'   Excel only: LibreOffice keeps the notes in the file, which tests/test_template.py reads,
+'   but its Range.Comment returns Nothing.
+'
+' UPDATED
+'   2026-12-04
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "TEST_Acceptance.CheckHeaderNotes"
+
+    Dim SheetName               As Variant      'Input sheet being checked
+    Dim InputSheet              As Object       'Input sheet being checked
+    Dim HeaderCell              As Object       'Header cell being read
+    Dim ColumnIndex             As Long         'Column of the header being read
+    Dim NoteCount               As Long         'Headers with a note
+    Dim Problems                As String       'Problems found, each ending with a semicolon
+
+'------------------------------------------------------------------------------
+' CHECK HOST
+'------------------------------------------------------------------------------
+    'Report SKIPPED outside Excel
+        If Not mInExcel Then
+            detail = "Excel only: the notes as Excel reads them"
+            CheckHeaderNotes = "SKIPPED"
+            Exit Function
+        End If
+
+'------------------------------------------------------------------------------
+' CHECK THE NOTES
+'------------------------------------------------------------------------------
+    'Read every header of each input sheet and record one without a note
+        For Each SheetName In Array(SH_IN_DELTA, SH_IN_VEGA, SH_IN_CURV, SH_IN_DRC, SH_IN_RRAO)
+            Set InputSheet = GetSheet(CStr(SheetName))
+            ColumnIndex = 1
+            Set HeaderCell = TableCell(InputSheet, LAYOUT_HEADER_ROW, ColumnIndex)
+            Do While CStr(HeaderCell.Value) <> vbNullString
+                If HeaderCell.Comment Is Nothing Then
+                    Problems = Problems & InputSheet.Name & "!" & HeaderCell.Address(False, False) & " has no note; "
+                ElseIf Len(HeaderCell.Comment.Text) = 0 Then
+                    Problems = Problems & InputSheet.Name & "!" & HeaderCell.Address(False, False) & " has an empty note; "
+                Else
+                    NoteCount = NoteCount + 1
+                End If
+                ColumnIndex = ColumnIndex + 1
+                Set HeaderCell = TableCell(InputSheet, LAYOUT_HEADER_ROW, ColumnIndex)
+            Loop
+        Next SheetName
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return the problems, or the number of notes on a pass
+        detail = IIf(Problems = vbNullString, NoteCount & " notes on the headers of the five input sheets", Problems)
+        CheckHeaderNotes = IIf(Problems = vbNullString, "PASS", "FAIL")
 
 End Function
 
