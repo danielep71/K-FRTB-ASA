@@ -450,6 +450,16 @@ def test_the_macros_the_ribbon_stage_runs_exist_with_the_signatures_it_passes():
         assert call in flat, call
 
 
+
+def test_the_export_pastes_the_formats_before_the_values():
+    # A value written to a General cell is read as typed: an ID such as 007 in the Reference
+    # column of the Log would become 7. The text format must be in place first (#418)
+    main = (ROOT / "src" / "modules" / "M_Main.bas").read_text(encoding="utf-8").replace("\r\n", "\n")
+    export = main.split("Public Function ExportResultsTo", 1)[1].split("End Function", 1)[0]
+    formats = export.index("TargetSheet.Range(CopyAddress).PasteSpecial -4122")
+    values = export.index("TargetSheet.Range(CopyAddress).Value = SourceSheet.Range(CopyAddress).Value")
+    assert formats < values
+
 def test_each_acceptance_check_reports_its_seconds_and_the_log_lists_them():
     acceptance = (ROOT / "tests" / "modules" / "TEST_Acceptance.bas").read_text(encoding="cp1252")
     run = acceptance.split("Private Sub RunCheck", 1)[1].split("Private Sub WriteReport", 1)[0]

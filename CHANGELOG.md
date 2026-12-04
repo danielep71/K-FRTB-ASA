@@ -783,6 +783,11 @@ Unreleased describe integrated work, not a published version.
 
 ### Fixed
 
+- **Export results** keeps a text that looks like a number as text. It wrote the values into the new
+  workbook before pasting the formats, so a value landed in a General cell and was read as typed: an
+  ID such as `007` in the `Reference` column of the `Log` became 7. It now pastes the formats and the
+  column widths first (#418).
+
 - "Credit quality" on `In_DRC` clears its filter arrow: its column is 18 wide instead of 14. The full
   Excel check of `425b49a` showed it as the one header that still touched the arrow after #415.
   `test_headers_fit_their_cells` missed it because it measured columns in the pixels of Calibri 11;
