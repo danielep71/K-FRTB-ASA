@@ -7,6 +7,15 @@ Unreleased describe integrated work, not a published version.
 
 ### Added
 
+- A note on each column header of the five input sheets, as the reference template has (#346): what
+  the column holds and which values the run accepts, with the MAR paragraph it follows. The 40
+  notes are in `M_Setup.InputNotes`; `BuildInputSheet` writes them through `CORE_Util.WriteHeaderNotes`,
+  which opens a protected sheet for them, so **Load sample data** writes them again. LibreOffice
+  saves notes with an empty VML drawing, so `tools/template_presentation.py` writes one box per note
+  into the template. A new Excel acceptance check, `HEADER_NOTES`, reads every note after **Load
+  sample data**; it is in the smoke profile, and the full check has seventeen acceptance checks.
+  Tests pin the notes, their boxes and that the tenor notes list the vertices of `P_General`.
+
 - The record of the unattended Excel check of November 28, 2026 on `6b10581`
   ([`docs/evidence/2026-11-28-excel-check-6b10581.md`](docs/evidence/2026-11-28-excel-check-6b10581.md),
   #346, #353): 33 of 33 PASS with the full profile, the first with the ribbon stage, the realigned

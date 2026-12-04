@@ -69,7 +69,7 @@ Option Private Module
 '   ToDouble, IsNumber, ToBool, ToText, BucketLabel, MaxD, MinD, NearlyEqual, TenorKey,
 '   ParseNumberList, InNumberList.
 '   Sorting: BucketLess, SortLabels.
-'   Formatting: WriteTableHeader, FormatDataRows, HeaderCaption, FormatBorders,
+'   Formatting: WriteTableHeader, WriteHeaderNotes, FormatDataRows, HeaderCaption, FormatBorders,
 '   ExtendPrintArea.
 '   Output placeholders: WriteOutputPlaceholder.
 '   Log: ResetLog, LogMessage, LogErrorCount, LogWarningCount.
@@ -2507,6 +2507,90 @@ Public Sub WriteTableHeader( _
     'Draw the borders and extend the print area
         FormatBorders ws.Range(TableCell(ws, r, 1), TableCell(ws, r, ColumnCount)), COLOR_GRID, 1
         ExtendPrintArea ws, r, LAYOUT_FIRST_COL + ColumnCount - 1
+
+End Sub
+
+Public Sub WriteHeaderNotes(ByVal ws As Object, ByVal r As Long, ByVal notes As Variant)
+
+'
+'------------------------------------------------------------------------------
+'                       WRITE THE NOTES OF A HEADER ROW
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Puts a note on each cell of a table header row, which Excel shows when the pointer
+'   rests on the header.
+'
+' WHY THIS EXISTS
+'   The input sheets explain each field in a note on its header, as the reference template
+'   does (#346).
+'
+' INPUTS
+'   ws
+'     Sheet of the table
+'
+'   r
+'     Header row
+'
+'   notes
+'     Array with the text of each column, in the order of the columns; an empty text puts
+'     no note
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Opens a protected sheet (LiftSheetProtection), removes the note of each header cell and
+'   adds the new one, sized to its text, and protects the sheet again
+'   (RestoreSheetProtection).
+'
+' ERROR POLICY
+'   Best effort (On Error Resume Next): a host that refuses a note, or its size, leaves the
+'   header as it is.
+'
+' DEPENDENCIES
+'   TableCell, LiftSheetProtection, RestoreSheetProtection.
+'
+' NOTES
+'   A sheet protected for the interface only may refuse a new note to a macro, as it refuses
+'   a conditional format, so the sheet is opened for the notes.
+'
+' UPDATED
+'   2026-12-04
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Util.WriteHeaderNotes"
+    Const NOTE_WIDTH            As Double = 300     'Width of a note, in points
+    Const NOTE_LINE_HEIGHT      As Double = 12.75   'Height of one line of a note, in points
+    Const NOTE_LINE_CHARS       As Long = 52        'Characters on one line of a note
+
+    Dim NoteIndex               As Long         'Position of the note in the array
+    Dim NoteCell                As Object       'Header cell that takes the note
+    Dim NoteText                As String       'Text of the note
+    Dim WasLifted               As Boolean      'True when the sheet was protected and is open for the notes
+
+'------------------------------------------------------------------------------
+' WRITE THE NOTES
+'------------------------------------------------------------------------------
+    'Ignore errors from the host and open a protected sheet
+        On Error Resume Next
+        WasLifted = LiftSheetProtection(ws)
+    'Replace the note of each header cell, sized to the lines of its text
+        For NoteIndex = LBound(notes) To UBound(notes)
+            Set NoteCell = TableCell(ws, r, NoteIndex - LBound(notes) + 1)
+            NoteText = CStr(notes(NoteIndex))
+            NoteCell.ClearComments
+            If Len(NoteText) > 0 Then
+                NoteCell.AddComment NoteText
+                NoteCell.Comment.Shape.Width = NOTE_WIDTH
+                NoteCell.Comment.Shape.Height = NOTE_LINE_HEIGHT * (Len(NoteText) \ NOTE_LINE_CHARS + 2)
+            End If
+        Next NoteIndex
+    'Protect the sheet again and restore normal error handling
+        If WasLifted Then RestoreSheetProtection ws
+        On Error GoTo 0
 
 End Sub
 

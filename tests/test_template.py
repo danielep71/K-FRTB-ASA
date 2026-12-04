@@ -400,3 +400,48 @@ def test_table_headers_are_30_points_high_like_the_reference_template():
                         and cell.font.sz == 11 and cell.value not in (None, "")):
                     heights[(ws.title, cell.row)] = ws.row_dimensions[cell.row].height
     assert heights and {key: value for key, value in heights.items() if value != 30} == {("Home", 6): 46}
+
+
+INPUT_SHEETS = ("In_Delta", "In_Vega", "In_Curvature", "In_DRC", "In_RRAO")
+
+
+def test_every_input_header_explains_its_field_in_a_note():
+    """Each column header of an input sheet carries a note, as in the reference template (#346),
+    and no other sheet has one."""
+    wb = openpyxl.load_workbook(build_template.TEMPLATE)
+    for ws in wb:
+        notes = {cell.coordinate: cell.comment.text for row in ws.iter_rows() for cell in row if cell.comment}
+        if ws.title not in INPUT_SHEETS:
+            assert notes == {}, ws.title
+            continue
+        headers = [cell for cell in ws[5] if cell.value not in (None, "") and cell.column >= 3]
+        assert sorted(notes) == sorted(cell.coordinate for cell in headers), ws.title
+        assert all(len(text) > 20 for text in notes.values()), ws.title
+
+
+def test_every_note_has_its_box_in_the_vml_drawing():
+    """LibreOffice saves notes with an empty VML drawing; the template gets one hidden box per note,
+    at the note's row and column, so that Excel draws it (#346)."""
+    with zipfile.ZipFile(build_template.TEMPLATE) as archive:
+        names = archive.namelist()
+        for comments in (name for name in names if re.fullmatch(r"xl/comments\d+\.xml", name)):
+            refs = re.findall(r'<comment ref="([A-Z]+)(\d+)"', archive.read(comments).decode("utf-8"))
+            sheet = next(name for name in names if name.startswith("xl/worksheets/_rels/")
+                         and comments.split("/")[-1] in archive.read(name).decode("utf-8"))
+            vml = re.search(r'Target="\.\./drawings/(vmlDrawing\d+\.vml)"', archive.read(sheet).decode("utf-8"))
+            assert vml is not None, sheet
+            drawing = archive.read("xl/drawings/" + vml.group(1)).decode("utf-8")
+            boxes = re.findall(r"<x:Row>(\d+)</x:Row><x:Column>(\d+)</x:Column>", drawing)
+            expected = [(str(int(row) - 1), str(openpyxl.utils.column_index_from_string(col) - 1)) for col, row in refs]
+            assert sorted(boxes) == sorted(expected) and drawing.count('ObjectType="Note"') == len(refs), sheet
+
+
+def test_the_tenor_notes_list_the_vertices_the_run_accepts():
+    """The notes say what the run accepts: the tenor note of In_Delta lists the GIRR and CSR
+    vertices of P_General, and the vega maturity note its vega maturities."""
+    wb = openpyxl.load_workbook(build_template.TEMPLATE)
+    general = {row[2].value: row[3].value for row in wb["P_General"].iter_rows(min_row=7) if row[2].value}
+    tenor_note = wb["In_Delta"]["H5"].comment.text
+    for key in ("GIRR_TENORS", "CSR_TENORS"):
+        assert ", ".join(str(general[key]).split(",")) in tenor_note, key
+    assert ", ".join(str(general["VEGA_MATURITIES"]).split(",")[:-1]) in wb["In_Vega"]["H5"].comment.text
