@@ -1,7 +1,7 @@
 # 🧪 Validation
 
 [![Reconciliation: LibreOffice vs reference](https://img.shields.io/badge/reconciliation-LibreOffice%20vs%20reference-2ea44f)](#automated-checks)
-[![Excel evidence: recorded](https://img.shields.io/badge/Excel%20evidence-recorded%206777292-2ea44f)](evidence/2026-11-26-excel-check-6777292.md)
+[![Excel evidence: recorded](https://img.shields.io/badge/Excel%20evidence-recorded%206b10581-2ea44f)](evidence/2026-11-28-excel-check-6b10581.md)
 [![Parameters: BIS checked](https://img.shields.io/badge/parameters-BIS%20checked-1f3a5f)](methodology.md#bis-check)
 
 This document states what is checked automatically, how, and what is not
@@ -97,9 +97,15 @@ macros and saves the result as `.xlsx`.
     PASS: all of the above, after every VBA module was reformatted in the house
     style (#374) and the launchers were added (#386), with the key highlights
     of the duplicate-key rule (#350), the test catalogue (#352) and both round
-    trips of the reformatted modules.
+    trips of the reformatted modules;
+  * the same [check](evidence/2026-11-28-excel-check-6b10581.md) on `6b10581`, 33 of 33
+    PASS: all of the above, with the ribbon stage (the build with the tab, its
+    callbacks, the part kept by Excel, its round trip and its synchronization,
+    #353), the realigned sheet frame (#398-#402) and the sheets protected for
+    the interface only (#403-#405), and the seconds of each acceptance check
+    (#406). The tab on the screen and a click on its commands need a person.
 
-  A change after `6777292` needs a new run. Not yet run in Excel:
+  A change after `6b10581` needs a new run. Not yet run in Excel:
   `Dev_ExportModules`, and printing. Other Excel versions,
   32-bit Excel and other regional settings, such as the period decimal
   separator, are untested.

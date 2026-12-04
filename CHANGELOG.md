@@ -7,6 +7,16 @@ Unreleased describe integrated work, not a published version.
 
 ### Added
 
+- The record of the unattended Excel check of November 28, 2026 on `6b10581`
+  ([`docs/evidence/2026-11-28-excel-check-6b10581.md`](docs/evidence/2026-11-28-excel-check-6b10581.md),
+  #346, #353): 33 of 33 PASS with the full profile, the first with the ribbon stage, the realigned
+  sheet frame (#398 to #402) and the sheets protected for the interface only (#403). It tells how
+  the failures of the full runs on `db9e3c9` and `e1d656a` were fixed (#404, #405) and where the ten
+  minutes of the check go. Its 23 pictures are added as
+  `docs/assets/screenshots/check-6b10581-<sheet>.png`; the README gallery uses four of them. The
+  README, the scope, the validation record, the repository structure, the Excel evidence guide and
+  the documentation index name the run.
+
 - A smoke profile of the Excel check, for every change as it is made. `Check-FRTB-Excel.ps1 -Smoke`
   is the quick profile without the three acceptance checks that take most of the time:
   `NUMERIC_TEXT`, `DATA_VALIDATION` and `KEY_HIGHLIGHTS` took 10, 38 and 21 of the 100 seconds of the
