@@ -20,7 +20,8 @@ import lo_runner
 REPO_ROOT = Path(__file__).resolve().parents[1]
 HOST_INDEPENDENT = ("SAMPLE_RUN", "FAILED_RUN", "CLEAR_OUTPUTS", "NUMERIC_TEXT", "UNDEFINED_SUB_TYPES",
                     "NO_DATES", "INVALID_ROW_VARIANT")
-EXCEL_ONLY = ("FROZEN_PANES", "AUTOFILTERS", "CONTROL_DESCRIPTIONS", "DISPLAYED_VALUES", "SHEET_VIEW")
+EXCEL_ONLY = ("FROZEN_PANES", "AUTOFILTERS", "CONTROL_DESCRIPTIONS", "DISPLAYED_VALUES", "SHEET_VIEW", "DATA_VALIDATION",
+              "HEADER_NOTES", "NAVIGATION", "KEY_HIGHLIGHTS", "PROTECTION")
 
 
 def test_the_acceptance_data_is_current():
@@ -55,3 +56,79 @@ def test_the_excel_only_checks_are_skipped_outside_excel(acceptance_report):
     assert set(rows) == set(HOST_INDEPENDENT) | set(EXCEL_ONLY)
     for name in EXCEL_ONLY:
         assert rows[name][0] == "SKIPPED", (name, rows[name])
+
+
+def test_the_log_names_the_row_and_the_reference_of_every_finding(lo_default_path, tmp_path):
+    """After the invalid-row variant, the Log carries the sheet row and the ID of each rejected row,
+    and the obligor of an obligor finding, with the messages unchanged (#350)."""
+    out = tmp_path / "variant.xlsx"
+    errors = lo_runner.run(out, ["TEST_Acceptance.Test_RunAcceptance_Silent"], input_book=lo_default_path)
+    assert errors == [], errors
+    wb = openpyxl.load_workbook(out, data_only=True)
+    header = [c.value for c in wb["Log"][5]][2:7]
+    assert header == ["Level", "Source", "Message", "Row", "Reference"]
+    findings = [r for r in wb["Log"].iter_rows(min_row=6, min_col=3, max_col=7, values_only=True) if r[0] in ("ERROR", "WARN")]
+    assert len(findings) == 23, findings  # 22 errors and 1 warning
+    for level, source, message, row, reference in findings:
+        if " row " in str(source):
+            sheet, _, number = str(source).rpartition(" row ")
+            number_of_row = int(number)
+            assert row == number_of_row, (source, row)
+            ids = [c.value for c in wb[sheet]["C"]]  # column C holds the ID of an input row
+            expected_id = ids[number_of_row - 1]
+            assert reference == (str(expected_id) if expected_id not in (None, "") else None), (source, reference)
+        else:
+            assert reference, (level, source, message)  # an obligor-level finding names the obligor
+
+
+def test_every_finding_has_a_code_a_field_and_an_origin(lo_default_path, tmp_path):
+    """After the invalid-row variant, each finding of the Log carries a stable code, the input
+    column it is about and the part of the run that found it, as the findings of the reference
+    template do (#346); the origin is the part of the code before its first hyphen."""
+    out = tmp_path / "variant.xlsx"
+    errors = lo_runner.run(out, ["TEST_Acceptance.Test_RunAcceptance_Silent"], input_book=lo_default_path)
+    assert errors == [], errors
+    wb = openpyxl.load_workbook(out, data_only=True)
+    assert [c.value for c in wb["Log"][5]][7:10] == ["Code", "Field", "Origin"]
+    rows = list(wb["Log"].iter_rows(min_row=6, min_col=3, max_col=10, values_only=True))
+    findings = [r for r in rows if r[0] in ("ERROR", "WARN")]
+    assert len(findings) == 23, findings
+    for _level, source, message, _row, _reference, code, field, origin in findings:
+        assert code and origin == str(code).split("-")[0] and origin in ("SBM", "DRC", "RRAO", "PARAM"), (message, code)
+        assert field, (message, code)
+        # The field is the caption the input sheet shows over that column
+        sheet = str(source).rpartition(" row ")[0] or str(source)
+        if sheet.startswith("In_"):
+            assert field in [c.value for c in wb[sheet][5]], (message, field)
+    info = [r for r in rows if r[0] == "INFO"]
+    assert info and all(str(r[5]).startswith("RUN-") and r[7] == "RUN" for r in info), info
+
+
+def test_every_log_call_names_its_code():
+    """Each LogMessage call of the engine passes a code whose origin is a known part of the run
+    (#346): the 46 of the run and its checks, and the 3 of Validate inputs."""
+    import re
+    calls = []
+    for module in ("CORE_SBM", "CORE_DRC", "CORE_RRAO", "M_Main", "CORE_Util"):
+        text = (REPO_ROOT / "src" / "modules" / f"{module}.bas").read_text(encoding="cp1252").replace("\r", "")
+        text = re.sub(r" _\n\s*", " ", text)
+        calls += [line for line in text.splitlines() if re.match(r"\s*(If .* Then )?LogMessage \"", line.strip())]
+    assert len(calls) == 49
+    codes = [re.search(r'findingCode:="([A-Z-]+)"', call) for call in calls]
+    assert all(codes), [c for c, m in zip(calls, codes) if not m]
+    assert all(m.group(1).split("-")[0] in ("SBM", "DRC", "RRAO", "RUN", "PARAM") for m in codes if m)
+
+
+def test_validate_inputs_logs_the_findings_and_leaves_the_results(lo_default_path, tmp_path):
+    """Validate inputs reads every input row as a run does and rewrites Log, without calculating:
+    the sample portfolio has no finding, and Results keeps the figures of the last run (#346)."""
+    before = openpyxl.load_workbook(lo_default_path, data_only=True)
+    results_before = [[c.value for c in row] for row in before["Results"].iter_rows(min_row=5, max_row=20)]
+    out = tmp_path / "validated.xlsx"
+    errors = lo_runner.run(out, ["M_Main.ValidateInputs_Silent"], input_book=lo_default_path)
+    assert errors == [], errors
+    wb = openpyxl.load_workbook(out, data_only=True)
+    rows = [r for r in wb["Log"].iter_rows(min_row=6, min_col=3, max_col=10, values_only=True) if r[0]]
+    assert [r[5] for r in rows] == ["RUN-VALIDATION-STARTED", "RUN-VALIDATION-FINISHED"], rows
+    assert "nothing was calculated" in str(rows[-1][2]) and "0 error(s)" in str(rows[-1][2])
+    assert [[c.value for c in row] for row in wb["Results"].iter_rows(min_row=5, max_row=20)] == results_before

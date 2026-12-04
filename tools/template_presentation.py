@@ -2,7 +2,9 @@
 
 The VBA builder owns cell content and the visual design. This OOXML step
 restores view/print properties and README guide borders that the headless
-host does not reliably expose through Excel's compatibility APIs.
+host does not reliably expose through Excel's compatibility APIs, and the
+protection settings that host does not write: the actions the input sheets
+allow and the locked workbook structure (#349).
 """
 
 from __future__ import annotations
@@ -42,7 +44,7 @@ def _palette() -> dict[str, str]:
     """Use the VBA palette, converting Excel's BGR Long to OOXML ARGB."""
     source = (Path(__file__).resolve().parents[1] / "src/modules/CORE_Config.bas").read_text()
     colors = {}
-    for name, value in re.findall(r"Public Const (TAB_\w+) As Long = (\d+)", source):
+    for name, value in re.findall(r"Public Const (TAB_\w+)\s+As Long\s+=\s+(\d+)", source):
         number = int(value)
         colors[name] = f"FF{number & 255:02X}{(number >> 8) & 255:02X}{(number >> 16) & 255:02X}"
     return colors
@@ -83,6 +85,103 @@ def _guide_borders(root: ET.Element, styles: ET.Element) -> None:
             cell.set("s", str(intern(formats, fmt)))
 
 
+def _allow_input_actions(sheet: ET.Element, name: str) -> None:
+    """The input sheets accept inserted rows, sorting and the autofilter on their unlocked cells (#349)."""
+    protection = sheet.find(_tag("sheetProtection"))
+    if protection is not None and name.startswith("In_"):
+        for action in ("insertRows", "sort", "autoFilter"):
+            protection.set(action, "0")
+
+
+def _lock_structure(book: ET.Element) -> None:
+    """The sheet names and their order stay as they are, with no password (#349)."""
+    lock = book.find(_tag("workbookProtection"))
+    if lock is None:
+        lock = ET.Element(_tag("workbookProtection"))
+        views = book.find(_tag("bookViews"))
+        book.insert(list(book).index(views) if views is not None else 0, lock)
+    lock.attrib.clear()
+    lock.set("lockStructure", "1")
+
+
+def _normal_font(styles: ET.Element) -> None:
+    """The Normal style is Aptos 11 pt, as the workbook's other text; the headless build leaves it Arial 10 pt."""
+    fonts = styles.find(_tag("fonts"))
+    assert fonts is not None  # required part of styles.xml
+    normal = fonts[0]
+    for child in list(normal):
+        normal.remove(child)
+    ET.SubElement(normal, _tag("sz"), val="11")
+    ET.SubElement(normal, _tag("name"), val="Aptos")
+    ET.SubElement(normal, _tag("family"), val="2")
+
+
+NOTE_WIDTH_PT = 300.0
+NOTE_LINE_PT = 12.75
+NOTE_LINE_CHARS = 52
+
+
+def _note_shapes(parts: dict[str, bytes], target: str, map_id: int) -> None:
+    """Write the VML shape of each note of a sheet (#346).
+
+    LibreOffice saves the notes of a sheet with an empty VML drawing, which holds the box of
+    each note; Excel draws a note from that box. Each note gets a hidden box 300 pt wide, as
+    high as its text, anchored to the right of its cell, as Excel writes it."""
+    rels_path = target.replace("worksheets/", "worksheets/_rels/") + ".rels"
+    if rels_path not in parts:
+        return
+    rels = ET.fromstring(parts[rels_path])
+    comments_target = vml_target = None
+    for rel in rels:
+        kind = rel.attrib["Type"].rsplit("/", 1)[-1]
+        path = "xl/" + rel.attrib["Target"].replace("../", "")
+        if kind == "comments":
+            comments_target = path
+        elif kind == "vmlDrawing":
+            vml_target = path
+    if comments_target is None or vml_target is None:
+        return
+    sheet = ET.fromstring(parts[target])
+    widths: dict[int, float] = {}
+    for col in sheet.findall(f"{_tag('cols')}/{_tag('col')}"):
+        for number in range(int(col.attrib["min"]), int(col.attrib["max"]) + 1):
+            widths[number] = float(col.attrib.get("width", "8.43"))
+    comments = ET.fromstring(parts[comments_target])
+    shapes = []
+    for index, comment in enumerate(comments.iter(_tag("comment")), start=1):
+        reference = comment.attrib["ref"]
+        column = 0
+        for letter in _group(re.match(r"[A-Z]+", reference)):
+            column = column * 26 + ord(letter) - 64
+        row = int(_group(re.search(r"\d+", reference)))
+        text = "".join(node.text or "" for node in comment.iter(_tag("t")))
+        height = NOTE_LINE_PT * (len(text) // NOTE_LINE_CHARS + 2)
+        # The box starts on the next column and spans the columns its width covers
+        right, covered = column + 1, 0.0
+        while covered < NOTE_WIDTH_PT:
+            covered += (widths.get(right, 8.43) * 7 + 5) * 0.75
+            right += 1
+        bottom = row - 1 + int(height // 20) + 1
+        shapes.append(
+            f'<v:shape id="_x0000_s{map_id * 1024 + index}" type="#_x0000_t202" '
+            f'style="position:absolute;margin-left:0;margin-top:0;width:{NOTE_WIDTH_PT:g}pt;height:{height:g}pt;'
+            f'z-index:{index};visibility:hidden" fillcolor="#ffffe1" o:insetmode="auto">'
+            '<v:fill color2="#ffffe1"/><v:shadow on="t" color="black" obscured="t"/>'
+            '<v:path o:connecttype="none"/><v:textbox style="mso-direction-alt:auto">'
+            '<div style="text-align:left"></div></v:textbox>'
+            '<x:ClientData ObjectType="Note"><x:MoveWithCells/><x:SizeWithCells/>'
+            f"<x:Anchor>{column}, 15, {row - 1}, 10, {right - 1}, 15, {bottom}, 4</x:Anchor>"
+            f"<x:AutoFill>False</x:AutoFill><x:Row>{row - 1}</x:Row><x:Column>{column - 1}</x:Column>"
+            "</x:ClientData></v:shape>")
+    parts[vml_target] = (
+        '<xml xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" '
+        'xmlns:x="urn:schemas-microsoft-com:office:excel">'
+        f'<o:shapelayout v:ext="edit"><o:idmap v:ext="edit" data="{map_id}"/></o:shapelayout>'
+        '<v:shapetype id="_x0000_t202" coordsize="21600,21600" o:spt="202" path="m,l,21600r21600,l21600,xe">'
+        '<v:stroke joinstyle="miter"/><v:path gradientshapeok="t" o:connecttype="rect"/></v:shapetype>'
+        + "".join(shapes) + "</xml>").encode("utf-8")
+
+
 def normalize(path: Path) -> None:
     """Restore presentation only; never change cell values or formulas."""
     palette = _palette()
@@ -90,6 +189,7 @@ def normalize(path: Path) -> None:
         parts = {item.filename: archive.read(item.filename) for item in archive.infolist()}
     book = ET.fromstring(parts["xl/workbook.xml"])
     styles = ET.fromstring(parts["xl/styles.xml"])
+    _normal_font(styles)
     relations = {r.attrib["Id"]: r.attrib["Target"] for r in ET.fromstring(parts["xl/_rels/workbook.xml.rels"])}
     names = _child(book, "definedNames")
     for defined in list(names):
@@ -104,11 +204,15 @@ def normalize(path: Path) -> None:
         root = ET.fromstring(parts[target])
         if name == "README":
             _guide_borders(root, styles)
+        _allow_input_actions(root, name)
+        # The default row height follows the Normal style: Aptos 11 pt is 15 pt high, Arial 10 pt 12.8
+        for default in root.findall(_tag("sheetFormatPr")):
+            default.set("defaultRowHeight", "15")
         props = root.find(_tag("sheetPr"))
         if props is None:
             props = ET.Element(_tag("sheetPr"))
             root.insert(0, props)
-        role = "TAB_REFERENCE" if name == "README" else "TAB_TEST" if name == "Test_Expected" else "TAB_OUTPUT" if name in ("Results", "Log") or name.startswith("Out_") else "TAB_INPUT"
+        role = "TAB_REFERENCE" if name in ("README", "Home") else "TAB_TEST" if name == "Test_Expected" else "TAB_OUTPUT" if name in ("Results", "Log") or name.startswith("Out_") else "TAB_INPUT"
         color = props.find(_tag("tabColor"))
         if color is None:
             color = ET.Element(_tag("tabColor"))
@@ -117,19 +221,19 @@ def normalize(path: Path) -> None:
         color.set("rgb", palette[role])
         _child(props, "pageSetUpPr", fitToPage="1")
 
-        frozen_rows = 3 if name == "README" else 6 if name in ("Control", "Test_Expected") or name.startswith("P_") else 5
-        # The wide input, output and Log tables keep their key columns in
-        # view; the narrow tables of the other sheets freeze rows only.
-        frozen_cols = 3 if name.startswith(("In_", "Out_")) or name == "Log" else 0
+        frozen_rows = 3 if name in ("README", "Home") else 6 if name in ("Control", "Test_Expected") or name.startswith("P_") else 5
+        # Every sheet freezes the navigation bar and its gutter (columns A and
+        # B), and nothing else, so the bar stays in view when the sheet scrolls
+        # sideways.
+        frozen_cols = 2
         for view in root.findall(f"{_tag('sheetViews')}/{_tag('sheetView')}"):
             view.set("showGridLines", "0")
             view.set("topLeftCell", "A1")
             for old in list(view):
                 if old.tag in (_tag("pane"), _tag("selection")):
                     view.remove(old)
-            pane = ET.Element(_tag("pane"), ySplit=str(frozen_rows), topLeftCell=f"{'D' if frozen_cols else 'A'}{frozen_rows + 1}", activePane="bottomRight" if frozen_cols else "bottomLeft", state="frozen")
-            if frozen_cols:
-                pane.set("xSplit", str(frozen_cols))
+            pane = ET.Element(_tag("pane"), ySplit=str(frozen_rows), topLeftCell=f"C{frozen_rows + 1}", activePane="bottomRight", state="frozen")
+            pane.set("xSplit", str(frozen_cols))
             view.insert(0, pane)
             ET.SubElement(view, _tag("selection"), pane=pane.attrib["activePane"], activeCell=pane.attrib["topLeftCell"], sqref=pane.attrib["topLeftCell"])
 
@@ -155,6 +259,8 @@ def normalize(path: Path) -> None:
         if role != "TAB_OUTPUT":
             ET.SubElement(names, _tag("definedName"), name="_xlnm.Print_Area", localSheetId=str(index)).text = f"{quoted}!$B$1:${last_col}${last_row}"
         parts[target] = ET.tostring(root, encoding="utf-8", xml_declaration=True)
+        _note_shapes(parts, target, index + 1)
+    _lock_structure(book)
     # definedNames precedes calcPr/external-link metadata in workbook order.
     book.remove(names)
     sheets_index = list(book).index(sheets)

@@ -32,6 +32,11 @@ procedures. Keep root entry documents linked rather than copying them here.
 | First desktop Excel run, on `323260b` | [Excel run](evidence/2026-10-31-excel-run-323260b.md) |
 | Unattended Excel check, on `1badef1` | [Excel check](evidence/2026-11-12-excel-check-1badef1.md) |
 | Unattended Excel check with the sheet review, on `308cbc6` | [Excel check](evidence/2026-11-15-excel-check-308cbc6.md) |
+| Unattended Excel check with the data validation, on `27eb55a` | [Excel check](evidence/2026-11-20-excel-check-27eb55a.md) |
+| Unattended Excel check with the start sheet, the navigation bar and the protection, on `a7fa207` | [Excel check](evidence/2026-11-20-excel-check-a7fa207.md) |
+| Unattended Excel check with the VBA modules in the house style and the launchers, on `6777292` | [Excel check](evidence/2026-11-26-excel-check-6777292.md) |
+| Unattended Excel check with the ribbon stage, the realigned sheet frame and the protection for the interface only, on `6b10581` | [Excel check](evidence/2026-11-28-excel-check-6b10581.md) |
+| Unattended Excel check with the header notes, the codes of the findings and the ribbon tab in every build, on `425b49a` | [Excel check](evidence/2026-12-04-excel-check-425b49a.md) |
 | Prototype closeout, with the issue reconciliation | [Closeout record](evidence/2026-11-16-prototype-closeout.md) |
 | Recorded changes | [Changelog](../CHANGELOG.md) |
 

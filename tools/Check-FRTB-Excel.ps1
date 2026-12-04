@@ -65,6 +65,28 @@
 .PARAMETER TrustCenterCheck
     Run the Trust Center error check without asking.
 
+.PARAMETER Quick
+    The quick profile: one development build with the regression test, then
+    the acceptance checks. It leaves out the production build, the round
+    trips, the pictures, the build from source and as a template, the Trust
+    Center check and the synchronization, which the summary lists as NOT_RUN.
+    It asks nothing: with the VBA project access off it stops with exit code 2.
+    It is for a change to the workbook's sheets, not evidence: record a full
+    run before an integration.
+
+.PARAMETER Smoke
+    The smoke profile: the quick profile with the acceptance checks that take
+    most of the time left out (NUMERIC_TEXT, DATA_VALIDATION, KEY_HIGHLIGHTS,
+    about 70 of the 100 seconds of the sixteen). It asks nothing, is not
+    evidence, and lists the checks it left out as one ACCEPTANCE_LEFT_OUT line.
+    It is for every change as it is made; the quick and full profiles are for
+    before a merge and before an integration.
+
+.PARAMETER Checks
+    Only these acceptance checks, separated by commas, for example
+    DATA_VALIDATION,KEY_HIGHLIGHTS. It is the quick profile with a list, for a
+    change to the area those checks read. A name that is not a check is a FAIL.
+
 .PARAMETER NoPrompt
     Ask nothing: the VBA project access must already be on, and the Trust
     Center error check runs only with -TrustCenterCheck.
@@ -81,6 +103,10 @@ param(
     [string]$Commit,
     [int]$TimeoutMinutes = 60,
     [switch]$TrustCenterCheck,
+    [switch]$Quick,
+    [switch]$Smoke,
+    [ValidatePattern('^[A-Z_]+(,[A-Z_]+)*$')]
+    [string]$Checks = '',
     [switch]$NoPrompt
 )
 
@@ -88,6 +114,10 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent $PSScriptRoot
 Set-Location $repoRoot
+
+# The smoke profile and a list of checks are the quick profile with fewer acceptance checks
+$subset = if ($Checks) { $Checks } elseif ($Smoke) { 'SMOKE' } else { '' }
+if ($subset) { $Quick = [switch]$true }
 
 $msoAutomationSecurityLow = 1
 $msoAutomationSecurityForceDisable = 3
@@ -345,6 +375,9 @@ function Export-SheetPicture {
     try {
         $ws = $Workbook.Worksheets.Item($Sheet)
         [void]$ws.Activate()
+        # The sheets are protected without a password (#349); the chart needs the
+        # protection lifted, and the next command protects the sheet again.
+        if ($ws.ProtectContents) { [void]$ws.Unprotect('') }
         $range = $ws.Range($Address)
         # Right of the range, so the copies never picture the chart itself
         $chartObject = $ws.ChartObjects().Add([double]$range.Left + [double]$range.Width + 20, [double]$range.Top,
@@ -396,6 +429,88 @@ function ConvertTo-ColumnName {
     return $name
 }
 
+function Get-RibbonIds {
+    # The id of every control and container of a custom UI part, sorted
+    param([string]$XmlText)
+    $document = New-Object System.Xml.XmlDocument
+    $document.LoadXml($XmlText)
+    $ids = @()
+    foreach ($node in $document.SelectNodes('//*[@id]')) { $ids += [string]$node.GetAttribute('id') }
+    return @($ids | Sort-Object)
+}
+
+function Get-RibbonImageCount {
+    # How many distinct icons a custom UI part names with an image attribute
+    param([string]$XmlText)
+    $document = New-Object System.Xml.XmlDocument
+    $document.LoadXml($XmlText)
+    $names = @()
+    foreach ($node in $document.SelectNodes('//*[@image]')) { $names += [string]$node.GetAttribute('image') }
+    return @($names | Sort-Object -Unique).Count
+}
+
+function Get-RibbonPart {
+    # What a saved workbook carries of the ribbon: the ids of the custom UI
+    # part that a relationship of the package of the right type points to,
+    # whether such a relationship points to a part that exists, and whether
+    # the VBA project is still there
+    param([string]$Path)
+    Add-Type -AssemblyName System.IO.Compression
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $ids = @()
+    $relationship = $false
+    $project = $false
+    $images = 0
+    $archive = [System.IO.Compression.ZipFile]::OpenRead($Path)
+    try {
+        $project = ($null -ne $archive.GetEntry('xl/vbaProject.bin'))
+        $rels = $archive.GetEntry('_rels/.rels')
+        if ($null -ne $rels) {
+            $reader = New-Object System.IO.StreamReader($rels.Open())
+            try { $relsText = $reader.ReadToEnd() } finally { $reader.Dispose() }
+            $document = New-Object System.Xml.XmlDocument
+            $document.LoadXml($relsText)
+            foreach ($node in $document.SelectNodes('//*[local-name()=''Relationship'']')) {
+                if ([string]$node.GetAttribute('Type') -notmatch '/ui/extensibility$') { continue }
+                # A target is relative to the package root, with or without a leading slash
+                $target = ([string]$node.GetAttribute('Target')).TrimStart('/')
+                $entry = $archive.GetEntry($target)
+                if ($null -eq $entry) { continue }
+                $reader = New-Object System.IO.StreamReader($entry.Open())
+                try { $ids = Get-RibbonIds $reader.ReadToEnd() } finally { $reader.Dispose() }
+                $relationship = $true
+                # The icons: relationships of the part of the image type whose target is a part of the package
+                $partRels = $archive.GetEntry(($target -replace '/([^/]+)$', '/_rels/$1.rels'))
+                if ($null -ne $partRels) {
+                    $reader = New-Object System.IO.StreamReader($partRels.Open())
+                    try { $partRelsText = $reader.ReadToEnd() } finally { $reader.Dispose() }
+                    $partRelsDocument = New-Object System.Xml.XmlDocument
+                    $partRelsDocument.LoadXml($partRelsText)
+                    $folder = ($target -replace '/[^/]+$', '')
+                    foreach ($rel in $partRelsDocument.SelectNodes('//*[local-name()=''Relationship'']')) {
+                        if ([string]$rel.GetAttribute('Type') -notmatch '/relationships/image$') { continue }
+                        $imageTarget = [string]$rel.GetAttribute('Target')
+                        $imagePath = if ($imageTarget.StartsWith('/')) { $imageTarget.TrimStart('/') } else { "$folder/$imageTarget" }
+                        if ($null -ne $archive.GetEntry($imagePath)) { $images++ }
+                    }
+                }
+                break
+            }
+        }
+    } finally { $archive.Dispose() }
+    return [pscustomobject]@{ Ids = @($ids); Relationship = $relationship; Project = $project; Images = $images }
+}
+
+function Test-RibbonPart {
+    # True when the workbook carries the part of the source, its relationship
+    # and its VBA project; the detail says what was found
+    param([string]$Path, [string[]]$SourceIds, [int]$SourceImages)
+    $found = Get-RibbonPart $Path
+    $same = ($found.Ids.Count -gt 0) -and ((@($found.Ids) -join ',') -eq (@($SourceIds) -join ','))
+    $detail = "controls $($found.Ids.Count) of $($SourceIds.Count); icons $($found.Images) of $SourceImages; relationship to the part: $($found.Relationship); VBA project: $($found.Project)"
+    return [pscustomobject]@{ Ok = ($same -and $found.Relationship -and $found.Project -and ($found.Images -eq $SourceImages)); Detail = $detail }
+}
+
 function Get-PictureAddress {
     # From A1 to the last used cell of a sheet, at most $sheetPictureRows rows
     # and $sheetPictureColumns columns
@@ -423,11 +538,13 @@ if ($LASTEXITCODE -ne 0 -or -not $sha) { Stop-NotStarted "$target is not a commi
 if ($LASTEXITCODE -ne 0) { Stop-NotStarted "git switch --detach $sha failed." }
 $short = $sha.Substring(0, 7)
 
-$script:bundle = Join-Path $repoRoot ("test-results\excel-check-$short-" + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+$profileName = if ($Checks) { "$short-checks" } elseif ($Smoke) { "$short-smoke" } elseif ($Quick) { "$short-quick" } else { $short }
+$script:bundle = Join-Path $repoRoot ("test-results\excel-check-$profileName-" + (Get-Date -Format 'yyyyMMdd-HHmmss'))
 [void](New-Item -ItemType Directory -Path $script:bundle -Force)
 $script:logPath = Join-Path $script:bundle 'check.log'
 Write-Log "CANDIDATE=$sha"
 Write-Log "BRANCH=$Branch"
+Write-Log "PROFILE=$(if ($Checks) { 'checks' } elseif ($Smoke) { 'smoke' } elseif ($Quick) { 'quick' } else { 'full' })"
 Write-Log "START=$(Get-Timestamp)"
 
 # The Excel version tells which registry key holds the VBA project access.
@@ -445,6 +562,9 @@ $access = Get-VbaAccess $excelVersion
 $trustChange = ''
 if ($access.Value -ne 1) {
     if ($access.Policy) { Stop-NotStarted 'a group policy turns the VBA project access off.' }
+    if ($Quick) {
+        Stop-NotStarted 'Trust access to the VBA project object model is off (File > Options > Trust Center > Trust Center Settings > Macro Settings). The quick profile asks nothing: turn it on, or run the full check once, which offers to.'
+    }
     if (-not (Read-YesNo "Trust access to the VBA project object model is off. Turn it on for your Windows user?")) {
         Stop-NotStarted 'Trust access to the VBA project object model is off (File > Options > Trust Center > Trust Center Settings > Macro Settings).'
     }
@@ -456,7 +576,7 @@ $runTrustCheck = [bool]$TrustCenterCheck
 if ($access.Policy) {
     # Only the user's setting can be turned off; the policy would keep the access on
     Write-Log 'TRUST_CHECK=not run: a group policy sets the VBA project access'
-} elseif (-not $runTrustCheck) {
+} elseif (-not $runTrustCheck -and -not $Quick) {
     $runTrustCheck = Read-YesNo 'Also check the build''s Trust Center error path? It turns the VBA project access off for one build and back on.'
 }
 Write-Host ''
@@ -506,18 +626,27 @@ try {
 
     # -------------------------------------------------------- 1. recorded run
     Assert-TimeLeft
-    Write-Host '== Recorded run (builds, compiles, regression, round trips)'
-    $recordArgs = @('-File', 'tools\Record-FRTB-ExcelRun.ps1')
-    if ($trustChange) { $recordArgs += @('-TrustChange', $trustChange) }
-    $code = Invoke-Tool 'record.log' $recordArgs
-    $recordBundle = Join-Path $repoRoot "test-results\excel-run-$short"
-    if ($code -eq 0) {
-        Add-Result 'RECORDED_RUN' 'PASS' "bundle test-results\excel-run-$short validated"
+    if ($Quick) {
+        Assert-TimeLeft
+        Write-Host '== Development build with the regression test (quick profile)'
+        $code = Invoke-Tool 'build-development.log' @('-File', 'tools\Build-Workbook.ps1', '-RunTests',
+                                                     '-OutputPath', $development, '-Force')
+        Add-Result 'BUILD_DEVELOPMENT' $(if ($code -eq 0) { 'PASS' } else { 'FAIL' }) "exit code $code; regression through -RunTests"
+        if (-not (Test-Path -LiteralPath $development)) { throw 'the development build left no workbook in dist\' }
     } else {
-        Add-Result 'RECORDED_RUN' 'FAIL' "exit code $code; see record.log and $recordBundle"
-    }
-    if (-not (Test-Path -LiteralPath $development) -or -not (Test-Path -LiteralPath $production)) {
-        throw 'the recorded run did not leave both workbooks in dist\'
+        Write-Host '== Recorded run (builds, compiles, regression, round trips)'
+        $recordArgs = @('-File', 'tools\Record-FRTB-ExcelRun.ps1')
+        if ($trustChange) { $recordArgs += @('-TrustChange', $trustChange) }
+        $code = Invoke-Tool 'record.log' $recordArgs
+        $recordBundle = Join-Path $repoRoot "test-results\excel-run-$short"
+        if ($code -eq 0) {
+            Add-Result 'RECORDED_RUN' 'PASS' "bundle test-results\excel-run-$short validated"
+        } else {
+            Add-Result 'RECORDED_RUN' 'FAIL' "exit code $code; see record.log and $recordBundle"
+        }
+        if (-not (Test-Path -LiteralPath $development) -or -not (Test-Path -LiteralPath $production)) {
+            throw 'the recorded run did not leave both workbooks in dist\'
+        }
     }
 
     # ------------------------------------------------------ 2. acceptance
@@ -529,20 +658,28 @@ try {
     try {
         $excel = New-Excel $msoAutomationSecurityLow
         $workbook = $excel.Workbooks.Open($copy)
-        [void](Invoke-Macro $excel $workbook 'TEST_Acceptance.Test_RunAcceptanceInExcel_Silent')
+        if ($subset) {
+            [void](Invoke-Macro $excel $workbook 'TEST_Acceptance.Test_RunAcceptanceSubset_Silent' @($subset))
+        } else {
+            [void](Invoke-Macro $excel $workbook 'TEST_Acceptance.Test_RunAcceptanceInExcel_Silent')
+        }
         $ws = $workbook.Worksheets.Item('Acceptance')
         $lines = New-Object System.Collections.Generic.List[string]
         $lines.Add([string]$ws.Range('C2').Value2)
+        $seconds = New-Object System.Collections.Generic.List[string]
         for ($r = 5; $r -le 40; $r++) {
             $name = [string]$ws.Cells.Item($r, 3).Value2
             if (-not $name) { break }
             $result = [string]$ws.Cells.Item($r, 4).Value2
             $detail = [string]$ws.Cells.Item($r, 5).Value2
             $lines.Add("$name=$result | $detail")
+            $seconds.Add(('{0}={1}' -f $name, [string]$ws.Cells.Item($r, 6).Value2))
             $summaryResult = if ($result -eq 'SKIPPED') { 'FAIL' } else { $result }
             Add-Result "ACCEPTANCE_$name" $summaryResult $detail
         }
         $lines | Set-Content -Path (Join-Path $script:bundle 'acceptance.txt') -Encoding UTF8
+        # The seconds of each check, to see which ones the quick profile can leave out
+        Write-Log ('ACCEPTANCE_SECONDS           ' + ($seconds -join ' '))
         [void](Export-SheetPicture $workbook 'Acceptance' 'B2:E14' (Join-Path $script:bundle 'acceptance.png'))
     } catch {
         Add-Result 'ACCEPTANCE' 'FAIL' "stopped: $($_.Exception.Message)"
@@ -550,6 +687,11 @@ try {
         Close-Excel $excel $workbook
     }
 
+    # The full profile only: the pictures, the builds, the Trust Center check and the synchronization
+    if ($Quick) {
+        Add-Result 'NOT_RUN_IN_QUICK' 'NOT_RUN' 'production build, round trips, pictures, builds from source and as a template, ribbon tab, Trust Center check, synchronization'
+    }
+    if (-not $Quick) {
     # Pictures of the states #85 and #203 are about, for the record
     Assert-TimeLeft
     Write-Host '== Pictures'
@@ -636,6 +778,116 @@ try {
     } else {
         Add-Result 'BUILD_TEMPLATE' 'FAIL' "exit code $code"
     }
+
+    # ------------------------------------------------------ 3b. ribbon tab
+    # Build with -Ribbon: the part is in the file, Excel opens it and keeps it
+    # when it saves, the callbacks of the tab do their work, the VBA exports
+    # and synchronizes with the part present (#353). That the tab shows and
+    # that a click runs a command needs a person at the screen.
+    Assert-TimeLeft
+    Write-Host '== Ribbon tab: build with -Ribbon'
+    $ribbonSource = [System.IO.File]::ReadAllText((Join-Path $repoRoot 'src\ribbon\customUI14.xml'))
+    $ribbonIds = @(Get-RibbonIds $ribbonSource)
+    $ribbonImages = Get-RibbonImageCount $ribbonSource
+    $ribbonBook = Join-Path $script:bundle 'ribbon.xlsm'
+    $code = Invoke-Tool 'build-ribbon.log' @('-File', 'tools\Build-Workbook.ps1', '-Ribbon', '-RunTests',
+                                            '-OutputPath', $ribbonBook, '-Force')
+    $ribbonBuilt = $false
+    if ($code -eq 0 -and (Test-Path -LiteralPath $ribbonBook)) {
+        $check = Test-RibbonPart $ribbonBook $ribbonIds $ribbonImages
+        $ribbonBuilt = $check.Ok
+        Add-Result 'BUILD_RIBBON' $(if ($check.Ok) { 'PASS' } else { 'FAIL' }) "exit code $code; regression through -RunTests; $($check.Detail)"
+    } else {
+        Add-Result 'BUILD_RIBBON' 'FAIL' "exit code $code"
+    }
+
+    if ($ribbonBuilt) {
+        Assert-TimeLeft
+        Write-Host '== Ribbon tab: open, callbacks, save'
+        $copy = Join-Path $script:bundle 'ribbon-open.xlsm'
+        $savedCopy = Join-Path $script:bundle 'ribbon-saved.xlsm'
+        Copy-Item -LiteralPath $ribbonBook -Destination $copy -Force
+        $excel = $null; $workbook = $null
+        $callbacksOk = $false
+        try {
+            $excel = New-Excel $msoAutomationSecurityLow
+            $workbook = $excel.Workbooks.Open($copy)
+            # The callbacks ignore their control: the workbook stands in for it
+            $shownAtOpen = [bool](Invoke-Macro $excel $workbook 'M_Setup.NavigationVisible')
+            [void](Invoke-Macro $excel $workbook 'M_Main.Ribbon_ToggleNav' @($workbook, $false))
+            $hidden = -not [bool](Invoke-Macro $excel $workbook 'M_Setup.NavigationVisible')
+            [void](Invoke-Macro $excel $workbook 'M_Main.Ribbon_ToggleNav' @($workbook, $true))
+            $shownAgain = [bool](Invoke-Macro $excel $workbook 'M_Setup.NavigationVisible')
+            [void](Invoke-Macro $excel $workbook 'M_Main.RunFRTB_Silent')
+            $resultsSheet = $workbook.Worksheets.Item('Results')
+            $afterRun = [string]$resultsSheet.Range('C6').Value2
+            [void](Invoke-Macro $excel $workbook 'M_Main.Ribbon_Clear' @($workbook))
+            $afterClear = [string]$resultsSheet.Range('C6').Value2
+            $cleared = ($afterClear -ne '') -and ($afterClear -ne $afterRun)
+            $callbacksOk = $shownAtOpen -and $hidden -and $shownAgain -and $cleared
+            Add-Result 'RIBBON_CALLBACKS' $(if ($callbacksOk) { 'PASS' } else { 'FAIL' }) `
+                       "bar shown at open: $shownAtOpen; hidden by the toggle: $hidden; shown again: $shownAgain; Clear outputs changed Results: $cleared"
+            # The commands of #346, through the procedures their callbacks call; Load sample data and
+            # Reset parameters ask first, so a person clicks them, and the acceptance checks run their macros
+            try {
+                [void](Invoke-Macro $excel $workbook 'M_Main.ValidateInputs_Silent')
+                $logSheet = $workbook.Worksheets.Item('Log')
+                $codes = New-Object System.Collections.Generic.List[string]
+                for ($r = 6; $r -le 400; $r++) {
+                    if (-not [string]$logSheet.Cells.Item($r, 3).Value2) { break }
+                    $codes.Add([string]$logSheet.Cells.Item($r, 8).Value2)
+                }
+                $validated = $codes.Contains('RUN-VALIDATION-FINISHED') -and ([string]$resultsSheet.Range('C6').Value2 -eq $afterClear)
+                $exportPath = Join-Path $script:bundle 'ribbon-results-export.xlsx'
+                $exportedTo = [string](Invoke-Macro $excel $workbook 'M_Main.ExportResultsTo' @($exportPath))
+                $exported = ($exportedTo -eq $exportPath) -and (Test-Path -LiteralPath $exportPath)
+                [void](Invoke-Macro $excel $workbook 'M_Main.GoToSheet' @('P_COM'))
+                $wentTo = [string]$excel.ActiveSheet.Name
+                Add-Result 'RIBBON_COMMANDS' $(if ($validated -and $exported -and $wentTo -eq 'P_COM') { 'PASS' } else { 'FAIL' }) `
+                           "Validate inputs logged its end and left Results: $validated; Export results wrote the file: $exported; Go to opened: $wentTo"
+            } catch {
+                Add-Result 'RIBBON_COMMANDS' 'FAIL' "stopped: $($_.Exception.Message)"
+            }
+            $workbook.SaveAs($savedCopy, 52)
+        } catch {
+            Add-Result 'RIBBON_CALLBACKS' 'FAIL' "stopped: $($_.Exception.Message)"
+        } finally {
+            Close-Excel $excel $workbook
+        }
+        if (Test-Path -LiteralPath $savedCopy) {
+            $check = Test-RibbonPart $savedCopy $ribbonIds $ribbonImages
+            Add-Result 'RIBBON_KEPT_BY_EXCEL' $(if ($check.Ok) { 'PASS' } else { 'FAIL' }) "after Excel opened and saved the workbook; $($check.Detail)"
+        } else {
+            Add-Result 'RIBBON_KEPT_BY_EXCEL' 'FAIL' 'Excel left no saved copy'
+        }
+
+        Assert-TimeLeft
+        Write-Host '== Ribbon tab: export and comparison'
+        $export = Join-Path $script:bundle 'ribbon-export'
+        $code = Invoke-Tool 'ribbon-export.log' @('-File', 'tools\Export-FRTB-VBA.ps1', '-WorkbookPath', $ribbonBook, '-OutDir', $export)
+        $exported = ($code -eq 0)
+        $compareLog = Join-Path $script:bundle 'ribbon-round-trip.log'
+        $ErrorActionPreference = 'Continue'
+        $compareOutput = & python tools\compare_vba_export.py --export $export --mode development --candidate-sha $sha --workbook $ribbonBook 2>&1 |
+            ForEach-Object { [string]$_ }
+        $compareCode = $LASTEXITCODE
+        $ErrorActionPreference = 'Stop'
+        $compareOutput | Set-Content -Path $compareLog -Encoding UTF8
+        $resultLine = @($compareOutput | Where-Object { $_ -match '^RESULT=' }) | Select-Object -First 1
+        # A comparison that stopped before its result says why in its last line
+        if (-not $resultLine) { $resultLine = @($compareOutput) | Select-Object -Last 1 }
+        Add-Result 'RIBBON_ROUND_TRIP' $(if ($exported -and $compareCode -eq 0) { 'PASS' } else { 'FAIL' }) "export exit code $code; $resultLine"
+
+        Assert-TimeLeft
+        Write-Host '== Ribbon tab: synchronization'
+        $syncCopy = Join-Path $script:bundle 'ribbon-sync.xlsm'
+        Copy-Item -LiteralPath $ribbonBook -Destination $syncCopy -Force
+        $code = Invoke-Tool 'ribbon-sync.log' @('-File', 'tools\Sync-FRTB-VBA.ps1', '-WorkbookPath', $syncCopy,
+                                               '-RepoRoot', $repoRoot, '-Mode', 'Development')
+        $check = Test-RibbonPart $syncCopy $ribbonIds $ribbonImages
+        Add-Result 'RIBBON_SYNC' $(if ($code -eq 0 -and $check.Ok) { 'PASS' } else { 'FAIL' }) "exit code $code; $($check.Detail)"
+    }
+    Add-Result 'RIBBON_TAB_SHOWN' 'NOT_RUN' 'the tab on the screen and a click on each command need a person: see docs/ribbon.md'
 
     # ------------------------------------------------- 4. Trust Center path
     if ($access.Policy) {
@@ -757,6 +1009,7 @@ try {
         Add-Result "LAUNCHER_$($launcher.Name)" $(if ($process.ExitCode -eq 0 -and $succeeded) { 'PASS' } else { 'FAIL' }) `
                    "exit code $($process.ExitCode)"
     }
+    } # end of the full profile
 } catch {
     Add-Result 'RUN' 'FAIL' "stopped: $($_.Exception.Message)"
 } finally {
@@ -776,7 +1029,7 @@ Write-Log "FINISH=$(Get-Timestamp)"
 $failed = @($script:results | Where-Object { $_.Result -eq 'FAIL' })
 $verdict = if ($failed.Count -eq 0) { 'RESULT=PASS' } else { "RESULT=FAIL ($($failed.Count) failed)" }
 $summary = New-Object System.Collections.Generic.List[string]
-$summary.Add("K-FRTB-ASA Excel check, $Branch at $sha")
+$summary.Add("K-FRTB-ASA Excel check$(if ($Checks) { ' (selected checks, not evidence)' } elseif ($Smoke) { ' (smoke profile, not evidence)' } elseif ($Quick) { ' (quick profile, not evidence)' }), $Branch at $sha")
 $summary.Add("Excel $excelVersion; $(Get-Timestamp)")
 foreach ($item in $script:results) { $summary.Add(('{0,-28} {1,-8} {2}' -f $item.Name, $item.Result, $item.Detail)) }
 $summary.Add($verdict)
@@ -790,6 +1043,6 @@ Write-Host ''
 $summary | ForEach-Object { Write-Host $_ }
 Write-Host ''
 Write-Host "Bundle: $zip (the summary is on the clipboard)"
-Write-Host "Recorded evidence: test-results\excel-run-$short and test-results\excel-run-$short-validation"
+if (-not $Quick) { Write-Host "Recorded evidence: test-results\excel-run-$short and test-results\excel-run-$short-validation" }
 try { Start-Process explorer.exe -ArgumentList "/select,`"$zip`"" } catch { }
 if ($failed.Count -eq 0) { exit 0 } else { exit 1 }

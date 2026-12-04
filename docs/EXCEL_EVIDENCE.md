@@ -14,11 +14,16 @@ authoritative for:
 
 The [workbook guide](workbook-guide.md) owns building, updating and the round
 trip. [Validation](validation.md) owns what the other checks show. The remaining
-Excel review of the ASA prototype (v0.2.0) is #206. Two sessions are
+Excel review of the ASA prototype (v0.2.0) was #206. Five sessions are
 recorded: a run on `323260b`
 ([record](evidence/2026-10-31-excel-run-323260b.md)) and the unattended check
-on `1badef1` ([record](evidence/2026-11-12-excel-check-1badef1.md)) and on
-`308cbc6` ([record](evidence/2026-11-15-excel-check-308cbc6.md)).
+on `1badef1` ([record](evidence/2026-11-12-excel-check-1badef1.md)), on
+`308cbc6` ([record](evidence/2026-11-15-excel-check-308cbc6.md)) and on
+`27eb55a` ([record](evidence/2026-11-20-excel-check-27eb55a.md)), on
+`a7fa207` ([record](evidence/2026-11-20-excel-check-a7fa207.md)), on
+`6777292` ([record](evidence/2026-11-26-excel-check-6777292.md)), on
+`6b10581` ([record](evidence/2026-11-28-excel-check-6b10581.md)) and on
+`425b49a` ([record](evidence/2026-12-04-excel-check-425b49a.md)).
 
 > [!IMPORTANT]
 > The validator never runs Excel. It checks three things:
@@ -140,7 +145,12 @@ below gives the same bundle by hand.
 double-click: `release/v0.3.0` by default (#342), or the branch given as its
 first argument (#274). It passed 21 of 21 on `1badef1`
 ([record](evidence/2026-11-12-excel-check-1badef1.md)) and 24 of 24 on
-`308cbc6` ([record](evidence/2026-11-15-excel-check-308cbc6.md)). It needs what the
+`308cbc6` ([record](evidence/2026-11-15-excel-check-308cbc6.md)), 25 of 25 on
+`27eb55a` ([record](evidence/2026-11-20-excel-check-27eb55a.md)), 27 of 27 on
+`a7fa207` ([record](evidence/2026-11-20-excel-check-a7fa207.md)), 28 of 28 on
+`6777292` ([record](evidence/2026-11-26-excel-check-6777292.md)), 33 of 33, with the
+ribbon stage, on `6b10581` ([record](evidence/2026-11-28-excel-check-6b10581.md)) and 35 of 35
+on `425b49a` ([record](evidence/2026-12-04-excel-check-425b49a.md)). It needs what the
 recorded run needs. It asks at most two questions, at the start:
 * whether to turn on the VBA project access, when it is off; if you agree,
   it stays on after the run, and the evidence records the change;
@@ -151,7 +161,91 @@ head), `-TimeoutMinutes` (the watchdog limit, 60 by default),
 `-TrustCenterCheck` (check the error path without asking) and `-NoPrompt`
 (ask nothing: the access must already be on).
 
-Then it runs unattended:
+### Run it from GitHub: a self-hosted runner
+
+The workflow `.github/workflows/excel-check.yml` runs the check on my Windows
+host through a self-hosted runner. A push to `main` or to a `release/**` branch
+runs the smoke profile; **Actions > Excel check > Run workflow** runs the smoke,
+the quick or the full profile on the branch I pick. Runs queue one at a time, because
+there is one Excel. The job's summary shows `summary.txt`.
+
+I set the runner up once, on the host that has desktop Excel:
+1. In the repository, **Settings > Actions > Runners > New self-hosted runner**,
+   Windows, and I follow the commands it shows. I give it the extra label
+   `excel`, so that it has `self-hosted`, `windows` and `excel`.
+2. I start it with `run.cmd`, in my signed-in Windows session, and I do not
+   install it as a service: Excel's automation needs the desktop of a signed-in
+   user, which a service does not have.
+3. I keep the VBA project access on (**File > Options > Trust Center > Trust
+   Center Settings > Macro Settings**), because a runner cannot answer the
+   question the script asks; with the access off the run stops with exit code 2.
+   Git and Python must be on the `PATH` of that session.
+   The workflow's step runs in `cmd` and starts `tools\Run-Excel-Check-CI.ps1` with
+   `-ExecutionPolicy Bypass`, so I do not have to change the PowerShell execution
+   policy of the host: with the default Restricted policy, the temporary script
+   that the runner writes for a PowerShell step is refused.
+4. Under **Settings > Actions > General**, I set the approval for workflows from
+   outside collaborators to **Require approval for all outside collaborators**.
+
+What this exposes, and how the workflow limits it: a self-hosted runner runs the
+code of the commit it checks out, on my computer, and this repository is
+public. The workflow therefore has no `pull_request` trigger, runs only when the
+repository is `danielep71/K-FRTB-ASA` and I am the pusher, holds no secret, and
+has the permission `contents: read`. It uploads no artifact, because the bundle
+records the computer name and local paths: the bundle stays under `test-results`
+in the runner's work folder, which the checkout step leaves alone (`clean:
+false`), and I send it from there. I never add a `pull_request` or
+`pull_request_target` trigger to it, and I never register this runner for
+another repository.
+
+The smoke and quick profiles are not evidence. To record a run, I start the full profile
+from the Actions tab, or run the check by hand as above, and send the bundle.
+
+### Verify a branch with one launcher
+
+`tools\Verify-FRTB-Branch.cmd` runs the same check for a branch of origin, full,
+quick or smoke. Pass the branch and, as a second argument, `smoke` or `quick`
+(`tools\Verify-FRTB-Branch.cmd feat/my-branch smoke`); double-clicked, it asks
+for both and defaults to `release/v0.3.0` and the full check. It calls
+`Check-FRTB-Excel.ps1`, so it checks the branch out, refuses a checkout with local
+changes and writes the same zip. A smoke or quick check is not evidence.
+
+### Smoke profile
+
+`tools\Check-FRTB-Excel-Smoke.cmd`, or the script with `-Smoke`, is the check for every
+change as it is made, with nobody at the keyboard: it asks nothing, does not wait for a
+key and returns its exit code (0 passed, 1 findings, 2 not started), so a scheduled
+task, a hook or the runner can start it. It is the quick profile without the three
+acceptance checks that take most of the time, `NUMERIC_TEXT`, `DATA_VALIDATION` and
+`KEY_HIGHLIGHTS`: in the full check of `6b10581` they took 10, 38 and 21 of the
+100 seconds of the sixteen, because the last two rewrite every parameter sheet
+(Reset parameters takes about 20 s). The summary lists the checks left out as one
+`ACCEPTANCE_LEFT_OUT` line, and `check.log` has `ACCEPTANCE_SECONDS`. Its bundle is
+`excel-check-SHORTSHA-smoke-TIME`.
+
+For a change to one area, name the checks to run: the script with
+`-Checks DATA_VALIDATION,KEY_HIGHLIGHTS`, or the launcher with the list as its second
+argument (`tools\Check-FRTB-Excel-Smoke.cmd release/v0.3.0 DATA_VALIDATION,KEY_HIGHLIGHTS`).
+A name that is not a check is a FAIL. The smoke profile is not evidence either: it
+runs no production build, no round trip and no synchronization, and it leaves
+three checks out, so the quick or the full profile is the one before a merge or an
+integration.
+
+### Quick profile
+
+`tools\Check-FRTB-Excel-Quick.cmd`, or the script with `-Quick`, runs one
+development build with the regression test and then the acceptance checks
+above, which takes a few minutes instead of about ten. It leaves out the
+production build, the round trips, the pictures, the builds from source and as a
+template, the ribbon tab, the Trust Center check and the synchronization, and the summary lists
+them as one `NOT_RUN_IN_QUICK` line. It asks nothing: with the VBA project
+access off it stops with exit code 2 instead of offering to turn it on, and it
+skips the Trust Center check. Its bundle is `excel-check-SHORTSHA-quick-TIME`,
+and it is **not evidence**: it writes no recorded run, so record a full run before an integration into `main`
+or a release. Use it after a change to the sheets, to see the acceptance checks
+and the regression result sooner.
+
+The full profile runs unattended:
 
 1. checks out the branch's commit (a checkout with local changes is
    refused) and runs the [recorded run](#recorded-run), which writes and

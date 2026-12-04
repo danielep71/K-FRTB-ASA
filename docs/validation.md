@@ -1,7 +1,7 @@
 # 🧪 Validation
 
 [![Reconciliation: LibreOffice vs reference](https://img.shields.io/badge/reconciliation-LibreOffice%20vs%20reference-2ea44f)](#automated-checks)
-[![Excel evidence: recorded](https://img.shields.io/badge/Excel%20evidence-recorded%20308cbc6-2ea44f)](evidence/2026-11-15-excel-check-308cbc6.md)
+[![Excel evidence: recorded](https://img.shields.io/badge/Excel%20evidence-recorded%20425b49a-2ea44f)](evidence/2026-12-04-excel-check-425b49a.md)
 [![Parameters: BIS checked](https://img.shields.io/badge/parameters-BIS%20checked-1f3a5f)](methodology.md#bis-check)
 
 This document states what is checked automatically, how, and what is not
@@ -20,7 +20,7 @@ checked. Treat any result as unvalidated for regulatory use.
 | Numeric input contract | `python3 -m pytest tests/test_numeric_contract.py` | Valid numeric text converts as expected and invalid text is rejected in the VBA and the reference; a required key, parameter-table value or vertex-list entry that is blank or not a number stops the run with its location named and leaves every output sheet empty; **Clear outputs** and a failed run restore the template's output headers and note (#41, #45, #85) |
 | Excel acceptance checks | `python3 -m pytest tests/test_acceptance.py`, `python3 tools/build_acceptance_data.py --check` | `TEST_Acceptance`, run in LibreOffice, passes these checks: the sample run, the failed-run and Clear outputs state, numeric text, the rejection of undefined sub-types with their messages, and the absence of dates after a sample run, and the invalid-row variant against the reference; the Excel-only window, column, displayed-value and sheet-view checks report SKIPPED. Its data module is current. `tools/Check-FRTB-Excel.ps1` runs the same checks in desktop Excel (#274); they passed there on `1badef1`, and with the displayed-value, date and sheet-view checks on `308cbc6` |
 | Unattended check and recorder scripts | `python3 -m pytest tests/test_check_excel_script.py tests/test_record_excel_run.py` | `tools/Check-FRTB-Excel.ps1` parses in PowerShell 7, stops with exit code 2 before writing anything when a tool is missing, and keeps what its help promises: the Trust Center handling, the watchdog and the launcher timeouts; `tools/compare_templates.py` lists template differences; `tools/record_excel_run.py` writes `host.json` from the logs only. No test runs Excel |
-| In-workbook regression test | run inside the reconciliation tests | `Test_RunRegression` passes all 52 items embedded by `M_Setup` |
+| In-workbook regression test | run inside the reconciliation tests | `Test_RunRegression` passes all 52 items embedded by `M_Setup`. `Test_Expected` catalogues each item with its area, description, source (the MAR paragraphs and the independent reference) and the status of that source; `tools/update_expected.py` generates the rows with the values, so an item cannot lack one, and `tests/test_test_catalogue.py` checks them. Agreement with the reference shows that the VBA and the reference read the regulation the same way, not that the reading is right |
 | Expected values current | `python3 tools/update_expected.py --check` | The values embedded in `M_Setup` equal the reference results for the sample |
 | Sync script logic | `python3 -m pytest tests/test_sync_script.py` | The functions of `tools/Sync-FRTB-VBA.ps1`, run offline in PowerShell 7: module identity from `Attribute VB_Name`, folder selection and newest copy, CRLF conversion, mode answers, module sets equal to the build sets; the launchers never echo a path directly. The PowerShell tests are skipped when `pwsh` is not installed (the hosted runner has it); no test runs Excel |
 | Export comparison logic | `python3 -m pytest tests/test_compare_vba_export.py` | `tools/compare_vba_export.py` on synthetic exports of the source at `HEAD`: an exact or re-cased export passes. These fail: changed code, comments, attributes or string case; missing, unexpected or test modules in production; document modules holding code; a changed file or another workbook against the manifest. A renamed workbook is a note. The exporter's format and read-only open match what the tool reads. No test runs Excel |
@@ -82,9 +82,36 @@ macros and saves the result as `.xlsx`.
     PASS: all of the above, with Microsoft Print to PDF as the printer for
     the run (#305), the displayed values, dates and view of every sheet, and
     a picture of each sheet before and after a sample run, which show the
-    fixes of the formatting review (#206, #316, #326).
+    fixes of the formatting review (#206, #316, #326);
+  * the same [check](evidence/2026-11-20-excel-check-27eb55a.md) on `27eb55a`, 25 of 25
+    PASS: all of the above, with the data validation of the input and
+    parameter sheets read back in Excel, also after **Load sample data** and
+    **Reset parameters** (#348). Its pictures showed four 11 pt headers that
+    did not fit, which #356 fixes;
+  * the same [check](evidence/2026-11-20-excel-check-a7fa207.md) on `a7fa207`, 27 of 27
+    PASS: all of the above, with the start sheet and the navigation bar
+    (#347) and the protection of the sheets and of the structure, without a
+    password, which every command respects (#349). Its pictures show every
+    11 pt header fitting;
+  * the same [check](evidence/2026-11-26-excel-check-6777292.md) on `6777292`, 28 of 28
+    PASS: all of the above, after every VBA module was reformatted in the house
+    style (#374) and the launchers were added (#386), with the key highlights
+    of the duplicate-key rule (#350), the test catalogue (#352) and both round
+    trips of the reformatted modules;
+  * the same [check](evidence/2026-11-28-excel-check-6b10581.md) on `6b10581`, 33 of 33
+    PASS: all of the above, with the ribbon stage (the build with the tab, its
+    callbacks, the part kept by Excel, its round trip and its synchronization,
+    #353), the realigned sheet frame (#398-#402) and the sheets protected for
+    the interface only (#403-#405), and the seconds of each acceptance check
+    (#406). The tab on the screen and a click on its commands need a person;
+  * the same [check](evidence/2026-12-04-excel-check-425b49a.md) on `425b49a`, 35 of 35
+    PASS: all of the above, with the 30 pt header rows (#411), the 40 notes on
+    the input headers (#412), the code, field and origin of each finding
+    (#413), the ribbon tab in every build with its new commands (#414) and
+    the wider input columns (#415). It took 13 minutes 52 seconds, about three
+    more than on `6b10581`; the cause is not established.
 
-  A change after `308cbc6` needs a new run. Not yet run in Excel:
+  A change after `425b49a` needs a new run. Not yet run in Excel:
   `Dev_ExportModules`, and printing. Other Excel versions,
   32-bit Excel and other regional settings, such as the period decimal
   separator, are untested.

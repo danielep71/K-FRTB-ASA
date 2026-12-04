@@ -79,7 +79,7 @@ docs/          methodology, workbook guide, validation, assets
 | `src/modules/CORE_DRC` | Default risk charge for non-securitizations |
 | `src/modules/CORE_RRAO` | Residual risk add-on |
 | `src/modules/M_Main` | `RunFRTB`, `RunFRTB_Silent`, `ClearOutputs`; Results and Out_Summary |
-| `src/modules/M_Setup` | `BuildWorkbook`, `FinishWorkbook`, `ResetParameters`, `LoadSampleData` |
+| `src/modules/M_Setup` | `BuildWorkbook`, `FinishWorkbook`, `AddNavigationBars`, `ResetParameters`, `LoadSampleData` |
 | `src/modules/M_Dev` | `Dev_ExportModules`: export the modules back to their folders |
 | `tests/modules/TEST_Regression` | `Test_RunRegression`, `Test_RunRegression_Silent` |
 | `tests/modules/TEST_Numeric` | `Test_NumericContracts_Silent`: numeric validation and conversion contracts |
@@ -105,7 +105,8 @@ modules.
 
    The script opens a copy of `src\workbook\FRTB_Template.xlsx`, imports
    `src\modules` and `tests\modules`, runs `FinishWorkbook` (sheet buttons
-   and reapplication of saved view settings), the calculation and the regression test, and saves
+   and reapplication of saved view settings) and `AddNavigationBars` (the bar
+   of links on every sheet), the calculation and the regression test, and saves
    `dist\K-FRTB-ASA.xlsm`. `-FromSource` builds every sheet from the modules
    (`BuildWorkbook`) instead of the template; `-Production` leaves out the
    test modules; `-Template` saves a source-built, macro-free template as
@@ -120,7 +121,7 @@ modules.
 
 Manual alternative: open a copy of `src\workbook\FRTB_Template.xlsx`, open
 the VBA editor (Alt+F11), use **File > Import File** for every `.bas` file of
-`src\modules` and `tests\modules`, run `FinishWorkbook` (Alt+F8), then save
+`src\modules` and `tests\modules`, run `FinishWorkbook` and `AddNavigationBars` (Alt+F8), then save
 as `.xlsm`.
 
 <a id="updating-an-existing-workbook"></a>
@@ -134,9 +135,15 @@ calculation settings as they are. It needs the same Trust Center setting as the 
 workbook in Excel first.
 
 * **From the repository checkout:** drag the `.xlsm` onto
-  `tools\Sync-FRTB-VBA.cmd`. It asks which workbook you are updating:
+  `tools\Sync-FRTB-VBA.cmd`, or pass its path. It asks which workbook you are
+  updating, or takes the answer as a second argument (`P` or `D`):
   * **P**roduction imports `src\modules`;
   * **D**evelopment also imports `tests\modules`.
+* **A fresh development workbook:** double-click `tools\Sync-FRTB-VBA.cmd`
+  without a workbook. It builds one from the template, with the modules of
+  `src\modules` and `tests\modules`, as `test-results\K-FRTB-ASA-Development.xlsm`,
+  and replaces the one it built last. The folder is ignored by Git. Open it, run
+  **Debug → Compile VBAProject**, then the regression test.
 * **From a downloads folder:** drag the `.xlsm` onto
   `tools\Sync-FRTB-VBA-Downloads.cmd`. It asks for the folder, by default
   `%USERPROFILE%\Downloads`, and imports only the modules found there. The
@@ -192,8 +199,8 @@ description row is as high as its lines need (#206). The palette is defined
 once in `CORE_Config`.
 
 The XLSX saves colored tabs, hidden gridlines and frozen panes before any
-macro runs. Data rows are 20.1 points high, table headers are 42 points high,
-and input tables use thin gray borders. The README uses dashed internal
+macro runs. Data rows are 20.1 points high and 10 pt, table headers are 30
+points high, room for two lines, and 11 pt bold (#351, #346), and input tables use thin gray borders. The README uses dashed internal
 separators. Display titles and column captions use readable words; engine
 sheet names, parameter codes and column positions remain unchanged.
 Initial output sheets show navy headers and a no-results message, without
@@ -204,7 +211,8 @@ empty template's extent.
 
 | Tab | Sheet | Content |
 | --- | --- | --- |
-| Navy | `README` | How to use, input conventions, sheet map |
+| Navy | `Home` | The start sheet, where the workbook opens: what it does, the steps of a run and every sheet with its role and a link |
+| Navy | `README` | How to use and the input conventions; the last sheet |
 | Gold | `Control` | Run settings (`[SETTINGS]`) and the buttons Run FRTB-SA, Clear outputs and Run regression test (development builds only: `-Production` leaves out `TEST_Regression`) |
 | Gold | `In_Delta`, `In_Vega`, `In_Curvature` | Sensitivity inputs (see [methodology](methodology.md#-inputs)) |
 | Gold | `In_DRC` | Positions: obligor, bucket (`CORP`, `SOV`, `LGM`), credit quality, seniority, notional, market value, maturity, optional LGD |
@@ -215,12 +223,178 @@ empty template's extent.
 | Blue | `Out_RiskClass` | Capital per risk class, component and scenario; `Alternative Sb used` flag |
 | Blue | `Out_Buckets` | `Kb`, `Sb`, risk factor count and notes (`ALT_SB`, `UP`/`DOWN`, `OTHER`) per bucket |
 | Blue | `Out_DRC` | Net long/short per obligor; HBR and charge per bucket |
-| Blue | `Log` | Every rejected input row with the reason, warnings and run status |
-| Green | `Test_Expected` | Expected sample results, actual values and PASS/FAIL per item |
+| Blue | `Log` | Every rejected input row with the reason, warnings and run status; `Row` and `Reference` name the sheet row and its ID, `Code`, `Field` and `Origin` the rule, the input column and the part of the run |
+| Green | `Test_Expected` | Expected sample results, actual values and PASS/FAIL per item, with the area, description, source and source status of each |
 
 Input sheets are read from row 6 down to the first row whose `ID` and
 `Risk class` (second) columns are both blank. Invalid rows are skipped and
 logged on `Log`; check the error count on `Results` after every run.
+
+`Log` has eight columns: `Level`, `Source`, `Message`, `Row`, `Reference`,
+`Code`, `Field` and `Origin`, as the findings of the reference template (#346).
+`ERROR` is red and `WARN` amber in the `Level` column. For a rejected input row,
+`Row` is its sheet row and `Reference` its `ID`, left blank when the row has
+none; for a finding about an obligor, `Reference` is the obligor; for a key
+that a parameter table repeats, it is the key. `Code` names the rule that the
+row broke, stable across versions, for example `SBM-GIRR-TENOR` or
+`DRC-SENIORITY-UNKNOWN`; `Field` is the caption of the input column the
+finding is about; `Origin` is the part of the run that found it, the part of
+the code before its first hyphen: `SBM`, `DRC`, `RRAO`, `PARAM` for a
+parameter table, or `RUN` for the lines of the run itself. The messages and
+the `Source` text are the same as before, so a filter on them keeps working. `Results` does
+not say whether its figures still match the inputs: edit an input, then run
+again. A line that said so would need a worksheet event or a fingerprint of
+every input cell, which a changed value of the same sum would defeat, and I
+decided against both (#350).
+
+A key that repeats in the first column of a `Key | Value` table, which the run
+ignores with a warning, is highlighted in red where it is typed or pasted, also in
+the row directly below the table, which the run reads too. The
+rule is conditional formatting on the ten tables that `CORE_Params` reads that
+way (`SETTINGS`, `CORR_SCENARIOS`, `VEGA`, `VERTICES`, `GIRR_PARAMS`,
+`CSR_PARAMS`, `EQ_PARAMS`, `COM_PARAMS`, `FX_PARAMS` and `DRC_PARAMS`). The keys
+are locked on a protected sheet, so a repeat appears only after the sheet is
+unprotected or a block is pasted over it. `tools/key_highlights.py` writes the
+rules into the template and `M_Setup` applies them when Excel builds or resets
+a sheet, with the formula in the language of the Excel that runs it; a workbook
+built with `-FromSource` gets them from `M_Setup`. The Excel check
+`KEY_HIGHLIGHTS` types a repeat into every table after **Reset parameters** and
+checks that it turns red.
+
+### 📝 Header notes
+
+Each column header of the five input sheets carries a note, shown when the
+pointer rests on the header, that says what the column holds and which values
+the run accepts: the risk classes, buckets, qualifiers, sub-types and vertices,
+the definition of each amount and the paragraph of MAR21 to MAR23 it follows
+(#346). `M_Setup.InputNotes` holds the texts and `BuildInputSheet` writes them,
+so **Load sample data** writes them again; a protected sheet is opened for the
+notes and protected again. LibreOffice saves notes without their boxes, so
+`tools/template_presentation.py` writes a box for each note into the template.
+The Excel check `HEADER_NOTES` reads every note after **Load sample data**. The
+README sheet keeps the same conventions in one place.
+
+### 🧭 Navigation
+
+The workbook opens on `Home`, which lists every sheet once with its role and a
+link to it. On every sheet, column A (18 wide, black) holds a bar of dark
+entries. START and Home sit at the top, in the rows that stay in view when you
+scroll; below them come INPUTS, PARAMETERS, OUTPUTS and TESTS & REFERENCE. A
+grey triangle at the left of B1 hides the bar (it points left) and, with the bar
+hidden, shows it again (it points right); the **Navigation bar** button of the
+ribbon does the same. A strip at the left of each entry has the color of the
+sheet's tab; the current sheet is the blue entry with white bold text and an
+amber strip, and the others are links. An entry is `262626` with `D9D9D9` Aptos
+9 pt text, a section label is amber 7 pt bold and a strip is 2.25 pt wide. The
+bar is made of shapes,
+which the macro-free template cannot hold: `tools/Build-Workbook.ps1` adds it
+through `M_Setup.AddNavigationBars` after `FinishWorkbook`, and the template
+save drops it. A workbook you update with `tools\Sync-FRTB-VBA.ps1` keeps its
+bar, and one built before the bar existed has none until you run
+`AddNavigationBars`. The unattended Excel check `NAVIGATION` reads the markers,
+the links and the list on `Home` back in Excel.
+
+The command buttons follow the same pattern, in the title bar of the sheet they
+act on. Each is a rounded rectangle with its macro assigned, named `btn_` and
+the macro, in Aptos 11 pt bold: navy with white text for **Run FRTB-SA**, light
+blue with navy text for the others. It moves with its cells, so it follows the
+navigation bar when you hide it. They are **Run FRTB-SA**, **Clear outputs** and **Run
+regression test** on `Control`; **Run FRTB-SA** and **Clear outputs** on
+`Results`; **Clear outputs** on `Out_Summary`, `Out_RiskClass`, `Out_Buckets`,
+`Out_DRC` and `Log`; **Run regression test** on `Test_Expected`. `Load sample
+data` and `Reset parameters` have no button, because each overwrites what you
+typed; run them from the macro list. `NAVIGATION` also counts the buttons of
+every sheet and toggles the bar to read where they sit.
+
+### 🎀 Ribbon tab
+
+Every workbook has an **FRTB-ASA** tab: the template carries it and
+`tools\Build-Workbook.ps1` adds it to every file it saves (#346). Its groups:
+**Run** (**Run FRTB-SA**, **Validate inputs**, which lists the findings on
+`Log` without calculating, and **Clear outputs**); **Data** (**Load sample
+data** and **Reset parameters**, each after a confirmation); **Results**
+(**Export results**, a new macro-free workbook with `Results`, the `Out_*`
+sheets and `Log` next to this one); **Test** (**Run regression test**); and
+**View** (the navigation bar toggle and a **Go to** menu of every sheet). Each
+command has a screen tip, and the commands are disabled while a run is busy.
+The sheet buttons stay, so the workbook works where a policy removes custom UI.
+[The contract](ribbon.md) lists every control, callback and state, and
+`tests/test_ribbon.py` checks that the part, the contract, the template and
+`M_Main` agree.
+
+### ✅ Data validation
+
+The template carries data validation rules (#348) that check what you type
+into a cell. The run's own validation stays the authority: a pasted value
+bypasses a rule, and the run rejects the same rows with the same messages
+whatever the rules say.
+
+| Cells | Rule |
+| --- | --- |
+| `Control` switches | A drop-down of `TRUE` and `FALSE`; blank is accepted |
+| `Control` reporting currency | A warning unless the text has three letters |
+| `In_*` risk class | A drop-down of `GIRR`, `CSR_NS`, `EQ`, `COM` and `FX` |
+| `In_Delta`, `In_Vega`, `In_Curvature` bucket | `GIRR` and `FX`: a three-letter currency. `CSR_NS`, `EQ` and `COM`: a number of 1 or more |
+| `In_Delta`, `In_Vega`, `In_Curvature` sub-type | The sub-types the run accepts for the risk class: delta `GIRR` `YIELD`, `INFLATION` or `XCCY`, `CSR_NS` `BOND` or `CDS`, `EQ` `SPOT` or `REPO`; vega the same without `REPO`; curvature `GIRR` `YIELD` only. `COM` takes free text, `FX` none, and a blank takes the default |
+| Tenors, maturities, amounts, CVRs, LGD, notionals | Numbers only; tenors, maturities and the RRAO gross notional also zero or more |
+| `In_Curvature` references reporting ccy | A drop-down of `TRUE` and `FALSE` |
+| `In_DRC` bucket, credit quality, seniority and `In_RRAO` category | A drop-down of the keys in the tables of `P_DRC` and `P_RRAO`. A value that is not there yet only warns, so you can add the key to the table afterwards |
+| `P_*` numeric cells | Numbers only. A risk weight below zero and a correlation outside -1 to 1 only warn |
+
+The `ID`, `Qualifier`, `Obligor` and `Comment` columns have no rule: the run
+does not read the ID and the comment, and it reports a blank qualifier or
+obligor itself. Text lists are case-sensitive in Excel while the run ignores
+case, and a bucket number must be typed as a number, not as text.
+
+`tools/input_validation.py` defines the rules once. `tools/build_template.py`
+writes them into the template after the headless build, and
+`tests/test_input_validation.py` pins them, evaluates their formulas in
+LibreOffice and compares their vocabularies with what the run accepts. The
+unattended Excel check `DATA_VALIDATION` reads every rule back in Excel. A
+workbook built with `-FromSource` has no rules, because it is not made from
+the template: build from the template for the workbook you use. **Load sample
+data** and **Reset parameters** rewrite their sheets but keep the rules. The rules
+reference cells directly, so the workbook defines no names for them, and the
+engine keeps reading the tagged tables.
+
+### 🔒 Protection
+
+The sheets and the workbook structure are protected **without a password**
+(#349), so that a header, a tag, an output or a sheet name is not overwritten
+or changed by accident. It is not a security control: anyone can remove it.
+
+| What | Protection |
+| --- | --- |
+| Cells in the input fill (cream) | Unlocked on every sheet: the `Control` settings, the five input sheets and the values of the `P_*` sheets |
+| Headers, tags, outputs, `Log`, `Test_Expected`, `Home` and `README` | Locked |
+| `In_*` sheets | Also allow inserted rows, sorting and the autofilter |
+| Workbook structure | Locked: a sheet cannot be added, deleted, renamed or moved |
+
+To change something locked, use **Review > Unprotect Sheet** or **Protect
+Workbook**; no password is asked. In Excel the sheets are protected **for the
+interface only**: you cannot change a locked cell, and a command can. The
+first command of a session (**Run FRTB-SA**, **Clear outputs**, **Run
+regression test**, **Load sample data**, **Reset parameters**, the build, the
+sync, the navigation toggle) protects each sheet that way, which takes a
+moment because Excel does not save the option in the file; after that a
+command opens only the workbook structure for the time it writes, and the
+toggle of the bar takes a fraction of a second. A workbook opens protected as
+before, also when a command failed, so a protected workbook runs without
+unprotecting anything. A host that does not keep the option (the LibreOffice
+runs of the tests) unprotects the sheets for each command and protects them
+again. A workbook made before the protection, or updated by the sync,
+has every cell locked: its first command unlocks the cells in the input fill
+on `Control`, the input sheets and the `P_*` sheets and then protects it. If you protect a sheet or the workbook with a
+password of your own, a command stops with a message that names the sheets:
+remove the password and run again.
+
+The committed template carries the protection: `M_Setup` and `CORE_Util`
+apply it, `tools/template_presentation.py` writes what the headless build
+cannot (the actions of the input sheets and the locked structure), and
+`tests/test_template.py` asserts the locked and unlocked cells. A workbook
+built with `-FromSource` gets it from the same code. The unattended Excel check
+`PROTECTION` reads it back in Excel and tries a write to a header and to an
+input cell; typing and filtering by a person are not part of a run.
 
 ## ▶️ Running
 

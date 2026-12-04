@@ -181,7 +181,7 @@ def test_the_build_turns_alerts_off_again_before_it_saves():
     # template save, which nobody can answer (#302)
     build = (ROOT / "tools" / "Build-Workbook.ps1").read_text(encoding="ascii")
     last_macro = max(build.index("'BuildWorkbook')"), build.index("'FinishWorkbook')"),
-                     build.index("'Test_RunRegression_Silent')"))
+                     build.index("'AddNavigationBars')"), build.index("'Test_RunRegression_Silent')"))
     again = build.index("$excel.DisplayAlerts = $false", last_macro)
     assert again < build.index("$workbook.SaveAs($OutputPath, 51)")
     assert again < build.index("$workbook.SaveAs($OutputPath, 52)")
@@ -320,10 +320,220 @@ def test_template_differences_are_listed_by_kind(tmp_path):
     assert "Control: 1 values differ" in lines
     assert any(line.startswith("  Control!E7: ") and line.endswith("-> 'changed'") for line in lines)
     assert any(line.startswith("  Control!E: width ") for line in lines)
-    assert "Control: frozen panes 6 rows, 0 columns -> none" in lines
+    assert "Control: frozen panes 6 rows, 2 columns -> none" in lines
 
 
 def test_compare_templates_prints_the_result(tmp_path, capsys):
     assert compare_templates.main([str(TEMPLATE), str(TEMPLATE)]) == 0
     assert "no differences" in capsys.readouterr().out
     assert compare_templates.main([str(TEMPLATE), str(tmp_path / "missing.xlsx")]) == 2
+
+
+QUICK_LAUNCHER = ROOT / "tools" / "Check-FRTB-Excel-Quick.cmd"
+
+
+def test_the_quick_profile_builds_the_development_workbook_and_runs_the_acceptance_checks_only():
+    text = script_text()
+    assert "[switch]$Quick" in text and "quick profile, not evidence" in text
+    quick = text.replace("\r\n", "\n").split("    if ($Quick) {\n        Assert-TimeLeft\n        Write-Host '== Development build", 1)[1].split("    } else {", 1)[0]
+    assert "Build-Workbook.ps1" in quick and "'-RunTests'" in quick and "Record-FRTB-ExcelRun" not in quick
+    flat = text.replace("\r\n", "\n")
+    # The acceptance checks run in both profiles; everything after them but the summary is the full profile's
+    assert flat.index("TEST_Acceptance.Test_RunAcceptanceInExcel_Silent") < flat.index("    if (-not $Quick) {")
+    block = flat.split("    if (-not $Quick) {", 1)[1].split("    } # end of the full profile", 1)[0]
+    for stage in ("== Sheet pictures", "== Build from source with the regression test", "== Template built by Excel",
+                  "== Trust Center error path", "== Synchronization: $mode", "LAUNCHER_"):
+        assert stage in block, stage
+    assert "NOT_RUN_IN_QUICK" in flat
+
+
+def test_the_quick_profile_asks_nothing_about_the_trust_center_and_is_not_recorded_as_evidence():
+    flat = script_text().replace("\r\n", "\n")
+    # With the VBA project access off it stops instead of asking to turn it on
+    access = flat.split("if ($access.Value -ne 1) {", 1)[1].split("Read-YesNo", 1)[0]
+    assert "if ($Quick) {" in access and "Stop-NotStarted" in access
+    assert "elseif (-not $runTrustCheck -and -not $Quick) {" in flat
+    assert "if (-not $Quick) { Write-Host \"Recorded evidence:" in flat
+    assert '"$short-quick"' in flat
+
+
+def test_the_quick_launcher_passes_the_branch_and_the_switch_and_reports_each_exit_code():
+    text = QUICK_LAUNCHER.read_text(encoding="ascii")
+    assert '-File "%SCRIPT%" -Branch "%BRANCH%" -Quick' in text
+    for line in ('if not defined BRANCH set "BRANCH=release/v0.3.0"', 'if "%RC%"=="0"', 'if "%RC%"=="1"', "exit /b %RC%"):
+        assert line in text
+
+
+WORKFLOW = ROOT / ".github" / "workflows" / "excel-check.yml"
+
+
+def test_the_self_hosted_workflow_runs_only_for_my_pushes_and_publishes_nothing():
+    """The runner executes the commit's code on my computer: no pull request trigger, only my
+    pushes, no secret, read-only permission, no artifact (the bundle names the computer) and a
+    checkout that keeps the bundles."""
+    import yaml
+
+    document = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+    events = document[True] if True in document else document["on"]  # YAML reads "on" as a boolean key
+    assert set(events) == {"push", "workflow_dispatch"}
+    assert events["push"] == {"branches": ["main", "release/**"]}
+    assert document["permissions"] == {"contents": "read"}
+    job = document["jobs"]["excel"]
+    assert job["runs-on"] == ["self-hosted", "windows", "excel"]
+    assert "github.actor == github.repository_owner" in job["if"] and "github.repository ==" in job["if"]
+    text = WORKFLOW.read_text(encoding="utf-8")
+    assert "secrets." not in text and "upload-artifact" not in text
+    assert "pull_request" not in text.replace("never runs for a pull request", "")
+    # The step runs in cmd and starts a script with -ExecutionPolicy Bypass: the host's policy refuses
+    # the temporary script the runner writes for a PowerShell step
+    step = job["steps"][1]
+    assert step["shell"] == "cmd" and "-ExecutionPolicy Bypass -File tools\\Run-Excel-Check-CI.ps1" in step["run"]
+    wrapper = (ROOT / "tools" / "Run-Excel-Check-CI.ps1").read_text(encoding="ascii")
+    assert "-NoPrompt" in wrapper and "-Commit $env:GITHUB_SHA" in wrapper and "-Branch $env:BRANCH" in wrapper
+    assert "exit $code" in wrapper and "GITHUB_STEP_SUMMARY" in wrapper
+    assert job["steps"][0]["with"]["clean"] is False  # the default git clean would delete test-results
+    # The untrusted branch name reaches the script through an environment variable, not the command line text
+    assert "${{ github.ref_name }}" not in job["steps"][1]["run"]
+    assert (ROOT / ".github" / "actionlint.yaml").read_text(encoding="utf-8").count("excel") >= 1
+
+
+VERIFY_LAUNCHER = ROOT / "tools" / "Verify-FRTB-Branch.cmd"
+
+
+def test_the_verify_launcher_asks_for_the_branch_and_the_mode_and_passes_both_to_the_check():
+    text = VERIFY_LAUNCHER.read_text(encoding="ascii")
+    assert '-File "%SCRIPT%" -Branch "%BRANCH%" %QUICK%' in text
+    assert 'set "DEFAULT_BRANCH=release/v0.3.0"' in text
+    # The branch and the mode are asked for only when the file is double-clicked
+    assert 'if not defined BRANCH (' in text and 'set /p "BRANCH=' in text and 'set /p "MODE=' in text
+    # Quotes are removed from what was typed before it reaches the command line
+    assert 'set "BRANCH=%BRANCH:"=%"' in text and 'set "MODE=%MODE:"=%"' in text
+    assert text.count('set "QUICK=-Quick"') == 4
+    for line in ('if "%RC%"=="0"', 'if "%RC%"=="1"', "exit /b %RC%"):
+        assert line in text
+
+
+def test_the_ribbon_stage_is_in_the_full_profile_only_and_judges_each_step_by_itself():
+    flat = script_text().replace("\r\n", "\n")
+    full = flat.split("    if (-not $Quick) {", 1)[1].split("    } # end of the full profile", 1)[0]
+    stage = full.split("# ------------------------------------------------------ 3b. ribbon tab", 1)[1].split("# ------------------------------------------------- 4. Trust Center path", 1)[0]
+    # The build adds the part, and the file is judged by the control ids of the source part
+    assert "'-Ribbon', '-RunTests'" in stage and "src\\ribbon\\customUI14.xml" in stage
+    for name in ("BUILD_RIBBON", "RIBBON_CALLBACKS", "RIBBON_COMMANDS", "RIBBON_KEPT_BY_EXCEL", "RIBBON_ROUND_TRIP", "RIBBON_SYNC"):
+        assert f"'{name}' $(if" in stage or f"'{name}' 'FAIL'" in stage, name
+    # The comparison takes its mode in lower case, as compare_vba_export.py declares it
+    assert "compare_vba_export.py --export $export --mode development --candidate-sha" in stage
+    # What needs a person is never reported as passed
+    assert "'RIBBON_TAB_SHOWN' 'NOT_RUN'" in stage
+    # Excel saves the workbook as macro-enabled (52) and the check finds the part in the saved file
+    assert "SaveAs($savedCopy, 52)" in stage and "Test-RibbonPart $savedCopy" in stage
+    # The relationship is read as XML and must lead to the part whose ids are compared
+    assert "/ui/extensibility$" in flat and "$archive.GetEntry($target)" in flat and "-match 'ui/extensibility'" not in flat
+    # The quick profile has none of it
+    assert "RIBBON" not in flat.split("    if (-not $Quick) {", 1)[0].split("== Acceptance checks in Excel", 1)[1]
+
+
+def test_the_macros_the_ribbon_stage_runs_exist_with_the_signatures_it_passes():
+    flat = script_text().replace("\r\n", "\n")
+    main = (ROOT / "src" / "modules" / "M_Main.bas").read_text(encoding="utf-8")
+    setup = (ROOT / "src" / "modules" / "M_Setup.bas").read_text(encoding="utf-8")
+    assert "Public Sub Ribbon_ToggleNav(ByVal control As Object, ByVal pressed As Boolean)" in main
+    assert "Public Sub Ribbon_Clear(ByVal control As Object)" in main
+    assert "Public Function NavigationVisible() As Boolean" in setup
+    for call in ("'M_Main.Ribbon_ToggleNav' @($workbook, $false)", "'M_Main.Ribbon_ToggleNav' @($workbook, $true)",
+                 "'M_Main.Ribbon_Clear' @($workbook)", "'M_Setup.NavigationVisible'"):
+        assert call in flat, call
+    # The commands of #346, through the procedures their callbacks call
+    assert "Public Sub ValidateInputs_Silent()" in main and "Public Sub GoToSheet(ByVal sheetName As String)" in main
+    assert "Public Function ExportResultsTo(ByVal path As String) As String" in main
+    for call in ("'M_Main.ValidateInputs_Silent'", "'M_Main.ExportResultsTo' @($exportPath)", "'M_Main.GoToSheet' @('P_COM')"):
+        assert call in flat, call
+
+
+
+def test_the_export_pastes_the_formats_before_the_values():
+    # A value written to a General cell is read as typed: an ID such as 007 in the Reference
+    # column of the Log would become 7. The text format must be in place first (#418)
+    main = (ROOT / "src" / "modules" / "M_Main.bas").read_text(encoding="utf-8").replace("\r\n", "\n")
+    export = main.split("Public Function ExportResultsTo", 1)[1].split("End Function", 1)[0]
+    formats = export.index("TargetSheet.Range(CopyAddress).PasteSpecial -4122")
+    values = export.index("TargetSheet.Range(CopyAddress).Value = SourceSheet.Range(CopyAddress).Value")
+    assert formats < values
+
+def test_each_acceptance_check_reports_its_seconds_and_the_log_lists_them():
+    acceptance = (ROOT / "tests" / "modules" / "TEST_Acceptance.bas").read_text(encoding="cp1252")
+    run = acceptance.split("Private Sub RunCheck", 1)[1].split("Private Sub WriteReport", 1)[0]
+    assert "CheckStart = Timer" in run and run.count("Round(Timer - CheckStart, 1)") == 2
+    report = acceptance.split("Private Sub WriteReport", 1)[1].split("End Sub", 1)[0]
+    assert '.Cells(ReportRow, 6).Value = "Seconds"' in report and ".Cells(ReportRow, 6).Value = ReportEntry(3)" in report
+    # The seconds go to the log and not to the summary, whose lines other tools read
+    text = script_text()
+    assert "Cells.Item($r, 6).Value2" in text and "Write-Log ('ACCEPTANCE_SECONDS" in text
+
+
+SMOKE_LAUNCHER = ROOT / "tools" / "Check-FRTB-Excel-Smoke.cmd"
+ACCEPTANCE_MODULE = ROOT / "tests" / "modules" / "TEST_Acceptance.bas"
+
+
+def acceptance_names():
+    """The checks of TEST_Acceptance as the module lists them: ALL_CHECKS, SMOKE_CHECKS and the RunAll calls."""
+    text = ACCEPTANCE_MODULE.read_text(encoding="cp1252").replace('" & _\n', '" &').replace("\r", "")
+
+    def constant(name):
+        found = re.search(rf'Const {name}\s+As String = (.*?)\s+\'', text, re.S)
+        assert found is not None, name
+        return re.findall(r'"([A-Z_,]+)"', found.group(1))
+
+    everything = "".join(constant("ALL_CHECKS")).split(",")
+    smoke = "".join(constant("SMOKE_CHECKS")).split(",")
+    run_all = text.split("Private Sub RunAll", 1)[1].split("End Sub", 1)[0]
+    return everything, smoke, re.findall(r'RunCheck "([A-Z_]+)"', run_all)
+
+
+def test_the_smoke_set_leaves_out_the_three_slow_checks_and_every_name_is_a_check():
+    everything, smoke, run = acceptance_names()
+    assert run == everything and len(everything) == 17 and len(set(everything)) == 17
+    assert set(everything) - set(smoke) == {"NUMERIC_TEXT", "DATA_VALIDATION", "KEY_HIGHLIGHTS"}
+    assert [name for name in everything if name in smoke] == smoke  # the order they run in
+    module = ACCEPTANCE_MODULE.read_text(encoding="cp1252").replace("\r", "")
+    cases = module.split("Private Sub RunCheck", 1)[1].split("End Select", 1)[0]
+    assert re.findall(r'Case "([A-Z_]+)"', cases) == everything
+
+
+def test_a_subset_lists_what_it_left_out_and_fails_a_name_that_is_not_a_check():
+    module = ACCEPTANCE_MODULE.read_text(encoding="cp1252").replace("\r", "")
+    run_check = module.split("Private Sub RunCheck", 1)[1].split("Private Sub NoteSubset", 1)[0]
+    assert run_check.index("If InStr(1, mOnly") < run_check.index("CheckStart = Timer")
+    note = module.split("Private Sub NoteSubset", 1)[1].split("End Sub", 1)[0]
+    assert '"FAIL", "Not an acceptance check"' in note and '"LEFT_OUT", "NOT_RUN"' in note
+    # Every public macro that runs the checks sets the list, so a run after a subset is a full run
+    assert module.count("RunAll True, vbNullString") == 1 and module.count("RunAll False, vbNullString") == 1
+    assert "RunAll True, checks" in module and "mOnly = vbNullString" in module.split("Private Sub RunAll", 1)[1]
+
+
+def test_the_smoke_profile_is_the_quick_profile_with_a_subset_and_a_list_of_checks_is_validated():
+    text = script_text()
+    flat = text.replace("\r\n", "\n")
+    assert "[switch]$Smoke" in text and "[ValidatePattern('^[A-Z_]+(,[A-Z_]+)*$')]" in text and "[string]$Checks" in text
+    assert "if ($subset) { $Quick = [switch]$true }" in flat
+    assert "'TEST_Acceptance.Test_RunAcceptanceSubset_Silent' @($subset)" in flat
+    assert '"$short-smoke"' in flat and '"$short-checks"' in flat and "smoke profile, not evidence" in flat
+    assert "'SMOKE'" in flat
+    module = ACCEPTANCE_MODULE.read_text(encoding="cp1252")
+    assert "Public Sub Test_RunAcceptanceSubset_Silent(ByVal checks As String)" in module
+
+
+def test_the_runner_runs_the_smoke_profile_by_default_and_the_wrapper_maps_each_profile():
+    text = WORKFLOW.read_text(encoding="utf-8")
+    assert text.count("inputs.profile || 'smoke'") == 3 and "options: [smoke, quick, full]" in text
+    wrapper = (ROOT / "tools" / "Run-Excel-Check-CI.ps1").read_text(encoding="ascii")
+    assert "if ($env:PROFILE -eq 'quick') { $extra += '-Quick' } elseif ($env:PROFILE -ne 'full') { $extra += '-Smoke' }" in wrapper
+
+
+def test_the_smoke_launcher_asks_nothing_waits_for_no_key_and_returns_the_exit_code():
+    text = SMOKE_LAUNCHER.read_text(encoding="ascii")
+    assert not any(line.strip().lower() == "pause" for line in text.splitlines())
+    assert '-File "%SCRIPT%" -Branch "%BRANCH%" %SELECT% -NoPrompt' in text
+    assert 'set "SELECT=-Smoke"' in text and 'set "SELECT=-Checks %CHECKS%"' in text
+    assert text.count("exit /b %RC%") == 1 and "exit /b 2" in text
+    assert 'set "QUICK=-Smoke"' in VERIFY_LAUNCHER.read_text(encoding="ascii")

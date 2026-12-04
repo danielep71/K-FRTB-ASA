@@ -5,8 +5,9 @@
 .DESCRIPTION
     Starts Excel through COM and opens a copy of the macro-free template
     src\workbook\FRTB_Template.xlsx, imports the modules of src\modules and
-    (unless -Production) tests\modules, runs M_Setup.FinishWorkbook to add the
-    sheet buttons and reapply saved view settings, and saves the result as a
+    (unless -Production) tests\modules, runs M_Setup.FinishWorkbook and
+    M_Setup.AddNavigationBars to add the sheet buttons, reapply saved view
+    settings and add the navigation bars, and saves the result as a
     macro-enabled workbook. With -RunTests it also runs the calculation and
     the in-workbook regression test and fails when the test does not pass.
 
@@ -39,6 +40,12 @@
     Leave out the test modules of tests\modules (the "Run regression test"
     button then has no macro). Cannot be combined with -RunTests.
 
+.PARAMETER Ribbon
+    Kept for the launchers and the check that pass it. Every build has the FRTB-ASA
+    ribbon tab (#346): the template carries it, and after the save the script adds
+    src\ribbon\customUI14.xml and its icons with tools\Add-RibbonTab.ps1, which a
+    build from source or as a template needs and which leaves one part when it is there.
+
 .PARAMETER Force
     Overwrite an existing output file.
 
@@ -52,6 +59,7 @@ param(
     [switch]$FromSource,
     [switch]$Production,
     [switch]$Template,
+    [switch]$Ribbon,
     [switch]$Force
 )
 
@@ -137,6 +145,9 @@ try {
         [void]$excel.Run($prefix + 'FinishWorkbook')
         Write-Host 'Buttons added and saved view settings reapplied'
     }
+    # The navigation bars are shapes, which only Excel adds; the template save below drops them
+    [void]$excel.Run($prefix + 'AddNavigationBars')
+    Write-Host 'Navigation bars added'
 
     if ($RunTests) {
         [void]$excel.Run($prefix + 'RunFRTB_Silent')
@@ -154,10 +165,10 @@ try {
     $excel.DisplayAlerts = $false
 
     if ($Template) {
-        # A template holds no buttons: FinishWorkbook adds them at build time
-        foreach ($sheet in $workbook.Worksheets) {
-            foreach ($shape in @($sheet.Shapes)) { $shape.Delete() }
-        }
+        # A template holds no buttons: FinishWorkbook adds them at build time.
+        # The sheets are protected for the interface only (#349), which covers a
+        # macro but not a call from outside the workbook, so a macro deletes the shapes.
+        [void]$excel.Run($prefix + 'RemoveSheetShapes')
         # 51 = xlOpenXMLWorkbook: the saved file carries no VBA project
         $workbook.RemovePersonalInformation = $true
         $workbook.SaveAs($OutputPath, 51)
@@ -178,5 +189,9 @@ try {
     [System.GC]::Collect()
     [System.GC]::WaitForPendingFinalizers()
     Remove-Item -Recurse -Force $staging -ErrorAction SilentlyContinue
+}
+# Excel saves no custom UI part of its own: add it to the closed file, every build (#353, #346)
+if ($exitCode -eq 0) {
+    & (Join-Path $PSScriptRoot 'Add-RibbonTab.ps1') -Workbook $OutputPath
 }
 exit $exitCode

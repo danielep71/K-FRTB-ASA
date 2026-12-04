@@ -7,6 +7,240 @@ Unreleased describe integrated work, not a published version.
 
 ### Added
 
+- The record of the unattended Excel check of December 4, 2026 on `425b49a`
+  ([`docs/evidence/2026-12-04-excel-check-425b49a.md`](docs/evidence/2026-12-04-excel-check-425b49a.md),
+  #346): 35 of 35 PASS with the full profile, the first with the 30 pt header rows, the notes on
+  the input headers, the code, field and origin of each finding, the ribbon tab in every build and
+  the wider input columns (#411 to #415), and with `HEADER_NOTES` and `RIBBON_COMMANDS`. It compares
+  the time of each stage with the runs of `6b10581` and `4bfe3ed`: the check now takes about three
+  minutes more, for a cause not yet established. Its 23 pictures are added as
+  `docs/assets/screenshots/check-425b49a-<sheet>.png`; the README gallery uses four of them. The
+  README, the scope, the validation record, the repository structure, the Excel evidence guide and
+  the documentation index name the run.
+
+- The **FRTB-ASA** ribbon tab is in every workbook, with the commands the reference template has on
+  its tab that this workbook can offer (#346). `tools/ribbon_template.py` writes the custom UI part
+  and its icons into the committed template, and `Build-Workbook.ps1` adds them after every save,
+  so `-Ribbon` changes nothing any more. New commands: **Validate inputs** (`ValidateInputs`) reads
+  the parameters and every input row as a run does, through `CORE_SBM.ValidateSBM` and
+  `CORE_DRC.RunDRC` with `validateOnly`, and rewrites `Log` without calculating; **Load sample
+  data** and **Reset parameters** ask for a confirmation first; **Export results** writes
+  `Results`, the `Out_*` sheets and `Log`, as values with their formats, into a new macro-free
+  workbook next to this one; and a **Go to** menu lists every sheet in the order and the sections
+  of the navigation bar. Five icons of their own, in the style of the first four. The full Excel
+  check gains `RIBBON_COMMANDS`, which runs the validation, the export and Go to in Excel.
+
+- Three columns on `Log`, as the findings of the reference template (#346): `Code`, a stable name
+  of the rule a row broke, such as `SBM-GIRR-TENOR` or `DRC-SENIORITY-UNKNOWN`; `Field`, the caption
+  of the input column the finding is about; and `Origin`, the part of the run that found it (`SBM`,
+  `DRC`, `RRAO`, `PARAM` or `RUN`), the part of the code before its first hyphen. Each of the 46
+  calls of `LogMessage` names its code and field through two new optional arguments (where one check
+  reads two columns, the field is the one that failed, and it is written as the caption the sheet
+  shows); the messages,
+  the `Source` text and the first five columns are unchanged. Tests check that every finding of the
+  invalid-row variant has the three, in LibreOffice.
+
+- A note on each column header of the five input sheets, as the reference template has (#346): what
+  the column holds and which values the run accepts, with the MAR paragraph it follows. The 40
+  notes are in `M_Setup.InputNotes`; `BuildInputSheet` writes them through `CORE_Util.WriteHeaderNotes`,
+  which opens a protected sheet for them, so **Load sample data** writes them again. LibreOffice
+  saves notes with an empty VML drawing, so `tools/template_presentation.py` writes one box per note
+  into the template. A new Excel acceptance check, `HEADER_NOTES`, reads every note after **Load
+  sample data**; it is in the smoke profile, and the full check has seventeen acceptance checks.
+  Tests pin the notes, their boxes and that the tenor notes list the vertices of `P_General`. The template build in Excel keeps the boxes of the notes: `RemoveSheetShapes` skips shapes of type
+  `msoComment`.
+
+- The record of the unattended Excel check of November 28, 2026 on `6b10581`
+  ([`docs/evidence/2026-11-28-excel-check-6b10581.md`](docs/evidence/2026-11-28-excel-check-6b10581.md),
+  #346, #353): 33 of 33 PASS with the full profile, the first with the ribbon stage, the realigned
+  sheet frame (#398 to #402) and the sheets protected for the interface only (#403). It tells how
+  the failures of the full runs on `db9e3c9` and `e1d656a` were fixed (#404, #405) and where the ten
+  minutes of the check go. Its 23 pictures are added as
+  `docs/assets/screenshots/check-6b10581-<sheet>.png`; the README gallery uses four of them. The
+  README, the scope, the validation record, the repository structure, the Excel evidence guide and
+  the documentation index name the run.
+
+- A smoke profile of the Excel check, for every change as it is made. `Check-FRTB-Excel.ps1 -Smoke`
+  is the quick profile without the three acceptance checks that take most of the time:
+  `NUMERIC_TEXT`, `DATA_VALIDATION` and `KEY_HIGHLIGHTS` took 10, 38 and 21 of the 100 seconds of the
+  sixteen in the full check of `6b10581` (the last two rewrite every parameter sheet, and Reset
+  parameters takes about 20 s). The summary lists the checks left out as one `ACCEPTANCE_LEFT_OUT`
+  line. `-Checks NAME,NAME` runs only the checks named, for a change to one area, and a name that is
+  not a check is a FAIL; `TEST_Acceptance.Test_RunAcceptanceSubset_Silent` is the macro behind both.
+  `tools\Check-FRTB-Excel-Smoke.cmd` runs it with nobody at the keyboard: no prompt, no wait for a
+  key, and the exit code of the check. The self-hosted runner now runs the smoke profile on a push to
+  `main` or a release branch, and the manual run offers smoke, quick and full; `Verify-FRTB-Branch.cmd`
+  takes `smoke` as its second argument. The profile has not run in Excel yet, so its duration is an
+  estimate (a development build with the regression test of about 20 s, plus about 30 s of checks).
+
+- The seconds each acceptance check takes, in column F of the `Acceptance` sheet and in `check.log`
+  as `ACCEPTANCE_SECONDS`, so that the quick profile is cut by what the checks cost and not by a
+  guess: the acceptance stage takes 1 min 29 s of the 10 min 20 s of a full check, and nothing
+  said which of its sixteen checks does. The summary lines are unchanged.
+
+- Icons of their own for the four commands of the ribbon tab (#353): a play triangle, an eraser, a
+  checklist and a window with its column of links, each on a navy tile with a white glyph, in
+  `src/ribbon/icons` as `.svg` sources and 64 px `.png` files. `Add-RibbonTab.ps1` writes them to
+  `customUI/images` with the relationships of the part and the `png` content type, and the
+  ribbon stage of the Excel check counts them after Excel saves the workbook. A test checks the
+  files, the part and the contract.
+
+- A ribbon stage in the full profile of the unattended Excel check (#353). It builds with
+  `-Ribbon -RunTests`, compares the control ids of the part in the file with
+  `src\ribbon\customUI14.xml`, opens the workbook in Excel and runs the callbacks of the tab that
+  hold work (the navigation toggle, **Clear outputs**), saves it and finds the part still in the
+  file, exports the VBA and compares it, and synchronizes the modules into a copy. The summary
+  gains `BUILD_RIBBON`, `RIBBON_CALLBACKS`, `RIBBON_KEPT_BY_EXCEL`, `RIBBON_ROUND_TRIP` and
+  `RIBBON_SYNC`, and `RIBBON_TAB_SHOWN` as `NOT_RUN`: the tab on the screen and a click on each
+  command need a person. The stage has not run in Excel yet.
+
+- Launchers for the workbook and the checks. `tools\Sync-FRTB-VBA.cmd`, started without a
+  workbook, builds a fresh development workbook from the template as
+  `test-results\K-FRTB-ASA-Development.xlsm`; with a workbook it takes `P` or `D` as a second
+  argument, or asks, and passes the mode to the script. `tools\Verify-FRTB-Branch.cmd` takes a
+  branch and `quick`, or asks for them, and runs `Check-FRTB-Excel.ps1`. Tests pin both launchers
+  (#386).
+
+- A workflow that runs the unattended Excel check on a self-hosted runner
+  (`.github/workflows/excel-check.yml`). A push to `main` or to a `release/**`
+  branch runs the quick profile, and a manual run can ask for the full one; the
+  job shows `summary.txt` and uploads nothing, because the bundle records the
+  computer name and local paths, and the checkout keeps it between runs. The
+  runner runs the code of the commit on my computer, so the workflow has no
+  `pull_request` trigger, runs only for my pushes, uses no secret and reads the
+  repository only.
+  `.github/actionlint.yaml` declares the label `excel`, and
+  `docs/EXCEL_EVIDENCE.md` says how to register the runner and what it exposes.
+  The step runs in `cmd` and starts `tools/Run-Excel-Check-CI.ps1` with
+  `-ExecutionPolicy Bypass`, because the host's execution policy refuses the
+  temporary script that the runner writes for a PowerShell step.
+
+- A quick profile of the unattended Excel check (#274).
+  `tools\Check-FRTB-Excel-Quick.cmd`, or `tools\Check-FRTB-Excel.ps1 -Quick`, runs
+  one development build with the regression test and the acceptance checks,
+  and leaves out the production build, the round trips, the pictures, the
+  builds from source and as a template, the ribbon tab, the Trust Center check and the
+  synchronization, which the summary lists as `NOT_RUN_IN_QUICK`. It asks
+  nothing, writes no recorded run and is not evidence; the full check stays the
+  one to record. Tests check the script's text, and the PowerShell parse test
+  runs in CI.
+
+- An optional FRTB-ASA ribbon tab (#353). `tools\Build-Workbook.ps1 -Ribbon`
+  adds `src/ribbon/customUI14.xml` to the saved workbook with
+  `tools\Add-RibbonTab.ps1`, because Excel's object model saves no custom UI
+  part. The tab has **Run FRTB-SA**, **Clear outputs**, **Run regression test**
+  and a toggle for the navigation bar, each with a screen tip; the three
+  commands are disabled while a run is busy. The callbacks in `M_Main` each call
+  one procedure, `M_Setup.SetNavigationVisible` shows and hides the bar, and
+  `docs/ribbon.md` is the contract, which `tests/test_ribbon.py` checks against
+  the part and the code. The sheet buttons stay and a build without `-Ribbon` has
+  no tab. Desktop Excel has not opened a workbook with the tab: the issue stays
+  open until it does.
+
+- A catalogue of the 52 regression items on `Test_Expected` (#352). Each row
+  has four more columns after `Status`: `Area`, `Description`, `Source` and
+  `Source status`. The source names the MAR paragraphs of
+  `docs/methodology.md` and the independent reference, and the status says that
+  the parameters were checked against the BIS text and that the reading is not
+  independently reviewed (#29). `tools/test_catalogue.py` describes an item,
+  `tools/update_expected.py` writes the rows with the expected values, and an
+  item it cannot describe raises, so none lacks a row; `tests/test_test_catalogue.py`
+  checks the template. The subtitle says that agreement with the reference does
+  not prove the reading of the regulation. The regression result line, the 52
+  values and the PASS or FAIL marker per item are unchanged. The sheet pictures
+  and the README gallery are refreshed with the next Excel run.
+
+- A repeated key is highlighted, and `Log` names the row and the reference of
+  every finding (#350). A key that repeats in the first column of a Key |
+  Value table, which the run ignores with a warning, shows in red: the rule is
+  conditional formatting on the ten tables that `CORE_Params` reads that way,
+  written into the template by `tools/key_highlights.py` and applied by
+  `M_Setup` when Excel builds or resets a sheet, with the formula in the
+  language of the Excel that runs it (the unattended check showed the rule
+  missing after **Reset parameters** on an Italian Excel). `Log` gains `Row` and
+  `Reference` columns after `Message`: the sheet row and the ID of a rejected
+  input row, the obligor of an obligor finding and the key of a repeated key.
+  `LogMessage` takes them as optional arguments and derives them from a source
+  such as "In_Delta row 7", so no message changes. The Excel check gains
+  `KEY_HIGHLIGHTS`. The levels were already shown in color, and I decided
+  against a line on `Results` that says whether it matches the inputs. The
+  sheet pictures and the README gallery are refreshed with the next Excel run.
+
+- Protection of the sheets and the workbook structure, without a password
+  (#349). The cells in the input fill are unlocked and everything else is
+  locked: headers, tags, outputs, `Log`, `Test_Expected`, `Home` and `README`.
+  The five input sheets also allow inserted rows, sorting and the autofilter,
+  and the structure is locked, so a sheet cannot be added, renamed or moved.
+  The commands lift the protection while they write and restore it, also
+  after an error, through `BeginWrite` and `EndWrite` in `CORE_Util`; a
+  password of the user's own stops a command with a message that names the
+  sheets. A workbook made before the protection, or updated by the sync, has
+  every cell locked: its first command unlocks the cells in the input fill
+  before it protects the sheets. `ManagedSheets` moves from `M_Setup` to `CORE_Config` so that the
+  core modules can use it. `tests/test_template.py` asserts the locked and
+  unlocked cells and the actions, and the Excel check gains `PROTECTION`. The
+  workbook guide says that there is no password and how to remove the
+  protection. The sheet pictures and the README gallery are refreshed with
+  the next Excel run.
+
+- A start sheet and a navigation bar on every sheet (#347). `Home` is the
+  first sheet and the one the workbook opens on: it says what the workbook
+  does, gives the steps of a run and lists every sheet once, with its role and
+  a link. `README` moves to the end and refers to `Home` for the sheet map.
+  Column A of every sheet is 22 wide, the brand and title bars start in it,
+  and `M_Setup.AddNavigationBars` adds a bar of links in it after
+  `FinishWorkbook`: the current sheet is the marker and the other 22 are
+  links, under five section headings. The bar is made of shapes, so only
+  `tools/Build-Workbook.ps1` in Excel adds it and the template stays
+  shape-free. The Excel check gains `NAVIGATION`. The sheet pictures and the
+  README gallery are refreshed with the next Excel run.
+
+- The record of the unattended Excel check of November 26, 2026 on `6777292`
+  ([`docs/evidence/2026-11-26-excel-check-6777292.md`](docs/evidence/2026-11-26-excel-check-6777292.md),
+  #350, #352, #374, #386): 28 of 28 PASS, with the full profile, the first after every VBA module
+  was reformatted in the house style. It tells how the failures of the run on `15bcf82` and of the
+  run on `d8ff9b5` were fixed (#368, #384, #388). Its 23 pictures, `Test_Expected` included, are
+  added as `docs/assets/screenshots/check-6777292-<sheet>.png`; the README gallery uses four of
+  them. The README, the scope, the validation record, the repository structure, the Excel evidence
+  guide and the documentation index name the run.
+
+- The record of the unattended Excel check of November 20, 2026 on `15bcf82`
+  ([`docs/evidence/2026-11-20-excel-check-15bcf82.md`](docs/evidence/2026-11-20-excel-check-15bcf82.md),
+  #347, #349, #350, #352): 27 of 28 PASS, with the full profile (builds, round trips,
+  pictures, synchronization). The failed check, `KEY_HIGHLIGHTS`, found that
+  Reset parameters removed the duplicate-key rule on the nine `P_*` tables; the record
+  tells how #368 fixed it and how #384 fixed the freeze that followed, and gives the
+  quick run on `fcf25c3` that passes. Its 22 pictures show the dark navigation bar and
+  are added as `docs/assets/screenshots/check-15bcf82-<sheet>.png`; the README gallery
+  uses four of them.
+
+- The record of the unattended Excel check of November 20, 2026 on `a7fa207`
+  ([`docs/evidence/2026-11-20-excel-check-a7fa207.md`](docs/evidence/2026-11-20-excel-check-a7fa207.md),
+  #347, #349, #351): 27 of 27 PASS, with the new `NAVIGATION` and `PROTECTION`
+  checks. Its pictures show every 11 pt header fitting and the navigation bar
+  on every sheet; the 23 pictures replace the four of the README gallery and
+  are added as `docs/assets/screenshots/check-a7fa207-<sheet>.png`. The README, the
+  workbook guide, the scope, the roadmap and the documentation index name the run.
+
+- The record of the Excel check of November 20, 2026 on `27eb55a`
+  ([`docs/evidence/2026-11-20-excel-check-27eb55a.md`](docs/evidence/2026-11-20-excel-check-27eb55a.md),
+  #348, #351): 25 of 25 PASS, with the new `DATA_VALIDATION` check. Its pictures
+  showed four 11 pt headers that did not fit; #356 fixes them. The README, the
+  workbook guide, the scope, the roadmap and the documentation index name the run.
+
+- Data validation on `Control`, the five input sheets and the parameter
+  sheets (#348). A drop-down offers the risk classes, the switches and
+  flags, and the keys of the `P_DRC` and `P_RRAO` tables; formula rules
+  check the bucket and the sub-type of each risk class and the numbers.
+  The run's validation stays the authority and its messages do not change.
+  `tools/input_validation.py` defines the 92 rules once and
+  `tools/build_template.py` writes them into the template. The unattended
+  Excel check gains `DATA_VALIDATION`, which reads every rule back. A
+  `-FromSource` build has no rules. The workbook guide lists the rules and
+  the columns that have none. **Load sample data** and **Reset parameters**
+  clear the contents and formats of the sheets they rewrite, not their
+  rules, and the Excel check runs both before it reads the rules back.
+
 - The v0.2.0 prototype closeout record
   ([`docs/evidence/2026-11-16-prototype-closeout.md`](docs/evidence/2026-11-16-prototype-closeout.md),
   #32). It binds the Excel evidence of `308cbc6` to main at `be73867`,
@@ -17,6 +251,132 @@ Unreleased describe integrated work, not a published version.
   governance, scope and documentation index link it.
 
 ### Changed
+
+- Table header rows are 30 points high instead of 42, as in the reference template: room for the
+  two lines of an 11 pt header (#346). `HEADER_ROW_HEIGHT` in `CORE_Config` holds the value, which
+  `WriteTableHeader` applies; the first table of `Home` keeps the 46 pt of its lead row. The test
+  that every header fits its cell in two lines is unchanged and passes; a test pins the height.
+
+- In Excel the sheets are protected for the interface only (`Protect UserInterfaceOnly:=True`): the
+  user still cannot change a locked cell, and a macro writes without unprotecting anything. A write
+  window used to unprotect and protect 23 sheets, which is most of the time the navigation toggle
+  took. The first window of a session protects each sheet that way (Excel does not save the option, so
+  a workbook opens protected as before), and a window after it opens only the workbook structure; a
+  sheet made inside a window is protected when the window closes. A host that does not keep the option, such as LibreOffice, still unprotects and protects around each
+  window: `KeepsInterfaceOnly` tells the host by reading `ProtectionMode` back, not by the name, which
+  LibreOffice gives as Excel's. `PROTECTION` now requires `ProtectionMode` on every sheet and a
+  script's write to a header to be accepted, where it required it refused, and
+  `Test_TimeNavigationToggle` reports the first and the second window and toggle (#349, #353).
+
+- The Normal style of the template is Aptos 11 pt with a 15 pt default row (it was Arial 10 pt and
+  12.8 pt, the headless build's), so an empty cell, a new sheet and a row without a height of its
+  own take the workbook's font. The first row of text of `Home` and `README` is 46 pt
+  (`LAYOUT_LEAD_ROW_HEIGHT`) whatever it wraps to. Row 4, the thin spacer under the subtitle, stays
+  9.95 pt, and the header rows of `Control`, `P_*` and `Test_Expected` stay as they are.
+  `Test_TimeNavigationToggle` times an empty write window and the two toggles of the navigation bar,
+  to show which of the two takes the time (#353).
+
+- The navigation bar closes and opens faster. `SetNavigationVisible` sets the visibility of the bar's
+  shapes of a sheet in one call, through a range of their names (`NavigationShapeNames`), instead of
+  reading the name of every shape of 23 sheets and setting about fifty of them one by one; a sheet
+  that lacks a name still goes shape by shape. The toggle triangle sits 2 px further right in B1.
+  `NAVIGATION` reports how long the two toggles took (#353).
+
+- The navigation bar has START and Home at the top of column A, in the rows that stay in view, and
+  the other sections below the frozen rows. A grey triangle at the left of B1 of every sheet hides
+  the bar (it points left) and, with the bar hidden, shows it again (it points right):
+  `NavToggleHide` and `NavToggleShow`, which run `M_Main.ToggleNavigationBar` and refresh the ribbon.
+  The title bar of row 2 starts in column B again, so B2 is blue and A2 stays black. `NAVIGATION`
+  checks the triangles, the place of START and the states of the shapes after the toggle (#353).
+
+- The sheet frame is narrower on the left. Column A is 18 wide (was 22) and column B a
+  gutter 2 wide (was 4); the product name and the title of the sheet sit in column C, with the
+  subtitle and the tables, where they were in column B, flush left with no indent. Columns A and B
+  are frozen on every sheet, and no other column, so the navigation bar stays in view when a sheet
+  scrolls sideways: the input, output and Log sheets no longer freeze column C. On row 2 columns A
+  and B are black and the blue title bar starts in column C. The committed template, the
+  acceptance data and the tests follow (#353).
+
+- The sheet command buttons are rounded rectangles with their macro assigned, named `btn_` and the
+  macro: navy with white text for **Run FRTB-SA**, light blue
+  with a navy line and navy text for **Clear outputs** and **Run regression test**, Aptos 11 pt
+  bold. They replace the form-control buttons, move with their cells (`xlMove`), and so follow
+  column A when the navigation bar is hidden, which `SetNavigationVisible` no longer does by hand.
+  `NAVIGATION` counts the `btn_` shapes (#353).
+- The write window (`BeginWrite` and `EndWrite`) holds screen updating off from the moment it
+  unprotects the sheets to the moment it protects them again, so **Clear outputs**, the navigation
+  toggle and every other command that writes no longer flicker. The navigation toggle gives the
+  `Saved` flag of the workbook back.
+
+- The four test modules follow the house style for VBA, the last steps of #374: `TEST_Numeric` and
+  `TEST_Regression`, `TEST_Acceptance` and `TEST_AcceptanceData`. They get the same header and
+  documentation blocks, locals in PascalCase and `DECLARE` / task sections. `TEST_AcceptanceData` is
+  generated, so `tools/build_acceptance_data.py` writes the new layout. Library calls stay without the
+  `VBA.` prefix, which the LibreOffice tests do not resolve. `tests/test_excel_evidence.py` reads the
+  continued result line of `TEST_Regression` and its renamed local. They change no behavior.
+- `M_Setup` follows the house style for VBA, the ninth step of #374: the same header and
+  documentation blocks on its 63 procedures, group banners for the build, the navigation bar, the
+  buttons, the sheets and the parameters, locals in PascalCase and one statement per line. The block
+  that `tools/update_expected.py` regenerates keeps its form. Library calls stay without the
+  `VBA.` prefix, which the LibreOffice tests do not resolve. `tests/test_tooling.py` and
+  `tests/test_key_highlights.py` read the text of the module and follow its new layout. It changes no
+  behavior.
+- `CORE_Params` follows the house style for VBA, the seventh step of #374: the same header and
+  documentation blocks on its 52 procedures, the loaders in `DECLARE` / task sections, locals in
+  PascalCase, one statement per line and `vbNullString`. The `ReadKeyValues` calls that
+  `tools/key_highlights.py` reads stay on one line each. Library calls stay without the `VBA.`
+  prefix, which the LibreOffice tests do not resolve. It changes no behavior.
+- `CORE_SBM` follows the house style for VBA, the sixth step of #374: the same header and
+  documentation blocks on its 31 procedures, the long loaders and the risk class calculation in
+  `DECLARE` / `INITIALIZE` / task sections, locals in PascalCase, one statement per line and a
+  `Case Else` on every `Select Case`. Library calls stay without the `VBA.` prefix, which the
+  LibreOffice tests do not resolve. It changes no behavior.
+- `CORE_Util` follows the house style for VBA, the fifth step of #374: the same header and
+  documentation blocks on its 52 procedures, group banners for each family, locals in PascalCase,
+  one statement per line and `vbNullString`. Library calls stay without the `VBA.` prefix, which the
+  LibreOffice tests do not resolve. It changes no behavior.
+- `M_Main` follows the house style for VBA, the fourth step of #374: the same header and
+  documentation blocks, `ExecuteRun` in `DECLARE` / `INITIALIZE` / `RUN` / `CLEAN UP` / `EXIT PROCEDURE` /
+  `ERROR HANDLER` sections with its error flow unchanged, and locals in PascalCase. Library calls stay
+  without the `VBA.` prefix, which the LibreOffice tests do not resolve. It changes no behavior.
+- `CORE_DRC` follows the house style for VBA, the third step of #374: the same header and
+  documentation blocks, a `DECLARE` / `INITIALIZE` / task layout for `RunDRC` in seven sections, one
+  declaration per line, locals in PascalCase and `vbNullString`. It changes no behavior; the
+  reference reconciliation gives the same results.
+- `CORE_RRAO` and `M_Dev` follow the house style for VBA, the second step of #374: the same
+  header and documentation blocks, locals in PascalCase (`RunRRAO`, `Dev_ExportModules`), one
+  declaration per line, `vbNullString` and `VBA.Left$`. They change no behavior. `tools/vba_lint.py`
+  accepts the `VBA.` qualifier.
+- `CORE_Config` follows the house style for VBA, the first step of #374: a header with nine
+  fields, a documentation block on each procedure, aligned declarations with a comment, one
+  statement per line and `vbNullString` for the empty string. It changes no value and no behavior.
+  The tools that read constants from the module accept the aligned form.
+- The navigation bar and the command buttons get a dark style (#347). Column A is black on every sheet; the bar is a stack of dark entries
+  (`262626`, `D9D9D9` Aptos 9 pt) under amber section labels, with a strip in the
+  sheet's tab color at the left of each entry, and the current sheet is a blue
+  entry with white bold text and an amber strip. START, with `Home`, ends the
+  bar. The buttons sit in the title bar in Aptos 11 pt, 19.5 pt high, and each
+  output sheet has **Clear outputs**; `Test_Expected` has **Run regression
+  test**. `NAVIGATION` counts the buttons. The workbook guide describes both; the
+  sheet pictures and the README gallery are refreshed with the next Excel run.
+
+- Table headers are 11 pt bold, and data rows stay at 10 pt (#351).
+  `CORE_Config.HEADER_FONT_SIZE` sets the header size for the input and
+  parameter tables, the output tables and the placeholder headers that
+  **Clear outputs** rewrites. `P_DRC` columns D and E are 12 wide so that the
+  header "Description" fits. Subtitle rows stay 30 pt high and sheets stay at
+  100% zoom; `tests/test_template.py` pins all of these. The Excel check of
+  `27eb55a` showed that 11 pt headers were cut: the second line of "Option
+  maturity (years)", "Underlying maturity (years)" and "References reporting
+  ccy" ran under the filter arrow, and "Reference" broke mid-word. Those
+  columns of `In_Vega` and `In_Curvature`, column H of `Out_RiskClass` and
+  column E of `P_CSR`, `P_EQ` and `P_COM` are wider, and a test estimates the
+  wrap of every header. The Excel check of `9390788` showed two more capitals
+  that broke mid-word, "SectorGroup" on `P_CSR` and "RHO_NAME" on `P_EQ`,
+  because the estimate counted every character as 7.5 px. It now counts a
+  capital as 9.4 px and an underscore as 7, flags exactly those two, and both
+  columns are wider. The navigation bar's last section heading, which Excel cut
+  to "TESTS AND", reads "TESTS & REFERENCE".
 
 - `release/v0.3.0` is the only active integration branch, for milestone 3
   and repository maintenance, since milestone 2 closed on November 16, 2026
@@ -423,6 +783,68 @@ Unreleased describe integrated work, not a published version.
 
 ### Fixed
 
+- **Export results** keeps a text that looks like a number as text. It wrote the values into the new
+  workbook before pasting the formats, so a value landed in a General cell and was read as typed: an
+  ID such as `007` in the `Reference` column of the `Log` became 7. It now pastes the formats and the
+  column widths first (#418).
+
+- "Credit quality" on `In_DRC` clears its filter arrow: its column is 18 wide instead of 14. The full
+  Excel check of `425b49a` showed it as the one header that still touched the arrow after #415.
+  `test_headers_fit_their_cells` missed it because it measured columns in the pixels of Calibri 11;
+  since #402 the Normal style is Aptos 11, and a stored width w spans about 8w pixels, as the
+  column borders in the pictures of that check measure. With that width the test flags exactly this
+  header on the template before the fix.
+
+- The filter arrow no longer covers the end of a one-line header on the input sheets. With the
+  30 pt header rows of #411, a centered line sits within reach of the arrow, and the full Excel check
+  of `4bfe3ed` showed it over "Risk class" and "Bucket". Thirteen columns of the input sheets are
+  wider, so that each such header leaves the width of the arrow free on both sides: risk class 16,
+  bucket 12, tenor 10, seniority 15, market value 18, DRC maturity 14, RRAO category 14 and gross
+  notional 20. `test_headers_fit_their_cells` now checks one-line headers of a filtered table too.
+
+- The template built in LibreOffice protects `Home` again. Since #403, the first closing window
+  found that LibreOffice takes the protection for the interface only and does not keep it, opened
+  the sheet where it found out, `Home`, and protected only the sheets after it the old way.
+  `SetProtection` now protects that sheet the old way too. Excel keeps the option and was not
+  affected; the template committed before this change had not been rebuilt since #403.
+
+- The template build deletes the shapes in a macro, `RemoveSheetShapes`, and no longer from the
+  script. The sheets are protected for the interface only, which covers a macro and not a call
+  from outside the workbook, so `Build-Workbook.ps1 -Template` stopped with "The specified value is
+  out of range" in the full Excel check. `OpenWriteWindow` and `CloseWriteWindow`, which only that
+  script used, are gone.
+
+- `NAVIGATION` counts the name of each sheet in column C of Home from the first table down. The
+  title of Home sits in C2 since the frame moved to column C, so counting the whole column found
+  `Home` twice.
+
+- A repeated key is highlighted again after **Reset parameters**. The full check found no rule on
+  nine tables (`KEY_HIGHLIGHTS`, "0 rules"). The cause I found is that Excel refuses
+  `FormatConditions.Add` on a sheet that is protected for the interface only, even from a macro, and
+  the rule's own error handling hid the refusal. `MarkDuplicateKeys` opens the sheet with `LiftSheetProtection`, adds the rule and protects
+  the sheet again with `RestoreSheetProtection`. The check's message names the number of rules of
+  the cell. The change is not yet shown in Excel.
+
+- Column A, the black column of the navigation bar, stays black below the banner of the output
+  sheets. `ClearTableArea` cleared columns 1 to 60 from the header row down, and the engines call it
+  on every run and **Clear outputs** calls it too, so the bar was left on white on `Results`, the
+  `Out_*` sheets and `Log` after the first run. It now clears columns 2 to 60, and `CLEAR_OUTPUTS`
+  reads the fill of column A on all six sheets; the old code fails it in LibreOffice too.
+
+- The navigation bar toggle of the ribbon hides column A with the bar, and shows it again at the
+  width it had, and moves the sheet buttons by that width, because they do not follow the cells. It
+  hid the shapes of the links and left the black column in place, which is what #353 found on the
+  host. The acceptance check `NAVIGATION` toggles the bar and reads column A, every shape and the
+  first button of all sheets.
+
+- The round trip of the development workbook passes again (#374). `TEST_Numeric` had a trailing comment
+  that touched its code, and the VBE puts a space before it on export, so the exported module
+  differed from the source. The comment is spaced, and a test fails when one touches its code.
+
+- The duplicate-key rule no longer freezes Excel (#368). `M_Setup.LocalFormula` translated the
+  formula in the last cell of the sheet, which stretched the used range to the last row and column, so
+  the acceptance checks that walk `UsedRange` cell by cell did not end. It now uses `BH1` and reads the
+  used range afterwards. A test pins that the scratch cell is not the last cell.
 - Two tools now match the template baseline (#332):
   - **Issue triage:** the audit reports a dependency section that is empty
     or holds only `_No response_`.

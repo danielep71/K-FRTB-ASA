@@ -6,8 +6,12 @@ buttons and without personal document properties. Builds start from it and
 import the modules of src/modules (and tests/modules); M_Setup.FinishWorkbook
 then adds the buttons and reapplies the saved view settings.
 
-The build runs headless in LibreOffice Calc. tools/Build-Workbook.ps1
--Template produces the same content through Excel.
+The build runs headless in LibreOffice Calc, and tools/input_validation.py and
+tools/key_highlights.py then write the data validation rules and the highlights
+of repeated keys into the sheets, and tools/ribbon_template.py the FRTB-ASA
+ribbon tab, so every build from the template has it (#346).
+tools/Build-Workbook.ps1 -Template produces
+the same content through Excel, without the validation rules.
 
 Usage:
     python3 tools/build_template.py          # rewrite the template
@@ -31,7 +35,10 @@ from openpyxl.styles.colors import Color
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 
+import input_validation  # noqa: E402
+import key_highlights  # noqa: E402
 import lo_runner  # noqa: E402
+import ribbon_template  # noqa: E402
 import template_presentation  # noqa: E402
 
 TEMPLATE = lo_runner.TEMPLATE
@@ -57,6 +64,9 @@ def build(output: Path) -> None:
     if errors:
         raise RuntimeError("; ".join(errors))
     template_presentation.normalize(output)
+    input_validation.apply(output)
+    key_highlights.apply(output)
+    ribbon_template.apply(output)
 
 
 def _color(c: Color | None) -> str | None:
@@ -192,7 +202,8 @@ def package_problems(path: Path) -> list[str]:
 def check() -> list[str]:
     if not TEMPLATE.exists():
         return [f"{TEMPLATE} does not exist"]
-    problems = package_problems(TEMPLATE)
+    problems = (package_problems(TEMPLATE) + input_validation.problems(TEMPLATE) + key_highlights.problems(TEMPLATE)
+                + ribbon_template.problems(TEMPLATE))
     with tempfile.TemporaryDirectory() as tmp:
         fresh = Path(tmp) / "fresh.xlsx"
         build(fresh)
