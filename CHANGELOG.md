@@ -7,6 +7,18 @@ Unreleased describe integrated work, not a published version.
 
 ### Added
 
+- The **FRTB-ASA** ribbon tab is in every workbook, with the commands the reference template has on
+  its tab that this workbook can offer (#346). `tools/ribbon_template.py` writes the custom UI part
+  and its icons into the committed template, and `Build-Workbook.ps1` adds them after every save,
+  so `-Ribbon` changes nothing any more. New commands: **Validate inputs** (`ValidateInputs`) reads
+  the parameters and every input row as a run does, through `CORE_SBM.ValidateSBM` and
+  `CORE_DRC.RunDRC` with `validateOnly`, and rewrites `Log` without calculating; **Load sample
+  data** and **Reset parameters** ask for a confirmation first; **Export results** writes
+  `Results`, the `Out_*` sheets and `Log`, as values with their formats, into a new macro-free
+  workbook next to this one; and a **Go to** menu lists every sheet in the order and the sections
+  of the navigation bar. Five icons of their own, in the style of the first four. The full Excel
+  check gains `RIBBON_COMMANDS`, which runs the validation, the export and Go to in Excel.
+
 - Three columns on `Log`, as the findings of the reference template (#346): `Code`, a stable name
   of the rule a row broke, such as `SBM-GIRR-TENOR` or `DRC-SENIORITY-UNKNOWN`; `Field`, the caption
   of the input column the finding is about; and `Origin`, the part of the run that found it (`SBM`,

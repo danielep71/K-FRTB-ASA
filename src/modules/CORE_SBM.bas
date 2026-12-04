@@ -40,7 +40,8 @@ Option Private Module
 '   tests. It needs no references beyond the defaults.
 '
 ' PUBLIC SURFACE
-'   RunSBM; SbmCapital(risk class, component, scenario); SbmScenarioTotal(scenario).
+'   RunSBM; ValidateSBM, the rows without the calculation (#346); SbmCapital(risk class,
+'   component, scenario); SbmScenarioTotal(scenario).
 '
 ' STATE OWNERSHIP
 '   Owns the netted risk factors of the component being processed and the capital of
@@ -176,6 +177,58 @@ Public Sub RunSBM()
         FormatBucketOutput
     'Write the risk class output table
         WriteRiskClassOutput
+
+End Sub
+
+Public Sub ValidateSBM()
+
+'
+'------------------------------------------------------------------------------
+'                        VALIDATE THE SENSITIVITY ROWS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Reads and validates the rows of In_Delta, In_Vega and In_Curvature as a run does,
+'   logging every rejected row, and calculates nothing.
+'
+' WHY THIS EXISTS
+'   Validate inputs checks a portfolio before a run (#346).
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing. The findings are on Log.
+'
+' BEHAVIOR
+'   Calls LoadDelta, LoadVega and LoadCurvature, which reset the store of risk factors
+'   and validate each row.
+'
+' ERROR POLICY
+'   Does not raise for a bad row; errors from the callees are not handled here.
+'
+' DEPENDENCIES
+'   LoadDelta, LoadVega, LoadCurvature.
+'
+' NOTES
+'   The parameters must be loaded before the call. The bucket and risk class tables of
+'   the last run are left as they are.
+'
+' UPDATED
+'   2026-12-04
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_SBM.ValidateSBM"
+
+'------------------------------------------------------------------------------
+' VALIDATE
+'------------------------------------------------------------------------------
+    'Read and validate the rows of the three sensitivity sheets
+        LoadDelta
+        LoadVega
+        LoadCurvature
 
 End Sub
 

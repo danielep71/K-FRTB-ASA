@@ -41,7 +41,7 @@ Option Private Module
 '   tests. It needs no references beyond the defaults.
 '
 ' PUBLIC SURFACE
-'   RunDRC; DrcTotal.
+'   RunDRC, which with validateOnly stops after the validation (#346); DrcTotal.
 '
 ' STATE OWNERSHIP
 '   Owns the total of the last run. Reads In_DRC; writes Out_DRC and logs rejected
@@ -103,7 +103,7 @@ Public Function DrcTotal() As Double
 
 End Function
 
-Public Sub RunDRC()
+Public Sub RunDRC(Optional ByVal validateOnly As Variant)
 
 '
 '------------------------------------------------------------------------------
@@ -118,7 +118,10 @@ Public Sub RunDRC()
 '   used must show in the Log and not stop the run.
 '
 ' INPUTS
-'   None
+'   validateOnly
+'     Optional; True stops after the positions are validated and grouped by obligor, so
+'     that every finding is on Log and nothing is calculated or written (#346). A
+'     Variant, because LibreOffice does not give an omitted typed argument its default.
 '
 ' RETURNS
 '   Nothing. The total is read with DrcTotal.
@@ -149,7 +152,7 @@ Public Sub RunDRC()
 '   upward.
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-04
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -369,6 +372,10 @@ Public Sub RunDRC()
             End If
         Next ObligorIndex
         ObligorCount = KeptCount
+    'Stop here when only validating: every finding of the positions and the obligors is logged
+        If Not IsMissing(validateOnly) Then
+            If CBool(validateOnly) Then Exit Sub
+        End If
 
 '------------------------------------------------------------------------------
 ' NET LONG AND SHORT
