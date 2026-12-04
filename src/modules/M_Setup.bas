@@ -3342,7 +3342,7 @@ Private Sub BuildInputSheets()
     'Build the DRC input sheet
         BuildInputSheet SH_IN_DRC, "Positions for the default risk charge: signed notional and market value, maturity in years, optional LGD override (MAR22).", _
             Array("ID", "Obligor", "Bucket", "CreditQuality", "Seniority", "Notional", "MarketValue", "Maturity", "LGD", "Comment"), _
-            Array(10, 16, 12, 14, 15, 14, 18, 14, 8, 30), _
+            Array(10, 16, 12, 18, 15, 14, 18, 14, 8, 30), _
             Array("", "", "", "", "", FMT_AMOUNT, FMT_AMOUNT, FMT_YEARS, FMT_YEARS, "")
     'Build the RRAO input sheet
         BuildInputSheet SH_IN_RRAO, "Gross notional of instruments with residual risks: EXOTIC or OTHER (MAR23).", _
