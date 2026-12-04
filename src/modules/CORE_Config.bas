@@ -126,6 +126,7 @@ Option Private Module
     Public Const TAB_TEST               As Long = 3506772   '548235 tests
     Public Const FONT_NAME              As String = "Aptos" 'Workbook font
     Public Const HEADER_FONT_SIZE       As Long = 11        'Table headers (#351); data rows stay at 10
+    Public Const HEADER_ROW_HEIGHT      As Double = 30      'Table header rows, two lines of 11 pt (#346)
 
     'Risk classes implemented by the SBM engine (in reporting order)
     Public Const RC_GIRR    As String = "GIRR"      'General interest rate risk
