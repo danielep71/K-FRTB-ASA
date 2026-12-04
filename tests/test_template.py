@@ -150,8 +150,10 @@ def header_lines(text, width_px):
 
 def test_headers_fit_their_cells():
     """An 11 pt header wraps in at most two lines, none wider than its cell, and a second
-    line leaves room for the filter arrow. The model is an estimate calibrated on the
-    Excel pictures of 27eb55a and 9390788, where it flags exactly the headers that came out cut (#351)."""
+    line leaves room for the filter arrow. The model is an estimate: its text widths are calibrated
+    on the Excel pictures of 27eb55a and 9390788, where it flags exactly the headers that came out
+    cut (#351), and its column widths on those of 425b49a, where it flags exactly the one header
+    that touched its filter arrow (#346)."""
     wb = openpyxl.load_workbook(build_template.TEMPLATE)
     problems = []
     for ws in wb:
@@ -167,12 +169,17 @@ def test_headers_fit_their_cells():
                           and cell.font.sz == 11 and cell.value not in (None, ""))
                 if not header:
                     continue
-                pixels = widths.get(cell.column or 0, 8.43) * 7 + 5
+                # Since #402 the Normal style is Aptos 11, whose widest digit is 8 px: a stored width w
+                # spans about 8w pixels, as the column borders measure in the Excel pictures of 425b49a
+                pixels = widths.get(cell.column or 0, 8.43) * 8
                 lines = header_lines(str(cell.value), pixels)
                 if len(lines) > 2 or any(header_pixels(line) > pixels - 8 for line in lines):
                     problems.append((ws.title, cell.coordinate, cell.value, lines))
                 elif filtered and len(lines) == 2 and header_pixels(lines[1]) > pixels - 36:
                     problems.append((ws.title, cell.coordinate, cell.value, "second line under the filter arrow"))
+                elif filtered and len(lines) == 1 and header_pixels(lines[0]) > pixels - 36:
+                    # A 30 pt row (#346) leaves a centered line in reach of the arrow, so it clears the arrow sideways
+                    problems.append((ws.title, cell.coordinate, cell.value, "one line under the filter arrow"))
     assert problems == []
 
 
@@ -386,3 +393,62 @@ def test_the_normal_style_is_aptos_11_and_the_text_sheets_start_at_46_points():
     wb = openpyxl.load_workbook(build_template.TEMPLATE)
     assert wb["Home"].row_dimensions[6].height == 46 and wb["README"].row_dimensions[6].height == 46
     assert all(round(ws.row_dimensions[4].height, 2) == 9.95 for ws in wb)
+
+
+def test_table_headers_are_30_points_high_like_the_reference_template():
+    """Every navy 11 pt header row is 30 pt high, room for two lines, as in the reference
+    template (#346); the first table of Home keeps the 46 pt of its lead row."""
+    wb = openpyxl.load_workbook(build_template.TEMPLATE)
+    heights = {}
+    for ws in wb:
+        for row in ws.iter_rows():
+            for cell in row:
+                if (cell.fill.fill_type and cell.fill.fgColor.rgb == "FF1F3864" and cell.font.b
+                        and cell.font.sz == 11 and cell.value not in (None, "")):
+                    heights[(ws.title, cell.row)] = ws.row_dimensions[cell.row].height
+    assert heights and {key: value for key, value in heights.items() if value != 30} == {("Home", 6): 46}
+
+
+INPUT_SHEETS = ("In_Delta", "In_Vega", "In_Curvature", "In_DRC", "In_RRAO")
+
+
+def test_every_input_header_explains_its_field_in_a_note():
+    """Each column header of an input sheet carries a note, as in the reference template (#346),
+    and no other sheet has one."""
+    wb = openpyxl.load_workbook(build_template.TEMPLATE)
+    for ws in wb:
+        notes = {cell.coordinate: cell.comment.text for row in ws.iter_rows() for cell in row if cell.comment}
+        if ws.title not in INPUT_SHEETS:
+            assert notes == {}, ws.title
+            continue
+        headers = [cell for cell in ws[5] if cell.value not in (None, "") and cell.column >= 3]
+        assert sorted(notes) == sorted(cell.coordinate for cell in headers), ws.title
+        assert all(len(text) > 20 for text in notes.values()), ws.title
+
+
+def test_every_note_has_its_box_in_the_vml_drawing():
+    """LibreOffice saves notes with an empty VML drawing; the template gets one hidden box per note,
+    at the note's row and column, so that Excel draws it (#346)."""
+    with zipfile.ZipFile(build_template.TEMPLATE) as archive:
+        names = archive.namelist()
+        for comments in (name for name in names if re.fullmatch(r"xl/comments\d+\.xml", name)):
+            refs = re.findall(r'<comment ref="([A-Z]+)(\d+)"', archive.read(comments).decode("utf-8"))
+            sheet = next(name for name in names if name.startswith("xl/worksheets/_rels/")
+                         and comments.split("/")[-1] in archive.read(name).decode("utf-8"))
+            vml = re.search(r'Target="\.\./drawings/(vmlDrawing\d+\.vml)"', archive.read(sheet).decode("utf-8"))
+            assert vml is not None, sheet
+            drawing = archive.read("xl/drawings/" + vml.group(1)).decode("utf-8")
+            boxes = re.findall(r"<x:Row>(\d+)</x:Row><x:Column>(\d+)</x:Column>", drawing)
+            expected = [(str(int(row) - 1), str(openpyxl.utils.column_index_from_string(col) - 1)) for col, row in refs]
+            assert sorted(boxes) == sorted(expected) and drawing.count('ObjectType="Note"') == len(refs), sheet
+
+
+def test_the_tenor_notes_list_the_vertices_the_run_accepts():
+    """The notes say what the run accepts: the tenor note of In_Delta lists the GIRR and CSR
+    vertices of P_General, and the vega maturity note its vega maturities."""
+    wb = openpyxl.load_workbook(build_template.TEMPLATE)
+    general = {row[2].value: row[3].value for row in wb["P_General"].iter_rows(min_row=7) if row[2].value}
+    tenor_note = wb["In_Delta"]["H5"].comment.text
+    for key in ("GIRR_TENORS", "CSR_TENORS"):
+        assert ", ".join(str(general[key]).split(",")) in tenor_note, key
+    assert ", ".join(str(general["VEGA_MATURITIES"]).split(",")[:-1]) in wb["In_Vega"]["H5"].comment.text

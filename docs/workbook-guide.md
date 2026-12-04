@@ -199,8 +199,8 @@ description row is as high as its lines need (#206). The palette is defined
 once in `CORE_Config`.
 
 The XLSX saves colored tabs, hidden gridlines and frozen panes before any
-macro runs. Data rows are 20.1 points high and 10 pt, table headers are 42
-points high and 11 pt bold (#351), and input tables use thin gray borders. The README uses dashed internal
+macro runs. Data rows are 20.1 points high and 10 pt, table headers are 30
+points high, room for two lines, and 11 pt bold (#351, #346), and input tables use thin gray borders. The README uses dashed internal
 separators. Display titles and column captions use readable words; engine
 sheet names, parameter codes and column positions remain unchanged.
 Initial output sheets show navy headers and a no-results message, without
@@ -223,19 +223,25 @@ empty template's extent.
 | Blue | `Out_RiskClass` | Capital per risk class, component and scenario; `Alternative Sb used` flag |
 | Blue | `Out_Buckets` | `Kb`, `Sb`, risk factor count and notes (`ALT_SB`, `UP`/`DOWN`, `OTHER`) per bucket |
 | Blue | `Out_DRC` | Net long/short per obligor; HBR and charge per bucket |
-| Blue | `Log` | Every rejected input row with the reason, warnings and run status; `Row` and `Reference` name the sheet row and its ID |
+| Blue | `Log` | Every rejected input row with the reason, warnings and run status; `Row` and `Reference` name the sheet row and its ID, `Code`, `Field` and `Origin` the rule, the input column and the part of the run |
 | Green | `Test_Expected` | Expected sample results, actual values and PASS/FAIL per item, with the area, description, source and source status of each |
 
 Input sheets are read from row 6 down to the first row whose `ID` and
 `Risk class` (second) columns are both blank. Invalid rows are skipped and
 logged on `Log`; check the error count on `Results` after every run.
 
-`Log` has five columns: `Level`, `Source`, `Message`, `Row` and `Reference`.
+`Log` has eight columns: `Level`, `Source`, `Message`, `Row`, `Reference`,
+`Code`, `Field` and `Origin`, as the findings of the reference template (#346).
 `ERROR` is red and `WARN` amber in the `Level` column. For a rejected input row,
 `Row` is its sheet row and `Reference` its `ID`, left blank when the row has
 none; for a finding about an obligor, `Reference` is the obligor; for a key
-that a parameter table repeats, it is the key. The messages and the `Source`
-text are the same as before, so a filter on them keeps working. `Results` does
+that a parameter table repeats, it is the key. `Code` names the rule that the
+row broke, stable across versions, for example `SBM-GIRR-TENOR` or
+`DRC-SENIORITY-UNKNOWN`; `Field` is the caption of the input column the
+finding is about; `Origin` is the part of the run that found it, the part of
+the code before its first hyphen: `SBM`, `DRC`, `RRAO`, `PARAM` for a
+parameter table, or `RUN` for the lines of the run itself. The messages and
+the `Source` text are the same as before, so a filter on them keeps working. `Results` does
 not say whether its figures still match the inputs: edit an input, then run
 again. A line that said so would need a worksheet event or a fingerprint of
 every input cell, which a changed value of the same sum would defeat, and I
@@ -254,6 +260,19 @@ a sheet, with the formula in the language of the Excel that runs it; a workbook
 built with `-FromSource` gets them from `M_Setup`. The Excel check
 `KEY_HIGHLIGHTS` types a repeat into every table after **Reset parameters** and
 checks that it turns red.
+
+### 📝 Header notes
+
+Each column header of the five input sheets carries a note, shown when the
+pointer rests on the header, that says what the column holds and which values
+the run accepts: the risk classes, buckets, qualifiers, sub-types and vertices,
+the definition of each amount and the paragraph of MAR21 to MAR23 it follows
+(#346). `M_Setup.InputNotes` holds the texts and `BuildInputSheet` writes them,
+so **Load sample data** writes them again; a protected sheet is opened for the
+notes and protected again. LibreOffice saves notes without their boxes, so
+`tools/template_presentation.py` writes a box for each note into the template.
+The Excel check `HEADER_NOTES` reads every note after **Load sample data**. The
+README sheet keeps the same conventions in one place.
 
 ### 🧭 Navigation
 
@@ -289,13 +308,19 @@ every sheet and toggles the bar to read where they sit.
 
 ### 🎀 Ribbon tab
 
-`tools\Build-Workbook.ps1 -Ribbon` adds an **FRTB-ASA** tab to the workbook it
-saves, with **Run FRTB-SA**, **Clear outputs**, **Run regression test** and a
-toggle for the navigation bar, each with a screen tip. The three commands are
-disabled while a run is busy. The sheet buttons stay, so the workbook works
-where a policy removes custom UI. [The contract](ribbon.md) lists every control,
-callback and state, and `tests/test_ribbon.py` checks that the part, the
-contract and `M_Main` agree. Without `-Ribbon` the workbook has no tab.
+Every workbook has an **FRTB-ASA** tab: the template carries it and
+`tools\Build-Workbook.ps1` adds it to every file it saves (#346). Its groups:
+**Run** (**Run FRTB-SA**, **Validate inputs**, which lists the findings on
+`Log` without calculating, and **Clear outputs**); **Data** (**Load sample
+data** and **Reset parameters**, each after a confirmation); **Results**
+(**Export results**, a new macro-free workbook with `Results`, the `Out_*`
+sheets and `Log` next to this one); **Test** (**Run regression test**); and
+**View** (the navigation bar toggle and a **Go to** menu of every sheet). Each
+command has a screen tip, and the commands are disabled while a run is busy.
+The sheet buttons stay, so the workbook works where a policy removes custom UI.
+[The contract](ribbon.md) lists every control, callback and state, and
+`tests/test_ribbon.py` checks that the part, the contract, the template and
+`M_Main` agree.
 
 ### ✅ Data validation
 

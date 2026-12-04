@@ -419,7 +419,7 @@ def test_the_ribbon_stage_is_in_the_full_profile_only_and_judges_each_step_by_it
     stage = full.split("# ------------------------------------------------------ 3b. ribbon tab", 1)[1].split("# ------------------------------------------------- 4. Trust Center path", 1)[0]
     # The build adds the part, and the file is judged by the control ids of the source part
     assert "'-Ribbon', '-RunTests'" in stage and "src\\ribbon\\customUI14.xml" in stage
-    for name in ("BUILD_RIBBON", "RIBBON_CALLBACKS", "RIBBON_KEPT_BY_EXCEL", "RIBBON_ROUND_TRIP", "RIBBON_SYNC"):
+    for name in ("BUILD_RIBBON", "RIBBON_CALLBACKS", "RIBBON_COMMANDS", "RIBBON_KEPT_BY_EXCEL", "RIBBON_ROUND_TRIP", "RIBBON_SYNC"):
         assert f"'{name}' $(if" in stage or f"'{name}' 'FAIL'" in stage, name
     # The comparison takes its mode in lower case, as compare_vba_export.py declares it
     assert "compare_vba_export.py --export $export --mode development --candidate-sha" in stage
@@ -442,6 +442,11 @@ def test_the_macros_the_ribbon_stage_runs_exist_with_the_signatures_it_passes():
     assert "Public Function NavigationVisible() As Boolean" in setup
     for call in ("'M_Main.Ribbon_ToggleNav' @($workbook, $false)", "'M_Main.Ribbon_ToggleNav' @($workbook, $true)",
                  "'M_Main.Ribbon_Clear' @($workbook)", "'M_Setup.NavigationVisible'"):
+        assert call in flat, call
+    # The commands of #346, through the procedures their callbacks call
+    assert "Public Sub ValidateInputs_Silent()" in main and "Public Sub GoToSheet(ByVal sheetName As String)" in main
+    assert "Public Function ExportResultsTo(ByVal path As String) As String" in main
+    for call in ("'M_Main.ValidateInputs_Silent'", "'M_Main.ExportResultsTo' @($exportPath)", "'M_Main.GoToSheet' @('P_COM')"):
         assert call in flat, call
 
 
@@ -477,7 +482,7 @@ def acceptance_names():
 
 def test_the_smoke_set_leaves_out_the_three_slow_checks_and_every_name_is_a_check():
     everything, smoke, run = acceptance_names()
-    assert run == everything and len(everything) == 16 and len(set(everything)) == 16
+    assert run == everything and len(everything) == 17 and len(set(everything)) == 17
     assert set(everything) - set(smoke) == {"NUMERIC_TEXT", "DATA_VALIDATION", "KEY_HIGHLIGHTS"}
     assert [name for name in everything if name in smoke] == smoke  # the order they run in
     module = ACCEPTANCE_MODULE.read_text(encoding="cp1252").replace("\r", "")

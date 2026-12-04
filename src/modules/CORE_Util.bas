@@ -69,7 +69,7 @@ Option Private Module
 '   ToDouble, IsNumber, ToBool, ToText, BucketLabel, MaxD, MinD, NearlyEqual, TenorKey,
 '   ParseNumberList, InNumberList.
 '   Sorting: BucketLess, SortLabels.
-'   Formatting: WriteTableHeader, FormatDataRows, HeaderCaption, FormatBorders,
+'   Formatting: WriteTableHeader, WriteHeaderNotes, FormatDataRows, HeaderCaption, FormatBorders,
 '   ExtendPrintArea.
 '   Output placeholders: WriteOutputPlaceholder.
 '   Log: ResetLog, LogMessage, LogErrorCount, LogWarningCount.
@@ -641,7 +641,8 @@ Public Function ReadKeyValues(ByVal sheetName As String, ByVal tag As String) As
                 Err.Clear
                 On Error GoTo 0
                 LogMessage "WARN", sheetName, "Duplicate key ignored in [" & tag & "]: " & _
-                    CStr(TableValues(RowIndex, 1)), , CStr(TableValues(RowIndex, 1))
+                    CStr(TableValues(RowIndex, 1)), , CStr(TableValues(RowIndex, 1)), _
+                    findingCode:="PARAM-DUPLICATE-KEY", findingField:="Code"
             End If
             On Error GoTo 0
         Next RowIndex
@@ -2448,14 +2449,14 @@ Public Sub WriteTableHeader( _
 '   In order:
 '     - writes each caption through HeaderCaption
 '     - sets bold, size, white font, fill, centered alignment and wrap for the header
-'       cells, the first cell left-aligned, and the row height to 42
+'       cells, the first cell left-aligned, and the row height to HEADER_ROW_HEIGHT
 '     - draws the borders and extends the print area
 '
 ' ERROR POLICY
 '   Formatting ignores errors from the host (On Error Resume Next).
 '
 ' DEPENDENCIES
-'   TableCell, HeaderCaption, FormatBorders, ExtendPrintArea, HEADER_FONT_SIZE,
+'   TableCell, HeaderCaption, FormatBorders, ExtendPrintArea, HEADER_FONT_SIZE, HEADER_ROW_HEIGHT,
 '   COLOR_WHITE, COLOR_GRID
 '
 ' NOTES
@@ -2498,7 +2499,7 @@ Public Sub WriteTableHeader( _
             .WrapText = True
         End With
         TableCell(ws, r, 1).HorizontalAlignment = -4131
-        ws.Rows(r).RowHeight = 42
+        ws.Rows(r).RowHeight = HEADER_ROW_HEIGHT
         On Error GoTo 0
 
 '------------------------------------------------------------------------------
@@ -2507,6 +2508,90 @@ Public Sub WriteTableHeader( _
     'Draw the borders and extend the print area
         FormatBorders ws.Range(TableCell(ws, r, 1), TableCell(ws, r, ColumnCount)), COLOR_GRID, 1
         ExtendPrintArea ws, r, LAYOUT_FIRST_COL + ColumnCount - 1
+
+End Sub
+
+Public Sub WriteHeaderNotes(ByVal ws As Object, ByVal r As Long, ByVal notes As Variant)
+
+'
+'------------------------------------------------------------------------------
+'                       WRITE THE NOTES OF A HEADER ROW
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Puts a note on each cell of a table header row, which Excel shows when the pointer
+'   rests on the header.
+'
+' WHY THIS EXISTS
+'   The input sheets explain each field in a note on its header, as the reference template
+'   does (#346).
+'
+' INPUTS
+'   ws
+'     Sheet of the table
+'
+'   r
+'     Header row
+'
+'   notes
+'     Array with the text of each column, in the order of the columns; an empty text puts
+'     no note
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Opens a protected sheet (LiftSheetProtection), removes the note of each header cell and
+'   adds the new one, sized to its text, and protects the sheet again
+'   (RestoreSheetProtection).
+'
+' ERROR POLICY
+'   Best effort (On Error Resume Next): a host that refuses a note, or its size, leaves the
+'   header as it is.
+'
+' DEPENDENCIES
+'   TableCell, LiftSheetProtection, RestoreSheetProtection.
+'
+' NOTES
+'   A sheet protected for the interface only may refuse a new note to a macro, as it refuses
+'   a conditional format, so the sheet is opened for the notes.
+'
+' UPDATED
+'   2026-12-04
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Util.WriteHeaderNotes"
+    Const NOTE_WIDTH            As Double = 300     'Width of a note, in points
+    Const NOTE_LINE_HEIGHT      As Double = 12.75   'Height of one line of a note, in points
+    Const NOTE_LINE_CHARS       As Long = 52        'Characters on one line of a note
+
+    Dim NoteIndex               As Long         'Position of the note in the array
+    Dim NoteCell                As Object       'Header cell that takes the note
+    Dim NoteText                As String       'Text of the note
+    Dim WasLifted               As Boolean      'True when the sheet was protected and is open for the notes
+
+'------------------------------------------------------------------------------
+' WRITE THE NOTES
+'------------------------------------------------------------------------------
+    'Ignore errors from the host and open a protected sheet
+        On Error Resume Next
+        WasLifted = LiftSheetProtection(ws)
+    'Replace the note of each header cell, sized to the lines of its text
+        For NoteIndex = LBound(notes) To UBound(notes)
+            Set NoteCell = TableCell(ws, r, NoteIndex - LBound(notes) + 1)
+            NoteText = CStr(notes(NoteIndex))
+            NoteCell.ClearComments
+            If Len(NoteText) > 0 Then
+                NoteCell.AddComment NoteText
+                NoteCell.Comment.Shape.Width = NOTE_WIDTH
+                NoteCell.Comment.Shape.Height = NOTE_LINE_HEIGHT * (Len(NoteText) \ NOTE_LINE_CHARS + 2)
+            End If
+        Next NoteIndex
+    'Protect the sheet again and restore normal error handling
+        If WasLifted Then RestoreSheetProtection ws
+        On Error GoTo 0
 
 End Sub
 
@@ -2914,7 +2999,7 @@ Public Sub WriteOutputPlaceholder( _
             Case SH_OUT_DRC
                 Headers = Array("Obligor", "Bucket", "CreditQuality", "RW", "NetLong", "NetShort")
             Case SH_LOG
-                Headers = Array("Level", "Source", "Message", "Row", "Reference")
+                Headers = Array("Level", "Source", "Message", "Row", "Reference", "Code", "Field", "Origin")
             Case Else
                 Err.Raise vbObjectError + ERR_APP, PROC_NAME, _
                     "Not an output sheet: " & ws.Name
@@ -2999,7 +3084,7 @@ Public Sub ResetLog()
 '
 ' BEHAVIOR
 '   Gets the Log sheet, clears its table area, writes the header (Level, Source,
-'   Message, Row, Reference) and sets mLogRow to LAYOUT_HEADER_ROW and the two counters
+'   Message, Row, Reference, Code, Field, Origin) and sets mLogRow to LAYOUT_HEADER_ROW and the two counters
 '   to 0.
 '
 ' ERROR POLICY
@@ -3029,7 +3114,7 @@ Public Sub ResetLog()
         Set LogSheet = GetSheet(SH_LOG)
         ClearTableArea LogSheet
         WriteTableHeader LogSheet, LAYOUT_HEADER_ROW, _
-            Array("Level", "Source", "Message", "Row", "Reference"), COLOR_OUTPUT_HEADER
+            Array("Level", "Source", "Message", "Row", "Reference", "Code", "Field", "Origin"), COLOR_OUTPUT_HEADER
 
 '------------------------------------------------------------------------------
 ' RESET STATE
@@ -3046,7 +3131,9 @@ Public Sub LogMessage( _
     ByVal source As String, _
     ByVal message As String, _
     Optional ByVal findingRow As Variant, _
-    Optional ByVal findingReference As Variant)
+    Optional ByVal findingReference As Variant, _
+    Optional ByVal findingCode As Variant, _
+    Optional ByVal findingField As Variant)
 '
 '------------------------------------------------------------------------------
 '                               WRITE A LOG LINE
@@ -3055,8 +3142,9 @@ Public Sub LogMessage( _
 '   Appends one line to the Log sheet and counts it as an error or a warning.
 '
 ' WHY THIS EXISTS
-'   findingRow and findingReference name the finding's row and its ID or key (#350).
-'   They are Variants because LibreOffice does not give an omitted typed argument its
+'   findingRow and findingReference name the finding's row and its ID or key (#350);
+'   findingCode and findingField give a stable code and the input column, as the findings of
+'   the reference template do (#346). They are Variants because LibreOffice does not give an omitted typed argument its
 '   default.
 '
 ' INPUTS
@@ -3075,6 +3163,14 @@ Public Sub LogMessage( _
 '   findingReference
 '     Optional ID or key of the finding
 '
+'   findingCode
+'     Optional code of the finding, ORIGIN-WHAT such as SBM-GIRR-TENOR; the part before the
+'     first hyphen is written as the origin
+'
+'   findingField
+'     Optional input column of the finding, as its code, for example OptionMaturity; it is
+'     written as the caption the sheet shows (HeaderCaption), for example Option maturity
+'
 ' RETURNS
 '   Nothing
 '
@@ -3084,8 +3180,8 @@ Public Sub LogMessage( _
 '       row N" (for example "In_Delta row 7"), takes N as the row and, when no reference
 '       is given, the ID in the first column of that row of the sheet named before " row
 '       "
-'     - adds a line under the last one and writes level, source, message, row and
-'       reference
+'     - adds a line under the last one and writes level, source, message, row,
+'       reference, code, field and origin
 '     - stores the reference as text
 '     - formats the line, with the fail colors for ERROR and the warn colors for WARN
 '     - adds 1 to the error or the warning counter
@@ -3095,7 +3191,7 @@ Public Sub LogMessage( _
 '   raises the error of GetSheet.
 '
 ' DEPENDENCIES
-'   GetSheet, TableCell, RowReference, FormatDataRows, SH_LOG and the COLOR_* constants
+'   GetSheet, TableCell, RowReference, HeaderCaption, FormatDataRows, SH_LOG and the COLOR_* constants
 '   (CORE_Config)
 '
 ' NOTES
@@ -3114,6 +3210,8 @@ Public Sub LogMessage( _
     Dim MarkerPosition          As Long     'Position of " row " in the source, 0 when absent
     Dim SheetRow                As Long     'Sheet row of the finding, 0 when none
     Dim ReferenceText           As String   'ID or key of the finding
+    Dim CodeText                As String   'Code of the finding
+    Dim FieldText               As String   'Input column of the finding
 
 '------------------------------------------------------------------------------
 ' PREPARE
@@ -3123,6 +3221,8 @@ Public Sub LogMessage( _
     'Read the optional row and reference
         If Not IsMissing(findingRow) Then SheetRow = CLng(findingRow)
         If Not IsMissing(findingReference) Then ReferenceText = CStr(findingReference)
+        If Not IsMissing(findingCode) Then CodeText = CStr(findingCode)
+        If Not IsMissing(findingField) Then FieldText = CStr(findingField)
 
 '------------------------------------------------------------------------------
 ' DERIVE ROW
@@ -3158,12 +3258,18 @@ Public Sub LogMessage( _
             On Error GoTo 0
             TableCell(LogSheet, mLogRow, 5).Value = ReferenceText
         End If
+    'Write the code, the field and the origin, the part of the code before its first hyphen
+        If CodeText <> vbNullString Then
+            TableCell(LogSheet, mLogRow, 6).Value = CodeText
+            TableCell(LogSheet, mLogRow, 8).Value = Split(CodeText, "-")(0)
+        End If
+        If FieldText <> vbNullString Then TableCell(LogSheet, mLogRow, 7).Value = HeaderCaption(FieldText)
 
 '------------------------------------------------------------------------------
 ' FORMAT LINE
 '------------------------------------------------------------------------------
     'Format the line
-        FormatDataRows LogSheet, mLogRow, mLogRow, 5, 0, vbNullString, False
+        FormatDataRows LogSheet, mLogRow, mLogRow, LOG_COLUMNS, 0, vbNullString, False
     'Color the level cell of an error or a warning, ignoring host errors
         On Error Resume Next
         Select Case level
@@ -3531,7 +3637,9 @@ Private Sub SetProtection(ByVal turnOn As Boolean)
 '   when it is protected for the interface only; otherwise unprotects it, unlocks its input
 '   cells and protects it for the interface only, so that a macro writes to it and the user
 '   interface still cannot. A sheet is protected that way once a session; a sheet made inside a
-'   window is protected when the window closes. Elsewhere, for each sheet:
+'   window is protected when the window closes. A host that takes the option but does not
+'   keep it, such as LibreOffice, is found on the first sheet: that sheet is opened, and
+'   protected the old way when turning on. Elsewhere, for each sheet:
 '     - unprotects it when protected
 '     - when turning on, unlocks its input cells and protects it
 '     - records the sheet when an error occurred or, when turning off, when it is
@@ -3594,11 +3702,13 @@ Private Sub SetProtection(ByVal turnOn As Boolean)
                             UnlockInputCells TargetSheet
                             ProtectSheet TargetSheet
                         End If
-                        ' A host that takes the option and does not keep it: open the sheet, and use the old way from now on
+                        ' A host that takes the option and does not keep it: open the sheet, use the old way from now on,
+                        ' and protect this sheet the old way when the window closes, as the sheets after it are
                         If Err.Number = 0 Then
                             If Not TargetSheet.ProtectionMode Then
                                 TargetSheet.Unprotect ""
                                 mUiOnlyRefused = True
+                                If turnOn Then ProtectSheet TargetSheet
                             End If
                         End If
                     End If

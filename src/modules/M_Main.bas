@@ -60,8 +60,13 @@ Option Explicit
 '
 ' PUBLIC SURFACE
 '   RunFRTB, RunFRTB_Silent, ClearOutputs, LastRunStatus, OutSummaryValue.
-'   Ribbon_OnLoad, Ribbon_Run, Ribbon_Clear, Ribbon_Test, Ribbon_IsIdle,
-'   Ribbon_ToggleNav,
+'   ValidateInputs, ValidateInputs_Silent: read and validate the inputs without
+'   calculating. LoadSampleDataAsked, ResetParametersAsked: the two commands that
+'   overwrite data, after a confirmation. ExportResults, ExportResultsTo: the outputs in a
+'   new workbook. GoToSheet: activate a sheet.
+'   Ribbon_OnLoad, Ribbon_Run, Ribbon_Validate, Ribbon_Clear, Ribbon_LoadSample,
+'   Ribbon_ResetParams, Ribbon_Export, Ribbon_Test, Ribbon_IsIdle, Ribbon_ToggleNav,
+'   Ribbon_GoTo,
 '   Ribbon_NavShown: the callbacks of the FRTB-ASA ribbon tab
 '   (src/ribbon/customUI14.xml,
 '   docs/ribbon.md). Each calls one procedure and holds no logic.
@@ -93,9 +98,11 @@ Option Explicit
 '------------------------------------------------------------------------------
 ' PRIVATE STATE
 '------------------------------------------------------------------------------
-    Private mLastStatus As String   'OK or the error of the last run
-    Private mBusy       As Boolean  'True while a run is in progress; the ribbon disables its commands
-    Private mRibbon     As Object   'IRibbonUI of the FRTB-ASA tab, set by Ribbon_OnLoad
+    Private mLastStatus     As String   'OK or the error of the last run
+    Private mLastValidation As String   'OK or the error of the last validation of the inputs
+    Private mLastExport     As String   'OK or the error of the last export of the results
+    Private mBusy           As Boolean  'True while a run is in progress; the ribbon disables its commands
+    Private mRibbon         As Object   'IRibbonUI of the FRTB-ASA tab, set by Ribbon_OnLoad
 
 
 '
@@ -744,6 +751,800 @@ Public Sub Ribbon_NavShown(ByVal control As Object, ByRef returnedVal As Variant
 
 End Sub
 
+Public Sub Ribbon_Validate(ByVal control As Object)
+'
+'------------------------------------------------------------------------------
+'                           RIBBON: VALIDATE INPUTS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Ribbon callback of the Validate inputs command.
+'
+' WHY THIS EXISTS
+'   The FRTB-ASA ribbon tab (src/ribbon/customUI14.xml, docs/ribbon.md) calls
+'   this procedure by name; it holds no logic.
+'
+' INPUTS
+'   control, ribbon, returnedVal and pressed are the arguments the ribbon
+'   passes.
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Calls ValidateInputs.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   See the module header.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-04
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' CALLBACK
+'------------------------------------------------------------------------------
+    'Do what the command asks
+        ValidateInputs
+
+End Sub
+
+Public Sub Ribbon_LoadSample(ByVal control As Object)
+'
+'------------------------------------------------------------------------------
+'                           RIBBON: LOAD SAMPLE DATA
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Ribbon callback of the Load sample data command.
+'
+' WHY THIS EXISTS
+'   The FRTB-ASA ribbon tab (src/ribbon/customUI14.xml, docs/ribbon.md) calls
+'   this procedure by name; it holds no logic.
+'
+' INPUTS
+'   control, ribbon, returnedVal and pressed are the arguments the ribbon
+'   passes.
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Calls LoadSampleDataAsked.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   See the module header.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-04
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' CALLBACK
+'------------------------------------------------------------------------------
+    'Do what the command asks
+        LoadSampleDataAsked
+
+End Sub
+
+Public Sub Ribbon_ResetParams(ByVal control As Object)
+'
+'------------------------------------------------------------------------------
+'                           RIBBON: RESET PARAMETERS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Ribbon callback of the Reset parameters command.
+'
+' WHY THIS EXISTS
+'   The FRTB-ASA ribbon tab (src/ribbon/customUI14.xml, docs/ribbon.md) calls
+'   this procedure by name; it holds no logic.
+'
+' INPUTS
+'   control, ribbon, returnedVal and pressed are the arguments the ribbon
+'   passes.
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Calls ResetParametersAsked.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   See the module header.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-04
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' CALLBACK
+'------------------------------------------------------------------------------
+    'Do what the command asks
+        ResetParametersAsked
+
+End Sub
+
+Public Sub Ribbon_Export(ByVal control As Object)
+'
+'------------------------------------------------------------------------------
+'                            RIBBON: EXPORT RESULTS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Ribbon callback of the Export results command.
+'
+' WHY THIS EXISTS
+'   The FRTB-ASA ribbon tab (src/ribbon/customUI14.xml, docs/ribbon.md) calls
+'   this procedure by name; it holds no logic.
+'
+' INPUTS
+'   control, ribbon, returnedVal and pressed are the arguments the ribbon
+'   passes.
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Calls ExportResults.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   See the module header.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-04
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' CALLBACK
+'------------------------------------------------------------------------------
+    'Do what the command asks
+        ExportResults
+
+End Sub
+
+Public Sub Ribbon_GoTo(ByVal control As Object)
+'
+'------------------------------------------------------------------------------
+'                            RIBBON: GO TO A SHEET
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Ribbon callback of the Go to menu, one per sheet, command.
+'
+' WHY THIS EXISTS
+'   The FRTB-ASA ribbon tab (src/ribbon/customUI14.xml, docs/ribbon.md) calls
+'   this procedure by name; it holds no logic.
+'
+' INPUTS
+'   control, ribbon, returnedVal and pressed are the arguments the ribbon
+'   passes.
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Calls GoToSheet.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   See the module header.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-04
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' CALLBACK
+'------------------------------------------------------------------------------
+    'Do what the command asks
+        GoToSheet control.Tag
+
+End Sub
+
+Public Sub ValidateInputs()
+'
+'------------------------------------------------------------------------------
+'                             VALIDATE THE INPUTS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Reads the input and parameter sheets as a run does, lists every rejected row on
+'   Log and reports the counts in a message box, without calculating.
+'
+' WHY THIS EXISTS
+'   A person can check a portfolio before a run, as the reference template's Validate
+'   inputs command does (#346).
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Runs ExecuteValidation and shows the error and warning counts, or the error that
+'   stopped the validation.
+'
+' ERROR POLICY
+'   Does not raise: an error is logged and shown in a message box.
+'
+' DEPENDENCIES
+'   ExecuteValidation, LogErrorCount, LogWarningCount, APP_NAME.
+'
+' NOTES
+'   Results and the Out sheets are left as they are; only Log is rewritten.
+'
+' UPDATED
+'   2026-12-04
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.ValidateInputs"
+
+'------------------------------------------------------------------------------
+' VALIDATE
+'------------------------------------------------------------------------------
+    'Validate the inputs and report the counts
+        If ExecuteValidation() Then
+            MsgBox "Validation complete; nothing was calculated." & vbCrLf & _
+                   "Errors: " & LogErrorCount() & "   Warnings: " & LogWarningCount() & vbCrLf & _
+                   "See the Log sheet.", vbInformation, APP_NAME
+        Else
+            MsgBox "Validation failed: " & mLastValidation, vbCritical, APP_NAME
+        End If
+
+End Sub
+
+Public Sub ValidateInputs_Silent()
+'
+'------------------------------------------------------------------------------
+'                           VALIDATE WITHOUT DIALOGS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Validates the inputs without any dialog.
+'
+' WHY THIS EXISTS
+'   Automation and the tests validate and read the counts from Log.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing. The findings are on Log.
+'
+' BEHAVIOR
+'   Runs ExecuteValidation and ignores its result.
+'
+' ERROR POLICY
+'   Does not raise and shows no dialog.
+'
+' DEPENDENCIES
+'   ExecuteValidation
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-04
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' VALIDATE
+'------------------------------------------------------------------------------
+    'Validate the inputs
+        ExecuteValidation
+
+End Sub
+
+Private Function ExecuteValidation() As Boolean
+'
+'------------------------------------------------------------------------------
+'                             EXECUTE A VALIDATION
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Reads and validates every input row and the parameters, writing the findings to
+'   Log, with Excel prepared as for a run.
+'
+' WHY THIS EXISTS
+'   ValidateInputs and ValidateInputs_Silent share one validation, with one place that
+'   restores the Excel settings and the protection.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   True when the validation finished without error.
+'
+' BEHAVIOR
+'   In order:
+'     - marks the workbook busy and captures the screen updating and calculation
+'       settings
+'     - opens a write window and clears the log
+'     - loads the parameters and reads the rows of SBM, DRC and RRAO without
+'       calculating (ValidateSBM, RunDRC with validateOnly, RunRRAO)
+'     - logs the counts, or the error that stopped it
+'     - closes the write window, restores the settings and marks the workbook idle
+'
+' ERROR POLICY
+'   Does not raise. The error is stored in mLastValidation and logged.
+'
+' DEPENDENCIES
+'   SetBusy, CaptureSettings, RestoreSettings, BeginWrite, EndWrite, ResetLog,
+'   LogMessage, LoadAllParameters, ValidateSBM, RunDRC, RunRRAO.
+'
+' NOTES
+'   RunRRAO only adds up its total, which the summary of the next run rewrites.
+'
+' UPDATED
+'   2026-12-04
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.ExecuteValidation"
+
+    Dim SavedScreen             As Boolean       'ScreenUpdating before the validation
+    Dim SavedCalculation        As Long          'Calculation mode before the validation
+    Dim Captured                As Boolean       'True once both were read
+    Dim Opened                  As Boolean       'True once the write window is open
+    Dim ErrorNumber             As Long          'Primary error; 0 for none
+    Dim ErrorDescription        As String        'Description of the primary error
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Route errors to the handler
+        On Error GoTo Failed
+
+'------------------------------------------------------------------------------
+' VALIDATE
+'------------------------------------------------------------------------------
+    'Mark the workbook busy and capture the Excel settings
+        SetBusy True
+        CaptureSettings SavedScreen, SavedCalculation, Captured
+    'Open the write window; the sheets are protected (#349)
+        BeginWrite
+        Opened = True
+    'Log the start, load the parameters and read the rows of the three engines
+        ResetLog
+        LogMessage "INFO", "ValidateInputs", APP_NAME & " " & APP_VERSION & " input validation started", _
+            findingCode:="RUN-VALIDATION-STARTED"
+        LoadAllParameters
+        ValidateSBM
+        RunDRC True
+        RunRRAO
+    'Log the counts
+        LogMessage "INFO", "ValidateInputs", "Validated with " & LogErrorCount() & " error(s) and " & _
+            LogWarningCount() & " warning(s); nothing was calculated", findingCode:="RUN-VALIDATION-FINISHED"
+        mLastValidation = "OK"
+
+'------------------------------------------------------------------------------
+' CLEAN UP
+'------------------------------------------------------------------------------
+CleanUp:
+    'Log an error, close the window, restore the settings and mark the workbook idle
+        On Error Resume Next
+        If ErrorNumber <> 0 Then
+            mLastValidation = "Error " & ErrorNumber & ": " & ErrorDescription
+            LogMessage "ERROR", "ValidateInputs", mLastValidation, findingCode:="RUN-VALIDATION-FAILED"
+        End If
+        If Opened Then EndWrite
+        If Captured Then RestoreSettings SavedScreen, SavedCalculation
+        SetBusy False
+        On Error GoTo 0
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Return the outcome
+        ExecuteValidation = (ErrorNumber = 0)
+        Exit Function
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+Failed:
+    'Capture the error and resume at the cleanup
+        ErrorNumber = Err.Number
+        ErrorDescription = Err.Description
+        Resume CleanUp
+
+End Function
+
+Public Sub LoadSampleDataAsked()
+'
+'------------------------------------------------------------------------------
+'                    LOAD SAMPLE DATA AFTER A CONFIRMATION
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Loads the sample portfolio after the person confirms.
+'
+' WHY THIS EXISTS
+'   The command overwrites what a person may have typed, so the ribbon asks first,
+'   as the reference template does (#346).
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Asks for a confirmation and runs LoadSampleData when it is given.
+'
+' ERROR POLICY
+'   Raises what LoadSampleData raises.
+'
+' DEPENDENCIES
+'   LoadSampleData (M_Setup), APP_NAME.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-04
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.LoadSampleDataAsked"
+
+'------------------------------------------------------------------------------
+' ASK AND RUN
+'------------------------------------------------------------------------------
+    'Ask first: vbOKCancel + vbExclamation, and 1 is vbOK
+        If MsgBox("Load sample data replaces the rows of the five input sheets with the sample portfolio. Continue?", 49, APP_NAME) = 1 Then LoadSampleData
+
+End Sub
+
+Public Sub ResetParametersAsked()
+'
+'------------------------------------------------------------------------------
+'                  RESET THE PARAMETERS AFTER A CONFIRMATION
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Rewrites the parameter sheets with the regulatory values after the person confirms.
+'
+' WHY THIS EXISTS
+'   The command overwrites what a person may have typed, so the ribbon asks first,
+'   as the reference template does (#346).
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Asks for a confirmation and runs ResetParameters when it is given.
+'
+' ERROR POLICY
+'   Raises what ResetParameters raises.
+'
+' DEPENDENCIES
+'   ResetParameters (M_Setup), APP_NAME.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-04
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.ResetParametersAsked"
+
+'------------------------------------------------------------------------------
+' ASK AND RUN
+'------------------------------------------------------------------------------
+    'Ask first: vbOKCancel + vbExclamation, and 1 is vbOK
+        If MsgBox("Reset parameters rewrites the P_ sheets with the regulatory parameters; changes made to them are lost. Continue?", 49, APP_NAME) = 1 Then ResetParameters
+
+End Sub
+
+Public Sub ExportResults()
+'
+'------------------------------------------------------------------------------
+'                              EXPORT THE RESULTS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Saves Results, the Out sheets and Log in a new workbook next to this one and says
+'   where.
+'
+' WHY THIS EXISTS
+'   The results of a run can be kept or sent without the macros and the inputs, as the
+'   reference template's export does (#346).
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Runs ExportResultsTo with DefaultExportPath and shows the path, or the error.
+'
+' ERROR POLICY
+'   Does not raise: an error is shown in a message box.
+'
+' DEPENDENCIES
+'   ExportResultsTo, DefaultExportPath, APP_NAME.
+'
+' NOTES
+'   Excel only: the export opens a new workbook.
+'
+' UPDATED
+'   2026-12-04
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.ExportResults"
+
+    Dim SavedPath               As String        'Path of the saved workbook, empty on failure
+
+'------------------------------------------------------------------------------
+' EXPORT
+'------------------------------------------------------------------------------
+    'Export and say where, or why not
+        SavedPath = ExportResultsTo(DefaultExportPath())
+        If SavedPath = vbNullString Then
+            MsgBox "Export failed: " & mLastExport, vbCritical, APP_NAME
+        Else
+            MsgBox "Results exported to" & vbCrLf & SavedPath, vbInformation, APP_NAME
+        End If
+
+End Sub
+
+Public Function ExportResultsTo(ByVal path As String) As String
+'
+'------------------------------------------------------------------------------
+'                         EXPORT THE RESULTS TO A FILE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Copies Results, the Out sheets and Log, as values with their formats and column
+'   widths, into a new workbook and saves it as a macro-free file.
+'
+' WHY THIS EXISTS
+'   ExportResults and the Excel check share one export.
+'
+' INPUTS
+'   path
+'     Full path of the .xlsx to write; an existing file is replaced
+'
+' RETURNS
+'   The path on success, an empty text on failure; mLastExport holds the error.
+'
+' BEHAVIOR
+'   Opens a new workbook and, for each of the six sheets, copies the cells from column
+'   B to the last used cell: the values, then the formats and the column widths, so no
+'   shape, button or link of the navigation bar comes along. Removes the sheets the new
+'   workbook started with, saves it as .xlsx (51) and closes it.
+'
+' ERROR POLICY
+'   Does not raise: an error closes the new workbook unsaved and returns an empty text.
+'
+' DEPENDENCIES
+'   GetSheet, SH_RESULTS, SH_OUT_SUMMARY, SH_OUT_CLASS, SH_OUT_BUCKETS, SH_OUT_DRC, SH_LOG.
+'
+' NOTES
+'   Excel only. -4122 is xlPasteFormats and 8 xlPasteColumnWidths.
+'
+' UPDATED
+'   2026-12-04
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.ExportResultsTo"
+
+    Dim NewBook                 As Object        'Workbook of the export
+    Dim SheetName               As Variant       'Sheet being exported
+    Dim SourceSheet             As Object        'Sheet of this workbook
+    Dim TargetSheet             As Object        'Sheet of the export
+    Dim LastRow                 As Long          'Last used row of the sheet
+    Dim LastColumn              As Long          'Last used column of the sheet
+    Dim CopyAddress             As String        'Cells copied, from column B
+    Dim FirstSheets             As Long          'Sheets the new workbook started with
+    Dim SheetCount              As Long          'Sheets exported so far
+    Dim SavedAlerts             As Boolean       'DisplayAlerts before the export
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Route errors to the handler
+        On Error GoTo Failed
+
+'------------------------------------------------------------------------------
+' COPY THE SHEETS
+'------------------------------------------------------------------------------
+    'Open a new workbook and remember the alerts, which the save turns off
+        SavedAlerts = Application.DisplayAlerts
+        Set NewBook = Application.Workbooks.Add
+        FirstSheets = NewBook.Worksheets.Count
+    'Copy each sheet: values first, then formats and column widths, without shapes
+        For Each SheetName In Array(SH_RESULTS, SH_OUT_SUMMARY, SH_OUT_CLASS, SH_OUT_BUCKETS, SH_OUT_DRC, SH_LOG)
+            Set SourceSheet = GetSheet(CStr(SheetName))
+            LastRow = SourceSheet.UsedRange.Row + SourceSheet.UsedRange.Rows.Count - 1
+            LastColumn = SourceSheet.UsedRange.Column + SourceSheet.UsedRange.Columns.Count - 1
+            CopyAddress = SourceSheet.Range(SourceSheet.Cells(1, 2), SourceSheet.Cells(LastRow, LastColumn)).Address
+            Set TargetSheet = NewBook.Worksheets.Add(After:=NewBook.Worksheets(NewBook.Worksheets.Count))
+            TargetSheet.Name = CStr(SheetName)
+            TargetSheet.Range(CopyAddress).Value = SourceSheet.Range(CopyAddress).Value
+            SourceSheet.Range(CopyAddress).Copy
+            TargetSheet.Range(CopyAddress).PasteSpecial -4122
+            TargetSheet.Range(CopyAddress).PasteSpecial 8
+            Application.CutCopyMode = False
+            SheetCount = SheetCount + 1
+        Next SheetName
+
+'------------------------------------------------------------------------------
+' SAVE
+'------------------------------------------------------------------------------
+    'Remove the sheets the new workbook started with, save it and close it
+        Application.DisplayAlerts = False
+        Do While NewBook.Worksheets.Count > SheetCount
+            NewBook.Worksheets(1).Delete
+        Loop
+        NewBook.SaveAs path, 51
+        NewBook.Close False
+        Application.DisplayAlerts = SavedAlerts
+        mLastExport = "OK"
+        ExportResultsTo = path
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Return the path
+        Exit Function
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+Failed:
+    'Keep the error, close the new workbook unsaved and return an empty text
+        mLastExport = "Error " & Err.Number & ": " & Err.Description
+        On Error Resume Next
+        Application.CutCopyMode = False
+        If Not NewBook Is Nothing Then NewBook.Close False
+        Application.DisplayAlerts = SavedAlerts
+        ExportResultsTo = vbNullString
+
+End Function
+
+Private Function DefaultExportPath() As String
+'
+'------------------------------------------------------------------------------
+'                             NAME THE EXPORT FILE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the path of a new export file next to this workbook.
+'
+' WHY THIS EXISTS
+'   Each export gets its own file, named after the product and the time.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   The folder of this workbook, or the current folder when it was never saved, and
+'   the name K-FRTB-ASA results YYYY-MM-DD HHMMSS.xlsx.
+'
+' BEHAVIOR
+'   Builds the path from ThisWorkbook.Path and the time.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   APP_NAME
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-04
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.DefaultExportPath"
+
+    Dim Folder                  As String        'Folder of the export
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Use the folder of the workbook, or the current folder for a workbook never saved
+        Folder = ThisWorkbook.Path
+        If Folder = vbNullString Then Folder = CurDir$
+        DefaultExportPath = Folder & Application.PathSeparator & APP_NAME & " results " & _
+            Format$(Now, "yyyy-mm-dd hhnnss") & ".xlsx"
+
+End Function
+
+Public Sub GoToSheet(ByVal sheetName As String)
+'
+'------------------------------------------------------------------------------
+'                                GO TO A SHEET
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Activates a sheet of this workbook.
+'
+' WHY THIS EXISTS
+'   The Go to menu of the ribbon opens any sheet, as the navigation bar does (#346).
+'
+' INPUTS
+'   sheetName
+'     Name of the sheet
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Activates the sheet.
+'
+' ERROR POLICY
+'   A sheet that does not exist is ignored (On Error Resume Next).
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-04
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.GoToSheet"
+
+'------------------------------------------------------------------------------
+' ACTIVATE
+'------------------------------------------------------------------------------
+    'Activate the sheet, ignoring a name that is not a sheet
+        On Error Resume Next
+        ThisWorkbook.Worksheets(sheetName).Activate
+        On Error GoTo 0
+
+End Sub
+
 Public Sub ToggleNavigationBar()
 
 '
@@ -881,7 +1682,7 @@ Private Function ExecuteRun() As Boolean
         ClearOutputs
     'Log the start, load the parameters and run the three engines
         ResetLog
-        LogMessage "INFO", "RunFRTB", APP_NAME & " " & APP_VERSION & " started"
+        LogMessage "INFO", "RunFRTB", APP_NAME & " " & APP_VERSION & " started", findingCode:="RUN-STARTED"
         LoadAllParameters
         RunSBM
         RunDRC
@@ -889,7 +1690,7 @@ Private Function ExecuteRun() As Boolean
     'Summarize the capital and record the status
         WriteSummary
         LogMessage "INFO", "RunFRTB", "Finished with " & LogErrorCount() & " error(s) and " & LogWarningCount() & _
-            " warning(s)"
+            " warning(s)", findingCode:="RUN-FINISHED"
         mLastStatus = "OK"
 
 '------------------------------------------------------------------------------
@@ -900,7 +1701,7 @@ CleanUp:
         On Error Resume Next
         If ErrorNumber <> 0 Then
             mLastStatus = "Error " & ErrorNumber & ": " & ErrorDescription
-            LogMessage "ERROR", "RunFRTB", mLastStatus
+            LogMessage "ERROR", "RunFRTB", mLastStatus, findingCode:="RUN-FAILED"
             ClearResultSheets "Run failed (see the Log sheet): " & ErrorDescription, True
         End If
         If Opened Then EndWrite

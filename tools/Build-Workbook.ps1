@@ -41,8 +41,10 @@
     button then has no macro). Cannot be combined with -RunTests.
 
 .PARAMETER Ribbon
-    After the save, add the FRTB-ASA ribbon tab (src\ribbon\customUI14.xml) to the
-    workbook with tools\Add-RibbonTab.ps1. Cannot be combined with -Template.
+    Kept for the launchers and the check that pass it. Every build has the FRTB-ASA
+    ribbon tab (#346): the template carries it, and after the save the script adds
+    src\ribbon\customUI14.xml and its icons with tools\Add-RibbonTab.ps1, which a
+    build from source or as a template needs and which leaves one part when it is there.
 
 .PARAMETER Force
     Overwrite an existing output file.
@@ -75,9 +77,6 @@ if ($Production -and $RunTests) {
 }
 if ($Template -and $RunTests) {
     throw '-Template saves the workbook before any run; do not combine it with -RunTests'
-}
-if ($Template -and $Ribbon) {
-    throw '-Template saves a macro-free template; the ribbon tab needs a macro-enabled workbook'
 }
 $buildFromSource = $FromSource -or $Template
 if (-not $buildFromSource -and -not (Test-Path $templatePath)) {
@@ -191,8 +190,8 @@ try {
     [System.GC]::WaitForPendingFinalizers()
     Remove-Item -Recurse -Force $staging -ErrorAction SilentlyContinue
 }
-# Excel saves no custom UI part: add it to the closed file (#353)
-if ($Ribbon -and $exitCode -eq 0) {
+# Excel saves no custom UI part of its own: add it to the closed file, every build (#353, #346)
+if ($exitCode -eq 0) {
     & (Join-Path $PSScriptRoot 'Add-RibbonTab.ps1') -Workbook $OutputPath
 }
 exit $exitCode
