@@ -881,7 +881,7 @@ Private Function ExecuteRun() As Boolean
         ClearOutputs
     'Log the start, load the parameters and run the three engines
         ResetLog
-        LogMessage "INFO", "RunFRTB", APP_NAME & " " & APP_VERSION & " started"
+        LogMessage "INFO", "RunFRTB", APP_NAME & " " & APP_VERSION & " started", findingCode:="RUN-STARTED"
         LoadAllParameters
         RunSBM
         RunDRC
@@ -889,7 +889,7 @@ Private Function ExecuteRun() As Boolean
     'Summarize the capital and record the status
         WriteSummary
         LogMessage "INFO", "RunFRTB", "Finished with " & LogErrorCount() & " error(s) and " & LogWarningCount() & _
-            " warning(s)"
+            " warning(s)", findingCode:="RUN-FINISHED"
         mLastStatus = "OK"
 
 '------------------------------------------------------------------------------
@@ -900,7 +900,7 @@ CleanUp:
         On Error Resume Next
         If ErrorNumber <> 0 Then
             mLastStatus = "Error " & ErrorNumber & ": " & ErrorDescription
-            LogMessage "ERROR", "RunFRTB", mLastStatus
+            LogMessage "ERROR", "RunFRTB", mLastStatus, findingCode:="RUN-FAILED"
             ClearResultSheets "Run failed (see the Log sheet): " & ErrorDescription, True
         End If
         If Opened Then EndWrite

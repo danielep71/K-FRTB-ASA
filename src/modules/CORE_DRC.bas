@@ -253,33 +253,41 @@ Public Sub RunDRC()
             Seniority = ToText(TableCell(InputSheet, RowIndex, 5).Value)
             RowIsValid = True
             If Obligor = vbNullString Then
-                LogMessage "ERROR", Source, "Obligor is required; row skipped"
+                LogMessage "ERROR", Source, "Obligor is required; row skipped", findingCode:="DRC-OBLIGOR-REQUIRED", findingField:="Obligor"
                 RowIsValid = False
             ElseIf Not IsValidDrcBucket(Bucket) Then
-                LogMessage "ERROR", Source, "Invalid DRC bucket '" & Bucket & "'; row skipped"
+                LogMessage "ERROR", Source, "Invalid DRC bucket '" & Bucket & "'; row skipped", _
+                    findingCode:="DRC-BUCKET-INVALID", findingField:="Bucket"
                 RowIsValid = False
             ElseIf DrcSeniorityRank(Seniority) = 0 Then
-                LogMessage "ERROR", Source, "Unknown seniority '" & Seniority & "'; row skipped"
+                LogMessage "ERROR", Source, "Unknown seniority '" & Seniority & "'; row skipped", _
+                    findingCode:="DRC-SENIORITY-UNKNOWN", findingField:="Seniority"
                 RowIsValid = False
             ElseIf Not IsNumber(TableCell(InputSheet, RowIndex, 6).Value) Or _
                 Not IsNumber(TableCell(InputSheet, RowIndex, 7).Value) Then
-                LogMessage "ERROR", Source, "Notional and market value must be numeric; row skipped"
+                LogMessage "ERROR", Source, "Notional and market value must be numeric; row skipped", _
+                    findingCode:="DRC-AMOUNT-NOT-NUMERIC", _
+                    findingField:=IIf(IsNumber(TableCell(InputSheet, RowIndex, 6).Value), "MarketValue", "Notional")
                 RowIsValid = False
             ElseIf Not IsBlankOrNumber(TableCell(InputSheet, RowIndex, 8).Value) Then
                 ' Blank means one year; text must not be read as zero and floored to three months
-                LogMessage "ERROR", Source, "Maturity is not numeric; row skipped"
+                LogMessage "ERROR", Source, "Maturity is not numeric; row skipped", _
+                    findingCode:="DRC-MATURITY-NOT-NUMERIC", findingField:="Maturity"
                 RowIsValid = False
             ElseIf Not IsBlankOrNumber(TableCell(InputSheet, RowIndex, 9).Value) Then
-                LogMessage "ERROR", Source, "LGD override is not numeric; row skipped"
+                LogMessage "ERROR", Source, "LGD override is not numeric; row skipped", _
+                    findingCode:="DRC-LGD-NOT-NUMERIC", findingField:="LGD"
                 RowIsValid = False
             ElseIf Seniority = "EQUITY" And Not IsAllowedEquityMaturity(TableCell(InputSheet, RowIndex, 8).Value) Then
                 ' MAR22.16 and its FAQ: cash equity is three months or at least one year
-                LogMessage "ERROR", Source, "Cash equity maturity must be three months or at least one year (MAR22.16); row skipped"
+                LogMessage "ERROR", Source, "Cash equity maturity must be three months or at least one year (MAR22.16); row skipped", _
+                    findingCode:="DRC-EQUITY-MATURITY", findingField:="Maturity"
                 RowIsValid = False
             Else
                 DrcRiskWeight Quality, Found
                 If Not Found Then
-                    LogMessage "ERROR", Source, "Unknown credit quality '" & Quality & "'; row skipped"
+                    LogMessage "ERROR", Source, "Unknown credit quality '" & Quality & "'; row skipped", _
+                        findingCode:="DRC-QUALITY-UNKNOWN", findingField:="CreditQuality"
                     RowIsValid = False
                 End If
             End If
@@ -347,12 +355,12 @@ Public Sub RunDRC()
             If ObligorSplit(ObligorIndex) Then
                 LogMessage "ERROR", SH_IN_DRC, "Obligor " & ObligorName(ObligorIndex) & _
                     " has positions in several buckets (MAR22.22); its positions are skipped", , _
-                    ObligorName(ObligorIndex)
+                    ObligorName(ObligorIndex), findingCode:="DRC-OBLIGOR-SPLIT", findingField:="Bucket"
             Else
                 If ObligorMixed(ObligorIndex) Then
                     LogMessage "WARN", SH_IN_DRC, "Obligor " & ObligorName(ObligorIndex) & _
                         " has several credit qualities; the worst, " & ObligorQuality(ObligorIndex) & ", is used", , _
-                        ObligorName(ObligorIndex)
+                        ObligorName(ObligorIndex), findingCode:="DRC-OBLIGOR-QUALITIES", findingField:="CreditQuality"
                 End If
                 KeptCount = KeptCount + 1
                 ObligorName(KeptCount) = ObligorName(ObligorIndex)

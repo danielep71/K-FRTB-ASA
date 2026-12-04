@@ -569,10 +569,12 @@ Private Function ValidateCommon( _
             Case RC_GIRR, RC_CSR, RC_EQ, RC_COM, RC_FX
                 ' Implemented risk classes: no rejection here
             Case "CSR_SEC_NCTP", "CSR_SEC_CTP"
-                LogMessage "ERROR", src, "Risk class " & rc & " is not implemented in this prototype; row skipped"
+                LogMessage "ERROR", src, "Risk class " & rc & " is not implemented in this prototype; row skipped", _
+                    findingCode:="SBM-CLASS-NOT-IMPLEMENTED", findingField:="RiskClass"
                 Exit Function
             Case Else
-                LogMessage "ERROR", src, "Unknown risk class '" & rc & "'; row skipped"
+                LogMessage "ERROR", src, "Unknown risk class '" & rc & "'; row skipped", _
+                    findingCode:="SBM-CLASS-UNKNOWN", findingField:="RiskClass"
                 Exit Function
         End Select
 
@@ -581,12 +583,14 @@ Private Function ValidateCommon( _
 '------------------------------------------------------------------------------
     'Reject a bucket that is not valid for the risk class
         If Not IsValidBucket(rc, bucket) Then
-            LogMessage "ERROR", src, "Invalid bucket '" & bucket & "' for " & rc & "; row skipped"
+            LogMessage "ERROR", src, "Invalid bucket '" & bucket & "' for " & rc & "; row skipped", _
+                findingCode:="SBM-BUCKET-INVALID", findingField:="Bucket"
             Exit Function
         End If
     'Reject an FX bucket equal to the reporting currency
         If rc = RC_FX And bucket = ReportingCcy() Then
-            LogMessage "ERROR", src, "FX bucket equals the reporting currency " & bucket & "; row skipped"
+            LogMessage "ERROR", src, "FX bucket equals the reporting currency " & bucket & "; row skipped", _
+                findingCode:="SBM-FX-REPORTING-CCY", findingField:="Bucket"
             Exit Function
         End If
 
@@ -687,11 +691,12 @@ Private Sub LoadDelta()
             SubType = ToText(TableCell(InputSheet, RowIndex, 5).Value)
             RowIsValid = ValidateCommon(RiskClass, Bucket, Source)
             If RowIsValid And Not IsNumber(TableCell(InputSheet, RowIndex, 7).Value) Then
-                LogMessage "ERROR", Source, "Sensitivity is not numeric; row skipped"
+                LogMessage "ERROR", Source, "Sensitivity is not numeric; row skipped", _
+                    findingCode:="SBM-DELTA-NOT-NUMERIC", findingField:="Sensitivity"
                 RowIsValid = False
             End If
             If RowIsValid And Not IsBlankOrNumber(TableCell(InputSheet, RowIndex, 6).Value) Then
-                LogMessage "ERROR", Source, "Tenor is not numeric; row skipped"
+                LogMessage "ERROR", Source, "Tenor is not numeric; row skipped", findingCode:="SBM-TENOR-NOT-NUMERIC", findingField:="Tenor"
                 RowIsValid = False
             End If
             If RowIsValid Then
@@ -702,39 +707,46 @@ Private Sub LoadDelta()
                         Select Case SubType
                             Case "YIELD"
                                 If Not IsValidGirrTenor(Tenor) Then
-                                    LogMessage "ERROR", Source, "GIRR tenor " & Tenor & " is not a regulatory vertex; row skipped"
+                                    LogMessage "ERROR", Source, "GIRR tenor " & Tenor & " is not a regulatory vertex; row skipped", _
+                                        findingCode:="SBM-GIRR-TENOR", findingField:="Tenor"
                                     RowIsValid = False
                                 End If
                             Case "INFLATION", "XCCY"
                                 Tenor = 0#
                             Case Else
-                                LogMessage "ERROR", Source, "GIRR sub-type must be YIELD, INFLATION or XCCY; row skipped"
+                                LogMessage "ERROR", Source, "GIRR sub-type must be YIELD, INFLATION or XCCY; row skipped", _
+                                    findingCode:="SBM-GIRR-SUBTYPE", findingField:="SubType"
                                 RowIsValid = False
                         End Select
                     Case RC_CSR
                         If SubType = vbNullString Then SubType = "BOND"
                         If SubType <> "BOND" And SubType <> "CDS" Then
-                            LogMessage "ERROR", Source, "CSR sub-type must be BOND or CDS; row skipped"
+                            LogMessage "ERROR", Source, "CSR sub-type must be BOND or CDS; row skipped", _
+                                findingCode:="SBM-CSR-SUBTYPE", findingField:="SubType"
                             RowIsValid = False
                         ElseIf Not IsValidCsrTenor(Tenor) Then
-                            LogMessage "ERROR", Source, "CSR tenor " & Tenor & " is not a regulatory vertex; row skipped"
+                            LogMessage "ERROR", Source, "CSR tenor " & Tenor & " is not a regulatory vertex; row skipped", _
+                                findingCode:="SBM-CSR-TENOR", findingField:="Tenor"
                             RowIsValid = False
                         End If
                     Case RC_EQ
                         If SubType = vbNullString Then SubType = "SPOT"
                         If SubType <> "SPOT" And SubType <> "REPO" Then
-                            LogMessage "ERROR", Source, "Equity sub-type must be SPOT or REPO; row skipped"
+                            LogMessage "ERROR", Source, "Equity sub-type must be SPOT or REPO; row skipped", _
+                                findingCode:="SBM-EQ-SUBTYPE", findingField:="SubType"
                             RowIsValid = False
                         End If
                         Tenor = 0#
                     Case RC_COM
                         If Not IsValidComTenor(Tenor) Then
-                            LogMessage "ERROR", Source, "Commodity tenor " & Tenor & " is not a regulatory vertex; row skipped"
+                            LogMessage "ERROR", Source, "Commodity tenor " & Tenor & " is not a regulatory vertex; row skipped", _
+                                findingCode:="SBM-COM-TENOR", findingField:="Tenor"
                             RowIsValid = False
                         End If
                     Case RC_FX
                         If SubType <> vbNullString Then
-                            LogMessage "ERROR", Source, "FX takes no sub-type; row skipped"
+                            LogMessage "ERROR", Source, "FX takes no sub-type; row skipped", _
+                                findingCode:="SBM-FX-SUBTYPE", findingField:="SubType"
                             RowIsValid = False
                         End If
                         Qualifier = Bucket
@@ -744,7 +756,8 @@ Private Sub LoadDelta()
                         ' Any other value: nothing is done
                 End Select
                 If RowIsValid And Qualifier = vbNullString Then
-                    LogMessage "ERROR", Source, "Qualifier (curve, issuer or commodity) is required; row skipped"
+                    LogMessage "ERROR", Source, "Qualifier (curve, issuer or commodity) is required; row skipped", _
+                        findingCode:="SBM-QUALIFIER-REQUIRED", findingField:="Qualifier"
                     RowIsValid = False
                 End If
             End If
@@ -875,12 +888,15 @@ Private Function IsNameSubType( _
         Select Case rc
             Case RC_CSR
                 If subType <> vbNullString And subType <> "BOND" And subType <> "CDS" Then
-                    LogMessage "ERROR", src, "CSR " & kind & " sub-type must be BOND, CDS or none; row skipped"
+                    LogMessage "ERROR", src, "CSR " & kind & " sub-type must be BOND, CDS or none; row skipped", _
+                        findingCode:="SBM-CSR-SUBTYPE", findingField:="SubType"
                     IsNameSubType = False
                 End If
             Case RC_EQ
                 If subType <> vbNullString And subType <> "SPOT" Then
-                    LogMessage "ERROR", src, "Equity " & kind & " takes sub-type SPOT or none: repo rates have no " & kind & "; row skipped"
+                    LogMessage "ERROR", src, "Equity " & kind & " takes sub-type SPOT or none: repo rates have no " & _
+                        kind & "; row skipped", _
+                        findingCode:="SBM-EQ-SUBTYPE", findingField:="SubType"
                     IsNameSubType = False
                 End If
             Case Else
@@ -980,12 +996,15 @@ Private Sub LoadVega()
             SubType = ToText(TableCell(InputSheet, RowIndex, 5).Value)
             RowIsValid = ValidateCommon(RiskClass, Bucket, Source)
             If RowIsValid And Not IsNumber(TableCell(InputSheet, RowIndex, 8).Value) Then
-                LogMessage "ERROR", Source, "Vega sensitivity is not numeric; row skipped"
+                LogMessage "ERROR", Source, "Vega sensitivity is not numeric; row skipped", _
+                    findingCode:="SBM-VEGA-NOT-NUMERIC", findingField:="Sensitivity"
                 RowIsValid = False
             End If
             If RowIsValid And Not (IsBlankOrNumber(TableCell(InputSheet, RowIndex, 6).Value) And _
                 IsBlankOrNumber(TableCell(InputSheet, RowIndex, 7).Value)) Then
-                LogMessage "ERROR", Source, "Option or underlying maturity is not numeric; row skipped"
+                LogMessage "ERROR", Source, "Option or underlying maturity is not numeric; row skipped", _
+                    findingCode:="SBM-MATURITY-NOT-NUMERIC", _
+                    findingField:=IIf(IsBlankOrNumber(TableCell(InputSheet, RowIndex, 6).Value), "UnderlyingMaturity", "OptionMaturity")
                 RowIsValid = False
             End If
             If RowIsValid Then
@@ -993,7 +1012,8 @@ Private Sub LoadVega()
                 UnderlyingMaturity = ToDouble(TableCell(InputSheet, RowIndex, 7).Value, 0#)
             End If
             If RowIsValid And Not IsValidVegaMaturity(OptionMaturity) Then
-                LogMessage "ERROR", Source, "Option maturity " & OptionMaturity & " is not a regulatory vertex; row skipped"
+                LogMessage "ERROR", Source, "Option maturity " & OptionMaturity & " is not a regulatory vertex; row skipped", _
+                    findingCode:="SBM-OPTION-MATURITY", findingField:="OptionMaturity"
                 RowIsValid = False
             End If
             If RowIsValid Then
@@ -1004,7 +1024,8 @@ Private Sub LoadVega()
                             Case "YIELD"
                                 ' One vega surface per currency: option x underlying maturity
                                 If Not IsValidVegaMaturity(UnderlyingMaturity) Then
-                                    LogMessage "ERROR", Source, "GIRR underlying maturity " & UnderlyingMaturity & " is not a regulatory vertex; row skipped"
+                                    LogMessage "ERROR", Source, "GIRR underlying maturity " & UnderlyingMaturity & " is not a regulatory vertex; row skipped", _
+                                        findingCode:="SBM-UNDERLYING-MATURITY", findingField:="UnderlyingMaturity"
                                     RowIsValid = False
                                 End If
                                 Qualifier = vbNullString
@@ -1012,12 +1033,14 @@ Private Sub LoadVega()
                                 ' Inflation and cross-currency basis vega: the option
                                 ' maturity only, one risk factor per curve (MAR21.8 FAQ4)
                                 If Not IsBlank(TableCell(InputSheet, RowIndex, 7).Value) Then
-                                    LogMessage "ERROR", Source, "GIRR " & SubType & " vega takes no underlying maturity; row skipped"
+                                    LogMessage "ERROR", Source, "GIRR " & SubType & " vega takes no underlying maturity; row skipped", _
+                                        findingCode:="SBM-UNDERLYING-MATURITY", findingField:="UnderlyingMaturity"
                                     RowIsValid = False
                                 End If
                                 UnderlyingMaturity = 0#
                             Case Else
-                                LogMessage "ERROR", Source, "GIRR sub-type must be YIELD, INFLATION or XCCY; row skipped"
+                                LogMessage "ERROR", Source, "GIRR sub-type must be YIELD, INFLATION or XCCY; row skipped", _
+                                    findingCode:="SBM-GIRR-SUBTYPE", findingField:="SubType"
                                 RowIsValid = False
                         End Select
                     Case RC_CSR, RC_EQ, RC_COM
@@ -1028,7 +1051,8 @@ Private Sub LoadVega()
                         UnderlyingMaturity = 0#
                     Case RC_FX
                         If SubType <> vbNullString Then
-                            LogMessage "ERROR", Source, "FX takes no sub-type; row skipped"
+                            LogMessage "ERROR", Source, "FX takes no sub-type; row skipped", _
+                                findingCode:="SBM-FX-SUBTYPE", findingField:="SubType"
                             RowIsValid = False
                         End If
                         Qualifier = Bucket
@@ -1038,7 +1062,8 @@ Private Sub LoadVega()
                         ' Any other value: nothing is done
                 End Select
                 If RowIsValid And Qualifier = vbNullString And RiskClass <> RC_GIRR Then
-                    LogMessage "ERROR", Source, "Qualifier (issuer or commodity) is required; row skipped"
+                    LogMessage "ERROR", Source, "Qualifier (issuer or commodity) is required; row skipped", _
+                        findingCode:="SBM-QUALIFIER-REQUIRED", findingField:="Qualifier"
                     RowIsValid = False
                 End If
             End If
@@ -1148,11 +1173,14 @@ Private Sub LoadCurvature()
             RowIsValid = ValidateCommon(RiskClass, Bucket, Source)
             If RowIsValid And (Not IsNumber(TableCell(InputSheet, RowIndex, 6).Value) Or _
                 Not IsNumber(TableCell(InputSheet, RowIndex, 7).Value)) Then
-                LogMessage "ERROR", Source, "CVR up and CVR down must both be numeric; row skipped"
+                LogMessage "ERROR", Source, "CVR up and CVR down must both be numeric; row skipped", _
+                    findingCode:="SBM-CVR-NOT-NUMERIC", _
+                    findingField:=IIf(IsNumber(TableCell(InputSheet, RowIndex, 6).Value), "CVR_Down", "CVR_Up")
                 RowIsValid = False
             End If
             If RowIsValid And Not IsBlankOrBoolCell(TableCell(InputSheet, RowIndex, 8)) Then
-                LogMessage "ERROR", Source, "References reporting ccy (RefReportingCcy) must be TRUE, FALSE or blank; row skipped"
+                LogMessage "ERROR", Source, "References reporting ccy (RefReportingCcy) must be TRUE, FALSE or blank; row skipped", _
+                    findingCode:="SBM-REF-REPORTING-CCY", findingField:="RefReportingCcy"
                 RowIsValid = False
             End If
             If RowIsValid Then
@@ -1164,7 +1192,8 @@ Private Sub LoadCurvature()
                         ' All curves of a currency are shifted together: one risk factor
                         ' per bucket, with no inflation or cross-currency basis curvature (MAR21.8)
                         If SubType <> vbNullString And SubType <> "YIELD" Then
-                            LogMessage "ERROR", Source, "GIRR curvature takes sub-type YIELD or none: inflation and cross-currency basis have no curvature; row skipped"
+                            LogMessage "ERROR", Source, "GIRR curvature takes sub-type YIELD or none: inflation and cross-currency basis have no curvature; row skipped", _
+                                findingCode:="SBM-GIRR-SUBTYPE", findingField:="SubType"
                             RowIsValid = False
                         End If
                         Qualifier = vbNullString
@@ -1176,7 +1205,8 @@ Private Sub LoadCurvature()
                         SubType = vbNullString
                     Case RC_FX
                         If SubType <> vbNullString Then
-                            LogMessage "ERROR", Source, "FX takes no sub-type; row skipped"
+                            LogMessage "ERROR", Source, "FX takes no sub-type; row skipped", _
+                                findingCode:="SBM-FX-SUBTYPE", findingField:="SubType"
                             RowIsValid = False
                         End If
                         Qualifier = Bucket
@@ -1187,7 +1217,8 @@ Private Sub LoadCurvature()
                         ' Any other value: nothing is done
                 End Select
                 If RowIsValid And Qualifier = vbNullString And RiskClass <> RC_GIRR Then
-                    LogMessage "ERROR", Source, "Qualifier (issuer or commodity) is required; row skipped"
+                    LogMessage "ERROR", Source, "Qualifier (issuer or commodity) is required; row skipped", _
+                        findingCode:="SBM-QUALIFIER-REQUIRED", findingField:="Qualifier"
                     RowIsValid = False
                 End If
             End If

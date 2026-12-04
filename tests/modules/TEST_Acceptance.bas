@@ -3221,7 +3221,7 @@ Private Function PlaceholderProblems( _
             Case SH_OUT_DRC
                 HeaderCodes = Array("Obligor", "Bucket", "CreditQuality", "RW", "NetLong", "NetShort")
             Case SH_LOG
-                HeaderCodes = Array("Level", "Source", "Message", "Row", "Reference")
+                HeaderCodes = Array("Level", "Source", "Message", "Row", "Reference", "Code", "Field", "Origin")
             Case Else
                 'Any other sheet name: nothing is done
         End Select
