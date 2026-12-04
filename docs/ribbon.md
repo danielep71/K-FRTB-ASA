@@ -1,11 +1,17 @@
 # 🎀 Ribbon tab
 
-The workbook can carry an **FRTB-ASA** ribbon tab with the commands of the
-sheet buttons (#353). The tab is optional: the buttons stay on the sheets, so a
-workbook still works where a policy removes custom UI. Excel's object model
-saves no custom UI part, so `tools\Build-Workbook.ps1 -Ribbon` adds
-`src\ribbon\customUI14.xml` to the saved file with `tools\Add-RibbonTab.ps1`;
-the committed template and a build without `-Ribbon` have no tab.
+Every workbook has an **FRTB-ASA** ribbon tab (#353, #346): the commands of the
+sheet buttons, and the commands the reference template has on its tab that this
+workbook can offer, **Validate inputs**, **Load sample data**, **Reset
+parameters**, **Export results** and a **Go to** menu of every sheet. The
+buttons stay on the sheets, so a workbook still works where a policy removes
+custom UI. The committed template carries the part (`tools/ribbon_template.py`
+writes it when `tools/build_template.py` builds the template), and Excel's
+object model saves no custom UI part of its own, so `tools\Build-Workbook.ps1`
+adds `src\ribbon\customUI14.xml` to every saved file with
+`tools\Add-RibbonTab.ps1`, which a build from source needs and which leaves one
+part when the template's is there. `-Ribbon` is still accepted and changes
+nothing.
 
 ## The contract
 
@@ -16,12 +22,38 @@ the custom UI part, this table and `M_Main` disagree.
 | Control | Id | Type | Callback | Calls | Enabled | Screen tip |
 | --- | --- | --- | --- | --- | --- | --- |
 | Run FRTB-SA | `btnRun` | button | `Ribbon_Run` | `RunFRTB` | while idle (`Ribbon_IsIdle`) | Run FRTB-SA |
+| Validate inputs | `btnValidate` | button | `Ribbon_Validate` | `ValidateInputs` | while idle (`Ribbon_IsIdle`) | Validate inputs |
 | Clear outputs | `btnClear` | button | `Ribbon_Clear` | `ClearOutputs` | while idle (`Ribbon_IsIdle`) | Clear outputs |
+| Load sample data | `btnSample` | button | `Ribbon_LoadSample` | `LoadSampleDataAsked` | while idle (`Ribbon_IsIdle`) | Load sample data |
+| Reset parameters | `btnReset` | button | `Ribbon_ResetParams` | `ResetParametersAsked` | while idle (`Ribbon_IsIdle`) | Reset parameters |
+| Export results | `btnExport` | button | `Ribbon_Export` | `ExportResults` | while idle (`Ribbon_IsIdle`) | Export results |
 | Run regression test | `btnTest` | button | `Ribbon_Test` | `Test_RunRegression` | while idle (`Ribbon_IsIdle`) | Run regression test |
 | Navigation bar | `tglNav` | toggle button | `Ribbon_ToggleNav` | `SetNavigationVisible` | always; pressed while the bar is shown (`Ribbon_NavShown`) | Navigation bar |
 
 Two more callbacks serve the tab: `Ribbon_OnLoad` keeps the ribbon object, and
 `Ribbon_IsIdle` and `Ribbon_NavShown` return a state without changing anything.
+
+What the new commands do:
+- **Validate inputs** (`ValidateInputs`) reads the parameters and every input row
+  as a run does (`CORE_SBM.ValidateSBM`, `CORE_DRC.RunDRC` with `validateOnly`,
+  `CORE_RRAO.RunRRAO`) and rewrites `Log` with the findings and their counts,
+  without calculating: `Results` and the `Out_*` sheets are left as they are.
+- **Load sample data** and **Reset parameters** overwrite what a person may
+  have typed, so they ask first (`LoadSampleDataAsked`, `ResetParametersAsked`)
+  and then run `M_Setup.LoadSampleData` or `M_Setup.ResetParameters`.
+- **Export results** (`ExportResults`) copies `Results`, the `Out_*` sheets and
+  `Log`, from column B, as values with their formats and column widths, into a
+  new macro-free workbook named `K-FRTB-ASA results YYYY-MM-DD HHMMSS.xlsx`
+  next to this one, and says where; no shape or link of the navigation bar
+  comes along. `ExportResultsTo` does the same to a given path.
+
+### The Go to menu
+
+The menu `mnuGoTo` (image `goto`) lists every sheet in the order and the
+sections of the navigation bar: Start, Inputs, Parameters, Outputs, Tests and
+reference. Each entry is a button whose `tag` is the sheet name and whose
+callback, `Ribbon_GoTo`, calls `GoToSheet` with that tag. `tests/test_ribbon.py`
+fails when the menu and the sheets of the bar differ.
 
 ## Icons
 
@@ -34,9 +66,14 @@ disagree.
 | Id | Image | Glyph | Files in `src/ribbon/icons` |
 | --- | --- | --- | --- |
 | `btnRun` | `run` | a play triangle | `run.svg`, `run.png` |
+| `btnValidate` | `validate` | a clipboard with a tick | `validate.svg`, `validate.png` |
 | `btnClear` | `clear` | an eraser over a line | `clear.svg`, `clear.png` |
+| `btnSample` | `sample` | a table | `sample.svg`, `sample.png` |
+| `btnReset` | `reset` | a circular arrow | `reset.svg`, `reset.png` |
+| `btnExport` | `export` | an arrow out of a tray | `export.svg`, `export.png` |
 | `btnTest` | `test` | a checklist with three ticks | `test.svg`, `test.png` |
 | `tglNav` | `nav` | a window with its column of links | `nav.svg`, `nav.png` |
+| `mnuGoTo` | `goto` | an arrow to a bar | `goto.svg`, `goto.png` |
 
 The `.svg` is the source and the `.png`, 64 by 64 pixels with a transparent
 background, is what the workbook carries; Excel scales it to the size of the
@@ -46,7 +83,7 @@ screen. To change an icon, edit the `.svg` and render it again at 64 px.
 
 - **Busy:** `M_Main` marks a run as busy when it starts and idle when it ends,
   also when it fails, and asks the ribbon to read its states again, so the
-  three commands are disabled for the duration of a run.
+  commands are disabled for the duration of a run; a validation does the same.
 - **Navigation bar:** the toggle shows or hides every `Nav*` shape of every
   sheet and column A with them, except that the two triangles in B1 take
   opposite states: `NavToggleHide` (points left) is shown with the bar and
@@ -72,7 +109,8 @@ screen. To change an icon, edit the `.svg` and render it again at 64 px.
 
 ## What the part adds to the file
 
-`tools\Add-RibbonTab.ps1` opens the saved `.xlsm` as a zip package and:
+`tools/ribbon_template.py` writes the same parts into the template, and
+`tools\Add-RibbonTab.ps1` opens every saved workbook as a zip package and:
 - writes `customUI/customUI14.xml`;
 - writes each icon the part names to `customUI/images/` and the relationships
   of the part that point to them to `customUI/_rels/customUI14.xml.rels`, and
@@ -93,7 +131,7 @@ the part and the relationship to a synthetic package and is idempotent. What
 only desktop Excel shows, and the issue stays open for: that Excel opens the
 saved workbook without a repair prompt, shows the tab, runs each command, keeps
 the macros, and that the synchronization, the export and the round trip pass
-with the tab present. Build with `-Ribbon`, open the file and check each
+with the tab present. Build the workbook, open the file and check each
 control; the Excel evidence records the result.
 
 The full profile of the unattended Excel check (`tools\Check-FRTB-Excel.ps1`)
@@ -101,13 +139,14 @@ runs most of this itself, in a stage after the builds:
 
 | Result | What it shows |
 | --- | --- |
-| `BUILD_RIBBON` | `Build-Workbook.ps1 -Ribbon -RunTests` exits 0, and the file carries the part with the control ids of `src\ribbon\customUI14.xml`, its four icons, the relationship and the VBA project |
+| `BUILD_RIBBON` | `Build-Workbook.ps1 -Ribbon -RunTests` exits 0, and the file carries the part with the control ids of `src\ribbon\customUI14.xml`, its icons, the relationship and the VBA project |
 | `RIBBON_CALLBACKS` | In Excel, `Ribbon_ToggleNav` hides and shows the navigation bar and `Ribbon_Clear` changes `Results`; the callbacks ignore their control, so the check passes the workbook in its place |
+| `RIBBON_COMMANDS` | In Excel, `ValidateInputs_Silent` ends the `Log` with `RUN-VALIDATION-FINISHED` and leaves `Results` as it was, `ExportResultsTo` writes the file it is given, and `GoToSheet` opens `P_COM`; the two commands that ask first need a person |
 | `RIBBON_KEPT_BY_EXCEL` | After Excel opened and saved the workbook, the file still carries the part, its icons, its relationship and the VBA project |
 | `RIBBON_ROUND_TRIP` | The exported modules of the workbook with the tab equal the source |
 | `RIBBON_SYNC` | The modules synchronize into a copy, and the part is still there |
 | `RIBBON_TAB_SHOWN` | Always `NOT_RUN`: the tab on the screen, the enabled state while a run is busy and a click on each command need a person |
 
-What stays with a person: build with `-Ribbon`, open the file, look at the
-**FRTB-ASA** tab, click each command once and watch the three commands go
-disabled during a run.
+What stays with a person: build the workbook, open the file, look at the
+**FRTB-ASA** tab, click each command once, answer the two confirmations, open
+a sheet from **Go to** and watch the commands go disabled during a run.

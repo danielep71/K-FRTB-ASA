@@ -308,13 +308,19 @@ every sheet and toggles the bar to read where they sit.
 
 ### 🎀 Ribbon tab
 
-`tools\Build-Workbook.ps1 -Ribbon` adds an **FRTB-ASA** tab to the workbook it
-saves, with **Run FRTB-SA**, **Clear outputs**, **Run regression test** and a
-toggle for the navigation bar, each with a screen tip. The three commands are
-disabled while a run is busy. The sheet buttons stay, so the workbook works
-where a policy removes custom UI. [The contract](ribbon.md) lists every control,
-callback and state, and `tests/test_ribbon.py` checks that the part, the
-contract and `M_Main` agree. Without `-Ribbon` the workbook has no tab.
+Every workbook has an **FRTB-ASA** tab: the template carries it and
+`tools\Build-Workbook.ps1` adds it to every file it saves (#346). Its groups:
+**Run** (**Run FRTB-SA**, **Validate inputs**, which lists the findings on
+`Log` without calculating, and **Clear outputs**); **Data** (**Load sample
+data** and **Reset parameters**, each after a confirmation); **Results**
+(**Export results**, a new macro-free workbook with `Results`, the `Out_*`
+sheets and `Log` next to this one); **Test** (**Run regression test**); and
+**View** (the navigation bar toggle and a **Go to** menu of every sheet). Each
+command has a screen tip, and the commands are disabled while a run is busy.
+The sheet buttons stay, so the workbook works where a policy removes custom UI.
+[The contract](ribbon.md) lists every control, callback and state, and
+`tests/test_ribbon.py` checks that the part, the contract, the template and
+`M_Main` agree.
 
 ### ✅ Data validation
 

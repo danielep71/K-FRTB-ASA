@@ -8,10 +8,30 @@
                   onAction="Ribbon_Run" getEnabled="Ribbon_IsIdle"
                   screentip="Run FRTB-SA"
                   supertip="Calculates the capital from the input and parameter sheets and rewrites Results, the Out sheets and Log."/>
+          <button id="btnValidate" label="Validate inputs" size="large" image="validate"
+                  onAction="Ribbon_Validate" getEnabled="Ribbon_IsIdle"
+                  screentip="Validate inputs"
+                  supertip="Reads the input and parameter sheets as a run does and lists every rejected row on Log, without calculating; Results and the Out sheets are left as they are."/>
           <button id="btnClear" label="Clear outputs" size="large" image="clear"
                   onAction="Ribbon_Clear" getEnabled="Ribbon_IsIdle"
                   screentip="Clear outputs"
                   supertip="Empties Results, the Out sheets and Log, keeping their headers and a note."/>
+        </group>
+        <group id="grpData" label="Data">
+          <button id="btnSample" label="Load sample data" size="large" image="sample"
+                  onAction="Ribbon_LoadSample" getEnabled="Ribbon_IsIdle"
+                  screentip="Load sample data"
+                  supertip="After a confirmation, replaces the rows of the five input sheets with the sample portfolio."/>
+          <button id="btnReset" label="Reset parameters" size="large" image="reset"
+                  onAction="Ribbon_ResetParams" getEnabled="Ribbon_IsIdle"
+                  screentip="Reset parameters"
+                  supertip="After a confirmation, rewrites the P_ sheets with the regulatory parameters; changes made to them are lost."/>
+        </group>
+        <group id="grpResults" label="Results">
+          <button id="btnExport" label="Export results" size="large" image="export"
+                  onAction="Ribbon_Export" getEnabled="Ribbon_IsIdle"
+                  screentip="Export results"
+                  supertip="Saves Results, the Out sheets and Log, as values, in a new workbook next to this one."/>
         </group>
         <group id="grpTest" label="Test">
           <button id="btnTest" label="Run regression test" size="large" image="test"
@@ -24,6 +44,38 @@
                         onAction="Ribbon_ToggleNav" getPressed="Ribbon_NavShown"
                         screentip="Navigation bar"
                         supertip="Shows or hides the bar of links in column A of every sheet."/>
+          <menu id="mnuGoTo" label="Go to" size="large" image="goto" itemSize="normal"
+                screentip="Go to"
+                supertip="Opens any sheet of the workbook, in the order and the sections of the navigation bar.">
+            <menuSeparator id="sepGo1" title="Start"/>
+            <button id="goHome" label="Home" tag="Home" onAction="Ribbon_GoTo"/>
+            <menuSeparator id="sepGo2" title="Inputs"/>
+            <button id="goControl" label="Control" tag="Control" onAction="Ribbon_GoTo"/>
+            <button id="goInDelta" label="In_Delta" tag="In_Delta" onAction="Ribbon_GoTo"/>
+            <button id="goInVega" label="In_Vega" tag="In_Vega" onAction="Ribbon_GoTo"/>
+            <button id="goInCurvature" label="In_Curvature" tag="In_Curvature" onAction="Ribbon_GoTo"/>
+            <button id="goInDRC" label="In_DRC" tag="In_DRC" onAction="Ribbon_GoTo"/>
+            <button id="goInRRAO" label="In_RRAO" tag="In_RRAO" onAction="Ribbon_GoTo"/>
+            <menuSeparator id="sepGo3" title="Parameters"/>
+            <button id="goPGeneral" label="P_General" tag="P_General" onAction="Ribbon_GoTo"/>
+            <button id="goPGIRR" label="P_GIRR" tag="P_GIRR" onAction="Ribbon_GoTo"/>
+            <button id="goPCSR" label="P_CSR" tag="P_CSR" onAction="Ribbon_GoTo"/>
+            <button id="goPEQ" label="P_EQ" tag="P_EQ" onAction="Ribbon_GoTo"/>
+            <button id="goPCOM" label="P_COM" tag="P_COM" onAction="Ribbon_GoTo"/>
+            <button id="goPFX" label="P_FX" tag="P_FX" onAction="Ribbon_GoTo"/>
+            <button id="goPDRC" label="P_DRC" tag="P_DRC" onAction="Ribbon_GoTo"/>
+            <button id="goPRRAO" label="P_RRAO" tag="P_RRAO" onAction="Ribbon_GoTo"/>
+            <menuSeparator id="sepGo4" title="Outputs"/>
+            <button id="goResults" label="Results" tag="Results" onAction="Ribbon_GoTo"/>
+            <button id="goOutSummary" label="Out_Summary" tag="Out_Summary" onAction="Ribbon_GoTo"/>
+            <button id="goOutRiskClass" label="Out_RiskClass" tag="Out_RiskClass" onAction="Ribbon_GoTo"/>
+            <button id="goOutBuckets" label="Out_Buckets" tag="Out_Buckets" onAction="Ribbon_GoTo"/>
+            <button id="goOutDRC" label="Out_DRC" tag="Out_DRC" onAction="Ribbon_GoTo"/>
+            <button id="goLog" label="Log" tag="Log" onAction="Ribbon_GoTo"/>
+            <menuSeparator id="sepGo5" title="Tests and reference"/>
+            <button id="goTestExpected" label="Test_Expected" tag="Test_Expected" onAction="Ribbon_GoTo"/>
+            <button id="goREADME" label="README" tag="README" onAction="Ribbon_GoTo"/>
+          </menu>
         </group>
       </tab>
     </tabs>

@@ -23,12 +23,21 @@ NS = "{http://schemas.microsoft.com/office/2009/07/customui}"
 PWSH = os.environ.get("PWSH") or shutil.which("pwsh")
 CALLBACK_ATTRIBUTES = ("onLoad", "onAction", "getEnabled", "getPressed")
 ICON_DIR = REPO_ROOT / "src" / "ribbon" / "icons"
-ICONS = {"btnRun": "run", "btnClear": "clear", "btnTest": "test", "tglNav": "nav"}
+ICONS = {"btnRun": "run", "btnValidate": "validate", "btnClear": "clear", "btnSample": "sample", "btnReset": "reset",
+         "btnExport": "export", "btnTest": "test", "tglNav": "nav", "mnuGoTo": "goto"}
 
 
 def controls() -> list[ET.Element]:
+    """The commands of the tab: its buttons and toggle, without the entries of the Go to menu."""
     root = ET.parse(PART).getroot()
-    return [c for c in root.iter() if c.tag in (f"{NS}button", f"{NS}toggleButton")]
+    entries = {id(c) for menu in root.iter(f"{NS}menu") for c in menu}
+    return [c for c in root.iter() if c.tag in (f"{NS}button", f"{NS}toggleButton") and id(c) not in entries]
+
+
+def go_to_entries() -> list[ET.Element]:
+    menu = ET.parse(PART).getroot().find(f".//{NS}menu[@id='mnuGoTo']")
+    assert menu is not None
+    return list(menu)
 
 
 def contract_rows() -> dict[str, list[str]]:
@@ -54,7 +63,8 @@ def test_the_part_is_valid_and_every_control_has_a_screen_tip():
     assert root.tag == f"{NS}customUI"
     assert root.get("onLoad") == "Ribbon_OnLoad"
     found = controls()
-    assert [c.get("id") for c in found] == ["btnRun", "btnClear", "btnTest", "tglNav"]
+    assert [c.get("id") for c in found] == ["btnRun", "btnValidate", "btnClear", "btnSample", "btnReset", "btnExport", "btnTest",
+                                             "tglNav"]
     for control in found:
         assert control.get("screentip") and control.get("supertip"), control.get("id")
     ids = [e.get("id") for e in root.iter() if e.get("id")]
@@ -130,11 +140,51 @@ def test_the_script_adds_the_part_and_one_relationship_and_is_idempotent(tmp_pat
             assert f'Id="{name}"' in part_rels and f'Target="images/{name}.png"' in part_rels
 
 
-def test_the_build_script_adds_the_tab_only_on_request_after_the_save():
+def test_the_build_script_adds_the_tab_after_every_save():
+    """Every build has the tab (#346): the script adds it after the save, whatever the switches;
+    -Ribbon is still accepted."""
     build = (REPO_ROOT / "tools" / "Build-Workbook.ps1").read_text(encoding="cp1252")
-    assert "[switch]$Ribbon" in build and "-Template saves a macro-free template" in build
+    assert "[switch]$Ribbon" in build and "$Template -and $Ribbon" not in build
     assert build.index("$workbook.SaveAs($OutputPath, 52)") < build.index("Join-Path $PSScriptRoot 'Add-RibbonTab.ps1'")
-    assert "if ($Ribbon -and $exitCode -eq 0)" in build
+    assert "if ($exitCode -eq 0) {" in build and "if ($Ribbon -and $exitCode -eq 0)" not in build
+
+
+def test_the_template_carries_the_tab_as_the_sources_define_it():
+    """The committed template has the custom UI part, its icons and the relationships (#346), so a
+    build from it has the tab before Add-RibbonTab runs."""
+    import sys
+    sys.path.insert(0, str(REPO_ROOT / "tools"))
+    import ribbon_template
+    template = REPO_ROOT / "src" / "workbook" / "FRTB_Template.xlsx"
+    assert ribbon_template.problems(template) == []
+    assert ribbon_template.icon_names() == list(dict.fromkeys(ICONS.values()))
+
+
+def test_the_go_to_menu_lists_every_sheet_of_the_bar_in_its_order_and_sections():
+    """Each entry opens one sheet through Ribbon_GoTo, whose tag is the sheet name; the entries are the
+    sheets of the navigation bar, in its order, under the titles of its sections (#346)."""
+    config = (REPO_ROOT / "src" / "modules" / "CORE_Config.bas").read_text(encoding="cp1252")
+    names = dict(re.findall(r'Public Const (SH_\w+)\s+As String = "([^"]+)"', config))
+    setup = SETUP.read_text(encoding="cp1252")
+    bar = [(section, names[constant]) for section, constant in re.findall(r'NavEntry = Array\("([^"]+)", (SH_\w+),', setup)]
+    titles = {"START": "Start", "INPUTS": "Inputs", "PARAMETERS": "Parameters", "OUTPUTS": "Outputs",
+              "TESTS & REFERENCE": "Tests and reference"}
+    expected: list[tuple[str, str]] = []
+    for section, sheet in bar:
+        if ("title", titles[section]) not in expected:
+            expected.append(("title", titles[section]))
+        expected.append(("sheet", sheet))
+    found = []
+    for entry in go_to_entries():
+        if entry.tag == f"{NS}menuSeparator":
+            found.append(("title", str(entry.get("title"))))
+        else:
+            assert entry.tag == f"{NS}button" and entry.get("onAction") == "Ribbon_GoTo", entry.get("id")
+            assert entry.get("tag") == entry.get("label"), entry.get("id")
+            found.append(("sheet", str(entry.get("tag"))))
+    assert found == expected and len(bar) == 23
+    body = procedure_bodies(MAIN)["Ribbon_GoTo"]
+    assert body == ["GoToSheet control.Tag"]
 
 
 def test_the_tab_is_called_frtb_asa_in_the_part_and_in_the_documents():
@@ -153,7 +203,8 @@ def png_header(path: Path) -> tuple[int, int, int, int]:
 
 
 def test_every_command_has_an_icon_of_its_own_and_the_files_and_the_contract_agree():
-    found = {str(c.get("id")): c for c in controls()}
+    root = ET.parse(PART).getroot()
+    found = {str(c.get("id")): c for c in root.iter() if c.get("image")}
     assert {i: c.get("image") for i, c in found.items()} == ICONS
     assert all(c.get("imageMso") is None for c in found.values())
     assert len(set(ICONS.values())) == len(ICONS)

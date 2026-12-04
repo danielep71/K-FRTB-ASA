@@ -825,9 +825,30 @@ try {
             $afterClear = [string]$resultsSheet.Range('C6').Value2
             $cleared = ($afterClear -ne '') -and ($afterClear -ne $afterRun)
             $callbacksOk = $shownAtOpen -and $hidden -and $shownAgain -and $cleared
-            $workbook.SaveAs($savedCopy, 52)
             Add-Result 'RIBBON_CALLBACKS' $(if ($callbacksOk) { 'PASS' } else { 'FAIL' }) `
                        "bar shown at open: $shownAtOpen; hidden by the toggle: $hidden; shown again: $shownAgain; Clear outputs changed Results: $cleared"
+            # The commands of #346, through the procedures their callbacks call; Load sample data and
+            # Reset parameters ask first, so a person clicks them, and the acceptance checks run their macros
+            try {
+                [void](Invoke-Macro $excel $workbook 'M_Main.ValidateInputs_Silent')
+                $logSheet = $workbook.Worksheets.Item('Log')
+                $codes = New-Object System.Collections.Generic.List[string]
+                for ($r = 6; $r -le 400; $r++) {
+                    if (-not [string]$logSheet.Cells.Item($r, 3).Value2) { break }
+                    $codes.Add([string]$logSheet.Cells.Item($r, 8).Value2)
+                }
+                $validated = $codes.Contains('RUN-VALIDATION-FINISHED') -and ([string]$resultsSheet.Range('C6').Value2 -eq $afterClear)
+                $exportPath = Join-Path $script:bundle 'ribbon-results-export.xlsx'
+                $exportedTo = [string](Invoke-Macro $excel $workbook 'M_Main.ExportResultsTo' @($exportPath))
+                $exported = ($exportedTo -eq $exportPath) -and (Test-Path -LiteralPath $exportPath)
+                [void](Invoke-Macro $excel $workbook 'M_Main.GoToSheet' @('P_COM'))
+                $wentTo = [string]$excel.ActiveSheet.Name
+                Add-Result 'RIBBON_COMMANDS' $(if ($validated -and $exported -and $wentTo -eq 'P_COM') { 'PASS' } else { 'FAIL' }) `
+                           "Validate inputs logged its end and left Results: $validated; Export results wrote the file: $exported; Go to opened: $wentTo"
+            } catch {
+                Add-Result 'RIBBON_COMMANDS' 'FAIL' "stopped: $($_.Exception.Message)"
+            }
+            $workbook.SaveAs($savedCopy, 52)
         } catch {
             Add-Result 'RIBBON_CALLBACKS' 'FAIL' "stopped: $($_.Exception.Message)"
         } finally {

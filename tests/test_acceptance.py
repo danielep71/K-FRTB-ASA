@@ -105,15 +105,30 @@ def test_every_finding_has_a_code_a_field_and_an_origin(lo_default_path, tmp_pat
 
 
 def test_every_log_call_names_its_code():
-    """Each of the 46 LogMessage calls of the engine passes a code whose origin is a known part
-    of the run (#346)."""
+    """Each LogMessage call of the engine passes a code whose origin is a known part of the run
+    (#346): the 46 of the run and its checks, and the 3 of Validate inputs."""
     import re
     calls = []
     for module in ("CORE_SBM", "CORE_DRC", "CORE_RRAO", "M_Main", "CORE_Util"):
         text = (REPO_ROOT / "src" / "modules" / f"{module}.bas").read_text(encoding="cp1252").replace("\r", "")
         text = re.sub(r" _\n\s*", " ", text)
         calls += [line for line in text.splitlines() if re.match(r"\s*(If .* Then )?LogMessage \"", line.strip())]
-    assert len(calls) == 46
+    assert len(calls) == 49
     codes = [re.search(r'findingCode:="([A-Z-]+)"', call) for call in calls]
     assert all(codes), [c for c, m in zip(calls, codes) if not m]
     assert all(m.group(1).split("-")[0] in ("SBM", "DRC", "RRAO", "RUN", "PARAM") for m in codes if m)
+
+
+def test_validate_inputs_logs_the_findings_and_leaves_the_results(lo_default_path, tmp_path):
+    """Validate inputs reads every input row as a run does and rewrites Log, without calculating:
+    the sample portfolio has no finding, and Results keeps the figures of the last run (#346)."""
+    before = openpyxl.load_workbook(lo_default_path, data_only=True)
+    results_before = [[c.value for c in row] for row in before["Results"].iter_rows(min_row=5, max_row=20)]
+    out = tmp_path / "validated.xlsx"
+    errors = lo_runner.run(out, ["M_Main.ValidateInputs_Silent"], input_book=lo_default_path)
+    assert errors == [], errors
+    wb = openpyxl.load_workbook(out, data_only=True)
+    rows = [r for r in wb["Log"].iter_rows(min_row=6, min_col=3, max_col=10, values_only=True) if r[0]]
+    assert [r[5] for r in rows] == ["RUN-VALIDATION-STARTED", "RUN-VALIDATION-FINISHED"], rows
+    assert "nothing was calculated" in str(rows[-1][2]) and "0 error(s)" in str(rows[-1][2])
+    assert [[c.value for c in row] for row in wb["Results"].iter_rows(min_row=5, max_row=20)] == results_before
