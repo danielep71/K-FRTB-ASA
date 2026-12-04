@@ -19,7 +19,6 @@ import re
 import tempfile
 import zipfile
 from pathlib import Path
-from xml.etree import ElementTree as ET
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SOURCE = REPO_ROOT / "src" / "ribbon" / "customUI14.xml"
@@ -31,7 +30,6 @@ TYPES = "[Content_Types].xml"
 EXTENSIBILITY = "http://schemas.microsoft.com/office/2007/relationships/ui/extensibility"
 IMAGE = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image"
 RELS_NS = "http://schemas.openxmlformats.org/package/2006/relationships"
-TYPES_NS = "http://schemas.openxmlformats.org/package/2006/content-types"
 IMAGE_NAME = re.compile(r'\bimage="([A-Za-z0-9_-]+)"')
 
 
@@ -51,21 +49,24 @@ def _part_rels() -> bytes:
 
 
 def _with_package_relationship(text: bytes) -> bytes:
-    ET.register_namespace("", RELS_NS)
-    root = ET.fromstring(text)
-    if not any(r.get("Type") == EXTENSIBILITY for r in root):
-        ET.SubElement(root, f"{{{RELS_NS}}}Relationship", Id="rIdFrtbRibbon", Type=EXTENSIBILITY, Target=PART)
-    return bytes(ET.tostring(root, encoding="utf-8", xml_declaration=True))
+    """The package relationships with one to the part. Text, not ElementTree: registering a default
+    namespace in ElementTree would change how every later caller in the process writes XML."""
+    rels = text.decode("utf-8")
+    if EXTENSIBILITY not in rels:
+        added = f'<Relationship Id="rIdFrtbRibbon" Type="{EXTENSIBILITY}" Target="{PART}"/>'
+        rels = rels.replace("</Relationships>", added + "</Relationships>", 1)
+    return rels.encode("utf-8")
 
 
 def _with_defaults(text: bytes) -> bytes:
-    ET.register_namespace("", TYPES_NS)
-    root = ET.fromstring(text)
-    have = {d.get("Extension") for d in root if d.tag == f"{{{TYPES_NS}}}Default"}
-    for extension, content_type in (("png", "image/png"), ("xml", "application/xml")):
-        if extension not in have:
-            root.insert(0, ET.Element(f"{{{TYPES_NS}}}Default", Extension=extension, ContentType=content_type))
-    return bytes(ET.tostring(root, encoding="utf-8", xml_declaration=True))
+    """The content types with a default for png and for xml, right after the opening tag."""
+    types = text.decode("utf-8")
+    opening = re.search(r"<Types\b[^>]*>", types)
+    assert opening is not None, "[Content_Types].xml has no Types element"
+    added = "".join(f'<Default Extension="{extension}" ContentType="{content_type}"/>'
+                    for extension, content_type in (("png", "image/png"), ("xml", "application/xml"))
+                    if f'Extension="{extension}"' not in types)
+    return (types[:opening.end()] + added + types[opening.end():]).encode("utf-8")
 
 
 def apply(path: Path) -> None:
