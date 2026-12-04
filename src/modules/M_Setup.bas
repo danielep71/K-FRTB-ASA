@@ -3330,23 +3330,23 @@ Private Sub BuildInputSheets()
     'Build the delta input sheet
         BuildInputSheet SH_IN_DELTA, "Delta sensitivities in the reporting currency; rows with the same risk factor are netted (MAR21.4(2)).", _
             Array("ID", "RiskClass", "Bucket", "Qualifier", "SubType", "Tenor", "Sensitivity", "Comment"), _
-            Array(10, 11, 9, 18, 13, 9, 16, 34), Array("", "", "", "", "", FMT_YEARS, FMT_AMOUNT, "")
+            Array(10, 16, 12, 18, 13, 10, 16, 34), Array("", "", "", "", "", FMT_YEARS, FMT_AMOUNT, "")
     'Build the vega input sheet
         BuildInputSheet SH_IN_VEGA, "Vega x implied volatility per option maturity (and GIRR YIELD underlying maturity; GIRR INFLATION and XCCY: none), MAR21.25 and MAR21.8 FAQ4.", _
             Array("ID", "RiskClass", "Bucket", "Qualifier", "SubType", "OptionMaturity", "UnderlyingMaturity", "Sensitivity", "Comment"), _
-            Array(10, 11, 9, 18, 13, 18, 22, 16, 34), Array("", "", "", "", "", FMT_YEARS, FMT_YEARS, FMT_AMOUNT, "")
+            Array(10, 16, 12, 18, 13, 18, 22, 16, 34), Array("", "", "", "", "", FMT_YEARS, FMT_YEARS, FMT_AMOUNT, "")
     'Build the curvature input sheet
         BuildInputSheet SH_IN_CURV, "Curvature risk CVR up and CVR down per risk factor, net across instruments, positive for a loss and before the FX divisor; shocks per MAR21.98-99 (MAR21.5).", _
             Array("ID", "RiskClass", "Bucket", "Qualifier", "SubType", "CVR_Up", "CVR_Down", "RefReportingCcy", "Comment"), _
-            Array(10, 11, 9, 18, 13, 14, 14, 20, 34), Array("", "", "", "", "", FMT_AMOUNT, FMT_AMOUNT, "", "")
+            Array(10, 16, 12, 18, 13, 14, 14, 20, 34), Array("", "", "", "", "", FMT_AMOUNT, FMT_AMOUNT, "", "")
     'Build the DRC input sheet
         BuildInputSheet SH_IN_DRC, "Positions for the default risk charge: signed notional and market value, maturity in years, optional LGD override (MAR22).", _
             Array("ID", "Obligor", "Bucket", "CreditQuality", "Seniority", "Notional", "MarketValue", "Maturity", "LGD", "Comment"), _
-            Array(10, 16, 9, 14, 13, 14, 14, 10, 8, 30), _
+            Array(10, 16, 12, 14, 15, 14, 18, 14, 8, 30), _
             Array("", "", "", "", "", FMT_AMOUNT, FMT_AMOUNT, FMT_YEARS, FMT_YEARS, "")
     'Build the RRAO input sheet
         BuildInputSheet SH_IN_RRAO, "Gross notional of instruments with residual risks: EXOTIC or OTHER (MAR23).", _
-            Array("ID", "Category", "GrossNotional", "Comment"), Array(10, 12, 16, 50), Array("", "", FMT_AMOUNT, "")
+            Array("ID", "Category", "GrossNotional", "Comment"), Array(10, 14, 20, 50), Array("", "", FMT_AMOUNT, "")
 
 End Sub
 

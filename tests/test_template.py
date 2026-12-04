@@ -173,6 +173,9 @@ def test_headers_fit_their_cells():
                     problems.append((ws.title, cell.coordinate, cell.value, lines))
                 elif filtered and len(lines) == 2 and header_pixels(lines[1]) > pixels - 36:
                     problems.append((ws.title, cell.coordinate, cell.value, "second line under the filter arrow"))
+                elif filtered and len(lines) == 1 and header_pixels(lines[0]) > pixels - 36:
+                    # A 30 pt row (#346) leaves a centered line in reach of the arrow, so it clears the arrow sideways
+                    problems.append((ws.title, cell.coordinate, cell.value, "one line under the filter arrow"))
     assert problems == []
 
 

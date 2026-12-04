@@ -772,6 +772,13 @@ Unreleased describe integrated work, not a published version.
 
 ### Fixed
 
+- The filter arrow no longer covers the end of a one-line header on the input sheets. With the
+  30 pt header rows of #411, a centered line sits within reach of the arrow, and the full Excel check
+  of `4bfe3ed` showed it over "Risk class" and "Bucket". Thirteen columns of the input sheets are
+  wider, so that each such header leaves the width of the arrow free on both sides: risk class 16,
+  bucket 12, tenor 10, seniority 15, market value 18, DRC maturity 14, RRAO category 14 and gross
+  notional 20. `test_headers_fit_their_cells` now checks one-line headers of a filtered table too.
+
 - The template built in LibreOffice protects `Home` again. Since #403, the first closing window
   found that LibreOffice takes the protection for the interface only and does not keep it, opened
   the sheet where it found out, `Home`, and protected only the sheets after it the old way.
