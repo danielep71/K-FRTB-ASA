@@ -1,7 +1,7 @@
 # 🧪 Validation
 
 [![Reconciliation: LibreOffice vs reference](https://img.shields.io/badge/reconciliation-LibreOffice%20vs%20reference-2ea44f)](#automated-checks)
-[![Excel evidence: recorded](https://img.shields.io/badge/Excel%20evidence-recorded%206777292-2ea44f)](evidence/2026-11-26-excel-check-6777292.md)
+[![Excel evidence: recorded](https://img.shields.io/badge/Excel%20evidence-recorded%20425b49a-2ea44f)](evidence/2026-12-04-excel-check-425b49a.md)
 [![Parameters: BIS checked](https://img.shields.io/badge/parameters-BIS%20checked-1f3a5f)](methodology.md#bis-check)
 
 This document states what is checked automatically, how, and what is not
@@ -97,9 +97,21 @@ macros and saves the result as `.xlsx`.
     PASS: all of the above, after every VBA module was reformatted in the house
     style (#374) and the launchers were added (#386), with the key highlights
     of the duplicate-key rule (#350), the test catalogue (#352) and both round
-    trips of the reformatted modules.
+    trips of the reformatted modules;
+  * the same [check](evidence/2026-11-28-excel-check-6b10581.md) on `6b10581`, 33 of 33
+    PASS: all of the above, with the ribbon stage (the build with the tab, its
+    callbacks, the part kept by Excel, its round trip and its synchronization,
+    #353), the realigned sheet frame (#398-#402) and the sheets protected for
+    the interface only (#403-#405), and the seconds of each acceptance check
+    (#406). The tab on the screen and a click on its commands need a person;
+  * the same [check](evidence/2026-12-04-excel-check-425b49a.md) on `425b49a`, 35 of 35
+    PASS: all of the above, with the 30 pt header rows (#411), the 40 notes on
+    the input headers (#412), the code, field and origin of each finding
+    (#413), the ribbon tab in every build with its new commands (#414) and
+    the wider input columns (#415). It took 13 minutes 52 seconds, about three
+    more than on `6b10581`; the cause is not established.
 
-  A change after `6777292` needs a new run. Not yet run in Excel:
+  A change after `425b49a` needs a new run. Not yet run in Excel:
   `Dev_ExportModules`, and printing. Other Excel versions,
   32-bit Excel and other regional settings, such as the period decimal
   separator, are untested.

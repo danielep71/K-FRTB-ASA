@@ -7,6 +7,59 @@ Unreleased describe integrated work, not a published version.
 
 ### Added
 
+- The record of the unattended Excel check of December 4, 2026 on `425b49a`
+  ([`docs/evidence/2026-12-04-excel-check-425b49a.md`](docs/evidence/2026-12-04-excel-check-425b49a.md),
+  #346): 35 of 35 PASS with the full profile, the first with the 30 pt header rows, the notes on
+  the input headers, the code, field and origin of each finding, the ribbon tab in every build and
+  the wider input columns (#411 to #415), and with `HEADER_NOTES` and `RIBBON_COMMANDS`. It compares
+  the time of each stage with the runs of `6b10581` and `4bfe3ed`: the check now takes about three
+  minutes more, for a cause not yet established. Its 23 pictures are added as
+  `docs/assets/screenshots/check-425b49a-<sheet>.png`; the README gallery uses four of them. The
+  README, the scope, the validation record, the repository structure, the Excel evidence guide and
+  the documentation index name the run.
+
+- The **FRTB-ASA** ribbon tab is in every workbook, with the commands the reference template has on
+  its tab that this workbook can offer (#346). `tools/ribbon_template.py` writes the custom UI part
+  and its icons into the committed template, and `Build-Workbook.ps1` adds them after every save,
+  so `-Ribbon` changes nothing any more. New commands: **Validate inputs** (`ValidateInputs`) reads
+  the parameters and every input row as a run does, through `CORE_SBM.ValidateSBM` and
+  `CORE_DRC.RunDRC` with `validateOnly`, and rewrites `Log` without calculating; **Load sample
+  data** and **Reset parameters** ask for a confirmation first; **Export results** writes
+  `Results`, the `Out_*` sheets and `Log`, as values with their formats, into a new macro-free
+  workbook next to this one; and a **Go to** menu lists every sheet in the order and the sections
+  of the navigation bar. Five icons of their own, in the style of the first four. The full Excel
+  check gains `RIBBON_COMMANDS`, which runs the validation, the export and Go to in Excel.
+
+- Three columns on `Log`, as the findings of the reference template (#346): `Code`, a stable name
+  of the rule a row broke, such as `SBM-GIRR-TENOR` or `DRC-SENIORITY-UNKNOWN`; `Field`, the caption
+  of the input column the finding is about; and `Origin`, the part of the run that found it (`SBM`,
+  `DRC`, `RRAO`, `PARAM` or `RUN`), the part of the code before its first hyphen. Each of the 46
+  calls of `LogMessage` names its code and field through two new optional arguments (where one check
+  reads two columns, the field is the one that failed, and it is written as the caption the sheet
+  shows); the messages,
+  the `Source` text and the first five columns are unchanged. Tests check that every finding of the
+  invalid-row variant has the three, in LibreOffice.
+
+- A note on each column header of the five input sheets, as the reference template has (#346): what
+  the column holds and which values the run accepts, with the MAR paragraph it follows. The 40
+  notes are in `M_Setup.InputNotes`; `BuildInputSheet` writes them through `CORE_Util.WriteHeaderNotes`,
+  which opens a protected sheet for them, so **Load sample data** writes them again. LibreOffice
+  saves notes with an empty VML drawing, so `tools/template_presentation.py` writes one box per note
+  into the template. A new Excel acceptance check, `HEADER_NOTES`, reads every note after **Load
+  sample data**; it is in the smoke profile, and the full check has seventeen acceptance checks.
+  Tests pin the notes, their boxes and that the tenor notes list the vertices of `P_General`. The template build in Excel keeps the boxes of the notes: `RemoveSheetShapes` skips shapes of type
+  `msoComment`.
+
+- The record of the unattended Excel check of November 28, 2026 on `6b10581`
+  ([`docs/evidence/2026-11-28-excel-check-6b10581.md`](docs/evidence/2026-11-28-excel-check-6b10581.md),
+  #346, #353): 33 of 33 PASS with the full profile, the first with the ribbon stage, the realigned
+  sheet frame (#398 to #402) and the sheets protected for the interface only (#403). It tells how
+  the failures of the full runs on `db9e3c9` and `e1d656a` were fixed (#404, #405) and where the ten
+  minutes of the check go. Its 23 pictures are added as
+  `docs/assets/screenshots/check-6b10581-<sheet>.png`; the README gallery uses four of them. The
+  README, the scope, the validation record, the repository structure, the Excel evidence guide and
+  the documentation index name the run.
+
 - A smoke profile of the Excel check, for every change as it is made. `Check-FRTB-Excel.ps1 -Smoke`
   is the quick profile without the three acceptance checks that take most of the time:
   `NUMERIC_TEXT`, `DATA_VALIDATION` and `KEY_HIGHLIGHTS` took 10, 38 and 21 of the 100 seconds of the
@@ -198,6 +251,11 @@ Unreleased describe integrated work, not a published version.
   governance, scope and documentation index link it.
 
 ### Changed
+
+- Table header rows are 30 points high instead of 42, as in the reference template: room for the
+  two lines of an 11 pt header (#346). `HEADER_ROW_HEIGHT` in `CORE_Config` holds the value, which
+  `WriteTableHeader` applies; the first table of `Home` keeps the 46 pt of its lead row. The test
+  that every header fits its cell in two lines is unchanged and passes; a test pins the height.
 
 - In Excel the sheets are protected for the interface only (`Protect UserInterfaceOnly:=True`): the
   user still cannot change a locked cell, and a macro writes without unprotecting anything. A write
@@ -724,6 +782,26 @@ Unreleased describe integrated work, not a published version.
   #95)
 
 ### Fixed
+
+- "Credit quality" on `In_DRC` clears its filter arrow: its column is 18 wide instead of 14. The full
+  Excel check of `425b49a` showed it as the one header that still touched the arrow after #415.
+  `test_headers_fit_their_cells` missed it because it measured columns in the pixels of Calibri 11;
+  since #402 the Normal style is Aptos 11, and a stored width w spans about 8w pixels, as the
+  column borders in the pictures of that check measure. With that width the test flags exactly this
+  header on the template before the fix.
+
+- The filter arrow no longer covers the end of a one-line header on the input sheets. With the
+  30 pt header rows of #411, a centered line sits within reach of the arrow, and the full Excel check
+  of `4bfe3ed` showed it over "Risk class" and "Bucket". Thirteen columns of the input sheets are
+  wider, so that each such header leaves the width of the arrow free on both sides: risk class 16,
+  bucket 12, tenor 10, seniority 15, market value 18, DRC maturity 14, RRAO category 14 and gross
+  notional 20. `test_headers_fit_their_cells` now checks one-line headers of a filtered table too.
+
+- The template built in LibreOffice protects `Home` again. Since #403, the first closing window
+  found that LibreOffice takes the protection for the interface only and does not keep it, opened
+  the sheet where it found out, `Home`, and protected only the sheets after it the old way.
+  `SetProtection` now protects that sheet the old way too. Excel keeps the option and was not
+  affected; the template committed before this change had not been rebuilt since #403.
 
 - The template build deletes the shapes in a macro, `RemoveSheetShapes`, and no longer from the
   script. The sheets are protected for the interface only, which covers a macro and not a call
