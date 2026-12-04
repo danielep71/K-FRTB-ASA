@@ -266,7 +266,8 @@ Public Sub RunDRC()
             ElseIf Not IsNumber(TableCell(InputSheet, RowIndex, 6).Value) Or _
                 Not IsNumber(TableCell(InputSheet, RowIndex, 7).Value) Then
                 LogMessage "ERROR", Source, "Notional and market value must be numeric; row skipped", _
-                    findingCode:="DRC-AMOUNT-NOT-NUMERIC", findingField:="Notional"
+                    findingCode:="DRC-AMOUNT-NOT-NUMERIC", _
+                    findingField:=IIf(IsNumber(TableCell(InputSheet, RowIndex, 6).Value), "MarketValue", "Notional")
                 RowIsValid = False
             ElseIf Not IsBlankOrNumber(TableCell(InputSheet, RowIndex, 8).Value) Then
                 ' Blank means one year; text must not be read as zero and floored to three months

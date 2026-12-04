@@ -3168,7 +3168,8 @@ Public Sub LogMessage( _
 '     first hyphen is written as the origin
 '
 '   findingField
-'     Optional input column of the finding, as its caption, for example Tenor
+'     Optional input column of the finding, as its code, for example OptionMaturity; it is
+'     written as the caption the sheet shows (HeaderCaption), for example Option maturity
 '
 ' RETURNS
 '   Nothing
@@ -3190,7 +3191,7 @@ Public Sub LogMessage( _
 '   raises the error of GetSheet.
 '
 ' DEPENDENCIES
-'   GetSheet, TableCell, RowReference, FormatDataRows, SH_LOG and the COLOR_* constants
+'   GetSheet, TableCell, RowReference, HeaderCaption, FormatDataRows, SH_LOG and the COLOR_* constants
 '   (CORE_Config)
 '
 ' NOTES
@@ -3262,7 +3263,7 @@ Public Sub LogMessage( _
             TableCell(LogSheet, mLogRow, 6).Value = CodeText
             TableCell(LogSheet, mLogRow, 8).Value = Split(CodeText, "-")(0)
         End If
-        If FieldText <> vbNullString Then TableCell(LogSheet, mLogRow, 7).Value = FieldText
+        If FieldText <> vbNullString Then TableCell(LogSheet, mLogRow, 7).Value = HeaderCaption(FieldText)
 
 '------------------------------------------------------------------------------
 ' FORMAT LINE

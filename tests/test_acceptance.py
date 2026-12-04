@@ -93,9 +93,13 @@ def test_every_finding_has_a_code_a_field_and_an_origin(lo_default_path, tmp_pat
     rows = list(wb["Log"].iter_rows(min_row=6, min_col=3, max_col=10, values_only=True))
     findings = [r for r in rows if r[0] in ("ERROR", "WARN")]
     assert len(findings) == 23, findings
-    for _level, _source, message, _row, _reference, code, field, origin in findings:
+    for _level, source, message, _row, _reference, code, field, origin in findings:
         assert code and origin == str(code).split("-")[0] and origin in ("SBM", "DRC", "RRAO", "PARAM"), (message, code)
         assert field, (message, code)
+        # The field is the caption the input sheet shows over that column
+        sheet = str(source).rpartition(" row ")[0] or str(source)
+        if sheet.startswith("In_"):
+            assert field in [c.value for c in wb[sheet][5]], (message, field)
     info = [r for r in rows if r[0] == "INFO"]
     assert info and all(str(r[5]).startswith("RUN-") and r[7] == "RUN" for r in info), info
 

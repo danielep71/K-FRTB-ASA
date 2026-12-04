@@ -894,7 +894,8 @@ Private Function IsNameSubType( _
                 End If
             Case RC_EQ
                 If subType <> vbNullString And subType <> "SPOT" Then
-                    LogMessage "ERROR", src, "Equity " & kind & " takes sub-type SPOT or none: repo rates have no " & kind & "; row skipped", _
+                    LogMessage "ERROR", src, "Equity " & kind & " takes sub-type SPOT or none: repo rates have no " & _
+                        kind & "; row skipped", _
                         findingCode:="SBM-EQ-SUBTYPE", findingField:="SubType"
                     IsNameSubType = False
                 End If
@@ -1002,7 +1003,8 @@ Private Sub LoadVega()
             If RowIsValid And Not (IsBlankOrNumber(TableCell(InputSheet, RowIndex, 6).Value) And _
                 IsBlankOrNumber(TableCell(InputSheet, RowIndex, 7).Value)) Then
                 LogMessage "ERROR", Source, "Option or underlying maturity is not numeric; row skipped", _
-                    findingCode:="SBM-MATURITY-NOT-NUMERIC", findingField:="OptionMaturity"
+                    findingCode:="SBM-MATURITY-NOT-NUMERIC", _
+                    findingField:=IIf(IsBlankOrNumber(TableCell(InputSheet, RowIndex, 6).Value), "UnderlyingMaturity", "OptionMaturity")
                 RowIsValid = False
             End If
             If RowIsValid Then
@@ -1172,7 +1174,8 @@ Private Sub LoadCurvature()
             If RowIsValid And (Not IsNumber(TableCell(InputSheet, RowIndex, 6).Value) Or _
                 Not IsNumber(TableCell(InputSheet, RowIndex, 7).Value)) Then
                 LogMessage "ERROR", Source, "CVR up and CVR down must both be numeric; row skipped", _
-                    findingCode:="SBM-CVR-NOT-NUMERIC", findingField:="CVR_Up"
+                    findingCode:="SBM-CVR-NOT-NUMERIC", _
+                    findingField:=IIf(IsNumber(TableCell(InputSheet, RowIndex, 6).Value), "CVR_Down", "CVR_Up")
                 RowIsValid = False
             End If
             If RowIsValid And Not IsBlankOrBoolCell(TableCell(InputSheet, RowIndex, 8)) Then

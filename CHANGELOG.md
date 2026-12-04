@@ -11,7 +11,9 @@ Unreleased describe integrated work, not a published version.
   of the rule a row broke, such as `SBM-GIRR-TENOR` or `DRC-SENIORITY-UNKNOWN`; `Field`, the caption
   of the input column the finding is about; and `Origin`, the part of the run that found it (`SBM`,
   `DRC`, `RRAO`, `PARAM` or `RUN`), the part of the code before its first hyphen. Each of the 46
-  calls of `LogMessage` names its code and field through two new optional arguments; the messages,
+  calls of `LogMessage` names its code and field through two new optional arguments (where one check
+  reads two columns, the field is the one that failed, and it is written as the caption the sheet
+  shows); the messages,
   the `Source` text and the first five columns are unchanged. Tests check that every finding of the
   invalid-row variant has the three, in LibreOffice.
 
