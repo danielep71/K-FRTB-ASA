@@ -7,6 +7,17 @@ Unreleased describe integrated work, not a published version.
 
 ### Added
 
+- The record of the unattended Excel check of December 4, 2026 on `425b49a`
+  ([`docs/evidence/2026-12-04-excel-check-425b49a.md`](docs/evidence/2026-12-04-excel-check-425b49a.md),
+  #346): 35 of 35 PASS with the full profile, the first with the 30 pt header rows, the notes on
+  the input headers, the code, field and origin of each finding, the ribbon tab in every build and
+  the wider input columns (#411 to #415), and with `HEADER_NOTES` and `RIBBON_COMMANDS`. It compares
+  the time of each stage with the runs of `6b10581` and `4bfe3ed`: the check now takes about three
+  minutes more, for a cause not yet established. Its 23 pictures are added as
+  `docs/assets/screenshots/check-425b49a-<sheet>.png`; the README gallery uses four of them. The
+  README, the scope, the validation record, the repository structure, the Excel evidence guide and
+  the documentation index name the run.
+
 - The **FRTB-ASA** ribbon tab is in every workbook, with the commands the reference template has on
   its tab that this workbook can offer (#346). `tools/ribbon_template.py` writes the custom UI part
   and its icons into the committed template, and `Build-Workbook.ps1` adds them after every save,
