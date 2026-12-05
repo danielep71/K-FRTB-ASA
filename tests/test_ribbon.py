@@ -284,13 +284,11 @@ def test_the_bar_has_start_at_the_top_and_two_triangles_that_toggle_it():
     assert "If Position = 2 Then BarTop = ws.Cells(LAYOUT_FIRST_DATA_ROW + 1, 1).Top" in bar
     assert "For Position = 1 To NAV_COUNT" in bar
     # Two triangles in B1, turned left and right, that follow their cells and run the macro
-    assert "AddNavigationToggles ws" in bar
-    toggles = setup.split("Private Sub AddNavigationToggles", 1)[1].split("End Sub", 1)[0]
-    assert "ws.Shapes.AddShape(7," in toggles and "ws.Cells(1, 2)" in toggles
-    assert "NavShape.Rotation = IIf(ToggleStep = 0, 270, 90)" in toggles and "NavShape.Placement = 2" in toggles
-    assert 'NavShape.OnAction = "ToggleNavigationBar"' in toggles
-    assert "NavShape.Name = IIf(ToggleStep = 0, NAV_TOGGLE_HIDE, NAV_TOGGLE_SHOW)" in toggles
-    assert "NavShape.Visible = IIf(ToggleStep = 0, -1, 0)" in toggles
+    assert "ws.Shapes.AddShape(7," in bar and "ws.Cells(1, 2)" in bar
+    assert "NavShape.Rotation = IIf(ToggleStep = 0, 270, 90)" in bar and "NavShape.Placement = 2" in bar
+    assert 'NavShape.OnAction = "ToggleNavigationBar"' in bar
+    assert "NavShape.Name = IIf(ToggleStep = 0, NAV_TOGGLE_HIDE, NAV_TOGGLE_SHOW)" in bar
+    assert "NavShape.Visible = IIf(ToggleStep = 0, -1, 0)" in bar
     # The toggle gives the triangle that shows the bar the opposite state
     toggle = setup.split("Public Sub SetNavigationVisible", 1)[1].split("End Sub", 1)[0]
     assert "Name = NAV_TOGGLE_SHOW Then" in toggle and ".Visible = Not shown" in toggle
@@ -325,57 +323,37 @@ def test_the_toggle_sets_the_bar_in_one_call_and_names_it_as_the_bar_is_built():
     assert '"NavSection_" & Replace(SectionName, " ", "_")' in names and '"NavSection_" & Replace(SectionName, " ", "_")' in bar
     assert 'IIf(CStr(Entry(1)) = ws.Name, "Nav_Current", "Nav_" & CStr(Entry(1)))' in names
     assert '"Nav_" & CStr(Entry(1)) & "_Mark"' in names and '"Nav_" & CStr(Entry(1)) & "_Mark"' in bar
-    entry = setup.split("Private Sub StyleNavigationEntry", 1)[1].split("End Sub", 1)[0]
-    assert "StyleNavigationEntry ws, NavShape, CStr(Entry(1)), IsCurrent" in bar
-    assert 'entryShape.Name = IIf(isCurrent, "Nav_Current", "Nav_" & sheetName)' in entry
+    assert 'NavShape.Name = IIf(IsCurrent, "Nav_Current", "Nav_" & CStr(Entry(1)))' in bar
     # The triangle sits 2 px (1.5 pt) further right than the first version
-    toggles = setup.split("Private Sub AddNavigationToggles", 1)[1].split("End Sub", 1)[0]
-    assert "ws.Cells(1, 2).Left + 2.625" in toggles
+    assert "ws.Cells(1, 2).Left + 2.625" in bar
 
 
-def test_the_bar_is_built_once_per_place_and_copied_to_the_other_sheets():
-    # Excel 16.0 build 20729 made the shape calls about three times slower: a copy takes one paste (#425)
+def test_the_bar_sets_each_common_property_once_per_sheet():
     setup = SETUP.read_text(encoding="cp1252")
-    bars = setup.split("Public Sub AddNavigationBars", 1)[1].split("End Sub", 1)[0]
     bar = setup.split("Private Sub AddNavigationBar", 1)[1].split("End Sub", 1)[0]
-    geometry = setup.split("Private Function NavigationGeometry", 1)[1].split("End Function", 1)[0]
-    copy = setup.split("Private Function CopyNavigationBar", 1)[1].split("End Function", 1)[0]
-    # The first sheet of a geometry is built and becomes its source; a failed copy falls back to the build
-    assert bars.index("TargetSheet.Columns(1).Hidden = False") < bars.index("Geometry = NavigationGeometry(TargetSheet)")
-    assert "Sources.Add TargetSheet.Name, Geometry" in bars
-    fallback = bars.split("ElseIf Not CopyNavigationBar(SourceSheet, TargetSheet) Then", 1)[1]
-    assert fallback.lstrip().startswith("AddNavigationBar TargetSheet")
-    # The geometry is read with the positions the build places the bar by
-    for position in ("ws.Cells(1, 1).Left", "ws.Columns(1).Width", "ws.Cells(1, 1).Top",
-                     "ws.Cells(LAYOUT_FIRST_DATA_ROW + 1, 1).Top"):
-        assert position in geometry and position in bar
-    # Shapes.Range takes an array of String, not of Variant (error 1004)
+    add, fmt = bar.split("' FORMAT", 1)
+    # The loop adds each shape with its name, place, caption, link and strip color, and no more
+    assert "TextFrame.Characters.Font" not in add and "TextFrame.Margin" not in add
+    assert "Line.Visible" not in add and "NavShape.Fill" not in add
+    assert "NavShape.TextFrame.Characters.Text = CStr(Entry(1))" in add
+    assert "StripShape.Fill.ForeColor.RGB = IIf(IsCurrent, COLOR_BRAND_TEXT, StripColor)" in add
+    # Shapes.Range takes an array of String, not of Variant
+    for name in ("HeadingNames()", "EntryNames()", "BarNames()"):
+        assert re.search(re.escape(name) + r"\s+As String", bar)
     names = setup.split("Private Function NavigationShapeNames", 1)[1].split("End Function", 1)[0]
-    assert "Dim Names()                 As String" in names
-    assert "Dim SourceNames()           As String" in copy and "Dim TargetNames()           As String" in copy
-    # Excel copies a shape, not a range of shapes (error 438): the bar is copied as a group, and the
-    # source is ungrouped right after the copy and on a failure
-    assert "Set BarGroup = sourceSheet.Shapes.Range(SourceNames).Group" in copy
-    assert copy.index("BarGroup.Copy") < copy.index("BarGroup.Ungroup") < copy.index("targetSheet.Paste")
-    assert "If Grouped Then BarGroup.Ungroup" in copy.split("CleanUp:", 1)[1]
-    assert "PastedGroup.Ungroup" in copy
-    # A busy clipboard gets more tries; the clipboard is emptied after the paste and on a failure
-    assert copy.count("For Attempt = 1 To CLIPBOARD_TRIES") == 2 and copy.count("ClipboardError = Err.Number") == 2
-    assert copy.index("targetSheet.Paste") < copy.index("Application.CutCopyMode = False")
-    assert "Application.CutCopyMode = False" in copy.split("CleanUp:", 1)[1]
-    # The paste is checked: the number of shapes, their order by the captions, and the links
-    assert 'Err.Raise vbObjectError + 425, PROC_NAME, "The paste added too few shapes"' in copy
-    assert "Pasted(TargetEntry).TextFrame.Characters.Text <> targetSheet.Name" in copy
-    assert "LinkAddress = Pasted(TargetEntry).Hyperlink.SubAddress" in copy
-    # The source's entry becomes a link before the target's becomes the marker: one Nav_Current at a time
-    restyle = copy.split("MAKE IT THE TARGET'S BAR", 1)[1]
-    assert restyle.index("StyleNavigationEntry targetSheet, Pasted(SourceEntry), sourceSheet.Name, False") < \
-        restyle.index("StyleNavigationEntry targetSheet, Pasted(TargetEntry), targetSheet.Name, True")
-    assert "Pasted(TargetEntry + 1).Fill.ForeColor.RGB = NavigationStripColor(targetSheet.Name, True)" in copy
-    assert "StripShape.Fill.ForeColor.RGB = NavigationStripColor(CStr(Entry(1)), IsCurrent)" in bar
-    # The bar goes back to the source's place, the view is restored and the triangles are added
-    assert ".IncrementLeft sourceSheet.Shapes(SourceNames(0)).Left - Pasted(0).Left" in copy
-    assert "targetSheet.Range(SelectedAddress).Select" in copy and "AddNavigationToggles targetSheet" in copy
-    # A failure deletes what the paste added and reports False
-    cleanup = copy.split("CleanUp:", 1)[1]
-    assert "targetSheet.Shapes(ShapeIndex).Delete" in cleanup and "CopyNavigationBar = False" in cleanup
+    assert re.search(r"Dim Names\(\)\s+As String", names)
+    # One call per property for all the headings, all the entries and all the lines
+    assert "ws.Shapes.Range(BarNames).Line.Visible = 0" in fmt
+    headings = fmt.split("With ws.Shapes.Range(HeadingNames)", 1)[1].split("End With", 1)[0]
+    entries = fmt.split("With ws.Shapes.Range(EntryNames)", 1)[1].split("End With", 1)[0]
+    current = fmt.split('With ws.Shapes("Nav_Current")', 1)[1].split("End With", 1)[0]
+    assert ".Fill.Visible = 0" in headings and ".TextFrame2.VerticalAnchor = 4" in headings
+    assert ".TextFrame2.TextRange.Font.Size = 7" in headings and ".Font.Bold = -1" in headings
+    assert ".TextFrame2.TextRange.Font.Fill.ForeColor.RGB = COLOR_BRAND_TEXT" in headings
+    assert ".Fill.ForeColor.RGB = COLOR_NAV_ENTRY" in entries and ".TextFrame2.MarginLeft = 9" in entries
+    assert ".TextFrame2.VerticalAnchor = 3" in entries and ".ParagraphFormat.Alignment = 1" in entries
+    assert ".TextFrame2.TextRange.Font.Size = 9" in entries and ".Font.Bold = 0" in entries
+    assert ".TextFrame2.TextRange.Font.Fill.ForeColor.RGB = COLOR_NAV_TEXT" in entries
+    assert ".Fill.ForeColor.RGB = COLOR_TITLE_BAR" in current and "COLOR_WHITE" in current
+    # The current entry is drawn after the other entries, so their color does not cover it
+    assert fmt.index("With ws.Shapes.Range(EntryNames)") < fmt.index('With ws.Shapes("Nav_Current")')

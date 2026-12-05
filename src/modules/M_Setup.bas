@@ -2820,28 +2820,21 @@ Public Sub AddNavigationBars()
 '   Nothing
 '
 ' BEHAVIOR
-'   Opens a write window and turns alerts off. For each managed sheet that exists, shows
-'   column A and reads where the bar goes (NavigationGeometry). The first sheet with a
-'   geometry gets the bar built shape by shape (AddNavigationBar) and becomes the source for
-'   that geometry; every later sheet with the same geometry gets a copy of the source's bar
-'   (CopyNavigationBar), or the full build when the copy fails. Then activates Home, turns
-'   alerts on and closes the write window.
+'   Opens a write window and turns alerts off. Adds the bar to each managed sheet that
+'   exists, activates Home, turns alerts on and closes the write window.
 '
 ' ERROR POLICY
 '   No handler: an error leaves the procedure before alerts are turned on and the write
-'   window is closed. A failed copy is not an error: the sheet gets the full build.
+'   window is closed.
 '
 ' DEPENDENCIES
-'   BeginWrite, EndWrite, GetSheet, SheetExists (CORE_Util); SetAlerts, AddNavigationBar,
-'   CopyNavigationBar, NavigationGeometry.
+'   BeginWrite, EndWrite, GetSheet, SheetExists (CORE_Util); SetAlerts, AddNavigationBar.
 '
 ' NOTES
-'   Excel only. tools/Build-Workbook.ps1 runs it after FinishWorkbook. Building a bar takes
-'   some 1,500 calls on shapes, which Excel 16.0 build 20729 made about three times slower
-'   than build 20723; a copy takes one paste and a few corrections (#425).
+'   Excel only. tools/Build-Workbook.ps1 runs it after FinishWorkbook.
 '
 ' UPDATED
-'   2026-12-05
+'   2026-11-20
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -2851,10 +2844,6 @@ Public Sub AddNavigationBars()
 
     Dim SheetNames              As Variant      'Names of the managed sheets
     Dim Index                   As Long         'Loop counter
-    Dim TargetSheet             As Object       'Sheet that receives a bar
-    Dim SourceSheet             As Object       'Sheet whose bar is copied
-    Dim Sources                 As Collection   'Name of the source sheet, by geometry
-    Dim Geometry                As String       'Where the bar of the sheet goes
 
 '------------------------------------------------------------------------------
 ' PREPARE
@@ -2867,27 +2856,10 @@ Public Sub AddNavigationBars()
 '------------------------------------------------------------------------------
 ' ADD THE BARS
 '------------------------------------------------------------------------------
-    'Build the bar once per geometry and copy it to the other sheets with that geometry
-        Set Sources = New Collection
+    'Add the bar to each managed sheet that exists
         SheetNames = ManagedSheets()
         For Index = LBound(SheetNames) To UBound(SheetNames)
-            If SheetExists(CStr(SheetNames(Index))) Then
-                Set TargetSheet = GetSheet(CStr(SheetNames(Index)))
-                'A hidden column has no width to place the bar by
-                TargetSheet.Columns(1).Hidden = False
-                Geometry = NavigationGeometry(TargetSheet)
-                'Find the source of this geometry; none yet leaves it Nothing
-                Set SourceSheet = Nothing
-                On Error Resume Next
-                Set SourceSheet = GetSheet(CStr(Sources(Geometry)))
-                On Error GoTo 0
-                If SourceSheet Is Nothing Then
-                    AddNavigationBar TargetSheet
-                    Sources.Add TargetSheet.Name, Geometry
-                ElseIf Not CopyNavigationBar(SourceSheet, TargetSheet) Then
-                    AddNavigationBar TargetSheet
-                End If
-            End If
+            If SheetExists(CStr(SheetNames(Index))) Then AddNavigationBar GetSheet(CStr(SheetNames(Index)))
         Next Index
 
 '------------------------------------------------------------------------------
@@ -2931,22 +2903,25 @@ Private Sub AddNavigationBar(ByVal ws As Object)
 '   the rows that stay in view, then the other sections from below every frozen row, in the
 '   order of NavEntry. For each entry: adds a section heading when the section changes, adds
 '   the entry as a rectangle with its caption and, unless it is the current sheet, a hyperlink
-'   to cell A1 of that sheet, then adds the strip. The current sheet is drawn in the title
-'   bar color with white bold text and an amber strip. Last adds two triangles at the left of
-'   B1, grey, running ToggleNavigationBar: NAV_TOGGLE_HIDE points left and is shown, and
-'   NAV_TOGGLE_SHOW points right and is hidden. Both follow their cells (xlMove).
+'   to cell A1 of that sheet, then adds the strip in its color. Then formats the headings,
+'   the entries and the lines of all of them through one ShapeRange each. The current sheet
+'   is drawn in the title bar color with white bold text and an amber strip. Last adds two
+'   triangles at the left of B1, grey, running ToggleNavigationBar: NAV_TOGGLE_HIDE points
+'   left and is shown, and NAV_TOGGLE_SHOW points right and is hidden. Both follow their
+'   cells (xlMove).
 '
 ' ERROR POLICY
 '   Errors are ignored (On Error Resume Next).
 '
 ' DEPENDENCIES
-'   RemoveNavigation, NavEntry, StyleNavigationEntry, NavigationStripColor,
-'   AddNavigationToggles; the palette (CORE_Config).
+'   RemoveNavigation, NavEntry, RoleColor; ManagedSheets and the palette (CORE_Config).
 '
 ' NOTES
 '   Shape names: Nav_Current, Nav_<sheet>, Nav_<sheet>_Mark, NavSection_<section>,
-'   NavToggleHide and NavToggleShow. CopyNavigationBar copies the shapes this procedure
-'   adds, apart from the triangles, in the order it adds them.
+'   NavToggleHide and NavToggleShow. On Excel build 20729 each call on a shape can take
+'   several times as long in a workbook opened from the template as in one built from
+'   source; setting each property once per sheet, not once per shape, keeps the number of
+'   calls down (#425). Shapes.Range takes the names as an array of String.
 '
 ' UPDATED
 '   2026-12-05
@@ -2958,6 +2933,7 @@ Private Sub AddNavigationBar(ByVal ws As Object)
     Const PROC_NAME             As String = "M_Setup.AddNavigationBar"
 
     Dim Position                As Long         'Loop position, 1 to NAV_COUNT
+    Dim ToggleStep              As Long         'Triangle being added: 0 hides the bar, 1 shows it
     Dim EntryNumber             As Long         'Entry of NavEntry
     Dim Entry                   As Variant      'Navigation entry
     Dim SectionName             As String       'Section heading written last
@@ -2967,6 +2943,12 @@ Private Sub AddNavigationBar(ByVal ws As Object)
     Dim BarTop                  As Double       'Top of the next shape
     Dim BarWidth                As Double       'Width of the shapes
     Dim IsCurrent               As Boolean      'True for the entry of this sheet
+    Dim StripColor              As Long         'Color of the strip
+    Dim HeadingNames()          As String       'Names of the section headings, from index 0
+    Dim EntryNames()            As String       'Names of the entries, from index 0
+    Dim BarNames()              As String       'Names of the headings, entries and strips
+    Dim HeadingCount            As Long         'Headings added so far
+    Dim BarCount                As Long         'Shapes of BarNames added so far
 
 '------------------------------------------------------------------------------
 ' PREPARE
@@ -2985,7 +2967,11 @@ Private Sub AddNavigationBar(ByVal ws As Object)
 '------------------------------------------------------------------------------
 ' ADD THE ENTRIES
 '------------------------------------------------------------------------------
-    'Add one entry per sheet, with a heading where the section changes
+    'Size the lists of names for the most shapes the bar can have
+        ReDim HeadingNames(0 To NAV_COUNT - 1)
+        ReDim EntryNames(0 To NAV_COUNT - 1)
+        ReDim BarNames(0 To 3 * NAV_COUNT - 1)
+    'Add one entry per sheet, with a heading where the section changes, and note the names
         For Position = 1 To NAV_COUNT
             EntryNumber = Position
             'The other sections start below every frozen row
@@ -2997,103 +2983,78 @@ Private Sub AddNavigationBar(ByVal ws As Object)
                 Set NavShape = ws.Shapes.AddTextbox(1, BarLeft, BarTop, BarWidth, 12.75)
                 NavShape.Name = "NavSection_" & Replace(SectionName, " ", "_")
                 NavShape.Placement = 3  'xlFreeFloating
-                NavShape.Fill.Visible = 0
-                NavShape.Line.Visible = 0
-                NavShape.TextFrame.MarginLeft = 3
-                NavShape.TextFrame.MarginTop = 0
-                NavShape.TextFrame.MarginBottom = 1.5
-                NavShape.TextFrame.VerticalAlignment = -4107  'xlBottom
                 NavShape.TextFrame.Characters.Text = SectionName
-                NavShape.TextFrame.Characters.Font.Name = FONT_NAME
-                NavShape.TextFrame.Characters.Font.Size = 7
-                NavShape.TextFrame.Characters.Font.Bold = True
-                NavShape.TextFrame.Characters.Font.Color = COLOR_BRAND_TEXT
+                HeadingNames(HeadingCount) = NavShape.Name
+                HeadingCount = HeadingCount + 1
+                BarNames(BarCount) = NavShape.Name
+                BarCount = BarCount + 1
                 BarTop = BarTop + 13
             End If
             IsCurrent = (CStr(Entry(1)) = ws.Name)
             Set NavShape = ws.Shapes.AddShape(1, BarLeft, BarTop, BarWidth, 15.75)  'msoShapeRectangle
+            NavShape.Name = IIf(IsCurrent, "Nav_Current", "Nav_" & CStr(Entry(1)))
             NavShape.Placement = 3
-            NavShape.Line.Visible = 0
-            NavShape.TextFrame.MarginLeft = 9
-            NavShape.TextFrame.MarginTop = 0
-            NavShape.TextFrame.MarginBottom = 0
             NavShape.TextFrame.Characters.Text = CStr(Entry(1))
-            NavShape.TextFrame.Characters.Font.Name = FONT_NAME
-            NavShape.TextFrame.Characters.Font.Size = 9
-            NavShape.TextFrame.HorizontalAlignment = -4131  'xlLeft
-            NavShape.TextFrame.VerticalAlignment = -4108  'xlCenter
-            'Name, color and link of the entry, as a copied bar gets them
-            StyleNavigationEntry ws, NavShape, CStr(Entry(1)), IsCurrent
+            If Not IsCurrent Then
+                ws.Hyperlinks.Add NavShape, "", "'" & CStr(Entry(1)) & "'!A1", "Go to " & CStr(Entry(1))
+            End If
+            EntryNames(Position - 1) = NavShape.Name
+            BarNames(BarCount) = NavShape.Name
+            BarCount = BarCount + 1
             'A strip of the sheet's role color at the entry's left edge; amber on the current sheet
+            StripColor = IIf(CStr(Entry(1)) = SH_HOME Or CStr(Entry(1)) = SH_README, RGB(143, 170, 220), _
+                RoleColor(CStr(Entry(1))))
             Set StripShape = ws.Shapes.AddShape(1, BarLeft, BarTop, 2.25, 15.75)
             StripShape.Name = "Nav_" & CStr(Entry(1)) & "_Mark"
             StripShape.Placement = 3
-            StripShape.Fill.ForeColor.RGB = NavigationStripColor(CStr(Entry(1)), IsCurrent)
-            StripShape.Line.Visible = 0
+            StripShape.Fill.ForeColor.RGB = IIf(IsCurrent, COLOR_BRAND_TEXT, StripColor)
+            BarNames(BarCount) = StripShape.Name
+            BarCount = BarCount + 1
             BarTop = BarTop + 17
         Next Position
+    'Keep the names of the shapes added
+        ReDim Preserve HeadingNames(0 To HeadingCount - 1)
+        ReDim Preserve BarNames(0 To BarCount - 1)
+
+'------------------------------------------------------------------------------
+' FORMAT
+'------------------------------------------------------------------------------
+    'Format all the headings, then all the entries, in one call per property: each call costs
+    'about as much for one shape as for all of them (#425)
+        ws.Shapes.Range(BarNames).Line.Visible = 0
+        With ws.Shapes.Range(HeadingNames)
+            .Fill.Visible = 0
+            .TextFrame2.MarginLeft = 3
+            .TextFrame2.MarginTop = 0
+            .TextFrame2.MarginBottom = 1.5
+            .TextFrame2.VerticalAnchor = 4  'msoAnchorBottom
+            .TextFrame2.TextRange.Font.Name = FONT_NAME
+            .TextFrame2.TextRange.Font.Size = 7
+            .TextFrame2.TextRange.Font.Bold = -1  'msoTrue
+            .TextFrame2.TextRange.Font.Fill.ForeColor.RGB = COLOR_BRAND_TEXT
+        End With
+        With ws.Shapes.Range(EntryNames)
+            .Fill.ForeColor.RGB = COLOR_NAV_ENTRY
+            .TextFrame2.MarginLeft = 9
+            .TextFrame2.MarginTop = 0
+            .TextFrame2.MarginBottom = 0
+            .TextFrame2.VerticalAnchor = 3  'msoAnchorMiddle
+            .TextFrame2.TextRange.ParagraphFormat.Alignment = 1  'msoAlignLeft
+            .TextFrame2.TextRange.Font.Name = FONT_NAME
+            .TextFrame2.TextRange.Font.Size = 9
+            .TextFrame2.TextRange.Font.Bold = 0  'msoFalse
+            .TextFrame2.TextRange.Font.Fill.ForeColor.RGB = COLOR_NAV_TEXT
+        End With
+    'Draw the current sheet's entry in the title bar color with white bold text
+        With ws.Shapes("Nav_Current")
+            .Fill.ForeColor.RGB = COLOR_TITLE_BAR
+            .TextFrame2.TextRange.Font.Bold = -1
+            .TextFrame2.TextRange.Font.Fill.ForeColor.RGB = COLOR_WHITE
+        End With
 
 '------------------------------------------------------------------------------
 ' ADD THE TOGGLE TRIANGLES
 '------------------------------------------------------------------------------
-    'Add the two triangles in B1
-        AddNavigationToggles ws
-    'Restore normal error handling
-        On Error GoTo 0
-
-End Sub
-
-Private Sub AddNavigationToggles(ByVal ws As Object)
-
-'
-'------------------------------------------------------------------------------
-'                      ADD THE TRIANGLES THAT TOGGLE THE BAR
-'------------------------------------------------------------------------------
-' PURPOSE
-'   Adds the two triangles in B1 that hide and show the navigation bar of a sheet.
-'
-' WHY THIS EXISTS
-'   A built bar and a copied bar both get them here: a copy leaves them out, because one of
-'   them is hidden and both run a macro.
-'
-' INPUTS
-'   ws
-'     Sheet that receives the triangles
-'
-' RETURNS
-'   Nothing
-'
-' BEHAVIOR
-'   Adds two triangles at the left of B1, grey, running ToggleNavigationBar: NAV_TOGGLE_HIDE
-'   points left and is shown, and NAV_TOGGLE_SHOW points right and is hidden. Both follow
-'   their cells (xlMove).
-'
-' ERROR POLICY
-'   Errors are ignored (On Error Resume Next).
-'
-' DEPENDENCIES
-'   NAV_TOGGLE_HIDE, NAV_TOGGLE_SHOW and the palette (CORE_Config).
-'
-' NOTES
-'   None
-'
-' UPDATED
-'   2026-12-05
-'------------------------------------------------------------------------------
-
-'------------------------------------------------------------------------------
-' DECLARE
-'------------------------------------------------------------------------------
-    Const PROC_NAME             As String = "M_Setup.AddNavigationToggles"
-
-    Dim ToggleStep              As Long         'Triangle being added: 0 hides the bar, 1 shows it
-    Dim NavShape                As Object       'Triangle being added
-
-'------------------------------------------------------------------------------
-' ADD THE TRIANGLES
-'------------------------------------------------------------------------------
-    'Ignore errors from the host
-        On Error Resume Next
     'Add the triangle that hides the bar (left, shown) and the one that shows it (right, hidden) at the
     'left of B1: a triangle is drawn pointing up and turned, so its box is 9 wide and 6.75 high before the turn
         For ToggleStep = 0 To 1
@@ -3113,431 +3074,6 @@ Private Sub AddNavigationToggles(ByVal ws As Object)
         On Error GoTo 0
 
 End Sub
-
-Private Sub StyleNavigationEntry( _
-    ByVal ws As Object, _
-    ByVal entryShape As Object, _
-    ByVal sheetName As String, _
-    ByVal isCurrent As Boolean)
-
-'
-'------------------------------------------------------------------------------
-'                      STYLE AN ENTRY OF THE NAVIGATION BAR
-'------------------------------------------------------------------------------
-' PURPOSE
-'   Gives an entry of the bar the name, the colors and the link of the current sheet or of
-'   another sheet.
-'
-' WHY THIS EXISTS
-'   AddNavigationBar styles each entry it adds, and CopyNavigationBar restyles the two
-'   entries that differ between the source sheet and the sheet that gets the copy, with
-'   the same rules.
-'
-' INPUTS
-'   ws
-'     Sheet that holds the entry
-'   entryShape
-'     Shape of the entry
-'   sheetName
-'     Sheet the entry stands for
-'   isCurrent
-'     True when the entry stands for ws itself
-'
-' RETURNS
-'   Nothing
-'
-' BEHAVIOR
-'   The current sheet's entry is named Nav_Current, drawn in the title bar color with
-'   white bold text, and has no link. Another sheet's entry is named Nav_<sheet>, drawn in
-'   dark grey with light grey text, and links to cell A1 of that sheet.
-'
-' ERROR POLICY
-'   Errors are ignored (On Error Resume Next): an entry without a link has none to delete.
-'
-' DEPENDENCIES
-'   The palette (CORE_Config).
-'
-' NOTES
-'   None
-'
-' UPDATED
-'   2026-12-05
-'------------------------------------------------------------------------------
-
-'------------------------------------------------------------------------------
-' DECLARE
-'------------------------------------------------------------------------------
-    Const PROC_NAME             As String = "M_Setup.StyleNavigationEntry"
-
-'------------------------------------------------------------------------------
-' STYLE THE ENTRY
-'------------------------------------------------------------------------------
-    'Ignore errors from the host
-        On Error Resume Next
-    'Name the entry by the sheet it stands for
-        entryShape.Name = IIf(isCurrent, "Nav_Current", "Nav_" & sheetName)
-    'Draw the current sheet in the title bar color with white bold text
-        entryShape.Fill.ForeColor.RGB = IIf(isCurrent, COLOR_TITLE_BAR, COLOR_NAV_ENTRY)
-        entryShape.TextFrame.Characters.Font.Bold = isCurrent
-        entryShape.TextFrame.Characters.Font.Color = IIf(isCurrent, COLOR_WHITE, COLOR_NAV_TEXT)
-    'Link another sheet's entry to its cell A1; the current sheet's entry has no link
-        If isCurrent Then
-            entryShape.Hyperlink.Delete
-        Else
-            ws.Hyperlinks.Add entryShape, "", "'" & sheetName & "'!A1", "Go to " & sheetName
-        End If
-    'Restore normal error handling
-        On Error GoTo 0
-
-End Sub
-
-Private Function NavigationStripColor(ByVal sheetName As String, ByVal isCurrent As Boolean) As Long
-
-'
-'------------------------------------------------------------------------------
-'                     CHOOSE THE STRIP COLOR OF AN ENTRY
-'------------------------------------------------------------------------------
-' PURPOSE
-'   Returns the color of the strip at the left edge of an entry of the navigation bar.
-'
-' WHY THIS EXISTS
-'   AddNavigationBar and CopyNavigationBar color the strips with the same rule.
-'
-' INPUTS
-'   sheetName
-'     Sheet the entry stands for
-'   isCurrent
-'     True when the entry stands for the sheet that holds the bar
-'
-' RETURNS
-'   Amber for the current sheet, light blue for Home and README, otherwise the role color of
-'   the sheet.
-'
-' BEHAVIOR
-'   As RETURNS.
-'
-' ERROR POLICY
-'   None.
-'
-' DEPENDENCIES
-'   RoleColor; the palette (CORE_Config).
-'
-' NOTES
-'   None
-'
-' UPDATED
-'   2026-12-05
-'------------------------------------------------------------------------------
-
-'------------------------------------------------------------------------------
-' DECLARE
-'------------------------------------------------------------------------------
-    Const PROC_NAME             As String = "M_Setup.NavigationStripColor"
-
-'------------------------------------------------------------------------------
-' CHOOSE THE COLOR
-'------------------------------------------------------------------------------
-    'Amber on the current sheet, light blue for Home and README, the role color otherwise
-        If isCurrent Then
-            NavigationStripColor = COLOR_BRAND_TEXT
-        ElseIf sheetName = SH_HOME Or sheetName = SH_README Then
-            NavigationStripColor = RGB(143, 170, 220)
-        Else
-            NavigationStripColor = RoleColor(sheetName)
-        End If
-
-End Function
-
-Private Function NavigationGeometry(ByVal ws As Object) As String
-
-'
-'------------------------------------------------------------------------------
-'                     READ WHERE THE NAVIGATION BAR GOES
-'------------------------------------------------------------------------------
-' PURPOSE
-'   Returns the positions that place the navigation bar of a sheet, as one text.
-'
-' WHY THIS EXISTS
-'   AddNavigationBars copies a bar only between sheets where it lands in the same place.
-'
-' INPUTS
-'   ws
-'     Sheet whose bar is placed; column A must be shown
-'
-' RETURNS
-'   The left edge and width of column A, the top of row 1 and the top of the row below
-'   LAYOUT_FIRST_DATA_ROW, separated by "|".
-'
-' BEHAVIOR
-'   Reads the four positions AddNavigationBar places the bar by.
-'
-' ERROR POLICY
-'   None: an error reaches the caller.
-'
-' DEPENDENCIES
-'   LAYOUT_FIRST_DATA_ROW (CORE_Config).
-'
-' NOTES
-'   The triangles are placed by B1 and added to every sheet, so B1 is not part of it.
-'
-' UPDATED
-'   2026-12-05
-'------------------------------------------------------------------------------
-
-'------------------------------------------------------------------------------
-' DECLARE
-'------------------------------------------------------------------------------
-    Const PROC_NAME             As String = "M_Setup.NavigationGeometry"
-
-'------------------------------------------------------------------------------
-' READ THE POSITIONS
-'------------------------------------------------------------------------------
-    'Join the positions AddNavigationBar uses
-        NavigationGeometry = CStr(ws.Cells(1, 1).Left) & "|" & CStr(ws.Columns(1).Width) & "|" & _
-            CStr(ws.Cells(1, 1).Top) & "|" & CStr(ws.Cells(LAYOUT_FIRST_DATA_ROW + 1, 1).Top)
-
-End Function
-
-Private Function CopyNavigationBar(ByVal sourceSheet As Object, ByVal targetSheet As Object) As Boolean
-
-'
-'------------------------------------------------------------------------------
-'                   COPY THE NAVIGATION BAR TO ANOTHER SHEET
-'------------------------------------------------------------------------------
-' PURPOSE
-'   Gives a sheet the navigation bar of another sheet whose bar lands in the same place,
-'   with its own entry as the marker.
-'
-' WHY THIS EXISTS
-'   Building a bar shape by shape is the slow part of a build in Excel 16.0 build 20729;
-'   one paste replaces most of the calls (#425).
-'
-' INPUTS
-'   sourceSheet
-'     Sheet with a complete bar, built by AddNavigationBar
-'   targetSheet
-'     Sheet that receives the copy, with the same NavigationGeometry
-'
-' RETURNS
-'   True when the target holds the copy; False when it holds no bar, for the caller to
-'   build one.
-'
-' BEHAVIOR
-'   In order:
-'     - removes the target's bar and notes the names of the shapes it keeps
-'     - activates the target and keeps its selection and scroll position
-'     - groups the shapes of the source's bar, apart from the triangles, copies the group
-'       and ungroups the source; pastes the group on the target and ungroups it there. A
-'       copy or a paste that the clipboard refuses gets up to five tries, 0.2 s apart
-'     - takes the shapes that were not there before, in the order of the paste, which is
-'       the order NavigationShapeNames lists, and checks their number, the captions of
-'       the two entries that swap and that the paste kept the links
-'     - restyles the source's entry as a link and the target's entry as the marker
-'       (StyleNavigationEntry), recolors their strips, names the other shapes as on the
-'       target and moves them all back to the source's place
-'     - restores the selection and scroll position and adds the triangles
-'
-' ERROR POLICY
-'   Does not raise. On an error, ungroups the source's bar, clears the clipboard, deletes
-'   the shapes it pasted, restores the selection and scroll position, and returns False.
-'
-' DEPENDENCIES
-'   NavigationShapeNames, RemoveNavigation, StyleNavigationEntry, NavigationStripColor,
-'   AddNavigationToggles.
-'
-' NOTES
-'   It uses the clipboard and leaves it empty. Excel copies one shape, not a range of
-'   shapes (error 438), so the bar is copied as a group. The clipboard can be busy for a
-'   moment after the previous paste (OpenClipboard failed), hence the tries. Excel pastes
-'   shapes at the selection and selects them; the move and the restore undo both.
-'
-' UPDATED
-'   2026-12-05
-'------------------------------------------------------------------------------
-
-'------------------------------------------------------------------------------
-' DECLARE
-'------------------------------------------------------------------------------
-    Const PROC_NAME             As String = "M_Setup.CopyNavigationBar"
-    Const CLIPBOARD_TRIES       As Long = 5         'Tries of a copy or a paste the clipboard refuses
-    Const CLIPBOARD_PAUSE       As Single = 0.2     'Seconds between two tries
-
-    Dim SourceNames()           As String       'Names of the source's bar, from index 0
-    Dim TargetNames()           As String       'Names of the target's bar, from index 0
-    Dim ShapeCount              As Long         'Shapes in a bar, without the triangles
-    Dim KeptNames               As String       'Names of the shapes the target keeps, between bars
-    Dim Pasted()                As Object       'Shapes the paste added, in its order
-    Dim PastedCount             As Long         'Shapes the paste added so far
-    Dim ShapeItem               As Object       'Shape of the target
-    Dim ShapeIndex              As Long         'Position in the bar, or shape counted down
-    Dim SourceEntry             As Long         'Position of the source's entry; -1 when none
-    Dim TargetEntry             As Long         'Position of the target's entry; -1 when none
-    Dim LinkAddress             As String       'Link of an entry the paste kept
-    Dim SelectedAddress         As String       'Cells selected on the target
-    Dim ScrollRow               As Long         'First row in view on the target
-    Dim ScrollColumn            As Long         'First column in view on the target
-    Dim ViewKept                As Boolean      'True once the selection and scroll are read
-    Dim BarGroup                As Object       'Group of the source's bar, while it is copied
-    Dim Grouped                 As Boolean      'True while the source's bar is grouped
-    Dim PastedGroup             As Object       'Group the paste added to the target
-    Dim Attempt                 As Long         'Try of a clipboard call
-    Dim ClipboardError          As Long         'Error of the last try; 0 for none
-    Dim WaitUntil               As Single       'End of the pause before the next try
-
-'------------------------------------------------------------------------------
-' INITIALIZE
-'------------------------------------------------------------------------------
-    'Route errors to the handler
-        On Error GoTo Failed
-    'Name the shapes of both bars and find the two entries that swap
-        SourceNames = NavigationShapeNames(sourceSheet)
-        TargetNames = NavigationShapeNames(targetSheet)
-        ShapeCount = UBound(SourceNames) - LBound(SourceNames) + 1
-        SourceEntry = -1
-        TargetEntry = -1
-        For ShapeIndex = 0 To ShapeCount - 1
-            If SourceNames(ShapeIndex) = "Nav_Current" Then SourceEntry = ShapeIndex
-            If TargetNames(ShapeIndex) = "Nav_Current" Then TargetEntry = ShapeIndex
-        Next ShapeIndex
-    'Remove the target's bar and note the shapes it keeps
-        RemoveNavigation targetSheet
-        KeptNames = "|"
-        For Each ShapeItem In targetSheet.Shapes
-            KeptNames = KeptNames & ShapeItem.Name & "|"
-        Next ShapeItem
-
-'------------------------------------------------------------------------------
-' PASTE THE BAR
-'------------------------------------------------------------------------------
-    'Activate the target and keep its selection and scroll position
-        targetSheet.Activate
-        SelectedAddress = Application.ActiveWindow.RangeSelection.Address
-        ScrollRow = Application.ActiveWindow.ScrollRow
-        ScrollColumn = Application.ActiveWindow.ScrollColumn
-        ViewKept = True
-    'Group the source's bar, because Excel copies a shape and not a range of shapes, copy the
-    'group and ungroup the source again; a clipboard that another program holds gets more tries
-        Set BarGroup = sourceSheet.Shapes.Range(SourceNames).Group
-        Grouped = True
-        For Attempt = 1 To CLIPBOARD_TRIES
-            On Error Resume Next
-            BarGroup.Copy
-            ClipboardError = Err.Number
-            On Error GoTo Failed
-            If ClipboardError = 0 Then Exit For
-            WaitUntil = Timer + CLIPBOARD_PAUSE
-            Do While Timer < WaitUntil
-                DoEvents
-            Loop
-        Next Attempt
-        BarGroup.Ungroup
-        Grouped = False
-        If ClipboardError <> 0 Then Err.Raise ClipboardError, PROC_NAME, "The clipboard refused the copy"
-    'Paste the group on the target, with the same tries, and empty the clipboard
-        For Attempt = 1 To CLIPBOARD_TRIES
-            On Error Resume Next
-            targetSheet.Paste
-            ClipboardError = Err.Number
-            On Error GoTo Failed
-            If ClipboardError = 0 Then Exit For
-            WaitUntil = Timer + CLIPBOARD_PAUSE
-            Do While Timer < WaitUntil
-                DoEvents
-            Loop
-        Next Attempt
-        Application.CutCopyMode = False
-        If ClipboardError <> 0 Then Err.Raise ClipboardError, PROC_NAME, "The clipboard refused the paste"
-    'Ungroup the pasted group, the one shape that was not there before
-        For Each ShapeItem In targetSheet.Shapes
-            If InStr(KeptNames, "|" & ShapeItem.Name & "|") = 0 Then Set PastedGroup = ShapeItem
-        Next ShapeItem
-        PastedGroup.Ungroup
-    'Take the shapes that were not there before, in the order of the paste
-        ReDim Pasted(0 To ShapeCount - 1)
-        For Each ShapeItem In targetSheet.Shapes
-            If InStr(KeptNames, "|" & ShapeItem.Name & "|") = 0 Then
-                If PastedCount = ShapeCount Then Err.Raise vbObjectError + 425, PROC_NAME, "The paste added too many shapes"
-                Set Pasted(PastedCount) = ShapeItem
-                PastedCount = PastedCount + 1
-            End If
-        Next ShapeItem
-        If PastedCount <> ShapeCount Then Err.Raise vbObjectError + 425, PROC_NAME, "The paste added too few shapes"
-    'Check the order by the captions of the two entries that swap, and that the links came along
-        If SourceEntry >= 0 Then
-            If Pasted(SourceEntry).TextFrame.Characters.Text <> sourceSheet.Name Then _
-                Err.Raise vbObjectError + 425, PROC_NAME, "The pasted shapes are out of order"
-        End If
-        If TargetEntry >= 0 Then
-            If Pasted(TargetEntry).TextFrame.Characters.Text <> targetSheet.Name Then _
-                Err.Raise vbObjectError + 425, PROC_NAME, "The pasted shapes are out of order"
-            LinkAddress = Pasted(TargetEntry).Hyperlink.SubAddress
-        End If
-
-'------------------------------------------------------------------------------
-' MAKE IT THE TARGET'S BAR
-'------------------------------------------------------------------------------
-    'Restyle the source's entry as a link first, so that only one shape is ever Nav_Current
-        If SourceEntry >= 0 Then
-            StyleNavigationEntry targetSheet, Pasted(SourceEntry), sourceSheet.Name, False
-            Pasted(SourceEntry + 1).Fill.ForeColor.RGB = NavigationStripColor(sourceSheet.Name, False)
-        End If
-    'Then the target's entry as the marker
-        If TargetEntry >= 0 Then
-            StyleNavigationEntry targetSheet, Pasted(TargetEntry), targetSheet.Name, True
-            Pasted(TargetEntry + 1).Fill.ForeColor.RGB = NavigationStripColor(targetSheet.Name, True)
-        End If
-    'Name the other shapes as on the target, where the paste renamed them
-        For ShapeIndex = 0 To ShapeCount - 1
-            If Pasted(ShapeIndex).Name <> TargetNames(ShapeIndex) Then Pasted(ShapeIndex).Name = TargetNames(ShapeIndex)
-        Next ShapeIndex
-    'Move the bar back to the source's place: the paste puts it at the selection
-        With targetSheet.Shapes.Range(TargetNames)
-            .IncrementLeft sourceSheet.Shapes(SourceNames(0)).Left - Pasted(0).Left
-            .IncrementTop sourceSheet.Shapes(SourceNames(0)).Top - Pasted(0).Top
-        End With
-    'Restore the selection and scroll position, then add the triangles
-        targetSheet.Range(SelectedAddress).Select
-        Application.ActiveWindow.ScrollRow = ScrollRow
-        Application.ActiveWindow.ScrollColumn = ScrollColumn
-        AddNavigationToggles targetSheet
-
-'------------------------------------------------------------------------------
-' EXIT PROCEDURE
-'------------------------------------------------------------------------------
-    'Report the copy
-        CopyNavigationBar = True
-        Exit Function
-
-'------------------------------------------------------------------------------
-' CLEAN UP
-'------------------------------------------------------------------------------
-CleanUp:
-    'Ungroup the source, clear the clipboard, delete what the paste added, restore the view and
-    'report the failure
-        On Error Resume Next
-        If Grouped Then BarGroup.Ungroup
-        Application.CutCopyMode = False
-        For ShapeIndex = targetSheet.Shapes.Count To 1 Step -1
-            If InStr(KeptNames, "|" & targetSheet.Shapes(ShapeIndex).Name & "|") = 0 Then _
-                targetSheet.Shapes(ShapeIndex).Delete
-        Next ShapeIndex
-        If ViewKept Then
-            targetSheet.Range(SelectedAddress).Select
-            Application.ActiveWindow.ScrollRow = ScrollRow
-            Application.ActiveWindow.ScrollColumn = ScrollColumn
-        End If
-        On Error GoTo 0
-        CopyNavigationBar = False
-        Exit Function
-
-'------------------------------------------------------------------------------
-' ERROR HANDLER
-'------------------------------------------------------------------------------
-Failed:
-    'Resume at the cleanup
-        Resume CleanUp
-
-End Function
 
 Private Sub RemoveNavigation(ByVal ws As Object)
 
