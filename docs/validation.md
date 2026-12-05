@@ -1,7 +1,7 @@
 # 🧪 Validation
 
 [![Reconciliation: LibreOffice vs reference](https://img.shields.io/badge/reconciliation-LibreOffice%20vs%20reference-2ea44f)](#automated-checks)
-[![Excel evidence: recorded](https://img.shields.io/badge/Excel%20evidence-recorded%20425b49a-2ea44f)](evidence/2026-12-04-excel-check-425b49a.md)
+[![Excel evidence: recorded](https://img.shields.io/badge/Excel%20evidence-recorded%20bc73dd9-2ea44f)](evidence/2026-12-06-excel-check-bc73dd9.md)
 [![Parameters: BIS checked](https://img.shields.io/badge/parameters-BIS%20checked-1f3a5f)](methodology.md#bis-check)
 
 This document states what is checked automatically, how, and what is not
@@ -109,9 +109,15 @@ macros and saves the result as `.xlsx`.
     the input headers (#412), the code, field and origin of each finding
     (#413), the ribbon tab in every build with its new commands (#414) and
     the wider input columns (#415). It took 13 minutes 52 seconds, about three
-    more than on `6b10581`; the cause is not established.
+    more than on `6b10581`; the cause is not established;
+  * the same [check](evidence/2026-12-06-excel-check-bc73dd9.md) on `bc73dd9`, 35 of 35
+    PASS: all of the above, with the notes kept when they have not changed
+    and the bars set once per sheet (#425), the synchronization that stops
+    when another Excel has the workbook open (#428) and the build that makes
+    a new workbook from the template (#427). It took 12 minutes 16 seconds,
+    and 21 of its 23 sheet pictures equal those of `425b49a` byte for byte.
 
-  A change after `425b49a` needs a new run. Not yet run in Excel:
+  A change after `bc73dd9` needs a new run. Not yet run in Excel:
   `Dev_ExportModules`, and printing. Other Excel versions,
   32-bit Excel and other regional settings, such as the period decimal
   separator, are untested.
