@@ -328,6 +328,17 @@ def test_the_toggle_sets_the_bar_in_one_call_and_names_it_as_the_bar_is_built():
     assert "ws.Cells(1, 2).Left + 2.625" in bar
 
 
+def test_a_build_from_the_template_makes_a_new_workbook_from_it():
+    """Excel adds and changes shapes about four times faster in a new workbook than in one opened
+    from a file, so the build adds a workbook from the copy of the template (#427)."""
+    build = (REPO_ROOT / "tools" / "Build-Workbook.ps1").read_text(encoding="cp1252")
+    assert "$workbook = $excel.Workbooks.Add($templateCopy)" in build
+    assert "Workbooks.Open(" not in build
+    # The copy is made before the workbook, and the source build still starts from an empty one
+    assert build.index("Copy-Item -Path $templatePath -Destination $templateCopy") < build.index("Workbooks.Add($templateCopy)")
+    assert "$workbook = $excel.Workbooks.Add()" in build
+
+
 def test_the_bar_sets_each_common_property_once_per_sheet():
     setup = SETUP.read_text(encoding="cp1252")
     bar = setup.split("Private Sub AddNavigationBar", 1)[1].split("End Sub", 1)[0]
