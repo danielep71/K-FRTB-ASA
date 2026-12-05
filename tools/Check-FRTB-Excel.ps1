@@ -974,6 +974,26 @@ try {
         $stamp = (Get-Item -LiteralPath $copy).LastWriteTimeUtc
         Write-Host ("DIAG locker hwnd=" + $locker.Hwnd + " readonly=" + $locked.ReadOnly + " session=" + (Get-Process -Id $PID).SessionId + " interactive=" + [Environment]::UserInteractive + " excel=" + ((Get-Process EXCEL -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Id)/s$($_.SessionId)" }) -join ','))
         try { $fs = [System.IO.File]::Open($copy, 'Open', 'ReadWrite', 'None'); $fs.Close(); Write-Host 'DIAG file not locked' } catch { Write-Host ('DIAG file locked: ' + $_.Exception.Message) }
+        $owner = Join-Path (Split-Path $copy) ('~$' + (Split-Path $copy -Leaf))
+        Write-Host ("DIAG owner file " + $owner + " exists=" + (Test-Path -LiteralPath $owner) + "; dir=" + ((Get-ChildItem -LiteralPath (Split-Path $copy) -Force | ForEach-Object Name) -join ','))
+        Write-Host ("DIAG locker fullname=" + $locked.FullName + " path=" + $locked.Path + " saved=" + $locked.Saved)
+        try {
+            Add-Type -TypeDefinition @"
+using System; using System.Collections.Generic; using System.Runtime.InteropServices; using System.Runtime.InteropServices.ComTypes;
+public static class RotDiag {
+  [DllImport("ole32.dll")] static extern int GetRunningObjectTable(int r, out IRunningObjectTable p);
+  [DllImport("ole32.dll")] static extern int CreateBindCtx(int r, out IBindCtx p);
+  public static string[] Names() {
+    var list = new List<string>(); IRunningObjectTable rot; IEnumMoniker e; IBindCtx ctx;
+    GetRunningObjectTable(0, out rot); rot.EnumRunning(out e); CreateBindCtx(0, out ctx);
+    var m = new IMoniker[1];
+    while (e.Next(1, m, IntPtr.Zero) == 0) { string n; m[0].GetDisplayName(ctx, null, out n); list.Add(n); }
+    return list.ToArray();
+  }
+}
+"@
+            Write-Host ('DIAG rot=' + ([RotDiag]::Names() -join ' | '))
+        } catch { Write-Host ('DIAG rot failed: ' + $_.Exception.Message) }
         $code = Invoke-Tool 'sync-failure.log' @('-File', 'tools\Sync-FRTB-VBA.ps1', '-WorkbookPath', $copy,
                                                 '-RepoRoot', $repoRoot, '-Mode', 'Development')
     } finally { Close-Excel $locker $locked }
