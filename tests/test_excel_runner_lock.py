@@ -103,7 +103,7 @@ class WorkflowTests(unittest.TestCase):
 def run(directory: str, *arguments: str, timeout: int = 120) -> subprocess.CompletedProcess[str]:
     environment = dict(os.environ, GITHUB_REPOSITORY="owner/repository", GITHUB_RUN_ID="42", GITHUB_JOB="job")
     return subprocess.run([str(PWSH), "-NoProfile", "-NonInteractive", "-File", str(SCRIPT), "-LockDirectory", directory,
-                           "-PollSeconds", "1", "-ExcelProcessName", "no-such-process-524", *arguments],
+                           "-PollSeconds", "1", "-ExcelProcessName", "no-such-process", *arguments],
                           capture_output=True, text=True, timeout=timeout, env=environment)
 
 
@@ -153,7 +153,7 @@ class ScriptTests(unittest.TestCase):
         environment = dict(os.environ, GITHUB_REPOSITORY="owner/second", GITHUB_RUN_ID="43")
         waiting = subprocess.Popen(
             [str(PWSH), "-NoProfile", "-NonInteractive", "-File", str(SCRIPT), "-LockDirectory", self.directory,
-             "-PollSeconds", "1", "-ExcelProcessName", "no-such-process-524", "-Acquire",
+             "-PollSeconds", "1", "-ExcelProcessName", "no-such-process", "-Acquire",
              "-OwnerProcessId", self.me, "-WaitMinutes", "2"],
             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=environment)
         time.sleep(5)

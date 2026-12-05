@@ -8,11 +8,9 @@ param(
     [int]$OwnerProcessId = 0,
     [string]$ExcelProcessName = 'EXCEL'
 )
-# One Excel job at a time on the runner machine (#524). The machine hosts the runners of several
-# repositories, and their jobs drive Excel in the same interactive session: two at once lose their Excel
-# processes. Every such job takes this lock after its checkout and releases it in a last step that always
-# runs. The script is the same file, byte for byte, in every repository that shares the machine; the copy in
-# VBA-PROBABILITY-DISTRIBUTIONS is the reference.
+# One Excel job at a time on the runner machine. The machine can host several runners, and their jobs
+# drive Excel in the same interactive session: two at once lose their Excel processes. Every such job takes
+# this lock after its checkout and releases it in a last step that always runs.
 #
 #   -Acquire   Take the lock, waiting up to WaitMinutes while another job holds it. Then wait up to
 #              ExcelWaitMinutes for any Excel that is already open to close. Exit 1 on either timeout; the
