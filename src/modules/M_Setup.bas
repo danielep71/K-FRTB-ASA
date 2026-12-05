@@ -74,6 +74,19 @@ Option Explicit
 ' PRIVATE CONSTANTS
 '------------------------------------------------------------------------------
     Private Const NAV_COUNT     As Long = 23            'Entries of NavEntry: every managed sheet once (#347)
+    Private Declare PtrSafe Function QueryPerformanceCounter Lib "kernel32" (ByRef c As Currency) As Long
+    Private Declare PtrSafe Function QueryPerformanceFrequency Lib "kernel32" (ByRef f As Currency) As Long
+    Private DiagLog As String
+    Private DiagT As Double
+    Private DiagRemove As Double
+    Private DiagAddN As Long
+    Private DiagAddSum As Double
+    Private DiagAddMax As Double
+    Private DiagSlow As Long
+    Private DiagLink As Double
+    Private DiagFormat As Double
+    Private DiagToggle As Double
+    Private DiagFirst As Double
 
     'Input number formats. A format such as #,##0.#### ends a whole number with the decimal
     'separator in Excel ("5.000.000,"), so amounts show two decimals and years one to three (#206).
@@ -2859,7 +2872,12 @@ Public Sub AddNavigationBars()
     'Add the bar to each managed sheet that exists
         SheetNames = ManagedSheets()
         For Index = LBound(SheetNames) To UBound(SheetNames)
-            If SheetExists(CStr(SheetNames(Index))) Then AddNavigationBar GetSheet(CStr(SheetNames(Index)))
+            If SheetExists(CStr(SheetNames(Index))) Then
+                DiagRemove = 0: DiagAddN = 0: DiagAddSum = 0: DiagAddMax = 0: DiagSlow = 0: DiagLink = 0: DiagFormat = 0: DiagToggle = 0: DiagFirst = 0
+                DiagT = DiagMs
+                AddNavigationBar GetSheet(CStr(SheetNames(Index)))
+                DiagLog = DiagLog & CStr(SheetNames(Index)) & "|" & Format$(DiagMs - DiagT, "0") & "|" & Format$(DiagRemove, "0") & "|" & DiagAddN & "|" & Format$(DiagAddSum, "0") & "|" & Format$(DiagAddMax, "0") & "|" & DiagSlow & "|" & Format$(DiagFirst, "0") & "|" & Format$(DiagLink, "0") & "|" & Format$(DiagFormat, "0") & "|" & Format$(DiagToggle, "0") & ";"
+            End If
         Next Index
 
 '------------------------------------------------------------------------------
@@ -2956,7 +2974,9 @@ Private Sub AddNavigationBar(ByVal ws As Object)
     'Ignore errors from the host
         On Error Resume Next
     'Remove the bar the sheet already has
+        Dim Q As Double: Q = DiagMs
         RemoveNavigation ws
+        DiagRemove = DiagMs - Q
     'Show column A: a hidden column has no width to place the bar by
         ws.Columns(1).Hidden = False
     'Place the bar in column A, START and Home first, in the rows that stay in view
@@ -2980,7 +3000,9 @@ Private Sub AddNavigationBar(ByVal ws As Object)
             If CStr(Entry(0)) <> SectionName Then
                 SectionName = CStr(Entry(0))
                 If Position > 2 Then BarTop = BarTop + 6
+                Q = DiagMs
                 Set NavShape = ws.Shapes.AddTextbox(1, BarLeft, BarTop, BarWidth, 12.75)
+                DiagAdd DiagMs - Q
                 NavShape.Name = "NavSection_" & Replace(SectionName, " ", "_")
                 NavShape.Placement = 3  'xlFreeFloating
                 NavShape.TextFrame.Characters.Text = SectionName
@@ -2991,12 +3013,16 @@ Private Sub AddNavigationBar(ByVal ws As Object)
                 BarTop = BarTop + 13
             End If
             IsCurrent = (CStr(Entry(1)) = ws.Name)
+            Q = DiagMs
             Set NavShape = ws.Shapes.AddShape(1, BarLeft, BarTop, BarWidth, 15.75)  'msoShapeRectangle
+            DiagAdd DiagMs - Q
             NavShape.Name = IIf(IsCurrent, "Nav_Current", "Nav_" & CStr(Entry(1)))
             NavShape.Placement = 3
             NavShape.TextFrame.Characters.Text = CStr(Entry(1))
             If Not IsCurrent Then
+                Q = DiagMs
                 ws.Hyperlinks.Add NavShape, "", "'" & CStr(Entry(1)) & "'!A1", "Go to " & CStr(Entry(1))
+                DiagLink = DiagLink + DiagMs - Q
             End If
             EntryNames(Position - 1) = NavShape.Name
             BarNames(BarCount) = NavShape.Name
@@ -3004,7 +3030,9 @@ Private Sub AddNavigationBar(ByVal ws As Object)
             'A strip of the sheet's role color at the entry's left edge; amber on the current sheet
             StripColor = IIf(CStr(Entry(1)) = SH_HOME Or CStr(Entry(1)) = SH_README, RGB(143, 170, 220), _
                 RoleColor(CStr(Entry(1))))
+            Q = DiagMs
             Set StripShape = ws.Shapes.AddShape(1, BarLeft, BarTop, 2.25, 15.75)
+            DiagAdd DiagMs - Q
             StripShape.Name = "Nav_" & CStr(Entry(1)) & "_Mark"
             StripShape.Placement = 3
             StripShape.Fill.ForeColor.RGB = IIf(IsCurrent, COLOR_BRAND_TEXT, StripColor)
@@ -3021,6 +3049,7 @@ Private Sub AddNavigationBar(ByVal ws As Object)
 '------------------------------------------------------------------------------
     'Format all the headings, then all the entries, in one call per property: each call costs
     'about as much for one shape as for all of them (#425)
+        Q = DiagMs
         ws.Shapes.Range(BarNames).Line.Visible = 0
         With ws.Shapes.Range(HeadingNames)
             .Fill.Visible = 0
@@ -3055,6 +3084,8 @@ Private Sub AddNavigationBar(ByVal ws As Object)
 '------------------------------------------------------------------------------
 ' ADD THE TOGGLE TRIANGLES
 '------------------------------------------------------------------------------
+        DiagFormat = DiagMs - Q
+        Q = DiagMs
     'Add the triangle that hides the bar (left, shown) and the one that shows it (right, hidden) at the
     'left of B1: a triangle is drawn pointing up and turned, so its box is 9 wide and 6.75 high before the turn
         For ToggleStep = 0 To 1
@@ -3070,6 +3101,7 @@ Private Sub AddNavigationBar(ByVal ws As Object)
             NavShape.AlternativeText = IIf(ToggleStep = 0, "Hide the navigation bar", "Show the navigation bar")
             NavShape.Visible = IIf(ToggleStep = 0, -1, 0)  'msoTrue, msoFalse
         Next ToggleStep
+        DiagToggle = DiagMs - Q
     'Restore normal error handling
         On Error GoTo 0
 
@@ -5045,4 +5077,24 @@ Private Function WriteExpectedRows(ByVal ws As Object, ByVal r As Long) As Long
     WriteExpectedRows = 52
     ' END GENERATED EXPECTED VALUES
 
+End Function
+
+Private Function DiagMs() As Double
+    Dim c As Currency, f As Currency
+    QueryPerformanceCounter c
+    QueryPerformanceFrequency f
+    DiagMs = CDbl(c) / CDbl(f) * 1000#
+End Function
+
+Private Sub DiagAdd(ByVal ms As Double)
+    DiagAddN = DiagAddN + 1
+    DiagAddSum = DiagAddSum + ms
+    If ms > DiagAddMax Then DiagAddMax = ms
+    If ms > 100 Then DiagSlow = DiagSlow + 1
+    If DiagAddN = 1 Then DiagFirst = ms
+End Sub
+
+Public Function DiagTake() As String
+    DiagTake = DiagLog
+    DiagLog = vbNullString
 End Function

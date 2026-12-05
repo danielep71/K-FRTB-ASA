@@ -51,5 +51,5 @@ jobs:
           PROFILE: ${{ inputs.profile || 'smoke' }}
           BRANCH: ${{ github.ref_name }}
         run: |
-          powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools\Run-Excel-Check-CI.ps1
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools\Diag-427.ps1
           exit /b %ERRORLEVEL%
