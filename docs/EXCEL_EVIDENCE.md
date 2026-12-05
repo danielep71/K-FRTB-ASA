@@ -176,9 +176,8 @@ after its checkout and releases it in a last step that always runs
 `C:\ProgramData\excel-runner-lock\excel.lock`, which names the job that holds it. A job
 waits up to 90 minutes while another holds it, takes over a lock whose job is gone, then
 waits up to 10 minutes for an Excel that is already open and fails without closing it.
-The script is the same file, byte for byte, in each of those repositories; the reference
-is `ci/ExcelRunnerLock.ps1` in VBA-PROBABILITY-DISTRIBUTIONS. An Excel I open by hand does
-not take the lock.
+The script is the same file, byte for byte, in each of those repositories, so I change it
+in all of them at once. An Excel I open by hand does not take the lock.
 
 I set the runner up once, on the host that has desktop Excel:
 1. In the repository, **Settings > Actions > Runners > New self-hosted runner**,

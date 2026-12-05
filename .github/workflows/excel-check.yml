@@ -45,8 +45,7 @@ jobs:
           clean: false  # keep test-results, the only copy of the bundles
 
       # One Excel job at a time on the machine, across the owner's repositories: the lock is
-      # the same script, byte for byte, in each of them (the reference is in
-      # VBA-PROBABILITY-DISTRIBUTIONS, ci/ExcelRunnerLock.ps1).
+      # the same script, byte for byte, in each of them.
       - name: Take the Excel runner lock
         shell: cmd
         run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\ExcelRunnerLock.ps1 -Acquire

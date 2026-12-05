@@ -813,7 +813,7 @@ Unreleased describe integrated work, not a published version.
 
 - The Excel check no longer runs together with the Excel jobs of the owner's other repositories
   on the shared runner machine: the job takes the machine-wide Excel runner lock after its
-  checkout (`tools/ExcelRunnerLock.ps1`, the same file as in VBA-PROBABILITY-DISTRIBUTIONS),
+  checkout (`tools/ExcelRunnerLock.ps1`, the same file as in those repositories),
   waits while another job holds it, takes over a lock whose job is gone, and releases it in a
   last step that always runs. A job that finds Excel open waits and then fails without closing
   it. Its timeout grows by 100 minutes, the longest wait for the lock. On 2026-12-05 another
