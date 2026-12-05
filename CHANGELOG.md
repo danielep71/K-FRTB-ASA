@@ -252,6 +252,22 @@ Unreleased describe integrated work, not a published version.
 
 ### Changed
 
+- Two changes for the time of a build and of the Excel check (#425). `WriteHeaderNotes` reads the
+  note of each input header first and writes only a note that is missing or differs, so **Load
+  sample data** no longer clears and adds the 40 notes again, and it lifts a sheet's protection
+  only for a change. `AddNavigationBar` adds each shape of a sheet's bar with its name, place,
+  caption, link and strip color, then sets the lines, fills, margins, alignment and fonts of all
+  its headings and of all its entries through one `ShapeRange` each, not shape by shape; the
+  bar looks as before, which `NAVIGATION` and the sheet pictures confirm in Excel.
+  `NavigationShapeNames` returns its names as an array of String, which `Shapes.Range` needs: with
+  an array of Variant it refused the call (1004), and the toggle fell back to one call per shape.
+  `HEADER_NOTES` now runs **Load sample data** and requires every note to keep its shape. On the
+  self-hosted runner with Excel build 20729 the bars of a build take about as long as before:
+  most of that time is `Shapes.AddShape` itself, which costs several times as much in a workbook
+  opened from the template as in one built from source and now and then stops for about half a
+  second. A copy of the bar through the clipboard was quicker in one build and slower in the
+  others, and emptied the clipboard of whoever ran it, so the bar is still built on each sheet.
+
 - Table header rows are 30 points high instead of 42, as in the reference template: room for the
   two lines of an 11 pt header (#346). `HEADER_ROW_HEIGHT` in `CORE_Config` holds the value, which
   `WriteTableHeader` applies; the first table of `Home` keeps the 46 pt of its lead row. The test

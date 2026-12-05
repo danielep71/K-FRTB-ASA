@@ -289,8 +289,11 @@ amber strip, and the others are links. An entry is `262626` with `D9D9D9` Aptos
 bar is made of shapes,
 which the macro-free template cannot hold: `tools/Build-Workbook.ps1` adds it
 through `M_Setup.AddNavigationBars` after `FinishWorkbook`, and the template
-save drops it. A workbook you update with `tools\Sync-FRTB-VBA.ps1` keeps its
-bar, and one built before the bar existed has none until you run
+save drops it. The macro adds the shapes of each sheet's bar one by one and then
+sets the lines, fills, margins and fonts of all its headings and of all its
+entries in one call each, not one per shape (#425). A workbook you update with
+`tools\Sync-FRTB-VBA.ps1` keeps its bar, and one built before the bar existed
+has none until you run
 `AddNavigationBars`. The unattended Excel check `NAVIGATION` reads the markers,
 the links and the list on `Home` back in Excel.
 

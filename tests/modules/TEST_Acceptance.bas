@@ -1909,13 +1909,13 @@ Private Function CheckHeaderNotes(ByRef detail As String) As String
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Checks that every column header of the five input sheets carries a note that explains
-'   the field (#346).
+'   the field (#346), and that Load sample data leaves the notes in place (#425).
 '
 ' WHY THIS EXISTS
 '   The notes are written by BuildInputSheet, which Load sample data runs too; on a sheet
 '   protected for the interface only a note may need the sheet opened, as a conditional
 '   format does. In the full run this check follows DATA_VALIDATION, which runs Load sample
-'   data, so it reads the notes that command wrote.
+'   data too.
 '
 ' INPUTS
 '   detail
@@ -1926,21 +1926,24 @@ Private Function CheckHeaderNotes(ByRef detail As String) As String
 '
 ' BEHAVIOR
 '   For each input sheet, reads the header row from the first column to the first blank
-'   caption and records a header without a note, or with an empty one.
+'   caption and records a header without a note, or with an empty one, and the ID of the
+'   shape of each note. Then runs LoadSampleData, reads the IDs again and records a
+'   problem when they differ: a note written again gets a new shape.
 '
 ' ERROR POLICY
 '   None. An error raised by the sheet calls is caught by RunCheck.
 '
 ' DEPENDENCIES
-'   GetSheet, TableCell, LAYOUT_HEADER_ROW, SH_IN_DELTA, SH_IN_VEGA, SH_IN_CURV, SH_IN_DRC,
-'   SH_IN_RRAO, mInExcel.
+'   GetSheet, TableCell, LoadSampleData, LAYOUT_HEADER_ROW, SH_IN_DELTA, SH_IN_VEGA,
+'   SH_IN_CURV, SH_IN_DRC, SH_IN_RRAO, mInExcel.
 '
 ' NOTES
 '   Excel only: LibreOffice keeps the notes in the file, which tests/test_template.py reads,
-'   but its Range.Comment returns Nothing.
+'   but its Range.Comment returns Nothing. Rewrites the input sheets with the sample data,
+'   which they already hold.
 '
 ' UPDATED
-'   2026-12-04
+'   2026-12-05
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1954,6 +1957,8 @@ Private Function CheckHeaderNotes(ByRef detail As String) As String
     Dim ColumnIndex             As Long         'Column of the header being read
     Dim NoteCount               As Long         'Headers with a note
     Dim Problems                As String       'Problems found, each ending with a semicolon
+    Dim Pass                    As Long         'Reading: 1 before Load sample data, 2 after
+    Dim NoteShapes(1 To 2)      As String       'IDs of the shapes of the notes, per reading
 
 '------------------------------------------------------------------------------
 ' CHECK HOST
@@ -1968,29 +1973,39 @@ Private Function CheckHeaderNotes(ByRef detail As String) As String
 '------------------------------------------------------------------------------
 ' CHECK THE NOTES
 '------------------------------------------------------------------------------
-    'Read every header of each input sheet and record one without a note
-        For Each SheetName In Array(SH_IN_DELTA, SH_IN_VEGA, SH_IN_CURV, SH_IN_DRC, SH_IN_RRAO)
-            Set InputSheet = GetSheet(CStr(SheetName))
-            ColumnIndex = 1
-            Set HeaderCell = TableCell(InputSheet, LAYOUT_HEADER_ROW, ColumnIndex)
-            Do While CStr(HeaderCell.Value) <> vbNullString
-                If HeaderCell.Comment Is Nothing Then
-                    Problems = Problems & InputSheet.Name & "!" & HeaderCell.Address(False, False) & " has no note; "
-                ElseIf Len(HeaderCell.Comment.Text) = 0 Then
-                    Problems = Problems & InputSheet.Name & "!" & HeaderCell.Address(False, False) & " has an empty note; "
-                Else
-                    NoteCount = NoteCount + 1
-                End If
-                ColumnIndex = ColumnIndex + 1
+    'Read every header of each input sheet, record one without a note, and the shapes of the notes,
+    'before and after Load sample data rebuilds the sheets
+        For Pass = 1 To 2
+            If Pass = 2 Then LoadSampleData
+            For Each SheetName In Array(SH_IN_DELTA, SH_IN_VEGA, SH_IN_CURV, SH_IN_DRC, SH_IN_RRAO)
+                Set InputSheet = GetSheet(CStr(SheetName))
+                ColumnIndex = 1
                 Set HeaderCell = TableCell(InputSheet, LAYOUT_HEADER_ROW, ColumnIndex)
-            Loop
-        Next SheetName
+                Do While CStr(HeaderCell.Value) <> vbNullString
+                    If HeaderCell.Comment Is Nothing Then
+                        If Pass = 1 Then Problems = Problems & InputSheet.Name & "!" & _
+                            HeaderCell.Address(False, False) & " has no note; "
+                    ElseIf Len(HeaderCell.Comment.Text) = 0 Then
+                        If Pass = 1 Then Problems = Problems & InputSheet.Name & "!" & _
+                            HeaderCell.Address(False, False) & " has an empty note; "
+                    Else
+                        If Pass = 1 Then NoteCount = NoteCount + 1
+                        NoteShapes(Pass) = NoteShapes(Pass) & HeaderCell.Comment.Shape.ID & ","
+                    End If
+                    ColumnIndex = ColumnIndex + 1
+                    Set HeaderCell = TableCell(InputSheet, LAYOUT_HEADER_ROW, ColumnIndex)
+                Loop
+            Next SheetName
+        Next Pass
+    'A note written again has a new shape
+        If NoteShapes(2) <> NoteShapes(1) Then Problems = Problems & "Load sample data wrote the notes again; "
 
 '------------------------------------------------------------------------------
 ' RETURN VALUE
 '------------------------------------------------------------------------------
     'Return the problems, or the number of notes on a pass
-        detail = IIf(Problems = vbNullString, NoteCount & " notes on the headers of the five input sheets", Problems)
+        detail = IIf(Problems = vbNullString, NoteCount & " notes on the headers of the five input sheets, " & _
+            "kept in place by Load sample data", Problems)
         CheckHeaderNotes = IIf(Problems = vbNullString, "PASS", "FAIL")
 
 End Function
