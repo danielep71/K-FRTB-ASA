@@ -113,6 +113,15 @@ def test_a_note_already_in_place_is_left_as_it_is() -> None:
     assert "LiftSheetProtection" not in code.split(compare, 1)[0]
 
 
+def test_a_note_that_cannot_be_read_is_written_again_or_removed() -> None:
+    # An error on reading leaves HasNote True and no text: a header that needs a note gets it
+    # again, and one that needs none loses whatever note it has (#427)
+    notes = body(UTIL, "Public Sub WriteHeaderNotes", "End Sub")
+    read = notes.split("HasNote = Not (NoteCell.Comment Is Nothing)", 1)[0].rsplit("For NoteIndex", 1)[1]
+    assert "HasNote = True" in read and "CurrentText = vbNullString" in read
+    assert "HasNote = False" not in notes
+
+
 def test_the_acceptance_check_reads_the_notes_before_and_after_load_sample_data() -> None:
     check = body(ACCEPTANCE, "Private Function CheckHeaderNotes", "End Function")
     assert "If Pass = 2 Then LoadSampleData" in check

@@ -74,7 +74,7 @@ class Bundle:
         template = next(item["sha256"] for item in self.inventory if item["path"] == tool.TEMPLATE)
         self.logs = {
             "session.log": f"CANDIDATE={sha}\nCompile development: no error\nCompile production: no error\n",
-            "build-development.log": (f"CANDIDATE={sha}\nOpened a copy of src\\workbook\\FRTB_Template.xlsx\n"
+            "build-development.log": (f"CANDIDATE={sha}\nNew workbook from a copy of src\\workbook\\FRTB_Template.xlsx\n"
                                       "Imported CORE_Config.bas\nRegression test: Result: PASS (52 items)\n"
                                       "Saved C:\\FRTB\\dist\\K-FRTB-ASA.xlsm\n"),
             "build-production.log": f"CANDIDATE={sha}\nImported CORE_Config.bas\nSaved C:\\FRTB\\dist\\prod.xlsm\n",

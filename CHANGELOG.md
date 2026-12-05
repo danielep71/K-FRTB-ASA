@@ -252,6 +252,18 @@ Unreleased describe integrated work, not a published version.
 
 ### Changed
 
+- A build from the template makes a new workbook from the copy of the template
+  (`Workbooks.Add`) instead of opening the copy (`Workbooks.Open`) (#427). Excel 16.0 build 20729
+  adds and changes shapes about four times more slowly in a workbook opened from a file than in a
+  new one, whatever the file: the template saved by Excel itself, saved again as `.xlsm`, or
+  opened without its notes, with AutoRecover off, with the printer off or with every sheet
+  activated was as slow. On the self-hosted runner the bars of a build from the template took
+  8.7 s opened and 2.2 s added (median of three builds of each), against 3.9 s in a build from
+  source. A list of every sheet's shapes with their names, places, sizes, texts, fonts, fills,
+  links and actions, of the notes, names, protection, view settings and formulas is the same for
+  both builds, in memory and after a save and reopen. `WriteHeaderNotes` now treats a note it
+  cannot read as one that differs, so it also removes a note from a header that needs none.
+
 - Two changes for the time of a build and of the Excel check (#425). `WriteHeaderNotes` reads the
   note of each input header first and writes only a note that is missing or differs, so **Load
   sample data** no longer clears and adds the 40 notes again, and it lifts a sheet's protection

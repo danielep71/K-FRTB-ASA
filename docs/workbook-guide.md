@@ -103,7 +103,9 @@ modules.
    powershell -ExecutionPolicy Bypass -File tools\Build-Workbook.ps1 -RunTests
    ```
 
-   The script opens a copy of `src\workbook\FRTB_Template.xlsx`, imports
+   The script makes a new workbook from a copy of
+   `src\workbook\FRTB_Template.xlsx` (in a workbook opened from a file, Excel
+   adds the navigation bars about four times more slowly, #427), imports
    `src\modules` and `tests\modules`, runs `FinishWorkbook` (sheet buttons
    and reapplication of saved view settings) and `AddNavigationBars` (the bar
    of links on every sheet), the calculation and the regression test, and saves

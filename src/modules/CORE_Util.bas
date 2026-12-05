@@ -2547,7 +2547,8 @@ Public Sub WriteHeaderNotes(ByVal ws As Object, ByVal r As Long, ByVal notes As 
 '
 ' ERROR POLICY
 '   Best effort (On Error Resume Next): a host that refuses a note, or its size, leaves the
-'   header as it is. A note whose text cannot be read is written again.
+'   header as it is. A note that cannot be read counts as a note that differs: it is
+'   written again, or removed when the header needs none (#427).
 '
 ' DEPENDENCIES
 '   TableCell, LiftSheetProtection, RestoreSheetProtection.
@@ -2588,8 +2589,8 @@ Public Sub WriteHeaderNotes(ByVal ws As Object, ByVal r As Long, ByVal notes As 
         For NoteIndex = LBound(notes) To UBound(notes)
             Set NoteCell = TableCell(ws, r, NoteIndex - LBound(notes) + 1)
             NoteText = CStr(notes(NoteIndex))
-            'Read the note the cell holds; an error leaves none read
-            HasNote = False
+            'Read the note the cell holds; an error leaves a note that differs
+            HasNote = True
             CurrentText = vbNullString
             HasNote = Not (NoteCell.Comment Is Nothing)
             If HasNote Then CurrentText = NoteCell.Comment.Text
