@@ -972,6 +972,8 @@ try {
         $locker = New-Excel $msoAutomationSecurityForceDisable
         $locked = $locker.Workbooks.Open($copy)
         $stamp = (Get-Item -LiteralPath $copy).LastWriteTimeUtc
+        Write-Host ("DIAG locker hwnd=" + $locker.Hwnd + " readonly=" + $locked.ReadOnly + " session=" + (Get-Process -Id $PID).SessionId + " interactive=" + [Environment]::UserInteractive + " excel=" + ((Get-Process EXCEL -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Id)/s$($_.SessionId)" }) -join ','))
+        try { $fs = [System.IO.File]::Open($copy, 'Open', 'ReadWrite', 'None'); $fs.Close(); Write-Host 'DIAG file not locked' } catch { Write-Host ('DIAG file locked: ' + $_.Exception.Message) }
         $code = Invoke-Tool 'sync-failure.log' @('-File', 'tools\Sync-FRTB-VBA.ps1', '-WorkbookPath', $copy,
                                                 '-RepoRoot', $repoRoot, '-Mode', 'Development')
     } finally { Close-Excel $locker $locked }

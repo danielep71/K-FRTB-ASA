@@ -398,7 +398,9 @@ try {
     # The first workbook opened sets the calculation mode, which is saved
     # with it: keep the workbook's own settings and restore them before the
     # save, so that only the VBA changes.
+    Write-Host ("DIAG sync hwnd=" + $excel.Hwnd + " workbooks=" + $excel.Workbooks.Count + " excel=" + ((Get-Process EXCEL -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Id)/s$($_.SessionId)" }) -join ','))
     $workbook = $excel.Workbooks.Open($workbookFullPath, 0, $false)
+    Write-Host ("DIAG sync opened readonly=" + $workbook.ReadOnly + " workbooks=" + $excel.Workbooks.Count + " fullname=" + $workbook.FullName)
     if ($workbook.ReadOnly) {
         throw 'The workbook opened read-only. Close it in every other Excel instance.'
     }
