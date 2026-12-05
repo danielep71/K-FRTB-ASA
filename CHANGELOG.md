@@ -811,6 +811,12 @@ Unreleased describe integrated work, not a published version.
 
 ### Fixed
 
+- The Excel check no longer runs together with another Excel job on the runner host: the job
+  takes the host's Excel runner lock after its checkout (`tools/ExcelRunnerLock.ps1`), waits
+  while another job holds it, takes over a lock whose job is gone, and releases it in a last
+  step that always runs. A job that finds Excel open waits and then fails without closing it.
+  Its timeout grows by 100 minutes, the longest wait for the lock. On 2026-12-05 an Excel job
+  on the host crashed with RPC 0x800706BE while a second runner drove Excel.
 - `tools/Sync-FRTB-VBA.ps1` stops, without saving and keeping its safety copy, when the workbook is
   open in another Excel instance, even where Excel holds no lock on the file (#428). Excel 16.0
   build 20729 opens a local workbook without locking it, so a second Excel no longer got it
