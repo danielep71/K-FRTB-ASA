@@ -103,7 +103,9 @@ modules.
    powershell -ExecutionPolicy Bypass -File tools\Build-Workbook.ps1 -RunTests
    ```
 
-   The script opens a copy of `src\workbook\FRTB_Template.xlsx`, imports
+   The script makes a new workbook from a copy of
+   `src\workbook\FRTB_Template.xlsx` (in a workbook opened from a file, Excel
+   adds the navigation bars about four times more slowly, #427), imports
    `src\modules` and `tests\modules`, runs `FinishWorkbook` (sheet buttons
    and reapplication of saved view settings) and `AddNavigationBars` (the bar
    of links on every sheet), the calculation and the regression test, and saves
@@ -161,7 +163,10 @@ workbook in Excel first.
 The script first saves a copy beside the workbook
 (`<name>.pre-vba-sync.<time>.xlsm`). It removes the copy after a successful
 save and keeps it when the synchronization fails. It stops without saving if
-the sheet structure changes. A production synchronization never removes the
+the sheet structure changes, and also if the workbook is open in another Excel
+window. Close the workbook in Excel first. Recent Excel builds do not lock an
+open workbook file, so the script finds an open workbook among the running
+objects of your Windows session (#428). A production synchronization never removes the
 test modules of a workbook; to drop them, build a new production workbook.
 
 It exits with 0 on success, 1 on failure (the workbook is not saved) and 2
@@ -289,8 +294,11 @@ amber strip, and the others are links. An entry is `262626` with `D9D9D9` Aptos
 bar is made of shapes,
 which the macro-free template cannot hold: `tools/Build-Workbook.ps1` adds it
 through `M_Setup.AddNavigationBars` after `FinishWorkbook`, and the template
-save drops it. A workbook you update with `tools\Sync-FRTB-VBA.ps1` keeps its
-bar, and one built before the bar existed has none until you run
+save drops it. The macro adds the shapes of each sheet's bar one by one and then
+sets the lines, fills, margins and fonts of all its headings and of all its
+entries in one call each, not one per shape (#425). A workbook you update with
+`tools\Sync-FRTB-VBA.ps1` keeps its bar, and one built before the bar existed
+has none until you run
 `AddNavigationBars`. The unattended Excel check `NAVIGATION` reads the markers,
 the links and the list on `Home` back in Excel.
 

@@ -2671,7 +2671,7 @@ Private Function NavigationShapeNames(ByVal ws As Object) As Variant
 '     Sheet whose bar is named
 '
 ' RETURNS
-'   A Variant array of Variant names, from index 0: a heading for each section, then for
+'   A Variant holding an array of String names, from index 0: a heading for each section, then for
 '   each entry its shape (Nav_Current for the sheet itself, Nav_<sheet> for the others) and
 '   its strip (Nav_<sheet>_Mark).
 '
@@ -2687,7 +2687,8 @@ Private Function NavigationShapeNames(ByVal ws As Object) As Variant
 '   NavEntry, NAV_COUNT.
 '
 ' NOTES
-'   The names must follow AddNavigationBar; a test compares the two.
+'   The names must follow AddNavigationBar; a test compares the two. Shapes.Range takes an
+'   array of String, and refuses an array of Variant with error 1004 (#425).
 '
 ' UPDATED
 '   2026-11-27
@@ -2698,7 +2699,7 @@ Private Function NavigationShapeNames(ByVal ws As Object) As Variant
 '------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.NavigationShapeNames"
 
-    Dim Names()                 As Variant      'Names found, from index 0
+    Dim Names()                 As String       'Names found, from index 0
     Dim NameCount               As Long         'Names found so far
     Dim Index                   As Long         'Entry of NavEntry
     Dim Entry                   As Variant      'Navigation entry
@@ -2902,10 +2903,12 @@ Private Sub AddNavigationBar(ByVal ws As Object)
 '   the rows that stay in view, then the other sections from below every frozen row, in the
 '   order of NavEntry. For each entry: adds a section heading when the section changes, adds
 '   the entry as a rectangle with its caption and, unless it is the current sheet, a hyperlink
-'   to cell A1 of that sheet, then adds the strip. The current sheet is drawn in the title
-'   bar color with white bold text and an amber strip. Last adds two triangles at the left of
-'   B1, grey, running ToggleNavigationBar: NAV_TOGGLE_HIDE points left and is shown, and
-'   NAV_TOGGLE_SHOW points right and is hidden. Both follow their cells (xlMove).
+'   to cell A1 of that sheet, then adds the strip in its color. Then formats the headings,
+'   the entries and the lines of all of them through one ShapeRange each. The current sheet
+'   is drawn in the title bar color with white bold text and an amber strip. Last adds two
+'   triangles at the left of B1, grey, running ToggleNavigationBar: NAV_TOGGLE_HIDE points
+'   left and is shown, and NAV_TOGGLE_SHOW points right and is hidden. Both follow their
+'   cells (xlMove).
 '
 ' ERROR POLICY
 '   Errors are ignored (On Error Resume Next).
@@ -2915,10 +2918,13 @@ Private Sub AddNavigationBar(ByVal ws As Object)
 '
 ' NOTES
 '   Shape names: Nav_Current, Nav_<sheet>, Nav_<sheet>_Mark, NavSection_<section>,
-'   NavToggleHide and NavToggleShow.
+'   NavToggleHide and NavToggleShow. On Excel build 20729 each call on a shape can take
+'   several times as long in a workbook opened from the template as in one built from
+'   source; setting each property once per sheet, not once per shape, keeps the number of
+'   calls down (#425). Shapes.Range takes the names as an array of String.
 '
 ' UPDATED
-'   2026-11-27
+'   2026-12-05
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -2938,6 +2944,11 @@ Private Sub AddNavigationBar(ByVal ws As Object)
     Dim BarWidth                As Double       'Width of the shapes
     Dim IsCurrent               As Boolean      'True for the entry of this sheet
     Dim StripColor              As Long         'Color of the strip
+    Dim HeadingNames()          As String       'Names of the section headings, from index 0
+    Dim EntryNames()            As String       'Names of the entries, from index 0
+    Dim BarNames()              As String       'Names of the headings, entries and strips
+    Dim HeadingCount            As Long         'Headings added so far
+    Dim BarCount                As Long         'Shapes of BarNames added so far
 
 '------------------------------------------------------------------------------
 ' PREPARE
@@ -2956,7 +2967,11 @@ Private Sub AddNavigationBar(ByVal ws As Object)
 '------------------------------------------------------------------------------
 ' ADD THE ENTRIES
 '------------------------------------------------------------------------------
-    'Add one entry per sheet, with a heading where the section changes
+    'Size the lists of names for the most shapes the bar can have
+        ReDim HeadingNames(0 To NAV_COUNT - 1)
+        ReDim EntryNames(0 To NAV_COUNT - 1)
+        ReDim BarNames(0 To 3 * NAV_COUNT - 1)
+    'Add one entry per sheet, with a heading where the section changes, and note the names
         For Position = 1 To NAV_COUNT
             EntryNumber = Position
             'The other sections start below every frozen row
@@ -2968,38 +2983,24 @@ Private Sub AddNavigationBar(ByVal ws As Object)
                 Set NavShape = ws.Shapes.AddTextbox(1, BarLeft, BarTop, BarWidth, 12.75)
                 NavShape.Name = "NavSection_" & Replace(SectionName, " ", "_")
                 NavShape.Placement = 3  'xlFreeFloating
-                NavShape.Fill.Visible = 0
-                NavShape.Line.Visible = 0
-                NavShape.TextFrame.MarginLeft = 3
-                NavShape.TextFrame.MarginTop = 0
-                NavShape.TextFrame.MarginBottom = 1.5
-                NavShape.TextFrame.VerticalAlignment = -4107  'xlBottom
                 NavShape.TextFrame.Characters.Text = SectionName
-                NavShape.TextFrame.Characters.Font.Name = FONT_NAME
-                NavShape.TextFrame.Characters.Font.Size = 7
-                NavShape.TextFrame.Characters.Font.Bold = True
-                NavShape.TextFrame.Characters.Font.Color = COLOR_BRAND_TEXT
+                HeadingNames(HeadingCount) = NavShape.Name
+                HeadingCount = HeadingCount + 1
+                BarNames(BarCount) = NavShape.Name
+                BarCount = BarCount + 1
                 BarTop = BarTop + 13
             End If
             IsCurrent = (CStr(Entry(1)) = ws.Name)
             Set NavShape = ws.Shapes.AddShape(1, BarLeft, BarTop, BarWidth, 15.75)  'msoShapeRectangle
             NavShape.Name = IIf(IsCurrent, "Nav_Current", "Nav_" & CStr(Entry(1)))
             NavShape.Placement = 3
-            NavShape.Fill.ForeColor.RGB = IIf(IsCurrent, COLOR_TITLE_BAR, COLOR_NAV_ENTRY)
-            NavShape.Line.Visible = 0
-            NavShape.TextFrame.MarginLeft = 9
-            NavShape.TextFrame.MarginTop = 0
-            NavShape.TextFrame.MarginBottom = 0
             NavShape.TextFrame.Characters.Text = CStr(Entry(1))
-            NavShape.TextFrame.Characters.Font.Name = FONT_NAME
-            NavShape.TextFrame.Characters.Font.Size = 9
-            NavShape.TextFrame.Characters.Font.Bold = IsCurrent
-            NavShape.TextFrame.Characters.Font.Color = IIf(IsCurrent, COLOR_WHITE, COLOR_NAV_TEXT)
-            NavShape.TextFrame.HorizontalAlignment = -4131  'xlLeft
-            NavShape.TextFrame.VerticalAlignment = -4108  'xlCenter
             If Not IsCurrent Then
                 ws.Hyperlinks.Add NavShape, "", "'" & CStr(Entry(1)) & "'!A1", "Go to " & CStr(Entry(1))
             End If
+            EntryNames(Position - 1) = NavShape.Name
+            BarNames(BarCount) = NavShape.Name
+            BarCount = BarCount + 1
             'A strip of the sheet's role color at the entry's left edge; amber on the current sheet
             StripColor = IIf(CStr(Entry(1)) = SH_HOME Or CStr(Entry(1)) = SH_README, RGB(143, 170, 220), _
                 RoleColor(CStr(Entry(1))))
@@ -3007,9 +3008,49 @@ Private Sub AddNavigationBar(ByVal ws As Object)
             StripShape.Name = "Nav_" & CStr(Entry(1)) & "_Mark"
             StripShape.Placement = 3
             StripShape.Fill.ForeColor.RGB = IIf(IsCurrent, COLOR_BRAND_TEXT, StripColor)
-            StripShape.Line.Visible = 0
+            BarNames(BarCount) = StripShape.Name
+            BarCount = BarCount + 1
             BarTop = BarTop + 17
         Next Position
+    'Keep the names of the shapes added
+        ReDim Preserve HeadingNames(0 To HeadingCount - 1)
+        ReDim Preserve BarNames(0 To BarCount - 1)
+
+'------------------------------------------------------------------------------
+' FORMAT
+'------------------------------------------------------------------------------
+    'Format all the headings, then all the entries, in one call per property: each call costs
+    'about as much for one shape as for all of them (#425)
+        ws.Shapes.Range(BarNames).Line.Visible = 0
+        With ws.Shapes.Range(HeadingNames)
+            .Fill.Visible = 0
+            .TextFrame2.MarginLeft = 3
+            .TextFrame2.MarginTop = 0
+            .TextFrame2.MarginBottom = 1.5
+            .TextFrame2.VerticalAnchor = 4  'msoAnchorBottom
+            .TextFrame2.TextRange.Font.Name = FONT_NAME
+            .TextFrame2.TextRange.Font.Size = 7
+            .TextFrame2.TextRange.Font.Bold = -1  'msoTrue
+            .TextFrame2.TextRange.Font.Fill.ForeColor.RGB = COLOR_BRAND_TEXT
+        End With
+        With ws.Shapes.Range(EntryNames)
+            .Fill.ForeColor.RGB = COLOR_NAV_ENTRY
+            .TextFrame2.MarginLeft = 9
+            .TextFrame2.MarginTop = 0
+            .TextFrame2.MarginBottom = 0
+            .TextFrame2.VerticalAnchor = 3  'msoAnchorMiddle
+            .TextFrame2.TextRange.ParagraphFormat.Alignment = 1  'msoAlignLeft
+            .TextFrame2.TextRange.Font.Name = FONT_NAME
+            .TextFrame2.TextRange.Font.Size = 9
+            .TextFrame2.TextRange.Font.Bold = 0  'msoFalse
+            .TextFrame2.TextRange.Font.Fill.ForeColor.RGB = COLOR_NAV_TEXT
+        End With
+    'Draw the current sheet's entry in the title bar color with white bold text
+        With ws.Shapes("Nav_Current")
+            .Fill.ForeColor.RGB = COLOR_TITLE_BAR
+            .TextFrame2.TextRange.Font.Bold = -1
+            .TextFrame2.TextRange.Font.Fill.ForeColor.RGB = COLOR_WHITE
+        End With
 
 '------------------------------------------------------------------------------
 ' ADD THE TOGGLE TRIANGLES

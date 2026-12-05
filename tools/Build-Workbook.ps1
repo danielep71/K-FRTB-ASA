@@ -3,8 +3,8 @@
     Builds the FRTB-SA prototype workbook (.xlsm) from the template and the VBA sources.
 
 .DESCRIPTION
-    Starts Excel through COM and opens a copy of the macro-free template
-    src\workbook\FRTB_Template.xlsx, imports the modules of src\modules and
+    Starts Excel through COM and makes a new workbook from a copy of the
+    macro-free template src\workbook\FRTB_Template.xlsx, imports the modules of src\modules and
     (unless -Production) tests\modules, runs M_Setup.FinishWorkbook and
     M_Setup.AddNavigationBars to add the sheet buttons, reapply saved view
     settings and add the navigation bars, and saves the result as a
@@ -123,8 +123,11 @@ try {
     } else {
         $templateCopy = Join-Path $staging 'FRTB_Template.xlsx'
         Copy-Item -Path $templatePath -Destination $templateCopy
-        $workbook = $excel.Workbooks.Open($templateCopy)
-        Write-Host "Opened a copy of $templatePath"
+        # A new workbook made from the template, not the file opened: Excel adds and changes
+        # shapes about four times faster in a new workbook than in one opened from a file, and
+        # the two builds have the same sheets, shapes, notes, names and view settings (#427)
+        $workbook = $excel.Workbooks.Add($templateCopy)
+        Write-Host "New workbook from a copy of $templatePath"
     }
 
     try {

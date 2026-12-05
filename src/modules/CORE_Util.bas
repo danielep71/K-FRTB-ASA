@@ -2540,23 +2540,28 @@ Public Sub WriteHeaderNotes(ByVal ws As Object, ByVal r As Long, ByVal notes As 
 '   Nothing
 '
 ' BEHAVIOR
-'   Opens a protected sheet (LiftSheetProtection), removes the note of each header cell and
-'   adds the new one, sized to its text, and protects the sheet again
-'   (RestoreSheetProtection).
+'   Leaves a header cell as it is when it already holds the note, or holds none and needs
+'   none. Otherwise, opens a protected sheet once (LiftSheetProtection), removes the note of
+'   the cell and adds the new one, sized to its text. Protects the sheet again at the end
+'   when it opened it (RestoreSheetProtection).
 '
 ' ERROR POLICY
 '   Best effort (On Error Resume Next): a host that refuses a note, or its size, leaves the
-'   header as it is.
+'   header as it is. A note that cannot be read counts as a note that differs: it is
+'   written again, or removed when the header needs none (#427).
 '
 ' DEPENDENCIES
 '   TableCell, LiftSheetProtection, RestoreSheetProtection.
 '
 ' NOTES
 '   A sheet protected for the interface only may refuse a new note to a macro, as it refuses
-'   a conditional format, so the sheet is opened for the notes.
+'   a conditional format, so the sheet is opened for the notes. Load sample data rebuilds
+'   the input sheets, whose 40 notes are already in place: comparing the text first saves
+'   removing and adding them each time (#425). A kept note keeps its size, which follows
+'   its text.
 '
 ' UPDATED
-'   2026-12-04
+'   2026-12-05
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -2570,23 +2575,38 @@ Public Sub WriteHeaderNotes(ByVal ws As Object, ByVal r As Long, ByVal notes As 
     Dim NoteIndex               As Long         'Position of the note in the array
     Dim NoteCell                As Object       'Header cell that takes the note
     Dim NoteText                As String       'Text of the note
+    Dim HasNote                 As Boolean      'True when the header cell holds a note
+    Dim CurrentText             As String       'Text of the note the cell holds
+    Dim Opened                  As Boolean      'True once the protection was asked to lift
     Dim WasLifted               As Boolean      'True when the sheet was protected and is open for the notes
 
 '------------------------------------------------------------------------------
 ' WRITE THE NOTES
 '------------------------------------------------------------------------------
-    'Ignore errors from the host and open a protected sheet
+    'Ignore errors from the host
         On Error Resume Next
-        WasLifted = LiftSheetProtection(ws)
-    'Replace the note of each header cell, sized to the lines of its text
+    'Replace the note of each header cell that differs, sized to the lines of its text
         For NoteIndex = LBound(notes) To UBound(notes)
             Set NoteCell = TableCell(ws, r, NoteIndex - LBound(notes) + 1)
             NoteText = CStr(notes(NoteIndex))
-            NoteCell.ClearComments
-            If Len(NoteText) > 0 Then
-                NoteCell.AddComment NoteText
-                NoteCell.Comment.Shape.Width = NOTE_WIDTH
-                NoteCell.Comment.Shape.Height = NOTE_LINE_HEIGHT * (Len(NoteText) \ NOTE_LINE_CHARS + 2)
+            'Read the note the cell holds; an error leaves a note that differs
+            HasNote = True
+            CurrentText = vbNullString
+            HasNote = Not (NoteCell.Comment Is Nothing)
+            If HasNote Then CurrentText = NoteCell.Comment.Text
+            'Write only a note that differs
+            If HasNote <> (Len(NoteText) > 0) Or CurrentText <> NoteText Then
+                'Open a protected sheet before the first change
+                If Not Opened Then
+                    WasLifted = LiftSheetProtection(ws)
+                    Opened = True
+                End If
+                NoteCell.ClearComments
+                If Len(NoteText) > 0 Then
+                    NoteCell.AddComment NoteText
+                    NoteCell.Comment.Shape.Width = NOTE_WIDTH
+                    NoteCell.Comment.Shape.Height = NOTE_LINE_HEIGHT * (Len(NoteText) \ NOTE_LINE_CHARS + 2)
+                End If
             End If
         Next NoteIndex
     'Protect the sheet again and restore normal error handling

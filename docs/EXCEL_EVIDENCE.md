@@ -22,8 +22,9 @@ on `1badef1` ([record](evidence/2026-11-12-excel-check-1badef1.md)), on
 `27eb55a` ([record](evidence/2026-11-20-excel-check-27eb55a.md)), on
 `a7fa207` ([record](evidence/2026-11-20-excel-check-a7fa207.md)), on
 `6777292` ([record](evidence/2026-11-26-excel-check-6777292.md)), on
-`6b10581` ([record](evidence/2026-11-28-excel-check-6b10581.md)) and on
-`425b49a` ([record](evidence/2026-12-04-excel-check-425b49a.md)).
+`6b10581` ([record](evidence/2026-11-28-excel-check-6b10581.md)), on
+`425b49a` ([record](evidence/2026-12-04-excel-check-425b49a.md)) and on
+`bc73dd9` ([record](evidence/2026-12-06-excel-check-bc73dd9.md).
 
 > [!IMPORTANT]
 > The validator never runs Excel. It checks three things:
@@ -149,8 +150,9 @@ first argument (#274). It passed 21 of 21 on `1badef1`
 `27eb55a` ([record](evidence/2026-11-20-excel-check-27eb55a.md)), 27 of 27 on
 `a7fa207` ([record](evidence/2026-11-20-excel-check-a7fa207.md)), 28 of 28 on
 `6777292` ([record](evidence/2026-11-26-excel-check-6777292.md)), 33 of 33, with the
-ribbon stage, on `6b10581` ([record](evidence/2026-11-28-excel-check-6b10581.md)) and 35 of 35
-on `425b49a` ([record](evidence/2026-12-04-excel-check-425b49a.md)). It needs what the
+ribbon stage, on `6b10581` ([record](evidence/2026-11-28-excel-check-6b10581.md)), 35 of 35
+on `425b49a` ([record](evidence/2026-12-04-excel-check-425b49a.md)) and 35 of 35 on `bc73dd9`
+([record](evidence/2026-12-06-excel-check-bc73dd9.md)). It needs what the
 recorded run needs. It asks at most two questions, at the start:
 * whether to turn on the VBA project access, when it is off; if you agree,
   it stays on after the run, and the evidence records the change;
@@ -168,6 +170,15 @@ host through a self-hosted runner. A push to `main` or to a `release/**` branch
 runs the smoke profile; **Actions > Excel check > Run workflow** runs the smoke,
 the quick or the full profile on the branch I pick. Runs queue one at a time, because
 there is one Excel. The job's summary shows `summary.txt`.
+
+The host can run other Excel jobs, and two Excel jobs at once break each other. The job
+therefore takes the host's Excel runner lock right
+after its checkout and releases it in a last step that always runs
+(`tools\ExcelRunnerLock.ps1 -Acquire` and `-Release`): the lock is the file
+`C:\ProgramData\excel-runner-lock\excel.lock`, which names the job that holds it. A job
+waits up to 90 minutes while another holds it, takes over a lock whose job is gone, then
+waits up to 10 minutes for an Excel that is already open and fails without closing it.
+An Excel I open by hand does not take the lock.
 
 I set the runner up once, on the host that has desktop Excel:
 1. In the repository, **Settings > Actions > Runners > New self-hosted runner**,

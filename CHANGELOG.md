@@ -7,6 +7,16 @@ Unreleased describe integrated work, not a published version.
 
 ### Added
 
+- The record of the unattended Excel check of December 6, 2026 on `bc73dd9`
+  ([`docs/evidence/2026-12-06-excel-check-bc73dd9.md`](docs/evidence/2026-12-06-excel-check-bc73dd9.md),
+  #428): 35 of 35 PASS with the full profile, the first on my interactive host with the notes and
+  bars of #425, the synchronization that stops when another Excel has the workbook open (#428) and
+  the build that makes a new workbook from the template (#427). It took 12 minutes 16 seconds
+  instead of 13 minutes 52 on `425b49a`. Of its 23 sheet pictures, 21 equal those of `425b49a` byte
+  for byte; the new picture of `In_DRC`, with the wider **Credit quality** column of #417, is added
+  as `docs/assets/screenshots/check-bc73dd9-in-drc.png`. The README, the scope, the validation
+  record, the repository structure, the Excel evidence guide and the documentation index name the
+  run.
 - The record of the unattended Excel check of December 4, 2026 on `425b49a`
   ([`docs/evidence/2026-12-04-excel-check-425b49a.md`](docs/evidence/2026-12-04-excel-check-425b49a.md),
   #346): 35 of 35 PASS with the full profile, the first with the 30 pt header rows, the notes on
@@ -251,6 +261,34 @@ Unreleased describe integrated work, not a published version.
   governance, scope and documentation index link it.
 
 ### Changed
+
+- A build from the template makes a new workbook from the copy of the template
+  (`Workbooks.Add`) instead of opening the copy (`Workbooks.Open`) (#427). Excel 16.0 build 20729
+  adds and changes shapes about four times more slowly in a workbook opened from a file than in a
+  new one, whatever the file: the template saved by Excel itself, saved again as `.xlsm`, or
+  opened without its notes, with AutoRecover off, with the printer off or with every sheet
+  activated was as slow. On the self-hosted runner the bars of a build from the template took
+  8.7 s opened and 2.2 s added (median of three builds of each), against 3.9 s in a build from
+  source. A list of every sheet's shapes with their names, places, sizes, texts, fonts, fills,
+  links and actions, of the notes, names, protection, view settings and formulas is the same for
+  both builds, in memory and after a save and reopen. `WriteHeaderNotes` now treats a note it
+  cannot read as one that differs, so it also removes a note from a header that needs none.
+
+- Two changes for the time of a build and of the Excel check (#425). `WriteHeaderNotes` reads the
+  note of each input header first and writes only a note that is missing or differs, so **Load
+  sample data** no longer clears and adds the 40 notes again, and it lifts a sheet's protection
+  only for a change. `AddNavigationBar` adds each shape of a sheet's bar with its name, place,
+  caption, link and strip color, then sets the lines, fills, margins, alignment and fonts of all
+  its headings and of all its entries through one `ShapeRange` each, not shape by shape; the
+  bar looks as before, which `NAVIGATION` and the sheet pictures confirm in Excel.
+  `NavigationShapeNames` returns its names as an array of String, which `Shapes.Range` needs: with
+  an array of Variant it refused the call (1004), and the toggle fell back to one call per shape.
+  `HEADER_NOTES` now runs **Load sample data** and requires every note to keep its shape. On the
+  self-hosted runner with Excel build 20729 the bars of a build take about as long as before:
+  most of that time is `Shapes.AddShape` itself, which costs several times as much in a workbook
+  opened from the template as in one built from source and now and then stops for about half a
+  second. A copy of the bar through the clipboard was quicker in one build and slower in the
+  others, and emptied the clipboard of whoever ran it, so the bar is still built on each sheet.
 
 - Table header rows are 30 points high instead of 42, as in the reference template: room for the
   two lines of an 11 pt header (#346). `HEADER_ROW_HEIGHT` in `CORE_Config` holds the value, which
@@ -782,6 +820,22 @@ Unreleased describe integrated work, not a published version.
   #95)
 
 ### Fixed
+
+- The Excel check no longer runs together with another Excel job on the runner host: the job
+  takes the host's Excel runner lock after its checkout (`tools/ExcelRunnerLock.ps1`), waits
+  while another job holds it, takes over a lock whose job is gone, and releases it in a last
+  step that always runs. A job that finds Excel open waits and then fails without closing it.
+  Its timeout grows by 100 minutes, the longest wait for the lock. On 2026-12-05 an Excel job
+  on the host crashed with RPC 0x800706BE while a second runner drove Excel.
+- `tools/Sync-FRTB-VBA.ps1` stops, without saving and keeping its safety copy, when the workbook is
+  open in another Excel instance, even where Excel holds no lock on the file (#428). Excel 16.0
+  build 20729 opens a local workbook without locking it, so a second Excel no longer got it
+  read-only, and the synchronization saved over a workbook the user still had open. That
+  instance's next save would then have written back the old modules. The script now looks for the
+  workbook's path among the running objects of the Windows session, where Excel lists each workbook
+  it has open, before it starts its own Excel. The read-only test stays for a session whose running
+  objects cannot be read. `SYNC_FAILURE`, which failed in every full run through the self-hosted
+  runner, tests this path.
 
 - **Export results** keeps a text that looks like a number as text. It wrote the values into the new
   workbook before pasting the formats, so a value landed in a General cell and was read as typed: an

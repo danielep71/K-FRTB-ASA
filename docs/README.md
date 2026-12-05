@@ -37,6 +37,7 @@ procedures. Keep root entry documents linked rather than copying them here.
 | Unattended Excel check with the VBA modules in the house style and the launchers, on `6777292` | [Excel check](evidence/2026-11-26-excel-check-6777292.md) |
 | Unattended Excel check with the ribbon stage, the realigned sheet frame and the protection for the interface only, on `6b10581` | [Excel check](evidence/2026-11-28-excel-check-6b10581.md) |
 | Unattended Excel check with the header notes, the codes of the findings and the ribbon tab in every build, on `425b49a` | [Excel check](evidence/2026-12-04-excel-check-425b49a.md) |
+| Unattended Excel check with the faster notes and bars, the build that makes a new workbook from the template and the synchronization that refuses a workbook open elsewhere, on `bc73dd9` | [Excel check](evidence/2026-12-06-excel-check-bc73dd9.md) |
 | Prototype closeout, with the issue reconciliation | [Closeout record](evidence/2026-11-16-prototype-closeout.md) |
 | Recorded changes | [Changelog](../CHANGELOG.md) |
 

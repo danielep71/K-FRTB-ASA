@@ -33,7 +33,9 @@ jobs:
     name: Excel check (${{ inputs.profile || 'smoke' }})
     if: github.repository == 'danielep71/K-FRTB-ASA' && github.actor == github.repository_owner
     runs-on: [self-hosted, windows, excel]
-    timeout-minutes: 45
+    # 100 of these minutes are the longest wait for the host's Excel runner lock
+    # (tools/ExcelRunnerLock.ps1).
+    timeout-minutes: 145
     steps:
       - name: Check out the commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -41,6 +43,11 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
           clean: false  # keep test-results, the only copy of the bundles
+
+      # One Excel job at a time on the host: a second job that drives Excel there breaks this one.
+      - name: Take the Excel runner lock
+        shell: cmd
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\ExcelRunnerLock.ps1 -Acquire
 
       # A cmd step, because the host's PowerShell execution policy refuses the temporary
       # script the runner writes for a PowerShell step; the script below is started with
@@ -53,3 +60,7 @@ jobs:
         run: |
           powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools\Run-Excel-Check-CI.ps1
           exit /b %ERRORLEVEL%
+      - name: Release the Excel runner lock
+        if: always()
+        shell: cmd
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\ExcelRunnerLock.ps1 -Release

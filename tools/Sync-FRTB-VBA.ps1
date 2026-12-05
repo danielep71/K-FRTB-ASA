@@ -35,6 +35,13 @@
     removed after a successful save; it is kept when the synchronization
     fails. A template change needs a new build, not a synchronization.
 
+    The script stops without saving when the workbook is open in another
+    Excel instance: it looks for the workbook's path among the running
+    objects of the session, where Excel lists each workbook it has open, and
+    then requires Excel to open the workbook for writing. Recent Excel builds
+    open a local workbook without locking the file, so the read-only open
+    alone no longer shows it (#428).
+
     Exit codes: 0 success, 1 failure (the workbook is not saved), 2 cancelled
     (the workbook is not changed).
 
@@ -105,6 +112,73 @@ $msoAutomationSecurityForceDisable = 3
 # With -SourceDir, a module the repository does not have yet is offered for
 # import when its name has a project prefix; any other unknown file is ignored.
 $NewModulePattern = '^(CORE|M|TEST)_[A-Za-z0-9_]+$'
+
+function Get-RunningObjectNames {
+    # The display names of the running objects of this session. Excel lists
+    # each workbook it has open there under its full path.
+    if (-not ('FrtbRunningObjects' -as [type])) {
+        Add-Type -TypeDefinition @'
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using System.Runtime.InteropServices.ComTypes;
+
+public static class FrtbRunningObjects
+{
+    [DllImport("ole32.dll")]
+    private static extern int GetRunningObjectTable(int reserved, out IRunningObjectTable table);
+
+    [DllImport("ole32.dll")]
+    private static extern int CreateBindCtx(int reserved, out IBindCtx context);
+
+    public static string[] Names()
+    {
+        var names = new List<string>();
+        IRunningObjectTable table;
+        IEnumMoniker monikers;
+        IBindCtx context;
+        Marshal.ThrowExceptionForHR(GetRunningObjectTable(0, out table));
+        Marshal.ThrowExceptionForHR(CreateBindCtx(0, out context));
+        table.EnumRunning(out monikers);
+        var moniker = new IMoniker[1];
+        while (monikers.Next(1, moniker, System.IntPtr.Zero) == 0)
+        {
+            try
+            {
+                string name;
+                moniker[0].GetDisplayName(context, null, out name);
+                names.Add(name);
+            }
+            catch (COMException)
+            {
+            }
+            finally
+            {
+                Marshal.ReleaseComObject(moniker[0]);
+            }
+        }
+        Marshal.ReleaseComObject(monikers);
+        Marshal.ReleaseComObject(context);
+        Marshal.ReleaseComObject(table);
+        return names.ToArray();
+    }
+}
+'@
+    }
+    return [FrtbRunningObjects]::Names()
+}
+
+function Test-WorkbookListed {
+    # True when one of the running object names is the workbook's full path,
+    # in any letter case, as Windows compares paths.
+    param(
+        [AllowEmptyCollection()][string[]]$Names,
+        [Parameter(Mandatory = $true)][string]$FullPath
+    )
+    foreach ($name in @($Names)) {
+        if ([string]::Equals($name, $FullPath, [System.StringComparison]::OrdinalIgnoreCase)) { return $true }
+    }
+    return $false
+}
 
 function Resolve-FullPath {
     param([Parameter(Mandatory = $true)][string]$PathValue)
@@ -385,6 +459,20 @@ try {
     Write-Host "Source:     $sourceLabel"
     Write-Host "Modules:    $($imports.Count)"
     Write-Host ''
+
+    # A workbook open in another Excel instance would be saved over by that
+    # instance later. The running objects show it even where Excel holds no
+    # lock on the file; where they cannot be read, the read-only open below
+    # is the only test.
+    $runningObjects = @()
+    try {
+        $runningObjects = Get-RunningObjectNames
+    } catch {
+        Write-Warning "Cannot read the running objects of this session: $($_.Exception.Message)"
+    }
+    if (Test-WorkbookListed -Names $runningObjects -FullPath $workbookFullPath) {
+        throw 'The workbook is open in another Excel instance. Close it there and try again.'
+    }
 
     $excel = New-Object -ComObject Excel.Application
     $excel.Visible = [bool]$Visible

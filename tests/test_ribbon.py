@@ -326,3 +326,45 @@ def test_the_toggle_sets_the_bar_in_one_call_and_names_it_as_the_bar_is_built():
     assert 'NavShape.Name = IIf(IsCurrent, "Nav_Current", "Nav_" & CStr(Entry(1)))' in bar
     # The triangle sits 2 px (1.5 pt) further right than the first version
     assert "ws.Cells(1, 2).Left + 2.625" in bar
+
+
+def test_a_build_from_the_template_makes_a_new_workbook_from_it():
+    """Excel adds and changes shapes about four times faster in a new workbook than in one opened
+    from a file, so the build adds a workbook from the copy of the template (#427)."""
+    build = (REPO_ROOT / "tools" / "Build-Workbook.ps1").read_text(encoding="cp1252")
+    assert "$workbook = $excel.Workbooks.Add($templateCopy)" in build
+    assert "Workbooks.Open(" not in build
+    # The copy is made before the workbook, and the source build still starts from an empty one
+    assert build.index("Copy-Item -Path $templatePath -Destination $templateCopy") < build.index("Workbooks.Add($templateCopy)")
+    assert "$workbook = $excel.Workbooks.Add()" in build
+
+
+def test_the_bar_sets_each_common_property_once_per_sheet():
+    setup = SETUP.read_text(encoding="cp1252")
+    bar = setup.split("Private Sub AddNavigationBar", 1)[1].split("End Sub", 1)[0]
+    add, fmt = bar.split("' FORMAT", 1)
+    # The loop adds each shape with its name, place, caption, link and strip color, and no more
+    assert "TextFrame.Characters.Font" not in add and "TextFrame.Margin" not in add
+    assert "Line.Visible" not in add and "NavShape.Fill" not in add
+    assert "NavShape.TextFrame.Characters.Text = CStr(Entry(1))" in add
+    assert "StripShape.Fill.ForeColor.RGB = IIf(IsCurrent, COLOR_BRAND_TEXT, StripColor)" in add
+    # Shapes.Range takes an array of String, not of Variant
+    for name in ("HeadingNames()", "EntryNames()", "BarNames()"):
+        assert re.search(re.escape(name) + r"\s+As String", bar)
+    names = setup.split("Private Function NavigationShapeNames", 1)[1].split("End Function", 1)[0]
+    assert re.search(r"Dim Names\(\)\s+As String", names)
+    # One call per property for all the headings, all the entries and all the lines
+    assert "ws.Shapes.Range(BarNames).Line.Visible = 0" in fmt
+    headings = fmt.split("With ws.Shapes.Range(HeadingNames)", 1)[1].split("End With", 1)[0]
+    entries = fmt.split("With ws.Shapes.Range(EntryNames)", 1)[1].split("End With", 1)[0]
+    current = fmt.split('With ws.Shapes("Nav_Current")', 1)[1].split("End With", 1)[0]
+    assert ".Fill.Visible = 0" in headings and ".TextFrame2.VerticalAnchor = 4" in headings
+    assert ".TextFrame2.TextRange.Font.Size = 7" in headings and ".Font.Bold = -1" in headings
+    assert ".TextFrame2.TextRange.Font.Fill.ForeColor.RGB = COLOR_BRAND_TEXT" in headings
+    assert ".Fill.ForeColor.RGB = COLOR_NAV_ENTRY" in entries and ".TextFrame2.MarginLeft = 9" in entries
+    assert ".TextFrame2.VerticalAnchor = 3" in entries and ".ParagraphFormat.Alignment = 1" in entries
+    assert ".TextFrame2.TextRange.Font.Size = 9" in entries and ".Font.Bold = 0" in entries
+    assert ".TextFrame2.TextRange.Font.Fill.ForeColor.RGB = COLOR_NAV_TEXT" in entries
+    assert ".Fill.ForeColor.RGB = COLOR_TITLE_BAR" in current and "COLOR_WHITE" in current
+    # The current entry is drawn after the other entries, so their color does not cover it
+    assert fmt.index("With ws.Shapes.Range(EntryNames)") < fmt.index('With ws.Shapes("Nav_Current")')
