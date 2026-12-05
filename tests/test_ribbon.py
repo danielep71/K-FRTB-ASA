@@ -284,11 +284,13 @@ def test_the_bar_has_start_at_the_top_and_two_triangles_that_toggle_it():
     assert "If Position = 2 Then BarTop = ws.Cells(LAYOUT_FIRST_DATA_ROW + 1, 1).Top" in bar
     assert "For Position = 1 To NAV_COUNT" in bar
     # Two triangles in B1, turned left and right, that follow their cells and run the macro
-    assert "ws.Shapes.AddShape(7," in bar and "ws.Cells(1, 2)" in bar
-    assert "NavShape.Rotation = IIf(ToggleStep = 0, 270, 90)" in bar and "NavShape.Placement = 2" in bar
-    assert 'NavShape.OnAction = "ToggleNavigationBar"' in bar
-    assert "NavShape.Name = IIf(ToggleStep = 0, NAV_TOGGLE_HIDE, NAV_TOGGLE_SHOW)" in bar
-    assert "NavShape.Visible = IIf(ToggleStep = 0, -1, 0)" in bar
+    assert "AddNavigationToggles ws" in bar
+    toggles = setup.split("Private Sub AddNavigationToggles", 1)[1].split("End Sub", 1)[0]
+    assert "ws.Shapes.AddShape(7," in toggles and "ws.Cells(1, 2)" in toggles
+    assert "NavShape.Rotation = IIf(ToggleStep = 0, 270, 90)" in toggles and "NavShape.Placement = 2" in toggles
+    assert 'NavShape.OnAction = "ToggleNavigationBar"' in toggles
+    assert "NavShape.Name = IIf(ToggleStep = 0, NAV_TOGGLE_HIDE, NAV_TOGGLE_SHOW)" in toggles
+    assert "NavShape.Visible = IIf(ToggleStep = 0, -1, 0)" in toggles
     # The toggle gives the triangle that shows the bar the opposite state
     toggle = setup.split("Public Sub SetNavigationVisible", 1)[1].split("End Sub", 1)[0]
     assert "Name = NAV_TOGGLE_SHOW Then" in toggle and ".Visible = Not shown" in toggle
@@ -323,6 +325,47 @@ def test_the_toggle_sets_the_bar_in_one_call_and_names_it_as_the_bar_is_built():
     assert '"NavSection_" & Replace(SectionName, " ", "_")' in names and '"NavSection_" & Replace(SectionName, " ", "_")' in bar
     assert 'IIf(CStr(Entry(1)) = ws.Name, "Nav_Current", "Nav_" & CStr(Entry(1)))' in names
     assert '"Nav_" & CStr(Entry(1)) & "_Mark"' in names and '"Nav_" & CStr(Entry(1)) & "_Mark"' in bar
-    assert 'NavShape.Name = IIf(IsCurrent, "Nav_Current", "Nav_" & CStr(Entry(1)))' in bar
+    entry = setup.split("Private Sub StyleNavigationEntry", 1)[1].split("End Sub", 1)[0]
+    assert "StyleNavigationEntry ws, NavShape, CStr(Entry(1)), IsCurrent" in bar
+    assert 'entryShape.Name = IIf(isCurrent, "Nav_Current", "Nav_" & sheetName)' in entry
     # The triangle sits 2 px (1.5 pt) further right than the first version
-    assert "ws.Cells(1, 2).Left + 2.625" in bar
+    toggles = setup.split("Private Sub AddNavigationToggles", 1)[1].split("End Sub", 1)[0]
+    assert "ws.Cells(1, 2).Left + 2.625" in toggles
+
+
+def test_the_bar_is_built_once_per_place_and_copied_to_the_other_sheets():
+    # Excel 16.0 build 20729 made the shape calls about three times slower: a copy takes one paste (#425)
+    setup = SETUP.read_text(encoding="cp1252")
+    bars = setup.split("Public Sub AddNavigationBars", 1)[1].split("End Sub", 1)[0]
+    bar = setup.split("Private Sub AddNavigationBar", 1)[1].split("End Sub", 1)[0]
+    geometry = setup.split("Private Function NavigationGeometry", 1)[1].split("End Function", 1)[0]
+    copy = setup.split("Private Function CopyNavigationBar", 1)[1].split("End Function", 1)[0]
+    # The first sheet of a geometry is built and becomes its source; a failed copy falls back to the build
+    assert bars.index("TargetSheet.Columns(1).Hidden = False") < bars.index("Geometry = NavigationGeometry(TargetSheet)")
+    assert "Sources.Add TargetSheet.Name, Geometry" in bars
+    fallback = bars.split("ElseIf Not CopyNavigationBar(SourceSheet, TargetSheet) Then", 1)[1]
+    assert fallback.lstrip().startswith("AddNavigationBar TargetSheet")
+    # The geometry is read with the positions the build places the bar by
+    for position in ("ws.Cells(1, 1).Left", "ws.Columns(1).Width", "ws.Cells(1, 1).Top",
+                     "ws.Cells(LAYOUT_FIRST_DATA_ROW + 1, 1).Top"):
+        assert position in geometry and position in bar
+    # One copy and one paste, the clipboard emptied after it and on a failure
+    assert "sourceSheet.Shapes.Range(SourceNames).Copy" in copy and "targetSheet.Paste" in copy
+    assert copy.index("targetSheet.Paste") < copy.index("Application.CutCopyMode = False")
+    assert "Application.CutCopyMode = False" in copy.split("CleanUp:", 1)[1]
+    # The paste is checked: the number of shapes, their order by the captions, and the links
+    assert 'Err.Raise vbObjectError + 425, PROC_NAME, "The paste added too few shapes"' in copy
+    assert "Pasted(TargetEntry).TextFrame.Characters.Text <> targetSheet.Name" in copy
+    assert "LinkAddress = Pasted(TargetEntry).Hyperlink.SubAddress" in copy
+    # The source's entry becomes a link before the target's becomes the marker: one Nav_Current at a time
+    restyle = copy.split("MAKE IT THE TARGET'S BAR", 1)[1]
+    assert restyle.index("StyleNavigationEntry targetSheet, Pasted(SourceEntry), sourceSheet.Name, False") < \
+        restyle.index("StyleNavigationEntry targetSheet, Pasted(TargetEntry), targetSheet.Name, True")
+    assert "Pasted(TargetEntry + 1).Fill.ForeColor.RGB = NavigationStripColor(targetSheet.Name, True)" in copy
+    assert "StripShape.Fill.ForeColor.RGB = NavigationStripColor(CStr(Entry(1)), IsCurrent)" in bar
+    # The bar goes back to the source's place, the view is restored and the triangles are added
+    assert ".IncrementLeft sourceSheet.Shapes(SourceNames(0)).Left - Pasted(0).Left" in copy
+    assert "targetSheet.Range(SelectedAddress).Select" in copy and "AddNavigationToggles targetSheet" in copy
+    # A failure deletes what the paste added and reports False
+    cleanup = copy.split("CleanUp:", 1)[1]
+    assert "targetSheet.Shapes(ShapeIndex).Delete" in cleanup and "CopyNavigationBar = False" in cleanup

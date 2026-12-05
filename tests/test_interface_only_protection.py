@@ -98,3 +98,23 @@ def test_the_template_build_keeps_the_boxes_of_the_notes() -> None:
     shapes = body(setup, "Public Sub RemoveSheetShapes", "End Sub")
     assert "Const MSO_COMMENT           As Long = 4" in shapes
     assert "If SheetItem.Shapes(ShapeIndex).Type <> MSO_COMMENT Then SheetItem.Shapes(ShapeIndex).Delete" in shapes
+
+
+def test_a_note_already_in_place_is_left_as_it_is() -> None:
+    # Load sample data rebuilds the input sheets, whose 40 notes are already there (#425)
+    notes = body(UTIL, "Public Sub WriteHeaderNotes", "End Sub")
+    compare = "If HasNote <> (Len(NoteText) > 0) Or CurrentText <> NoteText Then"
+    assert "If HasNote Then CurrentText = NoteCell.Comment.Text" in notes
+    assert notes.index("If HasNote Then CurrentText = NoteCell.Comment.Text") < notes.index(compare)
+    # The sheet is opened, and the note removed and added, only for a note that differs
+    written = notes.split(compare, 1)[1]
+    assert written.index("WasLifted = LiftSheetProtection(ws)") < written.index("NoteCell.ClearComments")
+    code = notes.split("\n' WRITE THE NOTES", 1)[1]
+    assert "LiftSheetProtection" not in code.split(compare, 1)[0]
+
+
+def test_the_acceptance_check_reads_the_notes_before_and_after_load_sample_data() -> None:
+    check = body(ACCEPTANCE, "Private Function CheckHeaderNotes", "End Function")
+    assert "If Pass = 2 Then LoadSampleData" in check
+    assert 'NoteShapes(Pass) = NoteShapes(Pass) & HeaderCell.Comment.Shape.ID & ","' in check
+    assert 'If NoteShapes(2) <> NoteShapes(1) Then Problems = Problems & "Load sample data wrote the notes again; "' in check
