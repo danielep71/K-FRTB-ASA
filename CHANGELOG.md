@@ -7,6 +7,16 @@ Unreleased describe integrated work, not a published version.
 
 ### Added
 
+- The record of the unattended Excel check of December 6, 2026 on `bc73dd9`
+  ([`docs/evidence/2026-12-06-excel-check-bc73dd9.md`](docs/evidence/2026-12-06-excel-check-bc73dd9.md),
+  #428): 35 of 35 PASS with the full profile, the first on my interactive host with the notes and
+  bars of #425, the synchronization that stops when another Excel has the workbook open (#428) and
+  the build that makes a new workbook from the template (#427). It took 12 minutes 16 seconds
+  instead of 13 minutes 52 on `425b49a`. Of its 23 sheet pictures, 21 equal those of `425b49a` byte
+  for byte; the new picture of `In_DRC`, with the wider **Credit quality** column of #417, is added
+  as `docs/assets/screenshots/check-bc73dd9-in-drc.png`. The README, the scope, the validation
+  record, the repository structure, the Excel evidence guide and the documentation index name the
+  run.
 - The record of the unattended Excel check of December 4, 2026 on `425b49a`
   ([`docs/evidence/2026-12-04-excel-check-425b49a.md`](docs/evidence/2026-12-04-excel-check-425b49a.md),
   #346): 35 of 35 PASS with the full profile, the first with the 30 pt header rows, the notes on
