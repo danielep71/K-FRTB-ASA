@@ -2671,7 +2671,7 @@ Private Function NavigationShapeNames(ByVal ws As Object) As Variant
 '     Sheet whose bar is named
 '
 ' RETURNS
-'   A Variant array of Variant names, from index 0: a heading for each section, then for
+'   A Variant holding an array of String names, from index 0: a heading for each section, then for
 '   each entry its shape (Nav_Current for the sheet itself, Nav_<sheet> for the others) and
 '   its strip (Nav_<sheet>_Mark).
 '
@@ -2687,7 +2687,8 @@ Private Function NavigationShapeNames(ByVal ws As Object) As Variant
 '   NavEntry, NAV_COUNT.
 '
 ' NOTES
-'   The names must follow AddNavigationBar; a test compares the two.
+'   The names must follow AddNavigationBar; a test compares the two. Shapes.Range takes an
+'   array of String, and refuses an array of Variant with error 1004 (#425).
 '
 ' UPDATED
 '   2026-11-27
@@ -2698,7 +2699,7 @@ Private Function NavigationShapeNames(ByVal ws As Object) As Variant
 '------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.NavigationShapeNames"
 
-    Dim Names()                 As Variant      'Names found, from index 0
+    Dim Names()                 As String       'Names found, from index 0
     Dim NameCount               As Long         'Names found so far
     Dim Index                   As Long         'Entry of NavEntry
     Dim Entry                   As Variant      'Navigation entry
@@ -3325,8 +3326,9 @@ Private Function CopyNavigationBar(ByVal sourceSheet As Object, ByVal targetShee
 '   In order:
 '     - removes the target's bar and notes the names of the shapes it keeps
 '     - activates the target and keeps its selection and scroll position
-'     - copies the shapes of the source's bar, apart from the triangles, and pastes them
-'       on the target
+'     - groups the shapes of the source's bar, apart from the triangles, copies the group
+'       and ungroups the source; pastes the group on the target and ungroups it there. A
+'       copy or a paste that the clipboard refuses gets up to five tries, 0.2 s apart
 '     - takes the shapes that were not there before, in the order of the paste, which is
 '       the order NavigationShapeNames lists, and checks their number, the captions of
 '       the two entries that swap and that the paste kept the links
@@ -3336,16 +3338,18 @@ Private Function CopyNavigationBar(ByVal sourceSheet As Object, ByVal targetShee
 '     - restores the selection and scroll position and adds the triangles
 '
 ' ERROR POLICY
-'   Does not raise. On an error, clears the clipboard, deletes the shapes it pasted,
-'   restores the selection and scroll position, and returns False.
+'   Does not raise. On an error, ungroups the source's bar, clears the clipboard, deletes
+'   the shapes it pasted, restores the selection and scroll position, and returns False.
 '
 ' DEPENDENCIES
 '   NavigationShapeNames, RemoveNavigation, StyleNavigationEntry, NavigationStripColor,
 '   AddNavigationToggles.
 '
 ' NOTES
-'   It uses the clipboard and leaves it empty. Excel pastes shapes at the selection and
-'   selects them; the move and the restore undo both.
+'   It uses the clipboard and leaves it empty. Excel copies one shape, not a range of
+'   shapes (error 438), so the bar is copied as a group. The clipboard can be busy for a
+'   moment after the previous paste (OpenClipboard failed), hence the tries. Excel pastes
+'   shapes at the selection and selects them; the move and the restore undo both.
 '
 ' UPDATED
 '   2026-12-05
@@ -3355,9 +3359,11 @@ Private Function CopyNavigationBar(ByVal sourceSheet As Object, ByVal targetShee
 ' DECLARE
 '------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.CopyNavigationBar"
+    Const CLIPBOARD_TRIES       As Long = 5         'Tries of a copy or a paste the clipboard refuses
+    Const CLIPBOARD_PAUSE       As Single = 0.2     'Seconds between two tries
 
-    Dim SourceNames             As Variant      'Names of the source's bar, from index 0
-    Dim TargetNames             As Variant      'Names of the target's bar, from index 0
+    Dim SourceNames()           As String       'Names of the source's bar, from index 0
+    Dim TargetNames()           As String       'Names of the target's bar, from index 0
     Dim ShapeCount              As Long         'Shapes in a bar, without the triangles
     Dim KeptNames               As String       'Names of the shapes the target keeps, between bars
     Dim Pasted()                As Object       'Shapes the paste added, in its order
@@ -3371,6 +3377,12 @@ Private Function CopyNavigationBar(ByVal sourceSheet As Object, ByVal targetShee
     Dim ScrollRow               As Long         'First row in view on the target
     Dim ScrollColumn            As Long         'First column in view on the target
     Dim ViewKept                As Boolean      'True once the selection and scroll are read
+    Dim BarGroup                As Object       'Group of the source's bar, while it is copied
+    Dim Grouped                 As Boolean      'True while the source's bar is grouped
+    Dim PastedGroup             As Object       'Group the paste added to the target
+    Dim Attempt                 As Long         'Try of a clipboard call
+    Dim ClipboardError          As Long         'Error of the last try; 0 for none
+    Dim WaitUntil               As Single       'End of the pause before the next try
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
@@ -3403,10 +3415,43 @@ Private Function CopyNavigationBar(ByVal sourceSheet As Object, ByVal targetShee
         ScrollRow = Application.ActiveWindow.ScrollRow
         ScrollColumn = Application.ActiveWindow.ScrollColumn
         ViewKept = True
-    'Copy the source's bar and paste it on the target
-        sourceSheet.Shapes.Range(SourceNames).Copy
-        targetSheet.Paste
+    'Group the source's bar, because Excel copies a shape and not a range of shapes, copy the
+    'group and ungroup the source again; a clipboard that another program holds gets more tries
+        Set BarGroup = sourceSheet.Shapes.Range(SourceNames).Group
+        Grouped = True
+        For Attempt = 1 To CLIPBOARD_TRIES
+            On Error Resume Next
+            BarGroup.Copy
+            ClipboardError = Err.Number
+            On Error GoTo Failed
+            If ClipboardError = 0 Then Exit For
+            WaitUntil = Timer + CLIPBOARD_PAUSE
+            Do While Timer < WaitUntil
+                DoEvents
+            Loop
+        Next Attempt
+        BarGroup.Ungroup
+        Grouped = False
+        If ClipboardError <> 0 Then Err.Raise ClipboardError, PROC_NAME, "The clipboard refused the copy"
+    'Paste the group on the target, with the same tries, and empty the clipboard
+        For Attempt = 1 To CLIPBOARD_TRIES
+            On Error Resume Next
+            targetSheet.Paste
+            ClipboardError = Err.Number
+            On Error GoTo Failed
+            If ClipboardError = 0 Then Exit For
+            WaitUntil = Timer + CLIPBOARD_PAUSE
+            Do While Timer < WaitUntil
+                DoEvents
+            Loop
+        Next Attempt
         Application.CutCopyMode = False
+        If ClipboardError <> 0 Then Err.Raise ClipboardError, PROC_NAME, "The clipboard refused the paste"
+    'Ungroup the pasted group, the one shape that was not there before
+        For Each ShapeItem In targetSheet.Shapes
+            If InStr(KeptNames, "|" & ShapeItem.Name & "|") = 0 Then Set PastedGroup = ShapeItem
+        Next ShapeItem
+        PastedGroup.Ungroup
     'Take the shapes that were not there before, in the order of the paste
         ReDim Pasted(0 To ShapeCount - 1)
         For Each ShapeItem In targetSheet.Shapes
@@ -3467,8 +3512,10 @@ Private Function CopyNavigationBar(ByVal sourceSheet As Object, ByVal targetShee
 ' CLEAN UP
 '------------------------------------------------------------------------------
 CleanUp:
-    'Clear the clipboard, delete what the paste added, restore the view and report the failure
+    'Ungroup the source, clear the clipboard, delete what the paste added, restore the view and
+    'report the failure
         On Error Resume Next
+        If Grouped Then BarGroup.Ungroup
         Application.CutCopyMode = False
         For ShapeIndex = targetSheet.Shapes.Count To 1 Step -1
             If InStr(KeptNames, "|" & targetSheet.Shapes(ShapeIndex).Name & "|") = 0 Then _

@@ -349,8 +349,18 @@ def test_the_bar_is_built_once_per_place_and_copied_to_the_other_sheets():
     for position in ("ws.Cells(1, 1).Left", "ws.Columns(1).Width", "ws.Cells(1, 1).Top",
                      "ws.Cells(LAYOUT_FIRST_DATA_ROW + 1, 1).Top"):
         assert position in geometry and position in bar
-    # One copy and one paste, the clipboard emptied after it and on a failure
-    assert "sourceSheet.Shapes.Range(SourceNames).Copy" in copy and "targetSheet.Paste" in copy
+    # Shapes.Range takes an array of String, not of Variant (error 1004)
+    names = setup.split("Private Function NavigationShapeNames", 1)[1].split("End Function", 1)[0]
+    assert "Dim Names()                 As String" in names
+    assert "Dim SourceNames()           As String" in copy and "Dim TargetNames()           As String" in copy
+    # Excel copies a shape, not a range of shapes (error 438): the bar is copied as a group, and the
+    # source is ungrouped right after the copy and on a failure
+    assert "Set BarGroup = sourceSheet.Shapes.Range(SourceNames).Group" in copy
+    assert copy.index("BarGroup.Copy") < copy.index("BarGroup.Ungroup") < copy.index("targetSheet.Paste")
+    assert "If Grouped Then BarGroup.Ungroup" in copy.split("CleanUp:", 1)[1]
+    assert "PastedGroup.Ungroup" in copy
+    # A busy clipboard gets more tries; the clipboard is emptied after the paste and on a failure
+    assert copy.count("For Attempt = 1 To CLIPBOARD_TRIES") == 2 and copy.count("ClipboardError = Err.Number") == 2
     assert copy.index("targetSheet.Paste") < copy.index("Application.CutCopyMode = False")
     assert "Application.CutCopyMode = False" in copy.split("CleanUp:", 1)[1]
     # The paste is checked: the number of shapes, their order by the captions, and the links
