@@ -33,8 +33,8 @@ jobs:
     name: Excel check (${{ inputs.profile || 'smoke' }})
     if: github.repository == 'danielep71/K-FRTB-ASA' && github.actor == github.repository_owner
     runs-on: [self-hosted, windows, excel]
-    # 100 of these minutes are the longest wait for the Excel runner lock, shared with the
-    # owner's other repositories (tools/ExcelRunnerLock.ps1).
+    # 100 of these minutes are the longest wait for the host's Excel runner lock
+    # (tools/ExcelRunnerLock.ps1).
     timeout-minutes: 145
     steps:
       - name: Check out the commit
@@ -44,8 +44,7 @@ jobs:
           fetch-depth: 0
           clean: false  # keep test-results, the only copy of the bundles
 
-      # One Excel job at a time on the machine, across the owner's repositories: the lock is
-      # the same script, byte for byte, in each of them.
+      # One Excel job at a time on the host: a second job that drives Excel there breaks this one.
       - name: Take the Excel runner lock
         shell: cmd
         run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\ExcelRunnerLock.ps1 -Acquire

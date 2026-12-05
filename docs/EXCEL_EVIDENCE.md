@@ -169,15 +169,14 @@ runs the smoke profile; **Actions > Excel check > Run workflow** runs the smoke,
 the quick or the full profile on the branch I pick. Runs queue one at a time, because
 there is one Excel. The job's summary shows `summary.txt`.
 
-The same host runs the Excel runners of my other repositories, and two Excel jobs at
-once break each other. The job therefore takes the machine's Excel runner lock right
+The host can run other Excel jobs, and two Excel jobs at once break each other. The job
+therefore takes the host's Excel runner lock right
 after its checkout and releases it in a last step that always runs
 (`tools\ExcelRunnerLock.ps1 -Acquire` and `-Release`): the lock is the file
 `C:\ProgramData\excel-runner-lock\excel.lock`, which names the job that holds it. A job
 waits up to 90 minutes while another holds it, takes over a lock whose job is gone, then
 waits up to 10 minutes for an Excel that is already open and fails without closing it.
-The script is the same file, byte for byte, in each of those repositories, so I change it
-in all of them at once. An Excel I open by hand does not take the lock.
+An Excel I open by hand does not take the lock.
 
 I set the runner up once, on the host that has desktop Excel:
 1. In the repository, **Settings > Actions > Runners > New self-hosted runner**,

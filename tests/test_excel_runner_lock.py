@@ -1,10 +1,10 @@
-"""The machine-wide Excel runner lock, shared with the owner's other repositories.
+"""The Excel runner lock of the host, which every Excel job there takes.
 
 Two parts. The workflows: every job on the Excel runner takes the lock right
 after its checkout and releases it in a last step that always runs. The
-script tools/ExcelRunnerLock.ps1, the same file, byte for byte, as in those
-repositories: taking, waiting, taking over an abandoned lock, refusing another
-job's lock, and the wait for an Excel that is already open.
+script tools/ExcelRunnerLock.ps1: taking, waiting, taking over an abandoned
+lock, refusing another job's lock, and the wait for an Excel that is already
+open.
 
 The script cases need PowerShell (pwsh) but neither a runner nor Excel: the
 owner of a lock is a process the test starts, and "Excel" is the name of
