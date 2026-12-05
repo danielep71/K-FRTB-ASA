@@ -799,6 +799,16 @@ Unreleased describe integrated work, not a published version.
 
 ### Fixed
 
+- `tools/Sync-FRTB-VBA.ps1` stops, without saving and keeping its safety copy, when the workbook is
+  open in another Excel instance, even where Excel holds no lock on the file (#428). Excel 16.0
+  build 20729 opens a local workbook without locking it, so a second Excel no longer got it
+  read-only, and the synchronization saved over a workbook the user still had open. That
+  instance's next save would then have written back the old modules. The script now looks for the
+  workbook's path among the running objects of the Windows session, where Excel lists each workbook
+  it has open, before it starts its own Excel. The read-only test stays for a session whose running
+  objects cannot be read. `SYNC_FAILURE`, which failed in every full run through the self-hosted
+  runner, tests this path.
+
 - **Export results** keeps a text that looks like a number as text. It wrote the values into the new
   workbook before pasting the formats, so a value landed in a General cell and was read as typed: an
   ID such as `007` in the `Reference` column of the `Log` became 7. It now pastes the formats and the
