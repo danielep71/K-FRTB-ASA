@@ -178,6 +178,42 @@ def test_repository_modules_reject_a_duplicate_name(tmp_path):
     assert "Duplicate module name 'CORE_A'" in outcome
 
 
+@needs_pwsh
+def test_a_workbook_listed_among_the_running_objects_is_found_in_any_letter_case(tmp_path):
+    found = run_pwsh(
+        tmp_path,
+        "$path = 'C:\\FRTB\\K-FRTB-ASA.xlsm'\n"
+        "$r = [ordered]@{\n"
+        "  same = Test-WorkbookListed -Names @('!{00024500-0000-0000-C000-000000000046}', $path) -FullPath $path\n"
+        "  case = Test-WorkbookListed -Names @('c:\\frtb\\k-frtb-asa.XLSM') -FullPath $path\n"
+        "  other = Test-WorkbookListed -Names @('C:\\FRTB\\K-FRTB-ASA (2).xlsm') -FullPath $path\n"
+        "  none = Test-WorkbookListed -Names @() -FullPath $path\n"
+        "  null = Test-WorkbookListed -Names $null -FullPath $path\n"
+        "}\n"
+        "ConvertTo-Json -InputObject $r | Set-Content -LiteralPath $env:RESULT",
+    )
+    assert found == {"same": True, "case": True, "other": False, "none": False, "null": False}
+
+
+def test_a_workbook_open_in_another_excel_stops_the_synchronization_before_excel_starts():
+    text = SCRIPT.read_text(encoding="ascii")
+    body = text.split("\ntry {", 1)[1]
+    # After the safety copy, so the failure keeps it, and before this script starts its own Excel
+    backup = body.index("Copy-Item -LiteralPath $workbookFullPath -Destination $backupPath")
+    listed = body.index("Test-WorkbookListed -Names $runningObjects -FullPath $workbookFullPath")
+    started = body.index("$excel = New-Object -ComObject Excel.Application")
+    assert backup < listed < started
+    assert "throw 'The workbook is open in another Excel instance." in body
+    # A session whose running objects cannot be read falls back to the read-only open
+    reading = body.split("$runningObjects = @()", 1)[1].split("if (Test-WorkbookListed", 1)[0]
+    assert "$runningObjects = Get-RunningObjectNames" in reading and "Write-Warning" in reading
+    assert "if ($workbook.ReadOnly)" in body
+    # The table is read through ole32, as Excel registers each open workbook under its path
+    functions = text.split("function Get-RunningObjectNames", 1)[1].split("function Resolve-FullPath", 1)[0]
+    assert "GetRunningObjectTable" in functions and "GetDisplayName" in functions
+    assert "OrdinalIgnoreCase" in functions
+
+
 def test_launchers_call_existing_scripts():
     for launcher, script in [
         ("Sync-FRTB-VBA.cmd", "Sync-FRTB-VBA.ps1"),

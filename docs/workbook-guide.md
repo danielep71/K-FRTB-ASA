@@ -161,7 +161,10 @@ workbook in Excel first.
 The script first saves a copy beside the workbook
 (`<name>.pre-vba-sync.<time>.xlsm`). It removes the copy after a successful
 save and keeps it when the synchronization fails. It stops without saving if
-the sheet structure changes. A production synchronization never removes the
+the sheet structure changes, and also if the workbook is open in another Excel
+window. Close the workbook in Excel first. Recent Excel builds do not lock an
+open workbook file, so the script finds an open workbook among the running
+objects of your Windows session (#428). A production synchronization never removes the
 test modules of a workbook; to drop them, build a new production workbook.
 
 It exits with 0 on success, 1 on failure (the workbook is not saved) and 2
