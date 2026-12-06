@@ -2071,9 +2071,9 @@ Public Sub ShowMessageLater(ByVal messageText As String, ByVal messageStyle As L
 '
 ' BEHAVIOR
 '   Does nothing in silent mode. Otherwise keeps the message and asks Excel,
-'   through Application.OnTime, to run ShowPendingMessage of this workbook
-'   MESSAGE_DELAY_SECONDS after the macro asked for it, which leaves Excel
-'   idle long enough to draw the button back.
+'   through Application.OnTime, to run ShowPendingMessage of this workbook at
+'   the first whole second at least MESSAGE_DELAY_SECONDS after the macro asked
+'   for it, which leaves Excel idle long enough to draw the button back.
 '
 ' ERROR POLICY
 '   A host that refuses OnTime shows the message at once.
@@ -2082,9 +2082,12 @@ Public Sub ShowMessageLater(ByVal messageText As String, ByVal messageStyle As L
 '   ShowPendingMessage.
 '
 ' NOTES
-'   The workbook name is quoted for OnTime, with each apostrophe doubled. The
-'   time is today's date plus the seconds of Timer, so a schedule just before
-'   midnight falls on the next day.
+'   The workbook name is quoted for OnTime, with each apostrophe doubled.
+'   OnTime rounds its time to the closest second, so a time 0.25 s ahead could
+'   round back to a second already past and run at once; a whole second needs
+'   no rounding, and the wait is 0.25 to 1.25 s. The time is today's date plus
+'   the seconds of Timer, so a schedule just before midnight falls on the next
+'   day.
 '
 ' UPDATED
 '   2026-12-06
@@ -2105,7 +2108,7 @@ Public Sub ShowMessageLater(ByVal messageText As String, ByVal messageStyle As L
         mPendingStyle = messageStyle
     'Ask Excel to show it a moment after the macro has returned; show it at once if that fails
         On Error GoTo ShowAtOnce
-        Application.OnTime Date + (Timer + MESSAGE_DELAY_SECONDS) / SECONDS_PER_DAY, _
+        Application.OnTime Date + (Int(Timer + MESSAGE_DELAY_SECONDS) + 1) / SECONDS_PER_DAY, _
             "'" & Replace(ThisWorkbook.Name, "'", "''") & "'!ShowPendingMessage"
         Exit Sub
 

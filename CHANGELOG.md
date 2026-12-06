@@ -275,8 +275,9 @@ Unreleased describe integrated work, not a published version.
 ### Changed
 
 - The message at the end of **Run FRTB-SA** and **Run regression test** opens through
-  `Application.OnTime` a quarter of a second after the macro has returned, so Excel has been idle
-  long enough to draw the pressed button back in place behind it (#436). A run clears the outputs through the private `ExecuteClear`, so the button is pressed
+  `Application.OnTime` at the first whole second at least a quarter of a second after the macro
+  has returned (`OnTime` rounds its time to the closest second), so Excel has been idle long enough
+  to draw the pressed button back in place behind it (#436). A run clears the outputs through the private `ExecuteClear`, so the button is pressed
   once; `ClearOutputs` is the button's macro. The acceptance checks are now twenty.
 - A build from the template makes a new workbook from the copy of the template
   (`Workbooks.Add`) instead of opening the copy (`Workbooks.Open`) (#427). Excel 16.0 build 20729
