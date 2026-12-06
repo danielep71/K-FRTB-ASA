@@ -128,6 +128,7 @@ Option Explicit
     Private mPressedFill    As Long     'Fill color of the pressed shape before the press
     Private mPendingText    As String   'Message to show once the button macro has returned
     Private mPendingStyle   As Long     'Buttons and icon of that message
+    Private mPressing       As Boolean  'True while a button is shown pressed; a second click then does nothing
 
 
 '
@@ -158,8 +159,9 @@ Public Sub RunFRTB()
 '   Nothing
 '
 ' BEHAVIOR
-'   Shows the clicked button pressed (PressFeedback), then runs ExecuteRun. On
-'   success the message names the total capital, the error and warning counts
+'   Shows the clicked button pressed (PressFeedback) and does nothing more
+'   while another click or a run holds the workbook (ButtonBlocked); then runs
+'   ExecuteRun. On success the message names the total capital, the error and warning counts
 '   and the Results and Log sheets; on failure it shows the error of the run.
 '   ShowMessageLater opens it after the macro has returned, and not at all in
 '   silent mode.
@@ -169,7 +171,7 @@ Public Sub RunFRTB()
 '   message box.
 '
 ' DEPENDENCIES
-'   PressFeedback, ExecuteRun, ShowMessageLater, OutSummaryValue,
+'   PressFeedback, ButtonBlocked, ExecuteRun, ShowMessageLater, OutSummaryValue,
 '   LogErrorCount, LogWarningCount.
 '
 ' NOTES
@@ -193,6 +195,8 @@ Public Sub RunFRTB()
 '------------------------------------------------------------------------------
     'Show the clicked button pressed for an instant
         PressFeedback
+    'Do nothing while another click or a run holds the workbook
+        If ButtonBlocked() Then Exit Sub
     'Run the calculation and report it once the macro has returned
         Succeeded = ExecuteRun()
         If Succeeded Then
@@ -342,14 +346,15 @@ Public Sub ClearOutputs()
 '   Nothing
 '
 ' BEHAVIOR
-'   Shows the clicked button pressed (PressFeedback), then empties the outputs
-'   through ExecuteClear.
+'   Shows the clicked button pressed (PressFeedback) and does nothing more
+'   while another click or a run holds the workbook (ButtonBlocked); then
+'   empties the outputs through ExecuteClear.
 '
 ' ERROR POLICY
 '   Raises the error ExecuteClear held back, if any.
 '
 ' DEPENDENCIES
-'   PressFeedback, ExecuteClear.
+'   PressFeedback, ButtonBlocked, ExecuteClear.
 '
 ' NOTES
 '   None
@@ -368,6 +373,8 @@ Public Sub ClearOutputs()
 '------------------------------------------------------------------------------
     'Show the clicked button pressed for an instant
         PressFeedback
+    'Do nothing while another click or a run holds the workbook
+        If ButtonBlocked() Then Exit Sub
     'Empty the output sheets and the Log
         ExecuteClear
 
@@ -1657,10 +1664,11 @@ Public Sub ToggleNavigationBar()
 '   The ribbon refresh ignores errors (On Error Resume Next).
 '
 ' DEPENDENCIES
-'   PressFeedback; SetNavigationVisible, NavigationVisible (M_Setup).
+'   PressFeedback, ButtonBlocked; SetNavigationVisible, NavigationVisible (M_Setup).
 '
 ' NOTES
-'   A run holds the workbook busy: the triangle then does nothing.
+'   A run, or another click still shown pressed, holds the workbook: the
+'   triangle then does nothing.
 '
 ' UPDATED
 '   2026-12-06
@@ -1671,8 +1679,8 @@ Public Sub ToggleNavigationBar()
 '------------------------------------------------------------------------------
     'Show the clicked triangle pressed for an instant
         PressFeedback
-    'Do nothing while a run holds the workbook
-        If mBusy Then Exit Sub
+    'Do nothing while another click or a run holds the workbook
+        If ButtonBlocked() Then Exit Sub
     'Ask for the state the bar is not in
         SetNavigationVisible Not NavigationVisible()
     'Refresh the ribbon, ignoring errors
@@ -1712,8 +1720,11 @@ Public Sub PressFeedback()
 '   Nothing
 '
 ' BEHAVIOR
-'   Does nothing in silent mode. Otherwise finds the clicked shape
-'   (ClickedShape), presses it (PressShape), holds it for PRESS_HOLD_SECONDS,
+'   Does nothing in silent mode, or when it runs inside the wait of another
+'   press. Otherwise finds the clicked shape (ClickedShape), marks a press in
+'   progress (mPressing), lets VBA change a shape of a sheet whose protection
+'   for the interface only was lost when the workbook was saved
+'   (AllowShapeChanges), presses it (PressShape), holds it for PRESS_HOLD_SECONDS,
 '   releases it (ReleaseShape), asks Excel to redraw the screen and waits
 '   PRESS_REDRAW_SECONDS, so that the button is drawn back before the
 '   operation starts and a long run never leaves it pressed. A macro run from
@@ -1724,11 +1735,14 @@ Public Sub PressFeedback()
 '   Never stops the operation: an error releases the shape and returns.
 '
 ' DEPENDENCIES
-'   SilentMode, ClickedShape, PressShape, ReleaseShape, Hold.
+'   ClickedShape, PressShape, ReleaseShape, Hold; AllowShapeChanges (CORE_Util).
 '
 ' NOTES
-'   The first statement of every button macro. Sheets protected for the
-'   interface only let VBA move a shape and change its fill.
+'   The first statement of every button macro; the second is ButtonBlocked.
+'   The waits let Excel handle other clicks (DoEvents), so a second click
+'   during the press runs its macro inside this one: mPressing makes that
+'   macro stop at ButtonBlocked. Sheets protected for the interface only let
+'   VBA move a shape and change its fill.
 '
 ' UPDATED
 '   2026-12-06
@@ -1746,15 +1760,18 @@ Public Sub PressFeedback()
 '------------------------------------------------------------------------------
     'Route errors to the handler, which puts the shape back
         On Error GoTo FeedbackFailed
-    'Press, hold, release and redraw the clicked shape, unless in silent mode
-        If Not mSilent Then
+    'Press, hold, release and redraw the clicked shape, unless in silent mode or inside another press
+        If Not mSilent And Not mPressing Then
             Set Target = ClickedShape()
             If Not Target Is Nothing Then
+                mPressing = True
+                AllowShapeChanges Target.Parent
                 PressShape Target
                 Hold PRESS_HOLD_SECONDS
                 ReleaseShape
                 Application.ScreenRefresh
                 Hold PRESS_REDRAW_SECONDS
+                mPressing = False
             End If
         End If
 
@@ -1771,6 +1788,7 @@ Public Sub PressFeedback()
 FeedbackFailed:
     'Put the shape back and let the operation go on
         On Error Resume Next
+        mPressing = False
         ReleaseShape
         Set Target = Nothing
 
@@ -1893,6 +1911,50 @@ Public Sub ReleaseShape()
         Set Target = Nothing
 
 End Sub
+
+Public Function ButtonBlocked() As Boolean
+
+'
+'------------------------------------------------------------------------------
+'                    TELL A BUTTON MACRO TO DO NOTHING
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns True while a button is shown pressed or a run is in progress.
+'
+' WHY THIS EXISTS
+'   The wait of a press lets Excel run the macro of a second click inside the
+'   first one, before the first operation starts (#436). Without this check the
+'   second operation would run first and the first one after it.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   mPressing Or mBusy.
+'
+' BEHAVIOR
+'   Reads the state; changes nothing.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   The second statement of every button macro, right after PressFeedback.
+'
+' UPDATED
+'   2026-12-06
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Blocked while a press or a run holds the workbook
+        ButtonBlocked = mPressing Or mBusy
+
+End Function
 
 Public Sub SetSilentMode(ByVal silent As Boolean)
 

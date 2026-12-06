@@ -69,27 +69,43 @@ def test_every_button_macro_shows_the_press_before_its_operation() -> None:
     macros = button_macros()
     assert {"RunFRTB", "ClearOutputs", "Test_RunRegression", "ToggleNavigationBar"} <= set(macros)
     for macro in macros:
-        first = statements(procedure(module_of(macro), macro))[0]
-        assert first == "PressFeedback", (macro, first)
+        lines = statements(procedure(module_of(macro), macro))
+        assert lines[:2] == ["PressFeedback", "If ButtonBlocked() Then Exit Sub"], (macro, lines[:2])
 
 
 def test_the_run_clears_the_outputs_without_pressing_a_button_again() -> None:
     run = procedure("M_Main", "ExecuteRun")
     assert "ExecuteClear" in statements(run)
     assert not any(re.match(r"(Call )?ClearOutputs\b", line) for line in statements(run))
-    assert statements(procedure("M_Main", "ClearOutputs")) == ["PressFeedback", "ExecuteClear"]
+    assert statements(procedure("M_Main", "ClearOutputs")) == ["PressFeedback", "If ButtonBlocked() Then Exit Sub",
+                                                               "ExecuteClear"]
 
 
 def test_the_press_is_skipped_in_silent_mode_released_on_an_error_and_redrawn_before_its_wait() -> None:
     body = procedure("M_Main", "PressFeedback")
     lines = statements(body)
     assert lines[0] == "On Error GoTo FeedbackFailed"
-    assert lines.index("If Not mSilent Then") < lines.index("Set Target = ClickedShape()")
-    order = ["PressShape Target", "Hold PRESS_HOLD_SECONDS", "ReleaseShape", "Application.ScreenRefresh",
-             "Hold PRESS_REDRAW_SECONDS"]
+    assert lines.index("If Not mSilent And Not mPressing Then") < lines.index("Set Target = ClickedShape()")
+    order = ["Set Target = ClickedShape()", "mPressing = True", "AllowShapeChanges Target.Parent", "PressShape Target",
+             "Hold PRESS_HOLD_SECONDS", "ReleaseShape", "Application.ScreenRefresh", "Hold PRESS_REDRAW_SECONDS",
+             "mPressing = False"]
     assert [lines.index(step) for step in order] == sorted(lines.index(step) for step in order)
     handler = body[body.index("FeedbackFailed:"):]
-    assert "On Error Resume Next" in handler and "ReleaseShape" in handler
+    assert "On Error Resume Next" in handler and "mPressing = False" in handler and "ReleaseShape" in handler
+
+
+def test_a_second_click_during_the_press_does_nothing() -> None:
+    """The waits of a press let Excel run another button's macro inside the first one (#436)."""
+    assert statements(procedure("M_Main", "ButtonBlocked")) == ["ButtonBlocked = mPressing Or mBusy"]
+    hold = procedure("M_Main", "Hold")
+    assert "DoEvents" in hold
+
+
+def test_a_sheet_that_lost_its_interface_only_protection_gets_it_back_before_the_press() -> None:
+    """The option is not saved in the file, so the first click after opening would find the shape locked."""
+    lines = statements(procedure("CORE_Util", "AllowShapeChanges"))
+    assert lines == ["If KeepsInterfaceOnly() Then", "If ws.ProtectContents And Not ws.ProtectionMode Then",
+                     "ws.Unprotect vbNullString", "ProtectSheet ws", "End If", "End If"]
 
 
 def test_the_released_shape_is_forgotten_before_it_is_put_back() -> None:

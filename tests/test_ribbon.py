@@ -294,7 +294,7 @@ def test_the_bar_has_start_at_the_top_and_two_triangles_that_toggle_it():
     assert "Name = NAV_TOGGLE_SHOW Then" in toggle and ".Visible = Not shown" in toggle
     # The macro asks for the other state and refreshes the ribbon
     main = procedure_bodies(MAIN)
-    assert main["ToggleNavigationBar"][:3] == ["PressFeedback", "If mBusy Then Exit Sub",
+    assert main["ToggleNavigationBar"][:3] == ["PressFeedback", "If ButtonBlocked() Then Exit Sub",
                                            "SetNavigationVisible Not NavigationVisible()"]
     assert "mRibbon.Invalidate" in " ".join(main["ToggleNavigationBar"])
     config = (REPO_ROOT / "src" / "modules" / "CORE_Config.bas").read_text(encoding="cp1252")

@@ -318,7 +318,8 @@ A click shows the button pressed before its macro starts (#436): the button, or
 the triangle, moves 1.5 pt (two pixels) down and right and takes a darker fill
 (a lighter one if its fill is dark) for about a tenth of a second, then goes
 back to its place and color before the operation runs, so the press never
-delays the work or stays drawn if the macro fails. The message at the end of
+delays the work or stays drawn if the macro fails. A second click while a
+button is shown pressed does nothing. The message at the end of
 **Run FRTB-SA** and **Run regression test** opens once the macro has returned,
 so the button behind it is already back in place. The unattended check runs
 three acceptance checks on them: `BUTTONS` reads the macro and the place of

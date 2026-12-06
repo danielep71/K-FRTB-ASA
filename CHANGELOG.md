@@ -11,7 +11,10 @@ Unreleased describe integrated work, not a published version.
   first statement of every button macro, `M_Main.PressFeedback`, moves the clicked shape 1.5 pt
   down and right with a darker fill (lighter on a dark fill) for about 0.12 s and puts it back
   before the operation starts; it does nothing in silent mode or when the macro is not run from a
-  shape. Three acceptance checks, in every profile, cover them in Excel: `BUTTONS` reads the macro
+  shape. A second click while a button is shown pressed does nothing (`ButtonBlocked`, the second
+  statement of every button macro), and the first click after the workbook is opened again
+  protects the sheet for the interface only again (`CORE_Util.AllowShapeChanges`), since that
+  option is not saved in the file. Three acceptance checks, in every profile, cover them in Excel: `BUTTONS` reads the macro
   and the place of every button and triangle, `BUTTON_CLICKS` runs each one's macro by name as its
   click does and checks what it changed, the application state and the active sheet, and
   `PRESS_FEEDBACK` presses and releases each shape. `tests/test_press_feedback.py` holds the rules

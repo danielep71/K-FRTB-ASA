@@ -95,7 +95,8 @@ Public Sub Test_RunRegression()
 '   Nothing
 '
 ' BEHAVIOR
-'   Shows the clicked button pressed (PressFeedback), runs
+'   Shows the clicked button pressed (PressFeedback) and does nothing more
+'   while another click or a run holds the workbook (ButtonBlocked); runs
 '   ExecuteRegressionTest, then shows one of three messages: no expected
 '   values found, PASSED with the number of items, or FAILED with the number
 '   of items that differ. ShowMessageLater opens it after the macro has
@@ -105,7 +106,7 @@ Public Sub Test_RunRegression()
 '   Errors from the comparison are raised by ExecuteRegressionTest.
 '
 ' DEPENDENCIES
-'   PressFeedback, ShowMessageLater (M_Main), ExecuteRegressionTest, SH_TEST.
+'   PressFeedback, ButtonBlocked, ShowMessageLater (M_Main), ExecuteRegressionTest, SH_TEST.
 '
 ' NOTES
 '   None
@@ -127,6 +128,8 @@ Public Sub Test_RunRegression()
 '------------------------------------------------------------------------------
     'Show the clicked button pressed for an instant
         PressFeedback
+    'Do nothing while another click or a run holds the workbook
+        If ButtonBlocked() Then Exit Sub
     'Compare and report the outcome once the macro has returned
         FailureCount = ExecuteRegressionTest(TotalCount)
         If TotalCount = 0 Then
