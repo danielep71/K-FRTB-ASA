@@ -112,6 +112,8 @@ Option Explicit
     Private Const PRESS_OFFSET_POINTS   As Double = 1.5 'How far a pressed button moves: 2 px at 96 dpi
     Private Const PRESS_HOLD_SECONDS    As Double = 0.12 'How long a button stays pressed
     Private Const PRESS_REDRAW_SECONDS  As Double = 0.08 'Wait after the release, so the button is drawn back
+    Private Const MESSAGE_DELAY_SECONDS As Double = 0.25 'Idle time before the end message: Excel draws the button back
+    Private Const SECONDS_PER_DAY       As Double = 86400 'Seconds in a day, for a time of Application.OnTime
 
 '------------------------------------------------------------------------------
 ' PRIVATE STATE
@@ -2054,7 +2056,8 @@ Public Sub ShowMessageLater(ByVal messageText As String, ByVal messageStyle As L
 ' WHY THIS EXISTS
 '   A message box opened in the macro that moved a button leaves the button
 '   drawn pressed while the box is open, whatever redraw is asked for before it
-'   (#436). Excel draws the button back once the macro has returned.
+'   (#436). Excel draws the button back only once the macro has returned and
+'   Excel has been idle; a box scheduled for at once can still open first.
 '
 ' INPUTS
 '   messageText
@@ -2068,8 +2071,9 @@ Public Sub ShowMessageLater(ByVal messageText As String, ByVal messageStyle As L
 '
 ' BEHAVIOR
 '   Does nothing in silent mode. Otherwise keeps the message and asks Excel,
-'   through Application.OnTime, to run ShowPendingMessage of this workbook as
-'   soon as the macro has returned.
+'   through Application.OnTime, to run ShowPendingMessage of this workbook
+'   MESSAGE_DELAY_SECONDS after the macro asked for it, which leaves Excel
+'   idle long enough to draw the button back.
 '
 ' ERROR POLICY
 '   A host that refuses OnTime shows the message at once.
@@ -2078,7 +2082,9 @@ Public Sub ShowMessageLater(ByVal messageText As String, ByVal messageStyle As L
 '   ShowPendingMessage.
 '
 ' NOTES
-'   The workbook name is quoted for OnTime, with each apostrophe doubled.
+'   The workbook name is quoted for OnTime, with each apostrophe doubled. The
+'   time is today's date plus the seconds of Timer, so a schedule just before
+'   midnight falls on the next day.
 '
 ' UPDATED
 '   2026-12-06
@@ -2097,9 +2103,10 @@ Public Sub ShowMessageLater(ByVal messageText As String, ByVal messageStyle As L
     'Keep the message for ShowPendingMessage
         mPendingText = messageText
         mPendingStyle = messageStyle
-    'Ask Excel to show it once the macro has returned; show it at once if that fails
+    'Ask Excel to show it a moment after the macro has returned; show it at once if that fails
         On Error GoTo ShowAtOnce
-        Application.OnTime Now, "'" & Replace(ThisWorkbook.Name, "'", "''") & "'!ShowPendingMessage"
+        Application.OnTime Date + (Timer + MESSAGE_DELAY_SECONDS) / SECONDS_PER_DAY, _
+            "'" & Replace(ThisWorkbook.Name, "'", "''") & "'!ShowPendingMessage"
         Exit Sub
 
 '------------------------------------------------------------------------------

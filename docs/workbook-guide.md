@@ -320,8 +320,8 @@ the triangle, moves 1.5 pt (two pixels) down and right and takes a darker fill
 back to its place and color before the operation runs, so the press never
 delays the work or stays drawn if the macro fails. A second click while a
 button is shown pressed does nothing. The message at the end of
-**Run FRTB-SA** and **Run regression test** opens once the macro has returned,
-so the button behind it is already back in place. The unattended check runs
+**Run FRTB-SA** and **Run regression test** opens a quarter of a second after
+the macro has returned, so the button behind it is already back in place. The unattended check runs
 three acceptance checks on them: `BUTTONS` reads the macro and the place of
 every button and triangle, `BUTTON_CLICKS` runs the macro of each one as its
 click does, in silent mode, and reads what it changed, and `PRESS_FEEDBACK`

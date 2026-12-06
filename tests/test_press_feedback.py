@@ -128,7 +128,11 @@ def test_a_message_at_the_end_of_a_button_opens_once_the_macro_has_returned() ->
         assert "ShowMessageLater" in body, macro
     later = statements(procedure("M_Main", "ShowMessageLater"))
     assert later[0] == "If mSilent Then Exit Sub"
-    assert any(line.startswith("Application.OnTime Now,") and "ShowPendingMessage" in line for line in later)
+    body = procedure("M_Main", "ShowMessageLater")
+    assert "Application.OnTime Date + (Timer + MESSAGE_DELAY_SECONDS) / SECONDS_PER_DAY" in body
+    assert "OnTime Now" not in body and "'!ShowPendingMessage\"" in body
+    delay = re.search(r"Private Const MESSAGE_DELAY_SECONDS As Double = ([\d.]+)", source("M_Main"))
+    assert delay is not None and float(delay.group(1)) == 0.25
     assert "MsgBox" in procedure("M_Main", "ShowPendingMessage")
 
 
