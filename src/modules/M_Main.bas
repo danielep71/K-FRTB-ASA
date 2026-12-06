@@ -1727,9 +1727,9 @@ Public Sub PressFeedback()
 '   progress (mPressing), lets VBA change a shape of a sheet whose protection
 '   for the interface only was lost when the workbook was saved
 '   (AllowShapeChanges), presses it (PressShape), holds it for PRESS_HOLD_SECONDS,
-'   releases it (ReleaseShape), asks Excel to redraw the screen and waits
-'   PRESS_REDRAW_SECONDS, so that the button is drawn back before the
-'   operation starts and a long run never leaves it pressed. A macro run from
+'   releases it (ReleaseShape) and waits PRESS_REDRAW_SECONDS, in which
+'   Excel draws it back (Hold lets Excel work), so that the button is drawn
+'   back before the operation starts and a long run never leaves it pressed. A macro run from
 '   code, from Alt+F8 or by Application.Run has no clicked shape: nothing is
 '   pressed.
 '
@@ -1744,7 +1744,8 @@ Public Sub PressFeedback()
 '   The waits let Excel handle other clicks (DoEvents), so a second click
 '   during the press runs its macro inside this one: mPressing makes that
 '   macro stop at ButtonBlocked. Sheets protected for the interface only let
-'   VBA move a shape and change its fill.
+'   VBA move a shape and change its fill. Excel has no Application.ScreenRefresh
+'   (a Word method): the waits are what let Excel draw the shape.
 '
 ' UPDATED
 '   2026-12-06
@@ -1771,7 +1772,6 @@ Public Sub PressFeedback()
                 PressShape Target
                 Hold PRESS_HOLD_SECONDS
                 ReleaseShape
-                Application.ScreenRefresh
                 Hold PRESS_REDRAW_SECONDS
                 mPressing = False
             End If
