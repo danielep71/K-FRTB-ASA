@@ -314,6 +314,19 @@ data` and `Reset parameters` have no button, because each overwrites what you
 typed; run them from the macro list. `NAVIGATION` also counts the buttons of
 every sheet and toggles the bar to read where they sit.
 
+A click shows the button pressed before its macro starts (#436): the button, or
+the triangle, moves 1.5 pt (two pixels) down and right and takes a darker fill
+(a lighter one if its fill is dark) for about a tenth of a second, then goes
+back to its place and color before the operation runs, so the press never
+delays the work or stays drawn if the macro fails. A second click while a
+button is shown pressed does nothing. The message at the end of
+**Run FRTB-SA** and **Run regression test** opens once the macro has returned,
+so the button behind it is already back in place. The unattended check runs
+three acceptance checks on them: `BUTTONS` reads the macro and the place of
+every button and triangle, `BUTTON_CLICKS` runs the macro of each one as its
+click does, in silent mode, and reads what it changed, and `PRESS_FEEDBACK`
+presses each one and reads the move, the color and their reversal.
+
 ### 🎀 Ribbon tab
 
 Every workbook has an **FRTB-ASA** tab: the template carries it and

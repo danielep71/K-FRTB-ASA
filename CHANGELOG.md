@@ -7,6 +7,18 @@ Unreleased describe integrated work, not a published version.
 
 ### Added
 
+- The sheet buttons and the triangles of the navigation bar look pressed when clicked (#436): the
+  first statement of every button macro, `M_Main.PressFeedback`, moves the clicked shape 1.5 pt
+  down and right with a darker fill (lighter on a dark fill) for about 0.12 s and puts it back
+  before the operation starts; it does nothing in silent mode or when the macro is not run from a
+  shape. A second click while a button is shown pressed does nothing (`ButtonBlocked`, the second
+  statement of every button macro), and the first click after the workbook is opened again
+  protects the sheet for the interface only again (`CORE_Util.AllowShapeChanges`), since that
+  option is not saved in the file. Three acceptance checks, in every profile, cover them in Excel: `BUTTONS` reads the macro
+  and the place of every button and triangle, `BUTTON_CLICKS` runs each one's macro by name as its
+  click does and checks what it changed, the application state and the active sheet, and
+  `PRESS_FEEDBACK` presses and releases each shape. `tests/test_press_feedback.py` holds the rules
+  in the source.
 - The record of the unattended Excel check of December 6, 2026 on `bc73dd9`
   ([`docs/evidence/2026-12-06-excel-check-bc73dd9.md`](docs/evidence/2026-12-06-excel-check-bc73dd9.md),
   #428): 35 of 35 PASS with the full profile, the first on my interactive host with the notes and
@@ -262,6 +274,10 @@ Unreleased describe integrated work, not a published version.
 
 ### Changed
 
+- The message at the end of **Run FRTB-SA** and **Run regression test** opens through
+  `Application.OnTime` once the macro has returned, so the pressed button is back in place behind
+  it (#436). A run clears the outputs through the private `ExecuteClear`, so the button is pressed
+  once; `ClearOutputs` is the button's macro. The acceptance checks are now twenty.
 - A build from the template makes a new workbook from the copy of the template
   (`Workbooks.Add`) instead of opening the copy (`Workbooks.Open`) (#427). Excel 16.0 build 20729
   adds and changes shapes about four times more slowly in a workbook opened from a file than in a

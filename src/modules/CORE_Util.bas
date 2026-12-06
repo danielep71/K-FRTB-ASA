@@ -73,7 +73,8 @@ Option Private Module
 '   ExtendPrintArea.
 '   Output placeholders: WriteOutputPlaceholder.
 '   Log: ResetLog, LogMessage, LogErrorCount, LogWarningCount.
-'   Protection: BeginWrite, EndWrite, CloseWriteWindows, LiftSheetProtection, RestoreSheetProtection.
+'   Protection: BeginWrite, EndWrite, CloseWriteWindows, LiftSheetProtection, RestoreSheetProtection,
+'   AllowShapeChanges.
 '
 ' STATE OWNERSHIP
 '   Owns the log cursor and the error and warning counters of the current run (mLogRow,
@@ -81,7 +82,7 @@ Option Private Module
 '   windows (mWriteDepth): the protection comes back when the outermost window closes.
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-06
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -3964,6 +3965,60 @@ Public Sub RestoreSheetProtection(ByVal ws As Object)
         On Error Resume Next
         ProtectSheet ws
         On Error GoTo 0
+
+End Sub
+
+Public Sub AllowShapeChanges(ByVal ws As Object)
+
+'
+'------------------------------------------------------------------------------
+'                     LET A MACRO CHANGE THE SHAPES OF A SHEET
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Protects a sheet for the interface only again when it lost that option, so a macro can
+'   move a shape and change its fill.
+'
+' WHY THIS EXISTS
+'   Protection for the interface only is not saved in the file: after the workbook is opened
+'   again, the first click on a button would find its sheet protected for macros too, and
+'   the pressed look would fail before any write window applied the option again (#436).
+'
+' INPUTS
+'   ws
+'     Sheet of the clicked shape
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   In a host that keeps the option (Excel), when the sheet is protected and not for the
+'   interface only, unprotects it, which has no password, and protects it again through
+'   ProtectSheet. Otherwise changes nothing. Leaves screen updating and the workbook
+'   structure alone, so the press stays visible.
+'
+' ERROR POLICY
+'   Not handled here: an error reaches the caller, PressFeedback, which skips the press.
+'
+' DEPENDENCIES
+'   KeepsInterfaceOnly, ProtectSheet
+'
+' NOTES
+'   SetProtection does the same for every sheet at the first write window of a session.
+'
+' UPDATED
+'   2026-12-06
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' PROTECT
+'------------------------------------------------------------------------------
+    'Protect the sheet again for the interface only when it lost the option
+        If KeepsInterfaceOnly() Then
+            If ws.ProtectContents And Not ws.ProtectionMode Then
+                ws.Unprotect vbNullString
+                ProtectSheet ws
+            End If
+        End If
 
 End Sub
 

@@ -9,7 +9,8 @@ Option Explicit
 ' PURPOSE
 '   Runs the checks of the Excel acceptance without a person at the keyboard
 '   (#274): the sample run, the state after a failed run and after Clear
-'   outputs (#85), numeric text with a comma and with a point, the rejection
+'   outputs (#85), the place and macro of every button, a click on each and
+'   its pressed look (#436), numeric text with a comma and with a point, the rejection
 '   of sub-types MAR21 does not define (#245, #276), the frozen panes, the
 '   autofilters, the width of the Control descriptions (#203), the values
 '   Excel displays, the absence of dates and the view of every sheet (#206,
@@ -31,7 +32,7 @@ Option Explicit
 '   Nothing at module level
 '
 ' BEHAVIOR
-'   Runs the seventeen checks in a fixed order and collects one line per check
+'   Runs the twenty checks in a fixed order and collects one line per check
 '   (check name, PASS, FAIL or SKIPPED, and a detail). Writes the lines to the
 '   Acceptance sheet, which it adds when it is missing, with RESULT=PASS or
 '   RESULT=FAIL in cell C2.
@@ -61,7 +62,8 @@ Option Explicit
 '   Test_RunAcceptance_Silent: the same, with the checks only Excel can make
 '   (the window panes, the autofilters, the column widths, the displayed
 '   values, the sheet view, the data validation, the header notes, the navigation
-'   bar, the key highlights and the protection) SKIPPED; the LibreOffice tests run it.
+'   bar, the key highlights, the protection and the buttons) SKIPPED; the LibreOffice
+'   tests run it.
 '   Test_RunAcceptanceSubset_Silent: the same for the checks named in a list, or the smoke
 '   set for SMOKE, which leaves out the three that take most of the time (DATA_VALIDATION,
 '   KEY_HIGHLIGHTS, NUMERIC_TEXT); a LEFT_OUT line of the report names the checks not run.
@@ -73,7 +75,7 @@ Option Explicit
 '   copy without saving. The variant runs last and leaves its rows behind.
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-06
 '==============================================================================
 
 '------------------------------------------------------------------------------
@@ -88,11 +90,17 @@ Option Explicit
     Private Const TEXT_COMPARE          As Long = 1         'vbTextCompare
     Private Const VAR_DATE              As Long = 7         'vbDate, as VarType returns it
     Private Const MAX_LISTED            As Long = 10        'Cells named in a FAIL detail
+    Private Const BINARY_COMPARE        As Long = 0         'vbBinaryCompare
+    Private Const PLACE_TOLERANCE       As Double = 3       'How far a button may be from its place, in points
+    Private Const PRESS_OFFSET_POINTS   As Double = 1.5     'How far a pressed button moves: 2 px at 96 dpi, as in M_Main
+    Private Const PRESS_TOLERANCE       As Double = 0.05    'Tolerance of a press and a release, in points
 
-    Private Const ALL_CHECKS            As String = "SAMPLE_RUN,FAILED_RUN,CLEAR_OUTPUTS,NUMERIC_TEXT,UNDEFINED_SUB_TYPES," & _
+    Private Const ALL_CHECKS            As String = "SAMPLE_RUN,FAILED_RUN,CLEAR_OUTPUTS,BUTTONS,BUTTON_CLICKS,PRESS_FEEDBACK," & _
+        "NUMERIC_TEXT,UNDEFINED_SUB_TYPES," & _
         "FROZEN_PANES,AUTOFILTERS,CONTROL_DESCRIPTIONS,DISPLAYED_VALUES,NO_DATES,SHEET_VIEW,DATA_VALIDATION," & _
         "HEADER_NOTES,NAVIGATION,KEY_HIGHLIGHTS,PROTECTION,INVALID_ROW_VARIANT"                              'Every check, in the order they run
-    Private Const SMOKE_CHECKS          As String = "SAMPLE_RUN,FAILED_RUN,CLEAR_OUTPUTS,UNDEFINED_SUB_TYPES,FROZEN_PANES," & _
+    Private Const SMOKE_CHECKS          As String = "SAMPLE_RUN,FAILED_RUN,CLEAR_OUTPUTS,BUTTONS,BUTTON_CLICKS,PRESS_FEEDBACK," & _
+        "UNDEFINED_SUB_TYPES,FROZEN_PANES," & _
         "AUTOFILTERS,CONTROL_DESCRIPTIONS,DISPLAYED_VALUES,NO_DATES,SHEET_VIEW,HEADER_NOTES,NAVIGATION,PROTECTION," & _
         "INVALID_ROW_VARIANT"                                                                   'The checks of the smoke profile
 
@@ -365,7 +373,7 @@ Private Sub RunAll(ByVal inExcel As Boolean, ByVal only As String)
 '                                RUN ALL CHECKS
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Runs the seventeen checks in order, or those of a list, and writes the report.
+'   Runs the twenty checks in order, or those of a list, and writes the report.
 '
 ' WHY THIS EXISTS
 '   The public macros differ only in whether the Excel-only checks run and in which checks
@@ -421,6 +429,9 @@ Private Sub RunAll(ByVal inExcel As Boolean, ByVal only As String)
         RunCheck "SAMPLE_RUN"
         RunCheck "FAILED_RUN"
         RunCheck "CLEAR_OUTPUTS"
+        RunCheck "BUTTONS"
+        RunCheck "BUTTON_CLICKS"
+        RunCheck "PRESS_FEEDBACK"
         RunCheck "NUMERIC_TEXT"
         RunCheck "UNDEFINED_SUB_TYPES"
         RunCheck "FROZEN_PANES"
@@ -484,7 +495,7 @@ Private Sub RunCheck(ByVal checkName As String)
 '   FAIL with the text "Error <number>: <description>". Nothing is raised.
 '
 ' DEPENDENCIES
-'   The seventeen Check functions, CloseWriteWindows (CORE_Util), mReport.
+'   The twenty Check functions, CloseWriteWindows (CORE_Util), mReport.
 '
 ' NOTES
 '   CloseWriteWindows is called because a check may fail inside a write window.
@@ -525,6 +536,12 @@ Private Sub RunCheck(ByVal checkName As String)
                 CheckResult = CheckFailedRun(CheckDetail)
             Case "CLEAR_OUTPUTS"
                 CheckResult = CheckClearOutputs(CheckDetail)
+            Case "BUTTONS"
+                CheckResult = CheckButtons(CheckDetail)
+            Case "BUTTON_CLICKS"
+                CheckResult = CheckButtonClicks(CheckDetail)
+            Case "PRESS_FEEDBACK"
+                CheckResult = CheckPressFeedback(CheckDetail)
             Case "NUMERIC_TEXT"
                 CheckResult = CheckNumericText(CheckDetail)
             Case "UNDEFINED_SUB_TYPES"
@@ -1028,6 +1045,799 @@ Private Function CheckClearOutputs(ByRef detail As String) As String
         CheckClearOutputs = IIf(Problems = vbNullString, "PASS", "FAIL")
 
 End Function
+
+Private Function CheckButtons(ByRef detail As String) As String
+
+'
+'------------------------------------------------------------------------------
+'                    CHECK THE PLACE AND MACRO OF EACH BUTTON
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Checks that every button and toggle triangle of every sheet is at its place
+'   and runs its macro of this workbook (#436).
+'
+' INPUTS
+'   detail
+'     Receives the problems found, or on a pass the number of shapes checked
+'
+' RETURNS
+'   PASS when every shape is at its place, within PLACE_TOLERANCE points, with
+'   its macro bound to this workbook and no other shape of a sheet runs a
+'   macro; FAIL otherwise; SKIPPED outside Excel.
+'
+' ERROR POLICY
+'   None. An error is caught by RunCheck.
+'
+' NOTES
+'   The places are those M_Setup gives them: the buttons in one row of the
+'   title bar, right-aligned and never over the title, and the triangles at the
+'   left of B1.
+'
+' UPDATED
+'   2026-12-06
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "TEST_Acceptance.CheckButtons"
+
+    Dim SheetNames              As Variant      'Names of the managed sheets
+    Dim SheetIndex              As Long         'Position of the sheet being checked
+    Dim ManagedSheet            As Object       'Sheet being checked
+    Dim ButtonList              As Variant      'Buttons the sheet is defined to have, or Empty
+    Dim ExpectedLefts           As Variant      'Left edge each button is expected at
+    Dim ButtonIndex             As Long         'Button being checked
+    Dim ShapeName               As String       'Name of the shape being checked
+    Dim Known                   As String       'Shapes checked on the sheet, as |name|name|
+    Dim Item                    As Object       'Shape of the sheet being read
+    Dim Action                  As String       'Macro of that shape, or empty
+    Dim ToggleName              As Variant      'Name of a toggle triangle
+    Dim ShapeCount              As Long         'Shapes checked
+    Dim Problems                As String       'Problems found, each ending with a semicolon
+
+'------------------------------------------------------------------------------
+' SKIP OUTSIDE EXCEL
+'------------------------------------------------------------------------------
+    'Report SKIPPED outside Excel
+        If Not mInExcel Then
+            detail = "Excel only: the shapes with a macro that Excel builds"
+            CheckButtons = "SKIPPED"
+            Exit Function
+        End If
+
+'------------------------------------------------------------------------------
+' CHECK EACH SHEET
+'------------------------------------------------------------------------------
+    'Check the buttons, the triangles and any other shape with a macro on each sheet
+        SheetNames = ManagedSheets()
+        For SheetIndex = LBound(SheetNames) To UBound(SheetNames)
+            Set ManagedSheet = GetSheet(CStr(SheetNames(SheetIndex)))
+            Known = "|"
+            ButtonList = SheetButtons(ManagedSheet.Name)
+            If Not IsEmpty(ButtonList) Then
+                ExpectedLefts = ExpectedButtonLefts(ManagedSheet, ButtonList)
+                For ButtonIndex = LBound(ButtonList) To UBound(ButtonList)
+                    ShapeName = "btn_" & CStr(ButtonList(ButtonIndex)(1))
+                    Known = Known & ShapeName & "|"
+                    If Not ShapeExists(ManagedSheet, ShapeName) Then
+                        Problems = Problems & ManagedSheet.Name & "!" & ShapeName & " is missing; "
+                    Else
+                        ShapeCount = ShapeCount + 1
+                        Problems = Problems & ShapeProblems(ManagedSheet, ShapeName, CStr(ButtonList(ButtonIndex)(1)), _
+                            ExpectedLefts(ButtonIndex), ManagedSheet.Cells(2, 1).Top + 3.5)
+                    End If
+                Next ButtonIndex
+            End If
+            For Each ToggleName In Array(NAV_TOGGLE_HIDE, NAV_TOGGLE_SHOW)
+                Known = Known & CStr(ToggleName) & "|"
+                If Not ShapeExists(ManagedSheet, CStr(ToggleName)) Then
+                    Problems = Problems & ManagedSheet.Name & "!" & CStr(ToggleName) & " is missing; "
+                Else
+                    ShapeCount = ShapeCount + 1
+                    Problems = Problems & ShapeProblems(ManagedSheet, CStr(ToggleName), "ToggleNavigationBar", _
+                        ManagedSheet.Cells(1, 2).Left + 2.625, _
+                        ManagedSheet.Cells(1, 2).Top + ManagedSheet.Rows(1).Height / 2 - 3.375)
+                End If
+            Next ToggleName
+            For Each Item In ManagedSheet.Shapes
+                Action = vbNullString
+                On Error Resume Next
+                Action = Item.OnAction
+                On Error GoTo 0
+                If Len(Action) > 0 And InStr(1, Known, "|" & Item.Name & "|", BINARY_COMPARE) = 0 Then
+                    Problems = Problems & ManagedSheet.Name & "!" & Item.Name & " runs " & Action & _
+                        ", a shape the checks do not know; "
+                End If
+            Next Item
+        Next SheetIndex
+
+'------------------------------------------------------------------------------
+' RETURN
+'------------------------------------------------------------------------------
+    'Return the problems, or the number of shapes checked on a pass
+        detail = IIf(Problems = vbNullString, ShapeCount & " buttons and triangles on " & _
+            (UBound(SheetNames) - LBound(SheetNames) + 1) & " sheets at their places, each with its macro " & _
+            "of this workbook", Problems)
+        CheckButtons = IIf(Problems = vbNullString, "PASS", "FAIL")
+
+End Function
+
+Private Function CheckButtonClicks(ByRef detail As String) As String
+
+'
+'------------------------------------------------------------------------------
+'                       CLICK EVERY BUTTON AS A PERSON DOES
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Runs every button of every sheet the way a click runs it and checks what the
+'   button promises (#436).
+'
+' INPUTS
+'   detail
+'     Receives the problems found, or on a pass the number of clicks
+'
+' RETURNS
+'   PASS when every click did what its button promises and left the calculation
+'   mode, the events and the screen updating as they were; FAIL otherwise;
+'   SKIPPED outside Excel.
+'
+' BEHAVIOR
+'   Turns the silent mode of M_Main on, so that no message box opens, and shows
+'   the navigation bar. Clicks each button of each sheet in turn (ClickButton):
+'   Run FRTB-SA must give the results of the sample, Clear outputs the empty
+'   Results and Log, and Run regression test a PASS result line after a run and
+'   a FAIL one after a clear. Then runs Run FRTB-SA on Control and the
+'   regression test on Test_Expected again, so that both result lines are seen,
+'   and clicks the triangle that hides the bar and the one that shows it on
+'   Control.
+'
+' ERROR POLICY
+'   An error restores the silent mode, a pressed shape and the active sheet,
+'   then is raised again for RunCheck.
+'
+' NOTES
+'   Run it with the sample inputs: the run and the regression test compare
+'   with the sample results.
+'
+' UPDATED
+'   2026-12-06
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "TEST_Acceptance.CheckButtonClicks"
+
+    Dim StartSheet              As Object       'Sheet active at the start
+    Dim SheetNames              As Variant      'Names of the managed sheets
+    Dim SheetIndex              As Long         'Position of the sheet being clicked
+    Dim ManagedSheet            As Object       'Sheet being clicked
+    Dim ButtonList              As Variant      'Buttons the sheet is defined to have, or Empty
+    Dim ButtonIndex             As Long         'Button being clicked
+    Dim OutputsFilled           As Boolean      'True after a run, False after a clear
+    Dim ClickCount              As Long         'Clicks made
+    Dim Problems                As String       'Problems found, each ending with a semicolon
+    Dim ErrorNumber             As Long         'Error held back during the restore
+    Dim ErrorSource             As String       'Its source
+    Dim ErrorDescription        As String       'Its description
+
+'------------------------------------------------------------------------------
+' SKIP OUTSIDE EXCEL
+'------------------------------------------------------------------------------
+    'Report SKIPPED outside Excel
+        If Not mInExcel Then
+            detail = "Excel only: Application.Run of the macro of each shape"
+            CheckButtonClicks = "SKIPPED"
+            Exit Function
+        End If
+
+'------------------------------------------------------------------------------
+' PREPARE
+'------------------------------------------------------------------------------
+    'Remember the active sheet, turn the silent mode on and show the bar
+        Set StartSheet = Application.ActiveSheet
+        On Error GoTo Failed
+        SetSilentMode True
+        SetNavigationVisible True
+
+'------------------------------------------------------------------------------
+' CLICK EACH BUTTON
+'------------------------------------------------------------------------------
+    'Click the buttons of each sheet in turn
+        SheetNames = ManagedSheets()
+        For SheetIndex = LBound(SheetNames) To UBound(SheetNames)
+            Set ManagedSheet = GetSheet(CStr(SheetNames(SheetIndex)))
+            ButtonList = SheetButtons(ManagedSheet.Name)
+            If Not IsEmpty(ButtonList) Then
+                For ButtonIndex = LBound(ButtonList) To UBound(ButtonList)
+                    Problems = Problems & ClickProblems(ManagedSheet, "btn_" & CStr(ButtonList(ButtonIndex)(1)), OutputsFilled)
+                    ClickCount = ClickCount + 1
+                Next ButtonIndex
+            End If
+        Next SheetIndex
+    'Run again, then compare again, so that a PASS result line is seen too
+        Problems = Problems & ClickProblems(GetSheet(SH_CONTROL), "btn_RunFRTB", OutputsFilled)
+        Problems = Problems & ClickProblems(GetSheet(SH_TEST), "btn_Test_RunRegression", OutputsFilled)
+    'Hide the bar and show it again with the triangles of Control
+        Problems = Problems & ClickProblems(GetSheet(SH_CONTROL), NAV_TOGGLE_HIDE, OutputsFilled)
+        Problems = Problems & ClickProblems(GetSheet(SH_CONTROL), NAV_TOGGLE_SHOW, OutputsFilled)
+        ClickCount = ClickCount + 4
+
+'------------------------------------------------------------------------------
+' RESTORE
+'------------------------------------------------------------------------------
+CleanUp:
+    'Restore the silent mode, a pressed shape, the bar and the active sheet, ignoring errors
+        On Error Resume Next
+        SetSilentMode False
+        ReleaseShape
+        SetNavigationVisible True
+        StartSheet.Activate
+        If Application.ActiveSheet.Name <> StartSheet.Name Then
+            Problems = Problems & "the sheet active at the start is not active again; "
+        End If
+        On Error GoTo 0
+    'Raise a kept error for RunCheck
+        If ErrorNumber <> 0 Then Err.Raise ErrorNumber, ErrorSource, ErrorDescription
+
+'------------------------------------------------------------------------------
+' RETURN
+'------------------------------------------------------------------------------
+    'Return the problems, or the number of clicks on a pass
+        detail = IIf(Problems = vbNullString, ClickCount & " clicks: each button did what it promises " & _
+            "and left the calculation mode, the events and the screen updating as they were", Problems)
+        CheckButtonClicks = IIf(Problems = vbNullString, "PASS", "FAIL")
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Leave before the error handler
+        Exit Function
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+Failed:
+    'Keep the error and restore before raising it
+        ErrorNumber = Err.Number
+        ErrorSource = Err.Source
+        ErrorDescription = Err.Description
+        Resume CleanUp
+
+End Function
+
+Private Function CheckPressFeedback(ByRef detail As String) As String
+
+'
+'------------------------------------------------------------------------------
+'                        CHECK THE PRESSED LOOK OF EACH BUTTON
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Presses and releases every button and toggle triangle of every sheet and
+'   checks that it moves, changes its fill and comes back (#436).
+'
+' INPUTS
+'   detail
+'     Receives the problems found, or on a pass the number of shapes pressed
+'
+' RETURNS
+'   PASS when every shape moved PRESS_OFFSET_POINTS down and to the right, within
+'   PRESS_TOLERANCE, with another fill, and came back to its place and fill;
+'   FAIL otherwise; SKIPPED outside Excel.
+'
+' ERROR POLICY
+'   An error releases the shape, then is raised again for RunCheck.
+'
+' NOTES
+'   It calls PressShape and ReleaseShape of M_Main: a click is not simulated
+'   here, because PressFeedback ignores a macro run by Application.Run.
+'
+' UPDATED
+'   2026-12-06
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "TEST_Acceptance.CheckPressFeedback"
+
+    Dim SheetNames              As Variant      'Names of the managed sheets
+    Dim SheetIndex              As Long         'Position of the sheet being checked
+    Dim ManagedSheet            As Object       'Sheet being checked
+    Dim Item                    As Object       'Shape being pressed
+    Dim Label                   As String       'Sheet!shape, for a problem
+    Dim SavedLeft               As Double       'Left of the shape before the press
+    Dim SavedTop                As Double       'Top of the shape before the press
+    Dim SavedFill               As Long         'Fill of the shape before the press
+    Dim ShapeCount              As Long         'Shapes pressed
+    Dim Problems                As String       'Problems found, each ending with a semicolon
+    Dim ErrorNumber             As Long         'Error held back during the restore
+    Dim ErrorSource             As String       'Its source
+    Dim ErrorDescription        As String       'Its description
+
+'------------------------------------------------------------------------------
+' SKIP OUTSIDE EXCEL
+'------------------------------------------------------------------------------
+    'Report SKIPPED outside Excel
+        If Not mInExcel Then
+            detail = "Excel only: the shapes Excel moves and fills"
+            CheckPressFeedback = "SKIPPED"
+            Exit Function
+        End If
+
+'------------------------------------------------------------------------------
+' PRESS AND RELEASE EACH SHAPE
+'------------------------------------------------------------------------------
+    'Press each button and triangle, check it, release it and check it again
+        On Error GoTo Failed
+        SheetNames = ManagedSheets()
+        For SheetIndex = LBound(SheetNames) To UBound(SheetNames)
+            Set ManagedSheet = GetSheet(CStr(SheetNames(SheetIndex)))
+            For Each Item In ManagedSheet.Shapes
+                If Left$(Item.Name, 4) = "btn_" Or Item.Name = NAV_TOGGLE_HIDE Or Item.Name = NAV_TOGGLE_SHOW Then
+                    Label = ManagedSheet.Name & "!" & Item.Name
+                    SavedLeft = Item.Left
+                    SavedTop = Item.Top
+                    SavedFill = Item.Fill.ForeColor.RGB
+                    PressShape Item
+                    If Abs(Item.Left - SavedLeft - PRESS_OFFSET_POINTS) > PRESS_TOLERANCE Or _
+                        Abs(Item.Top - SavedTop - PRESS_OFFSET_POINTS) > PRESS_TOLERANCE Then
+                        Problems = Problems & Label & " moved " & Round(Item.Left - SavedLeft, 2) & " right and " & _
+                            Round(Item.Top - SavedTop, 2) & " down, not " & PRESS_OFFSET_POINTS & "; "
+                    End If
+                    If Item.Fill.ForeColor.RGB = SavedFill Then
+                        Problems = Problems & Label & " kept its fill when pressed; "
+                    End If
+                    ReleaseShape
+                    If Abs(Item.Left - SavedLeft) > PRESS_TOLERANCE Or Abs(Item.Top - SavedTop) > PRESS_TOLERANCE Then
+                        Problems = Problems & Label & " did not come back to its place; "
+                    End If
+                    If Item.Fill.ForeColor.RGB <> SavedFill Then
+                        Problems = Problems & Label & " did not get its fill back; "
+                    End If
+                    ShapeCount = ShapeCount + 1
+                End If
+            Next Item
+        Next SheetIndex
+
+'------------------------------------------------------------------------------
+' RESTORE
+'------------------------------------------------------------------------------
+CleanUp:
+    'Release a pressed shape, ignoring errors, and raise a kept error for RunCheck
+        On Error Resume Next
+        ReleaseShape
+        On Error GoTo 0
+        If ErrorNumber <> 0 Then Err.Raise ErrorNumber, ErrorSource, ErrorDescription
+
+'------------------------------------------------------------------------------
+' RETURN
+'------------------------------------------------------------------------------
+    'Return the problems, or the number of shapes on a pass
+        If ShapeCount = 0 Then Problems = Problems & "no button or triangle found; "
+        detail = IIf(Problems = vbNullString, ShapeCount & " buttons and triangles moved " & PRESS_OFFSET_POINTS & _
+            " pt down and to the right with another fill, and came back", Problems)
+        CheckPressFeedback = IIf(Problems = vbNullString, "PASS", "FAIL")
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Leave before the error handler
+        Exit Function
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+Failed:
+    'Keep the error and release before raising it
+        ErrorNumber = Err.Number
+        ErrorSource = Err.Source
+        ErrorDescription = Err.Description
+        Resume CleanUp
+
+End Function
+
+Private Function ShapeProblems( _
+    ByVal ws As Object, _
+    ByVal shapeName As String, _
+    ByVal macroName As String, _
+    ByVal expectedLeft As Double, _
+    ByVal expectedTop As Double) As String
+'
+'------------------------------------------------------------------------------
+'                     CHECK THE PLACE AND MACRO OF A SHAPE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the problems of one shape with a macro: its macro, its workbook and
+'   its place.
+'
+' INPUTS
+'   ws
+'     Sheet of the shape
+'
+'   shapeName
+'     Name of the shape
+'
+'   macroName
+'     Macro it must run, without workbook or module
+'
+'   expectedLeft, expectedTop
+'     Place it must be at, within PLACE_TOLERANCE points
+'
+' RETURNS
+'   The problems, each naming the sheet and the shape and ending with a
+'   semicolon; empty when there is none.
+'
+' ERROR POLICY
+'   None
+'
+' UPDATED
+'   2026-12-06
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "TEST_Acceptance.ShapeProblems"
+
+    Dim Button                  As Object       'The shape
+    Dim Label                   As String       'Sheet!shape, for a problem
+
+'------------------------------------------------------------------------------
+' CHECK
+'------------------------------------------------------------------------------
+    'Compare the macro, the workbook it is bound to and the place
+        Set Button = ws.Shapes(shapeName)
+        Label = ws.Name & "!" & shapeName
+        If MacroOf(Button) <> macroName Then
+            ShapeProblems = ShapeProblems & Label & " runs " & Button.OnAction & ", not " & macroName & "; "
+        End If
+        If Not BoundHere(Button) Then
+            ShapeProblems = ShapeProblems & Label & " is bound to another workbook: " & Button.OnAction & "; "
+        End If
+        If Abs(Button.Left - expectedLeft) > PLACE_TOLERANCE Or Abs(Button.Top - expectedTop) > PLACE_TOLERANCE Then
+            ShapeProblems = ShapeProblems & Label & " is at " & Round(Button.Left, 2) & ", " & Round(Button.Top, 2) & _
+                ", not " & Round(expectedLeft, 2) & ", " & Round(expectedTop, 2) & "; "
+        End If
+
+End Function
+
+Private Function ExpectedButtonLefts(ByVal ws As Object, ByVal buttonList As Variant) As Variant
+'
+'------------------------------------------------------------------------------
+'                    RETURN WHERE THE BUTTONS OF A SHEET START
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the left edge each button of a sheet is expected at, from the place
+'   M_Setup.AddButtonRow gives them.
+'
+' INPUTS
+'   ws
+'     Sheet of the buttons
+'
+'   buttonList
+'     The buttons of the sheet, as SheetButtons returns them
+'
+' RETURNS
+'   An array with the same bounds as buttonList: one row of buttons 24 + 7.2
+'   points per character of the caption wide and 6 apart, ending 8 points
+'   before the right end of the title bar, but never starting before the end of
+'   the title.
+'
+' ERROR POLICY
+'   None
+'
+' UPDATED
+'   2026-12-06
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "TEST_Acceptance.ExpectedButtonLefts"
+
+    Dim Lefts()                 As Double       'Left edge of each button
+    Dim Index                   As Long         'Button being placed
+    Dim TotalWidth              As Double       'Width of the whole row
+    Dim BarRight                As Double       'Right end of the title bar
+    Dim TitleEnd                As Double       'Estimated right end of the title text
+    Dim ColumnIndex             As Long         'Column being tested
+    Dim ButtonLeft              As Double       'Left edge of the next button
+
+'------------------------------------------------------------------------------
+' MEASURE AND PLACE
+'------------------------------------------------------------------------------
+    'Add the widths of the buttons and the gaps between them
+        For Index = LBound(buttonList) To UBound(buttonList)
+            TotalWidth = TotalWidth + 24 + 7.2 * Len(CStr(buttonList(Index)(0))) + IIf(Index < UBound(buttonList), 6, 0)
+        Next Index
+    'Find the right end of the title bar, walking back from column 60
+        For ColumnIndex = 60 To 1 Step -1
+            If ws.Cells(2, ColumnIndex).Interior.Color = COLOR_TITLE_BAR Then
+                BarRight = ws.Cells(2, ColumnIndex).Left + ws.Cells(2, ColumnIndex).Width
+                Exit For
+            End If
+        Next ColumnIndex
+    'Right-align the row to the bar, but never over the title
+        TitleEnd = ws.Cells(2, LAYOUT_FIRST_COL).Left + 11 * Len(CStr(ws.Cells(2, LAYOUT_FIRST_COL).Value)) + 18
+        ButtonLeft = BarRight - TotalWidth - 8
+        If ButtonLeft < TitleEnd Then ButtonLeft = TitleEnd
+    'Place each button after the one before it
+        ReDim Lefts(LBound(buttonList) To UBound(buttonList))
+        For Index = LBound(buttonList) To UBound(buttonList)
+            Lefts(Index) = ButtonLeft
+            ButtonLeft = ButtonLeft + 24 + 7.2 * Len(CStr(buttonList(Index)(0))) + 6
+        Next Index
+        ExpectedButtonLefts = Lefts
+
+End Function
+
+Private Function ClickProblems( _
+    ByVal ws As Object, _
+    ByVal shapeName As String, _
+    ByRef outputsFilled As Boolean) As String
+'
+'------------------------------------------------------------------------------
+'                   CLICK ONE BUTTON AND CHECK WHAT IT PROMISES
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Clicks one shape with ClickButton and returns the problems of what its macro
+'   did.
+'
+' INPUTS
+'   ws
+'     Sheet of the shape
+'
+'   shapeName
+'     Name of the shape
+'
+'   outputsFilled
+'     True when the last run filled the outputs, False after a clear; updated
+'     by a click on Run FRTB-SA or Clear outputs
+'
+' RETURNS
+'   The problems, each naming the sheet and the shape and ending with a
+'   semicolon; empty when there is none.
+'
+' BEHAVIOR
+'   Reads the calculation mode, the events and the screen updating, clicks the
+'   shape, then compares them and what the macro promises: the sample results
+'   after RunFRTB, the empty Results and Log after ClearOutputs, a PASS result
+'   line on Test_Expected after a run and a FAIL one after a clear for
+'   Test_RunRegression, and the bar hidden or shown for the two triangles.
+'
+' ERROR POLICY
+'   An error of the macro is raised to the caller.
+'
+' UPDATED
+'   2026-12-06
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "TEST_Acceptance.ClickProblems"
+
+    Dim Button                  As Object       'The shape clicked
+    Dim Label                   As String       'Sheet!shape, for a problem
+    Dim SavedCalculation        As Long         'Calculation mode before the click
+    Dim SavedEvents             As Boolean      'EnableEvents before the click
+    Dim SavedScreen             As Boolean      'ScreenUpdating before the click
+    Dim ResultLine              As String       'Result line of Test_Expected
+    Dim Problems                As String       'Problems found, each ending with a semicolon
+
+'------------------------------------------------------------------------------
+' CLICK
+'------------------------------------------------------------------------------
+    'Read the application state, then click the shape
+        Set Button = ws.Shapes(shapeName)
+        Label = ws.Name & "!" & shapeName
+        SavedCalculation = Application.Calculation
+        SavedEvents = Application.EnableEvents
+        SavedScreen = Application.ScreenUpdating
+        ClickButton ws, Button
+
+'------------------------------------------------------------------------------
+' CHECK THE STATE
+'------------------------------------------------------------------------------
+    'Require the calculation mode, the events and the screen updating as they were
+        If Application.Calculation <> SavedCalculation Then
+            Problems = Problems & Label & " changed the calculation mode; "
+        End If
+        If Application.EnableEvents <> SavedEvents Then
+            Problems = Problems & Label & " changed EnableEvents; "
+        End If
+        If Application.ScreenUpdating <> SavedScreen Then
+            Problems = Problems & Label & " changed ScreenUpdating; "
+        End If
+
+'------------------------------------------------------------------------------
+' CHECK WHAT IT PROMISES
+'------------------------------------------------------------------------------
+    'Compare what the macro did with what its button promises
+        Select Case MacroOf(Button)
+            Case "RunFRTB"
+                If LastRunStatus() <> "OK" Then
+                    Problems = Problems & Label & " ended with " & LastRunStatus() & "; "
+                ElseIf CompareSummary(AcceptanceSampleExpected(), 0, 0) <> vbNullString Then
+                    Problems = Problems & Label & " did not give the results of the sample; "
+                End If
+                outputsFilled = True
+            Case "ClearOutputs"
+                If PlaceholderProblems(SH_RESULTS, CLEARED_NOTE, False) & _
+                    PlaceholderProblems(SH_LOG, CLEARED_NOTE, False) <> vbNullString Then
+                    Problems = Problems & Label & " did not empty Results and Log; "
+                End If
+                outputsFilled = False
+            Case "Test_RunRegression"
+                ResultLine = CStr(TableCell(GetSheet(SH_TEST), LAYOUT_SUBTITLE_ROW, 1).Value)
+                If Left$(ResultLine, Len(IIf(outputsFilled, "Result: PASS", "Result: FAIL"))) <> _
+                    IIf(outputsFilled, "Result: PASS", "Result: FAIL") Then
+                    Problems = Problems & Label & " wrote '" & ResultLine & "' after " & _
+                        IIf(outputsFilled, "a run", "a clear") & "; "
+                End If
+            Case "ToggleNavigationBar"
+                If NavigationVisible() <> (shapeName = NAV_TOGGLE_SHOW) Then
+                    Problems = Problems & Label & " left the bar " & IIf(NavigationVisible(), "shown", "hidden") & "; "
+                End If
+            Case Else
+                Problems = Problems & Label & " runs " & Button.OnAction & ", which the checks do not know; "
+        End Select
+        ClickProblems = Problems
+
+End Function
+
+Private Function MacroOf(ByVal button As Object) As String
+'
+'------------------------------------------------------------------------------
+'                         RETURN THE MACRO OF A SHAPE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the name of the macro a shape runs, without workbook or module.
+'
+' INPUTS
+'   button
+'     The shape
+'
+' RETURNS
+'   The text of OnAction after its last "!" and its last ".".
+'
+' ERROR POLICY
+'   None
+'
+' UPDATED
+'   2026-12-06
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "TEST_Acceptance.MacroOf"
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Drop the workbook, then the module
+        MacroOf = button.OnAction
+        MacroOf = Mid$(MacroOf, InStrRev(MacroOf, "!") + 1)
+        MacroOf = Mid$(MacroOf, InStrRev(MacroOf, ".") + 1)
+
+End Function
+
+Private Function BoundHere(ByVal button As Object) As Boolean
+'
+'------------------------------------------------------------------------------
+'                   TEST WHETHER A SHAPE RUNS A MACRO OF HERE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns True when the macro of a shape is one of this workbook.
+'
+' WHY THIS EXISTS
+'   ClickButton runs the macro of this workbook by name; a shape bound to
+'   another workbook would pass the check while its click runs another macro.
+'
+' INPUTS
+'   button
+'     The shape
+'
+' RETURNS
+'   True for a plain macro name, for [0]! (this workbook, as a shape from a
+'   template reads) and for the name of this workbook, quoted or not.
+'
+' ERROR POLICY
+'   None
+'
+' NOTES
+'   Only the quotes around the name are taken off; two apostrophes inside it are
+'   one.
+'
+' UPDATED
+'   2026-12-06
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "TEST_Acceptance.BoundHere"
+
+    Dim Action                  As String       'OnAction of the shape
+    Dim Position                As Long         'Position of its last "!", or 0
+    Dim Target                  As String       'Workbook it names
+
+'------------------------------------------------------------------------------
+' COMPARE
+'------------------------------------------------------------------------------
+    'A plain name is this workbook; otherwise compare the workbook before the "!"
+        Action = button.OnAction
+        Position = InStrRev(Action, "!")
+        If Position = 0 Then
+            BoundHere = True
+        Else
+            Target = Left$(Action, Position - 1)
+            If Len(Target) >= 2 Then
+                If Left$(Target, 1) = "'" And Right$(Target, 1) = "'" Then
+                    Target = Replace(Mid$(Target, 2, Len(Target) - 2), "''", "'")
+                End If
+            End If
+            BoundHere = (Target = "[0]") Or (StrComp(Target, ThisWorkbook.Name, TEXT_COMPARE) = 0)
+        End If
+
+End Function
+
+Private Sub ClickButton(ByVal ws As Object, ByVal button As Object)
+'
+'------------------------------------------------------------------------------
+'                         RUN A SHAPE AS A CLICK DOES
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Runs the macro of a shape the way a click on it does.
+'
+' WHY THIS EXISTS
+'   VBA cannot click with the mouse. A click runs the macro of the shape with
+'   its sheet active.
+'
+' INPUTS
+'   ws
+'     Sheet of the shape, made active
+'
+'   button
+'     The shape
+'
+' RETURNS
+'   Nothing
+'
+' ERROR POLICY
+'   Raises when the shape is bound to another workbook, and passes on an error
+'   of the macro.
+'
+' NOTES
+'   The macro is run by its name in this workbook, never by OnAction: a shape
+'   from a template reads [0]!Macro, and Application.Run takes [0] for a
+'   workbook named 0 and asks for a file. Application.Run does not set
+'   Application.Caller, so PressFeedback presses nothing.
+'
+' UPDATED
+'   2026-12-06
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "TEST_Acceptance.ClickButton"
+
+'------------------------------------------------------------------------------
+' CLICK
+'------------------------------------------------------------------------------
+    'Make the sheet of the shape the active one, as for a click
+        ws.Activate
+    'Refuse a shape bound to another workbook, then run its macro of this workbook by name
+        If Not BoundHere(button) Then
+            Err.Raise vbObjectError + 5201, PROC_NAME, "The macro of the shape is bound to another workbook: " & button.OnAction
+        End If
+        Application.Run "'" & Replace(ThisWorkbook.Name, "'", "''") & "'!" & MacroOf(button)
+
+End Sub
 
 Private Function CheckNumericText(ByRef detail As String) As String
 
