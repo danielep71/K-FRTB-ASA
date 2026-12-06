@@ -1,0 +1,143 @@
+"""The pressed look of the sheet buttons and the checks that run them as a click does (#436).
+
+A look needs desktop Excel; these tests read the VBA source and hold the rules that keep the look
+from stopping or delaying an operation, and the checks honest about which macro a click runs.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+from test_acceptance import EXCEL_ONLY, HOST_INDEPENDENT
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+MODULE_DIRS = (REPO_ROOT / "src" / "modules", REPO_ROOT / "tests" / "modules")
+WORDS = {"seventeen": 17, "eighteen": 18, "nineteen": 19, "twenty": 20, "twenty-one": 21, "twenty-two": 22}
+
+
+def source(module: str) -> str:
+    for folder in MODULE_DIRS:
+        path = folder / f"{module}.bas"
+        if path.exists():
+            return path.read_text(encoding="ascii")
+    raise FileNotFoundError(module)
+
+
+def procedure(module: str, name: str) -> str:
+    match = re.search(
+        rf"^(?:Public |Private )?(?:Sub|Function) {name}\b.*?^End (?:Sub|Function)", source(module), re.M | re.S
+    )
+    assert match, f"{module}.{name} not found"
+    return match.group(0)
+
+
+def module_of(name: str) -> str:
+    for folder in MODULE_DIRS:
+        for path in folder.glob("*.bas"):
+            if re.search(rf"^Public Sub {name}\(\)", path.read_text(encoding="ascii"), re.M):
+                return path.stem
+    raise AssertionError(f"no module has Public Sub {name}()")
+
+
+def statements(body: str) -> list[str]:
+    """The executable lines of a procedure: no header, comments, declarations or labels."""
+    lines = []
+    for line in body.splitlines()[1:-1]:
+        text = line.strip()
+        if not text or text.startswith("'") or re.match(r"(Const|Dim)\s", text) or re.match(r"\w+:$", text):
+            continue
+        lines.append(text)
+    return lines
+
+
+def button_macros() -> list[str]:
+    setup = source("M_Setup")
+    macros = re.findall(r'Array\("[^"]+", "(\w+)"\)', procedure("M_Setup", "SheetButtons"))
+    macros += re.findall(r'\.OnAction = "(\w+)"', setup)
+    assert macros, "no button macro found in M_Setup"
+    return sorted(set(macros))
+
+
+def press_offset(module: str) -> float:
+    match = re.search(r"Private Const PRESS_OFFSET_POINTS\s+As Double = ([\d.]+)", source(module))
+    assert match, f"{module} has no PRESS_OFFSET_POINTS"
+    return float(match.group(1))
+
+
+def test_every_button_macro_shows_the_press_before_its_operation() -> None:
+    macros = button_macros()
+    assert {"RunFRTB", "ClearOutputs", "Test_RunRegression", "ToggleNavigationBar"} <= set(macros)
+    for macro in macros:
+        first = statements(procedure(module_of(macro), macro))[0]
+        assert first == "PressFeedback", (macro, first)
+
+
+def test_the_run_clears_the_outputs_without_pressing_a_button_again() -> None:
+    run = procedure("M_Main", "ExecuteRun")
+    assert "ExecuteClear" in statements(run)
+    assert not any(re.match(r"(Call )?ClearOutputs\b", line) for line in statements(run))
+    assert statements(procedure("M_Main", "ClearOutputs")) == ["PressFeedback", "ExecuteClear"]
+
+
+def test_the_press_is_skipped_in_silent_mode_released_on_an_error_and_redrawn_before_its_wait() -> None:
+    body = procedure("M_Main", "PressFeedback")
+    lines = statements(body)
+    assert lines[0] == "On Error GoTo FeedbackFailed"
+    assert lines.index("If Not mSilent Then") < lines.index("Set Target = ClickedShape()")
+    order = ["PressShape Target", "Hold PRESS_HOLD_SECONDS", "ReleaseShape", "Application.ScreenRefresh",
+             "Hold PRESS_REDRAW_SECONDS"]
+    assert [lines.index(step) for step in order] == sorted(lines.index(step) for step in order)
+    handler = body[body.index("FeedbackFailed:"):]
+    assert "On Error Resume Next" in handler and "ReleaseShape" in handler
+
+
+def test_the_released_shape_is_forgotten_before_it_is_put_back() -> None:
+    lines = statements(procedure("M_Main", "ReleaseShape"))
+    assert lines.index("Set mPressedShape = Nothing") < lines.index("Target.Left = mPressedLeft")
+    assert statements(procedure("M_Main", "PressShape"))[0] == "ReleaseShape"
+
+
+def test_the_clicked_shape_comes_from_the_caller_and_a_whole_group_is_not_a_button() -> None:
+    body = procedure("M_Main", "ClickedShape")
+    assert "CStr(Application.Caller)" in body
+    assert ".GroupItems(ShapeName)" in body
+    assert "If Found.Type <> MSO_GROUP Then Set ClickedShape = Found" in body
+
+
+def test_a_message_at_the_end_of_a_button_opens_once_the_macro_has_returned() -> None:
+    for module, macro in (("M_Main", "RunFRTB"), ("TEST_Regression", "Test_RunRegression")):
+        body = procedure(module, macro)
+        assert "MsgBox" not in body, macro
+        assert "ShowMessageLater" in body, macro
+    later = statements(procedure("M_Main", "ShowMessageLater"))
+    assert later[0] == "If mSilent Then Exit Sub"
+    assert any(line.startswith("Application.OnTime Now,") and "ShowPendingMessage" in line for line in later)
+    assert "MsgBox" in procedure("M_Main", "ShowPendingMessage")
+
+
+def test_a_click_runs_the_macro_by_name_in_this_workbook_after_checking_its_binding() -> None:
+    lines = statements(procedure("TEST_Acceptance", "ClickButton"))
+    run = next(line for line in lines if line.startswith("Application.Run"))
+    assert "OnAction" not in run
+    assert "ThisWorkbook.Name" in run and "MacroOf(button)" in run
+    assert lines.index(next(line for line in lines if "BoundHere(button)" in line)) < lines.index(run)
+
+
+def test_the_press_moves_two_pixels_and_the_checks_expect_the_same() -> None:
+    assert press_offset("M_Main") == 2 * 0.75
+    assert press_offset("TEST_Acceptance") == press_offset("M_Main")
+
+
+def test_the_list_of_acceptance_checks_matches_the_source_and_the_header() -> None:
+    acceptance = source("TEST_Acceptance")
+    constant = re.search(r"ALL_CHECKS\s+As String = (.*?)'Every check", acceptance, re.S)
+    assert constant is not None
+    declared = "".join(re.findall(r'"([A-Z_,]+)"', constant.group(1))).split(",")
+    run_order = re.findall(r'^\s+RunCheck "(\w+)"', procedure("TEST_Acceptance", "RunAll"), re.M)
+    cases = re.findall(r'^\s+Case "(\w+)"', procedure("TEST_Acceptance", "RunCheck"), re.M)
+    assert declared == run_order == cases
+    assert set(declared) == set(HOST_INDEPENDENT) | set(EXCEL_ONLY)
+    named = re.findall(r"(?:The|Runs the) (\w+(?:-\w+)?) (?:Check functions|checks in)", acceptance)
+    assert len(named) == 3, named
+    assert {WORDS[word.lower()] for word in named} == {len(declared)}
