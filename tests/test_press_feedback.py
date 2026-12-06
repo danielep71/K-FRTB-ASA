@@ -86,15 +86,17 @@ def test_the_press_is_skipped_in_silent_mode_released_on_an_error_and_redrawn_be
     lines = statements(body)
     assert lines[0] == "On Error GoTo FeedbackFailed"
     assert lines.index("If Not mSilent And Not mPressing Then") < lines.index("Set Target = ClickedShape()")
-    order = ["Set Target = ClickedShape()", "mPressing = True", "AllowShapeChanges Target.Parent", "PressShape Target",
-             "Hold PRESS_HOLD_SECONDS", "ReleaseShape", "Hold PRESS_REDRAW_SECONDS",
-             "mPressing = False"]
+    order = ["Set Target = ClickedShape()", "mPressing = True", "WasSaved = ThisWorkbook.Saved", "SavedKept = True",
+             "AllowShapeChanges Target.Parent", "PressShape Target", "Hold PRESS_HOLD_SECONDS", "ReleaseShape",
+             "Hold PRESS_REDRAW_SECONDS", "ThisWorkbook.Saved = WasSaved", "mPressing = False"]
     assert [lines.index(step) for step in order] == sorted(lines.index(step) for step in order)
     # Excel has no Application.ScreenRefresh (a Word method): calling it raised and skipped the redraw wait
     assert not any("ScreenRefresh" in line for line in lines)
     assert "DoEvents" in procedure("M_Main", "Hold")
     handler = body[body.index("FeedbackFailed:"):]
     assert "On Error Resume Next" in handler and "mPressing = False" in handler and "ReleaseShape" in handler
+    # A press changes nothing the workbook keeps, so it asks for no save on closing
+    assert "If SavedKept Then ThisWorkbook.Saved = WasSaved" in handler
 
 
 def test_a_second_click_during_the_press_does_nothing() -> None:

@@ -1744,7 +1744,10 @@ Public Sub PressFeedback()
 '   The waits let Excel handle other clicks (DoEvents), so a second click
 '   during the press runs its macro inside this one: mPressing makes that
 '   macro stop at ButtonBlocked. Sheets protected for the interface only let
-'   VBA move a shape and change its fill. Excel has no Application.ScreenRefresh
+'   VBA move a shape and change its fill. The press puts back the place and
+'   fill it changed, so it puts back ThisWorkbook.Saved too: a click on a
+'   triangle, which only shows or hides the bar, asks for no save on closing.
+'   Excel has no Application.ScreenRefresh
 '   (a Word method): the waits are what let Excel draw the shape.
 '
 ' UPDATED
@@ -1757,6 +1760,8 @@ Public Sub PressFeedback()
     Const PROC_NAME             As String = "M_Main.PressFeedback"
 
     Dim Target                  As Object       'The clicked shape, or Nothing
+    Dim WasSaved                As Boolean      'ThisWorkbook.Saved before the press
+    Dim SavedKept               As Boolean      'True once WasSaved holds the flag
 
 '------------------------------------------------------------------------------
 ' PRESS AND RELEASE
@@ -1768,11 +1773,14 @@ Public Sub PressFeedback()
             Set Target = ClickedShape()
             If Not Target Is Nothing Then
                 mPressing = True
+                WasSaved = ThisWorkbook.Saved
+                SavedKept = True
                 AllowShapeChanges Target.Parent
                 PressShape Target
                 Hold PRESS_HOLD_SECONDS
                 ReleaseShape
                 Hold PRESS_REDRAW_SECONDS
+                ThisWorkbook.Saved = WasSaved
                 mPressing = False
             End If
         End If
@@ -1792,6 +1800,7 @@ FeedbackFailed:
         On Error Resume Next
         mPressing = False
         ReleaseShape
+        If SavedKept Then ThisWorkbook.Saved = WasSaved
         Set Target = Nothing
 
 End Sub
