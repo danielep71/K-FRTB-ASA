@@ -81,7 +81,8 @@ Option Explicit
 '   SilentMode: the silent mode in which a button macro opens no message box
 '   and shows no pressed look, for the tests that run a button as a click
 '   runs it. ShowMessageLater, ShowPendingMessage: the message box at the end
-'   of an operation, opened once the button macro has returned.
+'   of an operation, opened once the button macro has returned. Auto_Close,
+'   private, cancels that message when the workbook is closed before it opens.
 '
 ' STATE OWNERSHIP
 '   Each run captures the screen updating and calculation mode, changes them
@@ -93,7 +94,8 @@ Option Explicit
 '   busy state invalidates (mRibbon). It also owns the silent mode (mSilent),
 '   the one shape pressed at a time with its place and fill (mPressedShape,
 '   mPressedLeft, mPressedTop, mPressedFill) and the message waiting to be
-'   shown (mPendingText, mPendingStyle).
+'   shown with the time it is scheduled for (mPendingText, mPendingStyle,
+'   mMessageAt).
 '
 ' KNOWN DEVIATION
 '   The sheet buttons call this module directly, and it writes the Results and
@@ -101,7 +103,7 @@ Option Explicit
 '   sheets itself; there is no separate UI layer yet.
 '
 ' UPDATED
-'   2026-12-06
+'   2026-12-07
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -130,6 +132,7 @@ Option Explicit
     Private mPressedFill    As Long     'Fill color of the pressed shape before the press
     Private mPendingText    As String   'Message to show once the button macro has returned
     Private mPendingStyle   As Long     'Buttons and icon of that message
+    Private mMessageAt      As Date     'When Application.OnTime runs ShowPendingMessage, or 0
     Private mPressing       As Boolean  'True while a button is shown pressed; a second click then does nothing
 
 
@@ -2088,10 +2091,11 @@ Public Sub ShowMessageLater(ByVal messageText As String, ByVal messageStyle As L
 '   A host that refuses OnTime shows the message at once.
 '
 ' DEPENDENCIES
-'   ShowPendingMessage.
+'   ShowPendingMessage, CancelMessageTimer, PendingMessageMacro.
 '
 ' NOTES
-'   The workbook name is quoted for OnTime, with each apostrophe doubled.
+'   The time is kept in mMessageAt, so that Auto_Close can cancel the message
+'   with the same time and macro, as OnTime requires.
 '   OnTime rounds its time to the closest second, so a time 0.25 s ahead could
 '   round back to a second already past and run at once; a whole second needs
 '   no rounding, and the wait is 0.25 to 1.25 s. The time is today's date plus
@@ -2099,7 +2103,7 @@ Public Sub ShowMessageLater(ByVal messageText As String, ByVal messageStyle As L
 '   day.
 '
 ' UPDATED
-'   2026-12-06
+'   2026-12-07
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -2112,13 +2116,15 @@ Public Sub ShowMessageLater(ByVal messageText As String, ByVal messageStyle As L
 '------------------------------------------------------------------------------
     'Show nothing in silent mode
         If mSilent Then Exit Sub
+    'Cancel a message still waiting, so that only one is scheduled
+        CancelMessageTimer
     'Keep the message for ShowPendingMessage
         mPendingText = messageText
         mPendingStyle = messageStyle
     'Ask Excel to show it a moment after the macro has returned; show it at once if that fails
         On Error GoTo ShowAtOnce
-        Application.OnTime Date + (Int(Timer + MESSAGE_DELAY_SECONDS) + 1) / SECONDS_PER_DAY, _
-            "'" & Replace(ThisWorkbook.Name, "'", "''") & "'!ShowPendingMessage"
+        mMessageAt = Date + (Int(Timer + MESSAGE_DELAY_SECONDS) + 1) / SECONDS_PER_DAY
+        Application.OnTime mMessageAt, PendingMessageMacro()
         Exit Sub
 
 '------------------------------------------------------------------------------
@@ -2127,6 +2133,7 @@ Public Sub ShowMessageLater(ByVal messageText As String, ByVal messageStyle As L
 ShowAtOnce:
     'Show the message now
         On Error GoTo 0
+        mMessageAt = 0
         ShowPendingMessage
 
 End Sub
@@ -2151,7 +2158,8 @@ Public Sub ShowPendingMessage()
 '   Nothing
 '
 ' BEHAVIOR
-'   Takes the kept message and forgets it, then shows it, if there was one.
+'   Takes the kept message and forgets it and its time, then shows it, if there
+'   was one.
 '
 ' ERROR POLICY
 '   None
@@ -2163,7 +2171,7 @@ Public Sub ShowPendingMessage()
 '   None
 '
 ' UPDATED
-'   2026-12-06
+'   2026-12-07
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -2179,9 +2187,149 @@ Public Sub ShowPendingMessage()
     'Take the message and forget it, then show it
         MessageText = mPendingText
         mPendingText = vbNullString
+        mMessageAt = 0
         If Len(MessageText) > 0 Then MsgBox MessageText, mPendingStyle, APP_NAME
 
 End Sub
+
+Private Sub Auto_Close()
+
+'
+'------------------------------------------------------------------------------
+'                    CANCEL THE END MESSAGE WHEN THE WORKBOOK CLOSES
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Cancels the end message that ShowMessageLater scheduled and that has not
+'   opened yet.
+'
+' WHY THIS EXISTS
+'   A workbook closed in the second between the end of a run and its message
+'   would leave the timer of Application.OnTime behind; while Excel stays open
+'   with another workbook, Excel would open this workbook again to run
+'   ShowPendingMessage.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Excel runs it when the user closes the workbook. Cancels the scheduled
+'   message, if there is one, and forgets it.
+'
+' ERROR POLICY
+'   Never raises: a timer that has already run or that Excel no longer knows
+'   is ignored.
+'
+' DEPENDENCIES
+'   CancelMessageTimer.
+'
+' NOTES
+'   Private, so that it is not listed among the macros; Excel runs it all the
+'   same. A close that the user then cancels drops the message.
+'
+' UPDATED
+'   2026-12-07
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.Auto_Close"
+
+'------------------------------------------------------------------------------
+' CANCEL
+'------------------------------------------------------------------------------
+    'Cancel the scheduled message and forget it
+        CancelMessageTimer
+        mPendingText = vbNullString
+
+End Sub
+
+Private Sub CancelMessageTimer()
+
+'
+'------------------------------------------------------------------------------
+'                         CANCEL THE SCHEDULED MESSAGE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Cancels the call of ShowPendingMessage that ShowMessageLater scheduled.
+'
+' INPUTS
+'   None. Reads mMessageAt.
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Does nothing when no message is scheduled. Otherwise cancels the call with
+'   the same time and macro that scheduled it and forgets the time.
+'
+' ERROR POLICY
+'   Never raises: a timer that has already run or that Excel no longer knows
+'   is ignored.
+'
+' DEPENDENCIES
+'   PendingMessageMacro.
+'
+' UPDATED
+'   2026-12-07
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.CancelMessageTimer"
+
+'------------------------------------------------------------------------------
+' CANCEL
+'------------------------------------------------------------------------------
+    'Do nothing when no message is scheduled
+        If mMessageAt = 0 Then Exit Sub
+    'Cancel the call, ignoring a timer that has already run, and forget its time
+        On Error Resume Next
+        Application.OnTime mMessageAt, PendingMessageMacro(), , False
+        On Error GoTo 0
+        mMessageAt = 0
+
+End Sub
+
+Private Function PendingMessageMacro() As String
+
+'
+'------------------------------------------------------------------------------
+'                       NAME THE MACRO OF THE END MESSAGE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns ShowPendingMessage of this workbook as Application.OnTime takes it.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   'Workbook name'!ShowPendingMessage, with each apostrophe of the name
+'   doubled.
+'
+' ERROR POLICY
+'   None
+'
+' UPDATED
+'   2026-12-07
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.PendingMessageMacro"
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Quote the workbook name for OnTime
+        PendingMessageMacro = "'" & Replace(ThisWorkbook.Name, "'", "''") & "'!ShowPendingMessage"
+
+End Function
 
 Private Function ClickedShape() As Object
 

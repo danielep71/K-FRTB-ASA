@@ -133,13 +133,30 @@ def test_a_message_at_the_end_of_a_button_opens_once_the_macro_has_returned() ->
         assert "ShowMessageLater" in body, macro
     later = statements(procedure("M_Main", "ShowMessageLater"))
     assert later[0] == "If mSilent Then Exit Sub"
+    assert later[1] == "CancelMessageTimer"
     body = procedure("M_Main", "ShowMessageLater")
     # OnTime rounds to the closest second: a whole second at least the delay ahead never rounds back
-    assert "Application.OnTime Date + (Int(Timer + MESSAGE_DELAY_SECONDS) + 1) / SECONDS_PER_DAY" in body
-    assert "OnTime Now" not in body and "'!ShowPendingMessage\"" in body
+    assert "mMessageAt = Date + (Int(Timer + MESSAGE_DELAY_SECONDS) + 1) / SECONDS_PER_DAY" in body
+    assert "Application.OnTime mMessageAt, PendingMessageMacro()" in body and "OnTime Now" not in body
+    assert "'!ShowPendingMessage\"" in procedure("M_Main", "PendingMessageMacro")
     delay = re.search(r"Private Const MESSAGE_DELAY_SECONDS As Double = ([\d.]+)", source("M_Main"))
     assert delay is not None and float(delay.group(1)) == 0.25
     assert "MsgBox" in procedure("M_Main", "ShowPendingMessage")
+
+
+def test_a_message_still_waiting_is_cancelled_when_the_workbook_closes() -> None:
+    # A timer left behind would make Excel open the closed workbook again to show the message
+    assert statements(procedure("M_Main", "Auto_Close")) == ["CancelMessageTimer", "mPendingText = vbNullString"]
+    assert re.search(r"^Private Sub Auto_Close\(\)", source("M_Main"), re.M)
+    cancel = statements(procedure("M_Main", "CancelMessageTimer"))
+    assert cancel == [
+        "If mMessageAt = 0 Then Exit Sub",
+        "On Error Resume Next",
+        "Application.OnTime mMessageAt, PendingMessageMacro(), , False",
+        "On Error GoTo 0",
+        "mMessageAt = 0",
+    ]
+    assert "mMessageAt = 0" in statements(procedure("M_Main", "ShowPendingMessage"))
 
 
 def test_a_click_runs_the_macro_by_name_in_this_workbook_after_checking_its_binding() -> None:
