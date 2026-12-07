@@ -492,7 +492,7 @@ def acceptance_names():
 
 def test_the_smoke_set_leaves_out_the_three_slow_checks_and_every_name_is_a_check():
     everything, smoke, run = acceptance_names()
-    assert run == everything and len(everything) == 17 and len(set(everything)) == 17
+    assert run == everything and len(everything) == 20 and len(set(everything)) == 20
     assert set(everything) - set(smoke) == {"NUMERIC_TEXT", "DATA_VALIDATION", "KEY_HIGHLIGHTS"}
     assert [name for name in everything if name in smoke] == smoke  # the order they run in
     module = ACCEPTANCE_MODULE.read_text(encoding="cp1252").replace("\r", "")

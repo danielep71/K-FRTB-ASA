@@ -102,7 +102,7 @@ def test_every_callback_exists_in_m_main_and_calls_only_what_the_contract_names(
 def test_a_run_marks_the_workbook_busy_and_idle_again():
     text = MAIN.read_text(encoding="cp1252")
     run = text.split("Private Function ExecuteRun()", 1)[1].split("End Function", 1)[0]
-    assert run.index("SetBusy True") < run.index("ClearOutputs") < run.index("SetBusy False")
+    assert run.index("SetBusy True") < run.index("ExecuteClear") < run.index("SetBusy False")
     assert "mRibbon.Invalidate" in text
 
 
@@ -294,7 +294,8 @@ def test_the_bar_has_start_at_the_top_and_two_triangles_that_toggle_it():
     assert "Name = NAV_TOGGLE_SHOW Then" in toggle and ".Visible = Not shown" in toggle
     # The macro asks for the other state and refreshes the ribbon
     main = procedure_bodies(MAIN)
-    assert main["ToggleNavigationBar"][:2] == ["If mBusy Then Exit Sub", "SetNavigationVisible Not NavigationVisible()"]
+    assert main["ToggleNavigationBar"][:3] == ["PressFeedback", "If ButtonBlocked() Then Exit Sub",
+                                           "SetNavigationVisible Not NavigationVisible()"]
     assert "mRibbon.Invalidate" in " ".join(main["ToggleNavigationBar"])
     config = (REPO_ROOT / "src" / "modules" / "CORE_Config.bas").read_text(encoding="cp1252")
     assert 'NAV_TOGGLE_HIDE As String = "NavToggleHide"' in config and 'NAV_TOGGLE_SHOW As String = "NavToggleShow"' in config

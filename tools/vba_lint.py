@@ -44,10 +44,10 @@ KEYWORDS = {
 
 BUILTINS = {
     "abs", "application", "array", "cbool", "cdbl", "chr", "clng", "cstr", "debug", "dir", "fix", "int",
-    "curdir", "curdir$", "err", "exp", "format", "format$", "iif",
+    "curdir", "curdir$", "doevents", "err", "exp", "format", "format$", "iif",
     "isarray", "isempty", "ismissing", "iserror", "isnumeric", "isobject", "isnull", "cverr",
-    "lbound", "lcase", "lcase$", "left", "left$", "len", "log", "mid", "mid$", "msgbox", "now",
-    "replace", "rgb", "right", "right$", "round", "sgn", "split", "sqr", "thisworkbook", "timer", "trim",
+    "instrrev", "lbound", "lcase", "lcase$", "left", "left$", "len", "log", "mid", "mid$", "msgbox", "now",
+    "replace", "rgb", "right", "right$", "round", "sgn", "split", "sqr", "strcomp", "thisworkbook", "timer", "trim",
     "trim$", "typename", "ubound", "ucase", "ucase$", "val", "vartype", "join", "instr",
     "vba", "vbboolean", "vbcritical", "vbcrlf", "vbdate", "vbdirectory", "vbexclamation", "vbinformation",
     "vbobjecterror", "vbstring", "vbnullstring", "vbyesno", "vbyes", "vbno",
