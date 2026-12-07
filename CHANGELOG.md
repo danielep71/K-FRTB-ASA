@@ -7,6 +7,11 @@ Unreleased describe integrated work, not a published version.
 
 ### Added
 
+- `TEST_Performance.Test_MeasureRunSizes` times the run on synthetic portfolios of about 68, 1,000,
+  5,000 and 20,000 input rows, made of 1, 15, 74 and 294 copies of the sample (#438). It prints one
+  `RUN_TIMING` line per size with the seconds, the status, the total capital and its ratio to the
+  sample's times the copies, which must be 1, then puts the sample back. It runs in desktop Excel by
+  hand, from the Immediate window, and never saves the workbook.
 - The record of the unattended Excel check of December 6, 2026 on `bc73dd9`
   ([`docs/evidence/2026-12-06-excel-check-bc73dd9.md`](docs/evidence/2026-12-06-excel-check-bc73dd9.md),
   #428): 35 of 35 PASS with the full profile, the first on my interactive host with the notes and
