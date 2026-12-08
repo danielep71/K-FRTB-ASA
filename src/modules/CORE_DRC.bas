@@ -544,6 +544,7 @@ Private Sub WriteDrcOutput(ByVal nObl As Long, ByRef oName() As String, ByRef oB
 End Sub
 
 Private Sub WriteBucketHeader(ByVal ws As Object)
+
 '
 '------------------------------------------------------------------------------
 '                        WRITE THE BUCKET TABLE HEADER
@@ -618,6 +619,7 @@ Private Sub WriteBucketHeader(ByVal ws As Object)
 End Sub
 
 Private Sub FormatBucketRows(ByVal ws As Object, ByVal nB As Long)
+
 '
 '------------------------------------------------------------------------------
 '                            FORMAT THE BUCKET ROWS
@@ -668,6 +670,7 @@ Private Sub FormatBucketRows(ByVal ws As Object, ByVal nB As Long)
 End Sub
 
 Private Function MaxL(ByVal a As Long, ByVal b As Long) As Long
+
 '
 '------------------------------------------------------------------------------
 '                            RETURN THE LARGER LONG
@@ -699,6 +702,7 @@ Private Function MaxL(ByVal a As Long, ByVal b As Long) As Long
 End Function
 
 Private Function IsAllowedEquityMaturity(ByVal v As Variant) As Boolean
+
 '
 '------------------------------------------------------------------------------
 '                      TEST THE MATURITY OF A CASH EQUITY

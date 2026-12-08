@@ -1050,11 +1050,16 @@ Private Function CheckButtons(ByRef detail As String) As String
 
 '
 '------------------------------------------------------------------------------
-'                    CHECK THE PLACE AND MACRO OF EACH BUTTON
+'                   CHECK THE PLACE AND MACRO OF EACH BUTTON
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Checks that every button and toggle triangle of every sheet is at its place
 '   and runs its macro of this workbook (#436).
+'
+' WHY THIS EXISTS
+'   The other checks call the macros by their silent entry points, so a button
+'   bound to a wrong or missing macro, or out of its place, would still pass
+'   them.
 '
 ' INPUTS
 '   detail
@@ -1065,8 +1070,17 @@ Private Function CheckButtons(ByRef detail As String) As String
 '   its macro bound to this workbook and no other shape of a sheet runs a
 '   macro; FAIL otherwise; SKIPPED outside Excel.
 '
+' BEHAVIOR
+'   On each managed sheet, checks each button of SheetButtons against its
+'   expected left edge and its macro, then the two triangles at the left of B1,
+'   then reports any other shape that runs a macro.
+'
 ' ERROR POLICY
 '   None. An error is caught by RunCheck.
+'
+' DEPENDENCIES
+'   ManagedSheets, GetSheet, SheetButtons, ExpectedButtonLefts, ShapeExists,
+'   ShapeProblems, NAV_TOGGLE_HIDE, NAV_TOGGLE_SHOW.
 '
 ' NOTES
 '   The places are those M_Setup gives them: the buttons in one row of the
@@ -1167,11 +1181,16 @@ Private Function CheckButtonClicks(ByRef detail As String) As String
 
 '
 '------------------------------------------------------------------------------
-'                       CLICK EVERY BUTTON AS A PERSON DOES
+'                     CLICK EVERY BUTTON AS A PERSON DOES
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Runs every button of every sheet the way a click runs it and checks what the
 '   button promises (#436).
+'
+' WHY THIS EXISTS
+'   Only a run of the macro a shape names shows that a click does what the
+'   button promises; the other checks call the macros by their silent entry
+'   points.
 '
 ' INPUTS
 '   detail
@@ -1195,6 +1214,10 @@ Private Function CheckButtonClicks(ByRef detail As String) As String
 ' ERROR POLICY
 '   An error restores the silent mode, a pressed shape and the active sheet,
 '   then is raised again for RunCheck.
+'
+' DEPENDENCIES
+'   SetSilentMode, ReleaseShape, SetNavigationVisible (M_Main), ManagedSheets,
+'   GetSheet, SheetButtons, ClickProblems.
 '
 ' NOTES
 '   Run it with the sample inputs: the run and the regression test compare
@@ -1251,7 +1274,8 @@ Private Function CheckButtonClicks(ByRef detail As String) As String
             ButtonList = SheetButtons(ManagedSheet.Name)
             If Not IsEmpty(ButtonList) Then
                 For ButtonIndex = LBound(ButtonList) To UBound(ButtonList)
-                    Problems = Problems & ClickProblems(ManagedSheet, "btn_" & CStr(ButtonList(ButtonIndex)(1)), OutputsFilled)
+                    Problems = Problems & _
+                        ClickProblems(ManagedSheet, "btn_" & CStr(ButtonList(ButtonIndex)(1)), OutputsFilled)
                     ClickCount = ClickCount + 1
                 Next ButtonIndex
             End If
@@ -1311,11 +1335,15 @@ Private Function CheckPressFeedback(ByRef detail As String) As String
 
 '
 '------------------------------------------------------------------------------
-'                        CHECK THE PRESSED LOOK OF EACH BUTTON
+'                    CHECK THE PRESSED LOOK OF EACH BUTTON
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Presses and releases every button and toggle triangle of every sheet and
 '   checks that it moves, changes its fill and comes back (#436).
+'
+' WHY THIS EXISTS
+'   The pressed look is the only sign that a click was taken; a shape that did
+'   not move, kept its fill or did not come back would otherwise go unnoticed.
 '
 ' INPUTS
 '   detail
@@ -1326,8 +1354,17 @@ Private Function CheckPressFeedback(ByRef detail As String) As String
 '   PRESS_TOLERANCE, with another fill, and came back to its place and fill;
 '   FAIL otherwise; SKIPPED outside Excel.
 '
+' BEHAVIOR
+'   On each managed sheet, for each button and toggle triangle: keeps its place
+'   and fill, presses it, checks its move and its fill, releases it and checks
+'   that its place and fill are back.
+'
 ' ERROR POLICY
 '   An error releases the shape, then is raised again for RunCheck.
+'
+' DEPENDENCIES
+'   PressShape, ReleaseShape (M_Main), ManagedSheets, GetSheet,
+'   PRESS_OFFSET_POINTS, PRESS_TOLERANCE.
 '
 ' NOTES
 '   It calls PressShape and ReleaseShape of M_Main: a click is not simulated
@@ -1357,6 +1394,12 @@ Private Function CheckPressFeedback(ByRef detail As String) As String
     Dim ErrorDescription        As String       'Its description
 
 '------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Route errors to the handler, which releases a pressed shape
+        On Error GoTo Failed
+
+'------------------------------------------------------------------------------
 ' SKIP OUTSIDE EXCEL
 '------------------------------------------------------------------------------
     'Report SKIPPED outside Excel
@@ -1370,7 +1413,6 @@ Private Function CheckPressFeedback(ByRef detail As String) As String
 ' PRESS AND RELEASE EACH SHAPE
 '------------------------------------------------------------------------------
     'Press each button and triangle, check it, release it and check it again
-        On Error GoTo Failed
         SheetNames = ManagedSheets()
         For SheetIndex = LBound(SheetNames) To UBound(SheetNames)
             Set ManagedSheet = GetSheet(CStr(SheetNames(SheetIndex)))
@@ -1504,13 +1546,18 @@ Private Function ShapeProblems( _
 End Function
 
 Private Function ExpectedButtonLefts(ByVal ws As Object, ByVal buttonList As Variant) As Variant
+
 '
 '------------------------------------------------------------------------------
-'                    RETURN WHERE THE BUTTONS OF A SHEET START
+'                  RETURN WHERE THE BUTTONS OF A SHEET START
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the left edge each button of a sheet is expected at, from the place
 '   M_Setup.AddButtonRow gives them.
+'
+' WHY THIS EXISTS
+'   CheckButtons needs the place each button should have; it is computed here
+'   from the rule of M_Setup.AddButtonRow, not read from the shapes it checks.
 '
 ' INPUTS
 '   ws
@@ -1525,8 +1572,22 @@ Private Function ExpectedButtonLefts(ByVal ws As Object, ByVal buttonList As Var
 '   before the right end of the title bar, but never starting before the end of
 '   the title.
 '
+' BEHAVIOR
+'   Adds the widths of the buttons and the gaps between them, finds the right
+'   end of the title bar by walking back from column 60 to the first cell with
+'   COLOR_TITLE_BAR, right-aligns the row 8 points before it, moves it after
+'   the estimated end of the title when it would cover it, then places each
+'   button after the one before it.
+'
 ' ERROR POLICY
 '   None
+'
+' DEPENDENCIES
+'   COLOR_TITLE_BAR, LAYOUT_FIRST_COL.
+'
+' NOTES
+'   The end of the title is estimated as M_Setup estimates it: 11 points per
+'   character of the title plus 18.
 '
 ' UPDATED
 '   2026-12-06
@@ -1579,11 +1640,15 @@ Private Function ClickProblems( _
     ByRef outputsFilled As Boolean) As String
 '
 '------------------------------------------------------------------------------
-'                   CLICK ONE BUTTON AND CHECK WHAT IT PROMISES
+'                 CLICK ONE BUTTON AND CHECK WHAT IT PROMISES
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Clicks one shape with ClickButton and returns the problems of what its macro
 '   did.
+'
+' WHY THIS EXISTS
+'   CheckButtonClicks clicks every shape and some of them twice; the click and
+'   the checks of one shape stay in one place.
 '
 ' INPUTS
 '   ws
@@ -1609,6 +1674,14 @@ Private Function ClickProblems( _
 '
 ' ERROR POLICY
 '   An error of the macro is raised to the caller.
+'
+' DEPENDENCIES
+'   ClickButton, MacroOf, LastRunStatus, CompareSummary,
+'   AcceptanceSampleExpected, PlaceholderProblems, TableCell, GetSheet,
+'   NavigationVisible.
+'
+' NOTES
+'   None
 '
 ' UPDATED
 '   2026-12-06
@@ -1689,6 +1762,7 @@ Private Function ClickProblems( _
 End Function
 
 Private Function MacroOf(ByVal button As Object) As String
+
 '
 '------------------------------------------------------------------------------
 '                         RETURN THE MACRO OF A SHAPE
@@ -1726,9 +1800,10 @@ Private Function MacroOf(ByVal button As Object) As String
 End Function
 
 Private Function BoundHere(ByVal button As Object) As Boolean
+
 '
 '------------------------------------------------------------------------------
-'                   TEST WHETHER A SHAPE RUNS A MACRO OF HERE
+'                  TEST WHETHER A SHAPE RUNS A MACRO OF HERE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns True when the macro of a shape is one of this workbook.
@@ -1745,8 +1820,17 @@ Private Function BoundHere(ByVal button As Object) As Boolean
 '   True for a plain macro name, for [0]! (this workbook, as a shape from a
 '   template reads) and for the name of this workbook, quoted or not.
 '
+' BEHAVIOR
+'   Takes the text of OnAction before its last "!"; a text without one is a
+'   macro of this workbook. Takes the quotes off that name and compares it with
+'   the name of this workbook, ignoring case; [0] also stands for this
+'   workbook.
+'
 ' ERROR POLICY
 '   None
+'
+' DEPENDENCIES
+'   ThisWorkbook.Name, TEXT_COMPARE.
 '
 ' NOTES
 '   Only the quotes around the name are taken off; two apostrophes inside it are
@@ -1786,6 +1870,7 @@ Private Function BoundHere(ByVal button As Object) As Boolean
 End Function
 
 Private Sub ClickButton(ByVal ws As Object, ByVal button As Object)
+
 '
 '------------------------------------------------------------------------------
 '                         RUN A SHAPE AS A CLICK DOES
@@ -3233,7 +3318,8 @@ Private Function CheckNavigation(ByRef detail As String) As String
                     " buttons, not " & InnerIndex & "; "
             End If
             For ShapeIndex = 0 To InnerIndex - 1
-                If Not ShapeExists(ManagedSheet, "btn_" & CStr(SheetButtonList(LBound(SheetButtonList) + ShapeIndex)(1))) Then
+                If Not ShapeExists(ManagedSheet, _
+                    "btn_" & CStr(SheetButtonList(LBound(SheetButtonList) + ShapeIndex)(1))) Then
                     Problems = Problems & ManagedSheet.Name & " has no button for " & _
                         CStr(SheetButtonList(LBound(SheetButtonList) + ShapeIndex)(1)) & "; "
                 End If
@@ -3255,7 +3341,8 @@ Private Function CheckNavigation(ByRef detail As String) As String
             NavWidth(SheetIndex) = ManagedSheet.Columns(1).Width
             SheetButtonList = SheetButtons(ManagedSheet.Name)
             If Not IsEmpty(SheetButtonList) Then
-                ButtonLeft(SheetIndex) = ManagedSheet.Shapes("btn_" & CStr(SheetButtonList(LBound(SheetButtonList))(1))).Left
+                ButtonLeft(SheetIndex) = _
+                    ManagedSheet.Shapes("btn_" & CStr(SheetButtonList(LBound(SheetButtonList))(1))).Left
             End If
         Next SheetIndex
         For ToggleStep = 0 To 1

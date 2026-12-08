@@ -165,27 +165,27 @@ Public Sub RunRRAO()
 '------------------------------------------------------------------------------
     'Read rows until the first two columns are both blank
         Do While Not (IsBlank(TableCell(InputSheet, RowIndex, 1).Value) And _
-                IsBlank(TableCell(InputSheet, RowIndex, 2).Value))
+            IsBlank(TableCell(InputSheet, RowIndex, 2).Value))
             'Name the row for the Log
-                Source = SH_IN_RRAO & " row " & RowIndex
+            Source = SH_IN_RRAO & " row " & RowIndex
             'Look up the risk weight of the category
-                Category = ToText(TableCell(InputSheet, RowIndex, 2).Value)
-                RiskWeight = RraoRiskWeight(Category, Found)
+            Category = ToText(TableCell(InputSheet, RowIndex, 2).Value)
+            RiskWeight = RraoRiskWeight(Category, Found)
             'Log and skip a row that cannot be used, add the others
-                If Not Found Then
-                    LogMessage "ERROR", Source, "Unknown RRAO category '" & Category & "'; row skipped", _
-                        findingCode:="RRAO-CATEGORY-UNKNOWN", findingField:="Category"
-                ElseIf Not IsNumber(TableCell(InputSheet, RowIndex, 3).Value) Then
-                    LogMessage "ERROR", Source, "Gross notional is not numeric; row skipped", _
-                        findingCode:="RRAO-NOTIONAL-NOT-NUMERIC", findingField:="GrossNotional"
-                ElseIf ToDouble(TableCell(InputSheet, RowIndex, 3).Value, 0#) < 0# Then
-                    LogMessage "ERROR", Source, "Gross notional must be non-negative; row skipped", _
-                        findingCode:="RRAO-NOTIONAL-NEGATIVE", findingField:="GrossNotional"
-                Else
-                    mTotal = mTotal + RiskWeight * ToDouble(TableCell(InputSheet, RowIndex, 3).Value, 0#)
-                End If
+            If Not Found Then
+                LogMessage "ERROR", Source, "Unknown RRAO category '" & Category & "'; row skipped", _
+                    findingCode:="RRAO-CATEGORY-UNKNOWN", findingField:="Category"
+            ElseIf Not IsNumber(TableCell(InputSheet, RowIndex, 3).Value) Then
+                LogMessage "ERROR", Source, "Gross notional is not numeric; row skipped", _
+                    findingCode:="RRAO-NOTIONAL-NOT-NUMERIC", findingField:="GrossNotional"
+            ElseIf ToDouble(TableCell(InputSheet, RowIndex, 3).Value, 0#) < 0# Then
+                LogMessage "ERROR", Source, "Gross notional must be non-negative; row skipped", _
+                    findingCode:="RRAO-NOTIONAL-NEGATIVE", findingField:="GrossNotional"
+            Else
+                mTotal = mTotal + RiskWeight * ToDouble(TableCell(InputSheet, RowIndex, 3).Value, 0#)
+            End If
             'Move to the next row
-                RowIndex = RowIndex + 1
+            RowIndex = RowIndex + 1
         Loop
 
 End Sub

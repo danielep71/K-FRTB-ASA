@@ -727,7 +727,8 @@ Private Sub RemoveDefaultSheets()
             Set CurrentSheet = ThisWorkbook.Worksheets(Index)
             If Not IsManaged(CurrentSheet.Name) Then
                 If IsBlank(CurrentSheet.Cells(1, 1).Value) And IsBlank(CurrentSheet.Cells(2, 1).Value) And _
-                    IsBlank(CurrentSheet.Cells(1, 2).Value) And IsBlank(CurrentSheet.Cells(1, LAYOUT_FIRST_COL).Value) Then
+                    IsBlank(CurrentSheet.Cells(1, 2).Value) And _
+                    IsBlank(CurrentSheet.Cells(1, LAYOUT_FIRST_COL).Value) Then
                     On Error Resume Next
                     CurrentSheet.Delete
                     On Error GoTo 0
@@ -849,7 +850,7 @@ Private Sub ApplyFrame( _
         ws.Rows(4).RowHeight = 9.95
     'Set the page setup, with the repeated title rows chosen by sheet
         With ws.PageSetup
-            .PrintArea = ""
+            .PrintArea = vbNullString
             .Orientation = 2  'xlLandscape
             .PaperSize = 9  'xlPaperA4
             .Zoom = False
@@ -859,7 +860,7 @@ Private Sub ApplyFrame( _
             .RightMargin = 18
             .TopMargin = 36
             .BottomMargin = 36
-            .CenterHeader = ""
+            .CenterHeader = vbNullString
             .CenterFooter = "&""Aptos,Regular""&9Page &P of &N"
             If ws.Name = SH_README Or ws.Name = SH_HOME Then
                 .PrintTitleRows = "$1:$3"
@@ -1845,7 +1846,9 @@ Private Sub AddButtonRow(ByVal ws As Object)
     'Add each button as a rounded rectangle with its caption, macro and style
         For Index = 0 To ButtonCount - 1
             Set Button = Nothing
-            Set Button = ws.Shapes.AddShape(5, ButtonLeft, ws.Cells(2, 1).Top + 3.5, ButtonWidths(Index), 19.5)  'msoShapeRoundedRectangle
+            'Add a rounded rectangle (msoShapeRoundedRectangle)
+            Set Button = ws.Shapes.AddShape(5, ButtonLeft, ws.Cells(2, 1).Top + 3.5, _
+                ButtonWidths(Index), 19.5)
             If Not Button Is Nothing Then
                 IsPrimary = (CStr(ButtonDefs(LBound(ButtonDefs) + Index)(1)) = "RunFRTB")
                 Button.Name = "btn_" & CStr(ButtonDefs(LBound(ButtonDefs) + Index)(1))
