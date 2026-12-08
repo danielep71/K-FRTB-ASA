@@ -279,6 +279,14 @@ Unreleased describe integrated work, not a published version.
 
 ### Changed
 
+- Every VBA module is back in the house style (#440): a blank line after each signature, centered
+  procedure titles, the nine header fields in every public and long procedure, `On Error` in
+  `INITIALIZE` and the clean exit in `EXIT PROCEDURE` where moving them changes nothing, lines of at
+  most 120 characters, `vbNullString` for the empty string and an explicit compare mode in `InStr`.
+  Nothing a module does changes. Three places keep their layout: `M_Main.ShowMessageLater`, whose
+  handler only covers `Application.OnTime`; `TEST_Acceptance.CheckButtonClicks`, which reads the
+  active sheet only in Excel; and the expected values that `tools/update_expected.py` writes into
+  `M_Setup.WriteExpectedRows`.
 - The message at the end of **Run FRTB-SA** and **Run regression test** opens through
   `Application.OnTime` at the first whole second at least a quarter of a second after the macro
   has returned (`OnTime` rounds its time to the closest second), so Excel has been idle long enough

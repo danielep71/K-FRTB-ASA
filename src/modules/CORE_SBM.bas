@@ -361,6 +361,7 @@ End Function
 '
 
 Private Sub ResetStore()
+
 '
 '------------------------------------------------------------------------------
 '                         EMPTY THE RISK FACTOR STORE
@@ -400,6 +401,7 @@ Private Sub ResetStore()
 End Sub
 
 Private Sub GrowStore()
+
 '
 '------------------------------------------------------------------------------
 '                           DOUBLE THE STORE ARRAYS
@@ -656,6 +658,7 @@ Private Function ValidateCommon( _
 End Function
 
 Private Sub LoadDelta()
+
 '
 '------------------------------------------------------------------------------
 '                             LOAD THE DELTA ROWS
@@ -832,6 +835,7 @@ Private Sub LoadDelta()
 End Sub
 
 Private Function DeltaRiskWeight(ByVal i As Long) As Double
+
 '
 '------------------------------------------------------------------------------
 '                         RETURN THE DELTA RISK WEIGHT
@@ -959,6 +963,7 @@ Private Function IsNameSubType( _
 End Function
 
 Private Sub LoadVega()
+
 '
 '------------------------------------------------------------------------------
 '                              LOAD THE VEGA ROWS
@@ -1138,6 +1143,7 @@ Private Sub LoadVega()
 End Sub
 
 Private Sub LoadCurvature()
+
 '
 '------------------------------------------------------------------------------
 '                           LOAD THE CURVATURE ROWS
@@ -1532,6 +1538,7 @@ Private Function ComUnderlyingCorrelation( _
 End Function
 
 Private Function MaturityCorrelation(ByVal ta As Double, ByVal tb As Double) As Double
+
 '
 '------------------------------------------------------------------------------
 '                       RETURN THE MATURITY CORRELATION
@@ -1617,6 +1624,7 @@ Private Function UnderlyingCorrelation( _
 End Function
 
 Private Function GirrVegaUnderlyingCorrelation(ByVal i As Long, ByVal j As Long) As Double
+
 '
 '------------------------------------------------------------------------------
 '                 RETURN THE GIRR VEGA UNDERLYING CORRELATION
@@ -1894,6 +1902,7 @@ Private Function CrossBucketCorrelation( _
 End Function
 
 Private Function Psi(ByVal x As Double, ByVal y As Double) As Double
+
 '
 '------------------------------------------------------------------------------
 '                       RETURN THE CURVATURE SIGN FACTOR
@@ -1936,6 +1945,7 @@ End Function
 '
 
 Private Sub ComputeComponent(ByVal comp As Long)
+
 '
 '------------------------------------------------------------------------------
 '                             COMPUTE A COMPONENT
@@ -1975,6 +1985,7 @@ Private Sub ComputeComponent(ByVal comp As Long)
 End Sub
 
 Private Sub ComputeRiskClass(ByVal comp As Long, ByVal rcIdx As Long)
+
 '
 '------------------------------------------------------------------------------
 '                             COMPUTE A RISK CLASS
@@ -2389,6 +2400,7 @@ End Function
 '
 
 Private Sub ResetBucketOutput()
+
 '
 '------------------------------------------------------------------------------
 '                           RESET THE BUCKET OUTPUT
@@ -2430,6 +2442,7 @@ Private Sub ResetBucketOutput()
 End Sub
 
 Private Sub FormatBucketOutput()
+
 '
 '------------------------------------------------------------------------------
 '                           FORMAT THE BUCKET OUTPUT
@@ -2557,6 +2570,7 @@ Private Sub WriteBucketRow( _
 End Sub
 
 Private Sub WriteRiskClassOutput()
+
 '
 '------------------------------------------------------------------------------
 '                         WRITE THE RISK CLASS OUTPUT

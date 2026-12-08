@@ -109,13 +109,13 @@ Option Explicit
 '------------------------------------------------------------------------------
 ' PRIVATE CONSTANTS
 '------------------------------------------------------------------------------
-    Private Const XL_CALCULATION_MANUAL As Long = -4135 'xlCalculationManual
-    Private Const MSO_GROUP             As Long = 6     'msoGroup, the Type of a group of shapes
-    Private Const PRESS_OFFSET_POINTS   As Double = 1.5 'How far a pressed button moves: 2 px at 96 dpi
-    Private Const PRESS_HOLD_SECONDS    As Double = 0.12 'How long a button stays pressed
-    Private Const PRESS_REDRAW_SECONDS  As Double = 0.08 'Wait after the release, so the button is drawn back
-    Private Const MESSAGE_DELAY_SECONDS As Double = 0.25 'Idle time before the end message: Excel draws the button back
-    Private Const SECONDS_PER_DAY       As Double = 86400 'Seconds in a day, for a time of Application.OnTime
+    Private Const XL_CALCULATION_MANUAL As Long = -4135     'xlCalculationManual
+    Private Const MSO_GROUP             As Long = 6         'msoGroup, the Type of a group of shapes
+    Private Const PRESS_OFFSET_POINTS   As Double = 1.5     'How far a pressed button moves: 2 px at 96 dpi
+    Private Const PRESS_HOLD_SECONDS    As Double = 0.12    'How long a button stays pressed
+    Private Const PRESS_REDRAW_SECONDS  As Double = 0.08    'Wait after the release, so the button is drawn back
+    Private Const MESSAGE_DELAY_SECONDS As Double = 0.25    'Idle time before the end message: Excel draws the button back
+    Private Const SECONDS_PER_DAY       As Double = 86400   'Seconds in a day, for a time of Application.OnTime
 
 '------------------------------------------------------------------------------
 ' PRIVATE STATE
@@ -145,6 +145,7 @@ Option Explicit
 '
 
 Public Sub RunFRTB()
+
 '
 '------------------------------------------------------------------------------
 '                             RUN THE CALCULATION
@@ -216,6 +217,7 @@ Public Sub RunFRTB()
 End Sub
 
 Public Sub RunFRTB_Silent()
+
 '
 '------------------------------------------------------------------------------
 '                             RUN WITHOUT DIALOGS
@@ -258,6 +260,7 @@ Public Sub RunFRTB_Silent()
 End Sub
 
 Private Sub SetBusy(ByVal busy As Boolean)
+
 '
 '------------------------------------------------------------------------------
 '                          MARK THE RUN BUSY OR IDLE
@@ -292,6 +295,7 @@ Private Sub SetBusy(ByVal busy As Boolean)
 End Sub
 
 Public Function LastRunStatus() As String
+
 '
 '------------------------------------------------------------------------------
 '                          RETURN THE LAST RUN STATUS
@@ -333,6 +337,7 @@ Public Function LastRunStatus() As String
 End Function
 
 Public Sub ClearOutputs()
+
 '
 '------------------------------------------------------------------------------
 '                           CLEAR THE OUTPUT SHEETS
@@ -386,9 +391,10 @@ Public Sub ClearOutputs()
 End Sub
 
 Private Sub ExecuteClear()
+
 '
 '------------------------------------------------------------------------------
-'                         EMPTY THE OUTPUT SHEETS
+'                           EMPTY THE OUTPUT SHEETS
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Empties every output sheet and the log, keeping their headers and a note,
@@ -468,6 +474,7 @@ Private Sub ExecuteClear()
 End Sub
 
 Private Sub ClearResultSheets(ByVal resultsNote As String, ByVal isAlert As Boolean)
+
 '
 '------------------------------------------------------------------------------
 '                           CLEAR THE RESULT SHEETS
@@ -536,7 +543,6 @@ Private Sub ClearResultSheets(ByVal resultsNote As String, ByVal isAlert As Bool
 
 End Sub
 
-
 '
 '------------------------------------------------------------------------------
 '
@@ -546,6 +552,7 @@ End Sub
 '
 
 Public Sub Ribbon_OnLoad(ByVal ribbon As Object)
+
 '
 '------------------------------------------------------------------------------
 '                            KEEP THE RIBBON OBJECT
@@ -589,6 +596,7 @@ Public Sub Ribbon_OnLoad(ByVal ribbon As Object)
 End Sub
 
 Public Sub Ribbon_Run(ByVal control As Object)
+
 '
 '------------------------------------------------------------------------------
 '                                 RIBBON: RUN
@@ -632,6 +640,7 @@ Public Sub Ribbon_Run(ByVal control As Object)
 End Sub
 
 Public Sub Ribbon_Clear(ByVal control As Object)
+
 '
 '------------------------------------------------------------------------------
 '                            RIBBON: CLEAR OUTPUTS
@@ -675,6 +684,7 @@ Public Sub Ribbon_Clear(ByVal control As Object)
 End Sub
 
 Public Sub Ribbon_Test(ByVal control As Object)
+
 '
 '------------------------------------------------------------------------------
 '                             RIBBON: RUN THE TEST
@@ -718,6 +728,7 @@ Public Sub Ribbon_Test(ByVal control As Object)
 End Sub
 
 Public Sub Ribbon_IsIdle(ByVal control As Object, ByRef returnedVal As Variant)
+
 '
 '------------------------------------------------------------------------------
 '                            RIBBON: ENABLED STATE
@@ -761,6 +772,7 @@ Public Sub Ribbon_IsIdle(ByVal control As Object, ByRef returnedVal As Variant)
 End Sub
 
 Public Sub Ribbon_ToggleNav(ByVal control As Object, ByVal pressed As Boolean)
+
 '
 '------------------------------------------------------------------------------
 '                      RIBBON: TOGGLE THE NAVIGATION BAR
@@ -804,6 +816,7 @@ Public Sub Ribbon_ToggleNav(ByVal control As Object, ByVal pressed As Boolean)
 End Sub
 
 Public Sub Ribbon_NavShown(ByVal control As Object, ByRef returnedVal As Variant)
+
 '
 '------------------------------------------------------------------------------
 '                         RIBBON: NAVIGATION BAR STATE
@@ -847,6 +860,7 @@ Public Sub Ribbon_NavShown(ByVal control As Object, ByRef returnedVal As Variant
 End Sub
 
 Public Sub Ribbon_Validate(ByVal control As Object)
+
 '
 '------------------------------------------------------------------------------
 '                           RIBBON: VALIDATE INPUTS
@@ -890,6 +904,7 @@ Public Sub Ribbon_Validate(ByVal control As Object)
 End Sub
 
 Public Sub Ribbon_LoadSample(ByVal control As Object)
+
 '
 '------------------------------------------------------------------------------
 '                           RIBBON: LOAD SAMPLE DATA
@@ -933,6 +948,7 @@ Public Sub Ribbon_LoadSample(ByVal control As Object)
 End Sub
 
 Public Sub Ribbon_ResetParams(ByVal control As Object)
+
 '
 '------------------------------------------------------------------------------
 '                           RIBBON: RESET PARAMETERS
@@ -976,6 +992,7 @@ Public Sub Ribbon_ResetParams(ByVal control As Object)
 End Sub
 
 Public Sub Ribbon_Export(ByVal control As Object)
+
 '
 '------------------------------------------------------------------------------
 '                            RIBBON: EXPORT RESULTS
@@ -1019,6 +1036,7 @@ Public Sub Ribbon_Export(ByVal control As Object)
 End Sub
 
 Public Sub Ribbon_GoTo(ByVal control As Object)
+
 '
 '------------------------------------------------------------------------------
 '                            RIBBON: GO TO A SHEET
@@ -1062,6 +1080,7 @@ Public Sub Ribbon_GoTo(ByVal control As Object)
 End Sub
 
 Public Sub ValidateInputs()
+
 '
 '------------------------------------------------------------------------------
 '                             VALIDATE THE INPUTS
@@ -1117,6 +1136,7 @@ Public Sub ValidateInputs()
 End Sub
 
 Public Sub ValidateInputs_Silent()
+
 '
 '------------------------------------------------------------------------------
 '                           VALIDATE WITHOUT DIALOGS
@@ -1158,6 +1178,7 @@ Public Sub ValidateInputs_Silent()
 End Sub
 
 Private Function ExecuteValidation() As Boolean
+
 '
 '------------------------------------------------------------------------------
 '                             EXECUTE A VALIDATION
@@ -1274,6 +1295,7 @@ Failed:
 End Function
 
 Public Sub LoadSampleDataAsked()
+
 '
 '------------------------------------------------------------------------------
 '                    LOAD SAMPLE DATA AFTER A CONFIRMATION
@@ -1321,6 +1343,7 @@ Public Sub LoadSampleDataAsked()
 End Sub
 
 Public Sub ResetParametersAsked()
+
 '
 '------------------------------------------------------------------------------
 '                  RESET THE PARAMETERS AFTER A CONFIRMATION
@@ -1368,6 +1391,7 @@ Public Sub ResetParametersAsked()
 End Sub
 
 Public Sub ExportResults()
+
 '
 '------------------------------------------------------------------------------
 '                              EXPORT THE RESULTS
@@ -1423,6 +1447,7 @@ Public Sub ExportResults()
 End Sub
 
 Public Function ExportResultsTo(ByVal path As String) As String
+
 '
 '------------------------------------------------------------------------------
 '                         EXPORT THE RESULTS TO A FILE
@@ -1541,6 +1566,7 @@ Failed:
 End Function
 
 Private Function DefaultExportPath() As String
+
 '
 '------------------------------------------------------------------------------
 '                             NAME THE EXPORT FILE
@@ -1593,6 +1619,7 @@ Private Function DefaultExportPath() As String
 End Function
 
 Public Sub GoToSheet(ByVal sheetName As String)
+
 '
 '------------------------------------------------------------------------------
 '                                GO TO A SHEET
@@ -1645,7 +1672,7 @@ Public Sub ToggleNavigationBar()
 
 '
 '------------------------------------------------------------------------------
-'                     TOGGLE THE NAVIGATION BAR FROM A SHEET
+'                    TOGGLE THE NAVIGATION BAR FROM A SHEET
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Shows the navigation bar when it is hidden and hides it when it is shown.
@@ -1695,7 +1722,6 @@ Public Sub ToggleNavigationBar()
 
 End Sub
 
-
 '
 '------------------------------------------------------------------------------
 '
@@ -1708,7 +1734,7 @@ Public Sub PressFeedback()
 
 '
 '------------------------------------------------------------------------------
-'                        SHOW THE CLICKED BUTTON PRESSED
+'                       SHOW THE CLICKED BUTTON PRESSED
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Shows the clicked button pressed for an instant and draws it back before the
@@ -1767,10 +1793,14 @@ Public Sub PressFeedback()
     Dim SavedKept               As Boolean      'True once WasSaved holds the flag
 
 '------------------------------------------------------------------------------
-' PRESS AND RELEASE
+' INITIALIZE
 '------------------------------------------------------------------------------
     'Route errors to the handler, which puts the shape back
         On Error GoTo FeedbackFailed
+
+'------------------------------------------------------------------------------
+' PRESS AND RELEASE
+'------------------------------------------------------------------------------
     'Press, hold, release and redraw the clicked shape, unless in silent mode or inside another press
         If Not mSilent And Not mPressing Then
             Set Target = ClickedShape()
@@ -1812,7 +1842,7 @@ Public Sub PressShape(ByVal target As Object)
 
 '
 '------------------------------------------------------------------------------
-'                              PRESS ONE SHAPE
+'                               PRESS ONE SHAPE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Moves a shape PRESS_OFFSET_POINTS down and to the right and changes its fill,
@@ -1871,7 +1901,7 @@ Public Sub ReleaseShape()
 
 '
 '------------------------------------------------------------------------------
-'                             RELEASE THE SHAPE
+'                              RELEASE THE SHAPE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Puts the pressed shape back in its place and its fill.
@@ -1930,7 +1960,7 @@ Public Function ButtonBlocked() As Boolean
 
 '
 '------------------------------------------------------------------------------
-'                    TELL A BUTTON MACRO TO DO NOTHING
+'                      TELL A BUTTON MACRO TO DO NOTHING
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns True while a button is shown pressed or a run is in progress.
@@ -2018,7 +2048,7 @@ Public Function SilentMode() As Boolean
 
 '
 '------------------------------------------------------------------------------
-'                           RETURN THE SILENT MODE
+'                            RETURN THE SILENT MODE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns True while the silent mode is on.
@@ -2060,7 +2090,7 @@ Public Sub ShowMessageLater(ByVal messageText As String, ByVal messageStyle As L
 
 '
 '------------------------------------------------------------------------------
-'                    SHOW A MESSAGE ONCE THE MACRO HAS RETURNED
+'                  SHOW A MESSAGE ONCE THE MACRO HAS RETURNED
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Opens a message box once the button macro that asks for it has returned.
@@ -2142,7 +2172,7 @@ Public Sub ShowPendingMessage()
 
 '
 '------------------------------------------------------------------------------
-'                         SHOW THE MESSAGE KEPT FOR LATER
+'                       SHOW THE MESSAGE KEPT FOR LATER
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Opens the message box that ShowMessageLater kept.
@@ -2196,7 +2226,7 @@ Private Sub Auto_Close()
 
 '
 '------------------------------------------------------------------------------
-'                    CANCEL THE END MESSAGE WHEN THE WORKBOOK CLOSES
+'               CANCEL THE END MESSAGE WHEN THE WORKBOOK CLOSES
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Cancels the end message that ShowMessageLater scheduled and that has not
@@ -2299,7 +2329,7 @@ Private Function PendingMessageMacro() As String
 
 '
 '------------------------------------------------------------------------------
-'                       NAME THE MACRO OF THE END MESSAGE
+'                      NAME THE MACRO OF THE END MESSAGE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns ShowPendingMessage of this workbook as Application.OnTime takes it.
@@ -2335,10 +2365,15 @@ Private Function ClickedShape() As Object
 
 '
 '------------------------------------------------------------------------------
-'                          FIND THE CLICKED SHAPE
+'                            FIND THE CLICKED SHAPE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the shape whose click started the macro, or Nothing.
+'
+' WHY THIS EXISTS
+'   PressFeedback needs the shape to press. A click on a shape inside a group
+'   gives the name of the member, not of the group, so a search of the sheet
+'   alone would miss it.
 '
 ' INPUTS
 '   None. Reads Application.Caller and the shapes of the active sheet.
@@ -2347,8 +2382,16 @@ Private Function ClickedShape() As Object
 '   The clicked shape; Nothing when the macro was not started by a click on a
 '   shape of the active sheet, or when the caller is a whole group.
 '
+' BEHAVIOR
+'   Reads the name of the caller and returns Nothing when there is none. Looks
+'   for a shape of that name on the active sheet, then among the members of
+'   each group, and returns it unless it is a whole group.
+'
 ' ERROR POLICY
 '   An error value or an unknown name returns Nothing.
+'
+' DEPENDENCIES
+'   Application.Caller, MSO_GROUP.
 '
 ' NOTES
 '   For a shape inside a group, Application.Caller is the name of the member,
@@ -2404,7 +2447,7 @@ Private Function PressedColor(ByVal fillColor As Long) As Long
 
 '
 '------------------------------------------------------------------------------
-'                        RETURN THE COLOR OF A PRESS
+'                         RETURN THE COLOR OF A PRESS
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the fill of a pressed shape: lighter than a dark fill, darker than a
@@ -2457,7 +2500,7 @@ Private Sub Hold(ByVal seconds As Double)
 
 '
 '------------------------------------------------------------------------------
-'                              WAIT A MOMENT
+'                                WAIT A MOMENT
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Waits the given seconds and lets Excel draw meanwhile.
@@ -2497,7 +2540,6 @@ Private Sub Hold(ByVal seconds As Double)
 
 End Sub
 
-
 '
 '------------------------------------------------------------------------------
 '
@@ -2507,6 +2549,7 @@ End Sub
 '
 
 Private Function ExecuteRun() As Boolean
+
 '
 '------------------------------------------------------------------------------
 '                                EXECUTE A RUN
@@ -2630,6 +2673,7 @@ Failed:
 End Function
 
 Private Sub CaptureSettings(ByRef savedScreen As Boolean, ByRef savedCalculation As Long, ByRef captured As Boolean)
+
 '
 '------------------------------------------------------------------------------
 '                          CAPTURE THE EXCEL SETTINGS
@@ -2671,6 +2715,7 @@ Private Sub CaptureSettings(ByRef savedScreen As Boolean, ByRef savedCalculation
 End Sub
 
 Private Sub RestoreSettings(ByVal savedScreen As Boolean, ByVal savedCalculation As Long)
+
 '
 '------------------------------------------------------------------------------
 '                          RESTORE THE EXCEL SETTINGS
@@ -2704,7 +2749,6 @@ Private Sub RestoreSettings(ByVal savedScreen As Boolean, ByVal savedCalculation
 
 End Sub
 
-
 '
 '------------------------------------------------------------------------------
 '
@@ -2714,6 +2758,7 @@ End Sub
 '
 
 Private Sub WriteSummary()
+
 '
 '------------------------------------------------------------------------------
 '                              WRITE THE SUMMARY
@@ -2816,6 +2861,7 @@ Private Sub WriteSummary()
 End Sub
 
 Private Sub PutSummary(ByVal ws As Object, ByVal i As Long, ByVal item As String, ByVal value As Variant)
+
 '
 '------------------------------------------------------------------------------
 '                             WRITE A SUMMARY ROW
@@ -2850,6 +2896,7 @@ Private Sub PutSummary(ByVal ws As Object, ByVal i As Long, ByVal item As String
 End Sub
 
 Private Sub WriteResultsSheet(ByVal best As Long, ByVal sbm As Double, ByVal drc As Double, ByVal rrao As Double)
+
 '
 '------------------------------------------------------------------------------
 '                           WRITE THE RESULTS SHEET
@@ -2994,6 +3041,7 @@ Private Sub WriteResultsSheet(ByVal best As Long, ByVal sbm As Double, ByVal drc
 End Sub
 
 Private Sub WriteKeyRow(ByVal ws As Object, ByVal r As Long, ByVal label As String, ByVal value As Variant)
+
 '
 '------------------------------------------------------------------------------
 '                               WRITE A KEY ROW
@@ -3038,6 +3086,7 @@ Private Sub WriteKeyRow(ByVal ws As Object, ByVal r As Long, ByVal label As Stri
 End Sub
 
 Private Sub WriteSectionHeading(ByVal ws As Object, ByVal r As Long, ByVal text As String, ByVal nCols As Long)
+
 '
 '------------------------------------------------------------------------------
 '                           WRITE A SECTION HEADING
@@ -3088,6 +3137,7 @@ Private Sub WriteSectionHeading(ByVal ws As Object, ByVal r As Long, ByVal text 
 End Sub
 
 Private Sub StyleTotalRow(ByVal ws As Object, ByVal r As Long, ByVal nCols As Long)
+
 '
 '------------------------------------------------------------------------------
 '                              STYLE A TOTAL ROW
@@ -3126,6 +3176,7 @@ Private Sub StyleTotalRow(ByVal ws As Object, ByVal r As Long, ByVal nCols As Lo
 End Sub
 
 Private Sub StyleNote(ByVal cell As Object, ByVal isAlert As Boolean)
+
 '
 '------------------------------------------------------------------------------
 '                                 STYLE A NOTE
@@ -3168,6 +3219,7 @@ Private Sub StyleNote(ByVal cell As Object, ByVal isAlert As Boolean)
 End Sub
 
 Public Function OutSummaryValue(ByVal item As String) As Variant
+
 '
 '------------------------------------------------------------------------------
 '                             READ A SUMMARY VALUE

@@ -82,7 +82,7 @@ Public Sub Test_MeasureRunSizes()
 
 '
 '------------------------------------------------------------------------------
-'                    TIME THE RUN ON PORTFOLIOS OF GROWING SIZE
+'                  TIME THE RUN ON PORTFOLIOS OF GROWING SIZE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Times RunFRTB_Silent on 1, 15, 74 and 294 copies of the sample input rows
@@ -188,7 +188,6 @@ Public Function Test_MeasureRunSizes_Silent() As Long
 
 End Function
 
-
 '
 '------------------------------------------------------------------------------
 '
@@ -201,7 +200,7 @@ Private Function MeasureRunSizes(ByVal copyCounts As String) As String
 
 '
 '------------------------------------------------------------------------------
-'                      TIME THE RUN ON THE GIVEN SIZES
+'                       TIME THE RUN ON THE GIVEN SIZES
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Times RunFRTB_Silent on each count of copies of the sample input rows.
@@ -257,11 +256,16 @@ Private Function MeasureRunSizes(ByVal copyCounts As String) As String
     Dim ErrorDescription        As String       'Captured error description
 
 '------------------------------------------------------------------------------
-' MEASURE
+' INITIALIZE
 '------------------------------------------------------------------------------
     'Route errors to the handler, which puts the sample back
         On Error GoTo Failed
+    'Start with every size as expected
         mAllAsExpected = True
+
+'------------------------------------------------------------------------------
+' MEASURE
+'------------------------------------------------------------------------------
     'Time the run on each size
         Counts = Split(copyCounts, ",")
         For Index = LBound(Counts) To UBound(Counts)
@@ -294,6 +298,11 @@ Private Function MeasureRunSizes(ByVal copyCounts As String) As String
         FillInputs 0
         ClearOutputs
         MeasureRunSizes = Report
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Leave before the error handler
         Exit Function
 
 '------------------------------------------------------------------------------
@@ -313,7 +322,6 @@ CleanUp:
         Err.Raise ErrorNumber, ErrorSource, ErrorDescription
 
 End Function
-
 
 Private Function FillInputs(ByVal copies As Long) As Long
 
@@ -409,7 +417,7 @@ Private Function CopySheetRows(ByVal ws As Object, ByVal copies As Long) As Long
 
 '
 '------------------------------------------------------------------------------
-'                     WRITE COPIES OF THE ROWS OF ONE SHEET
+'                    WRITE COPIES OF THE ROWS OF ONE SHEET
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Replaces the data rows of an input sheet with copies of them.
@@ -491,7 +499,8 @@ Private Function CopySheetRows(ByVal ws As Object, ByVal copies As Long) As Long
         Next CopyIndex
     'Write them in one call
         ws.Range(ws.Cells(LAYOUT_FIRST_DATA_ROW, LAYOUT_FIRST_COL), _
-            ws.Cells(LAYOUT_FIRST_DATA_ROW + SampleRows * copies - 1, LAYOUT_FIRST_COL + ColumnCount - 1)).Value = Copied
+            ws.Cells(LAYOUT_FIRST_DATA_ROW + SampleRows * copies - 1, _
+                LAYOUT_FIRST_COL + ColumnCount - 1)).Value = Copied
         CopySheetRows = SampleRows * copies
 
 End Function

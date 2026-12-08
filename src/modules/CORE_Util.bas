@@ -89,6 +89,7 @@ Option Private Module
 ' PRIVATE CONSTANTS
 '------------------------------------------------------------------------------
     Private Const TAG_SCAN_ROWS     As Long = 1000  'Rows searched for a table tag
+    Private Const BINARY_COMPARE    As Long = 0     'vbBinaryCompare
 
 '------------------------------------------------------------------------------
 ' PUBLIC CONSTANTS
@@ -3250,7 +3251,7 @@ Public Sub LogMessage( _
 '------------------------------------------------------------------------------
     'Without a row, read it from a source that ends in " row N", and the ID of that row
         If SheetRow = 0 Then
-            MarkerPosition = InStr(source, " row ")
+            MarkerPosition = InStr(1, source, " row ", BINARY_COMPARE)
             If MarkerPosition > 0 Then
                 If IsNumeric(Mid$(source, MarkerPosition + 5)) Then
                     SheetRow = CLng(Mid$(source, MarkerPosition + 5))
@@ -3723,8 +3724,9 @@ Private Sub SetProtection(ByVal turnOn As Boolean)
                             UnlockInputCells TargetSheet
                             ProtectSheet TargetSheet
                         End If
-                        ' A host that takes the option and does not keep it: open the sheet, use the old way from now on,
-                        ' and protect this sheet the old way when the window closes, as the sheets after it are
+                        ' A host that takes the option and does not keep it: open the sheet, use the old
+                        ' way from now on, and protect this sheet the old way when the window closes, as
+                        ' the sheets after it are
                         If Err.Number = 0 Then
                             If Not TargetSheet.ProtectionMode Then
                                 TargetSheet.Unprotect ""
@@ -3972,7 +3974,7 @@ Public Sub AllowShapeChanges(ByVal ws As Object)
 
 '
 '------------------------------------------------------------------------------
-'                     LET A MACRO CHANGE THE SHAPES OF A SHEET
+'                   LET A MACRO CHANGE THE SHAPES OF A SHEET
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Protects a sheet for the interface only again when it lost that option, so a macro can

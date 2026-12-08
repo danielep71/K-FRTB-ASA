@@ -76,6 +76,7 @@ Option Explicit
 '
 
 Public Sub Test_RunRegression()
+
 '
 '------------------------------------------------------------------------------
 '                           RUN THE REGRESSION TEST
@@ -144,6 +145,7 @@ Public Sub Test_RunRegression()
 End Sub
 
 Public Sub Test_RunRegression_Silent()
+
 '
 '------------------------------------------------------------------------------
 '                       RUN THE REGRESSION TEST SILENTLY
@@ -194,7 +196,6 @@ Public Sub Test_RunRegression_Silent()
 
 End Sub
 
-
 '
 '------------------------------------------------------------------------------
 '
@@ -204,6 +205,7 @@ End Sub
 '
 
 Private Function ExecuteRegressionTest(ByRef total As Long) As Long
+
 '
 '------------------------------------------------------------------------------
 '                         EXECUTE THE REGRESSION TEST
@@ -288,6 +290,7 @@ Private Function ExecuteRegressionTest(ByRef total As Long) As Long
 End Function
 
 Private Function CompareExpected(ByRef total As Long) As Long
+
 '
 '------------------------------------------------------------------------------
 '                       COMPARE WITH THE EXPECTED VALUES
@@ -364,7 +367,7 @@ Private Function CompareExpected(ByRef total As Long) As Long
             total = total + 1
             If IsEmpty(ActualResult) Then
                 TableCell(ExpectedSheet, RowIndex, 3).Value = "missing"
-                TableCell(ExpectedSheet, RowIndex, 4).Value = ""
+                TableCell(ExpectedSheet, RowIndex, 4).Value = vbNullString
                 MarkStatus TableCell(ExpectedSheet, RowIndex, 5), False
                 FailureCount = FailureCount + 1
             Else
@@ -403,6 +406,7 @@ Private Function CompareExpected(ByRef total As Long) As Long
 End Function
 
 Private Sub MarkStatus(ByVal cell As Object, ByVal passed As Boolean)
+
 '
 '------------------------------------------------------------------------------
 '                              MARK A STATUS CELL
@@ -450,6 +454,7 @@ Private Sub MarkStatus(ByVal cell As Object, ByVal passed As Boolean)
 End Sub
 
 Private Function ActualValue(ByVal item As String) As Variant
+
 '
 '------------------------------------------------------------------------------
 '                            READ THE ACTUAL VALUE

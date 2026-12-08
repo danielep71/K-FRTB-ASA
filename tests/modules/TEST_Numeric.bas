@@ -53,6 +53,11 @@ Option Explicit
 '   2026-10-21
 '==============================================================================
 
+'------------------------------------------------------------------------------
+' PRIVATE CONSTANTS
+'------------------------------------------------------------------------------
+    Private Const BINARY_COMPARE    As Long = 0     'vbBinaryCompare
+
 
 '
 '------------------------------------------------------------------------------
@@ -63,6 +68,7 @@ Option Explicit
 '
 
 Public Function Test_NumericContracts_Silent() As Long
+
 '
 '------------------------------------------------------------------------------
 '                         CHECK THE NUMERIC CONTRACTS
@@ -201,7 +207,6 @@ Public Function Test_NumericContracts_Silent() As Long
 
 End Function
 
-
 '
 '------------------------------------------------------------------------------
 '
@@ -211,6 +216,7 @@ End Function
 '
 
 Private Sub AssertInvalidRequired(ByVal item As Variant)
+
 '
 '------------------------------------------------------------------------------
 '                    ASSERT A BAD REQUIRED PARAMETER FAILS
@@ -219,6 +225,10 @@ Private Sub AssertInvalidRequired(ByVal item As Variant)
 '   Asserts that a required parameter with a bad value fails with its key and
 '   source in the error.
 '
+' WHY THIS EXISTS
+'   A bad required parameter must name its key and its source in the error, or
+'   the user cannot tell which parameter to fix.
+'
 ' INPUTS
 '   item
 '     The bad value of the parameter
@@ -226,10 +236,21 @@ Private Sub AssertInvalidRequired(ByVal item As Variant)
 ' RETURNS
 '   Nothing
 '
+' BEHAVIOR
+'   Puts the value under the key RW of a one-key collection, reads it with
+'   KVNumber and the source NUMERIC_FIXTURE while keeping the error, then
+'   requires an error whose text names both.
+'
 ' ERROR POLICY
 '   Raises vbObjectError + ERR_APP when no error is raised or its text lacks
 '   the key RW or the source
 '   NUMERIC_FIXTURE.
+'
+' DEPENDENCIES
+'   CORE_Util (KVNumber), ERR_APP.
+'
+' NOTES
+'   None
 '
 ' UPDATED
 '   2026-10-21
@@ -240,10 +261,10 @@ Private Sub AssertInvalidRequired(ByVal item As Variant)
 '------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Numeric.AssertInvalidRequired"
 
-    Dim KeyValues               As New Collection 'Fixture with one key
-    Dim ParsedValue             As Double        'Result of the read
-    Dim CapturedError           As Long          'Error number of the read
-    Dim ErrorDetail             As String        'Error description of the read
+    Dim KeyValues               As New Collection   'Fixture with one key
+    Dim ParsedValue             As Double           'Result of the read
+    Dim CapturedError           As Long             'Error number of the read
+    Dim ErrorDetail             As String           'Error description of the read
 
 '------------------------------------------------------------------------------
 ' CHECK
@@ -257,7 +278,8 @@ Private Sub AssertInvalidRequired(ByVal item As Variant)
         Err.Clear
         On Error GoTo 0
     'Require an error that names the key and the source
-        If CapturedError = 0 Or InStr(ErrorDetail, "RW") = 0 Or InStr(ErrorDetail, "NUMERIC_FIXTURE") = 0 Then
+        If CapturedError = 0 Or InStr(1, ErrorDetail, "RW", BINARY_COMPARE) = 0 Or _
+            InStr(1, ErrorDetail, "NUMERIC_FIXTURE", BINARY_COMPARE) = 0 Then
             Err.Raise vbObjectError + ERR_APP, "TEST_Numeric", "Required parameter did not fail with context"
         End If
 
