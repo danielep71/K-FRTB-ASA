@@ -25,7 +25,8 @@ Option Explicit
 '   Nothing at module level
 '
 ' BEHAVIOR
-'   Test_RunRegression compares and reports in a message box;
+'   Test_RunRegression compares and reports in a message box, opened once the
+'   macro has returned;
 '   Test_RunRegression_Silent compares
 '   without dialogs and writes the result line to the subtitle cell of
 '   Test_Expected.
@@ -75,13 +76,14 @@ Option Explicit
 '
 
 Public Sub Test_RunRegression()
+
 '
 '------------------------------------------------------------------------------
 '                           RUN THE REGRESSION TEST
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Compares the outputs of the last run with the expected values and reports
-'   in a message box.
+'   in a message box once the macro has returned.
 '
 ' WHY THIS EXISTS
 '   The Test button needs one entry point that compares and tells the person
@@ -94,21 +96,24 @@ Public Sub Test_RunRegression()
 '   Nothing
 '
 ' BEHAVIOR
-'   Runs ExecuteRegressionTest, then shows one of three messages: no expected
-'   values found, PASSED with the
-'   number of items, or FAILED with the number of items that differ.
+'   Shows the clicked button pressed (PressFeedback) and does nothing more
+'   while another click or a run holds the workbook (ButtonBlocked); runs
+'   ExecuteRegressionTest, then shows one of three messages: no expected
+'   values found, PASSED with the number of items, or FAILED with the number
+'   of items that differ. ShowMessageLater opens it after the macro has
+'   returned, and not at all in silent mode (#436).
 '
 ' ERROR POLICY
 '   Errors from the comparison are raised by ExecuteRegressionTest.
 '
 ' DEPENDENCIES
-'   ExecuteRegressionTest, APP_NAME, SH_TEST.
+'   PressFeedback, ButtonBlocked, ShowMessageLater (M_Main), ExecuteRegressionTest, SH_TEST.
 '
 ' NOTES
 '   None
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-06
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -122,20 +127,25 @@ Public Sub Test_RunRegression()
 '------------------------------------------------------------------------------
 ' RUN
 '------------------------------------------------------------------------------
-    'Compare and report the outcome
+    'Show the clicked button pressed for an instant
+        PressFeedback
+    'Do nothing while another click or a run holds the workbook
+        If ButtonBlocked() Then Exit Sub
+    'Compare and report the outcome once the macro has returned
         FailureCount = ExecuteRegressionTest(TotalCount)
         If TotalCount = 0 Then
-            MsgBox "No expected values found on " & SH_TEST & ".", vbExclamation, APP_NAME
+            ShowMessageLater "No expected values found on " & SH_TEST & ".", vbExclamation
         ElseIf FailureCount = 0 Then
-            MsgBox "Regression test PASSED (" & TotalCount & " items).", vbInformation, APP_NAME
+            ShowMessageLater "Regression test PASSED (" & TotalCount & " items).", vbInformation
         Else
-            MsgBox "Regression test FAILED: " & FailureCount & " of " & TotalCount & " items differ." & vbCrLf & _
-                   "See the " & SH_TEST & " sheet.", vbCritical, APP_NAME
+            ShowMessageLater "Regression test FAILED: " & FailureCount & " of " & TotalCount & " items differ." & vbCrLf & _
+                   "See the " & SH_TEST & " sheet.", vbCritical
         End If
 
 End Sub
 
 Public Sub Test_RunRegression_Silent()
+
 '
 '------------------------------------------------------------------------------
 '                       RUN THE REGRESSION TEST SILENTLY
@@ -186,7 +196,6 @@ Public Sub Test_RunRegression_Silent()
 
 End Sub
 
-
 '
 '------------------------------------------------------------------------------
 '
@@ -196,6 +205,7 @@ End Sub
 '
 
 Private Function ExecuteRegressionTest(ByRef total As Long) As Long
+
 '
 '------------------------------------------------------------------------------
 '                         EXECUTE THE REGRESSION TEST
@@ -280,6 +290,7 @@ Private Function ExecuteRegressionTest(ByRef total As Long) As Long
 End Function
 
 Private Function CompareExpected(ByRef total As Long) As Long
+
 '
 '------------------------------------------------------------------------------
 '                       COMPARE WITH THE EXPECTED VALUES
@@ -356,7 +367,7 @@ Private Function CompareExpected(ByRef total As Long) As Long
             total = total + 1
             If IsEmpty(ActualResult) Then
                 TableCell(ExpectedSheet, RowIndex, 3).Value = "missing"
-                TableCell(ExpectedSheet, RowIndex, 4).Value = ""
+                TableCell(ExpectedSheet, RowIndex, 4).Value = vbNullString
                 MarkStatus TableCell(ExpectedSheet, RowIndex, 5), False
                 FailureCount = FailureCount + 1
             Else
@@ -395,6 +406,7 @@ Private Function CompareExpected(ByRef total As Long) As Long
 End Function
 
 Private Sub MarkStatus(ByVal cell As Object, ByVal passed As Boolean)
+
 '
 '------------------------------------------------------------------------------
 '                              MARK A STATUS CELL
@@ -442,6 +454,7 @@ Private Sub MarkStatus(ByVal cell As Object, ByVal passed As Boolean)
 End Sub
 
 Private Function ActualValue(ByVal item As String) As Variant
+
 '
 '------------------------------------------------------------------------------
 '                            READ THE ACTUAL VALUE

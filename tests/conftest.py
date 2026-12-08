@@ -27,7 +27,7 @@ def _libreoffice_available() -> bool:
     return bool(shutil.which("soffice") or shutil.which("libreoffice")) and importlib.util.find_spec("uno") is not None
 
 
-def require_libreoffice():
+def require_libreoffice() -> None:
     if not _libreoffice_available():
         if os.environ.get("REQUIRE_LIBREOFFICE") == "1":
             pytest.fail("LibreOffice with the Python UNO bridge is required (REQUIRE_LIBREOFFICE=1)")

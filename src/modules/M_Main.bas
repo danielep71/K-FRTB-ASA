@@ -33,7 +33,11 @@ Option Explicit
 '   and the log, keeping their headers and a note, as in a new workbook;
 '   LastRunStatus returns OK
 '   or the error of the last run; OutSummaryValue returns a value of
-'   Out_Summary by item name.
+'   Out_Summary by item name. Every button macro first shows the clicked
+'   shape pressed for an instant (PressFeedback, #436), and a message box at
+'   the end of an operation opens after the macro has returned
+'   (ShowMessageLater), so that the button behind it is drawn back in its
+'   place.
 '
 ' ERROR POLICY
 '   A run error is logged, stored in LastRunStatus, noted on Results and shown
@@ -71,6 +75,14 @@ Option Explicit
 '   (src/ribbon/customUI14.xml,
 '   docs/ribbon.md). Each calls one procedure and holds no logic.
 '   ToggleNavigationBar: what the two triangles in B1 of every sheet run.
+'   PressFeedback: the pressed look of the clicked button, the first statement
+'   of every button macro. PressShape, ReleaseShape: press and release one
+'   shape, public so that a test can look at a pressed shape. SetSilentMode,
+'   SilentMode: the silent mode in which a button macro opens no message box
+'   and shows no pressed look, for the tests that run a button as a click
+'   runs it. ShowMessageLater, ShowPendingMessage: the message box at the end
+'   of an operation, opened once the button macro has returned. Auto_Close,
+'   private, cancels that message when the workbook is closed before it opens.
 '
 ' STATE OWNERSHIP
 '   Each run captures the screen updating and calculation mode, changes them
@@ -79,7 +91,11 @@ Option Explicit
 '   the status of
 '   the last run (mLastStatus), whether a run is busy (mBusy) and the ribbon
 '   object that the
-'   busy state invalidates (mRibbon).
+'   busy state invalidates (mRibbon). It also owns the silent mode (mSilent),
+'   the one shape pressed at a time with its place and fill (mPressedShape,
+'   mPressedLeft, mPressedTop, mPressedFill) and the message waiting to be
+'   shown with the time it is scheduled for (mPendingText, mPendingStyle,
+'   mMessageAt).
 '
 ' KNOWN DEVIATION
 '   The sheet buttons call this module directly, and it writes the Results and
@@ -87,13 +103,19 @@ Option Explicit
 '   sheets itself; there is no separate UI layer yet.
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-07
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' PRIVATE CONSTANTS
 '------------------------------------------------------------------------------
-    Private Const XL_CALCULATION_MANUAL As Long = -4135 'xlCalculationManual
+    Private Const XL_CALCULATION_MANUAL As Long = -4135     'xlCalculationManual
+    Private Const MSO_GROUP             As Long = 6         'msoGroup, the Type of a group of shapes
+    Private Const PRESS_OFFSET_POINTS   As Double = 1.5     'How far a pressed button moves: 2 px at 96 dpi
+    Private Const PRESS_HOLD_SECONDS    As Double = 0.12    'How long a button stays pressed
+    Private Const PRESS_REDRAW_SECONDS  As Double = 0.08    'Wait after the release, so the button is drawn back
+    Private Const MESSAGE_DELAY_SECONDS As Double = 0.25    'Idle time before the end message: Excel draws the button back
+    Private Const SECONDS_PER_DAY       As Double = 86400   'Seconds in a day, for a time of Application.OnTime
 
 '------------------------------------------------------------------------------
 ' PRIVATE STATE
@@ -103,6 +125,15 @@ Option Explicit
     Private mLastExport     As String   'OK or the error of the last export of the results
     Private mBusy           As Boolean  'True while a run is in progress; the ribbon disables its commands
     Private mRibbon         As Object   'IRibbonUI of the FRTB-ASA tab, set by Ribbon_OnLoad
+    Private mSilent         As Boolean  'True: the button macros open no message box and press nothing
+    Private mPressedShape   As Object   'The shape shown pressed, or Nothing
+    Private mPressedLeft    As Double   'Left of the pressed shape before the press
+    Private mPressedTop     As Double   'Top of the pressed shape before the press
+    Private mPressedFill    As Long     'Fill color of the pressed shape before the press
+    Private mPendingText    As String   'Message to show once the button macro has returned
+    Private mPendingStyle   As Long     'Buttons and icon of that message
+    Private mMessageAt      As Date     'When Application.OnTime runs ShowPendingMessage, or 0
+    Private mPressing       As Boolean  'True while a button is shown pressed; a second click then does nothing
 
 
 '
@@ -114,13 +145,14 @@ Option Explicit
 '
 
 Public Sub RunFRTB()
+
 '
 '------------------------------------------------------------------------------
 '                             RUN THE CALCULATION
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Runs the whole calculation from the Run button and reports the outcome in a
-'   message box.
+'   message box once the macro has returned.
 '
 ' WHY THIS EXISTS
 '   The button needs one entry point that runs, then tells the person what
@@ -133,22 +165,28 @@ Public Sub RunFRTB()
 '   Nothing
 '
 ' BEHAVIOR
-'   Runs ExecuteRun. On success shows the total capital, the error and warning
-'   counts and a pointer to
-'   the Results and Log sheets; on failure shows the error of the run.
+'   Shows the clicked button pressed (PressFeedback) and does nothing more
+'   while another click or a run holds the workbook (ButtonBlocked); then runs
+'   ExecuteRun. On success the message names the total capital, the error and warning counts
+'   and the Results and Log sheets; on failure it shows the error of the run.
+'   ShowMessageLater opens it after the macro has returned, and not at all in
+'   silent mode.
 '
 ' ERROR POLICY
 '   Does not raise: a run error is stored in LastRunStatus and shown in a
 '   message box.
 '
 ' DEPENDENCIES
-'   ExecuteRun, OutSummaryValue, LogErrorCount, LogWarningCount, APP_NAME.
+'   PressFeedback, ButtonBlocked, ExecuteRun, ShowMessageLater, OutSummaryValue,
+'   LogErrorCount, LogWarningCount.
 '
 ' NOTES
-'   None
+'   A message box opened in the macro that moved the button leaves the button
+'   drawn pressed while the box is open, whatever redraw is asked for before
+'   it (#436).
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-06
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -161,20 +199,25 @@ Public Sub RunFRTB()
 '------------------------------------------------------------------------------
 ' RUN
 '------------------------------------------------------------------------------
-    'Run the calculation
+    'Show the clicked button pressed for an instant
+        PressFeedback
+    'Do nothing while another click or a run holds the workbook
+        If ButtonBlocked() Then Exit Sub
+    'Run the calculation and report it once the macro has returned
         Succeeded = ExecuteRun()
         If Succeeded Then
-            MsgBox "Calculation complete." & vbCrLf & _
+            ShowMessageLater "Calculation complete." & vbCrLf & _
                    "Total capital: " & Format(OutSummaryValue("TOTAL"), "#,##0") & vbCrLf & _
                    "Errors: " & LogErrorCount() & "   Warnings: " & LogWarningCount() & vbCrLf & _
-                   "See the Results and Log sheets.", vbInformation, APP_NAME
+                   "See the Results and Log sheets.", vbInformation
         Else
-            MsgBox "Calculation failed: " & mLastStatus, vbCritical, APP_NAME
+            ShowMessageLater "Calculation failed: " & mLastStatus, vbCritical
         End If
 
 End Sub
 
 Public Sub RunFRTB_Silent()
+
 '
 '------------------------------------------------------------------------------
 '                             RUN WITHOUT DIALOGS
@@ -217,6 +260,7 @@ Public Sub RunFRTB_Silent()
 End Sub
 
 Private Sub SetBusy(ByVal busy As Boolean)
+
 '
 '------------------------------------------------------------------------------
 '                          MARK THE RUN BUSY OR IDLE
@@ -251,6 +295,7 @@ Private Sub SetBusy(ByVal busy As Boolean)
 End Sub
 
 Public Function LastRunStatus() As String
+
 '
 '------------------------------------------------------------------------------
 '                          RETURN THE LAST RUN STATUS
@@ -292,6 +337,7 @@ Public Function LastRunStatus() As String
 End Function
 
 Public Sub ClearOutputs()
+
 '
 '------------------------------------------------------------------------------
 '                           CLEAR THE OUTPUT SHEETS
@@ -301,9 +347,64 @@ Public Sub ClearOutputs()
 '   as in a new workbook.
 '
 ' WHY THIS EXISTS
+'   The Clear outputs buttons and the ribbon command run it.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Shows the clicked button pressed (PressFeedback) and does nothing more
+'   while another click or a run holds the workbook (ButtonBlocked); then
+'   empties the outputs through ExecuteClear.
+'
+' ERROR POLICY
+'   Raises the error ExecuteClear held back, if any.
+'
+' DEPENDENCIES
+'   PressFeedback, ButtonBlocked, ExecuteClear.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-06
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.ClearOutputs"
+
+'------------------------------------------------------------------------------
+' CLEAR
+'------------------------------------------------------------------------------
+    'Show the clicked button pressed for an instant
+        PressFeedback
+    'Do nothing while another click or a run holds the workbook
+        If ButtonBlocked() Then Exit Sub
+    'Empty the output sheets and the Log
+        ExecuteClear
+
+End Sub
+
+Private Sub ExecuteClear()
+
+'
+'------------------------------------------------------------------------------
+'                           EMPTY THE OUTPUT SHEETS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Empties every output sheet and the log, keeping their headers and a note,
+'   as in a new workbook.
+'
+' WHY THIS EXISTS
 '   The Clear outputs command and every run start from empty output sheets, so
 '   a failed run leaves no
-'   earlier or partial capital behind.
+'   earlier or partial capital behind. The run calls this procedure, not the
+'   button macro, so that it does not show its button pressed a second time.
 '
 ' INPUTS
 '   None
@@ -329,13 +430,13 @@ Public Sub ClearOutputs()
 '   None
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-06
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
-    Const PROC_NAME             As String = "M_Main.ClearOutputs"
+    Const PROC_NAME             As String = "M_Main.ExecuteClear"
 
     Dim ErrorNumber             As Long          'Error number held back
     Dim ErrorSource             As String        'Error source held back
@@ -373,6 +474,7 @@ Public Sub ClearOutputs()
 End Sub
 
 Private Sub ClearResultSheets(ByVal resultsNote As String, ByVal isAlert As Boolean)
+
 '
 '------------------------------------------------------------------------------
 '                           CLEAR THE RESULT SHEETS
@@ -441,7 +543,6 @@ Private Sub ClearResultSheets(ByVal resultsNote As String, ByVal isAlert As Bool
 
 End Sub
 
-
 '
 '------------------------------------------------------------------------------
 '
@@ -451,6 +552,7 @@ End Sub
 '
 
 Public Sub Ribbon_OnLoad(ByVal ribbon As Object)
+
 '
 '------------------------------------------------------------------------------
 '                            KEEP THE RIBBON OBJECT
@@ -494,6 +596,7 @@ Public Sub Ribbon_OnLoad(ByVal ribbon As Object)
 End Sub
 
 Public Sub Ribbon_Run(ByVal control As Object)
+
 '
 '------------------------------------------------------------------------------
 '                                 RIBBON: RUN
@@ -537,6 +640,7 @@ Public Sub Ribbon_Run(ByVal control As Object)
 End Sub
 
 Public Sub Ribbon_Clear(ByVal control As Object)
+
 '
 '------------------------------------------------------------------------------
 '                            RIBBON: CLEAR OUTPUTS
@@ -580,6 +684,7 @@ Public Sub Ribbon_Clear(ByVal control As Object)
 End Sub
 
 Public Sub Ribbon_Test(ByVal control As Object)
+
 '
 '------------------------------------------------------------------------------
 '                             RIBBON: RUN THE TEST
@@ -623,6 +728,7 @@ Public Sub Ribbon_Test(ByVal control As Object)
 End Sub
 
 Public Sub Ribbon_IsIdle(ByVal control As Object, ByRef returnedVal As Variant)
+
 '
 '------------------------------------------------------------------------------
 '                            RIBBON: ENABLED STATE
@@ -666,6 +772,7 @@ Public Sub Ribbon_IsIdle(ByVal control As Object, ByRef returnedVal As Variant)
 End Sub
 
 Public Sub Ribbon_ToggleNav(ByVal control As Object, ByVal pressed As Boolean)
+
 '
 '------------------------------------------------------------------------------
 '                      RIBBON: TOGGLE THE NAVIGATION BAR
@@ -709,6 +816,7 @@ Public Sub Ribbon_ToggleNav(ByVal control As Object, ByVal pressed As Boolean)
 End Sub
 
 Public Sub Ribbon_NavShown(ByVal control As Object, ByRef returnedVal As Variant)
+
 '
 '------------------------------------------------------------------------------
 '                         RIBBON: NAVIGATION BAR STATE
@@ -752,6 +860,7 @@ Public Sub Ribbon_NavShown(ByVal control As Object, ByRef returnedVal As Variant
 End Sub
 
 Public Sub Ribbon_Validate(ByVal control As Object)
+
 '
 '------------------------------------------------------------------------------
 '                           RIBBON: VALIDATE INPUTS
@@ -795,6 +904,7 @@ Public Sub Ribbon_Validate(ByVal control As Object)
 End Sub
 
 Public Sub Ribbon_LoadSample(ByVal control As Object)
+
 '
 '------------------------------------------------------------------------------
 '                           RIBBON: LOAD SAMPLE DATA
@@ -838,6 +948,7 @@ Public Sub Ribbon_LoadSample(ByVal control As Object)
 End Sub
 
 Public Sub Ribbon_ResetParams(ByVal control As Object)
+
 '
 '------------------------------------------------------------------------------
 '                           RIBBON: RESET PARAMETERS
@@ -881,6 +992,7 @@ Public Sub Ribbon_ResetParams(ByVal control As Object)
 End Sub
 
 Public Sub Ribbon_Export(ByVal control As Object)
+
 '
 '------------------------------------------------------------------------------
 '                            RIBBON: EXPORT RESULTS
@@ -924,6 +1036,7 @@ Public Sub Ribbon_Export(ByVal control As Object)
 End Sub
 
 Public Sub Ribbon_GoTo(ByVal control As Object)
+
 '
 '------------------------------------------------------------------------------
 '                            RIBBON: GO TO A SHEET
@@ -967,6 +1080,7 @@ Public Sub Ribbon_GoTo(ByVal control As Object)
 End Sub
 
 Public Sub ValidateInputs()
+
 '
 '------------------------------------------------------------------------------
 '                             VALIDATE THE INPUTS
@@ -1022,6 +1136,7 @@ Public Sub ValidateInputs()
 End Sub
 
 Public Sub ValidateInputs_Silent()
+
 '
 '------------------------------------------------------------------------------
 '                           VALIDATE WITHOUT DIALOGS
@@ -1063,6 +1178,7 @@ Public Sub ValidateInputs_Silent()
 End Sub
 
 Private Function ExecuteValidation() As Boolean
+
 '
 '------------------------------------------------------------------------------
 '                             EXECUTE A VALIDATION
@@ -1179,6 +1295,7 @@ Failed:
 End Function
 
 Public Sub LoadSampleDataAsked()
+
 '
 '------------------------------------------------------------------------------
 '                    LOAD SAMPLE DATA AFTER A CONFIRMATION
@@ -1226,6 +1343,7 @@ Public Sub LoadSampleDataAsked()
 End Sub
 
 Public Sub ResetParametersAsked()
+
 '
 '------------------------------------------------------------------------------
 '                  RESET THE PARAMETERS AFTER A CONFIRMATION
@@ -1273,6 +1391,7 @@ Public Sub ResetParametersAsked()
 End Sub
 
 Public Sub ExportResults()
+
 '
 '------------------------------------------------------------------------------
 '                              EXPORT THE RESULTS
@@ -1328,6 +1447,7 @@ Public Sub ExportResults()
 End Sub
 
 Public Function ExportResultsTo(ByVal path As String) As String
+
 '
 '------------------------------------------------------------------------------
 '                         EXPORT THE RESULTS TO A FILE
@@ -1446,6 +1566,7 @@ Failed:
 End Function
 
 Private Function DefaultExportPath() As String
+
 '
 '------------------------------------------------------------------------------
 '                             NAME THE EXPORT FILE
@@ -1498,6 +1619,7 @@ Private Function DefaultExportPath() As String
 End Function
 
 Public Sub GoToSheet(ByVal sheetName As String)
+
 '
 '------------------------------------------------------------------------------
 '                                GO TO A SHEET
@@ -1550,7 +1672,7 @@ Public Sub ToggleNavigationBar()
 
 '
 '------------------------------------------------------------------------------
-'                     TOGGLE THE NAVIGATION BAR FROM A SHEET
+'                    TOGGLE THE NAVIGATION BAR FROM A SHEET
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Shows the navigation bar when it is hidden and hides it when it is shown.
@@ -1566,27 +1688,31 @@ Public Sub ToggleNavigationBar()
 '   Nothing
 '
 ' BEHAVIOR
-'   Asks SetNavigationVisible for the state the bar is not in, then asks the ribbon to read
-'   its states again, so that its toggle follows the triangle.
+'   Shows the clicked triangle pressed (PressFeedback), then asks
+'   SetNavigationVisible for the state the bar is not in and asks the ribbon to
+'   read its states again, so that its toggle follows the triangle.
 '
 ' ERROR POLICY
 '   The ribbon refresh ignores errors (On Error Resume Next).
 '
 ' DEPENDENCIES
-'   SetNavigationVisible, NavigationVisible (M_Setup).
+'   PressFeedback, ButtonBlocked; SetNavigationVisible, NavigationVisible (M_Setup).
 '
 ' NOTES
-'   A run holds the workbook busy: the triangle then does nothing.
+'   A run, or another click still shown pressed, holds the workbook: the
+'   triangle then does nothing.
 '
 ' UPDATED
-'   2026-11-27
+'   2026-12-06
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' TOGGLE
 '------------------------------------------------------------------------------
-    'Do nothing while a run holds the workbook
-        If mBusy Then Exit Sub
+    'Show the clicked triangle pressed for an instant
+        PressFeedback
+    'Do nothing while another click or a run holds the workbook
+        If ButtonBlocked() Then Exit Sub
     'Ask for the state the bar is not in
         SetNavigationVisible Not NavigationVisible()
     'Refresh the ribbon, ignoring errors
@@ -1596,6 +1722,823 @@ Public Sub ToggleNavigationBar()
 
 End Sub
 
+'
+'------------------------------------------------------------------------------
+'
+'                       PRESSED LOOK AND SILENT MODE (#436)
+'
+'------------------------------------------------------------------------------
+'
+
+Public Sub PressFeedback()
+
+'
+'------------------------------------------------------------------------------
+'                       SHOW THE CLICKED BUTTON PRESSED
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Shows the clicked button pressed for an instant and draws it back before the
+'   operation starts.
+'
+' WHY THIS EXISTS
+'   A click on a sheet button gave no sign that it was taken until the
+'   operation had finished (#436).
+'
+' INPUTS
+'   None. The clicked shape is read from Application.Caller.
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Does nothing in silent mode, or when it runs inside the wait of another
+'   press. Otherwise finds the clicked shape (ClickedShape), marks a press in
+'   progress (mPressing), lets VBA change a shape of a sheet whose protection
+'   for the interface only was lost when the workbook was saved
+'   (AllowShapeChanges), presses it (PressShape), holds it for PRESS_HOLD_SECONDS,
+'   releases it (ReleaseShape) and waits PRESS_REDRAW_SECONDS, in which
+'   Excel draws it back (Hold lets Excel work), so that the button is drawn
+'   back before the operation starts and a long run never leaves it pressed. A macro run from
+'   code, from Alt+F8 or by Application.Run has no clicked shape: nothing is
+'   pressed.
+'
+' ERROR POLICY
+'   Never stops the operation: an error releases the shape and returns.
+'
+' DEPENDENCIES
+'   ClickedShape, PressShape, ReleaseShape, Hold; AllowShapeChanges (CORE_Util).
+'
+' NOTES
+'   The first statement of every button macro; the second is ButtonBlocked.
+'   The waits let Excel handle other clicks (DoEvents), so a second click
+'   during the press runs its macro inside this one: mPressing makes that
+'   macro stop at ButtonBlocked. Sheets protected for the interface only let
+'   VBA move a shape and change its fill. The press puts back the place and
+'   fill it changed, so it puts back ThisWorkbook.Saved too: a click on a
+'   triangle, which only shows or hides the bar, asks for no save on closing.
+'   Excel has no Application.ScreenRefresh
+'   (a Word method): the waits are what let Excel draw the shape.
+'
+' UPDATED
+'   2026-12-06
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.PressFeedback"
+
+    Dim Target                  As Object       'The clicked shape, or Nothing
+    Dim WasSaved                As Boolean      'ThisWorkbook.Saved before the press
+    Dim SavedKept               As Boolean      'True once WasSaved holds the flag
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Route errors to the handler, which puts the shape back
+        On Error GoTo FeedbackFailed
+
+'------------------------------------------------------------------------------
+' PRESS AND RELEASE
+'------------------------------------------------------------------------------
+    'Press, hold, release and redraw the clicked shape, unless in silent mode or inside another press
+        If Not mSilent And Not mPressing Then
+            Set Target = ClickedShape()
+            If Not Target Is Nothing Then
+                mPressing = True
+                WasSaved = ThisWorkbook.Saved
+                SavedKept = True
+                AllowShapeChanges Target.Parent
+                PressShape Target
+                Hold PRESS_HOLD_SECONDS
+                ReleaseShape
+                Hold PRESS_REDRAW_SECONDS
+                ThisWorkbook.Saved = WasSaved
+                mPressing = False
+            End If
+        End If
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Leave before the error handler
+        Set Target = Nothing
+        Exit Sub
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+FeedbackFailed:
+    'Put the shape back and let the operation go on
+        On Error Resume Next
+        mPressing = False
+        ReleaseShape
+        If SavedKept Then ThisWorkbook.Saved = WasSaved
+        Set Target = Nothing
+
+End Sub
+
+Public Sub PressShape(ByVal target As Object)
+
+'
+'------------------------------------------------------------------------------
+'                               PRESS ONE SHAPE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Moves a shape PRESS_OFFSET_POINTS down and to the right and changes its fill,
+'   after remembering its place and fill.
+'
+' WHY THIS EXISTS
+'   PressFeedback presses the clicked button with it; it is public so that a
+'   test can look at a pressed shape.
+'
+' INPUTS
+'   target
+'     The shape to press
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Releases the shape pressed before, if any, so that only one is pressed at a
+'   time, then moves the shape and gives it PressedColor of its fill.
+'
+' ERROR POLICY
+'   Raises: PressFeedback catches and releases.
+'
+' DEPENDENCIES
+'   ReleaseShape, PressedColor.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-06
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.PressShape"
+
+'------------------------------------------------------------------------------
+' PRESS
+'------------------------------------------------------------------------------
+    'Release the shape pressed before, then remember this one, its place and fill
+        ReleaseShape
+        Set mPressedShape = target
+        mPressedLeft = target.Left
+        mPressedTop = target.Top
+        mPressedFill = target.Fill.ForeColor.RGB
+    'Move it down and to the right and change its fill
+        target.Left = mPressedLeft + PRESS_OFFSET_POINTS
+        target.Top = mPressedTop + PRESS_OFFSET_POINTS
+        target.Fill.ForeColor.RGB = PressedColor(mPressedFill)
+
+End Sub
+
+Public Sub ReleaseShape()
+
+'
+'------------------------------------------------------------------------------
+'                              RELEASE THE SHAPE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Puts the pressed shape back in its place and its fill.
+'
+' WHY THIS EXISTS
+'   PressFeedback releases the clicked button with it; it is public so that a
+'   test can release a shape it pressed.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Does nothing when no shape is pressed. Otherwise forgets the shape first,
+'   so that an error while restoring it does not leave it to be restored again,
+'   then restores its place and fill.
+'
+' ERROR POLICY
+'   Raises: PressFeedback catches.
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-06
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.ReleaseShape"
+
+    Dim Target                  As Object       'The shape to put back
+
+'------------------------------------------------------------------------------
+' RELEASE
+'------------------------------------------------------------------------------
+    'Leave when no shape is pressed
+        If mPressedShape Is Nothing Then Exit Sub
+    'Forget the shape, then put back its place and fill
+        Set Target = mPressedShape
+        Set mPressedShape = Nothing
+        Target.Left = mPressedLeft
+        Target.Top = mPressedTop
+        Target.Fill.ForeColor.RGB = mPressedFill
+        Set Target = Nothing
+
+End Sub
+
+Public Function ButtonBlocked() As Boolean
+
+'
+'------------------------------------------------------------------------------
+'                      TELL A BUTTON MACRO TO DO NOTHING
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns True while a button is shown pressed or a run is in progress.
+'
+' WHY THIS EXISTS
+'   The wait of a press lets Excel run the macro of a second click inside the
+'   first one, before the first operation starts (#436). Without this check the
+'   second operation would run first and the first one after it.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   mPressing Or mBusy.
+'
+' BEHAVIOR
+'   Reads the state; changes nothing.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   The second statement of every button macro, right after PressFeedback.
+'
+' UPDATED
+'   2026-12-06
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Blocked while a press or a run holds the workbook
+        ButtonBlocked = mPressing Or mBusy
+
+End Function
+
+Public Sub SetSilentMode(ByVal silent As Boolean)
+
+'
+'------------------------------------------------------------------------------
+'                             SET THE SILENT MODE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Turns the silent mode of the button macros on or off.
+'
+' WHY THIS EXISTS
+'   The acceptance checks run a button macro as a click runs it; in silent mode
+'   it opens no message box and presses nothing.
+'
+' INPUTS
+'   silent
+'     True to turn the silent mode on
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Stores the mode.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   A test that turns it on turns it off again, also when it fails.
+'
+' UPDATED
+'   2026-12-06
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' SET
+'------------------------------------------------------------------------------
+    'Store the mode
+        mSilent = silent
+
+End Sub
+
+Public Function SilentMode() As Boolean
+
+'
+'------------------------------------------------------------------------------
+'                            RETURN THE SILENT MODE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns True while the silent mode is on.
+'
+' WHY THIS EXISTS
+'   A button macro in another module asks it before it shows a message.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   True while the silent mode is on.
+'
+' BEHAVIOR
+'   Returns the stored mode.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-06
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return the stored mode
+        SilentMode = mSilent
+
+End Function
+
+Public Sub ShowMessageLater(ByVal messageText As String, ByVal messageStyle As Long)
+
+'
+'------------------------------------------------------------------------------
+'                  SHOW A MESSAGE ONCE THE MACRO HAS RETURNED
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Opens a message box once the button macro that asks for it has returned.
+'
+' WHY THIS EXISTS
+'   A message box opened in the macro that moved a button leaves the button
+'   drawn pressed while the box is open, whatever redraw is asked for before it
+'   (#436). Excel draws the button back only once the macro has returned and
+'   Excel has been idle; a box scheduled for at once can still open first.
+'
+' INPUTS
+'   messageText
+'     The text of the message
+'
+'   messageStyle
+'     The buttons and icon of the message box, as MsgBox takes them
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Does nothing in silent mode. Otherwise keeps the message and asks Excel,
+'   through Application.OnTime, to run ShowPendingMessage of this workbook at
+'   the first whole second at least MESSAGE_DELAY_SECONDS after the macro asked
+'   for it, which leaves Excel idle long enough to draw the button back.
+'
+' ERROR POLICY
+'   A host that refuses OnTime shows the message at once.
+'
+' DEPENDENCIES
+'   ShowPendingMessage, CancelMessageTimer, PendingMessageMacro.
+'
+' NOTES
+'   The time is kept in mMessageAt, so that Auto_Close can cancel the message
+'   with the same time and macro, as OnTime requires.
+'   OnTime rounds its time to the closest second, so a time 0.25 s ahead could
+'   round back to a second already past and run at once; a whole second needs
+'   no rounding, and the wait is 0.25 to 1.25 s. The time is today's date plus
+'   the seconds of Timer, so a schedule just before midnight falls on the next
+'   day.
+'
+' UPDATED
+'   2026-12-07
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.ShowMessageLater"
+
+'------------------------------------------------------------------------------
+' KEEP AND SCHEDULE
+'------------------------------------------------------------------------------
+    'Show nothing in silent mode
+        If mSilent Then Exit Sub
+    'Cancel a message still waiting, so that only one is scheduled
+        CancelMessageTimer
+    'Keep the message for ShowPendingMessage
+        mPendingText = messageText
+        mPendingStyle = messageStyle
+    'Ask Excel to show it a moment after the macro has returned; show it at once if that fails
+        On Error GoTo ShowAtOnce
+        mMessageAt = Date + (Int(Timer + MESSAGE_DELAY_SECONDS) + 1) / SECONDS_PER_DAY
+        Application.OnTime mMessageAt, PendingMessageMacro()
+        Exit Sub
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+ShowAtOnce:
+    'Show the message now
+        On Error GoTo 0
+        mMessageAt = 0
+        ShowPendingMessage
+
+End Sub
+
+Public Sub ShowPendingMessage()
+
+'
+'------------------------------------------------------------------------------
+'                       SHOW THE MESSAGE KEPT FOR LATER
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Opens the message box that ShowMessageLater kept.
+'
+' WHY THIS EXISTS
+'   Application.OnTime runs a macro by name, so this procedure is public; it is
+'   not a command of its own.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Takes the kept message and forgets it and its time, then shows it, if there
+'   was one.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   APP_NAME (CORE_Config).
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-07
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.ShowPendingMessage"
+
+    Dim MessageText             As String       'The kept message
+
+'------------------------------------------------------------------------------
+' SHOW
+'------------------------------------------------------------------------------
+    'Take the message and forget it, then show it
+        MessageText = mPendingText
+        mPendingText = vbNullString
+        mMessageAt = 0
+        If Len(MessageText) > 0 Then MsgBox MessageText, mPendingStyle, APP_NAME
+
+End Sub
+
+Private Sub Auto_Close()
+
+'
+'------------------------------------------------------------------------------
+'               CANCEL THE END MESSAGE WHEN THE WORKBOOK CLOSES
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Cancels the end message that ShowMessageLater scheduled and that has not
+'   opened yet.
+'
+' WHY THIS EXISTS
+'   A workbook closed in the second between the end of a run and its message
+'   would leave the timer of Application.OnTime behind; while Excel stays open
+'   with another workbook, Excel would open this workbook again to run
+'   ShowPendingMessage.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Excel runs it when the user closes the workbook. Cancels the scheduled
+'   message, if there is one, and forgets it.
+'
+' ERROR POLICY
+'   Never raises: a timer that has already run or that Excel no longer knows
+'   is ignored.
+'
+' DEPENDENCIES
+'   CancelMessageTimer.
+'
+' NOTES
+'   Private, so that it is not listed among the macros; Excel runs it all the
+'   same. A close that the user then cancels drops the message.
+'
+' UPDATED
+'   2026-12-07
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.Auto_Close"
+
+'------------------------------------------------------------------------------
+' CANCEL
+'------------------------------------------------------------------------------
+    'Cancel the scheduled message and forget it
+        CancelMessageTimer
+        mPendingText = vbNullString
+
+End Sub
+
+Private Sub CancelMessageTimer()
+
+'
+'------------------------------------------------------------------------------
+'                         CANCEL THE SCHEDULED MESSAGE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Cancels the call of ShowPendingMessage that ShowMessageLater scheduled.
+'
+' INPUTS
+'   None. Reads mMessageAt.
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Does nothing when no message is scheduled. Otherwise cancels the call with
+'   the same time and macro that scheduled it and forgets the time.
+'
+' ERROR POLICY
+'   Never raises: a timer that has already run or that Excel no longer knows
+'   is ignored.
+'
+' DEPENDENCIES
+'   PendingMessageMacro.
+'
+' UPDATED
+'   2026-12-07
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.CancelMessageTimer"
+
+'------------------------------------------------------------------------------
+' CANCEL
+'------------------------------------------------------------------------------
+    'Do nothing when no message is scheduled
+        If mMessageAt = 0 Then Exit Sub
+    'Cancel the call, ignoring a timer that has already run, and forget its time
+        On Error Resume Next
+        Application.OnTime mMessageAt, PendingMessageMacro(), , False
+        On Error GoTo 0
+        mMessageAt = 0
+
+End Sub
+
+Private Function PendingMessageMacro() As String
+
+'
+'------------------------------------------------------------------------------
+'                      NAME THE MACRO OF THE END MESSAGE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns ShowPendingMessage of this workbook as Application.OnTime takes it.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   'Workbook name'!ShowPendingMessage, with each apostrophe of the name
+'   doubled.
+'
+' ERROR POLICY
+'   None
+'
+' UPDATED
+'   2026-12-07
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.PendingMessageMacro"
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Quote the workbook name for OnTime
+        PendingMessageMacro = "'" & Replace(ThisWorkbook.Name, "'", "''") & "'!ShowPendingMessage"
+
+End Function
+
+Private Function ClickedShape() As Object
+
+'
+'------------------------------------------------------------------------------
+'                            FIND THE CLICKED SHAPE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the shape whose click started the macro, or Nothing.
+'
+' WHY THIS EXISTS
+'   PressFeedback needs the shape to press. A click on a shape inside a group
+'   gives the name of the member, not of the group, so a search of the sheet
+'   alone would miss it.
+'
+' INPUTS
+'   None. Reads Application.Caller and the shapes of the active sheet.
+'
+' RETURNS
+'   The clicked shape; Nothing when the macro was not started by a click on a
+'   shape of the active sheet, or when the caller is a whole group.
+'
+' BEHAVIOR
+'   Reads the name of the caller and returns Nothing when there is none. Looks
+'   for a shape of that name on the active sheet, then among the members of
+'   each group, and returns it unless it is a whole group.
+'
+' ERROR POLICY
+'   An error value or an unknown name returns Nothing.
+'
+' DEPENDENCIES
+'   Application.Caller, MSO_GROUP.
+'
+' NOTES
+'   For a shape inside a group, Application.Caller is the name of the member,
+'   so the members of each group are searched too.
+'
+' UPDATED
+'   2026-12-06
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.ClickedShape"
+
+    Dim ShapeName               As String       'Name the caller gives, or empty
+    Dim Item                    As Object       'Shape of the active sheet being searched
+    Dim Found                   As Object       'Shape with that name, or Nothing
+
+'------------------------------------------------------------------------------
+' READ THE CALLER
+'------------------------------------------------------------------------------
+    'Read the name of the caller; an error value leaves it empty
+        On Error Resume Next
+        ShapeName = CStr(Application.Caller)
+        On Error GoTo 0
+        If Len(ShapeName) = 0 Then Exit Function
+
+'------------------------------------------------------------------------------
+' FIND THE SHAPE
+'------------------------------------------------------------------------------
+    'Look for it among the shapes of the active sheet, then among the members of each group
+        On Error Resume Next
+        Set Found = Application.ActiveSheet.Shapes(ShapeName)
+        On Error GoTo 0
+        If Found Is Nothing Then
+            For Each Item In Application.ActiveSheet.Shapes
+                If Item.Type = MSO_GROUP Then
+                    On Error Resume Next
+                    Set Found = Item.GroupItems(ShapeName)
+                    On Error GoTo 0
+                    If Not Found Is Nothing Then Exit For
+                End If
+            Next Item
+        End If
+    'Return it, unless it is a whole group: a group is not a button
+        If Not Found Is Nothing Then
+            If Found.Type <> MSO_GROUP Then Set ClickedShape = Found
+        End If
+
+End Function
+
+Private Function PressedColor(ByVal fillColor As Long) As Long
+
+'
+'------------------------------------------------------------------------------
+'                         RETURN THE COLOR OF A PRESS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the fill of a pressed shape: lighter than a dark fill, darker than a
+'   light one.
+'
+' INPUTS
+'   fillColor
+'     The fill of the shape, as an RGB Long
+'
+' RETURNS
+'   The fill 30% of the way to white when its brightness is below 128,
+'   otherwise 18% of the way to black.
+'
+' ERROR POLICY
+'   None
+'
+' NOTES
+'   The brightness weighs red, green and blue 299, 587 and 114 per thousand.
+'
+' UPDATED
+'   2026-12-06
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.PressedColor"
+
+    Dim Red                     As Long         'Red of the fill, 0 to 255
+    Dim Green                   As Long         'Green of the fill, 0 to 255
+    Dim Blue                    As Long         'Blue of the fill, 0 to 255
+
+'------------------------------------------------------------------------------
+' COMPUTE
+'------------------------------------------------------------------------------
+    'Split the fill into its three components
+        Red = fillColor And 255
+        Green = (fillColor \ 256) And 255
+        Blue = (fillColor \ 65536) And 255
+    'Lighten a dark fill and darken a light one
+        If (Red * 299 + Green * 587 + Blue * 114) \ 1000 < 128 Then
+            PressedColor = RGB(Red + (255 - Red) * 3 \ 10, Green + (255 - Green) * 3 \ 10, Blue + (255 - Blue) * 3 \ 10)
+        Else
+            PressedColor = RGB(Red * 82 \ 100, Green * 82 \ 100, Blue * 82 \ 100)
+        End If
+
+End Function
+
+Private Sub Hold(ByVal seconds As Double)
+
+'
+'------------------------------------------------------------------------------
+'                                WAIT A MOMENT
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Waits the given seconds and lets Excel draw meanwhile.
+'
+' INPUTS
+'   seconds
+'     How long to wait
+'
+' RETURNS
+'   Nothing
+'
+' ERROR POLICY
+'   None
+'
+' NOTES
+'   Timer restarts at midnight: a wait across it ends there.
+'
+' UPDATED
+'   2026-12-06
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.Hold"
+
+    Dim StartTime               As Double       'Timer when the wait started
+
+'------------------------------------------------------------------------------
+' WAIT
+'------------------------------------------------------------------------------
+    'Let Excel draw until the time has passed or Timer restarts
+        StartTime = Timer
+        Do While Timer >= StartTime And Timer - StartTime < seconds
+            DoEvents
+        Loop
+
+End Sub
 
 '
 '------------------------------------------------------------------------------
@@ -1606,6 +2549,7 @@ End Sub
 '
 
 Private Function ExecuteRun() As Boolean
+
 '
 '------------------------------------------------------------------------------
 '                                EXECUTE A RUN
@@ -1680,7 +2624,7 @@ Private Function ExecuteRun() As Boolean
         BeginWrite
         Opened = True
     'Clear the outputs first, so that no earlier results survive a failure
-        ClearOutputs
+        ExecuteClear
     'Log the start, load the parameters and run the three engines
         ResetLog
         LogMessage "INFO", "RunFRTB", APP_NAME & " " & APP_VERSION & " started", findingCode:="RUN-STARTED"
@@ -1729,6 +2673,7 @@ Failed:
 End Function
 
 Private Sub CaptureSettings(ByRef savedScreen As Boolean, ByRef savedCalculation As Long, ByRef captured As Boolean)
+
 '
 '------------------------------------------------------------------------------
 '                          CAPTURE THE EXCEL SETTINGS
@@ -1770,6 +2715,7 @@ Private Sub CaptureSettings(ByRef savedScreen As Boolean, ByRef savedCalculation
 End Sub
 
 Private Sub RestoreSettings(ByVal savedScreen As Boolean, ByVal savedCalculation As Long)
+
 '
 '------------------------------------------------------------------------------
 '                          RESTORE THE EXCEL SETTINGS
@@ -1803,7 +2749,6 @@ Private Sub RestoreSettings(ByVal savedScreen As Boolean, ByVal savedCalculation
 
 End Sub
 
-
 '
 '------------------------------------------------------------------------------
 '
@@ -1813,6 +2758,7 @@ End Sub
 '
 
 Private Sub WriteSummary()
+
 '
 '------------------------------------------------------------------------------
 '                              WRITE THE SUMMARY
@@ -1915,6 +2861,7 @@ Private Sub WriteSummary()
 End Sub
 
 Private Sub PutSummary(ByVal ws As Object, ByVal i As Long, ByVal item As String, ByVal value As Variant)
+
 '
 '------------------------------------------------------------------------------
 '                             WRITE A SUMMARY ROW
@@ -1949,6 +2896,7 @@ Private Sub PutSummary(ByVal ws As Object, ByVal i As Long, ByVal item As String
 End Sub
 
 Private Sub WriteResultsSheet(ByVal best As Long, ByVal sbm As Double, ByVal drc As Double, ByVal rrao As Double)
+
 '
 '------------------------------------------------------------------------------
 '                           WRITE THE RESULTS SHEET
@@ -2093,6 +3041,7 @@ Private Sub WriteResultsSheet(ByVal best As Long, ByVal sbm As Double, ByVal drc
 End Sub
 
 Private Sub WriteKeyRow(ByVal ws As Object, ByVal r As Long, ByVal label As String, ByVal value As Variant)
+
 '
 '------------------------------------------------------------------------------
 '                               WRITE A KEY ROW
@@ -2137,6 +3086,7 @@ Private Sub WriteKeyRow(ByVal ws As Object, ByVal r As Long, ByVal label As Stri
 End Sub
 
 Private Sub WriteSectionHeading(ByVal ws As Object, ByVal r As Long, ByVal text As String, ByVal nCols As Long)
+
 '
 '------------------------------------------------------------------------------
 '                           WRITE A SECTION HEADING
@@ -2187,6 +3137,7 @@ Private Sub WriteSectionHeading(ByVal ws As Object, ByVal r As Long, ByVal text 
 End Sub
 
 Private Sub StyleTotalRow(ByVal ws As Object, ByVal r As Long, ByVal nCols As Long)
+
 '
 '------------------------------------------------------------------------------
 '                              STYLE A TOTAL ROW
@@ -2225,6 +3176,7 @@ Private Sub StyleTotalRow(ByVal ws As Object, ByVal r As Long, ByVal nCols As Lo
 End Sub
 
 Private Sub StyleNote(ByVal cell As Object, ByVal isAlert As Boolean)
+
 '
 '------------------------------------------------------------------------------
 '                                 STYLE A NOTE
@@ -2267,6 +3219,7 @@ Private Sub StyleNote(ByVal cell As Object, ByVal isAlert As Boolean)
 End Sub
 
 Public Function OutSummaryValue(ByVal item As String) As Variant
+
 '
 '------------------------------------------------------------------------------
 '                             READ A SUMMARY VALUE
