@@ -50,7 +50,7 @@ certify (#471):
 
 | Question | Decision | Consequence |
 | --- | --- | --- |
-| Securitizations | **Excluded from v1.0.** CSR securitization (non-CTP and CTP) and securitization DRC stay out of the certified scope. | Their rows keep being rejected and logged, never counted as zero. They can be added after v1.0, with their own scope and validation work. |
+| Securitizations | **Excluded from v1.0.** CSR securitization (non-CTP and CTP) and securitization DRC stay out of the certified scope. | CSR securitization rows keep being rejected and logged, never counted as zero. `In_DRC` cannot identify a securitization, so do not enter securitization DRC positions: the workbook would calculate them as non-securitizations. Both can be added after v1.0, with their own scope and validation work. |
 | Regulatory profile | **The EU CRR3 only.** The certified engine follows the alternative standardized approach of the CRR as amended by CRR3 ([sources](#crr3-sources)). | The Basel MAR21-MAR23 standard stays a reference that the CRR follows, not a profile I certify. Moving the engine, its parameters and the reference from MAR to CRR3 is #472. |
 | Engine platform | **The Excel/VBA workbook.** The certified engine is the VBA of the workbook built from `src/workbook` and `src/modules`. | The Python reference (`tests/frtb_reference.py`) stays an independent source of expected values, never the engine. The supported Excel hosts are still to be recorded. |
 
