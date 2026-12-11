@@ -221,7 +221,10 @@ def risk_rows(case_dir: Path, settings: Mapping[str, str]) -> list[dict[str, obj
         out = _base(row, RISK_CLASS[row["risk_class"]], "Vega", reporting_ccy)
         if row["risk_class"] == "GIRR":
             out["RiskFactor"] = row["bucket"]
-            out["GirrVegaUnderlyingMaturity"] = _years(float(row["underlying_maturity"]))
+            # Inflation and cross-currency basis vega have no underlying
+            # maturity; the engine then groups them by their risk factor type.
+            if row["underlying_maturity"].strip():
+                out["GirrVegaUnderlyingMaturity"] = _years(float(row["underlying_maturity"]))
         out[TENOR_COLUMNS[float(row["option_maturity"])]] = row["sensitivity"]
         rows.append(out)
     for row in read_csv(case_dir / "curvature.csv"):
@@ -262,7 +265,8 @@ def drc_rows(case_dir: Path, params: Mapping[str, Mapping[str, str]],
     for row in read_csv(case_dir / "drc.csv"):
         lgd = float(row["lgd"]) if row["lgd"].strip() else float(seniority[f"{row['seniority']}.1"])
         jtd = gross_jtd(float(row["notional"]), float(row["market_value"]), lgd)
-        maturity = float(row["maturity"])
+        # A blank maturity means one year, as in the run (docs/methodology.md).
+        maturity = float(row["maturity"]) if row["maturity"].strip() else high
         if clamp_maturity:
             maturity = min(max(maturity, low), high)
         rows.append({"COB": COB.strftime(DATE_FORMAT), "TradeId": row["id"],

@@ -12,6 +12,7 @@ import csv
 import datetime as dt
 import json
 import math
+import shutil
 import sys
 from pathlib import Path
 
@@ -126,6 +127,30 @@ def test_diagnostic_floors_and_caps_the_maturity(case):
     assert rows["J002"]["MaturityDate"] == adapter.maturity_date(1.0)  # 10 years
     assert rows["J007"]["MaturityDate"] == adapter.maturity_date(0.25)  # 0.1 years
     assert rows["J005"]["MaturityDate"] == adapter.maturity_date(0.5)
+
+
+def test_blank_underlying_maturity_and_drc_maturity_are_translated(case, tmp_path):
+    # GIRR inflation and cross-currency basis vega have no underlying
+    # maturity, and a blank DRC maturity means one year: the exporter keeps
+    # both blanks.
+    shutil.copytree(case, tmp_path, dirs_exist_ok=True)
+    with (tmp_path / "vega.csv").open("a", newline="", encoding="utf-8") as handle:
+        csv.writer(handle).writerows([
+            ["V901", "GIRR", "EUR", "", "INFLATION", "1.0", "", "100000.0"],
+            ["V902", "GIRR", "EUR", "", "XCCY", "3.0", "", "50000.0"]])
+    with (tmp_path / "drc.csv").open("a", newline="", encoding="utf-8") as handle:
+        csv.writer(handle).writerow(
+            ["J901", "ITALY", "SOV", "BBB", "SENIOR", "1000000.0", "1000000.0", "", ""])
+    settings = adapter.read_params(tmp_path)["settings"]
+    rows = {row["TradeId"]: row for row in adapter.risk_rows(tmp_path, settings)}
+    assert rows["V901"]["RiskFactorType"] == "Inflation"
+    assert rows["V902"]["RiskFactorType"] == "XCCY"
+    assert "GirrVegaUnderlyingMaturity" not in rows["V901"]
+    assert "GirrVegaUnderlyingMaturity" not in rows["V902"]
+    assert rows["V902"]["Sensitivity_3Y"] == "50000.0"
+    params = adapter.read_params(tmp_path)
+    drc = {row["TradeId"]: row for row in adapter.drc_rows(tmp_path, params)}
+    assert drc["J901"]["MaturityDate"] == adapter.maturity_date(1.0)
 
 
 def test_rrao_rows_flag_their_category(risk):
