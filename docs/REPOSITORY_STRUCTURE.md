@@ -27,7 +27,8 @@ The layout separates source, tests, documentation, and tools while distinguishin
 Each new root has a purposeful README. Add further subdirectories with their
 first real file and documented purpose, rather than creating empty engine
 modules, fixtures, or placeholder test runners. Source extensions, runtime
-dependencies, and build commands must follow an approved platform decision.
+dependencies, and build commands must follow the approved platform decision
+(Excel/VBA, [Scope](SCOPE.md#v1-scope-decisions)).
 
 ## Source of truth
 
@@ -93,8 +94,8 @@ The settings describe file handling; they do not select an engine platform.
 
 ## Excel/VBA source policy
 
-Excel/VBA is approved for the prototype ([Scope](SCOPE.md)); the long-term
-platform decision remains open. Record supported hosts and the build/import
+Excel/VBA is the engine that v1.0 will certify ([Scope](SCOPE.md#v1-scope-decisions),
+#471). Record supported hosts and the build/import
 procedure before claiming workbook support. The following source-first
 requirements apply:
 

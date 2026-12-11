@@ -40,6 +40,11 @@ Unreleased describe integrated work, not a published version.
   repository maintenance (#451). It starts at the commit tagged `v0.3.0`. Dependabot, the integrity
   check, the Excel check launchers, the branch verifier, the PR template and the current documents
   name it; `release/v0.3.0` is obsolete and is deleted under the release-branch lifecycle.
+- The scope v1.0 will certify is decided ([scope](docs/SCOPE.md#v1-scope-decisions), #471):
+  securitizations are excluded, the regulatory profile is the EU CRR3 only, and the certified
+  engine is the Excel/VBA workbook, with the Python reference kept as an independent source of
+  expected values. The CRR3 legal sources are listed in the scope. The engine, its parameters and
+  every recorded result still follow Basel MAR21-MAR23 until #472.
 
 ### Fixed
 
