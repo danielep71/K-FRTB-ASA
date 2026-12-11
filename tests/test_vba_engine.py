@@ -115,9 +115,46 @@ def test_default_run_has_clean_log(lo_default_run):
     assert log_rows(lo_default_run, "WARN") == []
 
 
-def test_default_run_exercises_alternative_sb(lo_default_run):
-    alt = [r for r in sheet_rows(lo_default_run, "Out_RiskClass") if r[5] == "Y"]
-    assert alt, "the sample portfolio should trigger the alternative Sb specification"
+# CSR delta rows of tests/test_reference.py: buckets 1 and 2 give a negative radicand, so the
+# alternative Sb is used (MAR21.4(5)(b)); bucket 16 inside the square root makes it positive (#458).
+# Since #458 the sample no longer triggers the alternative Sb, so these runs cover it in the VBA.
+CSR_ALT_ROWS = [
+    ["A1", "CSR_NS", 1, "ITALY", "BOND", 5, 3_000_000],
+    ["A2", "CSR_NS", 1, "SPAIN", "BOND", 5, 3_000_000],
+    ["A3", "CSR_NS", 2, "REGION_X", "BOND", 3, -2_000_000],
+    ["A4", "CSR_NS", 2, "REGION_Y", "BOND", 5, -1_800_000],
+]
+CSR_OTHER_ROWS = [
+    ["A5", "CSR_NS", 16, "MISC_CO", "BOND", 5, 200_000],
+    ["A6", "CSR_NS", 16, "MISC_CO2", "BOND", 5, -150_000],
+]
+
+
+@pytest.mark.parametrize("rows, alt_used", [(CSR_ALT_ROWS, True), (CSR_ALT_ROWS + CSR_OTHER_ROWS, False)],
+                         ids=["alternative-sb", "other-bucket-in-radicand"])
+def test_alternative_sb_and_other_bucket_reconcile(lo_default_path, tmp_path, rows, alt_used):
+    wb = openpyxl.load_workbook(lo_default_path)
+    ws = wb["In_Delta"]
+    ws.delete_rows(FIRST_DATA_ROW, ws.max_row)
+    for r, values in enumerate(rows, start=FIRST_DATA_ROW):
+        for c, v in enumerate(values, start=FIRST_COL):
+            ws.cell(r, c).value = v
+    source = tmp_path / "csr-in.xlsx"
+    wb.save(source)
+    out = tmp_path / "csr-out.xlsx"
+    assert lo_runner.run(out, ["M_Main.RunFRTB_Silent"], input_book=source) == []
+    result = openpyxl.load_workbook(out, data_only=True)
+    assert reconcile(result) == []
+    csr = {r[2]: r for r in sheet_rows(result, "Out_RiskClass") if r[:2] == ("CSR_NS", "DELTA")}
+    assert (csr["MEDIUM"][5] == "Y") is alt_used
+    k1 = 15_000 * math.sqrt(2.7)
+    k2 = math.sqrt(20_000**2 + 18_000**2 + 2 * 0.35 * 0.65 * 20_000 * 18_000)
+    if alt_used:
+        s1, s2 = min(30_000.0, k1), max(-38_000.0, -k2)
+        assert csr["MEDIUM"][3] == pytest.approx(math.sqrt(k1**2 + k2**2 + 2 * 0.75 * s1 * s2))
+    else:
+        radicand = k1**2 + k2**2 + 42_000**2 + 2 * 0.75 * 30_000 * -38_000
+        assert csr["MEDIUM"][3] == pytest.approx(math.sqrt(radicand))
 
 
 def test_in_workbook_regression_test_passes(lo_default_run):

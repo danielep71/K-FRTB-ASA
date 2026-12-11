@@ -5,12 +5,46 @@ Unreleased describe integrated work, not a published version.
 
 ## [Unreleased]
 
+### Added
+
+- The first benchmark against an independent implementation, a Python project under the MIT
+  license ([record](docs/evidence/2026-12-11-benchmark-python-mit.md), #445).
+  `tools/benchmark_python_mit.py` translates the benchmark case into its inputs, runs it at a pinned
+  commit in its own environment and reads its results back; `tools/compare_benchmark.py` compares
+  two results files with the tolerance of [`docs/benchmark.md`](docs/benchmark.md);
+  `tests/test_benchmark_adapter.py` tests both without the other implementation. On the sample, GIRR,
+  commodity, FX, every vega and curvature charge, DRC and RRAO match; the CSR non-securitization and
+  equity delta charges differ because my engine adds the other-sector buckets outside the square
+  root, a bug on my side (#458). On the invalid-row variant, the DRC risk weight of an obligor with
+  two credit qualities differs too: I keep the worst one (#142), an interpretation.
+- The full Excel check of `92f6bc1` through the self-hosted runner
+  ([record](docs/evidence/2026-12-11-excel-check-92f6bc1.md)): 37 of 37 PASS, with
+  `RIBBON_TAB_SHOWN` not run by design and the Trust Center error path not requested. Excel
+  reproduces the sample total 3,794,088.06 and the variant's 3,833,596.34 after #458, and the
+  regression test passes its 52 items.
+
 ### Changed
 
 - `release/v0.4.0` is the active integration branch, for v0.4.0 — Calculation engine completion and
   repository maintenance (#451). It starts at the commit tagged `v0.3.0`. Dependabot, the integrity
   check, the Excel check launchers, the branch verifier, the PR template and the current documents
   name it; `release/v0.3.0` is obsolete and is deleted under the release-branch lifecycle.
+
+### Fixed
+
+- The other-sector buckets (CSR non-securitization bucket 16, equity bucket 11) stay inside the
+  square root of the aggregation across buckets, with a gamma of 0% to every other bucket
+  (MAR21.4(5), MAR21.57 Table 5, MAR21.80(2)), instead of being added outside it (#458). Only bucket
+  25 of non-CTP securitizations, out of scope, is added outside (MAR21.71). The fix is in `CORE_SBM`
+  and in the reference, for delta, vega and curvature; within the bucket, `K_b` is still the simple
+  sum of MAR21.56 and MAR21.79. The old rule overstated the CSR and equity charges whenever the
+  other-sector bucket and another bucket held risk factors: on the sample, the total falls from
+  3,877,792.81 to 3,794,088.06, and CSR HIGH no longer needs the alternative `S_b`. The alternative
+  `S_b` now applies to every bucket, as MAR21.4(5)(b) says. The expected values of `M_Setup` and
+  `TEST_AcceptanceData` and the template are regenerated; three hand-calculated tests cover delta with
+  bucket 16 (one of them where it removes the alternative `S_b`) and curvature with bucket 11. Found
+  by the benchmark of #445; run again after the fix, the sample matches the independent
+  implementation at every level ([record](docs/evidence/2026-12-11-benchmark-python-mit.md)).
 
 ## [0.3.0] - 2026-12-11
 

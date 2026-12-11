@@ -411,13 +411,13 @@ Public Function AcceptanceSampleExpected() As Collection
 ' BUILD THE DATA
 '------------------------------------------------------------------------------
     'Add one entry per row of data
-        Items.Add Array("SBM_LOW", 3163703.416013)
-        Items.Add Array("SBM_MEDIUM", 3039394.382502)
-        Items.Add Array("SBM_HIGH", 2932555.615174)
-        Items.Add Array("SBM", 3163703.416013)
+        Items.Add Array("SBM_LOW", 3079998.667151)
+        Items.Add Array("SBM_MEDIUM", 2965951.724896)
+        Items.Add Array("SBM_HIGH", 2841977.709989)
+        Items.Add Array("SBM", 3079998.667151)
         Items.Add Array("DRC_NONSEC", 636589.396433)
         Items.Add Array("RRAO", 77500)
-        Items.Add Array("TOTAL", 3877792.812446)
+        Items.Add Array("TOTAL", 3794088.063584)
         Items.Add Array("SBM_SCENARIO", "LOW")
 
 '------------------------------------------------------------------------------
@@ -473,13 +473,13 @@ Public Function AcceptanceVariantExpected() As Collection
 ' BUILD THE DATA
 '------------------------------------------------------------------------------
     'Add one entry per row of data
-        Items.Add Array("SBM_LOW", 3019799.728316)
-        Items.Add Array("SBM_MEDIUM", 2906583.163465)
-        Items.Add Array("SBM_HIGH", 2811865.197273)
-        Items.Add Array("SBM", 3019799.728316)
+        Items.Add Array("SBM_LOW", 2936094.979454)
+        Items.Add Array("SBM_MEDIUM", 2833140.50586)
+        Items.Add Array("SBM_HIGH", 2721287.292088)
+        Items.Add Array("SBM", 2936094.979454)
         Items.Add Array("DRC_NONSEC", 820001.360987)
         Items.Add Array("RRAO", 77500)
-        Items.Add Array("TOTAL", 3917301.089303)
+        Items.Add Array("TOTAL", 3833596.34044)
         Items.Add Array("SBM_SCENARIO", "LOW")
 
 '------------------------------------------------------------------------------

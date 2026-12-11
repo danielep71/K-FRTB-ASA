@@ -59,8 +59,10 @@ alone gives the same results. This holds for the sample and for the variant.
    jurisdiction) the other implementation has. I compare only the overlap, and
    I run it with the BCBS parameters when it offers a choice.
 2. **An adapter per implementation.** The adapter translates the case into its
-   input format and reads its output back into the levels above. It lives next
-   to the record of its run, with the steps to repeat it. The other
+   input format and reads its output back into the levels above. It lives in
+   `tools/`, and the record of its run links it with the steps to repeat it.
+   `tools/compare_benchmark.py` then compares the two results files with the
+   tolerance below. The other
    implementation is installed in its own environment at an exact version or
    commit. It is never a dependency of this repository, and its code is never
    copied here.
@@ -97,5 +99,5 @@ gives:
 
 | Benchmark | Issue | Record |
 | --- | --- | --- |
-| Independent Python implementation, MIT license | #445 | Not run yet |
+| Independent Python implementation, MIT license | #445 | [December 11, 2026](evidence/2026-12-11-benchmark-python-mit.md): one bug on my side, fixed in #458, after which the sample matches at every level; one interpretation |
 | Independent Rust/Python engine, GPL v3 | #446 | Not run yet |

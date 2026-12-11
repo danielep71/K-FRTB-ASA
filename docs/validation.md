@@ -1,7 +1,7 @@
 # 🧪 Validation
 
 [![Reconciliation: LibreOffice vs reference](https://img.shields.io/badge/reconciliation-LibreOffice%20vs%20reference-2ea44f)](#automated-checks)
-[![Excel evidence: recorded](https://img.shields.io/badge/Excel%20evidence-recorded%20bc73dd9-2ea44f)](evidence/2026-12-06-excel-check-bc73dd9.md)
+[![Excel evidence: recorded](https://img.shields.io/badge/Excel%20evidence-recorded%2092f6bc1-2ea44f)](evidence/2026-12-11-excel-check-92f6bc1.md)
 [![Parameters: BIS checked](https://img.shields.io/badge/parameters-BIS%20checked-1f3a5f)](methodology.md#bis-check)
 
 This document states what is checked automatically, how, and what is not
@@ -16,13 +16,13 @@ checked. Treat any result as unvalidated for regulatory use.
 | VBA static lint | `python3 tools/vba_lint.py` | Module banner, `Option Explicit` and `VB_Name` in every module, `CORE_`/`M_` names in `src/modules` and `TEST_` names in `tests/modules`, `Option Private Module` in core, no undeclared identifiers, no duplicate declarations, no cross-module use of private procedures, ASCII-only source |
 | Hand-calculated tests | `python3 -m pytest tests/test_reference.py` | The reference reproduces small examples worked out from the MAR21-MAR23 formulas: correlation scenarios, GIRR tenor/curve/inflation/basis correlations, alternative `Sb`, other-sector buckets, CSR cross-bucket correlations, FX crosses, vega and curvature correlations and risk factors, curvature selection and `psi`, DRC JTD, maturity scaling, seniority netting, HBR, RRAO |
 | Parameter spot check | `tests/test_vba_engine.py::test_parameter_sheets_match_regulatory_defaults` | The `P_*` sheets written by `M_Setup` equal an independently typed list in `tests/regulatory_defaults.py` |
-| VBA engine reconciliation | `python3 -m pytest tests/test_vba_engine.py` | The VBA modules, executed headless in LibreOffice, reproduce every `Out_RiskClass`, `Out_Buckets`, `Out_Summary` and `Out_DRC` value of the independent Python reference, on the sample portfolio, on a variant with three discretions enabled (`GIRR_SPECIFIED_CCY_DISCRETION`, `FX_SPECIFIED_PAIR_DISCRETION`, `FX_CURVATURE_DIVISOR`) and invalid rows, each of which must be logged, and on a separate run with `FX_CURVATURE_DIVISOR_ALL`; empty inputs give zero capital |
+| VBA engine reconciliation | `python3 -m pytest tests/test_vba_engine.py` | The VBA modules, executed headless in LibreOffice, reproduce every `Out_RiskClass`, `Out_Buckets`, `Out_Summary` and `Out_DRC` value of the independent Python reference, on the sample portfolio, on a variant with three discretions enabled (`GIRR_SPECIFIED_CCY_DISCRETION`, `FX_SPECIFIED_PAIR_DISCRETION`, `FX_CURVATURE_DIVISOR`) and invalid rows, each of which must be logged, on a separate run with `FX_CURVATURE_DIVISOR_ALL`, and on two CSR delta runs: one that needs the alternative `Sb` of MAR21.4(5)(b), and the same with bucket 16 inside the square root, which no longer needs it (#458); empty inputs give zero capital |
 | Numeric input contract | `python3 -m pytest tests/test_numeric_contract.py` | Valid numeric text converts as expected and invalid text is rejected in the VBA and the reference; a required key, parameter-table value or vertex-list entry that is blank or not a number stops the run with its location named and leaves every output sheet empty; **Clear outputs** and a failed run restore the template's output headers and note (#41, #45, #85) |
 | Excel acceptance checks | `python3 -m pytest tests/test_acceptance.py`, `python3 tools/build_acceptance_data.py --check` | `TEST_Acceptance`, run in LibreOffice, passes these checks: the sample run, the failed-run and Clear outputs state, numeric text, the rejection of undefined sub-types with their messages, and the absence of dates after a sample run, and the invalid-row variant against the reference; the Excel-only window, column, displayed-value, sheet-view and button checks report SKIPPED. Its data module is current. `tools/Check-FRTB-Excel.ps1` runs the same checks in desktop Excel (#274); they passed there on `1badef1`, and with the displayed-value, date and sheet-view checks on `308cbc6`. `BUTTONS`, `BUTTON_CLICKS` and `PRESS_FEEDBACK` read the macro and place of every sheet button, run each one as its click does and check its pressed look (#436) |
 | Unattended check and recorder scripts | `python3 -m pytest tests/test_check_excel_script.py tests/test_record_excel_run.py` | `tools/Check-FRTB-Excel.ps1` parses in PowerShell 7, stops with exit code 2 before writing anything when a tool is missing, and keeps what its help promises: the Trust Center handling, the watchdog and the launcher timeouts; `tools/compare_templates.py` lists template differences; `tools/record_excel_run.py` writes `host.json` from the logs only. No test runs Excel |
 | In-workbook regression test | run inside the reconciliation tests | `Test_RunRegression` passes all 52 items embedded by `M_Setup`. `Test_Expected` catalogues each item with its area, description, source (the MAR paragraphs and the independent reference) and the status of that source; `tools/update_expected.py` generates the rows with the values, so an item cannot lack one, and `tests/test_test_catalogue.py` checks them. Agreement with the reference shows that the VBA and the reference read the regulation the same way, not that the reading is right |
 | Expected values current | `python3 tools/update_expected.py --check` | The values embedded in `M_Setup` equal the reference results for the sample |
-| Benchmark case | `python3 -m pytest tests/test_benchmark_case.py` | `tools/export_benchmark_case.py` exports the sample and the invalid-row variant with every column of the [benchmark](benchmark.md) case; its results equal the reference run, and the reference run on its inputs alone gives them again. The comparisons with independent implementations are recorded there (#445, #446) |
+| Benchmark case | `python3 -m pytest tests/test_benchmark_case.py` | `tools/export_benchmark_case.py` exports the sample and the invalid-row variant with every column of the [benchmark](benchmark.md) case; its results equal the reference run, and the reference run on its inputs alone gives them again. The comparisons with independent implementations are recorded there (#445, #446); `python3 -m pytest tests/test_benchmark_adapter.py` tests the adapter of #445 and the comparer without the other implementation |
 | Sync script logic | `python3 -m pytest tests/test_sync_script.py` | The functions of `tools/Sync-FRTB-VBA.ps1`, run offline in PowerShell 7: module identity from `Attribute VB_Name`, folder selection and newest copy, CRLF conversion, mode answers, module sets equal to the build sets; the launchers never echo a path directly. The PowerShell tests are skipped when `pwsh` is not installed (the hosted runner has it); no test runs Excel |
 | Export comparison logic | `python3 -m pytest tests/test_compare_vba_export.py` | `tools/compare_vba_export.py` on synthetic exports of the source at `HEAD`: an exact or re-cased export passes. These fail: changed code, comments, attributes or string case; missing, unexpected or test modules in production; document modules holding code; a changed file or another workbook against the manifest. A renamed workbook is a note. The exporter's format and read-only open match what the tool reads. No test runs Excel |
 | Excel evidence validator | `python3 -m pytest tests/test_excel_evidence.py`, `python3 tools/check_excel_evidence.py --check-policy` | The validator accepts a consistent synthetic record and rejects these: wrong sources or candidate; missing or foreign `CANDIDATE=` lines; tampered, missing, escaping, symlinked or reused logs; stale regression counts; comparison logs with the wrong mode, template, result or binding; dependency violations; environment errors. It reports failed, not-run, timed-out and unavailable runs. The policy's regression count equals the expected values `M_Setup` embeds. No test runs Excel, and a synthetic record is not evidence |
@@ -116,9 +116,15 @@ macros and saves the result as `.xlsx`.
     and the bars set once per sheet (#425), the synchronization that stops
     when another Excel has the workbook open (#428) and the build that makes
     a new workbook from the template (#427). It took 12 minutes 16 seconds,
-    and 21 of its 23 sheet pictures equal those of `425b49a` byte for byte.
+    and 21 of its 23 sheet pictures equal those of `425b49a` byte for byte;
+  * the same [check](evidence/2026-12-11-excel-check-92f6bc1.md) on `92f6bc1`, 37 of 37
+    PASS, through the Excel check workflow on the self-hosted runner: all of
+    the above, with the other-sector buckets inside the square root (#458),
+    whose sample total 3,794,088.06 Excel reproduces, and the three checks
+    of the pressed sheet buttons (#436). The Trust Center error path was not
+    requested.
 
-  A change after `bc73dd9` needs a new run. Not yet run in Excel:
+  A change after `92f6bc1` needs a new run. Not yet run in Excel:
   `Dev_ExportModules`, and printing. Other Excel versions,
   32-bit Excel and other regional settings, such as the period decimal
   separator, are untested.
@@ -130,7 +136,9 @@ macros and saves the result as `.xlsx`.
   [interpretations](methodology.md#interpretations-and-simplifications-to-review)
   are my readings, decided on October 27, 2026 and implemented (#29); they
   are not independently reviewed, and v0.3.0 reviews them for the certified
-  scope.
+  scope. The first [benchmark](benchmark.md) against an independent
+  implementation found one such shared misreading: the other-sector buckets
+  were added outside the square root (#458).
 * **Real portfolios and performance.** Only the synthetic sample and small
   test cases have been run; the engine uses simple loops and has not been
   timed on large inputs.

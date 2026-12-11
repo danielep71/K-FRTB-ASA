@@ -117,7 +117,7 @@ requirements apply:
    Independently specified numeric expectations remain a separate requirement.
 
 The prototype has source export/build helpers and a LibreOffice runtime gate.
-Desktop Excel runs on `323260b`, `1badef1`, `308cbc6`, `27eb55a`, `a7fa207`, `6777292`, `6b10581`, `425b49a` and `bc73dd9` recorded the builds,
+Desktop Excel runs on `323260b`, `1badef1`, `308cbc6`, `27eb55a`, `a7fa207`, `6777292`, `6b10581`, `425b49a`, `bc73dd9` and `92f6bc1` recorded the builds,
 compilation, regression test and both source round trips on one host
 ([Excel run](evidence/2026-10-31-excel-run-323260b.md),
 [Excel check](evidence/2026-11-12-excel-check-1badef1.md),
@@ -127,7 +127,8 @@ compilation, regression test and both source round trips on one host
 [Excel check](evidence/2026-11-26-excel-check-6777292.md),
 [Excel check](evidence/2026-11-28-excel-check-6b10581.md),
 [Excel check](evidence/2026-12-04-excel-check-425b49a.md),
-[Excel check](evidence/2026-12-06-excel-check-bc73dd9.md)); the later eight also recorded the
+[Excel check](evidence/2026-12-06-excel-check-bc73dd9.md),
+[Excel check](evidence/2026-12-11-excel-check-92f6bc1.md)); the later nine also recorded the
 acceptance checks and the synchronization, the third the formatting of
 every sheet (#206), the fourth the data validation (#348), the fifth the
 start sheet, the navigation bar and the protection (#347, #349), the sixth
@@ -136,7 +137,8 @@ the ribbon tab, the realigned sheet frame and the protection for the interface
 only (#353, #398-#405), the eighth the header notes, the codes of the findings
 and the ribbon tab in every build (#346, #411-#415) and the ninth the build that
 makes a new workbook from the template and the synchronization that refuses a
-workbook open elsewhere (#425, #427, #428).
+workbook open elsewhere (#425, #427, #428), and the tenth the other-sector
+buckets inside the square root and the pressed sheet buttons (#436, #458).
 
 **Prototype implementation (issues #20, #30).** Exported modules live in
 `src/modules` and `tests/modules`; the committed template at the approved
@@ -147,5 +149,5 @@ personal properties. Excel builds start from the template and
 `M_Setup.FinishWorkbook` adds the buttons and window settings. The automated
 checks run LibreOffice Calc in VBA-compatibility mode, which is not Excel host
 evidence; desktop Excel runs, with both round trips and their digests, are
-recorded on `323260b`, `1badef1`, `308cbc6`, `27eb55a`, `a7fa207`, `6777292`, `6b10581`, `425b49a` and `bc73dd9` (#28, #30), and a change after
-`bc73dd9` needs a new run. See [validation](validation.md).
+recorded on `323260b`, `1badef1`, `308cbc6`, `27eb55a`, `a7fa207`, `6777292`, `6b10581`, `425b49a`, `bc73dd9` and `92f6bc1` (#28, #30), and a change after
+`92f6bc1` needs a new run. See [validation](validation.md).
