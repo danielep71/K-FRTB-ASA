@@ -7,6 +7,13 @@ Unreleased describe integrated work, not a published version.
 
 ### Added
 
+- `tools/export_benchmark_case.py` writes a portfolio and my results as a neutral benchmark case
+  (#444): the input rows the run accepts, every parameter and the reference results per risk class,
+  component and scenario, per bucket, for DRC and in the summary, as CSV files with a manifest that
+  lists the rows left out. [`docs/benchmark.md`](docs/benchmark.md) describes the case and the
+  method that compares it with independent implementations (#445, #446): scope, adapters, levels,
+  tolerance and the classes of a difference. `tests/test_benchmark_case.py` checks that the case
+  equals the reference run and that its inputs alone give the same results.
 - The sheet buttons and the triangles of the navigation bar look pressed when clicked (#436): the
   first statement of every button macro, `M_Main.PressFeedback`, moves the clicked shape 1.5 pt
   down and right with a darker fill (lighter on a dark fill) for about 0.12 s and puts it back
