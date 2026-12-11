@@ -5,8 +5,26 @@ Unreleased describe integrated work, not a published version.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-11
+
+The first tagged version. It holds every change since the repository setup: the v0.1.0 setup
+baseline, the v0.2.0 ASA prototype and the v0.3.0 workbook and tooling work, none of which was
+tagged before ([closeout record](docs/evidence/2026-12-11-v0.3.0-closeout.md), #448).
+
 ### Added
 
+- The closeout record of v0.3.0 — Regulatory baseline and certification scope
+  ([`docs/evidence/2026-12-11-v0.3.0-closeout.md`](docs/evidence/2026-12-11-v0.3.0-closeout.md),
+  #448): it reconciles the milestone's issues, lists the Excel and hosted evidence, and states that
+  the exit condition of the roadmap is not reached. The benchmarks #445 and #446 move to v0.4.0 —
+  Calculation engine completion, whose integration branch is `release/v0.4.0`.
+- `tools/export_benchmark_case.py` writes a portfolio and my results as a neutral benchmark case
+  (#444): the input rows the run accepts, every parameter and the reference results per risk class,
+  component and scenario, per bucket, for DRC and in the summary, as CSV files with a manifest that
+  lists the rows left out. [`docs/benchmark.md`](docs/benchmark.md) describes the case and the
+  method that compares it with independent implementations (#445, #446): scope, adapters, levels,
+  tolerance and the classes of a difference. `tests/test_benchmark_case.py` checks that the case
+  equals the reference run and that its inputs alone give the same results.
 - The sheet buttons and the triangles of the navigation bar look pressed when clicked (#436): the
   first statement of every button macro, `M_Main.PressFeedback`, moves the clicked shape 1.5 pt
   down and right with a darker fill (lighter on a dark fill) for about 0.12 s and puts it back
@@ -279,6 +297,8 @@ Unreleased describe integrated work, not a published version.
 
 ### Changed
 
+- The workbook reports version `0.3.0` (`APP_VERSION`, the README sheet, the Log start lines), the
+  version of the tag (#448).
 - Every VBA module is back in the house style (#440): a blank line after each signature, centered
   procedure titles, the nine header fields in every public and long procedure, `On Error` in
   `INITIALIZE` and the clean exit in `EXIT PROCEDURE` where moving them changes nothing, lines of at
@@ -1302,6 +1322,6 @@ Unreleased describe integrated work, not a published version.
 - Project purpose, implementation-status table, scope and decision register,
   source/validation policy, roadmap, and current getting-started commands (#3).
 
-No functional release has been published. Prototype LibreOffice results,
-independent reconciliation and one desktop Excel run on one host are
-recorded; regulatory certification is not claimed.
+v0.3.0 is a prototype, tagged so that a version names its sources. Its LibreOffice
+reconciliation with the independent reference and its desktop Excel checks on one host are
+recorded; no workbook is published, and regulatory certification is not claimed.

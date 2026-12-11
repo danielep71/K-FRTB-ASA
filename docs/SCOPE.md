@@ -2,10 +2,13 @@
 
 ## Current stage
 
-Repository setup (v0.1.0 — Repo setup) and the ASA prototype (v0.2.0 — ASA
-prototype) are closed. The active workstream is milestone 3, v0.3.0 —
-Regulatory baseline and certification scope, with repository maintenance, on
-release/v0.3.0 (#342).
+Repository setup (v0.1.0 — Repo setup), the ASA prototype (v0.2.0 — ASA
+prototype) and v0.3.0 — Regulatory baseline and certification scope are
+closed. v0.3.0 is the first tagged version, without its roadmap exit condition
+([closeout](evidence/2026-12-11-v0.3.0-closeout.md), #448). The open work,
+starting with the benchmarks (#445, #446), belongs to v0.4.0 — Calculation
+engine completion. Repository maintenance stays on release/v0.3.0 (#342) until
+release/v0.4.0, which I approved on December 11, 2026, takes it over.
 Main and release/v0.3.0 contain the setup controls, Excel/VBA prototype,
 committed macro-free template and independent Python reference.
 The setup branch release/v0.0.1 was deleted after the closeout; its history
