@@ -1,7 +1,7 @@
 # 🧪 Validation
 
 [![Reconciliation: LibreOffice vs reference](https://img.shields.io/badge/reconciliation-LibreOffice%20vs%20reference-2ea44f)](#automated-checks)
-[![Excel evidence: recorded](https://img.shields.io/badge/Excel%20evidence-recorded%20bc73dd9-2ea44f)](evidence/2026-12-06-excel-check-bc73dd9.md)
+[![Excel evidence: recorded](https://img.shields.io/badge/Excel%20evidence-recorded%2092f6bc1-2ea44f)](evidence/2026-12-11-excel-check-92f6bc1.md)
 [![Parameters: BIS checked](https://img.shields.io/badge/parameters-BIS%20checked-1f3a5f)](methodology.md#bis-check)
 
 This document states what is checked automatically, how, and what is not
@@ -116,9 +116,15 @@ macros and saves the result as `.xlsx`.
     and the bars set once per sheet (#425), the synchronization that stops
     when another Excel has the workbook open (#428) and the build that makes
     a new workbook from the template (#427). It took 12 minutes 16 seconds,
-    and 21 of its 23 sheet pictures equal those of `425b49a` byte for byte.
+    and 21 of its 23 sheet pictures equal those of `425b49a` byte for byte;
+  * the same [check](evidence/2026-12-11-excel-check-92f6bc1.md) on `92f6bc1`, 37 of 37
+    PASS, through the Excel check workflow on the self-hosted runner: all of
+    the above, with the other-sector buckets inside the square root (#458),
+    whose sample total 3,794,088.06 Excel reproduces, and the three checks
+    of the pressed sheet buttons (#436). The Trust Center error path was not
+    requested.
 
-  A change after `bc73dd9` needs a new run. Not yet run in Excel:
+  A change after `92f6bc1` needs a new run. Not yet run in Excel:
   `Dev_ExportModules`, and printing. Other Excel versions,
   32-bit Excel and other regional settings, such as the period decimal
   separator, are untested.
