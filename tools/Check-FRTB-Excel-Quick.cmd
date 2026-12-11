@@ -3,7 +3,7 @@ setlocal EnableExtensions
 rem Double-click to run the quick Excel check of a branch, unattended: one
 rem development build with the regression test, then the acceptance checks.
 rem It is not evidence: record a full run with Check-FRTB-Excel.cmd before an
-rem integration. Default branch: release/v0.3.0; pass another as the first argument.
+rem integration. Default branch: release/v0.4.0; pass another as the first argument.
 set "REPO_ROOT=%~dp0.."
 cd /d "%REPO_ROOT%"
 set "SCRIPT=%~dp0Check-FRTB-Excel.ps1"
@@ -14,7 +14,7 @@ if not exist "%SCRIPT%" (
     exit /b 1
 )
 set "BRANCH=%~1"
-if not defined BRANCH set "BRANCH=release/v0.3.0"
+if not defined BRANCH set "BRANCH=release/v0.4.0"
 echo K-FRTB-ASA quick Excel check of %BRANCH%
 echo Repository: %CD%
 echo.

@@ -13,15 +13,20 @@ This document owns branch, issue, review, and milestone procedures.
 
 ## Branches
 
-The active integration branch is **`release/v0.3.0`**, for milestone 3,
-v0.3.0 — Regulatory baseline and certification scope, and for repository
-maintenance. Its work includes the review, for the certified scope, of the
-methodology readings I decided under #29 on October 27, 2026. I approved the
-branch on October 28, 2026, and it was created from
+The active integration branch is **`release/v0.4.0`**, for v0.4.0 —
+Calculation engine completion, and for repository maintenance. I approved it
+on December 11, 2026, and it was created from
+`6b7148fb67ffad61cb768fbc848eec04e0beb700`, the main commit tagged `v0.3.0` (#448). It took over repository
+maintenance and the Dependabot version updates when milestone 3 closed (#451).
+
+**`release/v0.3.0`** was the integration branch for milestone 3, v0.3.0 —
+Regulatory baseline and certification scope, and for repository maintenance.
+I approved it on October 28, 2026, and it was created from
 `69e3df35781fc2e8a13bb523059d596d9da08150`, then the head of both main and
-`release/v0.2.0` (#132). It took over repository maintenance and the
-Dependabot version updates when milestone 2 closed on November 16, 2026
-(#342).
+`release/v0.2.0` (#132). Milestone 3 closed on December 11, 2026 with the tag
+`v0.3.0` (#448), and the branch is fully integrated into main (#450). It is
+obsolete: no PR targets it, and it is deleted under the
+[release-branch lifecycle](#release-branch-lifecycle) (#451).
 
 **`release/v0.2.0`** was the integration branch for the ASA prototype and
 repository maintenance, milestone 2. I approved it on October 27, 2026,
@@ -45,12 +50,13 @@ setup baseline. Do not recreate or target the branch.
 
 | Branch | Purpose and allowed changes |
 | --- | --- |
-| `release/v0.3.0` | Active integration branch for milestone 3 and repository maintenance, approved October 28, 2026 (#132, #342) |
+| `release/v0.4.0` | Active integration branch for v0.4.0 and repository maintenance, approved December 11, 2026 (#451) |
+| `release/v0.3.0` | Obsolete since milestone 3 closed on December 11, 2026; receives no PRs; deleted under the lifecycle (#451) |
 | `release/v0.2.0`, `release/v0.1.0` | Obsolete since milestone 2 closed on November 16, 2026; receive no PRs; deleted under the lifecycle (#342) |
 | `main` | Stable default branch; receives an integration branch only through a separate explicitly requested PR |
 | Short-lived task branches | Branch from the integration branch of the issue's milestone; use focused names with one of the prefixes `feat/`, `fix/`, `docs/`, `chore/` or `test/`, such as `fix/<issue>-<slug>` |
 
-Milestone 3 and repository maintenance task PRs target **`release/v0.3.0`**,
+v0.4.0 and repository maintenance task PRs target **`release/v0.4.0`**,
 including Dependabot version updates. Any later milestone needs its own explicitly approved
 integration branch. Task PRs are squash-merged after applicable
 checks pass and review findings are resolved, all on the PR's final head:
@@ -288,7 +294,7 @@ Issue #6 recorded initial default-branch activation of forms and the PR
 template; later changes follow the same activation procedure. [Conduct](../CODE_OF_CONDUCT.md) and [security](../SECURITY.md)
 policies define the reporting routes.
 Dependabot targets Actions, the CI parser and quality tools, and the prototype test packages at
-`release/v0.3.0` without PR milestones, as detailed in [Repository checks](CI.md).
+`release/v0.4.0` without PR milestones, as detailed in [Repository checks](CI.md).
 Issue #8 completed the setup closeout; its record is
 [Setup closeout](evidence/2026-10-18-setup-closeout.md).
 

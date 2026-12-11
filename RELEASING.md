@@ -13,13 +13,13 @@ version.
 
 ## 📍 Current stage
 
-**v0.3.0 is the first tagged version.** The annotated tag `v0.3.0` goes on the
-main commit that integrates its closeout, once that commit is validated
-([closeout](docs/evidence/2026-12-11-v0.3.0-closeout.md), #448). It is a
+**v0.3.0 is the first tagged version.** The annotated tag `v0.3.0` is on
+`6b7148f`, the main commit that integrates its closeout (#450), validated
+before the tag ([closeout](docs/evidence/2026-12-11-v0.3.0-closeout.md), #448). It is a
 prototype: its changelog section holds every change since the setup, and no
 GitHub release or workbook is published. The milestone closed without its
 roadmap exit condition; the next milestone is v0.4.0 — Calculation engine
-completion, starting with the benchmarks (#445, #446).
+completion, on `release/v0.4.0`, starting with the benchmarks (#445, #446).
 
 Before it, no version was tagged. v0.1.0, first named v0.0.1, is the
 **repository setup baseline**: labels, governance, settings, forms, CI and
@@ -52,7 +52,7 @@ keep the names and versions in effect when they were written.
 | Version number | [Semantic Versioning](https://semver.org/) `MAJOR.MINOR.PATCH`; before 1.0.0, MINOR marks a functional stage and PATCH a maintenance increment | `0.2.0`, `0.2.1` |
 | Pre-release | SemVer pre-release identifier | `0.2.0-prototype` |
 | Milestone | Version plus a short title | `v0.2.0 — ASA prototype` |
-| Integration branch | `release/` plus the tag name; `release/v0.2.0` superseded `release/v0.1.0`, named before the renumbering (#117), and is obsolete since milestone 2 closed (#342) | `release/v0.3.0` |
+| Integration branch | `release/` plus the tag name; `release/v0.2.0` superseded `release/v0.1.0`, named before the renumbering (#117), and is obsolete since milestone 2 closed (#342), as is `release/v0.3.0` since milestone 3 closed (#451) | `release/v0.4.0` |
 | Tag | `v` plus the version, annotated, on a main commit | `v0.2.0` |
 | Changelog section | Version and release date | `## [0.2.0] - YYYY-MM-DD` |
 

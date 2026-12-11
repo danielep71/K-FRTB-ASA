@@ -12,7 +12,7 @@ with Python 3.13.18 and Node.js 24.22.2 for the integrity gate.
 ## Check out the active work
 
 ```sh
-git clone --branch release/v0.3.0 https://github.com/danielep71/K-FRTB-ASA.git
+git clone --branch release/v0.4.0 https://github.com/danielep71/K-FRTB-ASA.git
 cd K-FRTB-ASA
 git branch --show-current
 git rev-parse HEAD
@@ -20,10 +20,12 @@ git --version
 node --version
 ```
 
-Current work, including repository maintenance, uses `release/v0.3.0`,
-milestone 3 (#342). Milestone 2, v0.2.0 — ASA prototype, closed on
-November 16, 2026; its branches `release/v0.1.0` and `release/v0.2.0` are
-obsolete, and the setup branch `release/v0.0.1` was deleted (#62). Record the source commit when reporting results.
+Current work, including repository maintenance, uses `release/v0.4.0`,
+milestone v0.4.0 — Calculation engine completion (#451). Milestone 3,
+v0.3.0 — Regulatory baseline and certification scope, closed on December 11,
+2026 with the tag `v0.3.0` (#448); the branches `release/v0.1.0`,
+`release/v0.2.0` and `release/v0.3.0` are obsolete, and the setup branch
+`release/v0.0.1` was deleted (#62). Record the source commit when reporting results.
 Main remains the stable default. Create focused task
 branches from the integration branch following [Governance](docs/GOVERNANCE.md).
 

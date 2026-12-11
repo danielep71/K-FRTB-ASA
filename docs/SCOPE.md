@@ -7,9 +7,9 @@ prototype) and v0.3.0 — Regulatory baseline and certification scope are
 closed. v0.3.0 is the first tagged version, without its roadmap exit condition
 ([closeout](evidence/2026-12-11-v0.3.0-closeout.md), #448). The open work,
 starting with the benchmarks (#445, #446), belongs to v0.4.0 — Calculation
-engine completion. Repository maintenance stays on release/v0.3.0 (#342) until
-release/v0.4.0, which I approved on December 11, 2026, takes it over.
-Main and release/v0.3.0 contain the setup controls, Excel/VBA prototype,
+engine completion, on release/v0.4.0, which I approved on December 11, 2026
+and which also takes repository maintenance (#451).
+Main and release/v0.4.0 contain the setup controls, Excel/VBA prototype,
 committed macro-free template and independent Python reference.
 The setup branch release/v0.0.1 was deleted after the closeout; its history
 is on main. No functional release or regulatory certification has been
@@ -77,8 +77,8 @@ Maintenance tooling uses Node built-ins and Python with a pinned CI parser;
 the prototype test environment has its own packages. These are documented in
 [Repository checks](CI.md) and do not select the long-term engine platform.
 [Governance](GOVERNANCE.md) assigns current work and repository maintenance
-to release/v0.3.0, milestone 3 (#342); release/v0.1.0 and release/v0.2.0 are
-obsolete since milestone 2 closed, and the setup branch release/v0.0.1 was
+to release/v0.4.0, milestone v0.4.0 (#451); release/v0.1.0, release/v0.2.0
+and release/v0.3.0 are obsolete since their milestones closed, and the setup branch release/v0.0.1 was
 deleted (#62). Source and evidence placement follow the
 [structure policy](REPOSITORY_STRUCTURE.md).
 

@@ -11,8 +11,9 @@ requires; the issue tracker is authoritative for current progress.
 On October 27, 2026 the milestones were renumbered one step up: the setup
 milestone, first named v0.0.1, became v0.1.0, and every later milestone moved
 with it. The integration branch `release/v0.2.0` superseded `release/v0.1.0`
-the same day (#117). Since milestone 2 closed on November 16, 2026,
-`release/v0.3.0` is the only integration branch (#342). Dated records
+the same day (#117). `release/v0.3.0` followed when milestone 2 closed on
+November 16, 2026 (#342), and since milestone 3 closed on December 11, 2026,
+`release/v0.4.0` is the only integration branch (#451). Dated records
 keep the names in effect when they were written.
 
 ## 🗺️ Milestone plan
