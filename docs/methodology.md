@@ -146,7 +146,8 @@ component and scenario. Only bucket 25 of non-CTP securitizations, out of
 scope, is added outside the square root (MAR21.70, MAR21.71). Until #458 the
 engine added the other-sector buckets outside the square root, which
 overstated the charge; the first benchmark against an independent
-implementation found it (#445).
+implementation found it ([record](evidence/2026-12-11-benchmark-python-mit.md),
+#445).
 
 ### Curvature (MAR21.5)
 

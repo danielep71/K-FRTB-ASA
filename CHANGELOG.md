@@ -38,7 +38,8 @@ Unreleased describe integrated work, not a published version.
   `S_b` now applies to every bucket, as MAR21.4(5)(b) says. The expected values of `M_Setup` and
   `TEST_AcceptanceData` and the template are regenerated; three hand-calculated tests cover delta with
   bucket 16 (one of them where it removes the alternative `S_b`) and curvature with bucket 11. Found
-  by the benchmark of #445.
+  by the benchmark of #445; run again after the fix, the sample matches the independent
+  implementation at every level ([record](docs/evidence/2026-12-11-benchmark-python-mit.md)).
 
 ## [0.3.0] - 2026-12-11
 

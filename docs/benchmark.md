@@ -99,5 +99,5 @@ gives:
 
 | Benchmark | Issue | Record |
 | --- | --- | --- |
-| Independent Python implementation, MIT license | #445 | [December 11, 2026](evidence/2026-12-11-benchmark-python-mit.md): one bug on my side (#458), one interpretation |
+| Independent Python implementation, MIT license | #445 | [December 11, 2026](evidence/2026-12-11-benchmark-python-mit.md): one bug on my side, fixed in #458, after which the sample matches at every level; one interpretation |
 | Independent Rust/Python engine, GPL v3 | #446 | Not run yet |
