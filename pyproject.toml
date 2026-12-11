@@ -36,6 +36,7 @@ module = [
     "regulatory_defaults",
     "test_acceptance",
     "test_benchmark_adapter",
+    "test_benchmark_adapter_rust",
     "test_benchmark_case",
     "test_check_excel_script",
     "test_compare_vba_export",
