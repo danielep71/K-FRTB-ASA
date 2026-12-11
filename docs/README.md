@@ -40,6 +40,7 @@ procedures. Keep root entry documents linked rather than copying them here.
 | Unattended Excel check with the header notes, the codes of the findings and the ribbon tab in every build, on `425b49a` | [Excel check](evidence/2026-12-04-excel-check-425b49a.md) |
 | Unattended Excel check with the faster notes and bars, the build that makes a new workbook from the template and the synchronization that refuses a workbook open elsewhere, on `bc73dd9` | [Excel check](evidence/2026-12-06-excel-check-bc73dd9.md) |
 | Prototype closeout, with the issue reconciliation | [Closeout record](evidence/2026-11-16-prototype-closeout.md) |
+| v0.3.0 closeout, the first tagged version, with the issue reconciliation | [Closeout record](evidence/2026-12-11-v0.3.0-closeout.md) |
 | Recorded changes | [Changelog](../CHANGELOG.md) |
 
 Durable evidence records live in [evidence](evidence/) and milestone guides in

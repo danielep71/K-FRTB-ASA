@@ -57,7 +57,7 @@ Option Private Module
     'Product
     Public Const APP_NAME       As String = "K-FRTB-ASA"                    'Product name in the brand bar
     Public Const APP_TITLE      As String = "FRTB standardized approach"    'Product title
-    Public Const APP_VERSION    As String = "0.2.0-prototype"               'Version the workbook reports
+    Public Const APP_VERSION    As String = "0.3.0"                         'Version the workbook reports
 
     'Sheet names
     Public Const SH_README      As String = "README"        'README sheet
