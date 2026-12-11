@@ -139,6 +139,22 @@ def test_drc_rows_carry_jtd_seniority_and_act360_maturity(case, risk):
         assert days / adapter.DAYS_PER_YEAR == pytest.approx(float(row["maturity"]))
 
 
+@pytest.mark.parametrize("years", [0.501, 0.1234, 1.0 / 1000, 2.0 / 3.0])
+def test_jtd_makes_up_the_rounding_of_the_maturity_date(years):
+    # The engine scales the JTD by the Act/360 year fraction of a date.
+    days = adapter.maturity_days(years)
+    assert days >= 1
+    engine_years = days / adapter.DAYS_PER_YEAR
+    assert adapter.scaled_jtd(10_000_000.0, years) * engine_years == pytest.approx(
+        10_000_000.0 * years, rel=1e-12)
+
+
+def test_jtd_is_unchanged_when_the_maturity_is_whole_days():
+    assert adapter.scaled_jtd(7_300_000.0, 5.0) == 7_300_000.0
+    assert adapter.scaled_jtd(7_300_000.0, 0.25) == 7_300_000.0
+    assert adapter.scaled_jtd(7_300_000.0, 0.0) == 7_300_000.0
+
+
 def test_diagnostic_floors_and_caps_the_maturity(case):
     params = adapter.read_params(case)
     rows = {row["TradeId"]: row for row in adapter.drc_rows(case, params, clamp_maturity=True)}

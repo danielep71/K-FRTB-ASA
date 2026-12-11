@@ -254,9 +254,28 @@ def gross_jtd(notional: float, market_value: float, lgd: float) -> float:
     return max(jtd, 0.0) if notional >= 0 else min(jtd, 0.0)
 
 
+def maturity_days(years: float) -> int:
+    """Whole days from COB nearest the maturity, at least one for a positive maturity."""
+    days = round(years * DAYS_PER_YEAR)
+    return max(days, 1) if years > 0 else days
+
+
 def maturity_date(years: float) -> str:
-    """The date whose Act/360 year fraction from COB equals the case's maturity."""
-    return (COB + dt.timedelta(days=round(years * DAYS_PER_YEAR))).strftime(DATE_FORMAT)
+    """The date whose Act/360 year fraction from COB is nearest the case's maturity."""
+    return (COB + dt.timedelta(days=maturity_days(years))).strftime(DATE_FORMAT)
+
+
+def scaled_jtd(jtd: float, years: float) -> float:
+    """The gross JTD whose product with the engine's year fraction is jtd x years.
+
+    The engine reads the maturity as a date, in whole days. When the maturity
+    is not a whole number of days, the JTD makes up the rounding, so the
+    scaled JTD is the case's.
+    """
+    engine_years = maturity_days(years) / DAYS_PER_YEAR
+    if engine_years == years or engine_years == 0:
+        return jtd
+    return jtd * years / engine_years
 
 
 def drc_rows(case_dir: Path, params: Mapping[str, Mapping[str, str]],
@@ -280,7 +299,8 @@ def drc_rows(case_dir: Path, params: Mapping[str, Mapping[str, str]],
                      "RiskCategory": "DRC", "RiskClass": "DRC_nonSec", "RiskFactor": row["obligor"],
                      "RiskFactorType": SENIORITY[row["seniority"]],
                      "CreditQuality": row["credit_quality"], "BucketBCBS": row["bucket"],
-                     "MaturityDate": maturity_date(maturity), "GrossJTD": repr(jtd)})
+                     "MaturityDate": maturity_date(maturity),
+                     "GrossJTD": repr(scaled_jtd(jtd, maturity))})
     return rows
 
 

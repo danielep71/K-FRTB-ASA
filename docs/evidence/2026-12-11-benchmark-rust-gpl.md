@@ -54,7 +54,8 @@ Three translations do not copy a value one to one:
   from the notional, the market value and the LGD of the seniority
   (MAR22.11-MAR22.13). The maturity becomes a date in days of an Act/360 year
   from a fixed close-of-business date, so the engine's year fraction equals
-  the case's maturity.
+  the case's maturity. When the maturity is not a whole number of days,
+  the gross JTD makes up the rounding, so the scaled JTD is the case's.
 - **FX:** the engine names a bucket by the currency followed by the reporting
   currency (`USDEUR`); the adapter maps it back.
 
@@ -227,11 +228,13 @@ positions. I keep my decision.
 - No difference is a bug on my side, so no issue was opened.
 - The sample has no GIRR inflation or cross-currency basis vega, no DRC
   position without a maturity, and no equity, FX, inflation or
-  cross-currency basis delta with a tenor (the run ignores it). I checked
-  those translations on the sample with three such vega rows, one such
-  position and four such delta rows added: with `--diagnostic`, every value
-  but the CSR bucket 16 `S_b` matches, the GIRR, equity and FX charges and
-  the obligor's net JTD included.
+  cross-currency basis delta with a tenor (the run ignores it), and its DRC
+  maturities are whole numbers of days. I checked those translations on the
+  sample with three such vega rows, four such delta rows, one position
+  without a maturity and two with maturities of 0.501 and 0.7777 years
+  added: with `--diagnostic`, every value but the CSR bucket 16 `S_b`
+  matches, the GIRR, equity and FX charges and the obligors' net JTDs
+  included.
 - The three differences on the other side are recorded here; they are not
   reported to the engine's authors yet. This repository does not change the
   engine.
