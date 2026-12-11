@@ -6,7 +6,7 @@ rem except the three that take most of the time, about a minute. It asks
 rem nothing and does not wait for a key, so a scheduled task, a hook or another
 rem script can start it and read the exit code: 0 passed, 1 findings, 2 not
 rem started. It is not evidence: record a full run before an integration.
-rem   First argument: the branch of origin, default release/v0.3.0.
+rem   First argument: the branch of origin, default release/v0.4.0.
 rem   Second argument: check names separated by commas to run only those, for
 rem   example DATA_VALIDATION,KEY_HIGHLIGHTS, for a change to the area they read.
 set "REPO_ROOT=%~dp0.."
@@ -18,7 +18,7 @@ if not exist "%SCRIPT%" (
     exit /b 2
 )
 set "BRANCH=%~1"
-if not defined BRANCH set "BRANCH=release/v0.3.0"
+if not defined BRANCH set "BRANCH=release/v0.4.0"
 set "CHECKS=%~2"
 set "SELECT=-Smoke"
 if defined CHECKS set "SELECT=-Checks %CHECKS%"

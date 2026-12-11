@@ -225,7 +225,8 @@ version updates. The temporary maintenance successor was approved in
 on October 18, 2026, and the entries moved to `release/v0.2.0` with the
 integration branch on October 27 (#118); the configuration was activated
 on main through #120. They moved to `release/v0.3.0` when milestone 2 closed
-on November 16, 2026 (#342); version updates follow once the configuration
+on November 16, 2026 (#342), and to `release/v0.4.0` when milestone 3 closed
+on December 11, 2026 (#451); version updates follow once the configuration
 reaches main.
 PRs have no milestone under the issue-only policy (#104).
 The setup branch `release/v0.0.1` receives no version-update
@@ -233,9 +234,9 @@ PRs; it was deleted after the closeout (#62):
 
 | Ecosystem and manifest location | Version-update PR target |
 | --- | --- |
-| GitHub Actions, `/` | `release/v0.3.0` |
-| pip, `/.github` (`requirements.txt`: PyYAML configuration parser; `requirements-quality.txt`: Ruff, mypy and stubs) | `release/v0.3.0` |
-| pip, `/tests` (`requirements.txt`: prototype NumPy, openpyxl, pytest) | `release/v0.3.0` |
+| GitHub Actions, `/` | `release/v0.4.0` |
+| pip, `/.github` (`requirements.txt`: PyYAML configuration parser; `requirements-quality.txt`: Ruff, mypy and stubs) | `release/v0.4.0` |
+| pip, `/tests` (`requirements.txt`: prototype NumPy, openpyxl, pytest) | `release/v0.4.0` |
 
 The two previous Actions entries are consolidated into one. Both pip
 manifest locations remain covered; no dependency is copied into the historical

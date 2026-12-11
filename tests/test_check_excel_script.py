@@ -169,7 +169,7 @@ def test_the_acceptance_entry_point_is_the_excel_one():
 def test_the_launcher_passes_the_branch_and_reports_each_exit_code():
     launcher = LAUNCHER.read_text(encoding="ascii")
     assert '-File "%SCRIPT%" -Branch "%BRANCH%"' in launcher
-    assert 'if not defined BRANCH set "BRANCH=release/v0.3.0"' in launcher
+    assert 'if not defined BRANCH set "BRANCH=release/v0.4.0"' in launcher
     for code, word in (("0", "PASS"), ("1", "FINDINGS")):
         assert f'"%RC%"=="{code}" (' in launcher and f"echo {word}:" in launcher
     assert "echo NOT STARTED:" in launcher
@@ -360,7 +360,7 @@ def test_the_quick_profile_asks_nothing_about_the_trust_center_and_is_not_record
 def test_the_quick_launcher_passes_the_branch_and_the_switch_and_reports_each_exit_code():
     text = QUICK_LAUNCHER.read_text(encoding="ascii")
     assert '-File "%SCRIPT%" -Branch "%BRANCH%" -Quick' in text
-    for line in ('if not defined BRANCH set "BRANCH=release/v0.3.0"', 'if "%RC%"=="0"', 'if "%RC%"=="1"', "exit /b %RC%"):
+    for line in ('if not defined BRANCH set "BRANCH=release/v0.4.0"', 'if "%RC%"=="0"', 'if "%RC%"=="1"', "exit /b %RC%"):
         assert line in text
 
 
@@ -403,7 +403,7 @@ VERIFY_LAUNCHER = ROOT / "tools" / "Verify-FRTB-Branch.cmd"
 def test_the_verify_launcher_asks_for_the_branch_and_the_mode_and_passes_both_to_the_check():
     text = VERIFY_LAUNCHER.read_text(encoding="ascii")
     assert '-File "%SCRIPT%" -Branch "%BRANCH%" %QUICK%' in text
-    assert 'set "DEFAULT_BRANCH=release/v0.3.0"' in text
+    assert 'set "DEFAULT_BRANCH=release/v0.4.0"' in text
     # The branch and the mode are asked for only when the file is double-clicked
     assert 'if not defined BRANCH (' in text and 'set /p "BRANCH=' in text and 'set /p "MODE=' in text
     # Quotes are removed from what was typed before it reaches the command line
