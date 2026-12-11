@@ -23,8 +23,9 @@ on `1badef1` ([record](evidence/2026-11-12-excel-check-1badef1.md)), on
 `a7fa207` ([record](evidence/2026-11-20-excel-check-a7fa207.md)), on
 `6777292` ([record](evidence/2026-11-26-excel-check-6777292.md)), on
 `6b10581` ([record](evidence/2026-11-28-excel-check-6b10581.md)), on
-`425b49a` ([record](evidence/2026-12-04-excel-check-425b49a.md)) and on
-`bc73dd9` ([record](evidence/2026-12-06-excel-check-bc73dd9.md).
+`425b49a` ([record](evidence/2026-12-04-excel-check-425b49a.md)), on
+`bc73dd9` ([record](evidence/2026-12-06-excel-check-bc73dd9.md)) and on
+`92f6bc1` ([record](evidence/2026-12-11-excel-check-92f6bc1.md)).
 
 > [!IMPORTANT]
 > The validator never runs Excel. It checks three things:
@@ -151,8 +152,9 @@ first argument (#274). It passed 21 of 21 on `1badef1`
 `a7fa207` ([record](evidence/2026-11-20-excel-check-a7fa207.md)), 28 of 28 on
 `6777292` ([record](evidence/2026-11-26-excel-check-6777292.md)), 33 of 33, with the
 ribbon stage, on `6b10581` ([record](evidence/2026-11-28-excel-check-6b10581.md)), 35 of 35
-on `425b49a` ([record](evidence/2026-12-04-excel-check-425b49a.md)) and 35 of 35 on `bc73dd9`
-([record](evidence/2026-12-06-excel-check-bc73dd9.md)). It needs what the
+on `425b49a` ([record](evidence/2026-12-04-excel-check-425b49a.md)), 35 of 35 on `bc73dd9`
+([record](evidence/2026-12-06-excel-check-bc73dd9.md)) and 37 of 37, through the self-hosted
+runner, on `92f6bc1` ([record](evidence/2026-12-11-excel-check-92f6bc1.md)). It needs what the
 recorded run needs. It asks at most two questions, at the start:
 * whether to turn on the VBA project access, when it is off; if you agree,
   it stays on after the run, and the evidence records the change;
