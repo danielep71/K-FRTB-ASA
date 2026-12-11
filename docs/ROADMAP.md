@@ -21,7 +21,7 @@ keep the names in effect when they were written.
 | --- | --- | --- |
 | ✅ v0.1.0 — Repo setup | Repository foundations: governance, protections, CI, issue management and the release procedure | Required checks active and release procedure verified; analytics kept separate from the certification path. Closed October 18, 2026 |
 | 🧪 v0.2.0 — ASA prototype | Consolidate the existing prototype: SBM for the five implemented risk classes, non-securitization DRC and RRAO | Excel build and run documented, sample reconciliation, source round trip verified and limits stated explicitly |
-| 📐 v0.3.0 — Regulatory baseline and certification scope | Fix exactly what will be certified: standard and version, any CRR profile, included products, exclusions and interpretations | Approved requirement → source → formula → parameter → test matrix; the methodology decisions the scope needs are resolved; the meaning of certification, the validator's role, the target platform and the supported Excel environments are recorded |
+| ✅ v0.3.0 — Regulatory baseline and certification scope | Fix exactly what will be certified: standard and version, any CRR profile, included products, exclusions and interpretations | Approved requirement → source → formula → parameter → test matrix; the methodology decisions the scope needs are resolved; the meaning of certification, the validator's role, the target platform and the supported Excel environments are recorded. Closed December 11, 2026 and tagged `v0.3.0` without this condition ([closeout](evidence/2026-12-11-v0.3.0-closeout.md)) |
 | ⚙️ v0.4.0 — Calculation engine completion | Complete and correct the engine for the approved scope, progressively separating calculation from worksheet access | Every included requirement implemented with independently derived expected values, input/output contracts defined and no known calculation defect open |
 | 🗂️ v0.5.0 — Workbook and user workflow | Guided workbook use: inputs, parameters, default restore, run, diagnostics and results | Full flow verified in Excel; understandable errors, no stale results, safe application state and documented handling of confidential portfolio data |
 | 🔍 v0.6.0 — Independent validation | Validate formulas, parameters and results through a review independent of the implementation | Intermediate and final results reconciled, official cases where available, independently derived cases, and anomalies resolved or formally excluded from scope |
@@ -151,3 +151,12 @@ decisions of
 [#29](https://github.com/danielep71/K-FRTB-ASA/issues/29), decided on October
 27, 2026 and implemented; its exit condition, including their review for the
 certified scope, is in the plan above.
+
+I closed it on December 11, 2026 without that exit condition and tagged it
+`v0.3.0`, the first tagged version
+([closeout record](evidence/2026-12-11-v0.3.0-closeout.md), #448). Its open
+work, starting with the benchmarks against independent implementations (#445,
+#446), moved to
+[v1.0.0 — First release](https://github.com/danielep71/K-FRTB-ASA/milestone/4),
+created on GitHub with a due date of January 31, 2027 for the benchmarking and
+the release finalization.

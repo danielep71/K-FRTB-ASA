@@ -13,7 +13,15 @@ version.
 
 ## 📍 Current stage
 
-No version has been tagged or published. v0.1.0, first named v0.0.1, is the
+**v0.3.0 is the first tagged version.** The annotated tag `v0.3.0` goes on the
+main commit that integrates its closeout, once that commit is validated
+([closeout](docs/evidence/2026-12-11-v0.3.0-closeout.md), #448). It is a
+prototype: its changelog section holds every change since the setup, and no
+GitHub release or workbook is published. The milestone closed without its
+roadmap exit condition, which moves to v1.0.0 — First release with the
+benchmarks (#445, #446).
+
+Before it, no version was tagged. v0.1.0, first named v0.0.1, is the
 **repository setup baseline**: labels, governance, settings, forms, CI and
 traffic analytics. It is not a working or regulatory-validated calculator.
 v0.2.0 is the Excel/VBA **ASA prototype**; its LibreOffice evidence exists,

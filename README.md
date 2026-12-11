@@ -11,7 +11,7 @@
 [![Excel VBA](https://img.shields.io/badge/Excel_VBA-source_first-217346?style=for-the-badge&logo=microsoft-excel&logoColor=white)](#quick-start)
 [![Windows](https://img.shields.io/badge/Platform-Windows-0078D6?style=for-the-badge&logo=windows&logoColor=white)](#quick-start)
 [![Framework](https://img.shields.io/badge/Framework-Basel_MAR21--MAR23-1f3a5f?style=for-the-badge)](docs/methodology.md)
-[![Status](https://img.shields.io/badge/Status-Prototype_0.2.0-D93F0B?style=for-the-badge)](#status)
+[![Status](https://img.shields.io/badge/Status-Prototype_0.3.0-D93F0B?style=for-the-badge)](#status)
 [![Reconciliation](https://img.shields.io/badge/Reconciliation-LibreOffice_checked-2ea44f?style=for-the-badge)](docs/validation.md)
 [![Excel evidence](https://img.shields.io/badge/Excel_evidence-recorded_bc73dd9-2ea44f?style=for-the-badge)](docs/evidence/2026-12-06-excel-check-bc73dd9.md)
 [![License](https://img.shields.io/badge/License-MIT-2ea44f?style=for-the-badge)](LICENSE)
@@ -64,32 +64,26 @@
 <a id="status"></a>
 
 > [!IMPORTANT]
-> **Version 0.2.0 is a prototype** of the
-> [v0.2.0 — ASA prototype](https://github.com/danielep71/K-FRTB-ASA/milestone/2)
-> milestone (issue #20). It implements the Basel standardized approach
-> (MAR21-MAR23) in Excel VBA with parameters checked against the BIS text,
-> and every output is reconciled with an independent Python reference.
-> **Five desktop Excel sessions are recorded**, on one host: a run on
-> `323260b` ([evidence](docs/evidence/2026-10-31-excel-run-323260b.md)) and
-> the unattended check `tools\Check-FRTB-Excel.cmd` (#274) on `1badef1`, 21 of
-> 21 PASS ([evidence](docs/evidence/2026-11-12-excel-check-1badef1.md)), and on
-> `308cbc6`, 24 of 24 PASS with the formatting review of every sheet (#206)
-> ([evidence](docs/evidence/2026-11-15-excel-check-308cbc6.md)), and on
-> `27eb55a`, 25 of 25 PASS with the data validation of the input and parameter
-> sheets (#348, [evidence](docs/evidence/2026-11-20-excel-check-27eb55a.md)), and
-> on `a7fa207`, 27 of 27 PASS with the start sheet, the navigation bar and the
-> protection of the sheets (#347, #349, [evidence](docs/evidence/2026-11-20-excel-check-a7fa207.md)), and
-> on `15bcf82`, 27 of 28 PASS with the dark navigation bar and the catalogue of the
-> 52 regression items; the failed check found that Reset parameters removed the
-> duplicate-key rule (#350, fixed in #368, [evidence](docs/evidence/2026-11-20-excel-check-15bcf82.md)), and
-> on `6777292`, 28 of 28 PASS after every VBA module was reformatted in the house style
-> and the launchers were added (#374, #386, [evidence](docs/evidence/2026-11-26-excel-check-6777292.md)), and
-> on `6b10581`, 33 of 33 PASS with the ribbon stage, the realigned sheet frame and the
-> sheets protected for the interface only (#353, #398-#405, [evidence](docs/evidence/2026-11-28-excel-check-6b10581.md)), and
-> on `425b49a`, 35 of 35 PASS with the header notes, the codes of the findings and the
-> ribbon tab in every build (#346, #411-#415, [evidence](docs/evidence/2026-12-04-excel-check-425b49a.md)), and
-> on `bc73dd9`, 35 of 35 PASS with the faster notes and bars, the build that makes a new
-> workbook from the template and the synchronization that refuses a workbook open elsewhere (#425, #427, #428, [evidence](docs/evidence/2026-12-06-excel-check-bc73dd9.md)). The long-term platform decision is open
+> **Version 0.3.0 is a prototype**, and the first tagged version, `v0.3.0`.
+> It closes the
+> [v0.3.0](https://github.com/danielep71/K-FRTB-ASA/milestone/3) milestone
+> ([closeout](docs/evidence/2026-12-11-v0.3.0-closeout.md), #448).
+> It implements the Basel standardized approach (MAR21-MAR23) in Excel VBA
+> with parameters checked against the BIS text, and every output is
+> reconciled with an independent Python reference.
+> **Desktop Excel runs are recorded on one host**, from the first run on `323260b`
+> ([evidence](docs/evidence/2026-10-31-excel-run-323260b.md)) to the
+> unattended check `tools\Check-FRTB-Excel.cmd` (#274), whose full run on
+> `bf3b1b1` passed 37 of 37
+> ([run](https://github.com/danielep71/K-FRTB-ASA/actions/runs/48769803367)).
+> The last recorded check is on `bc73dd9`, 35 of 35
+> ([evidence](docs/evidence/2026-12-06-excel-check-bc73dd9.md)); the
+> [closeout](docs/evidence/2026-12-11-v0.3.0-closeout.md#-evidence) lists all
+> of them.
+> The benchmarks against independent implementations and the release
+> finalization belong to
+> [v1.0.0 — First release](https://github.com/danielep71/K-FRTB-ASA/milestone/4).
+> The long-term platform decision is open
 > ([scope](docs/SCOPE.md#platform-and-environment)), and no result is
 > validated for regulatory use ([validation](docs/validation.md)).
 

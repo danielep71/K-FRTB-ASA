@@ -228,9 +228,14 @@ is closed out: its [guide](Milestones/v0.2.0.md),
 [interim evaluation](evidence/2026-10-27-prototype-evaluation.md),
 [Excel records](evidence/) and
 [closeout record](evidence/2026-11-16-prototype-closeout.md) of
-November 16, 2026 (#32) are its baseline. The methodology readings of #29 are decided and
-implemented; v0.3.0 reviews them for the certified scope in the
-[milestone plan](ROADMAP.md). The live issue tracker
+November 16, 2026 (#32) are its baseline.
+[v0.3.0 — Regulatory baseline and certification scope](https://github.com/danielep71/K-FRTB-ASA/milestone/3)
+closed on December 11, 2026 without its exit condition; its
+[closeout record](evidence/2026-12-11-v0.3.0-closeout.md) (#448) reconciles
+its issues, and its open work moved to
+[v1.0.0 — First release](https://github.com/danielep71/K-FRTB-ASA/milestone/4).
+The methodology readings of #29 are decided and implemented, not yet
+independently reviewed ([milestone plan](ROADMAP.md)). The live issue tracker
 owns progress; a guide is not a substitute for completed acceptance criteria.
 
 **Milestones contain issues only**, including closed milestones. PRs link to
