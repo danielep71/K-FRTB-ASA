@@ -3,4 +3,4 @@
 mypy==2.4.1
 ruff==0.17.6
 types-PyYAML==6.0.12.20261122
-types-openpyxl==3.1.5.20261017
+types-openpyxl==3.1.5.20261122
