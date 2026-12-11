@@ -112,21 +112,15 @@ Start from primary sources and distinguish their roles:
   provides the Basel reference structure. MAR20 covers the standardized
   approach structure, MAR21 the sensitivities-based method, MAR22 default
   risk, and MAR23 the residual risk add-on.
-- [EUR-Lex's January 1, 2026 consolidated CRR text](https://eur-lex.europa.eu/eli/reg/2013/575/2026-01-01/eng)
-  is an initial EU research reference, not a selected implementation baseline
-  or a statement that all provisions apply on the same date. Review the
-  underlying Official Journal acts, amendments, delegated/implementing acts,
-  and applicable transition dates when defining an EU profile.
+- The CRR as amended by CRR3 is the EU profile v1.0 will certify. The
+  [register of its acts](#crr3-sources) below lists the Official Journal
+  acts, the delegated acts that supplement them and the application dates.
+  A consolidated CRR text on EUR-Lex is a reading aid only: it states that it
+  has no legal effect, so implement from the acts it consolidates.
 
-<a id="crr3-sources"></a>
-
-### CRR3 sources
-
-The register of the acts that make up the CRR3 profile, with the fields the
-policy below requires, is being verified for #471.
-
-These reference entry points were checked on October 17, 2026. Their presence
-does not establish the project's regulatory applicability or completeness.
+I checked the BIS entry point on October 17, 2026 and the CRR3 register on
+December 11, 2026. Their presence does not establish the project's regulatory
+applicability or completeness.
 
 Before implementing a rule, record its issuer, title, direct URL, chapter or
 article, publication/version date, effective/application date, retrieval date,
@@ -146,6 +140,68 @@ Distinguish static checks, actual runtime execution, independent numerical
 comparison, and methodology review. A passing repository workflow does not
 establish correct capital calculations. Future releases must state which of
 these activities were performed and which remain incomplete.
+
+<a id="crr3-sources"></a>
+
+### CRR3 sources
+
+I retrieved every act below on December 11, 2026 and read it in full from the
+Publications Office repository that EUR-Lex serves its documents from; the
+links are the EUR-Lex identifiers of the same Official Journal documents. The
+Publications Office index I searched covered acts up to December 10, 2026.
+The issuer is the European Parliament and the Council for the two regulations
+and the European Commission for every delegated regulation.
+
+**Profile.** EU CRR3: the CRR, Part Three, Title IV, Chapter 1a (alternative
+standardized approach, Articles 325c to 325ay), as it applies from January 1,
+2027, the date from which Article 520a requires institutions to apply it. The
+supplementing acts below are part of the profile. #472 maps each implemented
+rule to its article and records the interpretation assumptions.
+
+| Act | Role in the profile | Dates |
+|---|---|---|
+| [Regulation (EU) No 575/2013](https://eur-lex.europa.eu/eli/reg/2013/575/oj/eng) (CRR) | The regulation the profile implements. The latest consolidated text, [dated January 1, 2027](https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:02013R0575-20270101), includes every amendment up to Delegated Regulation (EU) 2026/1221. | OJ L 176, June 27, 2013 |
+| [Regulation (EU) 2024/1623](https://eur-lex.europa.eu/eli/reg/2024/1623/oj/eng) (CRR3) | Replaces the market risk rules of the CRR, including Chapter 1a and Article 461a. A corrigendum was published in the Official Journal on April 16, 2025. | Adopted May 31, 2024; OJ L of June 19, 2024; in force July 9, 2024; applies from January 1, 2025, with some points from July 9, 2024 |
+| [Delegated Regulation (EU) 2024/2795](https://eur-lex.europa.eu/eli/reg_del/2024/2795/oj/eng) | Under Article 461a(2)(b), inserts Article 520a and postpones the market risk rules to January 1, 2026. | OJ L of October 31, 2024; applies from January 1, 2025 |
+| [Delegated Regulation (EU) 2025/1496](https://eur-lex.europa.eu/eli/reg_del/2025/1496/oj/eng) | Replaces Article 520a and postpones the market risk rules to January 1, 2027. This uses the full two years Article 461a(2)(b) allows; I found no later postponement. | OJ L of September 19, 2025; applies from January 1, 2026 |
+| [Delegated Regulation (EU) 2021/424](https://eur-lex.europa.eu/eli/reg_del/2021/424/oj/eng) | Adds the technical specifications the approach lacked (curvature, risk weights, correlations, FX base currency, collective investment undertakings). Its provisions remain in the consolidated Chapter 1a beside the CRR3 text. | OJ L 84, March 11, 2021; applies from September 30, 2021 |
+| [Delegated Regulation (EU) 2026/1221](https://eur-lex.europa.eu/eli/reg_del/2026/1221/oj/eng) | Temporary measures until December 31, 2029 (Articles 495i to 495v). For this approach: a multiplier of 0.9 on the sensitivities-based method result (Article 495s), a multiplier of 0 in the residual risk add-on for three instrument types (Article 495p), a maturity derogation for default risk equity hedges (Article 495q), a divisor on the EU ETS commodity tenor correlation (Article 495r), reliefs for collective investment undertakings (Article 495o), and an optional bank-specific multiplier (Article 495v). | OJ L of September 11, 2026; applies from January 1, 2027 |
+| [Delegated Regulation (EU) 2022/2058](https://eur-lex.europa.eu/eli/reg_del/2022/2058/oj/eng) | Lists the most liquid currencies and currency pairs that Articles 325ae and 325av refer to, and defines small and large market capitalization for equity. | OJ L 276, October 26, 2022 |
+| [Delegated Regulation (EU) 2022/1622](https://eur-lex.europa.eu/eli/reg_del/2022/1622/oj/eng) | Emerging markets and advanced economies for the equity buckets (Article 325ap(3)). | OJ L 244, September 21, 2022 |
+| [Delegated Regulation (EU) 2022/2257](https://eur-lex.europa.eu/eli/reg_del/2022/2257/oj/eng) | Calculation of gross jump-to-default amounts for default risk (Article 325w(8)). | OJ L 299, November 18, 2022 |
+| [Delegated Regulation (EU) 2022/2328](https://eur-lex.europa.eu/eli/reg_del/2022/2328/oj/eng) | Exotic underlyings and instruments bearing residual risks (Article 325u(5)). | OJ L 308, November 29, 2022 |
+| [Delegated Regulation (EU) 2023/1577](https://eur-lex.europa.eu/eli/reg_del/2023/1577/oj/eng), amended by [Delegated Regulation (EU) 2025/878](https://eur-lex.europa.eu/eli/reg_del/2025/878/oj/eng) | FX and commodity risk of non-trading book positions. | OJ L 193, August 1, 2023; amendment OJ L of May 8, 2025 |
+| [Delegated Regulation (EU) 2025/1265](https://eur-lex.europa.eu/eli/reg_del/2025/1265/oj/eng) | Main risk driver of a position, used by the eligibility thresholds (Article 325a(2)). | OJ L of October 14, 2025 |
+
+For the last six acts the table gives only the publication; #472 records their
+application dates with the rules that use them.
+
+Where Chapter 1a puts each component:
+
+| Component | Articles |
+|---|---|
+| Scope and structure | 325c |
+| Sensitivities-based method | 325d to 325k |
+| Risk factors and sensitivities | 325l to 325t (credit spread for securitizations: 325n) |
+| Residual risk add-on | 325u |
+| Default risk | 325v to 325ad (non-securitizations: 325w to 325y; securitizations: 325z to 325ad) |
+| Risk weights and correlations | 325ae to 325ay (securitizations: 325ak to 325ao) |
+
+The securitization articles are outside v1.0 ([decisions](#v1-scope-decisions)).
+
+Open points that #472 resolves before marking a calculation complete:
+
+- Whether the certified profile applies the temporary measures of Delegated
+  Regulation (EU) 2026/1221, which are optional or end on December 31, 2029.
+- Mandates not yet adopted as delegated acts on December 10, 2026: the EBA
+  final drafts on the residual risk add-on hedge exemption (EBA/RTS/2024/20)
+  and on structural FX positions (EBA/RTS/2025/09), the supervisory
+  assessment methodology of Article 325c(8), which the EBA postponed, and the
+  hypothetical portfolios of collective investment undertakings of
+  Article 325j(7), for which I found no draft.
+- I found no separate act on curvature, on sensitivity calculation or on
+  specified currencies; the currency lists come through Delegated
+  Regulation (EU) 2022/2058.
 
 ## Data and use boundaries
 
