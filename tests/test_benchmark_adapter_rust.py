@@ -85,6 +85,27 @@ def test_delta_rows_without_a_tenor_go_to_spot_whatever_the_tenor(case, tmp_path
         assert all(column not in rows[trade] for column in adapter.TENOR_COLUMNS.values())
 
 
+def test_tenors_match_the_vertices_within_the_run_tolerance(case, tmp_path):
+    # The run matches a tenor to a vertex within 1e-6; the exporter keeps the
+    # number as the workbook holds it.
+    shutil.copytree(case, tmp_path, dirs_exist_ok=True)
+    with (tmp_path / "delta.csv").open("a", newline="", encoding="utf-8") as handle:
+        csv.writer(handle).writerows([
+            ["D911", "GIRR", "EUR", "ESTR", "YIELD", "4.999999999999999", "100000.0"],
+            ["D912", "COM", "2", "BRENT", "LONDON", "1e-9", "200000.0"]])
+    with (tmp_path / "vega.csv").open("a", newline="", encoding="utf-8") as handle:
+        csv.writer(handle).writerow(
+            ["V911", "GIRR", "EUR", "", "", "0.9999999", "5.0000001", "300000.0"])
+    settings = adapter.read_params(tmp_path)["settings"]
+    rows = {row["TradeId"]: row for row in adapter.risk_rows(tmp_path, settings)}
+    assert rows["D911"]["Sensitivity_5Y"] == "100000.0"
+    assert rows["D912"]["SensitivitySpot"] == "200000.0"
+    assert rows["V911"]["Sensitivity_1Y"] == "300000.0"
+    assert rows["V911"]["GirrVegaUnderlyingMaturity"] == "5Y"
+    with pytest.raises(KeyError):
+        adapter._column("4.5")
+
+
 def test_fx_buckets_are_pairs_with_the_reporting_currency(risk):
     by_id, _ = risk
     assert by_id["D033"]["BucketBCBS"] == "USDEUR"

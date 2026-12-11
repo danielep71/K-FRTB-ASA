@@ -64,6 +64,8 @@ TENOR_COLUMNS = {0.25: "Sensitivity_025Y", 0.5: "Sensitivity_05Y", 1.0: "Sensiti
                  10.0: "Sensitivity_10Y", 15.0: "Sensitivity_15Y", 20.0: "Sensitivity_20Y",
                  30.0: "Sensitivity_30Y"}
 SENS_COLUMNS = ["SensitivitySpot", *TENOR_COLUMNS.values()]
+# The tolerance of the run when it matches a tenor to a vertex (tests/frtb_reference.py).
+VERTEX_TOLERANCE = 1e-6
 RISK_COLUMNS = ["COB", "TradeId", "RiskCategory", "RiskClass", "RiskFactor", "RiskFactorType",
                 "CreditQuality", "MaturityDate", "Tranche", "CommodityLocation",
                 "GirrVegaUnderlyingMaturity", "BucketBCBS", "BucketCRR2", "GrossJTD", "PnL_Up", "PnL_Down",
@@ -175,6 +177,16 @@ def diagnostic_calc_params(params: Mapping[str, Mapping[str, str]]) -> dict[str,
     return out
 
 
+def _column(years: str) -> str:
+    """The engine's column for a tenor or option maturity, matched as the run
+    matches its vertices (within 1e-6)."""
+    value = float(years)
+    for vertex, column in TENOR_COLUMNS.items():
+        if abs(value - vertex) < VERTEX_TOLERANCE:
+            return column
+    raise KeyError(f"no engine column for {years} years")
+
+
 def _tenor_column(row: Row) -> str:
     """The engine's column for a delta row; spot (blank or 0) goes to SensitivitySpot.
 
@@ -184,9 +196,9 @@ def _tenor_column(row: Row) -> str:
     tenor = row["tenor"]
     no_tenor = (row["risk_class"] in ("EQ", "FX")
                 or (row["risk_class"] == "GIRR" and row["sub_type"] in ("INFLATION", "XCCY")))
-    if no_tenor or not tenor.strip() or float(tenor) == 0.0:
+    if no_tenor or not tenor.strip() or abs(float(tenor)) < VERTEX_TOLERANCE:
         return "SensitivitySpot"
-    return TENOR_COLUMNS[float(tenor)]
+    return _column(tenor)
 
 
 def _years(value: float) -> str:
@@ -232,7 +244,7 @@ def risk_rows(case_dir: Path, settings: Mapping[str, str]) -> list[dict[str, obj
             # maturity; the engine then groups them by their risk factor type.
             if row["underlying_maturity"].strip():
                 out["GirrVegaUnderlyingMaturity"] = _years(float(row["underlying_maturity"]))
-        out[TENOR_COLUMNS[float(row["option_maturity"])]] = row["sensitivity"]
+        out[_column(row["option_maturity"])] = row["sensitivity"]
         rows.append(out)
     for row in read_csv(case_dir / "curvature.csv"):
         out = _base(row, RISK_CLASS[row["risk_class"]], "Delta", reporting_ccy)
