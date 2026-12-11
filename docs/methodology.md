@@ -135,9 +135,18 @@ If the cross-bucket radicand is negative, the alternative specification
 (MAR21.4(5)(b)); `Out_Buckets` marks those rows `ALT_SB` and
 `Out_RiskClass` shows `Y` under `Alternative Sb used`.
 
-The "other sector" buckets (CSR 16, equity 11) use `K_b = sum |WS_k|` and are
-added to the risk-class charge outside the square root, without
-diversification (MAR21.56, MAR21.79).
+The "other sector" buckets (CSR 16, equity 11) use `K_b = sum |WS_k|`, without
+diversification within the bucket (MAR21.56(1), MAR21.79(1)). Across buckets
+they stay inside the square root like every bucket, and `gamma_bc` is 0%
+between them and any other bucket: CSR Table 5 applies to buckets 1 to 18 with
+0% for bucket 16 (MAR21.57), and equity gives "0% if either of bucket b and
+bucket c is bucket 11" (MAR21.80(2)). Vega takes the same `gamma_bc`
+(MAR21.95) and curvature squares it (MAR21.101), so it stays 0 in every
+component and scenario. Only bucket 25 of non-CTP securitizations, out of
+scope, is added outside the square root (MAR21.70, MAR21.71). Until #458 the
+engine added the other-sector buckets outside the square root, which
+overstated the charge; the first benchmark against an independent
+implementation found it (#445).
 
 ### Curvature (MAR21.5)
 
