@@ -10,6 +10,12 @@ follows the Basel Framework chapters MAR21 (sensitivities-based method),
 MAR22 (default risk capital) and MAR23 (residual risk add-on), in force since
 January 1, 2023. Paragraph references below point to those chapters.
 
+> [!NOTE]
+> v1.0 will certify the EU CRR3 profile, not Basel MAR
+> ([scope decisions](SCOPE.md#v1-scope-decisions), #471). This document
+> describes the engine as it is: the Basel MAR21-MAR23 prototype. #472 moves
+> the engine, its parameters and this document to CRR3.
+
 > [!IMPORTANT]
 > Parameters are editable defaults on the `P_*` sheets. They were checked
 > against the BIS text on 2026-10-17 ([BIS check](#bis-check)); verify them
@@ -34,7 +40,8 @@ SBM   = max over {low, medium, high} correlation scenarios of
 | RRAO | Exotic and other residual risks | Automatic identification of RRAO instruments |
 
 Rows for unsupported risk classes are rejected and logged as errors, so a
-missing component is never silently counted as zero.
+missing component is never silently counted as zero. The securitization
+components are excluded from the v1.0 scope (#471), not only unimplemented.
 
 ## 📥 Inputs
 

@@ -84,8 +84,9 @@
 > The next milestone is
 > [v0.4.0 — Calculation engine completion](https://github.com/danielep71/K-FRTB-ASA/milestone/5),
 > starting with the benchmarks against independent implementations.
-> The long-term platform decision is open
-> ([scope](docs/SCOPE.md#platform-and-environment)), and no result is
+> v1.0 will certify the Excel/VBA workbook on the EU CRR3 profile, with
+> securitizations excluded ([scope](docs/SCOPE.md#v1-scope-decisions), #471);
+> the engine still follows Basel MAR21-MAR23 until #472, and no result is
 > validated for regulatory use ([validation](docs/validation.md)).
 
 > [!NOTE]

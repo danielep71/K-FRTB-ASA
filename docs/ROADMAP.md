@@ -162,3 +162,28 @@ which I created on GitHub the same day with a due date of January 15, 2027 and
 the integration branch `release/v0.4.0`. The parts of the v0.3.0 exit
 condition not reached have no milestone yet. The milestones keep the order of
 the plan above.
+
+## ⚙️ v0.4.0 — Calculation engine completion
+
+[Live milestone](https://github.com/danielep71/K-FRTB-ASA/milestone/5),
+integration branch `release/v0.4.0` (#451), due January 15, 2027.
+
+On December 11, 2026 I fixed the scope its exit condition refers to
+([scope decisions](SCOPE.md#v1-scope-decisions), #471): securitizations are
+excluded from v1.0, the regulatory profile is the EU CRR3 only, and the
+certified engine is the Excel/VBA workbook. The traceability matrix, one of
+the parts of the v0.3.0 exit condition not reached, moves here as #473.
+
+| Issue | Deliverable |
+| --- | --- |
+| [#445](https://github.com/danielep71/K-FRTB-ASA/issues/445) | Closed: benchmark against an independent Python implementation; it found #458, fixed |
+| [#446](https://github.com/danielep71/K-FRTB-ASA/issues/446) | Closed: benchmark against an independent Rust engine; no bug on my side |
+| [#465](https://github.com/danielep71/K-FRTB-ASA/issues/465), [#466](https://github.com/danielep71/K-FRTB-ASA/issues/466) | Closed as not feasible: two further benchmark candidates |
+| [#470](https://github.com/danielep71/K-FRTB-ASA/issues/470) | The PR milestone workflow fails to start on pull request events |
+| [#471](https://github.com/danielep71/K-FRTB-ASA/issues/471) | The v1.0 scope decisions and the CRR3 sources, recorded |
+| [#472](https://github.com/danielep71/K-FRTB-ASA/issues/472) | The engine, parameters and reference moved to the EU CRR3 profile |
+| [#473](https://github.com/danielep71/K-FRTB-ASA/issues/473) | Requirement → source → formula → parameter → test traceability matrix |
+| [#474](https://github.com/danielep71/K-FRTB-ASA/issues/474) | Input and output contracts of the workbook, defined and tested |
+| [#475](https://github.com/danielep71/K-FRTB-ASA/issues/475) | VBA calculation separated from worksheet access |
+
+The live milestone is authoritative for states.
