@@ -283,7 +283,9 @@ workbook takes as inputs. The review led to:
 1. **GIRR sqrt(2) discretion scope.** Decided on October 27, 2026 (#29,
    item 1) and implemented in #136: MAR21.44 divides "the above risk
    weights", which follow the inflation and cross-currency basis weights of
-   MAR21.43, so the discretion divides those weights too.
+   MAR21.43, so the discretion divides those weights too. The second
+   [benchmark](evidence/2026-12-11-benchmark-rust-gpl.md) (#446) met an
+   implementation that divides only the tenor weights.
 2. **Covered bonds.** The 1.5% risk weight for covered bonds rated AA- or
    better (MAR21.53 fn 17, bank's discretion) is not modeled: bucket 8 uses
    2.5%. Decided on October 27, 2026 (#29, item 2) and documented in #140:

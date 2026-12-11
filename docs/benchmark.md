@@ -100,4 +100,4 @@ gives:
 | Benchmark | Issue | Record |
 | --- | --- | --- |
 | Independent Python implementation, MIT license | #445 | [December 11, 2026](evidence/2026-12-11-benchmark-python-mit.md): one bug on my side, fixed in #458, after which the sample matches at every level; one interpretation |
-| Independent Rust/Python engine, GPL v3 | #446 | Not run yet |
+| Independent Rust/Python engine, GPL v3 | #446 | [December 11, 2026](evidence/2026-12-11-benchmark-rust-gpl.md): no bug on my side; three departures on the other side (the CSR γ table, the other-sector `S_b`, the DRC maturity floor and cap) and two interpretations; with my CSR γ and the floored and capped maturity, the sample matches at every level but one reported `S_b` |

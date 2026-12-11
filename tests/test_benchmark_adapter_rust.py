@@ -1,0 +1,185 @@
+"""The benchmark adapter of #446 (tools/benchmark_rust_gpl.py).
+
+The adapter translates the neutral case into the single risk table of an
+independent Rust engine with Python bindings, and reads its measures back.
+The translation is tested here without the engine, on the exported sample;
+running the engine needs its own environment (docs/benchmark.md).
+"""
+
+from __future__ import annotations
+
+import csv
+import datetime as dt
+import json
+import math
+import sys
+from pathlib import Path
+
+import pytest
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO_ROOT / "tools"))
+
+import benchmark_rust_gpl as adapter  # noqa: E402
+import export_benchmark_case as export  # noqa: E402
+
+
+def read_csv(path: Path) -> list[dict[str, str]]:
+    with path.open(newline="", encoding="utf-8") as handle:
+        return list(csv.DictReader(handle))
+
+
+@pytest.fixture(scope="module")
+def case(tmp_path_factory):
+    out = tmp_path_factory.mktemp("case")
+    export.export(out)
+    return out
+
+
+@pytest.fixture(scope="module")
+def risk(case, tmp_path_factory):
+    out = tmp_path_factory.mktemp("adapter")
+    adapter.write_inputs(case, out)
+    rows = read_csv(out / "inputs" / "risk.csv")
+    return {row["TradeId"]: row for row in rows}, rows
+
+
+def test_every_case_row_is_translated_once(case, risk):
+    by_id, rows = risk
+    expected = [row["id"] for name in ("delta.csv", "vega.csv", "curvature.csv", "drc.csv",
+                                       "rrao.csv") for row in read_csv(case / name)]
+    assert [row["TradeId"] for row in rows] == expected
+    assert list(rows[0]) == adapter.RISK_COLUMNS
+    assert all(row["BucketCRR2"] == row["BucketBCBS"] for row in rows)
+
+
+def test_sensitivities_go_to_the_tenor_column_or_spot(risk):
+    by_id, _ = risk
+    assert by_id["D002"]["Sensitivity_5Y"] == "-12000000.0"  # GIRR yield, 5 years
+    assert by_id["D002"]["RiskFactorType"] == "Yield"
+    assert by_id["D006"]["SensitivitySpot"] == "400000.0"  # GIRR inflation has no tenor
+    assert by_id["D006"]["RiskFactorType"] == "Inflation"
+    assert by_id["D031"]["SensitivitySpot"] == "1000000.0"  # commodity spot (tenor 0)
+    assert by_id["D031"]["CommodityLocation"] == "LONDON"
+    assert by_id["D032"]["Sensitivity_025Y"] == "200000.0"
+    assert (by_id["D024"]["RiskClass"], by_id["D024"]["RiskFactorType"]) == ("Equity", "EqRepo")
+    assert (by_id["D013"]["RiskClass"], by_id["D013"]["RiskFactorType"]) == ("CSR_nonSec", "CDS")
+
+
+def test_fx_buckets_are_pairs_with_the_reporting_currency(risk):
+    by_id, _ = risk
+    assert by_id["D033"]["BucketBCBS"] == "USDEUR"
+    assert by_id["D033"]["SensitivitySpot"] == "3000000.0"
+    assert by_id["V009"]["BucketBCBS"] == "USDEUR"
+    assert adapter.case_bucket("FX", "USDEUR", "EUR") == "USD"
+    assert adapter.case_bucket("GIRR", "EUR", "EUR") == "EUR"
+
+
+def test_vega_rows_carry_option_and_underlying_maturity(risk):
+    by_id, _ = risk
+    assert by_id["V001"]["RiskCategory"] == "Vega"
+    assert by_id["V001"]["Sensitivity_1Y"] == "400000.0"
+    assert by_id["V001"]["GirrVegaUnderlyingMaturity"] == "5Y"
+    assert by_id["V005"]["Sensitivity_05Y"] == "300000.0"
+
+
+def test_curvature_rows_reproduce_the_case_cvr(case, risk):
+    by_id, _ = risk
+    for row in read_csv(case / "curvature.csv"):
+        out = by_id[row["id"]]
+        assert out["RiskCategory"] == "Delta"
+        assert all(float(out[column]) == 0.0 for column in adapter.SENS_COLUMNS)
+        # The engine's CVR is -(PnL - weighted delta); the delta is zero.
+        assert -float(out["PnL_Up"]) == float(row["cvr_up"])
+        assert -float(out["PnL_Down"]) == float(row["cvr_down"])
+    assert by_id["C001"]["RiskFactor"] == "EUR"  # GIRR curvature: the currency
+    assert by_id["C004"]["RiskFactorType"] == "EqSpot"  # needed for its risk weight
+    assert by_id["C008"]["FxCurvDivEligibility"] == "false"  # references the reporting currency
+    assert by_id["C009"]["FxCurvDivEligibility"] == "true"
+
+
+@pytest.mark.parametrize("notional, market_value, lgd, jtd", [
+    (10_000_000.0, 9_800_000.0, 0.75, 7_300_000.0),
+    (-5_000_000.0, -5_100_000.0, 0.75, -3_850_000.0),
+    (1_000_000.0, 100_000.0, 0.75, 0.0),  # a long is floored at zero
+    (-1_000_000.0, -100_000.0, 0.75, 0.0),  # a short is capped at zero
+])
+def test_gross_jtd(notional, market_value, lgd, jtd):
+    assert adapter.gross_jtd(notional, market_value, lgd) == pytest.approx(jtd)
+
+
+def test_drc_rows_carry_jtd_seniority_and_act360_maturity(case, risk):
+    by_id, _ = risk
+    assert by_id["J001"]["GrossJTD"] == repr(7_300_000.0)
+    assert by_id["J004"]["RiskFactorType"] == "Equity"
+    assert by_id["J004"]["GrossJTD"] == repr(2_000_000.0)  # LGD 100%
+    assert by_id["J010"]["RiskFactorType"] == "Covered"
+    for row in read_csv(case / "drc.csv"):
+        maturity = dt.datetime.strptime(by_id[row["id"]]["MaturityDate"], adapter.DATE_FORMAT)
+        days = (maturity.date() - adapter.COB).days
+        assert days / adapter.DAYS_PER_YEAR == pytest.approx(float(row["maturity"]))
+
+
+def test_diagnostic_floors_and_caps_the_maturity(case):
+    params = adapter.read_params(case)
+    rows = {row["TradeId"]: row for row in adapter.drc_rows(case, params, clamp_maturity=True)}
+    assert rows["J002"]["MaturityDate"] == adapter.maturity_date(1.0)  # 10 years
+    assert rows["J007"]["MaturityDate"] == adapter.maturity_date(0.25)  # 0.1 years
+    assert rows["J005"]["MaturityDate"] == adapter.maturity_date(0.5)
+
+
+def test_rrao_rows_flag_their_category(risk):
+    by_id, _ = risk
+    assert (by_id["R001"]["EXOTIC_RRAO"], by_id["R001"]["OTHER_RRAO"]) == ("true", "false")
+    assert by_id["R002"]["Notional"] == "20000000.0"
+
+
+def test_engine_settings_follow_the_case():
+    settings = {"reporting_ccy": "EUR", "girr_specified_on": "TRUE", "fx_specified_on": "FALSE",
+                "fx_curv_divisor_on": "TRUE", "fx_curv_divisor_all_on": "FALSE"}
+    build, calc = adapter.engine_settings(settings)
+    assert build["girr_sqrt2_div"] == "true" and build["fx_sqrt2_div"] == "false"
+    assert build["DayCountConvention"] == "2"
+    assert calc == {"reporting_ccy": "EUR", "jurisdiction": "BCBS", "apply_fx_curv_div": "true"}
+
+
+def test_case_csr_gamma_is_mar21_57(case):
+    params = adapter.read_params(case)
+    medium = adapter.case_csr_gamma(params, "MEDIUM")
+    assert all(medium[i][j] == medium[j][i] for i in range(18) for j in range(18))
+    assert all(medium[i][i] == 0.0 for i in range(18))
+    assert medium[1][2] == pytest.approx(0.05)  # buckets 2 and 3 (Table 5)
+    assert medium[0][1] == pytest.approx(0.75)  # buckets 1 and 2
+    assert medium[0][8] == pytest.approx(0.5)  # same sector, IG and HY: rating 50%
+    assert all(medium[15][j] == 0.0 for j in range(18))  # bucket 16
+    assert medium[16][17] == pytest.approx(0.75)  # indices
+    high = adapter.case_csr_gamma(params, "HIGH")
+    low = adapter.case_csr_gamma(params, "LOW")
+    assert high[1][2] == pytest.approx(0.0625)
+    assert low[0][1] == pytest.approx(0.5625)  # max(2 x 0.75 - 1, 0.75 x 0.75)
+
+
+def test_diagnostic_parameters_are_ndarray_json(case):
+    params = adapter.read_params(case)
+    calc = adapter.diagnostic_calc_params(params)
+    assert sorted(calc) == ["csr_nonsec_delta_gamma_high", "csr_nonsec_delta_gamma_low",
+                            "csr_nonsec_delta_gamma_medium"]
+    medium = json.loads(calc["csr_nonsec_delta_gamma_medium"])
+    assert medium["dim"] == [18, 18] and len(medium["data"]) == 324
+    assert math.isclose(medium["data"][1 * 18 + 2], 0.05)
+
+
+def test_only_buckets_with_inputs_are_read_back(case):
+    present = adapter.present_buckets(case)
+    assert ("CSR_NS", "DELTA", "16") in present
+    assert ("CSR_NS", "VEGA", "16") not in present
+    assert ("FX", "CURVATURE", "USD") in present
+
+
+def test_measure_names_cover_every_component_and_scenario():
+    names = [name for _, _, name in adapter.risk_class_requests("CSR_NS")]
+    assert "CSR nonSec DeltaCharge Medium" in names and len(names) == 9
+    buckets = adapter.bucket_requests("FX")
+    assert ("DELTA", "LOW", "K_b", "FX DeltaKb") in buckets
+    assert ("CURVATURE", "HIGH", "K_b", "FX Curvature Kb") in buckets
+    assert ("VEGA", "HIGH", "K_b", "EQ VegaKb High") in adapter.bucket_requests("EQ")

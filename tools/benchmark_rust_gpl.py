@@ -1,0 +1,491 @@
+"""Run a benchmark case through the independent Rust engine with Python bindings (#446).
+
+The implementation is an FRTB engine written in Rust, published on PyPI with
+Python bindings, under the GNU GPL v3 (or a proprietary license). It is
+installed at a pinned version in its own environment
+(tools/benchmark_rust_gpl_requirements.txt) and is never a dependency of this
+repository. This adapter:
+
+1. translates the neutral case of tools/export_benchmark_case.py into the
+   engine's single risk table (one row per sensitivity, one column per
+   tenor), with the BCBS parameter set and the discretions of the case's
+   params.csv;
+2. builds the engine's FRTB data set from that table, runs its measures and
+   writes them in the levels of the case's results.csv, so
+   tools/compare_benchmark.py can compare the two.
+
+Run it with the Python of the environment that has the engine:
+
+    python tools/benchmark_rust_gpl.py CASE_DIR OUT_DIR [--diagnostic]
+
+--diagnostic gives the engine two of my parameters where its own differ: my
+CSR cross-bucket correlations (MAR21.57, as the three scenario matrices it
+accepts as calculation parameters) and the DRC maturity already floored at
+three months and capped at one year (MAR22.15-18). The run then checks the rest
+of the chain; the default run uses the engine as published.
+
+OUT_DIR receives inputs/risk.csv, results.csv and run.json (the package
+versions, the engine settings, its validation messages and the case's commit
+and variant). Every value of the case has a place in the engine's input. The
+translation itself uses only the standard library and is tested in
+tests/test_benchmark_adapter_rust.py without the engine.
+
+Three translations need a word:
+
+- Curvature: the engine derives each CVR from the row's PnL_Up and PnL_Down
+  minus the risk-weighted delta on the same row (MAR21.5). The case gives
+  the CVRs, so each curvature row carries PnL_Up = -cvr_up and
+  PnL_Down = -cvr_down with zero sensitivities, and the engine's CVRs equal
+  the case's.
+- DRC: the engine takes the gross JTD as input. The adapter computes it from
+  the case's notional, market value and the LGD of the seniority (MAR22.11 to
+  MAR22.13), or the position's LGD override. The maturity becomes a date
+  from a fixed close-of-business date, in days of an Act/360 year, which is
+  the engine's default day count, so its year fraction equals the case's
+  maturity.
+- FX: the engine names an FX bucket by the currency followed by the
+  reporting currency, and counts only those buckets.
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import datetime as dt
+import importlib
+import json
+import sys
+from collections.abc import Iterable, Mapping, Sequence
+from pathlib import Path
+from typing import Any
+
+TENOR_COLUMNS = {0.25: "Sensitivity_025Y", 0.5: "Sensitivity_05Y", 1.0: "Sensitivity_1Y",
+                 2.0: "Sensitivity_2Y", 3.0: "Sensitivity_3Y", 5.0: "Sensitivity_5Y",
+                 10.0: "Sensitivity_10Y", 15.0: "Sensitivity_15Y", 20.0: "Sensitivity_20Y",
+                 30.0: "Sensitivity_30Y"}
+SENS_COLUMNS = ["SensitivitySpot", *TENOR_COLUMNS.values()]
+RISK_COLUMNS = ["COB", "TradeId", "RiskCategory", "RiskClass", "RiskFactor", "RiskFactorType",
+                "CreditQuality", "MaturityDate", "Tranche", "CommodityLocation",
+                "GirrVegaUnderlyingMaturity", "BucketBCBS", "BucketCRR2", "GrossJTD", "PnL_Up", "PnL_Down",
+                *SENS_COLUMNS, "SensitivityCcy", "CoveredBondReducedWeight",
+                "FxCurvDivEligibility", "EXOTIC_RRAO", "OTHER_RRAO", "Notional"]
+NUMERIC_COLUMNS = ["GrossJTD", "PnL_Up", "PnL_Down", *SENS_COLUMNS, "Notional"]
+BOOL_COLUMNS = ["CoveredBondReducedWeight", "FxCurvDivEligibility", "EXOTIC_RRAO", "OTHER_RRAO"]
+
+RISK_CLASS = {"GIRR": "GIRR", "CSR_NS": "CSR_nonSec", "EQ": "Equity", "COM": "Commodity",
+              "FX": "FX"}
+MEASURE_PREFIX = {"GIRR": "GIRR", "CSR_NS": "CSR nonSec", "EQ": "EQ", "COM": "Commodity",
+                  "FX": "FX"}
+SUB_TYPE = {"YIELD": "Yield", "INFLATION": "Inflation", "XCCY": "XCCY", "BOND": "Bond",
+            "CDS": "CDS", "SPOT": "EqSpot", "REPO": "EqRepo"}
+# The row type the engine needs to find a risk weight when the case has none.
+DEFAULT_TYPE = {"GIRR": "Yield", "CSR_NS": "Bond", "EQ": "EqSpot"}
+SENIORITY = {"SENIOR": "SeniorUnsecured", "NON_SENIOR": "NonSenior", "EQUITY": "Equity",
+             "COVERED": "Covered"}
+COMPONENT = {"DELTA": "Delta", "VEGA": "Vega", "CURVATURE": "Curvature"}
+SCENARIOS = {"LOW": "Low", "MEDIUM": "Medium", "HIGH": "High"}
+RESULT_COLUMNS = ["level", "risk_class", "component", "scenario", "bucket", "name", "measure",
+                  "value", "note"]
+COB = dt.date(2026, 1, 2)
+DATE_FORMAT = "%d/%m/%Y"
+DAYS_PER_YEAR = 360  # Act/360, the engine's default day count (DayCountConvention 2)
+
+Row = dict[str, str]
+
+
+def read_csv(path: Path) -> list[Row]:
+    with path.open(newline="", encoding="utf-8") as handle:
+        return list(csv.DictReader(handle))
+
+
+def write_csv(path: Path, columns: Sequence[str], rows: Iterable[Mapping[str, object]]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(columns), lineterminator="\n")
+        writer.writeheader()
+        for row in rows:
+            writer.writerow({column: row.get(column, "") for column in columns})
+
+
+def read_params(case_dir: Path) -> dict[str, dict[str, str]]:
+    """params.csv as {table: {key: value}}."""
+    tables: dict[str, dict[str, str]] = {}
+    for row in read_csv(case_dir / "params.csv"):
+        tables.setdefault(row["table"], {})[row["key"]] = row["value"]
+    return tables
+
+
+def _flag(settings: Mapping[str, str], key: str) -> bool:
+    return settings.get(key, "FALSE").upper() == "TRUE"
+
+
+def engine_settings(settings: Mapping[str, str]) -> tuple[dict[str, str], dict[str, str]]:
+    """The engine's build parameters and calculation parameters for the case."""
+    build = {"girr_sqrt2_div": str(_flag(settings, "girr_specified_on")).lower(),  # MAR21.44
+             "fx_sqrt2_div": str(_flag(settings, "fx_specified_on")).lower(),  # MAR21.88
+             "DayCountConvention": "2", "DateFormat": DATE_FORMAT}
+    divisor = _flag(settings, "fx_curv_divisor_on") or _flag(settings, "fx_curv_divisor_all_on")
+    calc = {"reporting_ccy": settings["reporting_ccy"], "jurisdiction": "BCBS",
+            "apply_fx_curv_div": str(divisor).lower()}  # MAR21.98
+    return build, calc
+
+
+def scenario_gamma(gamma: float, scenario: str, settings: Mapping[str, str]) -> float:
+    """MAR21.6: the high and low correlation scenarios of a medium correlation."""
+    if scenario == "HIGH":
+        return min(float(settings["high_mult"]) * gamma, 1.0)
+    if scenario == "LOW":
+        return max(2.0 * gamma - 1.0, float(settings["low_mult"]) * gamma)
+    return gamma
+
+
+def case_csr_gamma(params: Mapping[str, Mapping[str, str]], scenario: str) -> list[list[float]]:
+    """My CSR non-securitization gamma for buckets 1-18 (MAR21.57), zero on the diagonal.
+
+    The sector correlation is that of the buckets' groups; between two named
+    buckets of different credit quality it is multiplied by the rating
+    correlation.
+    """
+    buckets, sector = params["csr_buckets"], params["csr_sector"]
+    rating = float(params["csr"]["GAMMA_RATING"])
+    matrix = []
+    for b in range(1, 19):
+        line = []
+        for c in range(1, 19):
+            if b == c:
+                line.append(0.0)
+                continue
+            qb, qc = buckets[f"{b}.quality"], buckets[f"{c}.quality"]
+            named = buckets[f"{b}.type"] == "NAME" and buckets[f"{c}.type"] == "NAME"
+            factor = rating if named and qb != qc else 1.0
+            medium = factor * float(sector[f"{buckets[f'{b}.group']}|{buckets[f'{c}.group']}"])
+            line.append(scenario_gamma(medium, scenario, params["settings"]))
+        matrix.append(line)
+    return matrix
+
+
+def diagnostic_calc_params(params: Mapping[str, Mapping[str, str]]) -> dict[str, str]:
+    """My CSR gamma as the engine's calculation parameters (ndarray JSON)."""
+    out = {}
+    for scenario, label in SCENARIOS.items():
+        matrix = case_csr_gamma(params, scenario)
+        data = [value for line in matrix for value in line]
+        out[f"csr_nonsec_delta_gamma_{label.lower()}"] = json.dumps(
+            {"v": 1, "dim": [18, 18], "data": data})
+    return out
+
+
+def _tenor_column(tenor: str) -> str:
+    """The engine's column for a tenor; spot (blank or 0) goes to SensitivitySpot."""
+    if not tenor.strip() or float(tenor) == 0.0:
+        return "SensitivitySpot"
+    return TENOR_COLUMNS[float(tenor)]
+
+
+def _years(value: float) -> str:
+    return f"{value:g}Y"
+
+
+def _base(row: Row, risk_class: str, category: str, reporting_ccy: str) -> dict[str, object]:
+    """Columns common to delta, vega and curvature rows."""
+    case_class = row["risk_class"]
+    bucket = row["bucket"]
+    out: dict[str, object] = {"COB": COB.strftime(DATE_FORMAT), "TradeId": row["id"],
+                              "RiskCategory": category, "RiskClass": risk_class,
+                              "RiskFactor": row["qualifier"], "BucketBCBS": bucket,
+                              "SensitivityCcy": reporting_ccy}
+    sub_type = row.get("sub_type", "")
+    if case_class == "COM":
+        out["CommodityLocation"] = sub_type
+    elif sub_type:
+        out["RiskFactorType"] = SUB_TYPE.get(sub_type, sub_type)
+    else:
+        out["RiskFactorType"] = DEFAULT_TYPE.get(case_class, "")
+    if case_class == "FX":
+        pair = f"{bucket}{reporting_ccy}"
+        out["BucketBCBS"] = pair
+        out["RiskFactor"] = pair
+    return out
+
+
+def risk_rows(case_dir: Path, settings: Mapping[str, str]) -> list[dict[str, object]]:
+    """Delta, vega and curvature rows of the case in the engine's risk table."""
+    reporting_ccy = settings["reporting_ccy"]
+    divide_all = _flag(settings, "fx_curv_divisor_all_on")
+    rows: list[dict[str, object]] = []
+    for row in read_csv(case_dir / "delta.csv"):
+        out = _base(row, RISK_CLASS[row["risk_class"]], "Delta", reporting_ccy)
+        out[_tenor_column(row["tenor"])] = row["sensitivity"]
+        rows.append(out)
+    for row in read_csv(case_dir / "vega.csv"):
+        out = _base(row, RISK_CLASS[row["risk_class"]], "Vega", reporting_ccy)
+        if row["risk_class"] == "GIRR":
+            out["RiskFactor"] = row["bucket"]
+            out["GirrVegaUnderlyingMaturity"] = _years(float(row["underlying_maturity"]))
+        out[TENOR_COLUMNS[float(row["option_maturity"])]] = row["sensitivity"]
+        rows.append(out)
+    for row in read_csv(case_dir / "curvature.csv"):
+        out = _base(row, RISK_CLASS[row["risk_class"]], "Delta", reporting_ccy)
+        if not row["qualifier"]:
+            out["RiskFactor"] = row["bucket"]
+        out.update(dict.fromkeys(SENS_COLUMNS, "0.0"))
+        out["PnL_Up"] = repr(-float(row["cvr_up"]))
+        out["PnL_Down"] = repr(-float(row["cvr_down"]))
+        if row["risk_class"] == "FX":
+            not_reporting = row["references_reporting_ccy"].upper() != "TRUE"
+            out["FxCurvDivEligibility"] = str(divide_all or not_reporting).lower()
+        rows.append(out)
+    return rows
+
+
+def gross_jtd(notional: float, market_value: float, lgd: float) -> float:
+    """MAR22.11-22.13: LGD x notional + P&L, floored at zero for a long, capped for a short."""
+    jtd = lgd * notional + (market_value - notional)
+    return max(jtd, 0.0) if notional >= 0 else min(jtd, 0.0)
+
+
+def maturity_date(years: float) -> str:
+    """The date whose Act/360 year fraction from COB equals the case's maturity."""
+    return (COB + dt.timedelta(days=round(years * DAYS_PER_YEAR))).strftime(DATE_FORMAT)
+
+
+def drc_rows(case_dir: Path, params: Mapping[str, Mapping[str, str]],
+             clamp_maturity: bool = False) -> list[dict[str, object]]:
+    """Non-securitization DRC positions with the gross JTD the engine takes as input.
+
+    With clamp_maturity the maturity is floored and capped (MAR22.15-18), for
+    the diagnostic run.
+    """
+    seniority = params["drc_seniority"]
+    low, high = float(params["drc"]["MIN_MATURITY"]), float(params["drc"]["MAX_MATURITY"])
+    rows: list[dict[str, object]] = []
+    for row in read_csv(case_dir / "drc.csv"):
+        lgd = float(row["lgd"]) if row["lgd"].strip() else float(seniority[f"{row['seniority']}.1"])
+        jtd = gross_jtd(float(row["notional"]), float(row["market_value"]), lgd)
+        maturity = float(row["maturity"])
+        if clamp_maturity:
+            maturity = min(max(maturity, low), high)
+        rows.append({"COB": COB.strftime(DATE_FORMAT), "TradeId": row["id"],
+                     "RiskCategory": "DRC", "RiskClass": "DRC_nonSec", "RiskFactor": row["obligor"],
+                     "RiskFactorType": SENIORITY[row["seniority"]],
+                     "CreditQuality": row["credit_quality"], "BucketBCBS": row["bucket"],
+                     "MaturityDate": maturity_date(maturity), "GrossJTD": repr(jtd)})
+    return rows
+
+
+def rrao_rows(case_dir: Path) -> list[dict[str, object]]:
+    return [{"COB": COB.strftime(DATE_FORMAT), "TradeId": row["id"], "RiskCategory": "RRAO",
+             "RiskClass": "RRAO", "EXOTIC_RRAO": str(row["category"] == "EXOTIC").lower(),
+             "OTHER_RRAO": str(row["category"] == "OTHER").lower(),
+             "Notional": row["gross_notional"]} for row in read_csv(case_dir / "rrao.csv")]
+
+
+def present_buckets(case_dir: Path) -> set[tuple[str, str, str]]:
+    """(risk class, component, bucket) the case has inputs for; the engine reports every bucket."""
+    present = set()
+    for name, component in (("delta.csv", "DELTA"), ("vega.csv", "VEGA"),
+                            ("curvature.csv", "CURVATURE")):
+        present |= {(row["risk_class"], component, row["bucket"])
+                    for row in read_csv(case_dir / name)}
+    return present
+
+
+def write_inputs(case_dir: Path, out_dir: Path, diagnostic: bool = False) -> dict[str, Any]:
+    """Write the engine's risk table; return what the run needs."""
+    params = read_params(case_dir)
+    settings = params["settings"]
+    build, calc = engine_settings(settings)
+    if diagnostic:
+        calc.update(diagnostic_calc_params(params))
+    rows = (risk_rows(case_dir, settings) + drc_rows(case_dir, params, diagnostic)
+            + rrao_rows(case_dir))
+    for row in rows:  # the published build also requires its CRR2 bucket; BCBS ignores it
+        row["BucketCRR2"] = row.get("BucketBCBS", "")
+    write_csv(out_dir / "inputs" / "risk.csv", RISK_COLUMNS, rows)
+    return {"build_params": build, "calc_params": calc}
+
+
+# --------------------------------------------------------------------------
+# Results back into the levels of the case
+# --------------------------------------------------------------------------
+
+
+def _row(level: str, measure: str, value: Any, **keys: object) -> dict[str, object]:
+    row: dict[str, object] = {"level": level, "measure": measure, "value": repr(float(value))}
+    row.update(keys)
+    return row
+
+
+def case_bucket(risk_class: str, bucket: str, reporting_ccy: str) -> str:
+    """The case's bucket name for an engine bucket (FX pairs back to the currency)."""
+    if risk_class == "FX" and bucket.endswith(reporting_ccy):
+        return bucket[: -len(reporting_ccy)]
+    return bucket
+
+
+def risk_class_requests(risk_class: str) -> list[tuple[str, str, str]]:
+    """(component, scenario, engine measure) for one risk class's capital."""
+    prefix = MEASURE_PREFIX[risk_class]
+    return [(component, scenario, f"{prefix} {name}Charge {label}")
+            for component, name in COMPONENT.items() for scenario, label in SCENARIOS.items()]
+
+
+def bucket_requests(risk_class: str) -> list[tuple[str, str, str, str]]:
+    """(component, scenario, case measure, engine measure) for one risk class's buckets."""
+    prefix = MEASURE_PREFIX[risk_class]
+    requests = []
+    for scenario, label in SCENARIOS.items():
+        if risk_class == "FX":
+            requests.append(("DELTA", scenario, "K_b", f"{prefix} DeltaKb"))
+        else:
+            requests.append(("DELTA", scenario, "K_b", f"{prefix} DeltaKb {label}"))
+        requests.append(("DELTA", scenario, "S_b", f"{prefix} DeltaSb"))
+        requests.append(("VEGA", scenario, "K_b", f"{prefix} VegaKb {label}"))
+        requests.append(("VEGA", scenario, "S_b", f"{prefix} VegaSb"))
+        if risk_class in ("FX", "GIRR"):
+            requests.append(("CURVATURE", scenario, "K_b", f"{prefix} Curvature Kb"))
+            requests.append(("CURVATURE", scenario, "S_b", f"{prefix} Curvature Sb"))
+        else:
+            requests.append(("CURVATURE", scenario, "K_b", f"{prefix} Curvature Kb {label}"))
+            requests.append(("CURVATURE", scenario, "S_b", f"{prefix} Curvature Sb {label}"))
+    return requests
+
+
+def _compute(dataset: Any, measures: Sequence[str], groupby: Sequence[str],
+             filters: list[list[dict[str, Any]]], calc: Mapping[str, str]) -> list[dict[str, Any]]:
+    # The engine needs a group-by key; COB is one date for every row, so it gives the total.
+    request = {"measures": [[name, "scalar"] for name in measures],
+               "groupby": list(groupby) or ["COB"],
+               "filters": filters, "calc_params": dict(calc), "hide_zeros": False,
+               "totals": False}
+    frame = dataset.compute(request)
+    return list(frame.to_dicts())
+
+
+def _eq(field: str, value: str) -> list[dict[str, Any]]:
+    return [{"op": "Eq", "field": field, "value": value}]
+
+
+def run_engine(out_dir: Path, run: Mapping[str, Any], case_classes: Sequence[str],
+               present: set[tuple[str, str, str]]) -> list[str]:
+    """Build the engine's data set from the risk table and write results.csv."""
+    ul = importlib.import_module("ultibi")
+    pl = importlib.import_module("polars")
+    calc = run["calc_params"]
+    reporting_ccy = calc["reporting_ccy"]
+    schema = {column: pl.Utf8 for column in RISK_COLUMNS}
+    schema.update({column: pl.Float64 for column in NUMERIC_COLUMNS})
+    frame = pl.read_csv(out_dir / "inputs" / "risk.csv", schema=schema)
+    frame = frame.with_columns([(pl.col(c) == "true") for c in BOOL_COLUMNS])
+    dataset = ul.FRTBDataSet.from_frame(frame, build_params=dict(run["build_params"]))
+    messages = []
+    try:
+        dataset.validate()
+    except Exception as error:  # the engine reports a missing column as an exception
+        messages.append(str(error))
+    dataset.prepare()
+
+    rows: list[dict[str, object]] = []
+    for case_class in case_classes:
+        requests = risk_class_requests(case_class)
+        values = _compute(dataset, [name for _, _, name in requests], [], [], calc)[0]
+        for component, scenario, name in requests:
+            rows.append(_row("risk_class", "capital", values[name], risk_class=case_class,
+                             component=component, scenario=scenario))
+        engine_class = RISK_CLASS[case_class]
+        buckets = bucket_requests(case_class)
+        names = sorted({name for *_, name in buckets})
+        for item in _compute(dataset, names, ["BucketBCBS"], [_eq("RiskClass", engine_class)],
+                             calc):
+            bucket = case_bucket(case_class, str(item["BucketBCBS"]), reporting_ccy)
+            for component, scenario, measure, name in buckets:
+                if (case_class, component, bucket) in present and item.get(name) is not None:
+                    rows.append(_row("bucket", measure, item[name], risk_class=case_class,
+                                     component=component, scenario=scenario, bucket=bucket))
+    drc_filter = [_eq("RiskClass", "DRC_nonSec")]
+    for item in _compute(dataset, ["DRC nonSec NetLongJTD", "DRC nonSec NetShortJTD"],
+                         ["BucketBCBS", "RiskFactor"], drc_filter, calc):
+        keys: dict[str, object] = {"bucket": item["BucketBCBS"], "name": item["RiskFactor"]}
+        rows.append(_row("drc_obligor", "net_long_jtd", item["DRC nonSec NetLongJTD"] or 0.0, **keys))
+        rows.append(_row("drc_obligor", "net_short_jtd",
+                         -float(item["DRC nonSec NetShortJTD"] or 0.0), **keys))
+    for key, weight in drc_risk_weights(dataset).items():
+        rows.append(_row("drc_obligor", "risk_weight", weight, bucket=key[0], name=key[1]))
+    drc_names = {"net_long_jtd": "DRC nonSec NetLongJTD", "net_short_jtd": "DRC nonSec NetShortJTD",
+                 "hbr": "DRC nonSec HBR", "weighted_long": "DRC nonSec NetLongJTD Weighted",
+                 "weighted_short": "DRC nonSec NetAbsShortJTD Weighted",
+                 "charge": "DRC nonSec CapitalCharge"}
+    for item in _compute(dataset, list(drc_names.values()), ["BucketBCBS"], drc_filter, calc):
+        for measure, name in drc_names.items():
+            value = float(item[name] or 0.0)
+            rows.append(_row("drc_bucket", measure, -value if measure == "net_short_jtd" else value,
+                             bucket=item["BucketBCBS"]))
+    summary = {"SBM_LOW": "SBM Charge Low", "SBM_MEDIUM": "SBM Charge Medium",
+               "SBM_HIGH": "SBM Charge High", "SBM": "SBM Charge",
+               "DRC_NONSEC": "DRC nonSec CapitalCharge", "RRAO": "RRAO Charge",
+               "TOTAL": "SA Charge"}
+    values = _compute(dataset, list(summary.values()), [], [], calc)[0]
+    rows += [_row("summary", measure, values[name]) for measure, name in summary.items()]
+    scenarios = {scenario: float(values[f"SBM Charge {label}"])
+                 for scenario, label in SCENARIOS.items()}
+    rows.append({"level": "summary", "measure": "SBM_SCENARIO",
+                 "value": max(scenarios, key=lambda name: scenarios[name])})
+    write_csv(out_dir / "results.csv", RESULT_COLUMNS, rows)
+    return messages
+
+
+def drc_risk_weights(dataset: Any) -> dict[tuple[str, str], float]:
+    """The risk weight the engine assigned to each obligor (from its prepared table)."""
+    frame = dataset.frame()
+    weights: dict[tuple[str, str], float] = {}
+    for item in frame.to_dicts():
+        if item.get("RiskClass") != "DRC_nonSec":
+            continue
+        listed = item.get("SensWeights") or [None]
+        if listed[0] is not None:
+            weights.setdefault((str(item["BucketBCBS"]), str(item["RiskFactor"])), float(listed[0]))
+    return weights
+
+
+def package_versions() -> dict[str, str]:
+    versions = {}
+    for name in ("ultibi", "polars", "pyarrow"):
+        try:
+            module = importlib.import_module(name)
+            versions[name] = str(getattr(module, "__version__", "")) or _dist_version(name)
+        except ImportError:
+            versions[name] = "missing"
+    return versions
+
+
+def _dist_version(name: str) -> str:
+    metadata = importlib.import_module("importlib.metadata")
+    try:
+        return str(metadata.version(name))
+    except metadata.PackageNotFoundError:
+        return "unknown"
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0] if __doc__ else None)
+    parser.add_argument("case_dir", type=Path, help="folder written by tools/export_benchmark_case.py")
+    parser.add_argument("out_dir", type=Path, help="folder for the engine's input and results")
+    parser.add_argument("--diagnostic", action="store_true",
+                        help="pass my CSR gamma and the floored and capped DRC maturity")
+    args = parser.parse_args(argv)
+    manifest = json.loads((args.case_dir / "manifest.json").read_text(encoding="utf-8"))
+    run = write_inputs(args.case_dir, args.out_dir, args.diagnostic)
+    run["diagnostic"] = args.diagnostic
+    classes = sorted({row["risk_class"] for name in ("delta.csv", "vega.csv", "curvature.csv")
+                      for row in read_csv(args.case_dir / name)}, key=list(RISK_CLASS).index)
+    run["validation"] = run_engine(args.out_dir, run, classes, present_buckets(args.case_dir))
+    run.update({"case_commit": manifest["commit"], "case_variant": manifest["variant"],
+                "python": sys.version.split()[0], "packages": package_versions(),
+                "cob": COB.strftime(DATE_FORMAT)})
+    (args.out_dir / "run.json").write_text(json.dumps(run, indent=2) + "\n", encoding="utf-8")
+    print(f"Wrote {args.out_dir / 'results.csv'}; validation messages: {len(run['validation'])}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
