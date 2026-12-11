@@ -165,7 +165,7 @@ rule to its article and records the interpretation assumptions.
 | [Delegated Regulation (EU) 2024/2795](https://eur-lex.europa.eu/eli/reg_del/2024/2795/oj/eng) | Under Article 461a(2)(b), inserts Article 520a and postpones the market risk rules to January 1, 2026. | OJ L of October 31, 2024; applies from January 1, 2025 |
 | [Delegated Regulation (EU) 2025/1496](https://eur-lex.europa.eu/eli/reg_del/2025/1496/oj/eng) | Replaces Article 520a and postpones the market risk rules to January 1, 2027. This uses the full two years Article 461a(2)(b) allows; I found no later postponement. | OJ L of September 19, 2025; applies from January 1, 2026 |
 | [Delegated Regulation (EU) 2021/424](https://eur-lex.europa.eu/eli/reg_del/2021/424/oj/eng) | Adds the technical specifications the approach lacked (curvature, risk weights, correlations, FX base currency, collective investment undertakings). Its provisions remain in the consolidated Chapter 1a beside the CRR3 text. | OJ L 84, March 11, 2021; applies from September 30, 2021 |
-| [Delegated Regulation (EU) 2026/1221](https://eur-lex.europa.eu/eli/reg_del/2026/1221/oj/eng) | Temporary measures until December 31, 2029 (Articles 495i to 495v). For this approach: a multiplier of 0.9 on the sensitivities-based method result (Article 495s), a multiplier of 0 in the residual risk add-on for three instrument types (Article 495p), a maturity derogation for default risk equity hedges (Article 495q), a divisor on the EU ETS commodity tenor correlation (Article 495r), reliefs for collective investment undertakings (Article 495o), and an optional bank-specific multiplier (Article 495v). | OJ L of September 11, 2026; applies from January 1, 2027 |
+| [Delegated Regulation (EU) 2026/1221](https://eur-lex.europa.eu/eli/reg_del/2026/1221/oj/eng) | Temporary measures until December 31, 2029 (Articles 495i to 495v). For this approach, institutions **shall** apply a multiplier of 0.9 to the sensitivities-based method result (Article 495s), a multiplier of 0 to the residual risk add-on of three instrument types (Article 495p) and a divisor of 99.1% to the EU ETS commodity tenor correlation (Article 495r). They **may** use a maturity derogation for default risk equity positions (Article 495q), reliefs for collective investment undertakings (Article 495o), the index treatment for correlation trading positions (Article 495t), and a bank-specific multiplier (Article 495v). | OJ L of September 11, 2026; applies from January 1, 2027 |
 | [Delegated Regulation (EU) 2022/2058](https://eur-lex.europa.eu/eli/reg_del/2022/2058/oj/eng) | Lists the most liquid currencies and currency pairs that Articles 325ae and 325av refer to, and defines small and large market capitalization for equity. | OJ L 276, October 26, 2022 |
 | [Delegated Regulation (EU) 2022/1622](https://eur-lex.europa.eu/eli/reg_del/2022/1622/oj/eng) | Emerging markets and advanced economies for the equity buckets (Article 325ap(3)). | OJ L 244, September 21, 2022 |
 | [Delegated Regulation (EU) 2022/2257](https://eur-lex.europa.eu/eli/reg_del/2022/2257/oj/eng) | Calculation of gross jump-to-default amounts for default risk (Article 325w(8)). | OJ L 299, November 18, 2022 |
@@ -191,8 +191,10 @@ The securitization articles are outside v1.0 ([decisions](#v1-scope-decisions)).
 
 Open points that #472 resolves before marking a calculation complete:
 
-- Whether the certified profile applies the temporary measures of Delegated
-  Regulation (EU) 2026/1221, which are optional or end on December 31, 2029.
+- The mandatory transitional rules of Delegated Regulation (EU) 2026/1221
+  (Articles 495p, 495r and 495s) are part of the profile for every calculation
+  date up to December 31, 2029, so #472 implements them. Which of its optional
+  reliefs (Articles 495o, 495q, 495t and 495v) the engine offers is still open.
 - Mandates not yet adopted as delegated acts on December 10, 2026: the EBA
   final drafts on the residual risk add-on hedge exemption (EBA/RTS/2024/20)
   and on structural FX positions (EBA/RTS/2025/09), the supervisory
