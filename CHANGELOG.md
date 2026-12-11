@@ -17,6 +17,17 @@ Unreleased describe integrated work, not a published version.
   equity delta charges differ because my engine adds the other-sector buckets outside the square
   root, a bug on my side (#458). On the invalid-row variant, the DRC risk weight of an obligor with
   two credit qualities differs too: I keep the worst one (#142), an interpretation.
+- The second benchmark, against an independent Rust engine with Python bindings under the GNU GPL v3
+  ([record](docs/evidence/2026-12-11-benchmark-rust-gpl.md), #446).
+  `tools/benchmark_rust_gpl.py` translates the benchmark case into its risk table and reads its
+  measures back, with the engine pinned in `tools/benchmark_rust_gpl_requirements.txt` in its own
+  environment; `tests/test_benchmark_adapter_rust.py` tests the translation without the engine. No
+  difference is a bug on my side. Three departures from the MAR text are on the other side: its
+  CSR sector correlation table does not match MAR21.57 Table 5, it reports `S_b` of bucket 16 as
+  `K_b`, and it does not floor or cap the DRC maturity (MAR22.15-18). With my CSR correlations and
+  the floored and capped maturity (`--diagnostic`), the sample matches at every level but that
+  `S_b`. On the invalid-row variant, the engine divides only the GIRR tenor weights by sqrt(2)
+  (MAR21.44) and takes the first credit quality of BANK_A (#142): two interpretations I keep.
 - The full Excel check of `92f6bc1` through the self-hosted runner
   ([record](docs/evidence/2026-12-11-excel-check-92f6bc1.md)): 37 of 37 PASS, with
   `RIBBON_TAB_SHOWN` not run by design and the Trust Center error path not requested. Excel

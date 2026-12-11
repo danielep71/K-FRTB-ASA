@@ -1,0 +1,10 @@
+# The environment of tools/benchmark_rust_gpl.py (#446), separate from this
+# repository's dependencies. The engine is under the GNU GPL v3 (or a
+# proprietary license); it is installed and run here, never imported by the
+# workbook, the tests or the other tools.
+#
+#   python3.13 -m venv BENCH_ENV
+#   BENCH_ENV/bin/pip install -r tools/benchmark_rust_gpl_requirements.txt
+ultibi==0.7.0
+polars==0.20.27
+pyarrow==26.0.1
