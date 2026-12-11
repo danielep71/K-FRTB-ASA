@@ -649,10 +649,11 @@ def sbm_component(  # noqa: C901 -- follows the MAR21 steps in order, to be read
                         m[i, j] = rho_fn(p, rc, b, fs[i], fs[j])
             base_rho[b] = m
         other = np.array([is_other(p, rc, b) for b in labels])
-        # "Other" buckets are added outside the square root, so no gamma is needed for them
+        # Every bucket, the "other" ones included, is inside the square root of MAR21.4(5);
+        # gamma is 0% between an "other" bucket and any other bucket (MAR21.57, MAR21.80(2)).
         base_gamma = np.array([
-            [1.0 if (b == c or other[i] or other[j]) else gamma(p, rc, b, c) for j, c in enumerate(labels)]
-            for i, b in enumerate(labels)
+            [1.0 if b == c else gamma(p, rc, b, c) for c in labels]
+            for b in labels
         ])
         if comp == "CURVATURE":
             base_gamma = base_gamma ** 2
@@ -693,28 +694,25 @@ def sbm_component(  # noqa: C901 -- follows the MAR21 steps in order, to be read
 
             g = scenario(base_gamma, s, p)
             np.fill_diagonal(g, 0.0)
-            reg = ~other
 
             def across(Sv):
-                Kr, Sr, gr = K[reg], Sv[reg], g[np.ix_(reg, reg)]
-                cross = gr * np.outer(Sr, Sr)
+                cross = g * np.outer(Sv, Sv)
                 if comp == "CURVATURE":
-                    cross = cross * _psi_matrix(Sr)
-                return (Kr ** 2).sum() + cross.sum()
+                    cross = cross * _psi_matrix(Sv)
+                return (K ** 2).sum() + cross.sum()
 
             total_sq = across(S)
             alt = False
             S_report = S.copy()
             if total_sq < 0 and comp != "CURVATURE":
                 alt = True
-                S_alt = np.clip(S, -K, K)
-                total_sq = across(S_alt)
-                S_report = np.where(reg, S_alt, S)
-            capital[rc][s] = math.sqrt(max(total_sq, 0.0)) + K[other].sum()
+                S_report = np.clip(S, -K, K)
+                total_sq = across(S_report)
+            capital[rc][s] = math.sqrt(max(total_sq, 0.0))
             alt_used[rc][s] = alt
             for k, b in enumerate(labels):
                 note = notes[k]
-                if alt and reg[k]:
+                if alt:
                     note = (note + ";ALT_SB") if note else "ALT_SB"
                 bucket_out[(rc, s, b)] = (K[k], S_report[k], len(groups[b]), note)
     return capital, alt_used, bucket_out

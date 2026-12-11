@@ -14,7 +14,7 @@ neither side.
 | Case | `tools/export_benchmark_case.py` on `bf3c89e675b659e84897b1a9b1b2cc3c5c0b91f8` (`release/v0.4.0`): the sample, and the `invalid-rows` variant |
 | Adapter | [`tools/benchmark_python_mit.py`](../../tools/benchmark_python_mit.py) |
 | Comparer | [`tools/compare_benchmark.py`](../../tools/compare_benchmark.py) |
-| Result | 13 differences on the sample and 17 on the variant, from two causes: one bug on my side (#458) and one interpretation |
+| Result | 13 differences on the sample and 17 on the variant, from two causes: one bug on my side (#458) and one interpretation. After the fix of #458: none on the sample, and only the interpretation on the variant |
 
 ## 🔭 Scope
 
@@ -165,8 +165,24 @@ row. In the variant, BANK_A has three A positions and one BBB position, so I
 apply 6% and the implementation 3%. I keep my decision: it is the conservative
 reading, and the methodology records it.
 
-## 🔁 Next run
+## 🔁 Run after the fix of #458
 
-After #458, the run is repeated on the corrected engine. The CSR and equity
-differences, and the summary differences they cause, must be gone; the BANK_A
-difference stays, as an interpretation.
+I repeated the run on the branch of the fix, at
+`4dd8940ca931ab4d79660c62491cd788b6ad0be5` (the fix of #458 with this record
+merged in), with the same commands, the same implementation commit and the
+same environment. The implementation's validation again returned no message,
+and the binding scenario is LOW on both sides.
+
+| Level | Sample: compared | Matched | Different | Variant: compared | Matched | Different |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `risk_class` | 45 | 45 | 0 | 45 | 45 | 0 |
+| `bucket` | 315 | 315 | 0 | 324 | 324 | 0 |
+| `drc_obligor` | 24 | 24 | 0 | 21 | 20 | 1 |
+| `drc_bucket` | 18 | 18 | 0 | 18 | 16 | 2 |
+| `summary` | 8 | 8 | 0 | 8 | 6 | 2 |
+
+Every value of the sample matches; its total is now 3,794,088.06 on both sides.
+On the variant, every SBM value matches, and the five differences left are
+those of the BANK_A interpretation: the risk weight, the CORP `weighted_long`
+and `charge`, `DRC_NONSEC` and `TOTAL` (3,833,596.34 for me, 3,716,144.09 for
+the implementation, -117,452.25).

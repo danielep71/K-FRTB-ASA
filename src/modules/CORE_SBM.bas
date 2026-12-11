@@ -2024,8 +2024,9 @@ Private Sub ComputeRiskClass(ByVal comp As Long, ByVal rcIdx As Long)
 '     - aggregates across buckets with AcrossBuckets; when the sum is negative for delta
 '       or vega, repeats it with the alternative Sb = max(min(sum WS, Kb), -Kb)
 '       (MAR21.4(5)(b))
-'     - stores the capital: the square root of the aggregate, floored at 0, plus the Kb of
-'       the other buckets
+'     - stores the capital: the square root of the aggregate, floored at 0. The other
+'       buckets are inside it like every bucket, with the gamma of the tables (0%,
+'       MAR21.57, MAR21.80(2); #458)
 '     - writes one Out_Buckets row per bucket with Kb, Sb, the number of risk factors and
 '       a note (UP, DOWN, OTHER, ALT_SB)
 '
@@ -2041,7 +2042,7 @@ Private Sub ComputeRiskClass(ByVal comp As Long, ByVal rcIdx As Long)
 '   Kb and Sb follow the notation of MAR21.4.
 '
 ' UPDATED
-'   2026-11-15
+'   2026-12-11
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -2080,7 +2081,6 @@ Private Sub ComputeRiskClass(ByVal comp As Long, ByVal rcIdx As Long)
     Dim ScenarioIndex           As Long          'Scenario being computed
     Dim SumSquares              As Double        'Aggregate under the square root
     Dim RiskClassCapital        As Double        'Capital of the risk class
-    Dim OtherBucketSum          As Double        'Sum of Kb over the other buckets
     Dim AltSb                   As Double        'Alternative Sb of a bucket
     Dim AltUsed                 As Boolean       'True when the alternative Sb was used
 
@@ -2241,23 +2241,19 @@ Private Sub ComputeRiskClass(ByVal comp As Long, ByVal rcIdx As Long)
             Next BucketIndex
             ' Across buckets
             AltUsed = False
-            SumSquares = AcrossBuckets(comp, RiskClass, BucketCount, Labels, BucketIsOther, BucketKb, BucketSb, _
-                ScenarioIndex, False)
+            SumSquares = AcrossBuckets(comp, RiskClass, BucketCount, Labels, BucketKb, BucketSb, ScenarioIndex, _
+                False)
             If SumSquares < 0# And comp <> COMP_CURV Then
                 ' Alternative specification Sb = max(min(sum WS, Kb), -Kb) (MAR21.4(5)(b))
                 AltUsed = True
-                SumSquares = AcrossBuckets(comp, RiskClass, BucketCount, Labels, BucketIsOther, BucketKb, BucketSb, _
+                SumSquares = AcrossBuckets(comp, RiskClass, BucketCount, Labels, BucketKb, BucketSb, _
                     ScenarioIndex, True)
             End If
-            OtherBucketSum = 0#
-            For BucketIndex = 1 To BucketCount
-                If BucketIsOther(BucketIndex) Then OtherBucketSum = OtherBucketSum + BucketKb(BucketIndex)
-            Next BucketIndex
-            RiskClassCapital = Sqr(MaxD(SumSquares, 0#)) + OtherBucketSum
+            RiskClassCapital = Sqr(MaxD(SumSquares, 0#))
             mCapital(rcIdx, comp, ScenarioIndex) = RiskClassCapital
             mAltUsed(rcIdx, comp, ScenarioIndex) = AltUsed
             For BucketIndex = 1 To BucketCount
-                If AltUsed And Not BucketIsOther(BucketIndex) Then
+                If AltUsed Then
                     AltSb = MaxD(MinD(BucketSb(BucketIndex), BucketKb(BucketIndex)), -BucketKb(BucketIndex))
                     WriteBucketRow RiskClass, comp, ScenarioIndex, Labels(BucketIndex), BucketKb(BucketIndex), _
                         AltSb, MemberCounts(BucketIndex), _
@@ -2276,7 +2272,6 @@ Private Function AcrossBuckets( _
     ByVal rc As String, _
     ByVal nB As Long, _
     ByRef labels() As String, _
-    ByRef isOther() As Boolean, _
     ByRef kb() As Double, _
     ByRef sb() As Double, _
     ByVal scen As Long, _
@@ -2306,9 +2301,6 @@ Private Function AcrossBuckets( _
 '   labels
 '     Bucket labels, indexed 1 to nB
 '
-'   isOther
-'     True for an other-sector bucket, indexed 1 to nB
-'
 '   kb, sb
 '     Kb and Sb of each bucket, indexed 1 to nB
 '
@@ -2322,9 +2314,9 @@ Private Function AcrossBuckets( _
 '   The sum before the square root; it can be negative.
 '
 ' BEHAVIOR
-'   Skips the other buckets. For each remaining bucket adds Kb squared, then for each other
-'   remaining bucket adds the cross-bucket correlation times the two Sb values. For
-'   curvature the product is also multiplied by Psi.
+'   For each bucket adds Kb squared, then for each other bucket adds the cross-bucket
+'   correlation times the two Sb values. For curvature the product is also multiplied by
+'   Psi. The other-sector buckets are included: their gamma is 0% (#458).
 '
 ' ERROR POLICY
 '   Does not handle errors; errors from the callees are not caught here.
@@ -2336,7 +2328,7 @@ Private Function AcrossBuckets( _
 '   None
 '
 ' UPDATED
-'   2026-11-15
+'   2026-12-11
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -2359,28 +2351,26 @@ Private Function AcrossBuckets( _
 '------------------------------------------------------------------------------
 ' AGGREGATE
 '------------------------------------------------------------------------------
-    'Add the Kb terms and the cross-bucket terms of the buckets that are not other
+    'Add the Kb terms and the cross-bucket terms of every bucket
         For BucketIndex = 1 To nB
-            If Not isOther(BucketIndex) Then
-                Aggregate = Aggregate + kb(BucketIndex) ^ 2
-                For OtherBucketIndex = 1 To nB
-                    If OtherBucketIndex <> BucketIndex And Not isOther(OtherBucketIndex) Then
-                        SbOfBucket = sb(BucketIndex)
-                        SbOfOther = sb(OtherBucketIndex)
-                        If useAlt Then
-                            SbOfBucket = MaxD(MinD(SbOfBucket, kb(BucketIndex)), -kb(BucketIndex))
-                            SbOfOther = MaxD(MinD(SbOfOther, kb(OtherBucketIndex)), -kb(OtherBucketIndex))
-                        End If
-                        If comp = COMP_CURV Then
-                            Aggregate = Aggregate + CrossBucketCorrelation(comp, rc, labels(BucketIndex), _
-                                labels(OtherBucketIndex), scen) * SbOfBucket * SbOfOther * Psi(SbOfBucket, SbOfOther)
-                        Else
-                            Aggregate = Aggregate + CrossBucketCorrelation(comp, rc, labels(BucketIndex), _
-                                labels(OtherBucketIndex), scen) * SbOfBucket * SbOfOther
-                        End If
+            Aggregate = Aggregate + kb(BucketIndex) ^ 2
+            For OtherBucketIndex = 1 To nB
+                If OtherBucketIndex <> BucketIndex Then
+                    SbOfBucket = sb(BucketIndex)
+                    SbOfOther = sb(OtherBucketIndex)
+                    If useAlt Then
+                        SbOfBucket = MaxD(MinD(SbOfBucket, kb(BucketIndex)), -kb(BucketIndex))
+                        SbOfOther = MaxD(MinD(SbOfOther, kb(OtherBucketIndex)), -kb(OtherBucketIndex))
                     End If
-                Next OtherBucketIndex
-            End If
+                    If comp = COMP_CURV Then
+                        Aggregate = Aggregate + CrossBucketCorrelation(comp, rc, labels(BucketIndex), _
+                            labels(OtherBucketIndex), scen) * SbOfBucket * SbOfOther * Psi(SbOfBucket, SbOfOther)
+                    Else
+                        Aggregate = Aggregate + CrossBucketCorrelation(comp, rc, labels(BucketIndex), _
+                            labels(OtherBucketIndex), scen) * SbOfBucket * SbOfOther
+                    End If
+                End If
+            Next OtherBucketIndex
         Next BucketIndex
 
 '------------------------------------------------------------------------------

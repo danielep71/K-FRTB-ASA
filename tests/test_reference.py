@@ -133,16 +133,37 @@ def test_csr_alternative_sb(p):
     assert buckets[("CSR_NS", "MEDIUM", "1")][3] == "ALT_SB"
 
 
-def test_csr_other_sector_bucket_added_without_diversification(p):
-    rows = CSR_ROWS[:2] + [
-        ["5", "CSR_NS", 16, "MISC_CO", "BOND", 5, 200_000],
-        ["6", "CSR_NS", 16, "MISC_CO2", "BOND", 5, -150_000],
-    ]
-    capital, _, buckets = run_delta(p, rows)
+OTHER_CSR_ROWS = [
+    ["5", "CSR_NS", 16, "MISC_CO", "BOND", 5, 200_000],
+    ["6", "CSR_NS", 16, "MISC_CO2", "BOND", 5, -150_000],
+]
+
+
+def test_csr_other_sector_bucket_inside_the_square_root_with_zero_gamma(p):
+    # MAR21.56(1): Kb of bucket 16 is the sum of |WS|, within the bucket only.
+    # MAR21.4(5) and MAR21.57 Table 5: across buckets it stays inside the square root,
+    # with gamma 0% to every other bucket; only bucket 25 is added outside (MAR21.71) (#458).
+    capital, _, buckets = run_delta(p, CSR_ROWS[:2] + OTHER_CSR_ROWS)
     k1 = math.sqrt(2 * 15_000**2 + 2 * 0.35 * 15_000**2)
     assert buckets[("CSR_NS", "MEDIUM", "16")][0] == approx(24_000 + 18_000)
-    assert capital["CSR_NS"]["MEDIUM"] == approx(k1 + 42_000)
-    assert capital["CSR_NS"]["HIGH"] == approx(15_000 * math.sqrt(2 + 2 * 0.4375) + 42_000)
+    assert buckets[("CSR_NS", "MEDIUM", "16")][3] == "OTHER"
+    assert capital["CSR_NS"]["MEDIUM"] == approx(math.sqrt(k1**2 + 42_000**2))
+    k1_high = 15_000 * math.sqrt(2 + 2 * 0.4375)
+    assert capital["CSR_NS"]["HIGH"] == approx(math.sqrt(k1_high**2 + 42_000**2))
+
+
+def test_csr_other_sector_bucket_counts_in_the_radicand(p):
+    # Without bucket 16 the radicand of buckets 1 and 2 is negative (test_csr_alternative_sb);
+    # K16 squared inside the root makes it positive, so the alternative Sb is not used.
+    capital, alt, buckets = run_delta(p, CSR_ROWS + OTHER_CSR_ROWS)
+    k1 = math.sqrt(2 * 15_000**2 + 2 * 0.35 * 15_000**2)
+    k2 = math.sqrt(20_000**2 + 18_000**2 + 2 * 0.35 * 0.65 * 20_000 * 18_000)
+    s1, s2 = 30_000.0, -38_000.0
+    radicand = k1**2 + k2**2 + 42_000**2 + 2 * 0.75 * s1 * s2
+    assert radicand > 0 > radicand - 42_000**2
+    assert not alt["CSR_NS"]["MEDIUM"]
+    assert capital["CSR_NS"]["MEDIUM"] == approx(math.sqrt(radicand))
+    assert buckets[("CSR_NS", "MEDIUM", "1")][1] == approx(s1)
 
 
 def test_csr_bond_cds_basis_and_index_bucket(p):
@@ -382,6 +403,17 @@ def test_curvature_other_bucket(p):
     rows = [["1", "EQ", 11, "A", None, 10_000, -5_000], ["2", "EQ", 11, "B", None, 4_000, 7_000]]
     capital, _, _ = run_curv(p, rows)
     assert capital["EQ"]["MEDIUM"] == approx(max(14_000, 7_000))
+
+
+def test_curvature_other_bucket_inside_the_square_root(p):
+    # MAR21.5(4) with MAR21.80(2): gamma is 0% between bucket 11 and any other bucket,
+    # and stays 0 when squared for curvature (MAR21.101) and in every scenario (#458).
+    rows = [["1", "EQ", 11, "A", None, 10_000, -5_000], ["2", "EQ", 11, "B", None, 4_000, 7_000],
+            ["3", "EQ", 8, "BANK_A", None, 30_000, -10_000]]
+    capital, _, buckets = run_curv(p, rows)
+    assert buckets[("EQ", "MEDIUM", "11")][3] == "UP;OTHER"
+    for scenario in ("LOW", "MEDIUM", "HIGH"):
+        assert capital["EQ"][scenario] == approx(math.sqrt(30_000**2 + 14_000**2))
 
 
 # --------------------------------------------------------------------------
