@@ -67,6 +67,24 @@ def test_sensitivities_go_to_the_tenor_column_or_spot(risk):
     assert (by_id["D013"]["RiskClass"], by_id["D013"]["RiskFactorType"]) == ("CSR_nonSec", "CDS")
 
 
+def test_delta_rows_without_a_tenor_go_to_spot_whatever_the_tenor(case, tmp_path):
+    # The run ignores the tenor of equity, FX, GIRR inflation and
+    # cross-currency basis delta; the exporter keeps the number.
+    shutil.copytree(case, tmp_path, dirs_exist_ok=True)
+    with (tmp_path / "delta.csv").open("a", newline="", encoding="utf-8") as handle:
+        csv.writer(handle).writerows([
+            ["D901", "EQ", "8", "BANK_A", "SPOT", "7.0", "100000.0"],
+            ["D902", "FX", "USD", "", "", "1.0", "200000.0"],
+            ["D903", "GIRR", "EUR", "HICP", "INFLATION", "7.0", "300000.0"],
+            ["D904", "GIRR", "USD", "USD-EUR", "XCCY", "5.0", "400000.0"]])
+    settings = adapter.read_params(tmp_path)["settings"]
+    rows = {row["TradeId"]: row for row in adapter.risk_rows(tmp_path, settings)}
+    for trade, value in (("D901", "100000.0"), ("D902", "200000.0"), ("D903", "300000.0"),
+                         ("D904", "400000.0")):
+        assert rows[trade]["SensitivitySpot"] == value
+        assert all(column not in rows[trade] for column in adapter.TENOR_COLUMNS.values())
+
+
 def test_fx_buckets_are_pairs_with_the_reporting_currency(risk):
     by_id, _ = risk
     assert by_id["D033"]["BucketBCBS"] == "USDEUR"

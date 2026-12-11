@@ -225,11 +225,13 @@ positions. I keep my decision.
 ## 📝 Notes
 
 - No difference is a bug on my side, so no issue was opened.
-- The sample has no GIRR inflation or cross-currency basis vega and no DRC
-  position without a maturity. I checked both translations on the sample
-  with three such vega rows and one such position added: with
-  `--diagnostic`, every value but the CSR bucket 16 `S_b` matches, GIRR vega
-  and the obligor's net JTD included.
+- The sample has no GIRR inflation or cross-currency basis vega, no DRC
+  position without a maturity, and no equity, FX, inflation or
+  cross-currency basis delta with a tenor (the run ignores it). I checked
+  those translations on the sample with three such vega rows, one such
+  position and four such delta rows added: with `--diagnostic`, every value
+  but the CSR bucket 16 `S_b` matches, the GIRR, equity and FX charges and
+  the obligor's net JTD included.
 - The three differences on the other side are recorded here; they are not
   reported to the engine's authors yet. This repository does not change the
   engine.

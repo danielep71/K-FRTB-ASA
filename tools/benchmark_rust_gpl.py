@@ -175,9 +175,16 @@ def diagnostic_calc_params(params: Mapping[str, Mapping[str, str]]) -> dict[str,
     return out
 
 
-def _tenor_column(tenor: str) -> str:
-    """The engine's column for a tenor; spot (blank or 0) goes to SensitivitySpot."""
-    if not tenor.strip() or float(tenor) == 0.0:
+def _tenor_column(row: Row) -> str:
+    """The engine's column for a delta row; spot (blank or 0) goes to SensitivitySpot.
+
+    Equity, FX, GIRR inflation and cross-currency basis have no tenor: the run
+    ignores theirs, so they go to SensitivitySpot whatever the row holds.
+    """
+    tenor = row["tenor"]
+    no_tenor = (row["risk_class"] in ("EQ", "FX")
+                or (row["risk_class"] == "GIRR" and row["sub_type"] in ("INFLATION", "XCCY")))
+    if no_tenor or not tenor.strip() or float(tenor) == 0.0:
         return "SensitivitySpot"
     return TENOR_COLUMNS[float(tenor)]
 
@@ -215,7 +222,7 @@ def risk_rows(case_dir: Path, settings: Mapping[str, str]) -> list[dict[str, obj
     rows: list[dict[str, object]] = []
     for row in read_csv(case_dir / "delta.csv"):
         out = _base(row, RISK_CLASS[row["risk_class"]], "Delta", reporting_ccy)
-        out[_tenor_column(row["tenor"])] = row["sensitivity"]
+        out[_tenor_column(row)] = row["sensitivity"]
         rows.append(out)
     for row in read_csv(case_dir / "vega.csv"):
         out = _base(row, RISK_CLASS[row["risk_class"]], "Vega", reporting_ccy)
