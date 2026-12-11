@@ -5,6 +5,19 @@ Unreleased describe integrated work, not a published version.
 
 ## [Unreleased]
 
+### Added
+
+- The first benchmark against an independent implementation, a Python project under the MIT
+  license ([record](docs/evidence/2026-12-11-benchmark-python-mit.md), #445).
+  `tools/benchmark_python_mit.py` translates the benchmark case into its inputs, runs it at a pinned
+  commit in its own environment and reads its results back; `tools/compare_benchmark.py` compares
+  two results files with the tolerance of [`docs/benchmark.md`](docs/benchmark.md);
+  `tests/test_benchmark_adapter.py` tests both without the other implementation. On the sample, GIRR,
+  commodity, FX, every vega and curvature charge, DRC and RRAO match; the CSR non-securitization and
+  equity delta charges differ because my engine adds the other-sector buckets outside the square
+  root, a bug on my side (#458). On the invalid-row variant, the DRC risk weight of an obligor with
+  two credit qualities differs too: I keep the worst one (#142), an interpretation.
+
 ### Changed
 
 - `release/v0.4.0` is the active integration branch, for v0.4.0 — Calculation engine completion and
