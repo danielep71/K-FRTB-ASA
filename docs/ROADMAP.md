@@ -155,8 +155,11 @@ certified scope, is in the plan above.
 I closed it on December 11, 2026 without that exit condition and tagged it
 `v0.3.0`, the first tagged version
 ([closeout record](evidence/2026-12-11-v0.3.0-closeout.md), #448). Its open
-work, starting with the benchmarks against independent implementations (#445,
-#446), moved to
-[v1.0.0 — First release](https://github.com/danielep71/K-FRTB-ASA/milestone/4),
-created on GitHub with a due date of January 31, 2027 for the benchmarking and
-the release finalization.
+benchmarks against independent implementations (#445, #446) moved to
+[v0.4.0 — Calculation engine completion](https://github.com/danielep71/K-FRTB-ASA/milestone/5),
+which I created on GitHub the same day with a due date of January 15, 2027 and
+the integration branch `release/v0.4.0`. The parts of the v0.3.0 exit
+condition not reached have no milestone yet. The milestones keep the order of
+the plan above. A
+[v1.0.0 milestone](https://github.com/danielep71/K-FRTB-ASA/milestone/4)
+already exists on GitHub, created ahead of that order.

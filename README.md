@@ -80,9 +80,9 @@
 > ([evidence](docs/evidence/2026-12-06-excel-check-bc73dd9.md)); the
 > [closeout](docs/evidence/2026-12-11-v0.3.0-closeout.md#-evidence) lists all
 > of them.
-> The benchmarks against independent implementations and the release
-> finalization belong to
-> [v1.0.0 — First release](https://github.com/danielep71/K-FRTB-ASA/milestone/4).
+> The next milestone is
+> [v0.4.0 — Calculation engine completion](https://github.com/danielep71/K-FRTB-ASA/milestone/5),
+> starting with the benchmarks against independent implementations.
 > The long-term platform decision is open
 > ([scope](docs/SCOPE.md#platform-and-environment)), and no result is
 > validated for regulatory use ([validation](docs/validation.md)).

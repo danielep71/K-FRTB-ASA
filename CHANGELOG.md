@@ -16,8 +16,8 @@ tagged before ([closeout record](docs/evidence/2026-12-11-v0.3.0-closeout.md), #
 - The closeout record of v0.3.0 — Regulatory baseline and certification scope
   ([`docs/evidence/2026-12-11-v0.3.0-closeout.md`](docs/evidence/2026-12-11-v0.3.0-closeout.md),
   #448): it reconciles the milestone's issues, lists the Excel and hosted evidence, and states that
-  the exit condition of the roadmap is not reached. The benchmarks #445 and #446 move to v1.0.0 —
-  First release.
+  the exit condition of the roadmap is not reached. The benchmarks #445 and #446 move to v0.4.0 —
+  Calculation engine completion, whose integration branch is `release/v0.4.0`.
 - `tools/export_benchmark_case.py` writes a portfolio and my results as a neutral benchmark case
   (#444): the input rows the run accepts, every parameter and the reference results per risk class,
   component and scenario, per bucket, for DRC and in the summary, as CSV files with a manifest that

@@ -232,8 +232,9 @@ November 16, 2026 (#32) are its baseline.
 [v0.3.0 — Regulatory baseline and certification scope](https://github.com/danielep71/K-FRTB-ASA/milestone/3)
 closed on December 11, 2026 without its exit condition; its
 [closeout record](evidence/2026-12-11-v0.3.0-closeout.md) (#448) reconciles
-its issues, and its open work moved to
-[v1.0.0 — First release](https://github.com/danielep71/K-FRTB-ASA/milestone/4).
+its issues, and its open benchmarks moved to
+[v0.4.0 — Calculation engine completion](https://github.com/danielep71/K-FRTB-ASA/milestone/5), which I created that day with its integration branch
+`release/v0.4.0`.
 The methodology readings of #29 are decided and implemented, not yet
 independently reviewed ([milestone plan](ROADMAP.md)). The live issue tracker
 owns progress; a guide is not a substitute for completed acceptance criteria.
