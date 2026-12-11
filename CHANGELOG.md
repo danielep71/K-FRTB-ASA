@@ -5,6 +5,13 @@ Unreleased describe integrated work, not a published version.
 
 ## [Unreleased]
 
+### Changed
+
+- `release/v0.4.0` is the active integration branch, for v0.4.0 — Calculation engine completion and
+  repository maintenance (#451). It starts at the commit tagged `v0.3.0`. Dependabot, the integrity
+  check, the Excel check launchers, the branch verifier, the PR template and the current documents
+  name it; `release/v0.3.0` is obsolete and is deleted under the release-branch lifecycle.
+
 ## [0.3.0] - 2026-12-11
 
 The first tagged version. It holds every change since the repository setup: the v0.1.0 setup

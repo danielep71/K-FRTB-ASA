@@ -161,14 +161,14 @@ need to **check** an FRTB-SA number:
 
 ## 1. Clone and check
 
-Work integrates on **`release/v0.3.0`**, milestone 3, **v0.3.0 —
-Regulatory baseline and certification scope**, which also takes repository
-maintenance since milestone 2, **v0.2.0 — ASA prototype**, closed on
-November 16, 2026 (#342). The earlier release branches are obsolete and their
-history is on main. See [branch governance](docs/GOVERNANCE.md).
+Work integrates on **`release/v0.4.0`**, for **v0.4.0 — Calculation engine
+completion** and repository maintenance, since **v0.3.0 — Regulatory baseline
+and certification scope** closed on December 11, 2026 with the tag `v0.3.0`
+(#448, #451). The earlier release branches are obsolete and their history is
+on main. See [branch governance](docs/GOVERNANCE.md).
 
 ```sh
-git clone --branch release/v0.3.0 https://github.com/danielep71/K-FRTB-ASA.git
+git clone --branch release/v0.4.0 https://github.com/danielep71/K-FRTB-ASA.git
 cd K-FRTB-ASA
 python3 tools/vba_lint.py
 ```

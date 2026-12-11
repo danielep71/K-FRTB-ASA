@@ -12,9 +12,10 @@ issues, must have:
 - Assignee `danielep71`.
 - Exactly one priority: `P1`, `P2` or `P3`.
 - The milestone that owns its work; current work and repository maintenance
-  belong to **v0.3.0 — Regulatory baseline and certification scope**
-  (milestone 3, #342). Historical issues retain the closed **v0.1.0 — Repo
-  setup** and **v0.2.0 — ASA prototype** milestones.
+  belong to **v0.4.0 — Calculation engine completion** (#451). Historical
+  issues retain the closed **v0.1.0 — Repo setup**, **v0.2.0 — ASA
+  prototype** and **v0.3.0 — Regulatory baseline and certification scope**
+  milestones.
   An open issue's milestone must be open.
 - A target date, `YYYY-MM-DD`, no later than the milestone's due date: the
   **Target end date** of the issue forms, or a `**Target completion date:**`

@@ -9,7 +9,7 @@ rem about a minute, a full one about ten.
 set "REPO_ROOT=%~dp0.."
 cd /d "%REPO_ROOT%"
 set "SCRIPT=%~dp0Check-FRTB-Excel.ps1"
-set "DEFAULT_BRANCH=release/v0.3.0"
+set "DEFAULT_BRANCH=release/v0.4.0"
 
 if not exist "%SCRIPT%" (
     echo ERROR: PowerShell script not found:

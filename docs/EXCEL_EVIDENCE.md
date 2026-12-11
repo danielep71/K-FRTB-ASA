@@ -143,7 +143,7 @@ below gives the same bundle by hand.
 ## 🤖 Unattended check
 
 `tools\Check-FRTB-Excel.cmd` runs every Excel check of a branch with one
-double-click: `release/v0.3.0` by default (#342), or the branch given as its
+double-click: `release/v0.4.0` by default (#451), or the branch given as its
 first argument (#274). It passed 21 of 21 on `1badef1`
 ([record](evidence/2026-11-12-excel-check-1badef1.md)) and 24 of 24 on
 `308cbc6` ([record](evidence/2026-11-15-excel-check-308cbc6.md)), 25 of 25 on
@@ -217,7 +217,7 @@ from the Actions tab, or run the check by hand as above, and send the bundle.
 `tools\Verify-FRTB-Branch.cmd` runs the same check for a branch of origin, full,
 quick or smoke. Pass the branch and, as a second argument, `smoke` or `quick`
 (`tools\Verify-FRTB-Branch.cmd feat/my-branch smoke`); double-clicked, it asks
-for both and defaults to `release/v0.3.0` and the full check. It calls
+for both and defaults to `release/v0.4.0` and the full check. It calls
 `Check-FRTB-Excel.ps1`, so it checks the branch out, refuses a checkout with local
 changes and writes the same zip. A smoke or quick check is not evidence.
 
@@ -236,7 +236,7 @@ acceptance checks that take most of the time, `NUMERIC_TEXT`, `DATA_VALIDATION` 
 
 For a change to one area, name the checks to run: the script with
 `-Checks DATA_VALIDATION,KEY_HIGHLIGHTS`, or the launcher with the list as its second
-argument (`tools\Check-FRTB-Excel-Smoke.cmd release/v0.3.0 DATA_VALIDATION,KEY_HIGHLIGHTS`).
+argument (`tools\Check-FRTB-Excel-Smoke.cmd release/v0.4.0 DATA_VALIDATION,KEY_HIGHLIGHTS`).
 A name that is not a check is a FAIL. The smoke profile is not evidence either: it
 runs no production build, no round trip and no synchronization, and it leaves
 three checks out, so the quick or the full profile is the one before a merge or an
