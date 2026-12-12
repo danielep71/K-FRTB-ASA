@@ -184,7 +184,8 @@ def _tables(ws) -> dict[str, tuple[list[Any], list[list[Any]]]]:
                 header.append(v)
             data = []
             j = i + 2
-            while j < len(rows) and rows[j][FIRST_COL] not in (None, ""):
+            # A table ends at a blank first cell or at the tag of the next table
+            while j < len(rows) and rows[j][FIRST_COL] not in (None, "") and not str(rows[j][FIRST_COL]).startswith("["):
                 data.append(rows[j][FIRST_COL : FIRST_COL + len(header)])
                 j += 1
             out[c0[1 : c0.index("]")].upper()] = (header, data)
@@ -192,7 +193,11 @@ def _tables(ws) -> dict[str, tuple[list[Any], list[list[Any]]]]:
 
 
 def _kv(tables, tag) -> dict[str, Any]:
-    return {_text(r[0]): r[1] for r in tables[tag][1]}
+    """The values of a Code | Value table; the first row of a key wins, as in the VBA."""
+    values: dict[str, Any] = {}
+    for r in tables[tag][1]:
+        values.setdefault(_text(r[0]), r[1])
+    return values
 
 
 def params_from_workbook(wb) -> Params:

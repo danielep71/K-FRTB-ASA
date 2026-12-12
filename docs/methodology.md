@@ -26,7 +26,8 @@ The [traceability matrix](traceability.md) lists every requirement described
 here with its article, its formula, its parameters, the VBA procedure, the
 reference function and the tests that cover it (#473). The
 [input and output contracts](contracts.md) say what the run reads from each
-input column and writes to each output, and which rule rejects a row (#474).
+input column, each setting and each parameter table and writes to each
+output, which rule rejects a row and which rule stops the run (#474).
 
 > [!IMPORTANT]
 > Parameters are editable defaults on the `P_*` sheets. They were checked
@@ -304,7 +305,10 @@ table.
 The two sqrt(2) divisions are mandatory in the CRR, so their settings are on
 by default; they stay settings so that another set of rules can turn them
 off. The two FX curvature divisors are discretions, off by default. The
-multiplier of the total is 1 unless the institution applies its own.
+multiplier of the total is 1 unless the institution applies its own. The
+[contract of `[SETTINGS]`](contracts.md#control-settings-run-settings) has
+the values each setting accepts, its default and what stops the run; the
+table below says what a setting does to the calculation.
 
 | Setting | Effect |
 | --- | --- |

@@ -77,9 +77,12 @@ after installation and all maintenance fixtures are offline.
   not the one of a rule or a line of the run in `docs/contracts.json`, on a
   rule the source does not log, on a column, a summary item or a row of
   `Results` that `M_Setup`, the output writers or the template do not have,
-  and on a `docs/contracts.md` that no longer matches the JSON. It reads the
-  source and the template: the example rows are run by
-  `tests/test_contracts.py` in the Prototype checks workflow.
+  on a table of settings or parameters, a header or a key that the template
+  does not show or a loader of `CORE_Params` does not read as the contract
+  says, on an error `src/modules` raises whose message is not a rule that
+  stops the run, or the other way round, and on a `docs/contracts.md` that no
+  longer matches the JSON. It reads the source and the template: the examples
+  are run by `tests/test_contracts.py` in the Prototype checks workflow.
 - Offline maintenance tests under `tests/tooling` cover malformed/duplicate
   configuration (including non-standard JSON numeric constants), binary policy,
   broken links, whitespace, unpinned actions, narrowed trigger

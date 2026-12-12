@@ -4,8 +4,10 @@
 The contracts of the repository must pass, and one deliberate defect of each
 kind must fail: a contract without its fields, a rule the VBA does not log or
 logs with another level, field or message, a Log code no contract names, a
-column or a row the workbook does not have, a name that does not exist, and a
-document that no longer matches the contracts.
+column or a row the workbook does not have, a table of settings or parameters
+that the template does not show or the loaders do not read as the contract
+says, a message the VBA raises without a rule that stops the run, a name that
+does not exist, and a document that no longer matches the contracts.
 """
 
 from __future__ import annotations
@@ -41,12 +43,34 @@ def rule(data: dict[str, Any], name: str, code: str) -> dict[str, Any]:
     return found
 
 
-def errors(change: Any = None, source: Any = None) -> list[str]:
-    """The errors of the repository's contracts after a change of them or of the VBA code lines."""
+def table(data: dict[str, Any], tag: str) -> dict[str, Any]:
+    found: dict[str, Any] = next(item for item in data["parameters"]["tables"] if item["table"] == tag)
+    return found
+
+
+def key(data: dict[str, Any], tag: str, name: str) -> dict[str, Any]:
+    found: dict[str, Any] = next(item for item in table(data, tag)["keys"] if item["key"] == name)
+    return found
+
+
+def replace_line(old: str, new: str, procedure: str) -> Any:
+    """A change of the VBA code lines: one text of one procedure replaced by another."""
+    def change(bodies: dict[str, list[str]]) -> None:
+        lines = bodies[procedure]
+        assert sum(old in line for line in lines) == 1, old
+        bodies[procedure] = [line.replace(old, new) for line in lines]
+    return change
+
+
+def errors(change: Any = None, source: Any = None, template: Any = None) -> list[str]:
+    """The errors of the repository's contracts after a change of them, of the VBA code lines or of the template."""
     data = copy.deepcopy(DATA)
     known = dict(KNOWN)
     if change is not None:
         change(data)
+    if template is not None:
+        known["template"] = {name: dict(cells) for name, cells in KNOWN["template"].items()}
+        template(known["template"])
     if source is not None:
         known["bodies"] = {name: list(lines) for name, lines in KNOWN["bodies"].items()}
         source(known["bodies"])
@@ -347,6 +371,245 @@ class Workbook(unittest.TestCase):
         self.assertTrue(any("in its first data row" in error for error in found), found)
 
 
+class ParameterShape(unittest.TestCase):
+    def test_parameters_without_their_tables_fail(self) -> None:
+        self.assertIn("parameters: missing field tables", errors(lambda data: data["parameters"].pop("tables")))
+
+    def test_an_unknown_kind_of_table_fails(self) -> None:
+        self.assertIn("P_General [VEGA_RW]: unknown kind 'grid'",
+                      errors(lambda data: table(data, "VEGA_RW").update(kind="grid")))
+
+    def test_a_table_without_a_field_fails(self) -> None:
+        self.assertIn("P_General [VEGA_RW]: missing field rows", errors(lambda data: table(data, "VEGA_RW").pop("rows")))
+
+    def test_an_unknown_type_of_column_fails(self) -> None:
+        self.assertIn("P_General [VEGA_RW]: unknown type 'ratio'",
+                      errors(lambda data: table(data, "VEGA_RW")["columns"][2].update(type="ratio")))
+
+    def test_keys_on_a_table_of_another_kind_fail(self) -> None:
+        def change(data: dict[str, Any]) -> None:
+            table(data, "VEGA_RW")["keys"] = copy.deepcopy(table(data, "VEGA")["keys"])
+        self.assertIn("P_General [VEGA_RW]: keys go with a Code | Value table, and only with one", errors(change))
+        self.assertIn("P_General [VEGA]: keys go with a Code | Value table, and only with one",
+                      errors(lambda data: table(data, "VEGA").update(keys=[])))
+
+    def test_a_key_used_twice_fails(self) -> None:
+        def change(data: dict[str, Any]) -> None:
+            keys = table(data, "FX_PARAMS")["keys"]
+            keys.append(copy.deepcopy(keys[0]))
+        self.assertIn("P_FX [FX_PARAMS]: a key is used twice", errors(change))
+
+    def test_a_key_of_an_unknown_type_or_cell_rule_fails(self) -> None:
+        self.assertIn("P_FX [FX_PARAMS] RW: unknown type 'ratio'",
+                      errors(lambda data: key(data, "FX_PARAMS", "RW").update(type="ratio")))
+        self.assertIn("P_FX [FX_PARAMS] RW: required is not true or false",
+                      errors(lambda data: key(data, "FX_PARAMS", "RW").update(required="yes")))
+        found = errors(lambda data: key(data, "SETTINGS", "REPORTING_CCY").update(
+            validation={"kind": "list", "alert": "warning"}))
+        self.assertTrue(any("REPORTING_CCY: unknown cell rule" in error for error in found), found)
+
+    def test_a_rule_without_examples_and_without_a_reason_fails(self) -> None:
+        expected = "Control [SETTINGS] rule 1: a rule has examples, or says why it has none"
+        self.assertIn(expected, errors(lambda data: table(data, "SETTINGS")["rules"][0].update(cases=[])))
+        self.assertIn(expected, errors(lambda data: table(data, "SETTINGS")["rules"][0].update(guard="Not run")))
+        self.assertIn("parameters other_stops 1: a rule has examples, or says why it has none",
+                      errors(lambda data: data["parameters"]["other_stops"][0].update(guard=" ")))
+
+    def test_an_example_with_the_message_of_another_rule_fails(self) -> None:
+        def change(data: dict[str, Any]) -> None:
+            table(data, "SETTINGS")["rules"][0]["cases"][0]["message"] = "Table [SETTINGS] not found on sheet Control"
+        self.assertIn("Control [SETTINGS] rule 1 case 1: the message is not a message of the rule", errors(change))
+
+    def test_a_rule_whose_message_names_another_table_fails(self) -> None:
+        def change(data: dict[str, Any]) -> None:
+            found = table(data, "AGGREGATION")["rules"][0]
+            found["messages"] = [text.replace("[AGGREGATION]", "[VEGA]") for text in found["messages"]]
+        found = errors(change)
+        self.assertTrue(any("P_General [AGGREGATION] rule 1: the message" in error
+                            and error.endswith("names another table") for error in found), found)
+
+    def test_an_edit_of_another_form_fails(self) -> None:
+        def with_edit(edit: dict[str, Any]) -> list[str]:
+            return errors(lambda data: table(data, "SETTINGS")["rules"][0]["cases"][0].update(edits=[edit]))
+        label = "Control [SETTINGS] rule 1 case 1"
+        self.assertIn(f"{label}: an edit is neither a cell with its value nor rows to clear", with_edit({"row": 1}))
+        self.assertIn(f"{label}: an edit is not a row from -1, a column from 1 and a value",
+                      with_edit({"row": -2, "column": 1, "value": 1}))
+        self.assertIn(f"{label}: an edit is not a row from -1, a column from 1 and a value",
+                      with_edit({"row": 1, "column": 1, "value": [1]}))
+        self.assertIn(f"{label}: clear is not a first and a last data row", with_edit({"clear": [3, 1]}))
+        self.assertIn(f"{label}: an edit does not name its sheet and its table",
+                      with_edit({"row": 1, "column": 1, "value": 1, "sheet": "Control"}))
+        self.assertIn(f"{label}: the edits are not a list of edits",
+                      errors(lambda data: table(data, "SETTINGS")["rules"][0]["cases"][0].update(edits=[])))
+
+    def test_an_edit_of_a_rule_of_every_table_names_its_table(self) -> None:
+        def change(data: dict[str, Any]) -> None:
+            del data["parameters"]["stops"][0]["cases"][0]["edits"][0]["table"]
+            del data["parameters"]["stops"][0]["cases"][0]["edits"][0]["sheet"]
+        self.assertIn("parameters stops 1 case 1: an edit does not name its sheet and its table", errors(change))
+
+    def test_an_edit_of_a_table_without_a_contract_fails(self) -> None:
+        def change(data: dict[str, Any]) -> None:
+            data["parameters"]["stops"][0]["cases"][0]["edits"][0]["table"] = "EQ_EXTRA"
+        self.assertIn("parameters: an edit names P_EQ [EQ_EXTRA], which is not a table of the contracts", errors(change))
+
+    def test_an_unknown_outcome_of_a_shape_that_is_not_guarded_fails(self) -> None:
+        self.assertIn("Control [SETTINGS] not guarded 1: unknown outcome 'warns'",
+                      errors(lambda data: table(data, "SETTINGS")["unguarded"][0].update(outcome="warns")))
+
+    def test_an_accepted_shape_with_a_line_the_run_does_not_write_fails(self) -> None:
+        expected = "P_EQ [EQ_PARAMS] accepted 1: the logged line is not a line of the run with its level and its message"
+        for change in ({"code": "PARAM-NO-SUCH-LINE"}, {"level": "ERROR"}, {"message": "Another message"}):
+            with self.subTest(change=change):
+                self.assertIn(expected, errors(
+                    lambda data, change=change: table(data, "EQ_PARAMS")["accepted"][0]["logged"].update(change)))
+
+    def test_a_table_with_two_contracts_fails(self) -> None:
+        def change(data: dict[str, Any]) -> None:
+            data["parameters"]["tables"].append(copy.deepcopy(table(data, "VEGA")))
+        self.assertIn("P_General [VEGA]: the table has two contracts", errors(change))
+
+
+class ParameterTables(unittest.TestCase):
+    def test_every_tagged_table_of_the_template_has_a_contract(self) -> None:
+        shown = contracts.template_tables(KNOWN["template"])
+        self.assertEqual(len(shown), 29)
+        self.assertEqual(set(shown), {(item["sheet"], item["table"]) for item in DATA["parameters"]["tables"]})
+        self.assertEqual({sheet for sheet, _ in shown}, set(traceability.PARAMETER_SHEETS))
+
+    def test_a_table_without_a_contract_fails(self) -> None:
+        def change(data: dict[str, Any]) -> None:
+            data["parameters"]["tables"].remove(table(data, "VEGA"))
+        found = errors(change)
+        self.assertIn("P_General [VEGA]: a table of the template without a contract", found)
+        self.assertIn("P_General [VEGA]: a table CORE_Params.LoadGeneral reads without a contract", found)
+
+    def test_a_contract_of_a_table_that_does_not_exist_fails(self) -> None:
+        found = errors(lambda data: table(data, "VEGA").update(table="VEGA_ALPHA"))
+        self.assertIn("P_General [VEGA_ALPHA]: the template has no such table", found)
+        self.assertIn("P_General [VEGA_ALPHA]: no procedure reads the table", found)
+
+    def test_a_table_the_template_lost_fails(self) -> None:
+        def template(cells: dict[str, dict[tuple[int, int], str]]) -> None:
+            place = next(place for place, text in cells["P_General"].items() if text.startswith("[VEGA]"))
+            del cells["P_General"][place]
+        self.assertIn("P_General [VEGA]: the template has no such table", errors(template=template))
+
+    def test_another_caption_of_a_table_fails(self) -> None:
+        found = errors(lambda data: table(data, "VEGA").update(title="Vega correlations"))
+        self.assertIn("P_General [VEGA]: the template shows the caption 'Vega maturity correlation'", found)
+
+    def test_another_header_fails(self) -> None:
+        found = errors(lambda data: table(data, "VEGA_RW")["columns"][2].update(caption="Weight"))
+        self.assertIn("P_General [VEGA_RW]: the template shows the header ['Risk class', 'Bucket', 'RW', 'Reference']",
+                      found)
+        found = errors(lambda data: table(data, "EQ_GAMMA")["columns"][0].update(caption="Group"))
+        self.assertTrue(any(error.startswith("P_EQ [EQ_GAMMA]: the template shows the header") for error in found))
+
+    def test_a_matrix_is_compared_by_its_first_caption_only(self) -> None:
+        self.assertEqual(errors(lambda data: table(data, "EQ_GAMMA")["columns"][1].update(caption="(any)")), [])
+
+    def test_another_loader_fails(self) -> None:
+        found = errors(lambda data: table(data, "VEGA").update(procedure="CORE_Params.LoadGirr"))
+        self.assertIn("P_General [VEGA]: CORE_Params.LoadGeneral reads the table", found)
+        found = errors(lambda data: table(data, "VEGA").update(procedure="CORE_Params.LoadVega"))
+        self.assertIn("P_General [VEGA]: no VBA procedure CORE_Params.LoadVega", found)
+
+    def test_a_table_read_in_another_way_fails(self) -> None:
+        source = replace_line('ReadTable(SH_P_GENERAL, "VEGA_RW"', 'ReadKeyValues(SH_P_GENERAL, "VEGA_RW"',
+                              "CORE_Params.LoadGeneral")
+        self.assertIn("P_General [VEGA_RW]: the VBA does not read the table as its kind says", errors(source=source))
+
+    def test_a_key_the_contract_does_not_have_fails(self) -> None:
+        def change(data: dict[str, Any]) -> None:
+            table(data, "FX_PARAMS")["keys"].remove(key(data, "FX_PARAMS", "GAMMA"))
+        found = errors(change)
+        keys = ["RW", "GAMMA", "SPECIFIED_DIVISOR", "CURVATURE_DIVISOR", "FIRST_ORDER_CROSSES"]
+        self.assertIn(f"P_FX [FX_PARAMS]: CORE_Params.LoadFx reads the keys {keys}", found)
+        self.assertIn(f"P_FX [FX_PARAMS]: the template has the keys {keys}", found)
+
+    def test_a_key_the_source_no_longer_reads_fails(self) -> None:
+        source = replace_line('KVNumber(KeyValues, "GAMMA", SH_P_FX)', "0.6", "CORE_Params.LoadFx")
+        keys = ["RW", "SPECIFIED_DIVISOR", "CURVATURE_DIVISOR", "FIRST_ORDER_CROSSES"]
+        self.assertIn(f"P_FX [FX_PARAMS]: CORE_Params.LoadFx reads the keys {keys}", errors(source=source))
+
+    def test_a_key_read_as_another_type_fails(self) -> None:
+        self.assertIn("P_FX [FX_PARAMS] FIRST_ORDER_CROSSES: the VBA reads it as a flag",
+                      errors(lambda data: key(data, "FX_PARAMS", "FIRST_ORDER_CROSSES").update(type="number")))
+        self.assertIn("P_General [VERTICES] GIRR_TENORS: the VBA reads it as a list",
+                      errors(lambda data: key(data, "VERTICES", "GIRR_TENORS").update(type="code")))
+        self.assertIn("Control [SETTINGS] REPORTING_CCY: the VBA reads it as a code",
+                      errors(lambda data: key(data, "SETTINGS", "REPORTING_CCY").update(type="flag")))
+
+    def test_a_key_that_is_required_in_another_way_fails(self) -> None:
+        self.assertIn("P_FX [FX_PARAMS] FIRST_ORDER_CROSSES: the VBA needs its row",
+                      errors(lambda data: key(data, "FX_PARAMS", "FIRST_ORDER_CROSSES").update(required=False)))
+        self.assertIn("Control [SETTINGS] FX_CURVATURE_DIVISOR: the VBA does not need its row",
+                      errors(lambda data: key(data, "SETTINGS", "FX_CURVATURE_DIVISOR").update(required=True)))
+        self.assertIn("P_FX [FX_PARAMS] RW: the VBA needs its row",
+                      errors(lambda data: key(data, "FX_PARAMS", "RW").update(required=False)))
+
+
+class Stops(unittest.TestCase):
+    def test_every_error_the_source_raises_is_a_rule(self) -> None:
+        written = contracts.raised(KNOWN["bodies"])
+        self.assertEqual(len(written), 42)
+        self.assertTrue(all(item["message"] for item in written))
+        parameters = DATA["parameters"]
+        rules = parameters["stops"] + parameters["other_stops"] + [
+            found for item in parameters["tables"] for found in item["rules"]]
+        self.assertEqual({item["procedure"] for item in written}, {found["procedure"] for found in rules})
+        self.assertEqual(sum(len(found["messages"]) for found in rules), 42)
+
+    def test_a_rule_the_source_does_not_raise_fails(self) -> None:
+        def change(data: dict[str, Any]) -> None:
+            found = table(data, "SETTINGS")["rules"][0]
+            found["messages"] = ["[SETTINGS] ({sheet}): MARKET_RISK_MULTIPLIER must be positive"]
+            for case in found["cases"]:
+                case["message"] = "[SETTINGS] (Control): MARKET_RISK_MULTIPLIER must be positive"
+        found = errors(change)
+        self.assertIn("stops of CORE_Params.LoadSettings: the VBA writes no message "
+                      "'[SETTINGS] ({sheet}): MARKET_RISK_MULTIPLIER must be positive'", found)
+        self.assertIn("stops of CORE_Params.LoadSettings: no message of the contract is the VBA message "
+                      "'[SETTINGS] ({}): MARKET_RISK_MULTIPLIER must be greater than zero'", found)
+
+    def test_an_error_without_a_rule_fails(self) -> None:
+        def source(bodies: dict[str, list[str]]) -> None:
+            bodies["CORE_Params.LoadRrao"].append(
+                'Err.Raise vbObjectError + ERR_APP, "LoadRrao", "[RRAO_RW] (" & SH_P_RRAO & "): no rows"')
+        self.assertIn("stops of CORE_Params.LoadRrao: no message of the contract is the VBA message "
+                      "'[RRAO_RW] ({}): no rows'", errors(source=source))
+
+    def test_a_rule_of_another_procedure_fails(self) -> None:
+        found = errors(lambda data: data["parameters"]["other_stops"][0].update(procedure="CORE_Util.FindSheet"))
+        self.assertIn("stops of CORE_Util.FindSheet: the VBA writes no message 'Sheet not found: {sheet}'", found)
+        self.assertIn("stops of CORE_Util.GetSheet: no message of the contract is the VBA message "
+                      "'Sheet not found: {}'", found)
+
+    def test_an_error_raised_again_is_not_a_rule(self) -> None:
+        bodies = {"M.P": ["If ErrorNumber <> 0 Then Err.Raise ErrorNumber, ErrorSource, ErrorDescription"]}
+        self.assertEqual(contracts.raised(bodies), [])
+
+    def test_a_raised_message_is_read_as_a_template(self) -> None:
+        lines = contracts.logical_lines(
+            'Err.Raise vbObjectError + ERR_APP, PROC_NAME, _\n    "Blank key in [" & tag & "] data row " & n')
+        self.assertEqual(contracts.raised({"M.P": lines}), [{"procedure": "M.P", "message": "Blank key in [{}] data row {}"}])
+
+    def test_the_keys_of_a_table_are_those_read_after_it(self) -> None:
+        bodies = {"M.Load": ['Set KeyValues = ReadKeyValues(SH_P_FX, "FX_PARAMS")',
+                             'a = KVNumber(KeyValues, "RW", SH_P_FX)',
+                             'If Not KeyExists(KeyValues, "ON") Then',
+                             'b = KVBool(KeyValues, "ON", False)',
+                             'n = ParseNumberList(KVText(KeyValues, "LIST", vbNullString), items)',
+                             'TableData = ReadTable(SH_P_FX, "FX_PAIRS", RowCount, ColumnCount)']}
+        reads = contracts.table_reads(bodies, {"SH_P_FX": "P_FX"})
+        self.assertEqual(reads[("P_FX", "FX_PARAMS")], {
+            "procedure": "M.Load", "key_value": True,
+            "keys": {"RW": {"KVNumber"}, "ON": {"KeyExists", "KVBool"}, "LIST": {"ParseNumberList"}}})
+        self.assertEqual(reads[("P_FX", "FX_PAIRS")], {"procedure": "M.Load", "key_value": False, "keys": {}})
+
+
 class Names(unittest.TestCase):
     def test_an_unknown_procedure_fails(self) -> None:
         found = errors(lambda data: sheet(data, "Out_DRC").update(procedure="CORE_DRC.NoSuchProcedure"))
@@ -365,6 +628,29 @@ class Document(unittest.TestCase):
                 self.assertIn(f"`{found['code']}`", text)
         for line in DATA["run_findings"]:
             self.assertIn(f"`{line['code']}`", text)
+
+    def test_the_document_names_every_table_and_every_message_that_stops_the_run(self) -> None:
+        text = contracts.render(DATA)
+        parameters = DATA["parameters"]
+        for item in parameters["tables"]:
+            self.assertIn(f"### `{item['sheet']}` `[{item['table']}]`: {item['title']}", text)
+            for found in item["keys"]:
+                self.assertIn(f"| `{found['key']}` |", text)
+            for found in item["unguarded"] + item["accepted"]:
+                self.assertIn(f"- {found['what']}.", text)
+        rules = parameters["stops"] + parameters["other_stops"] + [
+            found for item in parameters["tables"] for found in item["rules"]]
+        for found in rules:
+            for message in found["messages"]:
+                self.assertIn(f"`{message}`", text)
+        self.assertIn(contracts.GUARDS_ISSUE, text)
+
+    def test_the_counts_of_the_parameters_are_those_of_the_contracts(self) -> None:
+        counts = contracts.parameter_counts(DATA)
+        self.assertEqual(counts["tables"], len(DATA["parameters"]["tables"]))
+        self.assertGreaterEqual(counts["cases"], counts["rules"] - 1)
+        self.assertIn(f"{counts['tables']} tables of settings and parameters with {counts['rules']} rules",
+                      contracts.render(DATA))
 
     def test_a_pipe_in_a_cell_is_escaped(self) -> None:
         data = copy.deepcopy(DATA)

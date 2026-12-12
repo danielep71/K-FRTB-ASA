@@ -1,6 +1,7 @@
-"""The input and output contracts against the template, the VBA engine and the reference (#474).
+"""The contracts against the template, the VBA engine and the reference (#474).
 
-docs/contracts.json names every input column, the rules that reject a row and
+docs/contracts.json names every input column, the rules that reject a row,
+every table of settings and parameters with the rules that stop the run, and
 every output column. tools/contracts.py compares it with the VBA source; the
 tests here compare it with what happens:
 
@@ -10,11 +11,17 @@ tests here compare it with what happens:
 * the VBA engine, run in LibreOffice on the sample with every example row
   added, logs each row with its code, field and message and nothing else, and
   agrees with the reference; Validate inputs logs the same lines;
+* every example of a table of settings or parameters, run in LibreOffice on
+  the default workbook, stops the run with the message of its rule, or
+  finishes and agrees with the reference, or does what the contract records
+  for a shape that is not guarded;
 * a run writes the columns and rows of the output contracts.
 """
 
 from __future__ import annotations
 
+import re
+from collections.abc import Iterator
 from typing import Any
 
 import openpyxl
@@ -26,6 +33,7 @@ import contracts
 import frtb_reference as ref
 import input_validation as iv
 import lo_runner
+import traceability
 from regulatory_defaults import build_params
 from test_numeric_contract import NO_RESULTS
 from test_vba_engine import FIRST_COL, FIRST_DATA_ROW, close, log_rows, reconcile, sheet_rows
@@ -227,6 +235,245 @@ def test_validate_inputs_logs_the_same_lines_and_calculates_nothing(contract_boo
     for name in ("Out_Summary", "Out_RiskClass", "Out_Buckets", "Out_DRC"):
         assert sheet_rows(wb, name) == sheet_rows(lo_default_run, name), name
     assert sheet_rows(wb, "Out_Summary") != sheet_rows(contract_run[0], "Out_Summary")
+
+
+# --------------------------------------------------------------------------
+# The settings and the parameters
+# --------------------------------------------------------------------------
+PARAMETERS: dict[str, Any] = DATA["parameters"]
+#: The run raises its own errors with this number; the host's errors have a positive one
+STOPPED = "Error -2147219456: "
+RUN_OUTPUTS = ("Results", "Out_Summary", "Out_RiskClass", "Out_Buckets", "Out_DRC")
+#: A cleared data row is cleared over this many columns, more than any table has
+CLEARED_COLUMNS = 20
+LOG_ROWS = 200
+
+
+def parameter_examples() -> list[dict[str, Any]]:
+    """Every example of the settings and the parameters: its edits, a name, its kind and the table they default to."""
+    found: list[dict[str, Any]] = []
+    for number, rule in enumerate(PARAMETERS["stops"], start=1):
+        found += [{**case, "name": f"every-table-{number}.{position}", "kind": "stop", "place": ("", "")}
+                  for position, case in enumerate(rule["cases"], start=1)]
+    for table in PARAMETERS["tables"]:
+        place = (table["sheet"], table["table"])
+        for number, rule in enumerate(table["rules"], start=1):
+            found += [{**case, "name": f"{place[1]}-{number}.{position}", "kind": "stop", "place": place}
+                      for position, case in enumerate(rule["cases"], start=1)]
+        for kind in ("accepted", "unguarded"):
+            found += [{**item, "name": f"{place[1]}-{kind}-{position}", "kind": kind, "place": place}
+                      for position, item in enumerate(table[kind], start=1)]
+    return found
+
+
+EXAMPLES = parameter_examples()
+
+
+def examples(kind: str) -> list[dict[str, Any]]:
+    return [example for example in EXAMPLES if example["kind"] == kind]
+
+
+def example_name(example: dict[str, Any]) -> str:
+    return str(example["name"])
+
+
+def edited(path, edits: list[dict[str, Any]], place: tuple[str, str]):
+    """The workbook with the edits of an example: cells of a table set to a value, or data rows of it cleared."""
+    wb = openpyxl.load_workbook(path)
+    for edit in edits:
+        ws = wb[edit.get("sheet", place[0])]
+        header = iv.table_rows(ws, edit.get("table", place[1]))[0] - 1
+        if "clear" in edit:
+            for row in range(edit["clear"][0], edit["clear"][1] + 1):
+                for column in range(FIRST_COL, FIRST_COL + CLEARED_COLUMNS):
+                    ws.cell(header + row, column).value = None
+        else:
+            ws.cell(header + edit["row"], FIRST_COL + edit["column"] - 1).value = edit["value"]
+    return wb
+
+
+def _document_cells(doc, edits: list[dict[str, Any]], place: tuple[str, str]) -> Iterator[Any]:
+    """(sheet, cell, new value) for every cell the edits touch, in the open LibreOffice document."""
+    for edit in edits:
+        ws = doc.Sheets.getByName(edit.get("sheet", place[0]))
+        tag = f"[{edit.get('table', place[1])}]"
+        column = ws.getCellRangeByPosition(FIRST_COL - 1, 0, FIRST_COL - 1, 999).getDataArray()
+        header = next(row for row, (cell,) in enumerate(column) if isinstance(cell, str) and cell.startswith(tag)) + 1
+        if "clear" in edit:
+            for row in range(edit["clear"][0], edit["clear"][1] + 1):
+                for offset in range(CLEARED_COLUMNS):
+                    yield ws, ws.getCellByPosition(FIRST_COL - 1 + offset, header + row), None
+        else:
+            yield ws, ws.getCellByPosition(FIRST_COL - 2 + edit["column"], header + edit["row"]), edit["value"]
+
+
+def _content(cell) -> tuple[str, Any]:
+    """What a cell of the document holds, in the form _write puts back."""
+    kind = cell.getType().value
+    if kind == "TEXT":
+        return kind, cell.getString()
+    return (kind, cell.getValue()) if kind == "VALUE" else (kind, cell.getFormula())
+
+
+def _write(ws, cell, kind: str, value: Any) -> None:
+    """Write text, a number, a formula or nothing to a cell; a protected sheet is opened for the write only."""
+    protected = ws.isProtected()
+    if protected:
+        ws.unprotect("")
+    if kind == "TEXT":
+        cell.setString(value)
+    elif kind == "VALUE":
+        cell.setValue(value)
+    else:
+        cell.setFormula(value)
+    if protected:
+        ws.protect("")
+
+
+def _log(doc) -> list[tuple[Any, ...]]:
+    """The lines of the Log of the document, with None for an empty cell, as log_rows gives them."""
+    rows = doc.Sheets.getByName("Log").getCellRangeByPosition(
+        FIRST_COL - 1, FIRST_DATA_ROW - 1, FIRST_COL + 6, FIRST_DATA_ROW + LOG_ROWS).getDataArray()
+    return [tuple(None if value == "" else value for value in row) for row in rows if row[0] != ""]
+
+
+def _first_cells(doc) -> dict[str, tuple[Any, ...]]:
+    """The first cell of the first two data rows of every output of a run."""
+    cells = {}
+    for name in RUN_OUTPUTS:
+        rows = doc.Sheets.getByName(name).getCellRangeByPosition(
+            FIRST_COL - 1, FIRST_DATA_ROW - 1, FIRST_COL - 1, FIRST_DATA_ROW).getDataArray()
+        cells[name] = tuple(row[0] for row in rows)
+    return cells
+
+
+@pytest.fixture(scope="module")
+def parameter_runs(lo_default_path, tmp_path_factory):
+    """What every example of the settings and the parameters does, from one LibreOffice session.
+
+    The session opens the default workbook once. For each example it writes the
+    edits to the cells of the document, runs, reads the Log and the outputs,
+    and puts the cells back, so that every example starts from the default
+    workbook: test_the_examples_leave_the_default_workbook_as_it_was checks
+    it. A session per example gives the same lines and takes five times as
+    long.
+    """
+    from com.sun.star.beans import PropertyValue  # noqa: PLC0415 - only available where LibreOffice is installed
+
+    folder = tmp_path_factory.mktemp("parameters")
+    excel = PropertyValue()
+    excel.Name, excel.Value = "FilterName", "Calc MS Excel 2007 XML"
+    runs: dict[str, Any] = {}
+
+    def session(doc) -> None:
+        macros = [doc.getScriptProvider().getScript(
+            f"vnd.sun.star.script:Standard.M_Main.{name}?language=Basic&location=document")
+            for name in ("RunFRTB_Silent", "ValidateInputs_Silent")]
+        for example in EXAMPLES:
+            record: dict[str, Any] = {"before": _first_cells(doc)}
+            saved = []
+            for ws, cell, value in _document_cells(doc, example["edits"], example["place"]):
+                saved.append((ws, cell, _content(cell)))
+                if value is None:
+                    _write(ws, cell, "EMPTY", "")
+                else:
+                    _write(ws, cell, *(("TEXT", value) if isinstance(value, str) else ("VALUE", float(value))))
+            if example["kind"] == "stop":
+                macros[1].invoke((), (), ())
+                record["validation"], record["validated"] = _log(doc), _first_cells(doc)
+            macros[0].invoke((), (), ())
+            record["log"], record["outputs"] = _log(doc), _first_cells(doc)
+            if example["kind"] == "accepted":
+                record["path"] = folder / f"{example['name']}.xlsx"
+                doc.storeToURL(record["path"].as_uri(), (excel,))
+            for ws, cell, content in reversed(saved):
+                _write(ws, cell, *content)
+            runs[example["name"]] = record
+        macros[0].invoke((), (), ())
+
+    restored = folder / "restored.xlsx"
+    assert lo_runner.run(restored, [], input_book=lo_default_path, post_process=session) == []
+    runs["restored"] = openpyxl.load_workbook(restored, data_only=True)
+    return runs
+
+
+def test_cell_rules_of_the_settings_follow_the_contract():
+    wb = openpyxl.load_workbook(build_template.TEMPLATE)
+    first, last = iv.table_rows(wb["Control"], "SETTINGS")
+    stored = {}
+    for rule in iv.read_rules(build_template.TEMPLATE):
+        if rule.sheet == "Control":
+            left, top, right, bottom = (int(edge or 0) for edge in openpyxl.utils.range_boundaries(rule.sqref))
+            stored.update({(row, column): (rule.kind, rule.alert)
+                           for row in range(top, bottom + 1) for column in range(left, right + 1)})
+    keys = next(table for table in PARAMETERS["tables"] if table["table"] == "SETTINGS")["keys"]
+    assert last - first + 1 == len(keys)
+    assert stored == {(first + position, FIRST_COL + 1): (key["validation"]["kind"], key["validation"]["alert"])
+                      for position, key in enumerate(keys)}
+    assert not [key for table in PARAMETERS["tables"] if table["sheet"] != "Control"
+                for key in table["keys"] if "validation" in key], "only the settings have cell rules of their own"
+
+
+def test_every_table_has_examples_of_what_stops_it_or_says_why_not():
+    rules = PARAMETERS["stops"] + [rule for table in PARAMETERS["tables"] for rule in table["rules"]]
+    assert all(rule["cases"] or rule["guard"] for rule in rules + PARAMETERS["other_stops"])
+    assert [rule["procedure"] for rule in rules if not rule["cases"]] == ["CORE_Params.CsrRiskWeight"]
+    assert len({example["name"] for example in EXAMPLES}) == len(EXAMPLES)
+
+
+@pytest.mark.parametrize("example", examples("stop"), ids=example_name)
+def test_a_table_that_breaks_a_rule_stops_the_run_with_its_message(parameter_runs, example):
+    record = parameter_runs[example["name"]]
+    message = STOPPED + example["message"]
+    assert [line[5] for line in record["log"]] == ["RUN-STARTED", "RUN-FAILED"]
+    assert record["log"][1] == ("ERROR", "RunFRTB", message, None, None, "RUN-FAILED", None, "RUN")
+    # The outputs of the run before it do not stay behind
+    note = DATA["empty"]["no_results"]
+    assert record["outputs"] == {"Results": (DATA["empty"]["failed"] + example["message"], ""),
+                                 **{name: (note, "") for name in RUN_OUTPUTS[1:]}}
+    assert [line[5] for line in record["validation"]] == ["RUN-VALIDATION-STARTED", "RUN-VALIDATION-FAILED"]
+    assert record["validation"][1] == ("ERROR", "ValidateInputs", message, None, None, "RUN-VALIDATION-FAILED", None,
+                                       "RUN")
+    assert record["validated"] == record["before"], "Validate inputs changed an output"
+
+
+@pytest.mark.parametrize("example", examples("unguarded"), ids=example_name)
+def test_a_shape_that_is_not_guarded_does_what_the_contract_records(parameter_runs, example):
+    log = parameter_runs[example["name"]]["log"]
+    lines = [line for line in log if line[0] != "INFO"]
+    if example["outcome"] == "finishes":
+        assert lines == [] and log[-1][5] == "RUN-FINISHED"
+    else:
+        assert [line[5] for line in lines] == ["RUN-FAILED"]
+        assert re.fullmatch(r"Error \d+: .+", lines[0][2]), "the run stopped with a message of its own"
+
+
+@pytest.mark.parametrize("example", examples("accepted"), ids=example_name)
+def test_an_accepted_shape_runs_and_agrees_with_the_reference(parameter_runs, lo_default_path, example):
+    record = parameter_runs[example["name"]]
+    assert record["log"][-1][5] == "RUN-FINISHED"
+    logged = example.get("logged")
+    expected = [(logged["level"], logged["source"], logged["message"], None, logged["reference"], logged["code"],
+                 logged["field"], "PARAM")] if logged else []
+    assert [line for line in record["log"] if line[7] == "PARAM"] == expected
+    assert reconcile(openpyxl.load_workbook(record["path"], data_only=True)) == []
+    if "same_as" in example:
+        results = [ref.run(ref.params_from_workbook(wb), ref.inputs_from_workbook(wb))
+                   for wb in (edited(lo_default_path, edits, example["place"])
+                              for edits in (example["edits"], example["same_as"]))]
+        assert same(results[0], results[1])
+
+
+def test_the_examples_leave_the_default_workbook_as_it_was(parameter_runs, lo_default_run):
+    wb = parameter_runs["restored"]
+    for name in traceability.PARAMETER_SHEETS:
+        cells = [{cell.coordinate: cell.value for row in book[name].iter_rows() for cell in row if cell.value is not None}
+                 for book in (wb, lo_default_run)]
+        assert cells[0] == cells[1], name
+    assert reconcile(wb) == []
+    assert [row[5] for row in log_rows(wb)] == ["RUN-STARTED", "RUN-FINISHED"]
+    for name in ("Out_Summary", "Out_RiskClass", "Out_Buckets", "Out_DRC"):
+        assert same(sheet_rows(wb, name), sheet_rows(lo_default_run, name)), name
 
 
 # --------------------------------------------------------------------------

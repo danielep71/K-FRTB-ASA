@@ -19,16 +19,12 @@ have a locale-independent contract: optional sign, decimal point and optional
 must match and fit a VBA Double. Commas, grouping, currency/type suffixes,
 embedded whitespace, trailing junk and overflow are rejected rather than
 partly converted. Thus text `0,5` is rejected on every host; a numeric cell
-containing one half is supported on every host. Required key/value numeric
-parameters reject blank, error and nonnumeric values with key/sheet context.
-Every numeric value in a `P_*` table (risk weights, correlation matrices,
-vega risk weights, DRC and RRAO weights, bucket numbers) and every entry of
-a `P_General` vertex list is required as well: a blank or nonnumeric value,
-an empty list or a blank list entry (`0.25,,1`, a trailing comma) stops the
-run and the `Log` names the sheet, table, data row and column, or the list.
-Tagged parameter tables reject blank keys in populated rows and completely
-blank rows followed by more data before the next tag; blank separator rows
-between tables remain valid (#48).
+containing one half is supported on every host. A setting or a parameter
+that is blank, not a number or otherwise against the rules of its table stops
+the run, and the `Log` names the sheet, the table and the row, the key or the
+list: the [contracts](contracts.md#settings-and-parameters) list every table
+of `Control` and the `P_*` sheets with its columns, its keys and the rules
+that stop the run (#48, #474).
 Every run clears the output sheets first and again when it fails, so a
 failed run shows "Run failed" on `Results` and leaves neither earlier nor
 partial capital behind (#45). **Clear outputs** and a failed run keep the
@@ -221,11 +217,11 @@ empty template's extent.
 | --- | --- | --- |
 | Navy | `Home` | The start sheet, where the workbook opens: what it does, the steps of a run and every sheet with its role and a link |
 | Navy | `README` | How to use and the input conventions; the last sheet |
-| Gold | `Control` | Run settings (`[SETTINGS]`) and the buttons Run FRTB-SA, Clear outputs and Run regression test (development builds only: `-Production` leaves out `TEST_Regression`) |
+| Gold | `Control` | Run settings (`[SETTINGS]`, [contract](contracts.md#control-settings-run-settings)) and the buttons Run FRTB-SA, Clear outputs and Run regression test (development builds only: `-Production` leaves out `TEST_Regression`) |
 | Gold | `In_Delta`, `In_Vega`, `In_Curvature` | Sensitivity inputs: the [contracts](contracts.md#inputs) have the columns and the rules, the [methodology](methodology.md#-inputs) the risk factors |
 | Gold | `In_DRC` | Default risk positions, one row per position of an obligor ([contract](contracts.md#in_drc-default-risk-positions)) |
 | Gold | `In_RRAO` | Residual risk positions: a category of `RRAO_RW` on `P_RRAO` and a gross notional ([contract](contracts.md#in_rrao-residual-risk-positions)) |
-| Gold | `P_General`, `P_GIRR`, `P_CSR`, `P_EQ`, `P_COM`, `P_FX`, `P_DRC`, `P_RRAO` | Regulatory parameters in tagged tables (`[TAG]` heading, header row, data rows), with CRR article references |
+| Gold | `P_General`, `P_GIRR`, `P_CSR`, `P_EQ`, `P_COM`, `P_FX`, `P_DRC`, `P_RRAO` | Regulatory parameters in tagged tables (`[TAG]` heading, header row, data rows), with CRR article references; the [contracts](contracts.md#settings-and-parameters) have the columns, the keys and the rules of each table |
 | Blue | `Results` | Capital by risk class, component and scenario; the binding correlation scenario, SBM, DRC, the RRAO before and after the multipliers of its categories, and the total; the run note, and a note when scenarios tie (#138) |
 | Blue | `Out_Summary` | Key/value results used by tests |
 | Blue | `Out_RiskClass` | Capital per risk class, component and scenario |
@@ -353,11 +349,9 @@ whatever the rules say.
 
 | Cells | Rule |
 | --- | --- |
-| `Control` switches | A drop-down of `TRUE` and `FALSE`; blank is accepted |
-| `Control` reporting currency | A warning unless the text has three letters |
-| `Control` multiplier of the total | A number greater than zero |
+| `Control` settings | The [contract of `[SETTINGS]`](contracts.md#control-settings-run-settings) says, in its column `Cell rule`, whether the cell of a setting refuses another value or only warns, and, in `Accepts`, what the run reads. The switches have a drop-down of `TRUE` and `FALSE` and accept a blank; the reporting currency warns unless the text has three letters; the multiplier of the total must be a number greater than zero |
 | `In_*` columns | The [contract](contracts.md#inputs) of each input sheet says, in its column `Cell rule`, which columns have a rule and whether it refuses another value or only warns, and, in `Accepts`, the values. The rules differ from the run only as described below |
-| `P_*` numeric cells | Numbers only. A risk weight below zero and a correlation outside -1 to 1 only warn |
+| `P_*` numeric cells | Numbers only. A risk weight below zero and a correlation outside -1 to 1 only warn. What the run does with each table is in the [contracts](contracts.md#settings-and-parameters) |
 
 A cell rule is narrower or wider than the run in these places:
 

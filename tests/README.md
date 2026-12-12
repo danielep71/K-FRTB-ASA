@@ -18,13 +18,13 @@ never copied from the VBA under test.
 | `test_tooling.py` | VBA lint and freshness of the embedded expected values |
 | `test_template.py` | The committed template matches a fresh build and a build from it runs and reconciles |
 | `test_compare_vba_export.py` | Offline tests of `tools/compare_vba_export.py` on synthetic exports of the source at `HEAD`, and static checks of `tools/Export-FRTB-VBA.ps1` |
-| `test_contracts.py` | The [input and output contracts](../docs/contracts.md) against what happens: the template's cell rules, the reference on every example row, and the VBA engine in LibreOffice on the sample with every example row added: the `Log` lines, the agreement with the reference, **Validate inputs** and the columns and rows of the outputs (#474) |
+| `test_contracts.py` | The [input and output contracts](../docs/contracts.md) against what happens: the template's cell rules, the reference on every example row, and the VBA engine in LibreOffice on the sample with every example row added: the `Log` lines, the agreement with the reference, **Validate inputs** and the columns and rows of the outputs; and every example of a table of settings or parameters, run in one LibreOffice session on the default workbook: the message the run and **Validate inputs** stop with, the agreement with the reference where the run finishes, and what a shape that is not guarded does today (#474) |
 | `test_excel_evidence.py` | Offline tests of `tools/check_excel_evidence.py` with synthetic bundles in a temporary Git repository, and the policy check |
 | `test_record_excel_run.py` | Offline tests of `tools/record_excel_run.py` with synthetic bundles: `host.json` follows the logs; never Excel evidence |
 | `test_sync_script.py` | Offline PowerShell 7 tests of `tools/Sync-FRTB-VBA.ps1` (module selection, name checks, CRLF conversion, module sets); skipped without `pwsh` |
 | `test_acceptance.py` | `TEST_Acceptance` in LibreOffice, and the freshness of its data module |
 | `test_check_excel_script.py` | Offline tests of `tools/Check-FRTB-Excel.ps1` and `.cmd`, and of `tools/compare_templates.py`; the PowerShell tests are skipped without `pwsh` |
-| `test_numeric_contract.py` | Headless LibreOffice runtime regressions for the numeric-text and parameter-table contracts and the empty state of the output sheets (#41, #45, #48, #85) |
+| `test_numeric_contract.py` | Headless LibreOffice runtime regressions for the numeric-text contract and the empty state of the output sheets, also after a run that stops midway (#41, #45, #85); the rules that stop a run are in `test_contracts.py` |
 | `conftest.py` | Shared LibreOffice fixtures |
 | `requirements.in`, `requirements.txt` | Python test dependencies: the direct pins, and the file compiled from them with every package pinned by hash ([Repository checks](../docs/CI.md#reproducible-runs-220)) |
 
