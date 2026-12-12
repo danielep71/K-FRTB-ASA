@@ -56,6 +56,12 @@ Unreleased describe integrated work, not a published version.
   commodity sensitivity moves to the 0.25-year vertex, the Danish krone keeps its ±2.25% ERM II
   band, the mandatory transitional rules are always on, and the engine offers the optional reliefs
   of Articles 495q and 495v.
+- The archive tag `basel-mar-final` keeps the last Basel MAR21-MAR23 state of the engine, `c8131e7`
+  on main, before #472 moves it to the EU CRR3 ([releasing](RELEASING.md#-version-convention)).
+  Archive tags `basel-*` are annotated, sit on a main commit and are protected like the version tags
+  ([settings](docs/REPOSITORY_SETTINGS.md)). The [benchmark](docs/benchmark.md#after-the-move-to-crr3)
+  records of #445 and #446 compare that state; from the first engine change of #472 they are no
+  longer directly comparable, and the CRR3 profile gets a benchmark of its own before v1.0.
 
 ### Fixed
 

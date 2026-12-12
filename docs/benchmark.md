@@ -101,3 +101,18 @@ gives:
 | --- | --- | --- |
 | Independent Python implementation, MIT license | #445 | [December 11, 2026](evidence/2026-12-11-benchmark-python-mit.md): one bug on my side, fixed in #458, after which the sample matches at every level; one interpretation |
 | Independent Rust/Python engine, GPL v3 | #446 | [December 11, 2026](evidence/2026-12-11-benchmark-rust-gpl.md): no bug on my side; three departures on the other side (the CSR γ table, the other-sector `S_b`, the DRC maturity floor and cap) and two interpretations; with my CSR γ and the floored and capped maturity, the sample matches at every level but one reported `S_b` |
+
+### After the move to CRR3
+
+Both records compare the engine as it followed Basel MAR21-MAR23, and both
+other implementations ran with BCBS parameters. The archive tag
+`basel-mar-final` (`c8131e7`) is the last benchmarked state: its `src/` is
+the engine of both runs after #458. #472 moves the engine to the EU CRR3 one
+area at a time ([CRR3 differences](crr3-differences.md)), so from its first
+engine change these results are no longer directly comparable with the
+engine. A later run on the BCBS parameters compares only the areas that still
+follow MAR, and the record says which.
+
+The CRR3 profile gets a benchmark of its own before v1.0, against an
+implementation run with CRR3 parameters; an issue tracks it once #472 is
+done.

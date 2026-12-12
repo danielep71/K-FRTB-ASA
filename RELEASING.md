@@ -54,17 +54,22 @@ keep the names and versions in effect when they were written.
 | Milestone | Version plus a short title | `v0.2.0 — ASA prototype` |
 | Integration branch | `release/` plus the tag name; `release/v0.2.0` superseded `release/v0.1.0`, named before the renumbering (#117), and is obsolete since milestone 2 closed (#342), as is `release/v0.3.0` since milestone 3 closed (#451) | `release/v0.4.0` |
 | Tag | `v` plus the version, annotated, on a main commit | `v0.2.0` |
+| Archive tag | A name that says which frozen state it keeps, annotated, on a main commit; it marks a state that later work replaces, not a version | `basel-mar-final` |
 | Changelog section | Version and release date | `## [0.2.0] - YYYY-MM-DD` |
 
-One convention applies to every line. Do not tag without the `v` prefix,
-reuse a number, or tag a release branch.
+One convention applies to every line. Do not tag a version without the `v`
+prefix, reuse a number or a name, or tag a release branch. The archive tag
+`basel-mar-final` keeps the last Basel MAR21-MAR23 state of the engine,
+`c8131e7`, before #472 moves it to the EU CRR3: the engine, its expected
+values and the evidence of that state, the benchmarks #445 and #446 and the
+Excel check of `92f6bc1`, which has the same `src/`.
 
 ## 📌 Version source
 
 - **The tag** is the authoritative record of a released version once it
-  exists. Tags `v*` are protected against update, deletion and force pushes
-  ([settings](docs/REPOSITORY_SETTINGS.md)); a wrong tag is corrected by a new
-  PATCH version, never by moving it.
+  exists. Tags `v*` and the archive tags `basel-*` are protected against
+  update, deletion and force pushes ([settings](docs/REPOSITORY_SETTINGS.md));
+  a wrong tag is corrected by a new PATCH version, never by moving it.
 - **The changelog** section heading must name the same version and date.
 - **The workbook** reports its own version in `APP_VERSION`
   (`src/modules/CORE_Config.bas`); it must equal the tagged version, or carry
