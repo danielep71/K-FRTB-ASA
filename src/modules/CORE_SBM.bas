@@ -1737,8 +1737,8 @@ Private Function VegaCorrelation( _
 '                         RETURN THE VEGA CORRELATION
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Returns the vega correlation of two risk factors (MAR21.93-95): min(rho_option_maturity
-'   x rho_underlying, 1).
+'   Returns the vega correlation of two risk factors (CRR Article 325ay(1)-(2)):
+'   min(rho_option_maturity x rho_underlying, 1).
 '
 ' INPUTS
 '   rc
@@ -1759,7 +1759,7 @@ Private Function VegaCorrelation( _
 '   maturities and caps the product at 1.
 '
 ' UPDATED
-'   2026-11-15
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1797,8 +1797,8 @@ Private Function CurvatureCorrelation( _
 '                       RETURN THE CURVATURE CORRELATION
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Returns the curvature correlation of two risk factors (MAR21.100): the square of the
-'   underlying delta correlation.
+'   Returns the curvature correlation of two risk factors (CRR Article 325ay(5)): the
+'   square of the underlying delta correlation.
 '
 ' INPUTS
 '   rc
@@ -1814,7 +1814,7 @@ Private Function CurvatureCorrelation( _
 '   The correlation, before the scenario transform.
 '
 ' UPDATED
-'   2026-11-15
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------

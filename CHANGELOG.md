@@ -104,6 +104,17 @@ Unreleased describe integrated work, not a published version.
   then by text (3, 3A, 3B, 4). The sample row D031, spot gold, is entered at 0.25 years; no sample
   result changes. The reference, the independent defaults, the acceptance data and the template are
   updated; vega, curvature, DRC and RRAO still follow MAR.
+- Vega risk weights follow CRR Article 325ax(2) (#472, fourth area), as a parameter table. `VEGA_RW`
+  on `P_General` holds the weight of each risk class and bucket: 100%, and 77.78% for equity large
+  cap and indices; a row with the bucket `*` covers every bucket without a row of its own. It
+  replaces the key `RW_SIGMA` and the liquidity horizons of `VEGA_LH`, which the CRR does not have;
+  a run without a row for a risk class stops with "No vega risk weight". The sample's equity vega
+  falls from 348,369.33 to 348,361.51 (medium scenario), the SBM from 2,937,978.99 to 2,937,970.73
+  and the total from 3,652,068.39 to 3,652,060.13. The vega, curvature and equity parameters, the
+  same in value, cite their CRR articles (325g, 325o, 325ap-325ar, 325ax, 325ay), and the FX
+  curvature divisors Article 325q(5) and (6). The workbook's guide sheet now gives the commodity
+  tenors as 0.25 to 30 years. The reference, the independent defaults, the expected values, the
+  acceptance data and the template are updated; DRC and RRAO still follow MAR.
 
 ### Fixed
 
