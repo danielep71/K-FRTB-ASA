@@ -16,7 +16,7 @@ def test_the_template_highlights_a_repeated_key_in_every_key_value_table():
     assert key_highlights.problems(build_template.TEMPLATE) == []
     stored = key_highlights.read_highlights(build_template.TEMPLATE)
     tables = key_highlights.key_tables()
-    assert len(tables) == 10 and len(stored) == 10
+    assert len(tables) == 11 and len(stored) == 11
     assert {(h.sheet) for h in stored} == {sheet for sheet, _ in tables}
     assert all(h.formula.startswith("AND(C") and "COUNTIF($C$" in h.formula and h.formula.endswith(")>1)") for h in stored)
     # a single-row table such as [EQ_PARAMS] covers its row and the one below it

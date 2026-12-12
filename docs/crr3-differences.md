@@ -52,7 +52,7 @@ engine, the reference, the expected values and the documents.
 | Commodity | M1-M4 | Implemented, all as parameters on `P_COM` and `P_General`. M1 and M2: `COM_BUCKETS` and `COM_GAMMA` hold the buckets by label, with `3A` and `3B`, and decision O5. M3: `COM_TENORS` starts at 0.25 years, and `SPOT_VERTEX` = 0.25 names the vertex of a sensitivity with a tenor of 0 (decision O6); the log records each such row as a warning. M4: the column `RHO_TENOR_DIVISOR` of `COM_BUCKETS`, 99.1% for `3A` and 100% elsewhere. |
 | Vega and curvature | V1 | Implemented as a parameter table: `VEGA_RW` on `P_General` holds the vega risk weight of each risk class and bucket, in place of `RW_SIGMA` and the liquidity horizons of `VEGA_LH`. The vega, curvature and equity parameters, unchanged in value, now cite their CRR articles, and the FX curvature divisors Article 325q(5) and (6). |
 | DRC and RRAO | D1-D3, R1-R3 | Implemented, all as parameters on `P_DRC` and `P_RRAO`. D1: `DRC_RW` holds the credit quality steps `CQS1` to `CQS6`, with `UNRATED` and `DEFAULTED`. D2: its row `ZERO_RW`, 0%. D3 stays an input; `EQUITY_ANY_MATURITY`, FALSE, lets a cash equity take the maturity of Article 495q(a) (decision O9). R1 and R2: the column `Multiplier` of `RRAO_RW`, 0 for the categories `REALIZED_VOL`, `BERMUDAN`, `CMS_SPREAD`, `EXOTIC_HEDGE` and `OTHER_HEDGE`; the summary shows the add-on before the multipliers (`RRAO_BEFORE_MULTIPLIER`). R3 stays an input. |
-| Aggregation | A1 | To do |
+| Aggregation | A1 | Implemented as parameters. A1: `SBM_MULTIPLIER` = 0.9 in the table `AGGREGATION` on `P_General`; the summary shows the SBM before and after it (`SBM`, `SBM_AFTER_MULTIPLIER`). The bank-specific multiplier of Article 495v (decision O9) is the setting `MARKET_RISK_MULTIPLIER` on `Control`, 1 by default, applied to the sum of the three components (`TOTAL_BEFORE_MULTIPLIER`, `TOTAL`). |
 
 ## Differences
 
@@ -214,9 +214,10 @@ the text leaves room.
 | O8 | Which ERM II currencies and bands apply (F2, G2)? | The ERM II currencies are rows of two parameter tables, each with its source and date: `GIRR_GAMMA_PAIRS` on `P_GIRR` for G2 and `FX_RW_PAIRS` on `P_FX` for F2. On December 12, 2026 they hold the Danish krone with its ±2.25% band, so 80% and 2.25% against the euro: the [Commission](https://economy-finance.ec.europa.eu/euro/eu-countries-and-euro/denmark-and-euro_en) states the band, and the [ECB](https://www.ecb.europa.eu/press/pr/date/2020/html/ecb.pr200713~a93cfb85a9.en.html) rates (upper 7.62824, central 7.46038, lower 7.29252) match it. Bulgaria adopted the euro in 2026 and is not in the table. |
 | O9 | Which optional transitional reliefs the engine offers. | The maturity of equity hedges in the DRC (Article 495q) and the bank-specific multiplier (Article 495v), as a setting whose value is calculated outside the workbook. The others are not offered. The three-month maturity of equity derivatives (Article 495q(b)) is an input choice. The maturity of a cash equity that hedges a derivative (Article 495q(a)) needs a parameter, `EQUITY_ANY_MATURITY` on `P_DRC`, FALSE by default: without it the engine rejects a cash equity between three months and one year (Article 325x(4)). I first recorded Article 495q as needing no engine change; the DRC area corrected that. |
 
-The mandatory transitional rules (A1, M4, R1) are always on in the CRR3
-profile: they apply to every calculation date up to December 31, 2029, and
-from 2030 the profile needs a new version without them.
+The mandatory transitional rules (A1, M4, R1) are on in the CRR3 profile:
+they apply to every calculation date up to December 31, 2029. Each one is a
+parameter (`SBM_MULTIPLIER`, `RHO_TENOR_DIVISOR`, the column `Multiplier` of
+`RRAO_RW`), so from 2030 the profile changes those values and not the engine.
 
 ## Effect on the sample
 
@@ -249,4 +250,7 @@ says by how much each result changes.
   total from 3,652,060.13 to 3,629,410.13. No sample row uses `ZERO_RW` (D2).
 - RRAO: no sample row has a category with a multiplier of 0 (R1, R2), so the
   add-on stays 77,500.00, before and after the multipliers.
-- SBM: the total is multiplied by 0.9 (A1).
+- SBM: the result of the sensitivities-based method, 2,937,970.73 (low
+  scenario), is multiplied by 0.9 (A1) and enters the total as 2,644,173.66.
+  The total falls from 3,629,410.13 to 3,335,613.06. The multiplier of the
+  total (Article 495v) is 1.

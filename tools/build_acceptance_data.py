@@ -36,7 +36,8 @@ import key_highlights  # noqa: E402
 
 TEMPLATE = REPO_ROOT / "src" / "workbook" / "FRTB_Template.xlsx"
 MODULE = REPO_ROOT / "tests" / "modules" / "TEST_AcceptanceData.bas"
-SUMMARY_ITEMS = ("SBM_LOW", "SBM_MEDIUM", "SBM_HIGH", "SBM", "DRC_NONSEC", "RRAO", "TOTAL")
+SUMMARY_ITEMS = ("SBM_LOW", "SBM_MEDIUM", "SBM_HIGH", "SBM", "SBM_AFTER_MULTIPLIER", "DRC_NONSEC",
+                 "RRAO_BEFORE_MULTIPLIER", "RRAO", "TOTAL_BEFORE_MULTIPLIER", "TOTAL")
 
 UPDATED = "2026-11-22"  # the date of the last change to the layout of the module
 RULE = "'" + "-" * 78

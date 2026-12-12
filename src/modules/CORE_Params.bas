@@ -45,9 +45,10 @@ Option Private Module
 '   needs no references beyond the defaults.
 '
 ' PUBLIC SURFACE
-'   LoadAllParameters; ReportingCcy, FxCurvatureDivisor, ScenarioCorrelation, VegaAlpha,
-'   VegaRiskWeight; IsValid* vertex and bucket checks, IsOtherBucket; *RiskWeight;
-'   correlation accessors; BucketGamma; Drc*, RraoRiskWeight and RraoMultiplier.
+'   LoadAllParameters; ReportingCcy, FxCurvatureDivisor, MarketRiskMultiplier,
+'   ScenarioCorrelation, SbmMultiplier, VegaAlpha, VegaRiskWeight; IsValid* vertex and
+'   bucket checks, IsOtherBucket; *RiskWeight; correlation accessors; BucketGamma; Drc*,
+'   RraoRiskWeight and RraoMultiplier.
 '
 ' STATE OWNERSHIP
 '   Owns the parameters of the current run (module variables m*), replaced by every
@@ -67,10 +68,12 @@ Option Private Module
     Private mFxSpecifiedOn      As Boolean  'True when the FX specified-pair discretion is on
     Private mFxCurvDivisorOn    As Boolean  'True when the FX curvature divisor applies to options not referencing the reporting currency
     Private mFxCurvDivisorAllOn As Boolean  'True when the FX curvature divisor applies to all FX instruments
+    Private mMarketRiskMult     As Double   'Multiplier of the total requirement (MARKET_RISK_MULTIPLIER)
 
     'General
     Private mHighMult       As Double   'Multiplier of the high correlation scenario
     Private mLowMult        As Double   'Multiplier of the low correlation scenario
+    Private mSbmMult        As Double   'Multiplier of the sensitivities-based method (SBM_MULTIPLIER)
     Private mVegaAlpha      As Double   'Vega alpha
     Private mVegaRWCount    As Long     'Number of vega risk weight rows
     Private mVegaRWClass()  As String   'Risk class of each vega risk weight row
@@ -258,12 +261,13 @@ Private Sub LoadSettings()
 '                            LOAD THE RUN SETTINGS
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Reads the run settings of the Control sheet: the reporting currency and the discretion
-'   switches.
+'   Reads the run settings of the Control sheet: the reporting currency, the discretion
+'   switches and the multiplier of the total requirement.
 '
 ' WHY THIS EXISTS
 '   The reporting currency and the switches decide how the specified-currency and
-'   specified-pair weights and the FX curvature divisor are applied.
+'   specified-pair weights and the FX curvature divisor are applied; the multiplier scales
+'   the total that M_Main writes.
 '
 ' INPUTS
 '   None
@@ -276,18 +280,23 @@ Private Sub LoadSettings()
 '     - REPORTING_CCY in upper case, EUR when the key is absent
 '     - GIRR_SPECIFIED_CCY_DISCRETION, FX_SPECIFIED_PAIR_DISCRETION, FX_CURVATURE_DIVISOR
 '       and FX_CURVATURE_DIVISOR_ALL, each False when the key is absent
+'     - MARKET_RISK_MULTIPLIER, a required number greater than zero
 '
 ' ERROR POLICY
-'   None of its own. ReadKeyValues raises when the SETTINGS table is missing.
+'   Raises vbObjectError + ERR_APP when MARKET_RISK_MULTIPLIER is zero or negative.
+'   ReadKeyValues raises when the SETTINGS table is missing, and KVNumber when
+'   MARKET_RISK_MULTIPLIER is missing, blank or not a number.
 '
 ' DEPENDENCIES
-'   ReadKeyValues, KVText, KVBool (CORE_Util); SH_CONTROL (CORE_Config).
+'   ReadKeyValues, KVText, KVBool, KVNumber (CORE_Util); SH_CONTROL, ERR_APP
+'   (CORE_Config).
 '
 ' NOTES
-'   None
+'   MARKET_RISK_MULTIPLIER is 1 unless the institution applies the multiplier of Article
+'   495v of Delegated Regulation (EU) 2026/1221, which it calibrates outside the workbook.
 '
 ' UPDATED
-'   2026-10-28
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -309,6 +318,12 @@ Private Sub LoadSettings()
         mFxSpecifiedOn = KVBool(KeyValues, "FX_SPECIFIED_PAIR_DISCRETION", False)
         mFxCurvDivisorOn = KVBool(KeyValues, "FX_CURVATURE_DIVISOR", False)
         mFxCurvDivisorAllOn = KVBool(KeyValues, "FX_CURVATURE_DIVISOR_ALL", False)
+    'Store the multiplier of the total requirement and reject zero or a negative number
+        mMarketRiskMult = KVNumber(KeyValues, "MARKET_RISK_MULTIPLIER", SH_CONTROL)
+        If mMarketRiskMult <= 0# Then
+            Err.Raise vbObjectError + ERR_APP, "LoadSettings", _
+                "[SETTINGS] (" & SH_CONTROL & "): MARKET_RISK_MULTIPLIER must be greater than zero"
+        End If
 
 End Sub
 
@@ -320,11 +335,13 @@ Private Sub LoadGeneral()
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Reads the general parameters of P_General: the correlation scenario multipliers, the
-'   vega parameters, the vega risk weights and the vertex lists.
+'   vega parameters, the vega risk weights, the vertex lists and the multiplier of the
+'   sensitivities-based method.
 '
 ' WHY THIS EXISTS
-'   ScenarioCorrelation, VegaRiskWeight and the vertex checks (IsValidGirrTenor,
-'   IsValidCsrTenor, IsValidComTenor, IsValidVegaMaturity) answer from these values.
+'   ScenarioCorrelation, VegaRiskWeight, SbmMultiplier and the vertex checks
+'   (IsValidGirrTenor, IsValidCsrTenor, IsValidComTenor, IsValidVegaMaturity) answer from
+'   these values.
 '
 ' INPUTS
 '   None
@@ -340,14 +357,16 @@ Private Sub LoadGeneral()
 '       risk weight
 '     - reads the GIRR, CSR and commodity tenor lists and the vega maturity list from
 '       VERTICES
+'     - reads SBM_MULTIPLIER from AGGREGATION
 '
 ' ERROR POLICY
 '   Raises (CORE_Util) when a table or a required key is missing, a value is blank or not
-'   a number, or a vertex list is empty or has a blank or non-numeric entry.
+'   a number, or a vertex list is empty or has a blank or non-numeric entry. Raises
+'   vbObjectError + ERR_APP when SBM_MULTIPLIER is zero or negative.
 '
 ' DEPENDENCIES
 '   ReadKeyValues, ReadTable, KVNumber, KVText, TableNumber, ToText, BucketLabel,
-'   ParseNumberList (CORE_Util); SH_P_GENERAL (CORE_Config).
+'   ParseNumberList (CORE_Util); SH_P_GENERAL, ERR_APP (CORE_Config).
 '
 ' NOTES
 '   None
@@ -413,6 +432,17 @@ Private Sub LoadGeneral()
             "COM_TENORS (" & SH_P_GENERAL & ")")
         mVegaMatN = ParseNumberList(KVText(KeyValues, "VEGA_MATURITIES", vbNullString), mVegaMats, _
             "VEGA_MATURITIES (" & SH_P_GENERAL & ")")
+
+'------------------------------------------------------------------------------
+' READ AGGREGATION
+'------------------------------------------------------------------------------
+    'Read the multiplier of the sensitivities-based method and reject zero or a negative number
+        Set KeyValues = ReadKeyValues(SH_P_GENERAL, "AGGREGATION")
+        mSbmMult = KVNumber(KeyValues, "SBM_MULTIPLIER", SH_P_GENERAL)
+        If mSbmMult <= 0# Then
+            Err.Raise vbObjectError + ERR_APP, "LoadGeneral", _
+                "[AGGREGATION] (" & SH_P_GENERAL & "): SBM_MULTIPLIER must be greater than zero"
+        End If
 
 End Sub
 
@@ -1486,11 +1516,12 @@ Public Function ScenarioCorrelation(ByVal rho As Double, ByVal scen As Long) As 
 '   MinD, MaxD (CORE_Util); SCEN_HIGH, SCEN_LOW (CORE_Config).
 '
 ' NOTES
-'   Correlation scenario transform (MAR21.6): high = min(1.25 rho, 1), low = max(2 rho -
-'   1, 0.75 rho), medium = rho. The multipliers 1.25 and 0.75 are read from P_General.
+'   Correlation scenario transform (CRR Article 325h(2)): high = min(1.25 rho, 1), low =
+'   max(2 rho - 1, 0.75 rho), medium = rho. The multipliers 1.25 and 0.75 are read from
+'   P_General.
 '
 ' UPDATED
-'   2026-10-28
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1505,6 +1536,93 @@ Public Function ScenarioCorrelation(ByVal rho As Double, ByVal scen As Long) As 
             Case Else
                 ScenarioCorrelation = rho
         End Select
+
+End Function
+
+Public Function SbmMultiplier() As Double
+
+'
+'------------------------------------------------------------------------------
+'          RETURN THE MULTIPLIER OF THE SENSITIVITIES-BASED METHOD
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the multiplier applied to the result of the sensitivities-based method.
+'
+' WHY THIS EXISTS
+'   The value stays private to the module; callers read it here.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   The SBM_MULTIPLIER value of the AGGREGATION table of P_General.
+'
+' BEHAVIOR
+'   Returns the value stored by LoadGeneral.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   0.9 until December 31, 2029 (Article 495s(1) of Delegated Regulation (EU) 2026/1221,
+'   on the result of CRR Article 325h(4)); 1 afterwards.
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return the stored value
+        SbmMultiplier = mSbmMult
+
+End Function
+
+Public Function MarketRiskMultiplier() As Double
+
+'
+'------------------------------------------------------------------------------
+'             RETURN THE MULTIPLIER OF THE TOTAL REQUIREMENT
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the multiplier applied to the total own funds requirement.
+'
+' WHY THIS EXISTS
+'   The value stays private to the module; callers read it here.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   The MARKET_RISK_MULTIPLIER value of the SETTINGS table of Control.
+'
+' BEHAVIOR
+'   Returns the value stored by LoadSettings.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   1 unless the institution applies the multiplier of Article 495v of Delegated
+'   Regulation (EU) 2026/1221, until December 31, 2029. The institution calibrates it
+'   every three months outside the workbook (Article 495v(5)).
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return the stored value
+        MarketRiskMultiplier = mMarketRiskMult
 
 End Function
 

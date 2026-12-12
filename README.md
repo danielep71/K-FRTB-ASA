@@ -110,6 +110,10 @@ SBM     = max over {low, medium, high} correlation scenarios of
           sum over risk classes of (delta + vega + curvature)
 ```
 
+Until December 31, 2029 the EU rules multiply the SBM by 0.9 and let an
+institution apply its own multiplier to the total; both are parameters of the
+workbook ([methodology](docs/methodology.md)).
+
 **K-FRTB-ASA** is the workbook prototype. You enter sensitivities and
 positions; the engine nets them per risk factor, applies the risk weights and
 correlations of each bucket, aggregates across buckets under three correlation
@@ -207,7 +211,7 @@ To update the VBA of a workbook you already built, drag it onto
 
 The workbook ships with a synthetic sample portfolio. On **Control**, click
 **Run FRTB-SA**: Results, the `Out_*` sheets and Log are rewritten. Then click
-**Run regression test**: `Test_Expected` compares 52 results with the values
+**Run regression test**: `Test_Expected` compares 55 results with the values
 of the independent reference and shows PASS or FAIL per item. The regression
 test is in development builds only; a `-Production` build leaves it out.
 
@@ -262,7 +266,7 @@ links a screenshot of every one of the 23 sheets.
 | Hand-calculated tests | The reference reproduces small examples worked from the MAR formulas, including the points confirmed against the BIS text |
 | Parameter spot check | The `P_*` sheets equal an independently typed list of the regulatory values |
 | VBA reconciliation | The VBA, run headless in LibreOffice, reproduces every output of the Python reference, with and without the settings, and logs every invalid row |
-| In-workbook regression | 52 items PASS |
+| In-workbook regression | 55 items PASS |
 | Acceptance checks | `TEST_Acceptance` passes in LibreOffice; with its Excel-only checks, it passed in desktop Excel on `1badef1`, `308cbc6`, `27eb55a`, `a7fa207`, `6777292`, `6b10581`, `425b49a`, `bc73dd9` and `92f6bc1` through `tools\Check-FRTB-Excel.cmd` |
 
 Static checks, runtime execution, independent numerical comparison and

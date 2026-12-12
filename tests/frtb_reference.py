@@ -57,6 +57,8 @@ class Params:
     fx_specified_on: bool = False
     fx_curv_divisor_on: bool = False
     fx_curv_divisor_all_on: bool = False
+    market_risk_multiplier: float = 1.0  # SETTINGS, MARKET_RISK_MULTIPLIER (Article 495v)
+    sbm_multiplier: float = 1.0  # AGGREGATION, SBM_MULTIPLIER (Article 495s(1))
     high_mult: float = 1.25
     low_mult: float = 0.75
     vega_alpha: float = 0.01
@@ -200,6 +202,7 @@ def params_from_workbook(wb) -> Params:
     p.fx_specified_on = _bool(s.get("FX_SPECIFIED_PAIR_DISCRETION"))
     p.fx_curv_divisor_on = _bool(s.get("FX_CURVATURE_DIVISOR"))
     p.fx_curv_divisor_all_on = _bool(s.get("FX_CURVATURE_DIVISOR_ALL"))
+    p.market_risk_multiplier = float(s["MARKET_RISK_MULTIPLIER"])
 
     t = _tables(wb["P_General"])
     kv = _kv(t, "CORR_SCENARIOS")
@@ -208,6 +211,7 @@ def params_from_workbook(wb) -> Params:
     p.vega_alpha = float(kv["ALPHA"])
     p.vega_weights = [(_text(r[0]), _label(r[1]), float(r[2])) for r in t["VEGA_RW"][1]]
     p.vertices = {k: [float(x) for x in str(v).split(",") if x.strip()] for k, v in _kv(t, "VERTICES").items()}
+    p.sbm_multiplier = float(_kv(t, "AGGREGATION")["SBM_MULTIPLIER"])
 
     t = _tables(wb["P_GIRR"])
     p.girr_rw = {float(r[0]): float(r[1]) for r in t["GIRR_RW"][1]}
@@ -961,16 +965,22 @@ def run(p: Params, inputs: dict[str, Any]) -> dict[str, Any]:
             best = s
     drc_total, drc_obl, drc_buckets = drc(p, inputs["drc"])
     rrao_total = rrao(p, inputs["rrao"])
+    # Article 495s(1): the multiplier applies to the result of Article 325h(4), the largest
+    # scenario total; Article 495v: the optional multiplier applies to the sum of Article 325c(2)
+    sbm_after = sbm_by_scen[best] * p.sbm_multiplier
+    total_before = sbm_after + drc_total + rrao_total
     summary = {
         "SBM_LOW": sbm_by_scen["LOW"],
         "SBM_MEDIUM": sbm_by_scen["MEDIUM"],
         "SBM_HIGH": sbm_by_scen["HIGH"],
         "SBM_SCENARIO": best,
         "SBM": sbm_by_scen[best],
+        "SBM_AFTER_MULTIPLIER": sbm_after,
         "DRC_NONSEC": drc_total,
         "RRAO_BEFORE_MULTIPLIER": rrao(p, inputs["rrao"], multipliers=False),
         "RRAO": rrao_total,
-        "TOTAL": sbm_by_scen[best] + drc_total + rrao_total,
+        "TOTAL_BEFORE_MULTIPLIER": total_before,
+        "TOTAL": total_before * p.market_risk_multiplier,
     }
     return {
         "capital": capital,

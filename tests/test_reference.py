@@ -701,6 +701,40 @@ def test_rrao_multiplier_is_a_parameter(p):
 
 
 # --------------------------------------------------------------------------
+# Aggregation (CRR Articles 325c(2) and 325h; Delegated Regulation (EU) 2026/1221)
+# --------------------------------------------------------------------------
+AGGREGATION_INPUTS = {
+    "delta": [["1", "GIRR", "EUR", "ESTR", "YIELD", 1, 1_000_000]], "vega": [], "curvature": [],
+    "drc": [drc_row("A", "CORP", "CQS3", "SENIOR", 1_000_000, 1_000_000)],
+    "rrao": [["1", "EXOTIC", 2_000_000], ["2", "BERMUDAN", 5_000_000]],
+}
+
+
+def test_sbm_multiplier_applies_to_the_largest_scenario_total(p):
+    # Article 495s(1): 0.9 on the result of Article 325h(4); the scenario totals and SBM stay as they are
+    summary = ref.run(p, AGGREGATION_INPUTS)["summary"]
+    assert p.sbm_multiplier == 0.9 and p.market_risk_multiplier == 1.0
+    assert summary["SBM"] == max(summary[f"SBM_{name}"] for name in ref.SCENARIOS) > 0
+    assert summary["SBM_AFTER_MULTIPLIER"] == approx(0.9 * summary["SBM"])
+    assert summary["DRC_NONSEC"] > 0 and summary["RRAO"] == approx(20_000)
+    assert summary["RRAO_BEFORE_MULTIPLIER"] == approx(25_000)
+    total = 0.9 * summary["SBM"] + summary["DRC_NONSEC"] + 20_000
+    assert summary["TOTAL_BEFORE_MULTIPLIER"] == approx(total) and summary["TOTAL"] == approx(total)
+
+
+def test_aggregation_multipliers_are_parameters(p):
+    # 1 for the SBM after the transitional period; Article 495v: the institution's own multiplier
+    # scales the sum of the three components
+    base = ref.run(p, AGGREGATION_INPUTS)["summary"]
+    p.sbm_multiplier, p.market_risk_multiplier = 1.0, 0.85
+    summary = ref.run(p, AGGREGATION_INPUTS)["summary"]
+    assert summary["SBM"] == base["SBM"] == summary["SBM_AFTER_MULTIPLIER"]
+    total = base["SBM"] + base["DRC_NONSEC"] + base["RRAO"]
+    assert summary["TOTAL_BEFORE_MULTIPLIER"] == approx(total)
+    assert summary["TOTAL"] == approx(0.85 * total)
+
+
+# --------------------------------------------------------------------------
 # CSR cross-bucket gamma (CRR Article 325aj, Table 5)
 # --------------------------------------------------------------------------
 @pytest.mark.parametrize(
