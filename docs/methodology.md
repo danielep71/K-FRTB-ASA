@@ -24,7 +24,9 @@ text or its FAQs, which the CRR does not have.
 
 The [traceability matrix](traceability.md) lists every requirement described
 here with its article, its formula, its parameters, the VBA procedure, the
-reference function and the tests that cover it (#473).
+reference function and the tests that cover it (#473). The
+[input and output contracts](contracts.md) say what the run reads from each
+input column and writes to each output, and which rule rejects a row (#474).
 
 > [!IMPORTANT]
 > Parameters are editable defaults on the `P_*` sheets. They were checked
@@ -82,6 +84,12 @@ relative shift divided by 0.01). Vega inputs are vega times implied volatility
 (Article 325s). Curvature inputs are CVR+ and CVR- (Article 325g(2)), net
 across instruments for each risk factor.
 
+This section says which risk factor a row stands for and why. The columns of
+each input sheet, their types, units, signs, accepted values and defaults,
+and the rule and the `Log` code of every row the run rejects, are in the
+[input contracts](contracts.md#inputs); the codes named below are rules of
+those contracts.
+
 | Risk class | Bucket | Qualifier | Delta sub-type | Tenor / maturity |
 | --- | --- | --- | --- | --- |
 | GIRR | Currency | `YIELD`: curve name. `INFLATION`: not used. `XCCY`: `EUR` or `USD`, the currency the basis is over | `YIELD`, `INFLATION`, `XCCY` | Yield tenors 0.25-30y |
@@ -124,7 +132,8 @@ per name; GIRR curvature takes `YIELD` or none.
 Equity `REPO` has no vega or curvature (Article 325o(3) and (4)), GIRR
 `INFLATION` and `XCCY` have no curvature (Article 325l(9)), and FX takes no
 sub-type in any input;
-such rows are rejected and logged (#245). A commodity sub-type is the
+such rows are rejected and logged (#245), with the sub-type rule of their
+risk class, for example `SBM-EQ-SUBTYPE`. A commodity sub-type is the
 delivery location, free text.
 
 Vega risk factors are the underlying and the option maturity (0.5, 1, 3, 5,
@@ -169,10 +178,10 @@ shocks (#29, item 6). The positions and shocks are those of Articles
   and one for the others; the rows are netted after the divisor.
 - **FX divisor.** Enter FX CVRs before any division by 1.5: the workbook
   applies `FX_CURVATURE_DIVISOR` or `FX_CURVATURE_DIVISOR_ALL` itself.
-  `References reporting ccy` (engine key `RefReportingCcy`) accepts TRUE,
-  FALSE or blank (FALSE), as a Boolean cell, as text in any case, or as a
-  number whose format shows TRUE or FALSE; any other value rejects the row,
-  including YES, NO, Y, N, and 1 or 0 in a number format.
+  `References reporting ccy` (engine key `RefReportingCcy`) is TRUE, FALSE or
+  blank (FALSE); the
+  [contract of `In_Curvature`](contracts.md#in_curvature-curvature-sensitivities)
+  lists the forms the run accepts and those that reject the row.
 - **CSR floor.** When the downward shock would make a credit spread
   negative, the bank may floor the CSR curvature risk factor at zero after
   the shock. It then caps the risk weight used in `CVR-` at the level of the

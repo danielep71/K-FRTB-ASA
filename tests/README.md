@@ -18,6 +18,7 @@ never copied from the VBA under test.
 | `test_tooling.py` | VBA lint and freshness of the embedded expected values |
 | `test_template.py` | The committed template matches a fresh build and a build from it runs and reconciles |
 | `test_compare_vba_export.py` | Offline tests of `tools/compare_vba_export.py` on synthetic exports of the source at `HEAD`, and static checks of `tools/Export-FRTB-VBA.ps1` |
+| `test_contracts.py` | The [input and output contracts](../docs/contracts.md) against what happens: the template's cell rules, the reference on every example row, and the VBA engine in LibreOffice on the sample with every example row added: the `Log` lines, the agreement with the reference, **Validate inputs** and the columns and rows of the outputs (#474) |
 | `test_excel_evidence.py` | Offline tests of `tools/check_excel_evidence.py` with synthetic bundles in a temporary Git repository, and the policy check |
 | `test_record_excel_run.py` | Offline tests of `tools/record_excel_run.py` with synthetic bundles: `host.json` follows the logs; never Excel evidence |
 | `test_sync_script.py` | Offline PowerShell 7 tests of `tools/Sync-FRTB-VBA.ps1` (module selection, name checks, CRLF conversion, module sets); skipped without `pwsh` |
@@ -34,7 +35,8 @@ here; use ignored root `test-results/`.
 
 `tooling/` contains offline repository-maintenance tests: integrity, issue
 and PR-milestone audits, requirements, the prototype install, links, quality
-gates, traffic and the [traceability matrix](../docs/traceability.md).
+gates, traffic, the [traceability matrix](../docs/traceability.md) and the
+check of the [input and output contracts](../docs/contracts.md).
 The universal entry point `python tools/check_repository.py` runs them with
 the existing label commands; [Repository checks](../docs/CI.md) defines its
 maintenance-only coverage. The prototype pytest environment installs both
