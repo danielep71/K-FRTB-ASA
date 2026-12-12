@@ -22,6 +22,10 @@ text or its FAQs, which the CRR does not have.
 > [CRR3 differences](crr3-differences.md) list what changed. The tag
 > `basel-mar-final` holds the last Basel state.
 
+The [traceability matrix](traceability.md) lists every requirement described
+here with its article, its formula, its parameters, the VBA procedure, the
+reference function and the tests that cover it (#473).
+
 > [!IMPORTANT]
 > Parameters are editable defaults on the `P_*` sheets. They were checked
 > against the CRR texts on 2026-12-12

@@ -28,13 +28,13 @@ never copied from the VBA under test.
 | `requirements.in`, `requirements.txt` | Python test dependencies: the direct pins, and the file compiled from them with every package pinned by hash ([Repository checks](../docs/CI.md#reproducible-runs-220)) |
 
 The sample portfolio and the test cases are synthetic, written for this
-project. Each hand-calculated case states its inputs and the MAR formula it
+project. Each hand-calculated case states its inputs and the CRR formula it
 works through; tolerances are in the tests. Do not put disposable run output
 here; use ignored root `test-results/`.
 
 `tooling/` contains offline repository-maintenance tests: integrity, issue
 and PR-milestone audits, requirements, the prototype install, links, quality
-gates and traffic.
+gates, traffic and the [traceability matrix](../docs/traceability.md).
 The universal entry point `python tools/check_repository.py` runs them with
 the existing label commands; [Repository checks](../docs/CI.md) defines its
 maintenance-only coverage. The prototype pytest environment installs both
