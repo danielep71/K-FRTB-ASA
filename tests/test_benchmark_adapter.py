@@ -115,6 +115,22 @@ def test_lgd_override_is_listed_as_not_carried(tmp_path):
     assert not_carried == ["J1: LGD override 0.4 (no LGD input)"]
 
 
+def test_credit_quality_steps_are_sent_as_the_rating_band_of_the_same_weight(tmp_path):
+    # CRR Article 325y(1): step 1 weighs 0.5% as AAA, step 2 3% as A, ..., step 6 50% as CCC;
+    # ZERO_RW, the 0% of Article 325y(2), goes with the zero-weight flag
+    columns = ["id", "obligor", "bucket", "credit_quality", "seniority", "notional", "market_value",
+               "maturity", "lgd"]
+    qualities = ["CQS1", "CQS2", "CQS3", "CQS4", "CQS5", "CQS6", "ZERO_RW", "AA"]
+    adapter.write_csv(tmp_path / "drc.csv", columns, [
+        {"id": f"J{i}", "obligor": f"O{i}", "bucket": "CORP", "credit_quality": quality, "seniority": "SENIOR",
+         "notional": "100", "market_value": "100", "maturity": "1", "lgd": ""}
+        for i, quality in enumerate(qualities)])
+    rows, not_carried = adapter.drc_rows(tmp_path)
+    assert [r["rating"] for r in rows] == ["AAA", "A", "BBB", "BB", "B", "CCC", "AAA", "AA"]
+    assert [r["zero_rw"] for r in rows] == [False] * 6 + [True, False]
+    assert not_carried == []
+
+
 # --------------------------------------------------------------------------
 # Results back into the levels of the case
 # --------------------------------------------------------------------------

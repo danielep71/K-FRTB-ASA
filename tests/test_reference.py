@@ -589,44 +589,71 @@ def drc_row(obl, bucket, quality, seniority, notional, mv, maturity=1, lgd=None)
 
 
 def test_drc_jtd_long_short_and_maturity(p):
-    total, obl, _ = ref.drc(p, [drc_row("A", "CORP", "BBB", "SENIOR", 100, 95)])
+    total, obl, _ = ref.drc(p, [drc_row("A", "CORP", "CQS3", "SENIOR", 100, 95)])
     assert obl["A"][3] == approx(0.75 * 100 + (95 - 100))
-    _, obl, _ = ref.drc(p, [drc_row("A", "CORP", "BBB", "SENIOR", -100, -95)])
+    _, obl, _ = ref.drc(p, [drc_row("A", "CORP", "CQS3", "SENIOR", -100, -95)])
     assert obl["A"][4] == approx(70)
-    _, obl, _ = ref.drc(p, [drc_row("A", "CORP", "BBB", "SENIOR", 100, 95, maturity=0.1)])
+    _, obl, _ = ref.drc(p, [drc_row("A", "CORP", "CQS3", "SENIOR", 100, 95, maturity=0.1)])
     assert obl["A"][3] == approx(70 * 0.25)
-    _, obl, _ = ref.drc(p, [drc_row("A", "CORP", "BBB", "SENIOR", 100, 95, maturity=0.5)])
+    _, obl, _ = ref.drc(p, [drc_row("A", "CORP", "CQS3", "SENIOR", 100, 95, maturity=0.5)])
     assert obl["A"][3] == approx(70 * 0.5)
     assert total == approx(0.06 * 70)
 
 
 def test_drc_seniority_offsetting(p):
     # A senior short does not hedge an equity long ...
-    _, obl, _ = ref.drc(p, [drc_row("A", "CORP", "A", "EQUITY", 100, 100), drc_row("A", "CORP", "A", "SENIOR", -100, -100)])
+    _, obl, _ = ref.drc(p, [drc_row("A", "CORP", "CQS2", "EQUITY", 100, 100), drc_row("A", "CORP", "CQS2", "SENIOR", -100, -100)])
     assert obl["A"][3] == approx(100) and obl["A"][4] == approx(75)
     # ... but an equity short hedges a senior long
-    _, obl, _ = ref.drc(p, [drc_row("A", "CORP", "A", "SENIOR", 100, 100), drc_row("A", "CORP", "A", "EQUITY", -60, -60)])
+    _, obl, _ = ref.drc(p, [drc_row("A", "CORP", "CQS2", "SENIOR", 100, 100), drc_row("A", "CORP", "CQS2", "EQUITY", -60, -60)])
     assert obl["A"][3] == approx(15) and obl["A"][4] == approx(0)
 
 
 def test_drc_hedge_benefit_ratio(p):
-    rows = [drc_row("A", "CORP", "BBB", "EQUITY", 100, 100), drc_row("B", "CORP", "AA", "EQUITY", -50, -50)]
+    rows = [drc_row("A", "CORP", "CQS3", "EQUITY", 100, 100), drc_row("B", "CORP", "CQS1", "EQUITY", -50, -50)]
     total, _, buckets = ref.drc(p, rows)
     hbr = 100 / 150
     assert buckets["CORP"][2] == approx(hbr)
-    assert total == approx(max(0.06 * 100 - hbr * 0.02 * 50, 0))
+    assert total == approx(max(0.06 * 100 - hbr * 0.005 * 50, 0))
 
 
 def test_drc_buckets_do_not_offset(p):
-    rows = [drc_row("A", "CORP", "BBB", "EQUITY", 100, 100), drc_row("B", "SOV", "BBB", "SENIOR", -100, -100)]
+    rows = [drc_row("A", "CORP", "CQS3", "EQUITY", 100, 100), drc_row("B", "SOV", "CQS3", "SENIOR", -100, -100)]
     total, _, _ = ref.drc(p, rows)
     assert total == approx(6.0)
 
 
+def test_drc_risk_weights_by_credit_quality_step(p):
+    # CRR Article 325y(1), Table 2: an equity long of 100 has a JTD of 100
+    table = {"CQS1": 0.005, "CQS2": 0.03, "CQS3": 0.06, "CQS4": 0.15, "CQS5": 0.30, "CQS6": 0.50,
+             "UNRATED": 0.15, "DEFAULTED": 1.0}
+    for quality, weight in table.items():
+        total, obl, _ = ref.drc(p, [drc_row("A", "CORP", quality, "EQUITY", 100, 100)])
+        assert obl["A"][2] == approx(weight) and total == approx(weight * 100), quality
+    # The rating bands of the Basel text are not credit qualities of the CRR table
+    assert ref.drc(p, [drc_row("A", "CORP", "AA", "EQUITY", 100, 100)])[1] == {}
+
+
+def test_drc_zero_risk_weight_exposure(p):
+    # CRR Article 325y(2): 0% where the standardized approach for credit risk gives 0%. The
+    # net JTD still counts in the hedge benefit ratio of its bucket (Article 325y(4)).
+    total, obl, buckets = ref.drc(p, [drc_row("A", "SOV", "ZERO_RW", "SENIOR", 100, 100)])
+    assert obl["A"][2:4] == (0.0, approx(75)) and total == 0
+    rows = [drc_row("A", "SOV", "ZERO_RW", "SENIOR", 100, 100), drc_row("B", "SOV", "CQS3", "SENIOR", 100, 100),
+            drc_row("C", "SOV", "CQS3", "SENIOR", -100, -100)]
+    total, _, buckets = ref.drc(p, rows)
+    hbr = 150 / 225
+    assert buckets["SOV"][2] == approx(hbr)
+    assert total == approx(0.06 * 75 - hbr * 0.06 * 75)
+    # An obligor with a zero-weight position and a rated one takes the rated quality, the worst
+    rows = [drc_row("A", "SOV", "ZERO_RW", "SENIOR", 100, 100), drc_row("A", "SOV", "CQS1", "SENIOR", 100, 100)]
+    assert ref.drc(p, rows)[1]["A"][1:3] == ("CQS1", approx(0.005))
+
+
 def test_drc_obligor_split_across_buckets_is_rejected(p):
-    # MAR22.22 (#29, item 4a): every position of a split obligor is excluded
-    rows = [drc_row("A", "CORP", "BBB", "SENIOR", 100, 100), drc_row("A", "SOV", "BBB", "SENIOR", -50, -50),
-            drc_row("B", "CORP", "BBB", "SENIOR", 100, 100)]
+    # CRR Article 325y(3) (#29, item 4a): every position of a split obligor is excluded
+    rows = [drc_row("A", "CORP", "CQS3", "SENIOR", 100, 100), drc_row("A", "SOV", "CQS3", "SENIOR", -50, -50),
+            drc_row("B", "CORP", "CQS3", "SENIOR", 100, 100)]
     total, obl, buckets = ref.drc(p, rows)
     assert list(obl) == ["B"]
     assert total == approx(0.06 * 75)
@@ -634,14 +661,14 @@ def test_drc_obligor_split_across_buckets_is_rejected(p):
 
 
 def test_drc_obligor_takes_the_worst_credit_quality(p):
-    # MAR22.24 (#29, item 4b): the highest risk weight, in either order
-    for first, second in (("A", "BBB"), ("BBB", "A")):
+    # A reading of CRR Article 325y(1) (#29, item 4b): the highest risk weight, in either order
+    for first, second in (("CQS2", "CQS3"), ("CQS3", "CQS2")):
         rows = [drc_row("A", "CORP", first, "SENIOR", 100, 100), drc_row("A", "CORP", second, "SENIOR", 100, 100)]
         total, obl, _ = ref.drc(p, rows)
-        assert obl["A"][1:3] == ("BBB", approx(0.06))
+        assert obl["A"][1:3] == ("CQS3", approx(0.06))
         assert total == approx(0.06 * 150)
     # Equal risk weights keep the first quality
-    rows = [drc_row("A", "CORP", "UNRATED", "SENIOR", 100, 100), drc_row("A", "CORP", "BB", "SENIOR", 100, 100)]
+    rows = [drc_row("A", "CORP", "UNRATED", "SENIOR", 100, 100), drc_row("A", "CORP", "CQS4", "SENIOR", 100, 100)]
     assert ref.drc(p, rows)[1]["A"][1] == "UNRATED"
 
 
@@ -651,6 +678,26 @@ def test_drc_obligor_takes_the_worst_credit_quality(p):
 def test_rrao(p):
     rows = [["1", "EXOTIC", 5_000_000], ["2", "OTHER", 20_000_000], ["3", "UNKNOWN", 1_000]]
     assert ref.rrao(p, rows) == approx(50_000 + 20_000)
+    assert ref.rrao(p, rows, multipliers=False) == approx(50_000 + 20_000)
+
+
+def test_rrao_zero_multiplier_categories(p):
+    # Delegated Regulation (EU) 2026/1221, Article 495p, and CRR Article 325u(4a): a multiplier
+    # of 0; the requirement before the multipliers keeps the weight of each category.
+    rows = [["1", "EXOTIC", 5_000_000], ["2", "REALIZED_VOL", 1_000_000], ["3", "BERMUDAN", 2_000_000],
+            ["4", "CMS_SPREAD", 3_000_000], ["5", "EXOTIC_HEDGE", 4_000_000], ["6", "OTHER_HEDGE", 6_000_000]]
+    assert ref.rrao(p, rows) == approx(50_000)
+    assert ref.rrao(p, rows, multipliers=False) == approx(50_000 + 10_000 + 2_000 + 3_000 + 40_000 + 6_000)
+
+
+def test_rrao_multiplier_is_a_parameter(p):
+    # After the transitional period the multiplier goes back to 1; any other value scales the row
+    rows = [["1", "BERMUDAN", 2_000_000], ["2", "OTHER", 1_000_000]]
+    p.rrao_multiplier["BERMUDAN"] = 1.0
+    assert ref.rrao(p, rows) == approx(2_000 + 1_000)
+    p.rrao_multiplier["OTHER"] = 0.5
+    assert ref.rrao(p, rows) == approx(2_000 + 500)
+    assert ref.rrao(p, rows, multipliers=False) == approx(2_000 + 1_000)
 
 
 # --------------------------------------------------------------------------
@@ -788,26 +835,36 @@ def test_nonnumeric_tenor_is_rejected(p):
 
 
 def test_drc_nonnumeric_maturity_or_lgd_is_rejected(p):
-    total, obl, _ = ref.drc(p, [drc_row("A", "CORP", "BBB", "SENIOR", 100, 95, maturity="abc")])
+    total, obl, _ = ref.drc(p, [drc_row("A", "CORP", "CQS3", "SENIOR", 100, 95, maturity="abc")])
     assert total == 0 and obl == {}
-    total, obl, _ = ref.drc(p, [drc_row("A", "CORP", "BBB", "SENIOR", 100, 95, lgd="x")])
+    total, obl, _ = ref.drc(p, [drc_row("A", "CORP", "CQS3", "SENIOR", 100, 95, lgd="x")])
     assert total == 0 and obl == {}
-    _, obl, _ = ref.drc(p, [drc_row("A", "CORP", "BBB", "SENIOR", 100, 95, maturity=None)])
+    _, obl, _ = ref.drc(p, [drc_row("A", "CORP", "CQS3", "SENIOR", 100, 95, maturity=None)])
     assert obl["A"][3] == approx(70)  # blank maturity: one year
 
 
 def test_drc_cash_equity_maturity_is_three_months_or_one_year(p):
-    # MAR22.16 and its FAQ: no cash-equity maturity between three months and one year.
+    # CRR Article 325x(4): no cash-equity maturity between three months and one year.
     # Equity LGD is 100%: JTD = 1.0 x 100 + (95 - 100) = 95.
     for maturity, scale in [(0.25, 0.25), (1, 1), (3, 1), (None, 1)]:
-        _, obl, _ = ref.drc(p, [drc_row("A", "CORP", "BBB", "EQUITY", 100, 95, maturity=maturity)])
+        _, obl, _ = ref.drc(p, [drc_row("A", "CORP", "CQS3", "EQUITY", 100, 95, maturity=maturity)])
         assert obl["A"][3] == approx(95 * scale), maturity
     for maturity in [0.1, 0.5, 0.99]:
-        total, obl, _ = ref.drc(p, [drc_row("A", "CORP", "BBB", "EQUITY", 100, 95, maturity=maturity)])
+        total, obl, _ = ref.drc(p, [drc_row("A", "CORP", "CQS3", "EQUITY", 100, 95, maturity=maturity)])
         assert total == 0 and obl == {}, maturity
     # The rule applies to cash equity only: a senior bond at 0.5 years is still scaled.
-    _, obl, _ = ref.drc(p, [drc_row("A", "CORP", "BBB", "SENIOR", 100, 95, maturity=0.5)])
+    _, obl, _ = ref.drc(p, [drc_row("A", "CORP", "CQS3", "SENIOR", 100, 95, maturity=0.5)])
     assert obl["A"][3] == approx(70 * 0.5)
+
+
+def test_drc_cash_equity_takes_any_maturity_with_the_parameter(p):
+    # Delegated Regulation (EU) 2026/1221, Article 495q(a): a cash equity that hedges a derivative
+    # may take the derivative's maturity. EQUITY_ANY_MATURITY lets the row in; the scaling of
+    # CRR Article 325x(3), with its three-month floor, still applies.
+    p.drc_equity_any_maturity = True
+    for maturity, scale in [(0.1, 0.25), (0.25, 0.25), (0.5, 0.5), (0.99, 0.99), (1, 1), (3, 1), (None, 1)]:
+        _, obl, _ = ref.drc(p, [drc_row("A", "CORP", "CQS3", "EQUITY", 100, 95, maturity=maturity)])
+        assert obl["A"][3] == approx(95 * scale), maturity
 
 
 def test_input_reader_reads_a_boolean_formatted_number_as_the_flag_it_shows():

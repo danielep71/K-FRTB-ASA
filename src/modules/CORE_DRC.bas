@@ -35,7 +35,7 @@ Option Private Module
 '   CORE_Config, CORE_Util, CORE_Params (the parameters must be loaded).
 '
 ' NOTES
-'   Reference: Basel Framework MAR22.10-MAR22.26.
+'   Reference: CRR Articles 325w-325y.
 '
 '   The module also runs in LibreOffice Calc with VBA support for the automated
 '   tests. It needs no references beyond the defaults.
@@ -48,7 +48,7 @@ Option Private Module
 '   rows.
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -130,12 +130,12 @@ Public Sub RunDRC(Optional ByVal validateOnly As Variant)
 '   In order:
 '     - counts the rows of In_DRC
 '     - validates each position and computes its gross jump-to-default scaled by
-'       maturity (MAR22.11-MAR22.18)
-'     - groups the positions by obligor: one bucket each (MAR22.22), the worst credit
-'       quality when positions differ (MAR22.24)
-'     - nets long and short per obligor by seniority (MAR22.19-MAR22.21)
+'       maturity (CRR Articles 325w and 325x(2)-(4))
+'     - groups the positions by obligor: one bucket each (CRR Article 325y(3)), the
+'       worst credit quality when positions differ (a reading of Article 325y(1); #142)
+'     - nets long and short per obligor by seniority (CRR Article 325x(1))
 '     - sums the obligors into buckets, applies the hedge benefit ratio and adds the
-'       bucket charges (MAR22.22-MAR22.26)
+'       bucket charges (CRR Article 325y(3)-(5))
 '
 ' ERROR POLICY
 '   Does not raise for a bad row. Errors from the callees (for example a missing
@@ -152,7 +152,7 @@ Public Sub RunDRC(Optional ByVal validateOnly As Variant)
 '   upward.
 '
 ' UPDATED
-'   2026-12-04
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -246,7 +246,7 @@ Public Sub RunDRC(Optional ByVal validateOnly As Variant)
 '------------------------------------------------------------------------------
 ' VALIDATE POSITIONS
 '------------------------------------------------------------------------------
-    'Gross JTD per position (MAR22.11-MAR22.13) and maturity scaling (MAR22.15-MAR22.18)
+    'Gross JTD per position (CRR Article 325w) and maturity scaling (CRR Article 325x(2)-(4))
         KeptCount = 0
         For RowIndex = LAYOUT_FIRST_DATA_ROW To LAYOUT_FIRST_DATA_ROW + PositionCount - 1
             Source = SH_IN_DRC & " row " & RowIndex
@@ -282,8 +282,8 @@ Public Sub RunDRC(Optional ByVal validateOnly As Variant)
                     findingCode:="DRC-LGD-NOT-NUMERIC", findingField:="LGD"
                 RowIsValid = False
             ElseIf Seniority = "EQUITY" And Not IsAllowedEquityMaturity(TableCell(InputSheet, RowIndex, 8).Value) Then
-                ' MAR22.16 and its FAQ: cash equity is three months or at least one year
-                LogMessage "ERROR", Source, "Cash equity maturity must be three months or at least one year (MAR22.16); row skipped", _
+                ' CRR Article 325x(4): cash equity is three months or one year, unless EQUITY_ANY_MATURITY is on
+                LogMessage "ERROR", Source, "Cash equity maturity must be three months or at least one year (CRR Article 325x(4)); row skipped", _
                     findingCode:="DRC-EQUITY-MATURITY", findingField:="Maturity"
                 RowIsValid = False
             Else
@@ -324,8 +324,8 @@ Public Sub RunDRC(Optional ByVal validateOnly As Variant)
 '------------------------------------------------------------------------------
 ' GROUP BY OBLIGOR
 '------------------------------------------------------------------------------
-    'One bucket per obligor (MAR22.22), and the worst credit quality, the one with the
-    'highest risk weight, when positions differ (MAR22.24)
+    'One bucket per obligor (CRR Article 325y(3)), and the worst credit quality, the one with
+    'the highest risk weight, when positions differ (a reading of Article 325y(1); #142)
         Set ObligorKeys = New Collection
         ObligorCount = 0
         ReDim ObligorName(1 To MaxL(PositionCount, 1))
@@ -357,7 +357,7 @@ Public Sub RunDRC(Optional ByVal validateOnly As Variant)
         For ObligorIndex = 1 To ObligorCount
             If ObligorSplit(ObligorIndex) Then
                 LogMessage "ERROR", SH_IN_DRC, "Obligor " & ObligorName(ObligorIndex) & _
-                    " has positions in several buckets (MAR22.22); its positions are skipped", , _
+                    " has positions in several buckets (CRR Article 325y(3)); its positions are skipped", , _
                     ObligorName(ObligorIndex), findingCode:="DRC-OBLIGOR-SPLIT", findingField:="Bucket"
             Else
                 If ObligorMixed(ObligorIndex) Then
@@ -380,7 +380,7 @@ Public Sub RunDRC(Optional ByVal validateOnly As Variant)
 '------------------------------------------------------------------------------
 ' NET LONG AND SHORT
 '------------------------------------------------------------------------------
-    'Net long/short per obligor (MAR22.19-22.21): a short offsets a long only when it ranks
+    'Net long/short per obligor (CRR Article 325x(1)): a short offsets a long only when it ranks
     'the same as, or junior to, the long. Ranks run from the most junior (1) to the most
     'senior; unused shorts carry upward.
         ReDim ObligorRW(1 To MaxL(ObligorCount, 1))
@@ -412,7 +412,7 @@ Public Sub RunDRC(Optional ByVal validateOnly As Variant)
 '------------------------------------------------------------------------------
 ' AGGREGATE THE BUCKETS
 '------------------------------------------------------------------------------
-    'Sum the obligors into buckets (MAR22.22-22.26)
+    'Sum the obligors into buckets (CRR Article 325y(3)-(5))
         BucketCount = DrcBucketCount()
         ReDim BucketLong(1 To BucketCount)
         ReDim BucketShort(1 To BucketCount)
@@ -709,7 +709,8 @@ Private Function IsAllowedEquityMaturity(ByVal v As Variant) As Boolean
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns True when the maturity of a cash equity position is allowed: blank (one
-'   year), the three-month floor or at least one year; nothing in between (MAR22.16).
+'   year), the three-month floor or at least one year; nothing in between (CRR Article
+'   325x(4)). With EQUITY_ANY_MATURITY on, every maturity is allowed.
 '
 ' INPUTS
 '   v
@@ -722,7 +723,7 @@ Private Function IsAllowedEquityMaturity(ByVal v As Variant) As Boolean
 '   The three-month floor is compared with a tolerance of 0.000001.
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -735,8 +736,9 @@ Private Function IsAllowedEquityMaturity(ByVal v As Variant) As Boolean
 '------------------------------------------------------------------------------
 ' TEST
 '------------------------------------------------------------------------------
-    'A blank maturity means one year, which is allowed
-        If IsBlank(v) Then
+    'A blank maturity means one year, which is allowed, and so is any maturity when the
+    'parameter EQUITY_ANY_MATURITY is on (Delegated Regulation (EU) 2026/1221, Article 495q(a))
+        If IsBlank(v) Or DrcEquityAnyMaturity() Then
             IsAllowedEquityMaturity = True
             Exit Function
         End If

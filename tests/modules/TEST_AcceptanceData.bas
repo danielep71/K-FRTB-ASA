@@ -222,13 +222,13 @@ Public Function AcceptanceRows() As Collection
         Items.Add Array("In_Curvature", 0, "Z5", "FX", "GBP", "GBP", Empty, 1000, 1000, 1)
         Items.Add Array("In_Curvature", 8, "Z6", "FX", "JPY", "JPY", Empty, 9000, 6000, 2)
         Items.Add Array("In_DRC", 0, "K1", "A", "CORP", "ZZZ", "SENIOR", 1, 1, 1, Empty)
-        Items.Add Array("In_DRC", 0, "K2", "A", "XXX", "A", "SENIOR", 1, 1, 1, Empty)
-        Items.Add Array("In_DRC", 0, "K3", "A", "CORP", "A", "JUNK", 1, 1, 1, Empty)
-        Items.Add Array("In_DRC", 0, "K4", "BANK_A", "CORP", "BBB", "SENIOR", 100, 100, 1, Empty)
-        Items.Add Array("In_DRC", 0, "K5", "BANK_C", "CORP", "A", "SENIOR", 1000, 1000, "abc", Empty)
-        Items.Add Array("In_DRC", 0, "K6", "BANK_C", "CORP", "A", "SENIOR", 1000, 1000, 1, "x")
-        Items.Add Array("In_DRC", 0, "K7", "BANK_D", "CORP", "A", "EQUITY", 1000, 1000, 0.5, Empty)
-        Items.Add Array("In_DRC", 0, "K8", "BANK_B", "SOV", "BBB", "SENIOR", 100, 100, 1, Empty)
+        Items.Add Array("In_DRC", 0, "K2", "A", "XXX", "CQS2", "SENIOR", 1, 1, 1, Empty)
+        Items.Add Array("In_DRC", 0, "K3", "A", "CORP", "CQS2", "JUNK", 1, 1, 1, Empty)
+        Items.Add Array("In_DRC", 0, "K4", "BANK_A", "CORP", "CQS3", "SENIOR", 100, 100, 1, Empty)
+        Items.Add Array("In_DRC", 0, "K5", "BANK_C", "CORP", "CQS2", "SENIOR", 1000, 1000, "abc", Empty)
+        Items.Add Array("In_DRC", 0, "K6", "BANK_C", "CORP", "CQS2", "SENIOR", 1000, 1000, 1, "x")
+        Items.Add Array("In_DRC", 0, "K7", "BANK_D", "CORP", "CQS2", "EQUITY", 1000, 1000, 0.5, Empty)
+        Items.Add Array("In_DRC", 0, "K8", "BANK_B", "SOV", "CQS3", "SENIOR", 100, 100, 1, Empty)
         Items.Add Array("In_RRAO", 0, "Q1", "FOO", 1000)
         Items.Add Array("In_RRAO", 0, "Q2", "OTHER", -5)
 
@@ -415,9 +415,9 @@ Public Function AcceptanceSampleExpected() As Collection
         Items.Add Array("SBM_MEDIUM", 2835873.672791)
         Items.Add Array("SBM_HIGH", 2725089.220596)
         Items.Add Array("SBM", 2937970.734435)
-        Items.Add Array("DRC_NONSEC", 636589.396433)
+        Items.Add Array("DRC_NONSEC", 613939.396433)
         Items.Add Array("RRAO", 77500)
-        Items.Add Array("TOTAL", 3652060.130867)
+        Items.Add Array("TOTAL", 3629410.130867)
         Items.Add Array("SBM_SCENARIO", "LOW")
 
 '------------------------------------------------------------------------------
@@ -477,9 +477,9 @@ Public Function AcceptanceVariantExpected() As Collection
         Items.Add Array("SBM_MEDIUM", 2835873.672791)
         Items.Add Array("SBM_HIGH", 2725089.220596)
         Items.Add Array("SBM", 2937970.734435)
-        Items.Add Array("DRC_NONSEC", 820001.360987)
+        Items.Add Array("DRC_NONSEC", 797351.360987)
         Items.Add Array("RRAO", 77500)
-        Items.Add Array("TOTAL", 3835472.095421)
+        Items.Add Array("TOTAL", 3812822.095421)
         Items.Add Array("SBM_SCENARIO", "LOW")
 
 '------------------------------------------------------------------------------
@@ -777,6 +777,7 @@ Public Function AcceptanceValidation() As Collection
         Items.Add Array("P_DRC", "D26", 7, 1, "Invalid parameter")
         Items.Add Array("P_DRC", "E19", 7, 1, "Invalid parameter")
         Items.Add Array("P_RRAO", "D7", 7, 2, "Check the risk weight")
+        Items.Add Array("P_RRAO", "E7", 7, 1, "Invalid parameter")
 
 '------------------------------------------------------------------------------
 ' RETURN VALUE
@@ -840,7 +841,7 @@ Public Function AcceptanceKeyTables() As Collection
         Items.Add Array("P_EQ", 23, 24)
         Items.Add Array("P_COM", 23, 26)
         Items.Add Array("P_FX", 7, 12)
-        Items.Add Array("P_DRC", 26, 28)
+        Items.Add Array("P_DRC", 26, 29)
 
 '------------------------------------------------------------------------------
 ' RETURN VALUE

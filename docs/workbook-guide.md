@@ -221,10 +221,10 @@ empty template's extent.
 | Navy | `README` | How to use and the input conventions; the last sheet |
 | Gold | `Control` | Run settings (`[SETTINGS]`) and the buttons Run FRTB-SA, Clear outputs and Run regression test (development builds only: `-Production` leaves out `TEST_Regression`) |
 | Gold | `In_Delta`, `In_Vega`, `In_Curvature` | Sensitivity inputs (see [methodology](methodology.md#-inputs)) |
-| Gold | `In_DRC` | Positions: obligor, bucket (`CORP`, `SOV`, `LGM`), credit quality, seniority, notional, market value, maturity, optional LGD |
-| Gold | `In_RRAO` | Category (`EXOTIC`, `OTHER`) and gross notional |
+| Gold | `In_DRC` | Positions: obligor, bucket (`CORP`, `SOV`, `LGM`), credit quality (`CQS1` to `CQS6`, `UNRATED`, `DEFAULTED`, `ZERO_RW`), seniority, notional, market value, maturity, optional LGD |
+| Gold | `In_RRAO` | Category of `RRAO_RW` on `P_RRAO` (`EXOTIC`, `OTHER` and the categories with a multiplier of 0) and gross notional |
 | Gold | `P_General`, `P_GIRR`, `P_CSR`, `P_EQ`, `P_COM`, `P_FX`, `P_DRC`, `P_RRAO` | Regulatory parameters in tagged tables (`[TAG]` heading, header row, data rows), with MAR references |
-| Blue | `Results` | Capital by risk class, component and scenario; the binding correlation scenario, SBM, DRC, RRAO and total; the run note, and a note when scenarios tie (#138) |
+| Blue | `Results` | Capital by risk class, component and scenario; the binding correlation scenario, SBM, DRC, the RRAO before and after the multipliers of its categories, and the total; the run note, and a note when scenarios tie (#138) |
 | Blue | `Out_Summary` | Key/value results used by tests |
 | Blue | `Out_RiskClass` | Capital per risk class, component and scenario; `Alternative Sb used` flag |
 | Blue | `Out_Buckets` | `Kb`, `Sb`, risk factor count and notes (`ALT_SB`, `UP`/`DOWN`, `OTHER`) per bucket |

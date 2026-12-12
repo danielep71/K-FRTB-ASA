@@ -105,6 +105,10 @@ INVALID_TABLE_VALUES = {
                            "[FX_RW_PAIRS] data row 1 (P_FX): the method must be RW or DIVISOR"),
     "pair-weight-negative": ("P_FX", "FX_RW_PAIRS", "EUR/DKK", 3, -0.0225,
                              "[FX_RW_PAIRS] data row 1 (P_FX): the risk weight is negative"),
+    "equity-any-maturity-missing": ("P_DRC", "DRC_PARAMS", "EQUITY_ANY_MATURITY", 1, "ANY_MATURITY",
+                                    "[DRC_PARAMS] (P_DRC): EQUITY_ANY_MATURITY is missing"),
+    "text-rrao-multiplier": ("P_RRAO", "RRAO_RW", "BERMUDAN", 3, "zero",
+                             "[RRAO_RW] data row 4, column 3 (P_RRAO): 'zero'"),
     "commodity-bucket-label": ("P_COM", "COM_BUCKETS", "3A", 1, "A3",
                                "[COM_BUCKETS] data row 4 (P_COM): the bucket 'A3' is not a number or a number "
                                "followed by letters"),

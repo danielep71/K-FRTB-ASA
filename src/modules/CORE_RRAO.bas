@@ -9,7 +9,7 @@ Option Private Module
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Calculates the residual risk add-on (RRAO): the gross notional of each row of
-'   In_RRAO times the risk weight of its residual risk category (exotic or other),
+'   In_RRAO times the risk weight and the multiplier of its residual risk category,
 '   summed.
 '
 ' WHY THIS EXISTS
@@ -23,8 +23,8 @@ Option Private Module
 '   Nothing at module level
 '
 ' BEHAVIOR
-'   Reads the rows of In_RRAO, logs the rows it rejects and keeps the total of the
-'   last run.
+'   Reads the rows of In_RRAO, logs the rows it rejects and keeps two totals of the
+'   last run: the add-on, and the add-on before the multipliers.
 '
 ' ERROR POLICY
 '   Invalid rows are logged as ERROR and skipped.
@@ -33,25 +33,31 @@ Option Private Module
 '   CORE_Config, CORE_Util, CORE_Params (the parameters must be loaded).
 '
 ' NOTES
-'   Reference: Basel Framework MAR23.8.
+'   Reference: CRR Article 325u; Delegated Regulation (EU) 2026/1221, Article 495p.
+'
+'   The multiplier of a category is a parameter (RRAO_RW on P_RRAO). A multiplier of 0
+'   is the transitional rule of Article 495p and the hedge exemption of Article
+'   325u(4a); the total before the multipliers keeps the calculated requirement of those
+'   rows visible, which Article 325u(4a) asks institutions to report.
 '
 '   The module also runs in LibreOffice Calc with VBA support for the automated
 '   tests. It needs no references beyond the defaults.
 '
 ' PUBLIC SURFACE
-'   RunRRAO; RraoTotal.
+'   RunRRAO; RraoTotal; RraoBeforeMultiplier.
 '
 ' STATE OWNERSHIP
-'   Owns the total of the last run. Reads In_RRAO and logs rejected rows.
+'   Owns the two totals of the last run. Reads In_RRAO and logs rejected rows.
 '
 ' UPDATED
-'   2026-10-21
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' PRIVATE STATE
 '------------------------------------------------------------------------------
     Private mTotal  As Double   'RRAO of the last run
+    Private mGross  As Double   'RRAO of the last run before the multipliers
 
 Public Function RraoTotal() As Double
 
@@ -95,6 +101,49 @@ Public Function RraoTotal() As Double
 
 End Function
 
+Public Function RraoBeforeMultiplier() As Double
+
+'
+'------------------------------------------------------------------------------
+'                 RETURN THE LAST RRAO BEFORE THE MULTIPLIERS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the RRAO of the last RunRRAO call before the multipliers of the categories.
+'
+' WHY THIS EXISTS
+'   The summary shows the calculated requirement next to the applied one, so that the
+'   effect of the categories with a multiplier of 0 stays visible.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   The sum of gross notional times risk weight, or 0 when RunRRAO has not run.
+'
+' BEHAVIOR
+'   Returns the module's total before the multipliers.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return the total of the last run before the multipliers
+        RraoBeforeMultiplier = mGross
+
+End Function
+
 Public Sub RunRRAO()
 
 '
@@ -102,7 +151,8 @@ Public Sub RunRRAO()
 '                              CALCULATE THE RRAO
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Calculates the RRAO of the rows of In_RRAO and stores the total.
+'   Calculates the RRAO of the rows of In_RRAO and stores the total, with and without
+'   the multipliers of the categories.
 '
 ' WHY THIS EXISTS
 '   The run needs the add-on for the capital total, and a row that cannot be used
@@ -112,7 +162,7 @@ Public Sub RunRRAO()
 '   None
 '
 ' RETURNS
-'   Nothing. The total is read with RraoTotal.
+'   Nothing. The totals are read with RraoTotal and RraoBeforeMultiplier.
 '
 ' BEHAVIOR
 '   Walks the rows of In_RRAO from the first data row to the first row whose first
@@ -121,7 +171,8 @@ Public Sub RunRRAO()
 '     - a gross notional that is not a number is logged as ERROR and skipped
 '     - a negative gross notional is logged as ERROR and skipped
 '     - otherwise the risk weight of the category times the gross notional is
-'       added to the total
+'       added to the total before the multipliers, and the same amount times the
+'       multiplier of the category to the total
 '
 ' ERROR POLICY
 '   Does not raise for a bad row. Errors from the callees (for example a missing
@@ -129,13 +180,13 @@ Public Sub RunRRAO()
 '
 ' DEPENDENCIES
 '   GetSheet, TableCell, IsBlank, IsNumber, ToText, ToDouble, LogMessage (CORE_Util);
-'   RraoRiskWeight (CORE_Params).
+'   RraoRiskWeight, RraoMultiplier (CORE_Params).
 '
 ' NOTES
 '   The parameters must be loaded before the call.
 '
 ' UPDATED
-'   2026-10-21
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -148,13 +199,15 @@ Public Sub RunRRAO()
     Dim Source                  As String       'Row reference for the Log
     Dim Category                As String       'Residual risk category of the row
     Dim RiskWeight              As Double       'Risk weight of the category
+    Dim Calculated              As Double       'Gross notional of the row times the risk weight
     Dim Found                   As Boolean      'True when the category is defined
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
 '------------------------------------------------------------------------------
-    'Start the total at zero
+    'Start the totals at zero
         mTotal = 0#
+        mGross = 0#
     'Locate the input sheet
         Set InputSheet = GetSheet(SH_IN_RRAO)
     'Start at the first data row
@@ -182,7 +235,9 @@ Public Sub RunRRAO()
                 LogMessage "ERROR", Source, "Gross notional must be non-negative; row skipped", _
                     findingCode:="RRAO-NOTIONAL-NEGATIVE", findingField:="GrossNotional"
             Else
-                mTotal = mTotal + RiskWeight * ToDouble(TableCell(InputSheet, RowIndex, 3).Value, 0#)
+                Calculated = RiskWeight * ToDouble(TableCell(InputSheet, RowIndex, 3).Value, 0#)
+                mGross = mGross + Calculated
+                mTotal = mTotal + Calculated * RraoMultiplier(Category)
             End If
             'Move to the next row
             RowIndex = RowIndex + 1

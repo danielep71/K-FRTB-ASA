@@ -304,8 +304,10 @@ def test_parameter_sheets_match_regulatory_defaults(lo_default_run):
     assert got.drc_rw == pytest.approx(exp.drc_rw)
     assert got.drc_seniority == exp.drc_seniority
     assert got.drc == pytest.approx(exp.drc)
+    assert got.drc_equity_any_maturity is exp.drc_equity_any_maturity is False
     assert got.drc_buckets == exp.drc_buckets
-    assert got.rrao_rw == pytest.approx(exp.rrao_rw)
+    assert got.rrao_rw == pytest.approx(exp.rrao_rw) and len(got.rrao_rw) == 7
+    assert got.rrao_multiplier == pytest.approx(exp.rrao_multiplier)
     assert got.vertices == exp.vertices
     assert sorted(got.vega_weights) == sorted(exp.vega_weights)
     assert (got.high_mult, got.low_mult, got.vega_alpha) == (1.25, 0.75, 0.01)
@@ -343,9 +345,9 @@ def test_variant_run_logs_every_invalid_row(lo_variant_run):
     # BANK_B, split across CORP and SOV, is skipped; BANK_A takes its worst quality (#142)
     assert any("BANK_B has positions in several buckets" in r[2] for r in errors)
     warnings = log_rows(lo_variant_run, "WARN")
-    assert len(warnings) == cases.EXPECTED_WARNINGS and "the worst, BBB, is used" in warnings[0][2]
+    assert len(warnings) == cases.EXPECTED_WARNINGS and "the worst, CQS3, is used" in warnings[0][2]
     drc = {r[0]: r for r in sheet_rows(lo_variant_run, "Out_DRC")}
-    assert "BANK_B" not in drc and drc["BANK_A"][2] == "BBB"
+    assert "BANK_B" not in drc and drc["BANK_A"][2] == "CQS3"
 
 
 def test_variant_run_applies_discretions(lo_variant_run, lo_default_run):
@@ -549,6 +551,89 @@ def test_vega_risk_weights_carry_other_values(lo_default_path, tmp_path):
     assert buckets["1"] == pytest.approx((50_000, 50_000)) and buckets["12"] == pytest.approx((50_000, 50_000))
     assert buckets["9"] == pytest.approx((100_000, 100_000))
     assert capital(result, "GIRR", "VEGA") == pytest.approx(80_000)
+
+
+def put_rows(wb, sheet, rows):
+    """Replace the data rows of an input sheet."""
+    ws = wb[sheet]
+    ws.delete_rows(FIRST_DATA_ROW, ws.max_row)
+    for r, line in enumerate(rows, start=FIRST_DATA_ROW):
+        for c, v in enumerate(line, start=FIRST_COL):
+            ws.cell(r, c).value = v
+
+
+DRC_ROWS: list[list[Any]] = [
+    ["J1", "STATE_A", "SOV", "ZERO_RW", "SENIOR", 1_000_000, 1_000_000, 1, None],    # Article 325y(2)
+    ["J2", "STATE_B", "SOV", "CQS3", "SENIOR", 1_000_000, 1_000_000, 1, None],
+    ["J3", "STATE_C", "SOV", "CQS3", "SENIOR", -1_000_000, -1_000_000, 1, None],
+    ["J4", "REGION_A", "LGM", "CQS1", "SENIOR", 2_000_000, 2_000_000, 1, None],      # 0.5%, not the 2% of AA
+    ["J5", "CORP_A", "CORP", "CQS5", "EQUITY", 1_000_000, 1_000_000, 0.5, None],     # a cash equity at six months
+    ["J6", "CORP_B", "CORP", "AA", "SENIOR", 1_000_000, 1_000_000, 1, None],         # not a credit quality of Table 2
+]
+
+
+def test_drc_crr_parameters_reconcile(lo_default_path, tmp_path):
+    # CRR Article 325y(1) and (2): weights by credit quality step, 0% for ZERO_RW; a cash equity
+    # between three months and one year is rejected (Article 325x(4))
+    result = run_rows(lo_default_path, tmp_path, "drc", {}, lambda wb: put_rows(wb, "In_DRC", DRC_ROWS))
+    assert reconcile(result) == []
+    errors = sorted((r[1], r[2]) for r in log_rows(result, "ERROR"))
+    assert [source for source, _ in errors] == ["In_DRC row 10", "In_DRC row 11"]
+    assert "Cash equity maturity must be three months or at least one year (CRR Article 325x(4))" in errors[0][1]
+    assert "Unknown credit quality 'AA'" in errors[1][1]
+    drc = {r[0]: r for r in sheet_rows(result, "Out_DRC")}
+    assert [drc[name][3] for name in ("STATE_A", "STATE_B", "REGION_A")] == pytest.approx([0, 0.06, 0.005])
+    summary = {r[0]: r[1] for r in sheet_rows(result, "Out_Summary")}
+    hbr = 1_500_000 / 2_250_000
+    assert summary["DRC_NONSEC"] == pytest.approx(0.06 * 750_000 * (1 - hbr) + 0.005 * 1_500_000)
+
+
+def test_drc_cash_equity_takes_any_maturity_with_the_parameter(lo_default_path, tmp_path):
+    # Delegated Regulation (EU) 2026/1221, Article 495q(a): with EQUITY_ANY_MATURITY the six-month
+    # cash equity is accepted and scaled by its maturity
+    def edit(wb):
+        put_rows(wb, "In_DRC", DRC_ROWS)
+        set_table_value(wb, "P_DRC", "DRC_PARAMS", "EQUITY_ANY_MATURITY", 2, True)
+
+    result = run_rows(lo_default_path, tmp_path, "drc-equity", {}, edit)
+    assert reconcile(result) == []
+    assert [r[1] for r in log_rows(result, "ERROR")] == ["In_DRC row 11"]
+    drc = {r[0]: r for r in sheet_rows(result, "Out_DRC")}
+    assert drc["CORP_A"][3:5] == pytest.approx((0.30, 500_000))
+
+
+RRAO_ROWS: list[list[Any]] = [
+    ["R1", "EXOTIC", 5_000_000], ["R2", "REALIZED_VOL", 1_000_000], ["R3", "BERMUDAN", 2_000_000],
+    ["R4", "CMS_SPREAD", 3_000_000], ["R5", "EXOTIC_HEDGE", 4_000_000], ["R6", "OTHER_HEDGE", 6_000_000],
+]
+
+
+def test_rrao_multipliers_reconcile(lo_default_path, tmp_path):
+    # Delegated Regulation (EU) 2026/1221, Article 495p, and CRR Article 325u(4a): a multiplier of
+    # 0, with the requirement before the multipliers on its own row
+    result = run_rows(lo_default_path, tmp_path, "rrao", {}, lambda wb: put_rows(wb, "In_RRAO", RRAO_ROWS))
+    assert reconcile(result) == [] and log_rows(result, "ERROR") == []
+    summary = {r[0]: r[1] for r in sheet_rows(result, "Out_Summary")}
+    assert summary["RRAO"] == pytest.approx(50_000)
+    assert summary["RRAO_BEFORE_MULTIPLIER"] == pytest.approx(111_000)
+    assert summary["TOTAL"] == pytest.approx(summary["SBM"] + summary["DRC_NONSEC"] + 50_000)
+    labels = {row[0]: row[2] for row in sheet_rows(result, "Results") if isinstance(row[0], str)}
+    assert labels["Residual risk add-on before multipliers"] == pytest.approx(111_000)
+    assert labels["Residual risk add-on"] == pytest.approx(50_000)
+
+
+def test_rrao_multipliers_carry_other_values(lo_default_path, tmp_path):
+    # The multiplier is a parameter: 1 after the transitional period, or any other value
+    def edit(wb):
+        put_rows(wb, "In_RRAO", RRAO_ROWS)
+        set_table_value(wb, "P_RRAO", "RRAO_RW", "BERMUDAN", 3, 1)
+        set_table_value(wb, "P_RRAO", "RRAO_RW", "EXOTIC", 3, 0.5)
+
+    result = run_rows(lo_default_path, tmp_path, "rrao-other", {}, edit)
+    assert reconcile(result) == []
+    summary = {r[0]: r[1] for r in sheet_rows(result, "Out_Summary")}
+    assert summary["RRAO"] == pytest.approx(25_000 + 2_000)
+    assert summary["RRAO_BEFORE_MULTIPLIER"] == pytest.approx(111_000)
 
 
 def test_fx_curvature_divisor_all(lo_default_path, tmp_path):

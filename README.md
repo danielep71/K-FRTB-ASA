@@ -149,7 +149,7 @@ need to **check** an FRTB-SA number:
 | Correlation scenarios | Low, medium and high for every `rho` and `gamma` (squared for curvature); SBM = max of the three totals |
 | Settings | sqrt(2) for the most liquid GIRR currencies and FX pairs, on by default (CRR Articles 325ae(3) and 325av(4)); FX curvature divisor 1.5 for options not referencing the reporting currency, or for all FX with supervisory approval |
 | DRC | Non-securitization JTD, maturity scaling, obligor netting by seniority, hedge benefit ratio per bucket |
-| RRAO | Exotic (1.0%) and other (0.1%) residual risks |
+| RRAO | Exotic (1.0%) and other (0.1%) residual risks, with a multiplier per category |
 | Input validation | Unknown risk classes, buckets, tenors and sub-types (including a vega or curvature sub-type the risk class does not define), ratings and seniorities, non-numeric amounts and the reporting currency as an FX bucket are rejected and logged |
 | Parameters | Eight `P_*` sheets with MAR references, checked against the BIS Basel Framework on 2026-10-17 |
 | Testing | Hand-calculated formula tests, an independent Python reference, headless LibreOffice runs of the VBA, an in-workbook regression test, in-workbook acceptance checks, a static VBA lint, and offline tests of the sync, export-comparison, evidence and unattended-check tools |
