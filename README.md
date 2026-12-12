@@ -4,13 +4,13 @@
 
 ### FRTB standardized approach for market risk in Excel VBA
 
-**Basel MAR21-MAR23 · Sensitivities-based method · Default risk charge · Residual risk add-on · Reconciled with an independent reference · No real portfolio data**
+**EU CRR3 · Sensitivities-based method · Default risk charge · Residual risk add-on · Reconciled with an independent reference · No real portfolio data**
 
 <br>
 
 [![Excel VBA](https://img.shields.io/badge/Excel_VBA-source_first-217346?style=for-the-badge&logo=microsoft-excel&logoColor=white)](#quick-start)
 [![Windows](https://img.shields.io/badge/Platform-Windows-0078D6?style=for-the-badge&logo=windows&logoColor=white)](#quick-start)
-[![Framework](https://img.shields.io/badge/Framework-Basel_MAR21--MAR23-1f3a5f?style=for-the-badge)](docs/methodology.md)
+[![Framework](https://img.shields.io/badge/Framework-EU_CRR3-1f3a5f?style=for-the-badge)](docs/methodology.md)
 [![Status](https://img.shields.io/badge/Status-Prototype_0.3.0-D93F0B?style=for-the-badge)](#status)
 [![Reconciliation](https://img.shields.io/badge/Reconciliation-LibreOffice_checked-2ea44f?style=for-the-badge)](docs/validation.md)
 [![Excel evidence](https://img.shields.io/badge/Excel_evidence-recorded_92f6bc1-2ea44f?style=for-the-badge)](docs/evidence/2026-12-11-excel-check-92f6bc1.md)
@@ -68,9 +68,12 @@
 > It closes the
 > [v0.3.0](https://github.com/danielep71/K-FRTB-ASA/milestone/3) milestone
 > ([closeout](docs/evidence/2026-12-11-v0.3.0-closeout.md), #448).
-> It implements the Basel standardized approach (MAR21-MAR23) in Excel VBA
-> with parameters checked against the BIS text, and every output is
-> reconciled with an independent Python reference.
+> It implements the standardized approach for market risk in Excel VBA, and
+> every output is reconciled with an independent Python reference. The
+> tagged version follows Basel MAR21-MAR23, with parameters checked against
+> the BIS text; since #472 the development version follows the EU CRR3, with
+> parameters checked against the CRR text
+> ([differences](docs/crr3-differences.md)).
 > **Desktop Excel runs are recorded on one host**, from the first run on `323260b`
 > ([evidence](docs/evidence/2026-10-31-excel-run-323260b.md)) to the
 > unattended check `tools\Check-FRTB-Excel.cmd` (#274), whose full run on
@@ -86,8 +89,9 @@
 > starting with the benchmarks against independent implementations.
 > v1.0 will certify the Excel/VBA workbook on the EU CRR3 profile, with
 > securitizations excluded ([scope](docs/SCOPE.md#v1-scope-decisions), #471);
-> the engine still follows Basel MAR21-MAR23 until #472, and no result is
-> validated for regulatory use ([validation](docs/validation.md)).
+> the engine follows the CRR since #472, the Excel check of that engine is
+> not recorded yet, and no result is validated for regulatory use
+> ([validation](docs/validation.md)).
 
 > [!NOTE]
 > The macro-enabled workbook is **not stored in the repository**.
@@ -127,7 +131,7 @@ need to **check** an FRTB-SA number:
   visible on `Out_DRC`;
 - every rejected input row is listed on `Log` with the reason, never counted
   as zero;
-- every parameter sits on an editable `P_*` sheet next to its MAR paragraph.
+- every parameter sits on an editable `P_*` sheet next to its CRR article.
 
 | Area | Status |
 | --- | --- |
@@ -155,7 +159,7 @@ need to **check** an FRTB-SA number:
 | DRC | Non-securitization JTD, maturity scaling, obligor netting by seniority, hedge benefit ratio per bucket |
 | RRAO | Exotic (1.0%) and other (0.1%) residual risks, with a multiplier per category |
 | Input validation | Unknown risk classes, buckets, tenors and sub-types (including a vega or curvature sub-type the risk class does not define), ratings and seniorities, non-numeric amounts and the reporting currency as an FX bucket are rejected and logged |
-| Parameters | Eight `P_*` sheets with MAR references, checked against the BIS Basel Framework on 2026-10-17 |
+| Parameters | Eight `P_*` sheets with CRR article references, checked against the CRR text on 2026-12-12 ([sources](docs/crr3-differences.md#sources-and-version)) |
 | Testing | Hand-calculated formula tests, an independent Python reference, headless LibreOffice runs of the VBA, an in-workbook regression test, in-workbook acceptance checks, a static VBA lint, and offline tests of the sync, export-comparison, evidence and unattended-check tools |
 | Deployment | Plain exported VBA; no add-in, COM component, DLL or extra VBA reference |
 
@@ -263,7 +267,7 @@ links a screenshot of every one of the 23 sheets.
 | Check | What it shows |
 | --- | --- |
 | VBA static lint | `Option Explicit`, module names and banners, no undeclared identifiers, no cross-module use of private procedures |
-| Hand-calculated tests | The reference reproduces small examples worked from the MAR formulas, including the points confirmed against the BIS text |
+| Hand-calculated tests | The reference reproduces small examples worked from the CRR articles, including the points where the profile differs from Basel MAR |
 | Parameter spot check | The `P_*` sheets equal an independently typed list of the regulatory values |
 | VBA reconciliation | The VBA, run headless in LibreOffice, reproduces every output of the Python reference, with and without the settings, and logs every invalid row |
 | In-workbook regression | 55 items PASS |
@@ -298,7 +302,7 @@ what is **not** validated yet.
 
 | Need | Start here |
 | --- | --- |
-| Formulas, parameters, BIS check, interpretations | [Methodology](docs/methodology.md) |
+| Formulas, parameters, interpretations, the BIS check of the prototype | [Methodology](docs/methodology.md) |
 | Source layout, build, sheets, inputs, running | [Workbook guide](docs/workbook-guide.md) |
 | Automated checks and what is not validated | [Validation](docs/validation.md) |
 | Recording a desktop Excel run and validating the record | [Excel evidence](docs/EXCEL_EVIDENCE.md) |
@@ -329,9 +333,12 @@ issue and carry no milestone (#104).
 
 ## 📜 Regulatory basis and evidence
 
-The methodology follows the Basel Framework (MAR21-MAR23, in force since
-January 1, 2023) and keeps any jurisdiction-specific implementation separate.
-Each implemented rule carries its paragraph reference; a link to a regulation
+The methodology follows the alternative standardized approach of the CRR as
+amended by CRR3 (Articles 325c to 325ay, with Delegated Regulations (EU)
+2022/2058 and 2026/1221), the only profile of v1.0. The
+[differences](docs/crr3-differences.md) from Basel MAR21-MAR23, which the
+engine followed up to the tag `basel-mar-final`, are listed one by one.
+Each implemented rule carries its article reference; a link to a regulation
 is not proof that an implementation matches it.
 [Scope](docs/SCOPE.md#source-and-validation-policy) defines the source and
 independent-validation policy.

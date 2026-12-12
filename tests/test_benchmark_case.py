@@ -116,7 +116,7 @@ def test_the_variant_leaves_out_every_row_the_run_rejects(tmp_path):
     assert rejected["vega"] == invalid["vega"]
     assert rejected["curvature"] == invalid["curvature"]  # Z6, a Boolean-formatted TRUE, is kept
     assert rejected["rrao"] == invalid["rrao"]
-    # K4 only warns; BANK_B is entered in two buckets, so both its rows go (MAR22.22)
+    # K4 only warns; BANK_B is entered in two buckets, so both its rows go (CRR Article 325y(3))
     drc_rows = ref.inputs_from_workbook(export.load_workbook(export.TEMPLATE, "invalid-rows"))["drc"]
     bank_b = {row[0] for row in drc_rows if ref._text(row[1]) == "BANK_B"}
     assert len(bank_b) == 2

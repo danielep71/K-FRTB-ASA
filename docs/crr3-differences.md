@@ -1,14 +1,15 @@
 # 🇪🇺 CRR3 differences
 
 This register lists, provision by provision, where the EU CRR3 profile
-differs from what the engine implements today, on my v1.0 scope: GIRR, CSR
+differs from Basel MAR21-MAR23, on my v1.0 scope: GIRR, CSR
 non-securitization, equity, commodity and FX; delta, vega and curvature; the
 non-securitization DRC; and the RRAO (#472, steps 1 and 2). Before #472 the
 engine followed Basel MAR21-MAR23 (the parameter sheets `P_*`, the settings
-on `Control` and the [methodology](methodology.md)), and the column "Engine
-today" describes that engine; [Progress](#progress) lists the areas already
-moved. Each difference is implemented, or recorded as not applicable, before
-the results are said to follow CRR3.
+on `Control` and the methodology of the tag `basel-mar-final`), and the
+column "Engine before #472" describes that engine. Every difference is now
+implemented or recorded as not applicable: [Progress](#progress) lists the
+areas, and the engine, its parameters and the documents cite the CRR
+articles.
 
 ## Sources and version
 
@@ -23,8 +24,8 @@ the results are said to follow CRR3.
   small market capitalization.
 - Delegated Regulation (EU) 2026/1221, Articles 495o to 495v: the
   transitional rules from January 1, 2027 to December 31, 2029.
-- For the engine side: MAR21-MAR23 as the parameter sheets cite them,
-  checked against the BIS text in force.
+- For the engine before #472: MAR21-MAR23 as the parameter sheets of the tag
+  `basel-mar-final` cite them, checked against the BIS text in force.
 
 I retrieved the texts on December 12, 2026. The register of the acts, with
 their dates, is in [scope](SCOPE.md#crr3-sources). A consolidated text has no
@@ -42,8 +43,11 @@ legal effect, so each implementation step cites the article.
 
 ## Progress
 
-#472 step 3 moves one area per pull request, with its parameters, the VBA
-engine, the reference, the expected values and the documents.
+#472 step 3 moved one area per pull request, with its parameters, the VBA
+engine, the reference, the expected values and the documents. A last pull
+request moved the remaining citations of the code, the workbook and the
+documents from the MAR paragraphs to the CRR articles, with no change of
+behavior; a MAR paragraph stays where a reading comes from a Basel FAQ.
 
 | Area | IDs | Status |
 | --- | --- | --- |
@@ -58,7 +62,7 @@ engine, the reference, the expected values and the documents.
 
 ### GIRR
 
-| ID | Provision | CRR3 | Engine today | Class |
+| ID | Provision | CRR3 | Engine before #472 | Class |
 | --- | --- | --- | --- | --- |
 | G1 | Specified currencies | The risk weights of the most liquid currencies (EUR, USD, GBP, JPY, AUD, SEK, CAD; 2022/2058 Annex I) and of the institution's domestic currency **shall** be divided by √2, for the yield, inflation and cross-currency basis weights (Article 325ae(3)). | A discretion (`GIRR_SPECIFIED_CCY_DISCRETION`, off by default, MAR21.44 "may"), applied to the same seven currencies and the reporting currency. | Rule |
 | G2 | Correlation across buckets | γ = 80% between the euro and a currency of Article 325av(3), that is an ERM II currency with a band narrower than ±15% (Article 325ag(2)); 50% otherwise. | 50% for every pair of currencies (MAR21.50). | Rule |
@@ -72,7 +76,7 @@ cross-currency basis (Article 325af).
 
 ### CSR non-securitization
 
-| ID | Provision | CRR3 | Engine today | Class |
+| ID | Provision | CRR3 | Engine before #472 | Class |
 | --- | --- | --- | --- | --- |
 | C1 | Buckets | 20 buckets (Article 325ah(1), Table 4). Bucket 1: central governments and central banks of Member States, any credit quality, 0.5%. Buckets 2-10: credit quality steps 1 to 3, with third-country sovereigns, multilateral development banks and international organisations in bucket 2 (0.5%), Member State covered bonds in bucket 9 (1.0%) and third-country covered bonds in bucket 10. Buckets 11-17: steps 4 to 6 and unrated, with covered bonds in the financials bucket 13 (12%). Bucket 18: other sector (12%). Buckets 19-20: indices (1.5%, 5%). | 18 buckets (MAR21.51-53): 1-8 IG, 9-15 HY or unrated, 16 other sector, 17-18 indices. IG covered bonds 2.5%, Member State sovereigns rated HY 2%. | Rule and Parameter |
 | C2 | Bucket 10 risk weight | 1.5% for credit quality step 1 and 2.5% for steps 2 to 3, in the same bucket (Table 4). | One risk weight per bucket; the 1.5% of MAR21.53 footnote 17 is not modeled. | Rule |
@@ -87,7 +91,7 @@ for buckets 1-18 and 80% for the indices, ρ(tenor) 65%, ρ(basis) 99.90%
 
 ### Equity
 
-| ID | Provision | CRR3 | Engine today | Class |
+| ID | Provision | CRR3 | Engine before #472 | Class |
 | --- | --- | --- | --- | --- |
 | E1 | Repo correlation in the index buckets | Between two repo sensitivities in a bucket, the correlations of Article 325aq(2) points (a) to (d) apply; point (e), the 80% of buckets 12 and 13, is not referenced (Article 325aq(3)). | 80% in buckets 12 and 13 (MAR21.78(3) refers to (a) to (e)). | Decided (O4): unchanged at 80% |
 | E2 | Bucket assignment | Large market capitalization means above EUR 1.75 billion or a member of a main index (2022/2058 Article 7); emerging and advanced economies follow Delegated Regulation (EU) 2022/1622. | Not specified. | Input |
@@ -97,7 +101,7 @@ Table 8), the correlations (Articles 325aq and 325ar).
 
 ### Commodity
 
-| ID | Provision | CRR3 | Engine today | Class |
+| ID | Provision | CRR3 | Engine before #472 | Class |
 | --- | --- | --- | --- | --- |
 | M1 | Buckets | Bucket 3 is electricity (60%); EU ETS carbon trading is bucket 3a (40%) and non-EU ETS carbon trading bucket 3b (60%) (Article 325as, Table 9). | Bucket 3, electricity and carbon trading, 60% (MAR21.82). | Rule and Parameter |
 | M2 | Correlations of 3a and 3b | Table 10 (Article 325at(3)) keeps a single row for bucket 3, "electricity and carbon trading", 40%; Article 325au sets γ by bucket number. | n/a | Parameter (decided in O5) |
@@ -109,7 +113,7 @@ Unchanged: the other risk weights, ρ(commodity) for the other buckets,
 
 ### FX
 
-| ID | Provision | CRR3 | Engine today | Class |
+| ID | Provision | CRR3 | Engine before #472 | Class |
 | --- | --- | --- | --- | --- |
 | F1 | Specified pairs | The risk weight of the most liquid currency pairs **shall** be divided by √2 (Article 325av(4)). The pairs are the 202 pairs listed in 2022/2058 Annex II, among 23 currencies; there is no first-order cross rule. With EUR as the reporting currency the qualifying currencies are the same 19 as today; with another reporting currency they differ. | A discretion (`FX_SPECIFIED_PAIR_DISCRETION`, off by default, MAR21.88 "may"): 23 listed pairs and their first-order crosses. | Rule and Parameter |
 | F2 | ERM II currencies | Against the euro, 15% / 3 = 5%, or the narrower agreed fluctuation band where there is one (Article 325av(2) and (3)). | 15%. | Rule and Parameter |
@@ -117,11 +121,11 @@ Unchanged: the other risk weights, ρ(commodity) for the other buckets,
 
 Unchanged: 15% (Article 325av(1)), γ 60% (Article 325aw), the FX curvature
 divisor of 1.5 (Article 325q(5), a discretion) and its general form with
-permission (Article 325q(6)), both settings today.
+permission (Article 325q(6)), both settings.
 
 ### Vega and curvature
 
-| ID | Provision | CRR3 | Engine today | Class |
+| ID | Provision | CRR3 | Engine before #472 | Class |
 | --- | --- | --- | --- | --- |
 | V1 | Vega risk weights | A table: 100% for every risk class, 77.78% for equity large cap and indices (Article 325ax(2)). There is no liquidity horizon formula. | min(55% × √(LH / 10), 100%) with liquidity horizons (MAR21.92): 77.7817% for equity large cap and indices, a relative difference of 2.2 × 10⁻⁵ from the table. | Parameter |
 
@@ -133,7 +137,7 @@ and (6), 325ay(5)).
 
 ### Aggregation
 
-| ID | Provision | CRR3 | Engine today | Class |
+| ID | Provision | CRR3 | Engine before #472 | Class |
 | --- | --- | --- | --- | --- |
 | A1 | Phase-in multiplier | Until December 31, 2029, the result of the sensitivities-based method (Article 325h(4)) is multiplied by 0.9 (Delegated Regulation (EU) 2026/1221, Article 495s(1), mandatory). | No multiplier. | Rule |
 
@@ -143,7 +147,7 @@ DRC plus RRAO (Article 325c(2)).
 
 ### Default risk, non-securitization
 
-| ID | Provision | CRR3 | Engine today | Class |
+| ID | Provision | CRR3 | Engine before #472 | Class |
 | --- | --- | --- | --- | --- |
 | D1 | Risk weights | By credit quality step (Article 325y(1), Table 2): step 1 0.5%, step 2 3%, step 3 6%, step 4 15%, step 5 30%, step 6 50%, unrated 15%, defaulted 100%. Step 1 covers AAA to AA-, so an AA exposure moves from 2% to 0.5%. | By rating band (MAR22.24): AAA 0.5%, AA 2%, A 3%, BBB 6%, BB 15%, B 30%, CCC 50%, unrated 15%, defaulted 100%. | Rule and Parameter |
 | D2 | Zero risk weight | An exposure that would get 0% under the standardized approach for credit risk **shall** get a 0% default risk weight (Article 325y(2)). | No such treatment; MAR22.7 leaves it to national discretion. | Rule |
@@ -157,7 +161,7 @@ buckets (Article 325y(3)-(5)).
 
 ### Residual risk add-on
 
-| ID | Provision | CRR3 | Engine today | Class |
+| ID | Provision | CRR3 | Engine before #472 | Class |
 | --- | --- | --- | --- | --- |
 | R1 | Zero multiplier | Until December 31, 2029, a multiplier of 0 for instruments that reference future realized volatility, options exercisable on a finite set of dates, and options on the spread between two constant maturity swap rates in one currency, each when nothing else makes them subject to the add-on (Delegated Regulation (EU) 2026/1221, Article 495p, mandatory). | Every row is weighted by its category. | Rule |
 | R2 | Hedge exemption | With permission and until December 31, 2032, hedges of positions with residual risks are exempt (Article 325u(4a)); the criteria are an EBA final draft, not yet adopted. | No such option. | Discretion (input) |
@@ -186,11 +190,13 @@ securitizations, which v1.0 excludes.
 - The curvature treatment of instruments without optionality (Article
   325e(3)): it changes which curvature inputs are entered, not the
   calculation.
-- The base currency (Article 325q(7)): not implemented today, and it stays
-  out of v1.0.
+- The base currency (Article 325q(7)): not implemented, and it stays out of
+  v1.0.
 - The sensitivity definitions (Articles 325r-325t): the workbook takes
-  sensitivities as inputs, and the shifts are those of MAR21.19-MAR21.25,
-  for example a 1% relative shift divided by 0.01 for equity spot and vega.
+  sensitivities as inputs. Its input notes describe the shifts as
+  MAR21.19-MAR21.25 do, for example a 1% relative shift divided by 0.01 for
+  equity spot and vega; the consolidated text shows the formulas of Articles
+  325r and 325s as images, and I did not compare them one by one.
 - Securitizations (Articles 325n, 325z-325ad, 325ak-325ao), excluded from
   v1.0 ([scope](SCOPE.md#v1-scope-decisions)).
 
@@ -205,9 +211,9 @@ the text leaves room.
 | ID | Question | Decision |
 | --- | --- | --- |
 | O1 | Article 325ae(3) names the institution's domestic currency, not the reporting currency. | The domestic currency is the reporting currency (`REPORTING_CCY`); no new setting. |
-| O2 | Article 325l(7) defines GIRR vega risk factors on risk-free rates only; the engine also takes inflation and cross-currency basis vega sub-types (MAR21.8 FAQ4). | They stay as today. The CRR does not name these risk factors, so their treatment is a recorded interpretation that keeps their volatility risk in the charge. |
+| O2 | Article 325l(7) defines GIRR vega risk factors on risk-free rates only; the engine also takes inflation and cross-currency basis vega sub-types (MAR21.8 FAQ4). | They stay as before #472. The CRR does not name these risk factors, so their treatment is a recorded interpretation that keeps their volatility risk in the charge. |
 | O3 | Article 325aj, read literally, gives γ(rating) = 50% between the index buckets 19 and 20, and counts bucket 1 as credit quality steps 1 to 3 only in point (a). | The literal reading: γ(rating) = 50% between buckets 19 and 20 (γ = 75% × 50%), and between bucket 1 and each index bucket, since points (c) and (d) do not count bucket 1 in either category. |
-| O4 | Article 325aq(3) sets no repo correlation in the index buckets 12 and 13 (E1). | 80%, as for spot in those buckets (Article 325aq(2)(e)) and as today. |
+| O4 | Article 325aq(3) sets no repo correlation in the index buckets 12 and 13 (E1). | 80%, as for spot in those buckets (Article 325aq(2)(e)) and as before #472. |
 | O5 | Which ρ(commodity) applies in buckets 3a and 3b, and are they inside "buckets 1 to 10" of Article 325au (M2)? | 40%, the single row of Table 10 for electricity and carbon trading, for buckets 3, 3a and 3b; all three are inside buckets 1 to 10, so γ = 20% to the other buckets 1 to 10. |
 | O6 | Without a 0-year commodity vertex (M3), where does a spot sensitivity go? | To the 0.25-year vertex, the shortest one, with a note in the log. |
 | O7 | The optional LGD override on `In_DRC` has no basis in Article 325w beyond the alternative methodologies of Article 325w(7). | It stays, documented as reserved for the cases of Article 325w(7) and Delegated Regulation (EU) 2022/2257. |
@@ -221,8 +227,8 @@ parameter (`SBM_MULTIPLIER`, `RHO_TENOR_DIVISOR`, the column `Multiplier` of
 
 ## Effect on the sample
 
-These sample rows are touched; step 4 derives the new expected values and
-says by how much each result changes.
+These sample rows are touched; each point says by how much the result
+changes.
 
 - GIRR: the EUR and USD weights are divided by √2 (G1), and the basis row
   D010 names the euro as its base (G4). The sample has one inflation curve

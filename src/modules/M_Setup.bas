@@ -8,7 +8,7 @@ Option Explicit
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Builds the workbook from an empty one: every sheet with the K-FRTB-ASA frame (brand bar,
-'   title bar, subtitle, tab color), the default regulatory parameters (Basel MAR21-MAR23),
+'   title bar, subtitle, tab color), the default regulatory parameters (CRR, EU profile),
 '   a synthetic sample portfolio, the buttons and the expected results of the regression
 '   test.
 '
@@ -62,9 +62,10 @@ Option Explicit
 '   gridlines and frozen panes.
 '
 ' REFERENCE
-'   Parameter values: Basel Framework MAR21-MAR23 (in force 1 January 2023), checked against
-'   the BIS text on 2026-10-17. Verify them against the regulation that applies to you
-'   before relying on any result.
+'   Parameter values: the CRR (Regulation (EU) No 575/2013), Articles 325c to 325ay, in the
+'   consolidated text of January 1, 2027, with Delegated Regulations (EU) 2022/2058 and
+'   2026/1221, checked against those texts on 2026-12-12 (docs/crr3-differences.md). Verify
+'   them against the regulation that applies to you before relying on any result.
 '
 ' UPDATED
 '   2026-11-20
@@ -1060,7 +1061,7 @@ Private Sub PutRow(ByVal ws As Object, ByVal r As Long, ByVal values As Variant)
 '   Writes a list of values into one row of the table area, from the first table column (C).
 '
 ' WHY THIS EXISTS
-'   Text is stored as text, so that a reference such as "MAR21.54" is never converted to a
+'   Text is stored as text, so that a reference such as "325ah" is never converted to a
 '   date or a number.
 '
 ' INPUTS
@@ -1077,7 +1078,7 @@ Private Sub PutRow(ByVal ws As Object, ByVal r As Long, ByVal values As Variant)
 '   A non-empty text value gets the Text number format ("@") before it is written.
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -2145,7 +2146,7 @@ Private Sub BuildReadme()
     'Locate the README sheet
         Set ReadmeSheet = GetSheet(SH_README)
     'Write the frame and set the column widths
-        ApplyFrame ReadmeSheet, "ReadMe", APP_TITLE & " (Basel MAR21-MAR23) in Excel VBA. Version " & APP_VERSION & _
+        ApplyFrame ReadmeSheet, "ReadMe", APP_TITLE & " (CRR Articles 325c-325ay) in Excel VBA. Version " & APP_VERSION & _
             ": results are not validated for regulatory use.", 4
         SetWidths ReadmeSheet, Array(55, 150)
 
@@ -2172,7 +2173,7 @@ Private Sub BuildReadme()
             "Qualifier", "GIRR: curve name; XCCY: the currency the basis is over, EUR or USD; INFLATION: not read, one risk factor per currency. CSR_NS and EQ: issuer or index. COM: commodity. FX: the currency.", _
             "Sub-type", "GIRR: YIELD, INFLATION or XCCY; curvature YIELD only. CSR_NS: BOND or CDS. EQ: SPOT or REPO; vega and curvature SPOT only. COM: delivery location. FX: none.", _
             "Tenors", "GIRR 0.25-30y, CSR 0.5-10y, COM 0.25-30y (0, spot, goes to 0.25y); vega option and GIRR underlying maturities 0.5, 1, 3, 5, 10y. GIRR INFLATION and XCCY vega: option maturity only.", _
-            "Amounts", "Sensitivities as defined in MAR21.19-26 (for example GIRR: PV change for 1bp / 0.0001). Vega: vega x implied volatility. Curvature: CVR up and CVR down per risk factor; References reporting ccy TRUE marks FX options that reference the reporting currency (CRR Article 325q(5)).", _
+            "Amounts", "Sensitivities as defined in CRR Articles 325r and 325s (for example GIRR: PV change for 1bp / 0.0001). Vega: vega x implied volatility. Curvature: CVR up and CVR down per risk factor; References reporting ccy TRUE marks FX options that reference the reporting currency (CRR Article 325q(5)).", _
             "DRC", "Signed notional and market value (negative for shorts), maturity in years (cash equity: 0.25 or at least 1, CRR Article 325x(4)), bucket CORP, SOV or LGM, credit quality CQS1 ... CQS6, UNRATED, DEFAULTED or ZERO_RW, seniority EQUITY, NON_SENIOR, SENIOR or COVERED."))
     'Write the "Sheet map" block
         RowIndex = RowIndex + 1
@@ -2331,7 +2332,7 @@ Private Sub BuildHome()
 '   None
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -2362,7 +2363,7 @@ Private Sub BuildHome()
         WriteSectionHeading HomeSheet, RowIndex, "What " & APP_NAME & " does", 3
         WriteTableHeader HomeSheet, RowIndex + 1, Array("Topic", "Kind", "Description"), COLOR_INPUT_HEADER
         RowIndex = RowIndex + 2
-        PutRow HomeSheet, RowIndex, Array("Calculates", "Capital", "The standardized approach capital requirement of the Basel Framework (MAR21-MAR23): SBM, the default risk charge and the RRAO.")
+        PutRow HomeSheet, RowIndex, Array("Calculates", "Capital", "The own funds requirement for market risk under the alternative standardized approach of the CRR (Articles 325c-325ay): SBM, the default risk charge and the RRAO.")
         PutRow HomeSheet, RowIndex + 1, Array("Does not cover", "Out of scope", "CSR securitization, the correlation trading portfolio, securitization DRC, jurisdiction profiles and the pricing of sensitivities.")
         PutRow HomeSheet, RowIndex + 2, Array("Status", "Prototype", "Results are not validated for regulatory use. The README sheet has the input conventions.")
         FormatDataRows HomeSheet, RowIndex, RowIndex + 2, 3, 0, "", False
@@ -3306,7 +3307,7 @@ Private Sub BuildOutputSheets()
 '------------------------------------------------------------------------------
     'Build the Out_RiskClass sheet
         Set OutputSheet = GetSheet(SH_OUT_CLASS)
-        ApplyFrame OutputSheet, "Out_RiskClass", "Capital per risk class, component and scenario; Alternative Sb used = Y when the alternative Sb of MAR21.4(5)(b) applied.", 9
+        ApplyFrame OutputSheet, "Out_RiskClass", "Capital per risk class, component and scenario; Alternative Sb used = Y when the alternative Sb of CRR Article 325f(8) applied.", 9
         SetWidths OutputSheet, Array(12, 13, 11, 16, 9, 13)
         WriteOutputPlaceholder OutputSheet
 
@@ -3374,11 +3375,11 @@ Private Sub BuildInputSheets()
 ' BUILD THE SHEETS
 '------------------------------------------------------------------------------
     'Build the delta input sheet
-        BuildInputSheet SH_IN_DELTA, "Delta sensitivities in the reporting currency; rows with the same risk factor are netted (MAR21.4(2)).", _
+        BuildInputSheet SH_IN_DELTA, "Delta sensitivities in the reporting currency; rows with the same risk factor are netted (CRR Article 325f(5)).", _
             Array("ID", "RiskClass", "Bucket", "Qualifier", "SubType", "Tenor", "Sensitivity", "Comment"), _
             Array(10, 16, 12, 18, 13, 10, 16, 34), Array("", "", "", "", "", FMT_YEARS, FMT_AMOUNT, "")
     'Build the vega input sheet
-        BuildInputSheet SH_IN_VEGA, "Vega x implied volatility per option maturity (and GIRR YIELD underlying maturity; GIRR INFLATION and XCCY: none), MAR21.25 and MAR21.8 FAQ4.", _
+        BuildInputSheet SH_IN_VEGA, "Vega x implied volatility per option maturity (and GIRR YIELD underlying maturity; GIRR INFLATION and XCCY: none), CRR Article 325s and MAR21.8 FAQ4.", _
             Array("ID", "RiskClass", "Bucket", "Qualifier", "SubType", "OptionMaturity", "UnderlyingMaturity", "Sensitivity", "Comment"), _
             Array(10, 16, 12, 18, 13, 18, 22, 16, 34), Array("", "", "", "", "", FMT_YEARS, FMT_YEARS, FMT_AMOUNT, "")
     'Build the curvature input sheet
@@ -3589,10 +3590,10 @@ Private Function InputNotes(ByVal sheetName As String) As Variant
                     "(blank) or REPO. COM: delivery location, free text. FX: none."
                 Notes(6) = "Years, on a regulatory vertex only: GIRR YIELD 0.25, 0.5, 1, 2, 3, 5, 10, 15, 20, 30; CSR_NS " & _
                     "0.5, 1, 3, 5, 10; COM 0.25 ... 30 (0, spot, goes to 0.25). GIRR INFLATION and XCCY, EQ and FX: not read. " & _
-                    "Assign other maturities to the vertices first (MAR21.8)."
-                Notes(7) = "In the reporting currency, as MAR21.19-MAR21.24 define it: GIRR and CSR_NS, PV change for 1 bp /" & _
+                    "Assign other maturities to the vertices first (CRR Articles 325l(1), 325m(1), 325p(2))."
+                Notes(7) = "In the reporting currency, as CRR Article 325r defines it: GIRR and CSR_NS, PV change for 1 bp /" & _
                     " 0.0001; EQ, COM and FX, PV change for a 1% relative shift / 0.01. Rows with the same risk " & _
-                    "factor are netted (MAR21.4(2))."
+                    "factor are netted (CRR Article 325f(5))."
                 Notes(8) = CommentNote
             Case SH_IN_VEGA
                 ReDim Notes(1 To 9)
@@ -3606,7 +3607,7 @@ Private Function InputNotes(ByVal sheetName As String) As Variant
                 Notes(6) = "Years, on a vega vertex: 0.5, 1, 3, 5 or 10."
                 Notes(7) = "GIRR YIELD only: the residual maturity of the underlying, 0.5, 1, 3, 5 or 10 years. Blank on " & _
                     "every other row; GIRR INFLATION and XCCY take the option maturity only (MAR21.8 FAQ4)."
-                Notes(8) = "Vega times implied volatility, in the reporting currency (MAR21.25)."
+                Notes(8) = "Vega times implied volatility, in the reporting currency (CRR Article 325s)."
                 Notes(9) = CommentNote
             Case SH_IN_CURV
                 ReDim Notes(1 To 9)
@@ -3783,9 +3784,9 @@ Private Sub WriteParamGeneral()
 '     - VEGA: the option maturity correlation parameter (CRR Article 325ay(1))
 '     - VEGA_RW: the vega risk weights by risk class and bucket (CRR Article 325ax(2),
 '       Table 1)
-'     - VERTICES: the tenors of GIRR, CSR, COM and the vega maturities (MAR21.8, MAR21.9;
-'       commodity: CRR Article 325p(2), which has no 0-year vertex; vega: CRR Articles
-'       325l(7), 325m(2), 325o(3), 325p(3) and 325q(2))
+'     - VERTICES: the tenors of GIRR, CSR, COM and the vega maturities (CRR Articles
+'       325l(1) and 325m(1); commodity: Article 325p(2), which has no 0-year vertex; vega:
+'       Articles 325l(7), 325m(2), 325o(3), 325p(3) and 325q(2))
 '     - AGGREGATION: the multiplier of the sensitivities-based method (Delegated
 '       Regulation (EU) 2026/1221, Article 495s(1))
 '
@@ -3854,8 +3855,8 @@ Private Sub WriteParamGeneral()
 '------------------------------------------------------------------------------
     'Write the regulatory vertices
         RowIndex = PutTable(GeneralSheet, RowIndex + 9, "VERTICES", "Regulatory vertices (years)", Array("Code", "Value", "Reference"))
-        PutRow GeneralSheet, RowIndex, Array("GIRR_TENORS", "0.25,0.5,1,2,3,5,10,15,20,30", "MAR21.8(1)")
-        PutRow GeneralSheet, RowIndex + 1, Array("CSR_TENORS", "0.5,1,3,5,10", "MAR21.9(1)")
+        PutRow GeneralSheet, RowIndex, Array("GIRR_TENORS", "0.25,0.5,1,2,3,5,10,15,20,30", "Article 325l(1)")
+        PutRow GeneralSheet, RowIndex + 1, Array("CSR_TENORS", "0.5,1,3,5,10", "Article 325m(1)")
         PutRow GeneralSheet, RowIndex + 2, Array("COM_TENORS", "0.25,0.5,1,2,3,5,10,15,20,30", "Article 325p(2)")
         PutRow GeneralSheet, RowIndex + 3, Array("VEGA_MATURITIES", "0.5,1,3,5,10", "Articles 325l(7), 325m(2), 325o(3), 325p(3), 325q(2)")
         FormatParamRows GeneralSheet, RowIndex, RowIndex + 3, 3, 2, 2, "", True

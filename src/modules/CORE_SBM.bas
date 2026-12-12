@@ -8,9 +8,9 @@ Option Private Module
 ' MODULE: CORE_SBM
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Calculates the sensitivities-based method (MAR21): delta, vega and curvature capital for
-'   GIRR, CSR non-securitization, equity, commodity and FX under the low, medium and high
-'   correlation scenarios.
+'   Calculates the sensitivities-based method (CRR Articles 325d-325h): delta, vega and
+'   curvature capital for GIRR, CSR non-securitization, equity, commodity and FX under the
+'   low, medium and high correlation scenarios.
 '
 ' WHY THIS EXISTS
 '   The sensitivities-based method is a capital component of its own, next to the default
@@ -49,7 +49,7 @@ Option Private Module
 '   Out_RiskClass and logs rejected rows.
 '
 ' REFERENCE
-'   Basel Framework MAR21.4-MAR21.101.
+'   CRR (Regulation (EU) No 575/2013), Articles 325d-325h, 325l-325q and 325ae-325ay.
 '
 ' UPDATED
 '   2026-11-15
@@ -291,7 +291,7 @@ Public Function SbmScenarioTotal(ByVal scen As Long) As Double
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the simple sum of delta, vega and curvature capital across risk classes for one
-'   scenario (MAR21.7).
+'   scenario (CRR Article 325h(3)).
 '
 ' WHY THIS EXISTS
 '   The total of the method for a scenario is read by callers; it is not stored.
@@ -317,7 +317,7 @@ Public Function SbmScenarioTotal(ByVal scen As Long) As Double
 '   None
 '
 ' UPDATED
-'   2026-11-15
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -463,7 +463,7 @@ Private Sub AddRiskFactor( _
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Adds a risk factor to the store, or nets the amounts into an existing identical one
-'   (MAR21.4(2)).
+'   (CRR Article 325f(5)).
 '
 ' WHY THIS EXISTS
 '   Identical risk factors are netted before the bucket calculation.
@@ -942,8 +942,8 @@ Private Function IsNameSubType( _
 ' WHY THIS EXISTS
 '   Vega and curvature take the sub-types of the delta that are the same risk factor:
 '   the bond or CDS curve of a CSR issuer, and the equity spot price. Equity repo
-'   rates have no vega or curvature (MAR21.12); a commodity sub-type is the delivery
-'   location and stays free text.
+'   rates have no vega or curvature (CRR Article 325o(3) and (4)); a commodity sub-type is
+'   the delivery location and stays free text.
 '
 ' INPUTS
 '   rc
@@ -975,7 +975,7 @@ Private Function IsNameSubType( _
 '   None
 '
 ' UPDATED
-'   2026-11-15
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1163,7 +1163,8 @@ Private Sub LoadVega()
                         End Select
                     Case RC_CSR, RC_EQ, RC_COM
                         ' Vega risk factors are the underlying name and the option
-                        ' maturity: no bond/CDS basis or delivery location (MAR21.94 FAQ)
+                        ' maturity: no bond/CDS basis or delivery location (CRR Articles
+                        ' 325m(2), 325o(3) and 325p(3))
                         If Not IsNameSubType(RiskClass, SubType, Source, "vega") Then RowIsValid = False
                         SubType = vbNullString
                         UnderlyingMaturity = 0#
@@ -1311,7 +1312,8 @@ Private Sub LoadCurvature()
                 Select Case RiskClass
                     Case RC_GIRR
                         ' All curves of a currency are shifted together: one risk factor
-                        ' per bucket, with no inflation or cross-currency basis curvature (MAR21.8)
+                        ' per bucket, with no inflation or cross-currency basis curvature
+                        ' (CRR Article 325l(8) and (9))
                         If SubType <> vbNullString And SubType <> "YIELD" Then
                             LogMessage "ERROR", Source, "GIRR curvature takes sub-type YIELD or none: inflation and cross-currency basis have no curvature; row skipped", _
                                 findingCode:="SBM-GIRR-SUBTYPE", findingField:="SubType"
@@ -1321,7 +1323,8 @@ Private Sub LoadCurvature()
                         SubType = vbNullString
                     Case RC_CSR, RC_EQ, RC_COM
                         ' One curvature risk factor per issuer or commodity: bond and
-                        ' CDS curves, and delivery locations, are not separate (MAR21.8-MAR21.14)
+                        ' CDS curves, and delivery locations, are not separate (CRR Articles
+                        ' 325m(4), 325o(4) and 325p(4))
                         If Not IsNameSubType(RiskClass, SubType, Source, "curvature") Then RowIsValid = False
                         SubType = vbNullString
                     Case RC_FX
@@ -1645,7 +1648,8 @@ Private Function UnderlyingCorrelation( _
 ' PURPOSE
 '   Returns the delta correlation restricted to the dimension that vega and curvature risk
 '   factors share with delta: the name for CSR and equity, the commodity for commodity
-'   (MAR21.94 and MAR21.100 with their FAQs).
+'   (CRR Article 325ay(2) and (5); the reading follows MAR21.94 and MAR21.100 with their
+'   FAQs).
 '
 ' INPUTS
 '   rc
@@ -1662,7 +1666,7 @@ Private Function UnderlyingCorrelation( _
 '   equity, the commodity correlation for commodity, and 1 for any other risk class.
 '
 ' UPDATED
-'   2026-11-15
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1693,8 +1697,11 @@ Private Function GirrVegaUnderlyingCorrelation(ByVal i As Long, ByVal j As Long)
 '                 RETURN THE GIRR VEGA UNDERLYING CORRELATION
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Returns the delta correlation of the GIRR delta risk factors two vega risk factors
-'   correspond to (MAR21.94, MAR21.46-49).
+'   Returns the correlation of the underlyings of two GIRR vega risk factors: the
+'   underlying maturity correlation of CRR Article 325ay(1) between two yield surfaces,
+'   and the delta correlations of Article 325af for the inflation and cross-currency basis
+'   sub-types, which the CRR does not name (MAR21.8 FAQ4; docs/crr3-differences.md,
+'   decision O2).
 '
 ' INPUTS
 '   i, j
@@ -1706,7 +1713,7 @@ Private Function GirrVegaUnderlyingCorrelation(ByVal i As Long, ByVal j As Long)
 '   GirrRhoDiffCurve when both are inflation, and GirrRhoInflation in the remaining case.
 '
 ' UPDATED
-'   2026-11-15
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -2082,14 +2089,14 @@ Private Sub ComputeRiskClass(ByVal comp As Long, ByVal rcIdx As Long)
 '     - for each scenario and bucket: delta and vega take Sb as the sum of the weighted
 '       sensitivities and Kb from the correlated sum of squares (the sum of the absolute
 '       weighted sensitivities for an other bucket); curvature computes K for the up and
-'       the down amounts, keeps the larger (ties broken by the larger sum, MAR21.5(3)) and
-'       takes the matching sum as Sb
+'       the down amounts, keeps the larger (CRR Article 325g(4); ties broken by the larger
+'       sum, as in MAR21.5(3)) and takes the matching sum as Sb
 '     - aggregates across buckets with AcrossBuckets; when the sum is negative for delta
 '       or vega, repeats it with the alternative Sb = max(min(sum WS, Kb), -Kb)
-'       (MAR21.4(5)(b))
+'       (CRR Article 325f(8))
 '     - stores the capital: the square root of the aggregate, floored at 0. The other
 '       buckets are inside it like every bucket, with the gamma of the tables (0%,
-'       MAR21.57, MAR21.80(2); #458)
+'       CRR Articles 325aj and 325ar(b); #458)
 '     - writes one Out_Buckets row per bucket with Kb, Sb, the number of risk factors and
 '       a note (UP, DOWN, OTHER, ALT_SB)
 '
@@ -2102,10 +2109,10 @@ Private Sub ComputeRiskClass(ByVal comp As Long, ByVal rcIdx As Long)
 '   IsOtherBucket (CORE_Params); PairCorrelation, AcrossBuckets, WriteBucketRow.
 '
 ' NOTES
-'   Kb and Sb follow the notation of MAR21.4.
+'   Kb and Sb follow the notation of CRR Articles 325f and 325g.
 '
 ' UPDATED
-'   2026-12-11
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -2253,7 +2260,8 @@ Private Sub ComputeRiskClass(ByVal comp As Long, ByVal rcIdx As Long)
                         KbUp = Sqr(MaxD(KbUp, 0#))
                         KbDown = Sqr(MaxD(KbDown, 0#))
                     End If
-                    ' Scenario selection (MAR21.5(3)): larger K, ties broken by larger sum
+                    ' Scenario selection (CRR Article 325g(4)): larger K; ties broken by the
+                    ' larger sum, as in MAR21.5(3)
                     If NearlyEqual(KbUp, KbDown) Then
                         If SbUp > SbDown Then
                             BucketNote(BucketIndex) = "UP"
@@ -2307,7 +2315,7 @@ Private Sub ComputeRiskClass(ByVal comp As Long, ByVal rcIdx As Long)
             SumSquares = AcrossBuckets(comp, RiskClass, BucketCount, Labels, BucketKb, BucketSb, ScenarioIndex, _
                 False)
             If SumSquares < 0# And comp <> COMP_CURV Then
-                ' Alternative specification Sb = max(min(sum WS, Kb), -Kb) (MAR21.4(5)(b))
+                ' Alternative specification Sb = max(min(sum WS, Kb), -Kb) (CRR Article 325f(8))
                 AltUsed = True
                 SumSquares = AcrossBuckets(comp, RiskClass, BucketCount, Labels, BucketKb, BucketSb, _
                     ScenarioIndex, True)

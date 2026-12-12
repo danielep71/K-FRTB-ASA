@@ -1,6 +1,6 @@
 """Hand-calculated checks of the reference implementation.
 
-Each expected value is written out from the MAR21-MAR23 formulas with the
+Each expected value is written out from the CRR formulas with the
 numbers of a small, explicit example, so that the reference (and through
 reconciliation the VBA engine) is tied to arithmetic that can be followed
 on paper.
@@ -34,7 +34,7 @@ SQRT2 = math.sqrt(2)
 
 
 # --------------------------------------------------------------------------
-# Correlation scenarios (MAR21.6)
+# Correlation scenarios (CRR Article 325h(2))
 # --------------------------------------------------------------------------
 @pytest.mark.parametrize(
     "rho, low, high",
@@ -182,7 +182,7 @@ def test_csr_alternative_sb(p):
     k1 = math.sqrt(2 * 15_000**2 + 2 * 0.35 * 15_000**2)
     k2 = math.sqrt(20_000**2 + 18_000**2 + 2 * 0.35 * 0.65 * 20_000 * 18_000)
     s1, s2 = 30_000.0, -38_000.0
-    assert k1**2 + k2**2 + 2 * 0.75 * s1 * s2 < 0  # radicand negative: MAR21.4(5)(b)
+    assert k1**2 + k2**2 + 2 * 0.75 * s1 * s2 < 0  # radicand negative: CRR Article 325f(8)
     s1a, s2a = min(s1, k1), max(s2, -k2)
     assert alt["CSR_NS"]["MEDIUM"]
     assert capital["CSR_NS"]["MEDIUM"] == approx(math.sqrt(k1**2 + k2**2 + 2 * 0.75 * s1a * s2a))
@@ -198,8 +198,8 @@ OTHER_CSR_ROWS = [
 
 def test_csr_other_sector_bucket_inside_the_square_root_with_zero_gamma(p):
     # CRR Article 325ai(2): Kb of bucket 18 is the sum of |WS|, within the bucket only.
-    # MAR21.4(5) and Article 325aj, Table 5: across buckets it stays inside the square root,
-    # with gamma 0% to every other bucket; only bucket 25 is added outside (MAR21.71) (#458).
+    # Articles 325f(8) and 325aj, Table 5: across buckets it stays inside the square root,
+    # with gamma 0% to every other bucket; only bucket 25 is added outside (Article 325ao(2)) (#458).
     capital, _, buckets = run_delta(p, CSR_ROWS[:2] + OTHER_CSR_ROWS)
     k1 = math.sqrt(2 * 15_000**2 + 2 * 0.35 * 15_000**2)
     assert buckets[("CSR_NS", "MEDIUM", "18")][0] == approx(24_000 + 18_000)
@@ -471,7 +471,7 @@ def test_vega_sub_types_outside_girr(p):
     assert sorted((f.rc, f.qual, f.a1) for f in rfs) == [("COM", "BRENT", 30_000), ("CSR_NS", "X", 150_000),
                                                      ("EQ", "A", 70_000)]
     rejected = [["5", "CSR_NS", 1, "X", "LOAN", 1, None, 1_000],  # not a CSR curve
-                ["6", "EQ", 8, "A", "REPO", 1, None, 1_000],      # repo rates have no vega (MAR21.12)
+                ["6", "EQ", 8, "A", "REPO", 1, None, 1_000],      # repo rates have no vega (Article 325o(3))
                 ["7", "FX", "USD", "", "SPOT", 1, None, 1_000]]   # FX takes no sub-type
     assert ref.vega_risk_factors(p, rejected) == []
 
@@ -501,8 +501,8 @@ def test_curvature_bucket_selection_and_psi(p):
 
 
 def test_curvature_rejects_sub_types_without_curvature(p):
-    # MAR21.8: no GIRR curvature for inflation or cross-currency basis; MAR21.12:
-    # no equity repo curvature; FX takes no sub-type (#245)
+    # CRR Article 325l(9): no GIRR curvature for inflation or cross-currency basis; Article
+    # 325o(4): no equity repo curvature; FX takes no sub-type (#245)
     accepted = [["1", "GIRR", "EUR", "", "YIELD", 1_000, 2_000, None],
                 ["2", "GIRR", "EUR", "", None, 1_000, 2_000, None],
                 ["3", "CSR_NS", 1, "X", "CDS", 1_000, 2_000, None],
@@ -535,8 +535,8 @@ def test_curvature_across_buckets_floor_at_zero(p):
 
 
 def test_curvature_fx_divisor(p):
-    # MAR21.98 (#29, item 3): the discretion divides options that do not reference
-    # the reporting currency; the approved alternative (_ALL) divides every FX row
+    # CRR Article 325q(5) (#29, item 3): the discretion divides options that do not reference
+    # the reporting currency; the approved alternative of Article 325q(6) (_ALL) divides every FX row
     rows = [["1", "FX", "USD", "USD", None, 30_000, 0, None], ["2", "FX", "USD", "USD", None, 30_000, 0, True]]
     assert run_curv(p, rows)[0]["FX"]["MEDIUM"] == approx(60_000)
     p.fx_curv_divisor_on = True
@@ -571,8 +571,8 @@ def test_curvature_other_bucket(p):
 
 
 def test_curvature_other_bucket_inside_the_square_root(p):
-    # MAR21.5(4) with MAR21.80(2): gamma is 0% between bucket 11 and any other bucket,
-    # and stays 0 when squared for curvature (MAR21.101) and in every scenario (#458).
+    # CRR Article 325g(6) with Article 325ar(b): gamma is 0% between bucket 11 and any other bucket,
+    # and stays 0 when squared for curvature (Article 325ay(5)) and in every scenario (#458).
     rows = [["1", "EQ", 11, "A", None, 10_000, -5_000], ["2", "EQ", 11, "B", None, 4_000, 7_000],
             ["3", "EQ", 8, "BANK_A", None, 30_000, -10_000]]
     capital, _, buckets = run_curv(p, rows)

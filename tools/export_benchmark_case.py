@@ -103,7 +103,7 @@ def _accepted(p: ref.Params, sheet: str, row: list[Any]) -> bool:
 
 
 def _split_obligors(p: ref.Params, rows: Iterable[list[Any]]) -> set[str]:
-    """Obligors entered in more than one DRC bucket: the run drops all their rows (MAR22.22)."""
+    """Obligors entered in more than one DRC bucket: the run drops all their rows (CRR Article 325y(3))."""
     buckets: dict[str, set[str]] = {}
     for row in rows:
         buckets.setdefault(ref._text(row[1]), set()).add(ref._text(row[2]))
