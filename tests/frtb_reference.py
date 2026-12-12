@@ -31,7 +31,7 @@ EPS = 1e-6
 # Parameters
 # ---------------------------------------------------------------------------
 class CsrBucket(TypedDict):
-    quality: str
+    rating: str
     group: str
     type: str
     rw: float
@@ -68,6 +68,7 @@ class Params:
     csr_buckets: dict[str, CsrBucket] = field(default_factory=dict)  # b -> dict
     csr: dict[str, float] = field(default_factory=dict)
     csr_sector: dict[tuple[str, str], float] = field(default_factory=dict)  # (g1, g2) -> gamma
+    csr_rating: dict[tuple[str, str], float] = field(default_factory=dict)  # (r1, r2) -> rating factor
     eq_buckets: dict[str, EqBucket] = field(default_factory=dict)
     eq: dict[str, float] = field(default_factory=dict)
     eq_gamma: dict[tuple[str, str], float] = field(default_factory=dict)
@@ -208,13 +209,18 @@ def params_from_workbook(wb) -> Params:
 
     t = _tables(wb["P_CSR"])
     for r in t["CSR_BUCKETS"][1]:
-        p.csr_buckets[_label(r[0])] = {"quality": _text(r[2]), "group": _label(r[3]), "type": _text(r[4]), "rw": float(r[5])}
+        p.csr_buckets[_label(r[0])] = {"rating": _text(r[2]), "group": _label(r[3]), "type": _text(r[4]), "rw": float(r[5])}
     p.csr = {k: float(v) for k, v in _kv(t, "CSR_PARAMS").items()}
     header, rows = t["CSR_GAMMA_SECTOR"]
     cols = [_label(h) for h in header[1:]]
     for r in rows:
         for c, v in zip(cols, r[1:]):
             p.csr_sector[(_label(r[0]), c)] = float(v)
+    header, rows = t["CSR_GAMMA_RATING"]
+    cols = [_text(h) for h in header[1:]]
+    for r in rows:
+        for c, v in zip(cols, r[1:]):
+            p.csr_rating[(_text(r[0]), c)] = float(v)
 
     t = _tables(wb["P_EQ"])
     for r in t["EQ_BUCKETS"][1]:
@@ -301,24 +307,54 @@ class RF:
     a1: float
     a2: float = 0.0
     rw: float = 0.0
+    rw_key: str = ""  # CSR delta: the bucket or sub-bucket label of the risk weight
 
 
 def _in(x, values):
     return any(abs(x - v) < EPS for v in values)
 
 
+_CSR_LABEL = re.compile(r"([0-9]+)[A-Z]*")
+
+
+def csr_bucket_of(label: str) -> str:
+    """Bucket of a CSR label: a sub-bucket such as 10A belongs to bucket 10.
+
+    CRR Article 325ah, Table 4, gives bucket 10 a risk weight per credit quality
+    step; P_CSR lists it as the sub-buckets 10A and 10B, aggregated in bucket 10.
+    """
+    m = _CSR_LABEL.fullmatch(label)
+    return str(int(m.group(1))) if m else label
+
+
+def aggregation_bucket(rc: str, label: str) -> str:
+    """The bucket a risk factor is aggregated in: a CSR sub-bucket's bucket, otherwise the label."""
+    return csr_bucket_of(label) if rc == "CSR_NS" else label
+
+
+def csr_sub_buckets(p: Params, b: str) -> list[str]:
+    return [k for k in p.csr_buckets if k != b and csr_bucket_of(k) == b]
+
+
+def csr_bucket(p: Params, b: str) -> CsrBucket:
+    """The bucket row of a CSR bucket, or of its first sub-bucket."""
+    return p.csr_buckets[b] if b in p.csr_buckets else p.csr_buckets[csr_sub_buckets(p, b)[0]]
+
+
 def _bucket_valid(p: Params, rc, b) -> bool:
     if rc in ("GIRR", "FX"):
         return len(b) == 3 and not (rc == "FX" and b == p.reporting_ccy)
+    if rc == "CSR_NS":
+        return b in p.csr_buckets or bool(csr_sub_buckets(p, b))
     tables: dict[str, Mapping[str, object]] = {"CSR_NS": p.csr_buckets, "EQ": p.eq_buckets, "COM": p.com_buckets}
     table = tables[rc]
     return b in table
 
 
 def _net(rfs):
-    out: OrderedDict[tuple[str, str, str, str, float, float], RF] = OrderedDict()
+    out: OrderedDict[tuple[str, str, str, str, float, float, str], RF] = OrderedDict()
     for f in rfs:
-        key = (f.rc, f.bucket, f.qual, f.sub, round(f.t1, 6), round(f.t2, 6))
+        key = (f.rc, f.bucket, f.qual, f.sub, round(f.t1, 6), round(f.t2, 6), f.rw_key)
         if key in out:
             out[key].a1 += f.a1
             out[key].a2 += f.a2
@@ -333,6 +369,7 @@ def delta_risk_factors(  # noqa: C901 -- follows the MAR21 steps in order, to be
     rfs = []
     for r in rows:
         rc, b, q, sub = _text(r[1]), _label(r[2]), _text(r[3]), _text(r[4])
+        rw_key = ""
         t = _num(r[5]) if _is_num(r[5]) else 0.0
         if rc not in RISK_CLASSES or not _bucket_valid(p, rc, b) or not _is_num(r[6]):
             continue
@@ -350,6 +387,9 @@ def delta_risk_factors(  # noqa: C901 -- follows the MAR21 steps in order, to be
             sub = sub or "BOND"
             if sub not in ("BOND", "CDS") or not _in(t, p.vertices["CSR_TENORS"]):
                 continue
+            if b not in p.csr_buckets:
+                continue  # bucket 10: the delta risk weight needs the sub-bucket (10A, 10B)
+            rw_key, b = b, csr_bucket_of(b)
         elif rc == "EQ":
             sub = sub or "SPOT"
             if sub not in ("SPOT", "REPO"):
@@ -364,7 +404,7 @@ def delta_risk_factors(  # noqa: C901 -- follows the MAR21 steps in order, to be
             q, sub, t = b, "", 0.0
         if not q:
             continue
-        rfs.append(RF(rc, b, q, sub, t, 0.0, _num(r[6])))
+        rfs.append(RF(rc, b, q, sub, t, 0.0, _num(r[6]), rw_key=rw_key))
     rfs = _net(rfs)
     for f in rfs:
         f.rw = delta_rw(p, f)
@@ -384,7 +424,7 @@ def delta_rw(p: Params, f: RF) -> float:
             rw /= p.girr["SPECIFIED_DIVISOR"]
         return rw
     if f.rc == "CSR_NS":
-        return p.csr_buckets[f.bucket]["rw"]
+        return p.csr_buckets[f.rw_key]["rw"]
     if f.rc == "EQ":
         b = p.eq_buckets[f.bucket]
         return b["rw_repo"] if f.sub == "REPO" else b["rw_spot"]
@@ -432,6 +472,7 @@ def vega_risk_factors(p: Params, rows):
         topt, tund = _num(r[5]), _num(r[6])
         if rc not in RISK_CLASSES or not _bucket_valid(p, rc, b) or not _is_num(r[7]):
             continue
+        b = aggregation_bucket(rc, b)
         if not _in(topt, mats):
             continue
         if rc == "GIRR":
@@ -472,6 +513,7 @@ def curvature_risk_factors(p: Params, rows):
         rc, b, q, sub = _text(r[1]), _label(r[2]), _text(r[3]), _text(r[4])
         if rc not in RISK_CLASSES or not _bucket_valid(p, rc, b) or not (_is_num(r[5]) and _is_num(r[6])):
             continue
+        b = aggregation_bucket(rc, b)
         ref_ccy = _flag(r[7])
         if ref_ccy is None:
             continue
@@ -512,7 +554,7 @@ def scenario(rho, scen, p: Params):
 def _issuer_rho(p: Params, rc, bucket, a: RF, b: RF) -> float:
     """Underlying correlation without the tenor component."""
     if rc == "CSR_NS":
-        name = 1.0 if a.qual == b.qual else (p.csr["RHO_NAME_INDEX"] if p.csr_buckets[bucket]["type"] == "INDEX" else p.csr["RHO_NAME"])
+        name = 1.0 if a.qual == b.qual else (p.csr["RHO_NAME_INDEX"] if csr_bucket(p, bucket)["type"] == "INDEX" else p.csr["RHO_NAME"])
         return name * (1.0 if a.sub == b.sub else p.csr["RHO_BASIS"])
     if rc == "EQ":
         return 1.0 if a.qual == b.qual else p.eq_buckets[bucket]["rho"]
@@ -554,7 +596,7 @@ def _name_rho(p: Params, rc, bucket, a: RF, b: RF) -> float:
     if a.qual == b.qual:
         return 1.0
     if rc == "CSR_NS":
-        return p.csr["RHO_NAME_INDEX"] if p.csr_buckets[bucket]["type"] == "INDEX" else p.csr["RHO_NAME"]
+        return p.csr["RHO_NAME_INDEX"] if csr_bucket(p, bucket)["type"] == "INDEX" else p.csr["RHO_NAME"]
     if rc == "EQ":
         return p.eq_buckets[bucket]["rho"]
     if rc == "COM":
@@ -593,10 +635,8 @@ def gamma(p: Params, rc, b, c) -> float:
     if rc == "FX":
         return p.fx["GAMMA"]
     if rc == "CSR_NS":
-        bb, cc = p.csr_buckets[b], p.csr_buckets[c]
-        both_named = bb["type"] == "NAME" and cc["type"] == "NAME"  # buckets 1-15
-        rating = p.csr["GAMMA_RATING"] if both_named and bb["quality"] != cc["quality"] else 1.0
-        return rating * p.csr_sector[(bb["group"], cc["group"])]
+        bb, cc = csr_bucket(p, b), csr_bucket(p, c)
+        return p.csr_rating[(bb["rating"], cc["rating"])] * p.csr_sector[(bb["group"], cc["group"])]
     if rc == "EQ":
         return p.eq_gamma[(b, c)]
     return p.com_gamma[(b, c)]
@@ -604,7 +644,7 @@ def gamma(p: Params, rc, b, c) -> float:
 
 def is_other(p: Params, rc, b) -> bool:
     if rc == "CSR_NS":
-        return p.csr_buckets[b]["type"] == "OTHER"
+        return csr_bucket(p, b)["type"] == "OTHER"
     if rc == "EQ":
         return p.eq_buckets[b]["type"] == "OTHER"
     return False

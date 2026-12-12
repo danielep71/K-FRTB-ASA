@@ -23,7 +23,7 @@ SUMMARY: dict[str, tuple[str, str, str]] = {
 #: Paragraphs of the delta risk weights and correlations per risk class.
 DELTA = {
     "GIRR": "MAR21.42-MAR21.50",
-    "CSR_NS": "MAR21.51-MAR21.57",
+    "CSR_NS": "CRR Articles 325ah-325aj",
     "EQ": "MAR21.72-MAR21.80",
     "COM": "MAR21.82-MAR21.85",
     "FX": "MAR21.87-MAR21.89",
@@ -36,6 +36,10 @@ RISK_CLASS = {"GIRR": "GIRR", "CSR_NS": "CSR non-securitization", "EQ": "equity"
 
 #: What agreement with the independent reference does and does not show.
 STATUS = "Parameters checked against the BIS text; reading not independently reviewed (#29)"
+#: The same for the parameters already moved to the CRR (docs/crr3-differences.md).
+STATUS_CRR = "Parameters checked against the CRR text; reading not independently reviewed (#29)"
+#: Delta risk classes whose parameters follow the CRR.
+CRR_DELTA = {"CSR_NS"}
 
 
 def describe(item: str) -> tuple[str, str, str, str]:
@@ -49,5 +53,5 @@ def describe(item: str) -> tuple[str, str, str, str]:
         f"SBM | {risk_class} | {COMPONENT[component]}",
         f"{COMPONENT[component]} capital of {RISK_CLASS[risk_class]}, {SCENARIO[scenario]} scenario",
         f"{paragraphs}; independent reference",
-        STATUS,
+        STATUS_CRR if component == "DELTA" and risk_class in CRR_DELTA else STATUS,
     )

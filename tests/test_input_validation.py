@@ -178,9 +178,24 @@ def test_bucket_rule(tmp_path):
         {"D": "CSR_NS", "E": 3}, {"D": "EQ", "E": 11}, {"D": "COM", "E": 1}, {"D": "COM", "E": 0},
         {"D": "EQ", "E": 2.5}, {"D": "CSR_NS", "E": "AB"},
         {"D": None, "E": "anything"}, {"D": "COM", "E": None},
+        {"D": "CSR_NS", "E": "10A"}, {"D": "csr_ns", "E": " 10b "}, {"D": "CSR_NS", "E": "10C"},
+        {"D": "EQ", "E": "10A"}, {"D": "CSR_NS", "E": 20},
     ]
     assert evaluate(tmp_path, rule, rows) == [
-        True, True, False, False, True, False, True, True, True, False, False, False, True, True]
+        True, True, False, False, True, False, True, True, True, False, False, False, True, True,
+        True, True, False, False, True]
+
+
+def test_csr_sub_buckets_are_read_from_p_csr():
+    wb = openpyxl.load_workbook(TEMPLATE)
+    assert iv.csr_sub_buckets(wb) == ("10A", "10B")
+    ws = wb["P_CSR"]
+    first, last = iv.table_rows(ws, "CSR_BUCKETS")
+    row = next(r for r in range(first, last + 1) if ws.cell(r, 3).value == "10B")
+    ws.cell(row, 3).value = "10C"
+    bucket = next(r for r in iv.input_rules(wb) if r.sheet == "In_Delta" and r.sqref.startswith("E"))
+    assert 'TRIM(E6)="10C"' in bucket.formula and "10B" not in bucket.formula
+    assert bucket.message.endswith("CSR_NS also 10A or 10C.")
 
 
 @pytest.mark.parametrize("sheet", ["In_Delta", "In_Vega", "In_Curvature"])

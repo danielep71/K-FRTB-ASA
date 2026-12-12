@@ -62,6 +62,19 @@ Unreleased describe integrated work, not a published version.
   ([settings](docs/REPOSITORY_SETTINGS.md)). The [benchmark](docs/benchmark.md#after-the-move-to-crr3)
   records of #445 and #446 compare that state; from the first engine change of #472 they are no
   longer directly comparable, and the CRR3 profile gets a benchmark of its own before v1.0.
+- CSR non-securitization follows CRR Articles 325ah-325aj (#472, first area). `P_CSR` holds the 20
+  buckets of Table 4 with their rating group (steps 1 to 3, steps 4 to 6, any step for bucket 1, the
+  other sector, investment-grade and high-yield indices), the sector groups of Table 5 and bucket 18
+  as the other sector. Bucket 10 has a risk weight per credit quality step, so its delta rows name
+  the sub-bucket `10A` (step 1, 1.5%) or `10B` (steps 2 to 3, 2.5%); both are aggregated in bucket
+  10, and a delta row in bucket 10 without the step is rejected (`SBM-CSR-SUBBUCKET`). γ(rating) is
+  a parameter matrix by rating group, `CSR_GAMMA_RATING`, in place of the scalar `GAMMA_RATING`: it
+  follows Article 325aj with decision O3, 50% between the index buckets 19 and 20, and between
+  bucket 1 and either index bucket. The sample moves to the CRR buckets (2 to 3, 3 to 4, 11 to 13,
+  16 to 18, 17 to 19): the CSR delta charge rises from 42,464.09 to 45,205.07 (medium scenario) and
+  the total from 3,794,088.06 to 3,795,972.08. The reference, the independent defaults, the expected
+  values, the acceptance data, the input validation (which reads the sub-buckets from `P_CSR`) and
+  the template are updated; the other areas still follow MAR.
 
 ### Fixed
 

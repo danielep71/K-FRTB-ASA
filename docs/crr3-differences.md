@@ -3,11 +3,12 @@
 This register lists, provision by provision, where the EU CRR3 profile
 differs from what the engine implements today, on my v1.0 scope: GIRR, CSR
 non-securitization, equity, commodity and FX; delta, vega and curvature; the
-non-securitization DRC; and the RRAO (#472, steps 1 and 2). The engine today
-follows Basel MAR21-MAR23 (the parameter sheets `P_*`, the settings on
-`Control` and the [methodology](methodology.md)). Each difference is
-implemented, or recorded as not applicable, before the results are said to
-follow CRR3.
+non-securitization DRC; and the RRAO (#472, steps 1 and 2). Before #472 the
+engine followed Basel MAR21-MAR23 (the parameter sheets `P_*`, the settings
+on `Control` and the [methodology](methodology.md)), and the column "Engine
+today" describes that engine; [Progress](#progress) lists the areas already
+moved. Each difference is implemented, or recorded as not applicable, before
+the results are said to follow CRR3.
 
 ## Sources and version
 
@@ -38,6 +39,19 @@ legal effect, so each implementation step cites the article.
 | Discretion | A choice the CRR leaves to the institution, often subject to permission; it becomes a setting or an input choice. |
 | Input | The CRR changes how a position is assigned or prepared before it reaches the workbook; the engine does not change. |
 | Not applicable | Outside my v1.0 scope or outside the workbook's calculation. |
+
+## Progress
+
+#472 step 3 moves one area per pull request, with its parameters, the VBA
+engine, the reference, the expected values and the documents.
+
+| Area | IDs | Status |
+| --- | --- | --- |
+| CSR non-securitization | C1-C6 | Implemented: 20 buckets, the sub-buckets `10A` and `10B` for the two risk weights of bucket 10, γ(rating) of Article 325aj with decision O3 as a parameter matrix by rating group (`CSR_GAMMA_RATING`), so no CRR3 rule is written in the engine code, bucket 18 as the other sector. C3 and C4 stay inputs. |
+| GIRR and FX | G1-G4, F1-F3 | To do |
+| Commodity | M1-M4 | To do |
+| Vega, DRC and RRAO | V1, D1-D3, R1-R3 | To do |
+| Aggregation | A1 | To do |
 
 ## Differences
 
@@ -211,7 +225,9 @@ says by how much each result changes.
 - GIRR: the EUR and USD weights are divided by √2 (G1).
 - CSR: the buckets are renumbered (2 to 3, 3 to 4, 11 to 13, 16 to 18, 17 to
   19), and the rating correlation now applies between the index bucket 19
-  and bucket 13 (C1, C5).
+  and buckets 1 and 13 (C1, C5, O3). The delta capital rises from 42,464.09
+  to 45,205.07 in the medium scenario, and the SBM from 3,079,998.67 to
+  3,081,882.68 (low scenario).
 - Commodity: the spot gold row D031 has a 0-year tenor (M3, O6: it moves to the 0.25-year vertex).
 - FX: the USD, GBP, JPY and CHF weights are divided by √2 (F1).
 - Vega: the equity large-cap and index weight becomes 77.78% (V1).

@@ -115,18 +115,18 @@ def test_default_run_has_clean_log(lo_default_run):
     assert log_rows(lo_default_run, "WARN") == []
 
 
-# CSR delta rows of tests/test_reference.py: buckets 1 and 2 give a negative radicand, so the
-# alternative Sb is used (MAR21.4(5)(b)); bucket 16 inside the square root makes it positive (#458).
+# CSR delta rows of tests/test_reference.py: buckets 1 and 3 give a negative radicand, so the
+# alternative Sb is used (MAR21.4(5)(b)); bucket 18 inside the square root makes it positive (#458).
 # Since #458 the sample no longer triggers the alternative Sb, so these runs cover it in the VBA.
 CSR_ALT_ROWS = [
     ["A1", "CSR_NS", 1, "ITALY", "BOND", 5, 3_000_000],
     ["A2", "CSR_NS", 1, "SPAIN", "BOND", 5, 3_000_000],
-    ["A3", "CSR_NS", 2, "REGION_X", "BOND", 3, -2_000_000],
-    ["A4", "CSR_NS", 2, "REGION_Y", "BOND", 5, -1_800_000],
+    ["A3", "CSR_NS", 3, "REGION_X", "BOND", 3, -2_000_000],
+    ["A4", "CSR_NS", 3, "REGION_Y", "BOND", 5, -1_800_000],
 ]
 CSR_OTHER_ROWS = [
-    ["A5", "CSR_NS", 16, "MISC_CO", "BOND", 5, 200_000],
-    ["A6", "CSR_NS", 16, "MISC_CO2", "BOND", 5, -150_000],
+    ["A5", "CSR_NS", 18, "MISC_CO", "BOND", 5, 200_000],
+    ["A6", "CSR_NS", 18, "MISC_CO2", "BOND", 5, -150_000],
 ]
 
 
@@ -155,6 +155,40 @@ def test_alternative_sb_and_other_bucket_reconcile(lo_default_path, tmp_path, ro
     else:
         radicand = k1**2 + k2**2 + 42_000**2 + 2 * 0.75 * 30_000 * -38_000
         assert csr["MEDIUM"][3] == pytest.approx(math.sqrt(radicand))
+
+
+def test_csr_sub_buckets_reconcile(lo_default_path, tmp_path):
+    # CRR Article 325ah, Table 4: bucket 10 weighs 1.5% (10A) or 2.5% (10B), aggregated in bucket
+    # 10; a delta row in bucket 10 without the step is rejected, vega and curvature take bucket 10.
+    wb = openpyxl.load_workbook(lo_default_path)
+    rows: dict[str, list[list[Any]]] = {
+        "In_Delta": [["S1", "CSR_NS", "10A", "COVERED_A", "BOND", 5, 1_000_000],
+                     ["S2", "CSR_NS", "10b", "COVERED_B", "CDS", 3, -600_000],
+                     ["S3", "CSR_NS", 10, "COVERED_C", "BOND", 5, 1_000_000]],
+        "In_Vega": [["S4", "CSR_NS", "10A", "COVERED_A", "BOND", 1, None, 40_000],
+                    ["S5", "CSR_NS", 10, "COVERED_C", "BOND", 1, None, 20_000]],
+        "In_Curvature": [["S6", "CSR_NS", "10B", "COVERED_B", "BOND", -3_000, 2_000, None]],
+    }
+    for sheet, values in rows.items():
+        ws = wb[sheet]
+        ws.delete_rows(FIRST_DATA_ROW, ws.max_row)
+        for r, line in enumerate(values, start=FIRST_DATA_ROW):
+            for c, v in enumerate(line, start=FIRST_COL):
+                ws.cell(r, c).value = v
+    source = tmp_path / "sub-in.xlsx"
+    wb.save(source)
+    out = tmp_path / "sub-out.xlsx"
+    assert lo_runner.run(out, ["M_Main.RunFRTB_Silent"], input_book=source) == []
+    result = openpyxl.load_workbook(out, data_only=True)
+    assert reconcile(result) == []
+    errors = log_rows(result, "ERROR")
+    assert len(errors) == 1 and "SBM-CSR-SUBBUCKET" in errors[0] and "10A, 10B" in str(errors[0][2]), errors
+    buckets = {(r[0], r[1], str(r[3])) for r in sheet_rows(result, "Out_Buckets") if r[0] == "CSR_NS"}
+    assert {b for _, _, b in buckets} == {"10"}
+    csr = {r[2]: r for r in sheet_rows(result, "Out_RiskClass") if r[:2] == ("CSR_NS", "DELTA")}
+    a, b = 15_000.0, -15_000.0  # 1.5% x 1,000,000 and 2.5% x -600,000
+    rho = 0.35 * 0.65 * 0.999
+    assert csr["MEDIUM"][3] == pytest.approx(math.sqrt(a * a + b * b + 2 * rho * a * b))
 
 
 def test_in_workbook_regression_test_passes(lo_default_run):
@@ -202,6 +236,7 @@ def test_parameter_sheets_match_regulatory_defaults(lo_default_run):
     assert got.csr_buckets == exp.csr_buckets
     assert got.csr == pytest.approx(exp.csr)
     assert got.csr_sector == pytest.approx(exp.csr_sector)
+    assert got.csr_rating == pytest.approx(exp.csr_rating)
     assert set(got.eq_buckets) == set(exp.eq_buckets)
     for b in exp.eq_buckets:
         assert got.eq_buckets[b]["type"] == exp.eq_buckets[b]["type"]

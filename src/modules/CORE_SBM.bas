@@ -69,6 +69,7 @@ Option Private Module
     Private mA1()       As Double       'Delta and vega: sensitivity; curvature: CVR up
     Private mA2()       As Double       'Curvature: CVR down
     Private mWS()       As Double       'Weighted sensitivity (delta and vega)
+    Private mRWKey()    As String       'CSR delta: bucket or sub-bucket label of the risk weight
     Private mKeys       As Collection   'Index of the risk factors by key
 
     'Results: risk class x component x scenario
@@ -395,6 +396,7 @@ Private Sub ResetStore()
         ReDim mA1(1 To 16)
         ReDim mA2(1 To 16)
         ReDim mWS(1 To 16)
+        ReDim mRWKey(1 To 16)
     'Start a new key index
         Set mKeys = New Collection
 
@@ -441,6 +443,7 @@ Private Sub GrowStore()
         ReDim Preserve mA1(1 To NewSize)
         ReDim Preserve mA2(1 To NewSize)
         ReDim Preserve mWS(1 To NewSize)
+        ReDim Preserve mRWKey(1 To NewSize)
 
 End Sub
 
@@ -452,7 +455,8 @@ Private Sub AddRiskFactor( _
     ByVal t1 As Double, _
     ByVal t2 As Double, _
     ByVal a1 As Double, _
-    ByVal a2 As Double)
+    ByVal a2 As Double, _
+    ByVal rwKey As String)
 '
 '------------------------------------------------------------------------------
 '                           ADD OR NET A RISK FACTOR
@@ -489,12 +493,15 @@ Private Sub AddRiskFactor( _
 '   a2
 '     Curvature: CVR down; 0 otherwise
 '
+'   rwKey
+'     CSR delta: the bucket or sub-bucket label of the risk weight; blank otherwise
+'
 ' RETURNS
 '   Nothing
 '
 ' BEHAVIOR
-'   Builds a key from the risk class, bucket, qualifier, sub-type and the two maturities and
-'   looks it up. When the key is new, appends an entry with zero amounts, growing the
+'   Builds a key from the risk class, bucket, qualifier, sub-type, the two maturities and
+'   the risk weight label, and looks it up. When the key is new, appends an entry with zero amounts, growing the
 '   arrays when they are full. Then adds a1 and a2 to the entry.
 '
 ' ERROR POLICY
@@ -507,7 +514,7 @@ Private Sub AddRiskFactor( _
 '   None
 '
 ' UPDATED
-'   2026-11-15
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -522,7 +529,8 @@ Private Sub AddRiskFactor( _
 ' FIND RISK FACTOR
 '------------------------------------------------------------------------------
     'Build the key that identifies the risk factor
-        FactorKey = rc & "|" & bucket & "|" & qual & "|" & subType & "|" & TenorKey(t1) & "|" & TenorKey(t2)
+        FactorKey = rc & "|" & bucket & "|" & qual & "|" & subType & "|" & TenorKey(t1) & "|" & TenorKey(t2) & _
+            "|" & rwKey
     'Look the key up
         FactorIndex = KeyIndex(mKeys, FactorKey)
 
@@ -540,6 +548,7 @@ Private Sub AddRiskFactor( _
             mSub(FactorIndex) = subType
             mT1(FactorIndex) = t1
             mT2(FactorIndex) = t2
+            mRWKey(FactorIndex) = rwKey
             mA1(FactorIndex) = 0#
             mA2(FactorIndex) = 0#
             AddKey mKeys, FactorKey, FactorIndex
@@ -687,6 +696,9 @@ Private Sub LoadDelta()
 '       regulatory vertices (GIRR yield, CSR and commodity) or sets it to 0 (GIRR inflation
 '       and cross-currency basis, equity); FX takes no sub-type and uses the bucket as
 '       qualifier
+'     - CSR: rejects the number of a bucket that has sub-buckets (bucket 10 of CRR Article
+'       325ah, Table 4), keeps the label of the row for the risk weight and aggregates the
+'       row in its bucket (10A and 10B in bucket 10)
 '     - rejects a row without a qualifier
 '     - adds the valid row as a risk factor, which nets identical ones
 '   After the rows, sets the weighted sensitivity of each risk factor to its delta risk
@@ -699,14 +711,14 @@ Private Sub LoadDelta()
 ' DEPENDENCIES
 '   GetSheet, TableCell, IsBlank, IsNumber, IsBlankOrNumber, ToText, ToDouble,
 '   BucketLabel, LogMessage (CORE_Util); IsValidGirrTenor, IsValidCsrTenor,
-'   IsValidComTenor (CORE_Params); ResetStore, ValidateCommon, AddRiskFactor,
-'   DeltaRiskWeight.
+'   IsValidComTenor, CsrHasRiskWeight, CsrSubBuckets, CsrBucketOf (CORE_Params);
+'   ResetStore, ValidateCommon, AddRiskFactor, DeltaRiskWeight.
 '
 ' NOTES
 '   None
 '
 ' UPDATED
-'   2026-11-15
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -723,6 +735,7 @@ Private Sub LoadDelta()
     Dim SubType                 As String        'Sub-type of the row
     Dim Tenor                   As Double        'Tenor of the row in years
     Dim RowIsValid              As Boolean       'True while the row is usable
+    Dim RiskWeightKey           As String        'CSR: bucket or sub-bucket label of the risk weight
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
@@ -745,6 +758,7 @@ Private Sub LoadDelta()
             Bucket = BucketLabel(TableCell(InputSheet, RowIndex, 3).Value)
             Qualifier = ToText(TableCell(InputSheet, RowIndex, 4).Value)
             SubType = ToText(TableCell(InputSheet, RowIndex, 5).Value)
+            RiskWeightKey = vbNullString
             RowIsValid = ValidateCommon(RiskClass, Bucket, Source)
             If RowIsValid And Not IsNumber(TableCell(InputSheet, RowIndex, 7).Value) Then
                 LogMessage "ERROR", Source, "Sensitivity is not numeric; row skipped", _
@@ -784,6 +798,14 @@ Private Sub LoadDelta()
                             LogMessage "ERROR", Source, "CSR tenor " & Tenor & " is not a regulatory vertex; row skipped", _
                                 findingCode:="SBM-CSR-TENOR", findingField:="Tenor"
                             RowIsValid = False
+                        ElseIf Not CsrHasRiskWeight(Bucket) Then
+                            LogMessage "ERROR", Source, "CSR bucket " & Bucket & " has one risk weight per credit " & _
+                                "quality step: enter its sub-bucket (" & CsrSubBuckets(Bucket) & "); row skipped", _
+                                findingCode:="SBM-CSR-SUBBUCKET", findingField:="Bucket"
+                            RowIsValid = False
+                        Else
+                            RiskWeightKey = Bucket
+                            Bucket = CsrBucketOf(Bucket)
                         End If
                     Case RC_EQ
                         If SubType = vbNullString Then SubType = "SPOT"
@@ -819,7 +841,7 @@ Private Sub LoadDelta()
             End If
             If RowIsValid Then
                 AddRiskFactor RiskClass, Bucket, Qualifier, SubType, Tenor, 0#, _
-                    ToDouble(TableCell(InputSheet, RowIndex, 7).Value, 0#), 0#
+                    ToDouble(TableCell(InputSheet, RowIndex, 7).Value, 0#), 0#, RiskWeightKey
             End If
             RowIndex = RowIndex + 1
         Loop
@@ -853,10 +875,11 @@ Private Function DeltaRiskWeight(ByVal i As Long) As Double
 '
 ' BEHAVIOR
 '   Selects the risk weight function by risk class: GirrRiskWeight (bucket, sub-type and
-'   tenor), CsrRiskWeight, EqRiskWeight (bucket and sub-type), ComRiskWeight, FxRiskWeight.
+'   tenor), CsrRiskWeight (bucket or sub-bucket label of the row), EqRiskWeight (bucket and
+'   sub-type), ComRiskWeight, FxRiskWeight.
 '
 ' UPDATED
-'   2026-11-15
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -867,7 +890,7 @@ Private Function DeltaRiskWeight(ByVal i As Long) As Double
             Case RC_GIRR
                 DeltaRiskWeight = GirrRiskWeight(mBucket(i), mSub(i), mT1(i))
             Case RC_CSR
-                DeltaRiskWeight = CsrRiskWeight(mBucket(i))
+                DeltaRiskWeight = CsrRiskWeight(mRWKey(i))
             Case RC_EQ
                 DeltaRiskWeight = EqRiskWeight(mBucket(i), mSub(i))
             Case RC_COM
@@ -985,7 +1008,7 @@ Private Sub LoadVega()
 '   Resets the store, then reads the rows from the first data row to the first row whose
 '   first two columns are blank. For each row:
 '     - reads the risk class (column 2), bucket (3), qualifier (4) and sub-type (5), and
-'       checks them with ValidateCommon
+'       checks them with ValidateCommon; a CSR sub-bucket (10A, 10B) is read as its bucket
 '     - rejects a vega sensitivity (column 8) that is not numeric, an option (6) or underlying
 '       (7) maturity that is neither blank nor numeric, and an option maturity that is not
 '       a regulatory vertex
@@ -1005,14 +1028,14 @@ Private Sub LoadVega()
 '
 ' DEPENDENCIES
 '   GetSheet, TableCell, IsBlank, IsNumber, IsBlankOrNumber, ToText, ToDouble,
-'   BucketLabel, LogMessage (CORE_Util); IsValidVegaMaturity, VegaRiskWeight
+'   BucketLabel, LogMessage (CORE_Util); IsValidVegaMaturity, VegaRiskWeight, CsrBucketOf
 '   (CORE_Params); ResetStore, ValidateCommon, IsNameSubType, AddRiskFactor.
 '
 ' NOTES
 '   None
 '
 ' UPDATED
-'   2026-11-15
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1053,6 +1076,8 @@ Private Sub LoadVega()
             Qualifier = ToText(TableCell(InputSheet, RowIndex, 4).Value)
             SubType = ToText(TableCell(InputSheet, RowIndex, 5).Value)
             RowIsValid = ValidateCommon(RiskClass, Bucket, Source)
+            ' A CSR sub-bucket (10A, 10B) differs only in its delta risk weight: use its bucket
+            If RowIsValid And RiskClass = RC_CSR Then Bucket = CsrBucketOf(Bucket)
             If RowIsValid And Not IsNumber(TableCell(InputSheet, RowIndex, 8).Value) Then
                 LogMessage "ERROR", Source, "Vega sensitivity is not numeric; row skipped", _
                     findingCode:="SBM-VEGA-NOT-NUMERIC", findingField:="Sensitivity"
@@ -1127,7 +1152,7 @@ Private Sub LoadVega()
             End If
             If RowIsValid Then
                 AddRiskFactor RiskClass, Bucket, Qualifier, SubType, OptionMaturity, UnderlyingMaturity, _
-                    ToDouble(TableCell(InputSheet, RowIndex, 8).Value, 0#), 0#
+                    ToDouble(TableCell(InputSheet, RowIndex, 8).Value, 0#), 0#, vbNullString
             End If
             RowIndex = RowIndex + 1
         Loop
@@ -1165,7 +1190,7 @@ Private Sub LoadCurvature()
 '   Resets the store, then reads the rows from the first data row to the first row whose
 '   first two columns are blank. For each row:
 '     - reads the risk class (column 2), bucket (3), qualifier (4) and sub-type (5), and
-'       checks them with ValidateCommon
+'       checks them with ValidateCommon; a CSR sub-bucket (10A, 10B) is read as its bucket
 '     - rejects CVR up (column 6) or CVR down (7) that is not numeric, and a reporting
 '       currency flag (8) that is not TRUE, FALSE or blank
 '     - per risk class: GIRR takes sub-type YIELD or none and one risk factor per bucket;
@@ -1181,14 +1206,14 @@ Private Sub LoadCurvature()
 '
 ' DEPENDENCIES
 '   GetSheet, TableCell, IsBlank, IsNumber, IsBlankOrBoolCell, CellBool, ToText, ToDouble,
-'   BucketLabel, LogMessage (CORE_Util); FxCurvatureDivisor (CORE_Params); ResetStore,
-'   ValidateCommon, IsNameSubType, AddRiskFactor.
+'   BucketLabel, LogMessage (CORE_Util); FxCurvatureDivisor, CsrBucketOf (CORE_Params);
+'   ResetStore, ValidateCommon, IsNameSubType, AddRiskFactor.
 '
 ' NOTES
 '   None
 '
 ' UPDATED
-'   2026-11-15
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1230,6 +1255,8 @@ Private Sub LoadCurvature()
             Qualifier = ToText(TableCell(InputSheet, RowIndex, 4).Value)
             SubType = ToText(TableCell(InputSheet, RowIndex, 5).Value)
             RowIsValid = ValidateCommon(RiskClass, Bucket, Source)
+            ' A CSR sub-bucket (10A, 10B) differs only in its delta risk weight: use its bucket
+            If RowIsValid And RiskClass = RC_CSR Then Bucket = CsrBucketOf(Bucket)
             If RowIsValid And (Not IsNumber(TableCell(InputSheet, RowIndex, 6).Value) Or _
                 Not IsNumber(TableCell(InputSheet, RowIndex, 7).Value)) Then
                 LogMessage "ERROR", Source, "CVR up and CVR down must both be numeric; row skipped", _
@@ -1281,7 +1308,7 @@ Private Sub LoadCurvature()
                     RowIsValid = False
                 End If
             End If
-            If RowIsValid Then AddRiskFactor RiskClass, Bucket, Qualifier, SubType, 0#, 0#, CvrUp, CvrDown
+            If RowIsValid Then AddRiskFactor RiskClass, Bucket, Qualifier, SubType, 0#, 0#, CvrUp, CvrDown, vbNullString
             RowIndex = RowIndex + 1
         Loop
 
