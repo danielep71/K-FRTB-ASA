@@ -223,9 +223,42 @@ def test_engine_settings_follow_the_case():
     assert calc == {"reporting_ccy": "EUR", "jurisdiction": "BCBS", "apply_fx_curv_div": "true"}
 
 
-def test_case_csr_gamma_is_mar21_57(case):
+# MAR21.51-57 as the case of #446 held them: (quality, group, type) of buckets 1-18.
+MAR_CSR = {
+    **{str(b): ("IG", str(b), "NAME") for b in range(1, 9)},
+    **{str(b): ("HY", str(b - 8), "NAME") for b in range(9, 16)},
+    "16": ("NA", "16", "OTHER"), "17": ("IG", "17", "INDEX"), "18": ("HY", "18", "INDEX"),
+}
+MAR_SECTOR_GROUPS = ["1", "2", "3", "4", "5", "6", "7", "8", "16", "17", "18"]
+MAR_SECTOR: list[list[float]] = [
+    [1, 0.75, 0.1, 0.2, 0.25, 0.2, 0.15, 0.1, 0, 0.45, 0.45],
+    [0.75, 1, 0.05, 0.15, 0.2, 0.15, 0.1, 0.1, 0, 0.45, 0.45],
+    [0.1, 0.05, 1, 0.05, 0.15, 0.2, 0.05, 0.2, 0, 0.45, 0.45],
+    [0.2, 0.15, 0.05, 1, 0.2, 0.25, 0.05, 0.05, 0, 0.45, 0.45],
+    [0.25, 0.2, 0.15, 0.2, 1, 0.25, 0.05, 0.15, 0, 0.45, 0.45],
+    [0.2, 0.15, 0.2, 0.25, 0.25, 1, 0.05, 0.2, 0, 0.45, 0.45],
+    [0.15, 0.1, 0.05, 0.05, 0.05, 0.05, 1, 0.05, 0, 0.45, 0.45],
+    [0.1, 0.1, 0.2, 0.05, 0.15, 0.2, 0.05, 1, 0, 0.45, 0.45],
+    [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0],
+    [0.45, 0.45, 0.45, 0.45, 0.45, 0.45, 0.45, 0.45, 0, 1, 0.75],
+    [0.45, 0.45, 0.45, 0.45, 0.45, 0.45, 0.45, 0.45, 0, 0.75, 1],
+]
+
+
+@pytest.fixture(scope="module")
+def mar_params(case):
+    """The case's parameters with the MAR CSR tables, for the --diagnostic gamma."""
     params = adapter.read_params(case)
-    medium = adapter.case_csr_gamma(params, "MEDIUM")
+    params["csr_buckets"] = {f"{b}.{field}": value for b, row in MAR_CSR.items()
+                             for field, value in zip(("quality", "group", "type"), row)}
+    params["csr_sector"] = {f"{g}|{h}": str(MAR_SECTOR[i][j]) for i, g in enumerate(MAR_SECTOR_GROUPS)
+                            for j, h in enumerate(MAR_SECTOR_GROUPS)}
+    params["csr"] = {**params["csr"], "GAMMA_RATING": "0.5"}
+    return params
+
+
+def test_case_csr_gamma_is_mar21_57(mar_params):
+    medium = adapter.case_csr_gamma(mar_params, "MEDIUM")
     assert all(medium[i][j] == medium[j][i] for i in range(18) for j in range(18))
     assert all(medium[i][i] == 0.0 for i in range(18))
     assert medium[1][2] == pytest.approx(0.05)  # buckets 2 and 3 (Table 5)
@@ -233,15 +266,20 @@ def test_case_csr_gamma_is_mar21_57(case):
     assert medium[0][8] == pytest.approx(0.5)  # same sector, IG and HY: rating 50%
     assert all(medium[15][j] == 0.0 for j in range(18))  # bucket 16
     assert medium[16][17] == pytest.approx(0.75)  # indices
-    high = adapter.case_csr_gamma(params, "HIGH")
-    low = adapter.case_csr_gamma(params, "LOW")
+    high = adapter.case_csr_gamma(mar_params, "HIGH")
+    low = adapter.case_csr_gamma(mar_params, "LOW")
     assert high[1][2] == pytest.approx(0.0625)
     assert low[0][1] == pytest.approx(0.5625)  # max(2 x 0.75 - 1, 0.75 x 0.75)
 
 
-def test_diagnostic_parameters_are_ndarray_json(case):
-    params = adapter.read_params(case)
-    calc = adapter.diagnostic_calc_params(params)
+def test_case_csr_gamma_refuses_the_crr_buckets(case):
+    # Since #472 the sample's CSR follows CRR Article 325ah (20 buckets, 10A and 10B).
+    with pytest.raises(ValueError, match="not the 18 of MAR21.51"):
+        adapter.case_csr_gamma(adapter.read_params(case), "MEDIUM")
+
+
+def test_diagnostic_parameters_are_ndarray_json(mar_params):
+    calc = adapter.diagnostic_calc_params(mar_params)
     assert sorted(calc) == ["csr_nonsec_delta_gamma_high", "csr_nonsec_delta_gamma_low",
                             "csr_nonsec_delta_gamma_medium"]
     medium = json.loads(calc["csr_nonsec_delta_gamma_medium"])
@@ -251,8 +289,8 @@ def test_diagnostic_parameters_are_ndarray_json(case):
 
 def test_only_buckets_with_inputs_are_read_back(case):
     present = adapter.present_buckets(case)
-    assert ("CSR_NS", "DELTA", "16") in present
-    assert ("CSR_NS", "VEGA", "16") not in present
+    assert ("CSR_NS", "DELTA", "18") in present
+    assert ("CSR_NS", "VEGA", "18") not in present
     assert ("FX", "CURVATURE", "USD") in present
 
 

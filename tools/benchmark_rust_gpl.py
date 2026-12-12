@@ -149,6 +149,10 @@ def case_csr_gamma(params: Mapping[str, Mapping[str, str]], scenario: str) -> li
     correlation.
     """
     buckets, sector = params["csr_buckets"], params["csr_sector"]
+    labels = {key.split(".")[0] for key in buckets}
+    if labels != {str(b) for b in range(1, 19)}:
+        raise ValueError("the case's CSR buckets are not the 18 of MAR21.51; the engine's BCBS gamma "
+                         "has no CRR buckets, so --diagnostic needs a MAR case")
     rating = float(params["csr"]["GAMMA_RATING"])
     matrix = []
     for b in range(1, 19):

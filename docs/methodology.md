@@ -14,8 +14,10 @@ January 1, 2023. Paragraph references below point to those chapters.
 > v1.0 will certify the EU CRR3 profile, not Basel MAR
 > ([scope decisions](SCOPE.md#v1-scope-decisions), #471). This document
 > describes the engine as it is: the Basel MAR21-MAR23 prototype. #472 moves
-> the engine, its parameters and this document to CRR3; the
-> [CRR3 differences](crr3-differences.md) list what changes.
+> the engine, its parameters and this document to CRR3 area by area; the
+> [CRR3 differences](crr3-differences.md) list what changes. Done so far: CSR
+> non-securitization buckets, risk weights and correlations (CRR Articles
+> 325ah-325aj).
 
 > [!IMPORTANT]
 > Parameters are editable defaults on the `P_*` sheets. They were checked
@@ -58,7 +60,7 @@ instruments for each risk factor.
 | Risk class | Bucket | Qualifier | Delta sub-type | Tenor / maturity |
 | --- | --- | --- | --- | --- |
 | GIRR | Currency | Curve name | `YIELD`, `INFLATION`, `XCCY` | Yield tenors 0.25-30y |
-| CSR_NS | 1-18 | Issuer or index | `BOND`, `CDS` | 0.5, 1, 3, 5, 10y |
+| CSR_NS | 1-20; delta in bucket 10: `10A` or `10B` | Issuer or index | `BOND`, `CDS` | 0.5, 1, 3, 5, 10y |
 | EQ | 1-13 | Issuer or index | `SPOT`, `REPO` | n/a |
 | COM | 1-11 | Commodity | Delivery location | 0-30y |
 | FX | Currency | (= bucket) | n/a | n/a |
@@ -143,11 +145,11 @@ If the cross-bucket radicand is negative, the alternative specification
 (MAR21.4(5)(b)); `Out_Buckets` marks those rows `ALT_SB` and
 `Out_RiskClass` shows `Y` under `Alternative Sb used`.
 
-The "other sector" buckets (CSR 16, equity 11) use `K_b = sum |WS_k|`, without
-diversification within the bucket (MAR21.56(1), MAR21.79(1)). Across buckets
-they stay inside the square root like every bucket, and `gamma_bc` is 0%
-between them and any other bucket: CSR Table 5 applies to buckets 1 to 18 with
-0% for bucket 16 (MAR21.57), and equity gives "0% if either of bucket b and
+The "other sector" buckets (CSR 18, equity 11) use `K_b = sum |WS_k|`, without
+diversification within the bucket (CRR Article 325ai(2), MAR21.79(1)). Across
+buckets they stay inside the square root like every bucket, and `gamma_bc` is
+0% between them and any other bucket: CSR Table 5 gives 0% for bucket 18 (CRR
+Article 325aj), and equity gives "0% if either of bucket b and
 bucket c is bucket 11" (MAR21.80(2)). Vega takes the same `gamma_bc`
 (MAR21.95) and curvature squares it (MAR21.101), so it stays 0 in every
 component and scenario. Only bucket 25 of non-CTP securitizations, out of
@@ -200,7 +202,7 @@ transformed per scenario: high `min(1.25 rho, 1)`, medium `rho`, low
 | Risk class | Risk weights | Within-bucket correlation | Cross-bucket |
 | --- | --- | --- | --- |
 | GIRR | 1.7%-1.1% by tenor; inflation and cross-currency basis 1.6% (MAR21.42-43) | `max(exp(-3% abs(Tk-Tl) / min(Tk,Tl)), 40%)`; x 99.9% across curves (also between two inflation curves); inflation vs yield 40%; cross-currency basis 0% (MAR21.45-49) | 50% (MAR21.50) |
-| CSR_NS | 0.5%-12% by bucket (MAR21.53 Table 4) | name 35% (indices 80%) x tenor 65% x bond/CDS basis 99.9% (MAR21.54-55) | rating factor 50% for IG vs HY/NR when both buckets are in 1-15, otherwise 100%, x sector (MAR21.57 Table 5) |
+| CSR_NS | 0.5%-12% by bucket; bucket 10 1.5% for credit quality step 1 (`10A`) and 2.5% for steps 2 to 3 (`10B`) (CRR Article 325ah, Table 4) | name 35% (indices 80%) x tenor 65% x bond/CDS basis 99.9% (Article 325ai) | rating factor x sector (Article 325aj, Table 5). Rating factor 50% between different credit quality categories, otherwise 100%; 100% with bucket 18; bucket 1 counts as steps 1 to 3 against named buckets, but against the index buckets 19 and 20, and between 19 and 20, it is 50% ([decision O3](crr3-differences.md#open-points)). Each bucket has a rating group on `P_CSR`, and the rating factor is the `CSR_GAMMA_RATING` matrix of the two groups |
 | EQ | Spot 15%-70%, repo spot/100 (MAR21.77 Table 10) | names 15% / 25% / 7.5% / 12.5% / 80% by bucket; spot vs repo 99.9% (MAR21.78) | 15%; 0% with bucket 11; 75% between 12 and 13; 45% between 12/13 and 1-10 (MAR21.80) |
 | COM | 20%-80% by bucket (MAR21.82 Table 11) | commodity (by bucket) x tenor 99% x delivery location 99.9% (MAR21.83) | 20%; 0% with bucket 11 (MAR21.85) |
 | FX | 15% (MAR21.87) | n/a (one risk factor per bucket) | 60% (MAR21.89) |
@@ -294,13 +296,16 @@ workbook takes as inputs. The review led to:
    MAR21.43, so the discretion divides those weights too. The second
    [benchmark](evidence/2026-12-11-benchmark-rust-gpl.md) (#446) met an
    implementation that divides only the tenor weights.
-2. **Covered bonds.** The 1.5% risk weight for covered bonds rated AA- or
-   better (MAR21.53 fn 17, bank's discretion) is not modeled: bucket 8 uses
-   2.5%. Decided on October 27, 2026 (#29, item 2) and documented in #140:
-   an override of the bucket 8 risk weight on `P_CSR` changes every covered
-   bond in the bucket, whatever its rating, so use it only when all of them
-   are rated AA- or better. Modeling the discretion per position is a v0.3.0
-   scope item only if covered bonds are in the certified product scope.
+2. **Covered bonds.** Under MAR the 1.5% risk weight for covered bonds rated
+   AA- or better (MAR21.53 fn 17, bank's discretion) was not modeled (#29,
+   item 2; #140). The CRR replaces it (#472): Member State covered bonds are
+   bucket 9 (1.0%), and third-country covered bonds are bucket 10 with a risk
+   weight per credit quality step, entered as the sub-buckets `10A` (step 1,
+   1.5%) and `10B` (steps 2 to 3, 2.5%). The two sub-buckets are aggregated
+   in bucket 10; a delta row in bucket 10 without the step is rejected
+   (`SBM-CSR-SUBBUCKET`), while vega and curvature rows take `10`, `10A` or
+   `10B`. An unrated covered bond may go to bucket 4 when its issuer has
+   steps 1 to 3 (Article 325ah(3)): the bank enters that bucket.
 3. **FX curvature divisor.** Decided on October 27, 2026 (#29, item 3) and
    implemented in #144: `FX_CURVATURE_DIVISOR` divides only the rows not
    flagged as referencing the reporting currency, and

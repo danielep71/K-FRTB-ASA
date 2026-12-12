@@ -103,17 +103,20 @@ Option Private Module
 
     'CSR non-securitization
     Private mCsrN               As Long         'Highest CSR bucket number
-    Private mCsrQuality()       As String       'Credit quality of each bucket
+    Private mCsrRating()        As String       'Rating group of each bucket
     Private mCsrGroup()         As String       'Sector group of each bucket
     Private mCsrType()          As String       'Type of each bucket
-    Private mCsrRW()            As Double       'Risk weight of each bucket
+    Private mCsrSubLabels()     As String       'Sub-bucket labels of each bucket with one risk weight per step
+    Private mCsrRWIdx           As Collection   'Row of each risk weight label (bucket or sub-bucket)
+    Private mCsrRowRW()         As Double       'Risk weight of each row of CSR_BUCKETS
     Private mCsrRhoName         As Double       'Name correlation (RHO_NAME)
     Private mCsrRhoNameIndex    As Double       'Name correlation of index buckets (RHO_NAME_INDEX)
     Private mCsrRhoTenor        As Double       'Tenor correlation (RHO_TENOR)
     Private mCsrRhoBasis        As Double       'Basis correlation (RHO_BASIS)
-    Private mCsrGammaRating     As Double       'Rating factor between buckets of different credit quality (GAMMA_RATING)
     Private mCsrGroupIdx        As Collection   'Row of each sector group in the sector matrix
     Private mCsrSector()        As Double       'Sector gamma matrix
+    Private mCsrRatingIdx       As Collection   'Row of each rating group in the rating matrix
+    Private mCsrRatingGamma()   As Double       'Rating factor matrix
 
     'Equity
     Private mEqN            As Long     'Highest equity bucket number
@@ -513,27 +516,35 @@ Private Sub LoadCsr()
 '
 ' BEHAVIOR
 '   In order:
-'     - reads CSR_BUCKETS: the highest bucket number sets the array size, then the credit
-'       quality, sector group, type and risk weight of each bucket are stored by bucket
-'       number
-'     - reads RHO_NAME, RHO_NAME_INDEX, RHO_TENOR, RHO_BASIS and GAMMA_RATING from
-'       CSR_PARAMS
-'     - reads the CSR_GAMMA_SECTOR matrix: the first column is the sector group of each
-'       row, and the groups are indexed by row
+'     - reads CSR_BUCKETS: the label of a row is a bucket number, or a sub-bucket (the
+'       bucket number followed by letters, such as 10A) when the bucket has one risk weight
+'       per credit quality step (CRR Article 325ah, Table 4, bucket 10); the highest bucket
+'       number sets the array size
+'     - stores the rating group, sector group and type by bucket number, the risk weight
+'       by label, and the sub-bucket labels of each bucket
+'     - reads RHO_NAME, RHO_NAME_INDEX, RHO_TENOR and RHO_BASIS from CSR_PARAMS
+'     - reads the CSR_GAMMA_SECTOR and CSR_GAMMA_RATING matrices: the first column is the
+'       group of each row, and the groups are indexed by row
+'     - checks that the sector group and the rating group of every bucket have a row in
+'       their matrix
 '
 ' ERROR POLICY
 '   Raises (CORE_Util) when a table or a required key is missing or a value is blank or
-'   not a number.
+'   not a number. Raises vbObjectError + ERR_APP, with the source "LoadCsr", when a bucket
+'   label is neither a number nor a number followed by letters, when a label repeats, when
+'   a bucket has both a plain row and sub-bucket rows, or when the sub-bucket rows of a
+'   bucket differ in rating group, sector group or type, or when a bucket's sector group or
+'   rating group has no row in its matrix.
 '
 ' DEPENDENCIES
-'   ReadKeyValues, ReadTable, KVNumber, TableNumber, ToText, BucketLabel, AddKey
-'   (CORE_Util); SH_P_CSR (CORE_Config).
+'   ReadKeyValues, ReadTable, KVNumber, TableNumber, ToText, BucketLabel, AddKey, KeyIndex,
+'   ERR_APP (CORE_Util); CsrBucketNumber; SH_P_CSR (CORE_Config).
 '
 ' NOTES
 '   None
 '
 ' UPDATED
-'   2026-10-28
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -548,41 +559,81 @@ Private Sub LoadCsr()
     Dim RowIndex                As Long         'Row being read
     Dim ColumnIndex             As Long         'Column of the sector matrix being read
     Dim BucketNumber            As Long         'Bucket number of the row
+    Dim Label                   As String       'Bucket or sub-bucket label of the row
+    Dim IsSubBucket             As Boolean      'True when the label is a sub-bucket
+    Dim HasPlainRow()           As Boolean      'True when a bucket has a row labeled by its number
 
 '------------------------------------------------------------------------------
 ' READ BUCKETS
 '------------------------------------------------------------------------------
-    'Read the bucket table and find the highest bucket number
+    'Read the bucket table, check every label and find the highest bucket number
         TableData = ReadTable(SH_P_CSR, "CSR_BUCKETS", RowCount, ColumnCount)
         mCsrN = 0
         For RowIndex = 1 To RowCount
-            BucketNumber = CLng(TableNumber(TableData, RowIndex, 1, SH_P_CSR, "CSR_BUCKETS"))
+            Label = BucketLabel(TableData(RowIndex, 1))
+            BucketNumber = CsrBucketNumber(Label)
+            If BucketNumber < 1 Then
+                Err.Raise vbObjectError + ERR_APP, "LoadCsr", _
+                    "[CSR_BUCKETS] data row " & RowIndex & " (" & SH_P_CSR & "): bucket '" & Label & _
+                    "' is neither a bucket number nor a bucket number followed by letters"
+            End If
             If BucketNumber > mCsrN Then mCsrN = BucketNumber
         Next RowIndex
     'Size the bucket arrays
-        ReDim mCsrQuality(1 To mCsrN)
+        ReDim mCsrRating(1 To mCsrN)
         ReDim mCsrGroup(1 To mCsrN)
         ReDim mCsrType(1 To mCsrN)
-        ReDim mCsrRW(1 To mCsrN)
-    'Store the quality, sector group, type and risk weight of each bucket
+        ReDim mCsrSubLabels(1 To mCsrN)
+        ReDim HasPlainRow(1 To mCsrN)
+        ReDim mCsrRowRW(1 To RowCount)
+        Set mCsrRWIdx = New Collection
+    'Store the rating group, sector group and type by bucket number and the risk weight by label
         For RowIndex = 1 To RowCount
-            BucketNumber = CLng(TableNumber(TableData, RowIndex, 1, SH_P_CSR, "CSR_BUCKETS"))
-            mCsrQuality(BucketNumber) = ToText(TableData(RowIndex, 3))
+            Label = BucketLabel(TableData(RowIndex, 1))
+            BucketNumber = CsrBucketNumber(Label)
+            IsSubBucket = (Label <> CStr(BucketNumber))
+            If KeyIndex(mCsrRWIdx, Label) > 0 Then
+                Err.Raise vbObjectError + ERR_APP, "LoadCsr", _
+                    "[CSR_BUCKETS] data row " & RowIndex & " (" & SH_P_CSR & "): bucket '" & Label & "' repeats"
+            End If
+            If (IsSubBucket And HasPlainRow(BucketNumber)) Or _
+                (Not IsSubBucket And mCsrSubLabels(BucketNumber) <> vbNullString) Then
+                Err.Raise vbObjectError + ERR_APP, "LoadCsr", _
+                    "[CSR_BUCKETS] data row " & RowIndex & " (" & SH_P_CSR & "): bucket " & BucketNumber & _
+                    " has both a row of its own and sub-bucket rows"
+            End If
+            If mCsrType(BucketNumber) <> vbNullString And _
+                (mCsrRating(BucketNumber) <> ToText(TableData(RowIndex, 3)) Or _
+                mCsrGroup(BucketNumber) <> BucketLabel(TableData(RowIndex, 4)) Or _
+                mCsrType(BucketNumber) <> ToText(TableData(RowIndex, 5))) Then
+                Err.Raise vbObjectError + ERR_APP, "LoadCsr", _
+                    "[CSR_BUCKETS] data row " & RowIndex & " (" & SH_P_CSR & "): the sub-buckets of bucket " & _
+                    BucketNumber & " differ in rating group, sector group or type"
+            End If
+            mCsrRating(BucketNumber) = ToText(TableData(RowIndex, 3))
             mCsrGroup(BucketNumber) = BucketLabel(TableData(RowIndex, 4))
             mCsrType(BucketNumber) = ToText(TableData(RowIndex, 5))
-            mCsrRW(BucketNumber) = TableNumber(TableData, RowIndex, 6, SH_P_CSR, "CSR_BUCKETS")
+            mCsrRowRW(RowIndex) = TableNumber(TableData, RowIndex, 6, SH_P_CSR, "CSR_BUCKETS")
+            AddKey mCsrRWIdx, Label, RowIndex
+            If IsSubBucket Then
+                If mCsrSubLabels(BucketNumber) <> vbNullString Then
+                    mCsrSubLabels(BucketNumber) = mCsrSubLabels(BucketNumber) & ", "
+                End If
+                mCsrSubLabels(BucketNumber) = mCsrSubLabels(BucketNumber) & Label
+            Else
+                HasPlainRow(BucketNumber) = True
+            End If
         Next RowIndex
 
 '------------------------------------------------------------------------------
 ' READ PARAMETERS
 '------------------------------------------------------------------------------
-    'Read the correlation parameters and the rating factor
+    'Read the correlation parameters
         Set KeyValues = ReadKeyValues(SH_P_CSR, "CSR_PARAMS")
         mCsrRhoName = KVNumber(KeyValues, "RHO_NAME", SH_P_CSR)
         mCsrRhoNameIndex = KVNumber(KeyValues, "RHO_NAME_INDEX", SH_P_CSR)
         mCsrRhoTenor = KVNumber(KeyValues, "RHO_TENOR", SH_P_CSR)
         mCsrRhoBasis = KVNumber(KeyValues, "RHO_BASIS", SH_P_CSR)
-        mCsrGammaRating = KVNumber(KeyValues, "GAMMA_RATING", SH_P_CSR)
 
 '------------------------------------------------------------------------------
 ' READ SECTOR MATRIX
@@ -602,6 +653,44 @@ Private Sub LoadCsr()
                     "CSR_GAMMA_SECTOR")
             Next ColumnIndex
         Next RowIndex
+
+'------------------------------------------------------------------------------
+' READ RATING MATRIX
+'------------------------------------------------------------------------------
+    'Rating matrix: first column holds the row group, header holds the column groups
+        TableData = ReadTable(SH_P_CSR, "CSR_GAMMA_RATING", RowCount, ColumnCount)
+    'Index the rating groups by row
+        Set mCsrRatingIdx = New Collection
+        For RowIndex = 1 To RowCount
+            AddKey mCsrRatingIdx, ToText(TableData(RowIndex, 1)), RowIndex
+        Next RowIndex
+    'Store the rating factor of each pair of rating groups
+        ReDim mCsrRatingGamma(1 To RowCount, 1 To RowCount)
+        For RowIndex = 1 To RowCount
+            For ColumnIndex = 1 To RowCount
+                mCsrRatingGamma(RowIndex, ColumnIndex) = TableNumber(TableData, RowIndex, ColumnIndex + 1, SH_P_CSR, _
+                    "CSR_GAMMA_RATING")
+            Next ColumnIndex
+        Next RowIndex
+
+'------------------------------------------------------------------------------
+' CHECK GROUPS
+'------------------------------------------------------------------------------
+    'Every bucket's sector group and rating group needs a row in its matrix
+        For BucketNumber = 1 To mCsrN
+            If mCsrType(BucketNumber) <> vbNullString Then
+                If KeyIndex(mCsrGroupIdx, mCsrGroup(BucketNumber)) = 0 Then
+                    Err.Raise vbObjectError + ERR_APP, "LoadCsr", _
+                        "[CSR_BUCKETS] (" & SH_P_CSR & "): bucket " & BucketNumber & " has sector group '" & _
+                        mCsrGroup(BucketNumber) & "', which has no row in CSR_GAMMA_SECTOR"
+                End If
+                If KeyIndex(mCsrRatingIdx, mCsrRating(BucketNumber)) = 0 Then
+                    Err.Raise vbObjectError + ERR_APP, "LoadCsr", _
+                        "[CSR_BUCKETS] (" & SH_P_CSR & "): bucket " & BucketNumber & " has rating group '" & _
+                        mCsrRating(BucketNumber) & "', which has no row in CSR_GAMMA_RATING"
+                End If
+            End If
+        Next BucketNumber
 
 End Sub
 
@@ -1553,8 +1642,11 @@ Public Function IsValidBucket(ByVal rc As String, ByVal bucket As String) As Boo
 ' BEHAVIOR
 '   By risk class:
 '     - GIRR and FX: the label is three characters long
-'     - CSR and equity: the label is a number from 1 to the highest loaded bucket, and the
-'       bucket has a type
+'     - CSR: the label is a row of CSR_BUCKETS (a bucket number or a sub-bucket such as
+'       10A), or the number of a bucket that has sub-buckets; the delta load then asks for
+'       the sub-bucket, because the risk weight depends on it
+'     - equity: the label is a number from 1 to the highest loaded bucket, and the bucket
+'       has a type
 '     - commodity: the label is a number from 1 to the highest loaded bucket
 '     - any other risk class: False
 '
@@ -1562,13 +1654,13 @@ Public Function IsValidBucket(ByVal rc As String, ByVal bucket As String) As Boo
 '   None
 '
 ' DEPENDENCIES
-'   IsNumber (CORE_Util); RC_GIRR, RC_FX, RC_CSR, RC_EQ, RC_COM (CORE_Config).
+'   IsNumber, KeyIndex (CORE_Util); RC_GIRR, RC_FX, RC_CSR, RC_EQ, RC_COM (CORE_Config).
 '
 ' NOTES
 '   None
 '
 ' UPDATED
-'   2026-10-28
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1592,6 +1684,12 @@ Public Function IsValidBucket(ByVal rc As String, ByVal bucket As String) As Boo
             Case RC_GIRR, RC_FX
                 IsValidBucket = (Len(bucket) = 3)
             Case RC_CSR, RC_EQ, RC_COM
+                If rc = RC_CSR Then
+                    If KeyIndex(mCsrRWIdx, bucket) > 0 Then
+                        IsValidBucket = True
+                        Exit Function
+                    End If
+                End If
                 If Not IsNumber(bucket) Then Exit Function
                 BucketNumber = CLng(Val(bucket))
                 If BucketNumber < 1 Then Exit Function
@@ -1787,39 +1885,258 @@ Public Function CsrRiskWeight(ByVal bucket As String) As Double
 '                         RESOLVE THE CSR RISK WEIGHT
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Returns the CSR delta risk weight of a bucket.
+'   Returns the CSR delta risk weight of a bucket or sub-bucket label.
 '
 ' WHY THIS EXISTS
 '   The bucket risk weights are loaded from P_CSR and stay private to the module.
 '
 ' INPUTS
 '   bucket
-'     Bucket label, a valid number
+'     Bucket or sub-bucket label for which CsrHasRiskWeight is True
 '
 ' RETURNS
-'   The risk weight of the bucket.
+'   The risk weight of the label.
 '
 ' BEHAVIOR
-'   Returns the weight stored for the bucket number.
+'   Returns the weight stored for the row of CSR_BUCKETS with that label.
 '
 ' ERROR POLICY
-'   None of its own; a bucket outside the loaded range raises a VBA subscript error.
+'   Raises vbObjectError + ERR_APP, with the source "CsrRiskWeight", when no row has the
+'   label, for example the number of a bucket that has sub-buckets.
 '
 ' DEPENDENCIES
-'   None
+'   KeyIndex, ERR_APP (CORE_Util).
 '
 ' NOTES
 '   None
 '
 ' UPDATED
-'   2026-10-28
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Params.CsrRiskWeight"
+
+    Dim RowIndex                As Long     'Row of the label in CSR_BUCKETS
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Look the value up by label
+        RowIndex = KeyIndex(mCsrRWIdx, bucket)
+        If RowIndex = 0 Then
+            Err.Raise vbObjectError + ERR_APP, "CsrRiskWeight", "No CSR risk weight for bucket " & bucket
+        End If
+        CsrRiskWeight = mCsrRowRW(RowIndex)
+
+End Function
+
+Public Function CsrHasRiskWeight(ByVal bucket As String) As Boolean
+
+'
+'------------------------------------------------------------------------------
+'                      TEST A CSR RISK WEIGHT LABEL
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns True when a CSR bucket or sub-bucket label has a delta risk weight of its own.
+'
+' WHY THIS EXISTS
+'   A bucket with one risk weight per credit quality step (CRR Article 325ah, Table 4,
+'   bucket 10) is valid for vega and curvature by its number, but its delta rows must name
+'   the sub-bucket.
+'
+' INPUTS
+'   bucket
+'     Bucket or sub-bucket label
+'
+' RETURNS
+'   True when a row of CSR_BUCKETS has the label, False otherwise.
+'
+' BEHAVIOR
+'   Looks the label up among the loaded rows.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   KeyIndex (CORE_Util).
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' RETURN VALUE
 '------------------------------------------------------------------------------
-    'Look the value up by bucket number
-        CsrRiskWeight = mCsrRW(CLng(Val(bucket)))
+    'Test the label against the loaded rows
+        CsrHasRiskWeight = (KeyIndex(mCsrRWIdx, bucket) > 0)
+
+End Function
+
+Public Function CsrBucketOf(ByVal bucket As String) As String
+
+'
+'------------------------------------------------------------------------------
+'                        RESOLVE THE CSR BUCKET NUMBER
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the bucket that a CSR bucket or sub-bucket label belongs to.
+'
+' WHY THIS EXISTS
+'   The sub-buckets 10A and 10B differ only in risk weight: their sensitivities are
+'   aggregated in bucket 10 (CRR Article 325ah, Table 4).
+'
+' INPUTS
+'   bucket
+'     Valid CSR bucket or sub-bucket label
+'
+' RETURNS
+'   The bucket number as a label, such as "10" for "10A" and "4" for "4".
+'
+' BEHAVIOR
+'   Returns the leading bucket number of the label.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   CsrBucketNumber.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return the bucket number as a label
+        CsrBucketOf = CStr(CsrBucketNumber(bucket))
+
+End Function
+
+Public Function CsrSubBuckets(ByVal bucket As String) As String
+
+'
+'------------------------------------------------------------------------------
+'                        LIST THE SUB-BUCKETS OF A BUCKET
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the sub-bucket labels of a CSR bucket, for the Log.
+'
+' WHY THIS EXISTS
+'   A delta row entered with the number of a bucket that has sub-buckets is rejected, and
+'   the message names the labels to use.
+'
+' INPUTS
+'   bucket
+'     Valid CSR bucket label
+'
+' RETURNS
+'   The sub-bucket labels separated by commas, such as "10A, 10B"; empty when the bucket
+'   has none.
+'
+' BEHAVIOR
+'   Returns the labels in the order of CSR_BUCKETS.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   CsrBucketNumber.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Params.CsrSubBuckets"
+
+    Dim BucketNumber            As Long     'Bucket number of the label
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return the stored list of the bucket
+        CsrSubBuckets = vbNullString
+        BucketNumber = CsrBucketNumber(bucket)
+        If BucketNumber >= 1 And BucketNumber <= mCsrN Then CsrSubBuckets = mCsrSubLabels(BucketNumber)
+
+End Function
+
+Private Function CsrBucketNumber(ByVal label As String) As Long
+
+'
+'------------------------------------------------------------------------------
+'                       PARSE A CSR BUCKET LABEL
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the bucket number of a CSR bucket or sub-bucket label.
+'
+' WHY THIS EXISTS
+'   CSR_BUCKETS labels a bucket by its number, or a sub-bucket by its number followed by
+'   letters (10A, 10B).
+'
+' INPUTS
+'   label
+'     Upper-case label
+'
+' RETURNS
+'   The leading number when the label is one or more digits followed by zero or more
+'   letters A to Z; 0 for any other label.
+'
+' BEHAVIOR
+'   Reads the leading digits, then checks that only letters follow.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   A number of more than nine digits returns 0.
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Params.CsrBucketNumber"
+
+    Dim DigitCount              As Long     'Number of leading digits
+    Dim CharIndex               As Long     'Character being checked
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Count the leading digits
+        CsrBucketNumber = 0
+        DigitCount = 0
+        Do While DigitCount < Len(label)
+            If Not (Mid$(label, DigitCount + 1, 1) Like "#") Then Exit Do
+            DigitCount = DigitCount + 1
+        Loop
+        If DigitCount = 0 Or DigitCount > 9 Then Exit Function
+    'Accept only letters after the digits
+        For CharIndex = DigitCount + 1 To Len(label)
+            If Not (Mid$(label, CharIndex, 1) Like "[A-Z]") Then Exit Function
+        Next CharIndex
+        CsrBucketNumber = CLng(Left$(label, DigitCount))
 
 End Function
 
@@ -2614,8 +2931,8 @@ Public Function BucketGamma(ByVal rc As String, ByVal b As String, ByVal c As St
 ' BEHAVIOR
 '   By risk class:
 '     - GIRR and FX: the single gamma of the class
-'     - CSR: the sector matrix value of the two bucket groups, times the rating factor
-'       when both buckets are of type NAME and their credit qualities differ
+'     - CSR: the sector matrix value of the two buckets' sector groups, times the rating
+'       matrix value of their rating groups (CRR Article 325aj, CSR_GAMMA_RATING)
 '     - equity and commodity: the matrix value of the two bucket numbers
 '     - any other risk class: 0
 '
@@ -2626,10 +2943,12 @@ Public Function BucketGamma(ByVal rc As String, ByVal b As String, ByVal c As St
 '   KeyIndex (CORE_Util); RC_GIRR, RC_FX, RC_CSR, RC_EQ, RC_COM (CORE_Config).
 '
 ' NOTES
-'   None
+'   The rating matrix carries the reading of Article 325aj, points (a) to (d), including
+'   the decision O3 of docs/crr3-differences.md: 50% between the index buckets 19 and 20,
+'   and between bucket 1 and each index bucket.
 '
 ' UPDATED
-'   2026-10-28
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -2639,7 +2958,6 @@ Public Function BucketGamma(ByVal rc As String, ByVal b As String, ByVal c As St
 
     Dim IndexB                  As Long     'Bucket number of the first bucket
     Dim IndexC                  As Long     'Bucket number of the second bucket
-    Dim RatingFactor            As Double   'Rating factor of the CSR pair
 
 '------------------------------------------------------------------------------
 ' RESOLVE GAMMA
@@ -2653,14 +2971,9 @@ Public Function BucketGamma(ByVal rc As String, ByVal b As String, ByVal c As St
             Case RC_CSR
                 IndexB = CLng(Val(b))
                 IndexC = CLng(Val(c))
-                ' Rating factor applies only between two buckets of 1-15 (MAR21.57)
-                If mCsrType(IndexB) = "NAME" And mCsrType(IndexC) = "NAME" And _
-                    mCsrQuality(IndexB) <> mCsrQuality(IndexC) Then
-                    RatingFactor = mCsrGammaRating
-                Else
-                    RatingFactor = 1#
-                End If
-                BucketGamma = RatingFactor * mCsrSector(KeyIndex(mCsrGroupIdx, mCsrGroup(IndexB)), _
+                BucketGamma = mCsrRatingGamma(KeyIndex(mCsrRatingIdx, mCsrRating(IndexB)), _
+                    KeyIndex(mCsrRatingIdx, mCsrRating(IndexC))) * _
+                    mCsrSector(KeyIndex(mCsrGroupIdx, mCsrGroup(IndexB)), _
                     KeyIndex(mCsrGroupIdx, mCsrGroup(IndexC)))
             Case RC_EQ
                 BucketGamma = mEqGamma(CLng(Val(b)), CLng(Val(c)))

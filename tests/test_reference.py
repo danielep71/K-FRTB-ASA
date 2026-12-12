@@ -115,8 +115,8 @@ def test_girr_specified_currency_discretion(p):
 CSR_ROWS = [
     ["1", "CSR_NS", 1, "ITALY", "BOND", 5, 3_000_000],
     ["2", "CSR_NS", 1, "SPAIN", "BOND", 5, 3_000_000],
-    ["3", "CSR_NS", 2, "REGION_X", "BOND", 3, -2_000_000],
-    ["4", "CSR_NS", 2, "REGION_Y", "BOND", 5, -1_800_000],
+    ["3", "CSR_NS", 3, "REGION_X", "BOND", 3, -2_000_000],
+    ["4", "CSR_NS", 3, "REGION_Y", "BOND", 5, -1_800_000],
 ]
 
 
@@ -134,27 +134,27 @@ def test_csr_alternative_sb(p):
 
 
 OTHER_CSR_ROWS = [
-    ["5", "CSR_NS", 16, "MISC_CO", "BOND", 5, 200_000],
-    ["6", "CSR_NS", 16, "MISC_CO2", "BOND", 5, -150_000],
+    ["5", "CSR_NS", 18, "MISC_CO", "BOND", 5, 200_000],
+    ["6", "CSR_NS", 18, "MISC_CO2", "BOND", 5, -150_000],
 ]
 
 
 def test_csr_other_sector_bucket_inside_the_square_root_with_zero_gamma(p):
-    # MAR21.56(1): Kb of bucket 16 is the sum of |WS|, within the bucket only.
-    # MAR21.4(5) and MAR21.57 Table 5: across buckets it stays inside the square root,
+    # CRR Article 325ai(2): Kb of bucket 18 is the sum of |WS|, within the bucket only.
+    # MAR21.4(5) and Article 325aj, Table 5: across buckets it stays inside the square root,
     # with gamma 0% to every other bucket; only bucket 25 is added outside (MAR21.71) (#458).
     capital, _, buckets = run_delta(p, CSR_ROWS[:2] + OTHER_CSR_ROWS)
     k1 = math.sqrt(2 * 15_000**2 + 2 * 0.35 * 15_000**2)
-    assert buckets[("CSR_NS", "MEDIUM", "16")][0] == approx(24_000 + 18_000)
-    assert buckets[("CSR_NS", "MEDIUM", "16")][3] == "OTHER"
+    assert buckets[("CSR_NS", "MEDIUM", "18")][0] == approx(24_000 + 18_000)
+    assert buckets[("CSR_NS", "MEDIUM", "18")][3] == "OTHER"
     assert capital["CSR_NS"]["MEDIUM"] == approx(math.sqrt(k1**2 + 42_000**2))
     k1_high = 15_000 * math.sqrt(2 + 2 * 0.4375)
     assert capital["CSR_NS"]["HIGH"] == approx(math.sqrt(k1_high**2 + 42_000**2))
 
 
 def test_csr_other_sector_bucket_counts_in_the_radicand(p):
-    # Without bucket 16 the radicand of buckets 1 and 2 is negative (test_csr_alternative_sb);
-    # K16 squared inside the root makes it positive, so the alternative Sb is not used.
+    # Without bucket 18 the radicand of buckets 1 and 3 is negative (test_csr_alternative_sb);
+    # K18 squared inside the root makes it positive, so the alternative Sb is not used.
     capital, alt, buckets = run_delta(p, CSR_ROWS + OTHER_CSR_ROWS)
     k1 = math.sqrt(2 * 15_000**2 + 2 * 0.35 * 15_000**2)
     k2 = math.sqrt(20_000**2 + 18_000**2 + 2 * 0.35 * 0.65 * 20_000 * 18_000)
@@ -167,11 +167,11 @@ def test_csr_other_sector_bucket_counts_in_the_radicand(p):
 
 
 def test_csr_bond_cds_basis_and_index_bucket(p):
-    rows = [["1", "CSR_NS", 3, "BANK_A", "BOND", 3, 1_500_000], ["2", "CSR_NS", 3, "BANK_A", "CDS", 3, -1_400_000]]
+    rows = [["1", "CSR_NS", 4, "BANK_A", "BOND", 3, 1_500_000], ["2", "CSR_NS", 4, "BANK_A", "CDS", 3, -1_400_000]]
     capital, _, _ = run_delta(p, rows)
     a, b = 75_000.0, -70_000.0
     assert capital["CSR_NS"]["MEDIUM"] == approx(math.sqrt(a * a + b * b + 2 * 0.999 * a * b))
-    rows = [["1", "CSR_NS", 17, "ITRAXX_MAIN", "CDS", 5, 1_000_000], ["2", "CSR_NS", 17, "CDX_IG", "CDS", 5, 1_000_000]]
+    rows = [["1", "CSR_NS", 19, "ITRAXX_MAIN", "CDS", 5, 1_000_000], ["2", "CSR_NS", 19, "CDX_IG", "CDS", 5, 1_000_000]]
     capital, _, _ = run_delta(p, rows)
     assert capital["CSR_NS"]["MEDIUM"] == approx(15_000 * math.sqrt(2 + 2 * 0.80))
 
@@ -489,18 +489,24 @@ def test_rrao(p):
 
 
 # --------------------------------------------------------------------------
-# Points confirmed against the BIS text (MAR21.57 Table 5, MAR21.88, MAR21.94, MAR21.100)
+# CSR cross-bucket gamma (CRR Article 325aj, Table 5)
 # --------------------------------------------------------------------------
 @pytest.mark.parametrize(
     "b, c, expected",
     [
-        ("1", "2", 0.75),  # same rating, sectors 1 and 2
-        ("1", "9", 0.50),  # same sector, IG vs HY within 1-15
-        ("2", "11", 0.5 * 0.05),  # rating x sector
-        ("8", "12", 0.5 * 0.05),  # covered bonds (IG) vs HY bucket
-        ("1", "17", 0.45),  # no rating factor outside 1-15
-        ("12", "18", 0.45),
-        ("17", "18", 0.75),
+        ("1", "2", 1.0),  # same sector; bucket 1 counts as steps 1 to 3 for point (a)
+        ("1", "3", 0.75),  # same category, sovereigns vs local authorities
+        ("1", "11", 0.50),  # same sector, steps 1-3 vs 4-6 (point (a))
+        ("3", "13", 0.5 * 0.05),  # rating x sector
+        ("9", "10", 1.0),  # Member State and third-country covered bonds: one sector
+        ("10", "13", 0.5 * 0.20),  # covered bonds vs financials of steps 4-6
+        ("13", "18", 0.0),  # other sector: rating 1 (point (b)), sector 0
+        ("2", "19", 0.45),  # IG index vs steps 1-3 (point (c))
+        ("13", "19", 0.5 * 0.45),
+        ("1", "19", 0.5 * 0.45),  # bucket 1 has no step under (c) (decision O3)
+        ("13", "20", 0.45),  # HY index vs steps 4-6 (point (d))
+        ("4", "20", 0.5 * 0.45),
+        ("19", "20", 0.5 * 0.75),  # literal (c) and (d) (decision O3)
     ],
 )
 def test_csr_cross_bucket_gamma(p, b, c, expected):
@@ -508,8 +514,39 @@ def test_csr_cross_bucket_gamma(p, b, c, expected):
     assert ref.gamma(p, "CSR_NS", c, b) == approx(expected)
 
 
-def test_csr_sector_table_bucket_16_column(p):
-    assert all(p.csr_sector[("16", g)] == 0 for g in ["1", "2", "3", "4", "5", "6", "7", "8", "17", "18"])
+def test_csr_rating_gamma_follows_article_325aj_on_every_pair(p):
+    from regulatory_defaults import csr_rating_325aj
+
+    for b in range(1, 21):
+        for c in range(1, 21):
+            if b != c:
+                rb, rc = ref.csr_bucket(p, str(b))["rating"], ref.csr_bucket(p, str(c))["rating"]
+                assert p.csr_rating[(rb, rc)] == csr_rating_325aj(b, c), (b, c)
+
+
+def test_csr_sector_table_other_sector_column(p):
+    assert all(p.csr_sector[("18", g)] == 0 for g in ["1", "3", "4", "5", "6", "7", "8", "9", "19", "20"])
+
+
+def test_csr_bucket_10_sub_buckets(p):
+    # Table 4: bucket 10 weighs 1.5% at credit quality step 1 and 2.5% at steps 2 to 3;
+    # both are aggregated in bucket 10, with the name correlation between them.
+    rows = [["1", "CSR_NS", "10A", "COVERED_A", "BOND", 5, 1_000_000],
+            ["2", "CSR_NS", "10b", "COVERED_B", "BOND", 5, 1_000_000],
+            ["3", "CSR_NS", 10, "COVERED_C", "BOND", 5, 1_000_000]]  # rejected: no step
+    rfs = ref.delta_risk_factors(p, rows)
+    assert [(f.bucket, f.rw_key, f.rw) for f in rfs] == [("10", "10A", 0.015), ("10", "10B", 0.025)]
+    capital, _, buckets = run_delta(p, rows)
+    assert list(buckets) == [("CSR_NS", s, "10") for s in ("LOW", "MEDIUM", "HIGH")]
+    assert capital["CSR_NS"]["MEDIUM"] == approx(math.sqrt(15_000**2 + 25_000**2 + 2 * 0.35 * 15_000 * 25_000))
+
+
+def test_csr_bucket_10_vega_and_curvature_take_the_bucket(p):
+    vega = ref.vega_risk_factors(p, [["1", "CSR_NS", 10, "C", "BOND", 1, None, 100],
+                                     ["2", "CSR_NS", "10A", "C", "BOND", 1, None, 50]])
+    assert [(f.bucket, f.a1) for f in vega] == [("10", 150)]
+    curvature = ref.curvature_risk_factors(p, [["1", "CSR_NS", "10B", "C", "BOND", 10, 5, None]])
+    assert [f.bucket for f in curvature] == ["10"]
 
 
 def test_fx_first_order_crosses(p):
