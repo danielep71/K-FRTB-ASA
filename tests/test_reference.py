@@ -98,6 +98,17 @@ def test_girr_netting_of_identical_risk_factors(p):
     assert buckets[("GIRR", "MEDIUM", "USD")][2] == 1
 
 
+
+def test_girr_and_csr_tenors_off_the_vertices_are_rejected(p):
+    # CRR Articles 325l(1) and 325m(1): the risk factors are the listed maturities; a CSR delta risk
+    # factor is the bond or the CDS curve of the issuer (#473)
+    assert ref.delta_risk_factors(p, [["1", "GIRR", "EUR", "ESTR", "YIELD", 7, 1_000]]) == []
+    assert ref.delta_risk_factors(p, [["1", "CSR_NS", 4, "A", "BOND", 7, 1_000]]) == []
+    assert ref.delta_risk_factors(p, [["1", "CSR_NS", 4, "A", "LOAN", 5, 1_000]]) == []
+    assert len(ref.delta_risk_factors(p, [["1", "GIRR", "EUR", "ESTR", "YIELD", 5, 1_000]])) == 1
+    assert len(ref.delta_risk_factors(p, [["1", "CSR_NS", 4, "A", "CDS", 5, 1_000]])) == 1
+
+
 def test_girr_most_liquid_currencies_divide_by_sqrt2(p):
     # CRR Article 325ae(3): the most liquid currencies and the domestic currency
     assert p.girr_specified_on
@@ -253,6 +264,18 @@ def test_equity_cross_bucket_index(p):
     capital, _, _ = run_delta(p, rows)
     a, b = 1_000_000.0, -225_000.0
     assert capital["EQ"]["MEDIUM"] == approx(math.sqrt(a * a + b * b + 2 * 0.45 * a * b))
+
+
+
+def test_equity_repo_rates_of_two_indices_take_the_index_correlation(p):
+    # CRR Article 325aq(4) read for repo rates too (decision O4): 80% between two names of an index
+    # bucket; the repo weight is the spot weight of bucket 12, 15%, divided by 100 (#473)
+    rows = [["1", "EQ", 12, "SX5E", "REPO", None, 1_000_000], ["2", "EQ", 12, "SPX", "REPO", None, -500_000]]
+    capital, _, _ = run_delta(p, rows)
+    a, b = 0.0015 * 1_000_000, 0.0015 * -500_000
+    assert capital["EQ"]["MEDIUM"] == approx(math.sqrt(a * a + b * b + 2 * 0.80 * a * b))
+    assert capital["EQ"]["HIGH"] == approx(math.sqrt(a * a + b * b + 2 * 1.00 * a * b))
+    assert capital["EQ"]["LOW"] == approx(math.sqrt(a * a + b * b + 2 * 0.60 * a * b))
 
 
 def test_equity_other_sector_bucket_sums_absolute_values(p):
@@ -421,6 +444,19 @@ def test_vega_across_buckets_uses_the_delta_gamma(p):
     assert capital["FX"]["LOW"] == approx(k(0.45))
 
 
+
+def test_vega_other_sector_bucket_sums_absolute_values(p):
+    # CRR Article 325aq(5) through Article 325ay(1): in equity bucket 11 the vega Kb is the sum of
+    # |WS| too; its vega weight is 100%, that of bucket 8 is 77.78%, and gamma is 0% (#473)
+    rows = [["1", "EQ", 11, "A", None, 1, None, 100_000], ["2", "EQ", 11, "B", None, 1, None, -60_000],
+            ["3", "EQ", 8, "BANK_A", None, 1, None, 100_000]]
+    capital, _, buckets = ref.sbm_component(p, "VEGA", ref.vega_risk_factors(p, rows))
+    assert buckets[("EQ", "MEDIUM", "11")][:2] == (approx(160_000), approx(40_000))
+    assert buckets[("EQ", "MEDIUM", "11")][3] == "OTHER"
+    for name in ref.SCENARIOS:
+        assert capital["EQ"][name] == approx(math.sqrt(77_780**2 + 160_000**2))
+
+
 def test_vega_girr_underlying_maturity(p):
     rows = [["1", "GIRR", "EUR", None, None, 1, 5, 400_000], ["2", "GIRR", "EUR", None, None, 5, 10, -250_000]]
     capital, _, _ = ref.sbm_component(p, "VEGA", ref.vega_risk_factors(p, rows))
@@ -559,6 +595,41 @@ def test_curvature_across_buckets_floor_at_zero(p):
     assert capital["FX"]["MEDIUM"] == approx(0.0)
 
 
+
+def test_curvature_across_buckets_with_the_squared_gamma_in_each_scenario(p):
+    # CRR Articles 325g(6) and 325ay(5): the FX gamma of 60% is squared, 36%, and the scenario
+    # then gives 45% (x 1.25) and 27% (x 0.75, above 2 x 36% - 1) (#473)
+    rows = [["1", "FX", "USD", "USD", None, 30_000, 10_000], ["2", "FX", "GBP", "GBP", None, 20_000, 5_000]]
+    capital, _, buckets = run_curv(p, rows)
+    assert buckets[("FX", "MEDIUM", "USD")][:2] == (approx(30_000), approx(30_000))
+    assert buckets[("FX", "MEDIUM", "GBP")][3] == "UP"
+    for name, gamma in (("MEDIUM", 0.36), ("HIGH", 0.45), ("LOW", 0.27)):
+        assert capital["FX"][name] == approx(math.sqrt(30_000**2 + 20_000**2 + 2 * gamma * 30_000 * 20_000))
+
+
+def test_curvature_across_buckets_psi(p):
+    # CRR Article 325g(6): psi is 0 when both Sb are negative, 1 otherwise (#473)
+    # Both negative: Kb = 0 and no cross term; without psi the result would be sqrt(2 x 36% x 35,000 x 12,000)
+    rows = [["1", "FX", "USD", "USD", None, -40_000, -35_000], ["2", "FX", "GBP", "GBP", None, -15_000, -12_000]]
+    capital, _, buckets = run_curv(p, rows)
+    assert (buckets[("FX", "MEDIUM", "USD")][1], buckets[("FX", "MEDIUM", "GBP")][1]) == (approx(-35_000), approx(-12_000))
+    assert capital["FX"]["MEDIUM"] == approx(0.0)
+    # One negative: the cross term stays and lowers the requirement
+    rows = [["1", "FX", "USD", "USD", None, 30_000, 10_000], ["2", "FX", "GBP", "GBP", None, -5_000, -8_000]]
+    capital, _, buckets = run_curv(p, rows)
+    assert buckets[("FX", "MEDIUM", "GBP")][:2] == (approx(0.0), approx(-5_000))
+    assert capital["FX"]["MEDIUM"] == approx(math.sqrt(30_000**2 + 2 * 0.36 * 30_000 * -5_000))
+
+
+def test_curvature_within_a_bucket_squares_the_correlation_before_the_scenario(p):
+    # CRR Article 325ay(5) and 325h(2): the 25% of equity bucket 8 is squared, 6.25%, and the
+    # scenario then gives 7.8125% and 4.6875% (#473)
+    rows = [["1", "EQ", 8, "BANK_A", None, 30_000, 0], ["2", "EQ", 8, "BANK_B", None, 20_000, 0]]
+    capital, _, _ = run_curv(p, rows)
+    for name, rho in (("MEDIUM", 0.0625), ("HIGH", 0.078125), ("LOW", 0.046875)):
+        assert capital["EQ"][name] == approx(math.sqrt(30_000**2 + 20_000**2 + 2 * rho * 30_000 * 20_000))
+
+
 def test_curvature_fx_divisor(p):
     # CRR Article 325q(5) (#29, item 3): the discretion divides options that do not reference
     # the reporting currency; the approved alternative of Article 325q(6) (_ALL) divides every FX row
@@ -623,6 +694,26 @@ def test_drc_jtd_long_short_and_maturity(p):
     _, obl, _ = ref.drc(p, [drc_row("A", "CORP", "CQS3", "SENIOR", 100, 95, maturity=0.5)])
     assert obl["A"][3] == approx(70 * 0.5)
     assert total == approx(0.06 * 70)
+
+
+
+def test_drc_jtd_of_a_long_is_floored_and_of_a_short_is_capped_at_zero(p):
+    # CRR Article 325w(1) and (2): max(LGD x notional + P&L, 0) and min(LGD x notional + P&L, 0) (#473)
+    total, obl, _ = ref.drc(p, [drc_row("A", "CORP", "CQS3", "SENIOR", 100, 10)])      # 75 - 90 = -15
+    assert obl["A"][3:5] == (approx(0.0), approx(0.0)) and total == approx(0.0)
+    total, obl, _ = ref.drc(p, [drc_row("A", "CORP", "CQS3", "SENIOR", -100, -10)])    # -75 + 90 = 15
+    assert obl["A"][3:5] == (approx(0.0), approx(0.0)) and total == approx(0.0)
+
+
+def test_drc_lgd_by_seniority_and_per_row(p):
+    # CRR Article 325w(3) and (6): 100% for equity and non-senior debt, 75% for senior debt, 25% for
+    # covered bonds; a number in the LGD column replaces it for the row (decision O7) (#473)
+    rows = [drc_row("A", "CORP", "CQS3", "COVERED", 100, 100), drc_row("B", "CORP", "CQS3", "NON_SENIOR", 100, 100),
+            drc_row("C", "CORP", "CQS3", "SENIOR", 100, 100), drc_row("D", "CORP", "CQS3", "EQUITY", 100, 100),
+            drc_row("E", "CORP", "CQS3", "SENIOR", 100, 100, lgd=0.4), drc_row("F", "CORP", "CQS3", "SENIOR", 100, 100, lgd=0)]
+    total, obl, _ = ref.drc(p, rows)
+    assert [obl[name][3] for name in "ABCDEF"] == approx([25, 100, 75, 100, 40, 0])
+    assert total == approx(0.06 * 340)
 
 
 def test_drc_seniority_offsetting(p):
@@ -706,6 +797,13 @@ def test_rrao(p):
     assert ref.rrao(p, rows, multipliers=False) == approx(50_000 + 20_000)
 
 
+
+def test_rrao_negative_gross_notional_is_rejected(p):
+    # CRR Article 325u(3): the add-on is on the gross notional, which is not negative (#473)
+    rows = [["1", "EXOTIC", -5_000_000], ["2", "OTHER", 1_000_000]]
+    assert ref.rrao(p, rows) == approx(1_000)
+
+
 def test_rrao_zero_multiplier_categories(p):
     # Delegated Regulation (EU) 2026/1221, Article 495p, and CRR Article 325u(4a): a multiplier
     # of 0; the requirement before the multipliers keeps the weight of each category.
@@ -740,11 +838,31 @@ def test_sbm_multiplier_applies_to_the_largest_scenario_total(p):
     summary = ref.run(p, AGGREGATION_INPUTS)["summary"]
     assert p.sbm_multiplier == 0.9 and p.market_risk_multiplier == 1.0
     assert summary["SBM"] == max(summary[f"SBM_{name}"] for name in ref.SCENARIOS) > 0
+    # By hand: 1.6% / sqrt(2) on the EUR 1-year vertex; 75% x 1,000,000 at 6%; 1% x 2,000,000
+    assert summary["SBM"] == approx(16_000 / SQRT2) and summary["DRC_NONSEC"] == approx(45_000)
+    assert summary["TOTAL"] == approx(0.9 * 16_000 / SQRT2 + 45_000 + 20_000)
     assert summary["SBM_AFTER_MULTIPLIER"] == approx(0.9 * summary["SBM"])
     assert summary["DRC_NONSEC"] > 0 and summary["RRAO"] == approx(20_000)
     assert summary["RRAO_BEFORE_MULTIPLIER"] == approx(25_000)
     total = 0.9 * summary["SBM"] + summary["DRC_NONSEC"] + 20_000
     assert summary["TOTAL_BEFORE_MULTIPLIER"] == approx(total) and summary["TOTAL"] == approx(total)
+
+
+
+def test_sbm_is_the_largest_scenario_total(p):
+    # CRR Article 325h(4): the largest of the three scenario totals; on a tie the first of low,
+    # medium and high is reported (interpretation 5, #138) (#473)
+    def summary_of(*delta):
+        return ref.run(p, {"delta": list(delta), "vega": [], "curvature": [], "drc": [], "rrao": []})["summary"]
+
+    k = 11_000 / SQRT2
+    eur = ["1", "GIRR", "EUR", "ESTR", "YIELD", 10, 1_000_000]
+    summary = summary_of(eur, ["2", "GIRR", "USD", "SOFR", "YIELD", 10, -1_000_000])    # opposite signs: low
+    assert summary["SBM_SCENARIO"] == "LOW" and summary["SBM"] == approx(math.sqrt(2 * k * k - 2 * 0.375 * k * k))
+    summary = summary_of(eur, ["2", "GIRR", "USD", "SOFR", "YIELD", 10, 1_000_000])     # same sign: high
+    assert summary["SBM_SCENARIO"] == "HIGH" and summary["SBM"] == approx(math.sqrt(2 * k * k + 2 * 0.625 * k * k))
+    summary = summary_of(eur)                                                           # one risk factor: a tie
+    assert summary["SBM_SCENARIO"] == "LOW" and summary["SBM"] == approx(k)
 
 
 def test_aggregation_multipliers_are_parameters(p):
@@ -757,6 +875,7 @@ def test_aggregation_multipliers_are_parameters(p):
     total = base["SBM"] + base["DRC_NONSEC"] + base["RRAO"]
     assert summary["TOTAL_BEFORE_MULTIPLIER"] == approx(total)
     assert summary["TOTAL"] == approx(0.85 * total)
+    assert summary["TOTAL"] == approx(0.85 * (16_000 / SQRT2 + 45_000 + 20_000))    # by hand
 
 
 def test_scenario_total_sums_risk_classes_and_components(p):

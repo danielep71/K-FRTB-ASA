@@ -764,6 +764,60 @@ def test_undefined_vega_and_curvature_sub_types_are_rejected(lo_default_run, lo_
 # --------------------------------------------------------------------------
 # Empty inputs
 # --------------------------------------------------------------------------
+OUTSIDE_SAMPLE_ROWS: dict[str, list[list[Any]]] = {
+    "In_Delta": [["T1", "EQ", 11, "OTHER_A", "SPOT", None, 100_000], ["T2", "EQ", 11, "OTHER_B", "SPOT", None, -60_000],
+                 ["T3", "EQ", 12, "SX5E", "REPO", None, 1_000_000], ["T4", "EQ", 12, "SPX", "REPO", None, -500_000]],
+    "In_Vega": [["T5", "EQ", 11, "OTHER_A", None, 1, None, 100_000], ["T6", "EQ", 11, "OTHER_B", None, 1, None, -60_000],
+                ["T7", "EQ", 8, "BANK_A", None, 1, None, 100_000]],
+    "In_Curvature": [["T8", "EQ", 11, "OTHER_A", None, 10_000, -5_000, None], ["T9", "EQ", 11, "OTHER_B", None, 4_000, 7_000, None],
+                     ["T10", "EQ", 8, "BANK_A", None, 30_000, -10_000, None],
+                     ["T11", "FX", "USD", "USD", None, -40_000, -35_000, None],
+                     ["T12", "FX", "GBP", "GBP", None, -15_000, -12_000, None],
+                     ["T13", "CSR_NS", 18, "MISC_CO", None, 5_000, 2_000, None],
+                     ["T14", "CSR_NS", 18, "MISC_CO2", None, 3_000, -1_000, None]],
+}
+OUTSIDE_SAMPLE_DRC: list[list[Any]] = [
+    ["T15", "BANK_C", "CORP", "CQS3", "COVERED", 100_000, 100_000, 1, None],
+    ["T16", "BANK_D", "CORP", "CQS3", "NON_SENIOR", 100_000, 100_000, None, None],     # blank maturity: one year
+    ["T17", "CORP_E", "CORP", "CQS3", "SENIOR", 100_000, 100_000, 1, 0.4],             # LGD of the row
+    ["T18", "CORP_F", "CORP", "CQS3", "SENIOR", 100_000, 10_000, 1, None],             # 75,000 - 90,000: floored at 0
+    ["T19", "CORP_G", "CORP", "CQS3", "SENIOR", -100_000, -10_000, 1, None],           # -75,000 + 90,000: capped at 0
+]
+OUTSIDE_SAMPLE_RRAO: list[list[Any]] = [["T20", "EXOTIC", -5_000_000], ["T21", "OTHER", 1_000_000]]
+
+
+def test_branches_outside_the_sample_reconcile(lo_default_path, tmp_path):
+    # The sample has one name in equity bucket 11, no vega or curvature row in an other-sector
+    # bucket, no repo rate in an index bucket, no curvature bucket pair with both Sb negative, no
+    # LGD of its own and no JTD at the floor: this run covers those branches of the VBA (#473)
+    def edit(wb):
+        put_rows(wb, "In_DRC", OUTSIDE_SAMPLE_DRC)
+        put_rows(wb, "In_RRAO", OUTSIDE_SAMPLE_RRAO)
+
+    result = run_rows(lo_default_path, tmp_path, "outside-sample", OUTSIDE_SAMPLE_ROWS, edit)
+    assert reconcile(result) == []
+    assert [r[1] for r in log_rows(result, "ERROR")] == ["In_RRAO row 6"]
+    # CRR Article 325aq(5): Kb of bucket 11 is the sum of |WS|, for delta and for vega
+    assert bucket_rows(result, "EQ", "DELTA")["11"] == pytest.approx((0.70 * 160_000, 0.70 * 40_000))
+    assert bucket_rows(result, "EQ", "VEGA")["11"] == pytest.approx((160_000, 40_000))
+    assert capital(result, "EQ", "VEGA") == pytest.approx(math.sqrt(77_780**2 + 160_000**2))
+    # Decision O4: two repo rates of an index bucket correlate at 80%
+    a, b = 1_500.0, -750.0
+    assert bucket_rows(result, "EQ", "DELTA")["12"][0] == pytest.approx(math.sqrt(a * a + b * b + 2 * 0.80 * a * b))
+    # CRR Article 325g(5) and (6): the sum of max(CVR, 0) in an other-sector bucket; psi = 0 for two negative Sb
+    assert capital(result, "EQ", "CURVATURE") == pytest.approx(math.sqrt(30_000**2 + 14_000**2))
+    assert capital(result, "CSR_NS", "CURVATURE") == pytest.approx(8_000)
+    assert capital(result, "FX", "CURVATURE") == pytest.approx(0, abs=1e-6)
+    # CRR Article 325w: LGD by seniority or of the row, and the JTD floored or capped at zero
+    drc = {r[0]: r for r in sheet_rows(result, "Out_DRC")}
+    longs = [drc[name][4] for name in ("BANK_C", "BANK_D", "CORP_E", "CORP_F")]
+    assert longs == pytest.approx([25_000, 100_000, 40_000, 0])
+    assert drc["CORP_G"][4:6] == pytest.approx((0, 0))
+    summary = {r[0]: r[1] for r in sheet_rows(result, "Out_Summary")}
+    assert summary["DRC_NONSEC"] == pytest.approx(0.06 * 165_000)
+    assert summary["RRAO"] == pytest.approx(1_000)
+
+
 def test_empty_inputs_give_zero_capital(lo_default_path, tmp_path):
     wb = openpyxl.load_workbook(lo_default_path)
     for sheet in ("In_Delta", "In_Vega", "In_Curvature", "In_DRC", "In_RRAO"):

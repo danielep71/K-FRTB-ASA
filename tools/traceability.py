@@ -333,7 +333,9 @@ named by a row, and that this document matches `docs/traceability.json`. The
 > ([validation](validation.md#not-validated)). What the workbook takes
 > as an input and does not calculate, such as the sensitivities and the
 > curvature shocks, has no row; [CRR3 differences](crr3-differences.md) lists
-> what is outside the calculation.
+> what is outside the calculation. A rule that rejects an input row has a row
+> only where it defines a risk factor; the checks of the inputs and of the
+> parameters belong to the input contract (#474).
 """
 
 
