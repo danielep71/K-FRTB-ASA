@@ -307,8 +307,8 @@ def test_parameter_sheets_match_regulatory_defaults(lo_default_run):
     assert got.drc_buckets == exp.drc_buckets
     assert got.rrao_rw == pytest.approx(exp.rrao_rw)
     assert got.vertices == exp.vertices
-    assert sorted(got.vega_lh) == sorted(exp.vega_lh)
-    assert (got.high_mult, got.low_mult, got.vega_rw_sigma, got.vega_alpha) == (1.25, 0.75, 0.55, 0.01)
+    assert sorted(got.vega_weights) == sorted(exp.vega_weights)
+    assert (got.high_mult, got.low_mult, got.vega_alpha) == (1.25, 0.75, 0.01)
 
 
 # --------------------------------------------------------------------------
@@ -517,6 +517,38 @@ def test_commodity_parameters_carry_other_values(lo_default_path, tmp_path):
     assert buckets["3A"][0] == pytest.approx(math.sqrt(2 * 400_000.0**2 * (1 - 0.99)))
     a, b = 200_000.0, -80_000.0
     assert buckets["7"] == pytest.approx((math.sqrt(a * a + b * b + 2 * 0.99 * a * b), a + b))
+
+
+VEGA_ROWS: dict[str, list[list[Any]]] = {
+    "In_Vega": [["V1", "EQ", 1, "A", None, 1, None, 100_000],
+                ["V2", "EQ", 9, "B", None, 1, None, 100_000],
+                ["V3", "EQ", 12, "IDX", None, 1, None, 100_000],
+                ["V4", "GIRR", "EUR", "EUR-OIS", "YIELD", 1, 5, 100_000]],
+}
+
+
+def test_vega_risk_weights_reconcile(lo_default_path, tmp_path):
+    # CRR Article 325ax(2), Table 1: 77.78% for equity large cap and indices, 100% elsewhere
+    result = run_rows(lo_default_path, tmp_path, "vega", VEGA_ROWS)
+    assert reconcile(result) == [] and log_rows(result, "ERROR") == []
+    buckets = bucket_rows(result, "EQ", "VEGA")
+    assert buckets["1"] == pytest.approx((77_780, 77_780)) and buckets["12"] == pytest.approx((77_780, 77_780))
+    assert buckets["9"] == pytest.approx((100_000, 100_000))
+    assert capital(result, "GIRR", "VEGA") == pytest.approx(100_000)
+
+
+def test_vega_risk_weights_carry_other_values(lo_default_path, tmp_path):
+    # The table holds the weights themselves; a bucket with its own row does not take the * row
+    def edit(wb):
+        set_table_value(wb, "P_General", "VEGA_RW", "EQ", 3, 0.5)       # the first EQ row is the * row
+        set_table_value(wb, "P_General", "VEGA_RW", "GIRR", 3, 0.8)
+
+    result = run_rows(lo_default_path, tmp_path, "vega-other", VEGA_ROWS, edit)
+    assert reconcile(result) == []
+    buckets = bucket_rows(result, "EQ", "VEGA")
+    assert buckets["1"] == pytest.approx((50_000, 50_000)) and buckets["12"] == pytest.approx((50_000, 50_000))
+    assert buckets["9"] == pytest.approx((100_000, 100_000))
+    assert capital(result, "GIRR", "VEGA") == pytest.approx(80_000)
 
 
 def test_fx_curvature_divisor_all(lo_default_path, tmp_path):

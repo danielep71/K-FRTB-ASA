@@ -50,7 +50,8 @@ engine, the reference, the expected values and the documents.
 | CSR non-securitization | C1-C6 | Implemented: 20 buckets, the sub-buckets `10A` and `10B` for the two risk weights of bucket 10, γ(rating) of Article 325aj with decision O3 as a parameter matrix by rating group (`CSR_GAMMA_RATING`), so no CRR3 rule is written in the engine code, bucket 18 as the other sector. C3 and C4 stay inputs. |
 | GIRR and FX | G1-G4, F1-F3 | Implemented, all as parameters. G1 and F1: the two sqrt(2) settings are on by default, `GIRR_SPECIFIED_CCY` holds Annex I and `FX_SPECIFIED_PAIRS` the 202 pairs of Annex II; the first-order crosses are a key, `FIRST_ORDER_CROSSES`, off. G2: `GIRR_GAMMA_PAIRS`, a correlation per pair of currencies. G3: `INFLATION_RISK_FACTOR` = `CURRENCY`. G4: `GIRR_XCCY_BASES` (EUR, USD); a row with another basis is rejected and logged. F2 and F3: `FX_RW_PAIRS`, a weight or a divisor per pair; no pair with the permission of F3 is entered. |
 | Commodity | M1-M4 | Implemented, all as parameters on `P_COM` and `P_General`. M1 and M2: `COM_BUCKETS` and `COM_GAMMA` hold the buckets by label, with `3A` and `3B`, and decision O5. M3: `COM_TENORS` starts at 0.25 years, and `SPOT_VERTEX` = 0.25 names the vertex of a sensitivity with a tenor of 0 (decision O6); the log records each such row as a warning. M4: the column `RHO_TENOR_DIVISOR` of `COM_BUCKETS`, 99.1% for `3A` and 100% elsewhere. |
-| Vega, DRC and RRAO | V1, D1-D3, R1-R3 | To do |
+| Vega and curvature | V1 | Implemented as a parameter table: `VEGA_RW` on `P_General` holds the vega risk weight of each risk class and bucket, in place of `RW_SIGMA` and the liquidity horizons of `VEGA_LH`. The vega, curvature and equity parameters, unchanged in value, now cite their CRR articles, and the FX curvature divisors Article 325q(5) and (6). |
+| DRC and RRAO | D1-D3, R1-R3 | To do |
 | Aggregation | A1 | To do |
 
 ## Differences
@@ -238,6 +239,9 @@ says by how much each result changes.
 - FX: the USD, GBP, JPY and CHF weights are divided by √2 (F1). The delta
   capital falls from 396,465.64 to 280,343.54 in the medium scenario. With
   GIRR, the SBM falls from 3,081,882.68 to 2,937,978.99 (low scenario).
-- Vega: the equity large-cap and index weight becomes 77.78% (V1).
+- Vega: the equity large-cap and index weight becomes 77.78%, from 77.7817%
+  (V1). The equity vega capital falls from 348,369.33 to 348,361.51 in the
+  medium scenario, and the SBM from 2,937,978.99 to 2,937,970.73 (low
+  scenario).
 - DRC: the AA row J008 moves from 2% to 0.5% (D1).
 - SBM: the total is multiplied by 0.9 (A1).

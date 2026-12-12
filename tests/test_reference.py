@@ -363,19 +363,34 @@ def test_fx_reporting_currency_is_not_a_risk_factor(p):
 # Vega
 # --------------------------------------------------------------------------
 def test_vega_risk_weights(p):
-    assert ref.vega_rw(p, "GIRR", "EUR") == approx(1.0)
-    assert ref.vega_rw(p, "FX", "USD") == approx(1.0)
-    assert ref.vega_rw(p, "EQ", "8") == approx(0.55 * math.sqrt(2))
-    assert ref.vega_rw(p, "EQ", "12") == approx(0.55 * math.sqrt(2))
-    assert ref.vega_rw(p, "EQ", "13") == approx(0.55 * math.sqrt(2))  # indices count as large cap (FAQ)
-    assert ref.vega_rw(p, "EQ", "9") == approx(1.0)
-    assert ref.vega_rw(p, "COM", "2") == approx(1.0)
+    # CRR Article 325ax(2), Table 1
+    assert ref.vega_rw(p, "GIRR", "EUR") == 1.0
+    assert ref.vega_rw(p, "CSR_NS", "10") == 1.0
+    assert ref.vega_rw(p, "FX", "USD") == 1.0
+    assert ref.vega_rw(p, "COM", "3A") == 1.0
+    for bucket in ("1", "8", "12", "13"):       # large cap and indices
+        assert ref.vega_rw(p, "EQ", bucket) == 0.7778
+    for bucket in ("9", "10", "11"):            # small cap and other sector
+        assert ref.vega_rw(p, "EQ", bucket) == 1.0
+
+
+def test_vega_risk_weight_table_carries_other_values(p):
+    # The table holds the weights themselves, so the liquidity horizon formula of another set of
+    # rules, min(55% x sqrt(LH / 10), 100%), is entered as its results; a bucket row beats the * row
+    p.vega_weights = [("EQ", "*", min(0.55 * math.sqrt(20 / 10), 1.0)), ("EQ", "9", 0.9), ("FX", "*", 1.0)]
+    assert ref.vega_rw(p, "EQ", "5") == approx(0.55 * math.sqrt(2))     # 77.7817%
+    assert ref.vega_rw(p, "EQ", "9") == 0.9
+    rows = [["1", "EQ", "5", "A", None, 1, None, 1_000.0], ["2", "EQ", "9", "B", None, 1, None, 1_000.0]]
+    weighted = {f.bucket: f.rw * f.a1 for f in ref.vega_risk_factors(p, rows)}
+    assert weighted == {"5": approx(550.0 * math.sqrt(2)), "9": approx(900.0)}
+    with pytest.raises(StopIteration):          # no row for the risk class
+        ref.vega_rw(p, "GIRR", "EUR")
 
 
 def test_vega_option_maturity_correlation(p):
     rows = [["1", "EQ", 8, "BANK_A", None, 0.5, None, 300_000], ["2", "EQ", 8, "BANK_A", None, 1, None, -100_000]]
     capital, _, _ = ref.sbm_component(p, "VEGA", ref.vega_risk_factors(p, rows))
-    rw = 0.55 * math.sqrt(2)
+    rw = 0.7778
     a, b = rw * 300_000, rw * -100_000
     rho = math.exp(-0.01 * 0.5 / 0.5)
     assert capital["EQ"]["MEDIUM"] == approx(math.sqrt(a * a + b * b + 2 * rho * a * b))

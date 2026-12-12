@@ -10,7 +10,7 @@ Option Private Module
 ' PURPOSE
 '   Loads the run settings (Control sheet) and every regulatory parameter table (P_*
 '   sheets) into module storage, and exposes typed accessors: risk weights, correlation
-'   building blocks, cross-bucket correlations, liquidity horizons, DRC and RRAO
+'   building blocks, cross-bucket correlations, vega risk weights, DRC and RRAO
 '   parameters.
 '
 ' WHY THIS EXISTS
@@ -31,7 +31,7 @@ Option Private Module
 '
 ' ERROR POLICY
 '   A missing table, or a required key, table value or vertex list entry that is blank or
-'   not a number, raises (CORE_Util); an unknown tenor or liquidity horizon raises
+'   not a number, raises (CORE_Util); an unknown tenor or a missing vega risk weight raises
 '   vbObjectError + ERR_APP. The run stops before any capital is written.
 '
 ' DEPENDENCIES
@@ -71,12 +71,11 @@ Option Private Module
     'General
     Private mHighMult       As Double   'Multiplier of the high correlation scenario
     Private mLowMult        As Double   'Multiplier of the low correlation scenario
-    Private mVegaRWSigma    As Double   'Vega risk weight sigma
     Private mVegaAlpha      As Double   'Vega alpha
-    Private mLHCount        As Long     'Number of liquidity horizon rows
-    Private mLHClass()      As String   'Risk class of each liquidity horizon row
-    Private mLHBucket()     As String   'Bucket label of each liquidity horizon row
-    Private mLHValue()      As Double   'Liquidity horizon of each row
+    Private mVegaRWCount    As Long     'Number of vega risk weight rows
+    Private mVegaRWClass()  As String   'Risk class of each vega risk weight row
+    Private mVegaRWBucket() As String   'Bucket label of each vega risk weight row, * for every other bucket
+    Private mVegaRWValue()  As Double   'Vega risk weight of each row
     Private mGirrTenors()   As Double   'GIRR vertex tenors
     Private mGirrTenorN     As Long     'Number of GIRR vertex tenors
     Private mCsrTenors()    As Double   'CSR vertex tenors
@@ -319,7 +318,7 @@ Private Sub LoadGeneral()
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Reads the general parameters of P_General: the correlation scenario multipliers, the
-'   vega parameters, the vega liquidity horizons and the vertex lists.
+'   vega parameters, the vega risk weights and the vertex lists.
 '
 ' WHY THIS EXISTS
 '   ScenarioCorrelation, VegaRiskWeight and the vertex checks (IsValidGirrTenor,
@@ -334,9 +333,9 @@ Private Sub LoadGeneral()
 ' BEHAVIOR
 '   In order:
 '     - reads HIGH_MULTIPLIER and LOW_MULTIPLIER from CORR_SCENARIOS
-'     - reads RW_SIGMA and ALPHA from VEGA
-'     - reads the VEGA_LH table into one array per column: risk class, bucket label and
-'       horizon
+'     - reads ALPHA from VEGA
+'     - reads the VEGA_RW table into one array per column: risk class, bucket label and
+'       risk weight
 '     - reads the GIRR, CSR and commodity tenor lists and the vega maturity list from
 '       VERTICES
 '
@@ -352,7 +351,7 @@ Private Sub LoadGeneral()
 '   None
 '
 ' UPDATED
-'   2026-10-28
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -361,7 +360,7 @@ Private Sub LoadGeneral()
     Const PROC_NAME             As String = "CORE_Params.LoadGeneral"
 
     Dim KeyValues               As Collection   'Key and value pairs of the table being read
-    Dim TableData               As Variant      'Rows of the VEGA_LH table
+    Dim TableData               As Variant      'Rows of the VEGA_RW table
     Dim RowCount                As Long         'Rows of the table
     Dim ColumnCount             As Long         'Columns of the table
     Dim RowIndex                As Long         'Row being read
@@ -377,25 +376,26 @@ Private Sub LoadGeneral()
 '------------------------------------------------------------------------------
 ' READ VEGA PARAMETERS
 '------------------------------------------------------------------------------
-    'Read the vega risk weight sigma and alpha
+    'Read the vega alpha
         Set KeyValues = ReadKeyValues(SH_P_GENERAL, "VEGA")
-        mVegaRWSigma = KVNumber(KeyValues, "RW_SIGMA", SH_P_GENERAL)
         mVegaAlpha = KVNumber(KeyValues, "ALPHA", SH_P_GENERAL)
 
 '------------------------------------------------------------------------------
-' READ LIQUIDITY HORIZONS
+' READ VEGA RISK WEIGHTS
 '------------------------------------------------------------------------------
-    'Read the liquidity horizon table and size one array per column
-        TableData = ReadTable(SH_P_GENERAL, "VEGA_LH", RowCount, ColumnCount)
-        mLHCount = RowCount
-        ReDim mLHClass(1 To RowCount)
-        ReDim mLHBucket(1 To RowCount)
-        ReDim mLHValue(1 To RowCount)
-    'Store the risk class, bucket label and horizon of each row
+    'Read the vega risk weight table and size one array per column
+        TableData = ReadTable(SH_P_GENERAL, "VEGA_RW", RowCount, ColumnCount)
+        mVegaRWCount = RowCount
+        If RowCount > 0 Then
+            ReDim mVegaRWClass(1 To RowCount)
+            ReDim mVegaRWBucket(1 To RowCount)
+            ReDim mVegaRWValue(1 To RowCount)
+        End If
+    'Store the risk class, bucket label and risk weight of each row
         For RowIndex = 1 To RowCount
-            mLHClass(RowIndex) = ToText(TableData(RowIndex, 1))
-            mLHBucket(RowIndex) = BucketLabel(TableData(RowIndex, 2))
-            mLHValue(RowIndex) = TableNumber(TableData, RowIndex, 3, SH_P_GENERAL, "VEGA_LH")
+            mVegaRWClass(RowIndex) = ToText(TableData(RowIndex, 1))
+            mVegaRWBucket(RowIndex) = BucketLabel(TableData(RowIndex, 2))
+            mVegaRWValue(RowIndex) = TableNumber(TableData, RowIndex, 3, SH_P_GENERAL, "VEGA_RW")
         Next RowIndex
 
 '------------------------------------------------------------------------------
@@ -1418,11 +1418,12 @@ Public Function FxCurvatureDivisor(ByVal refReportingCcy As Boolean) As Double
 '   None
 '
 ' NOTES
-'   MAR21.98: options not referencing the reporting currency may be divided by 1.5; all FX
-'   instruments only with supervisory approval (the _ALL switch).
+'   CRR Article 325q(5): options not referencing the reporting currency may be divided by
+'   1.5; Article 325q(6): all FX instruments only with supervisory approval (the _ALL
+'   switch).
 '
 ' UPDATED
-'   2026-10-28
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1548,7 +1549,8 @@ Public Function VegaRiskWeight(ByVal rc As String, ByVal bucket As String) As Do
 '   Returns the vega risk weight of a risk class and bucket.
 '
 ' WHY THIS EXISTS
-'   The vega risk weight depends on the liquidity horizon of the risk class and bucket.
+'   The vega risk weight is a value per risk class, with its own value for some buckets
+'   (CRR Article 325ax(2), Table 1).
 '
 ' INPUTS
 '   rc
@@ -1558,29 +1560,30 @@ Public Function VegaRiskWeight(ByVal rc As String, ByVal bucket As String) As Do
 '     Bucket label
 '
 ' RETURNS
-'   The vega risk weight, at most 1.
+'   The vega risk weight of the VEGA_RW row.
 '
 ' BEHAVIOR
 '   In order:
-'     - looks for a liquidity horizon row with the same risk class and bucket
+'     - looks for a VEGA_RW row with the same risk class and bucket
 '     - otherwise looks for a row of the risk class whose bucket is "*", which matches
 '       every bucket
 '     - raises when neither exists
-'     - returns min(RW_sigma * sqrt(LH / 10), 1)
+'     - returns the risk weight of the row
 '
 ' ERROR POLICY
-'   Raises vbObjectError + ERR_APP, with the source "VegaRiskWeight", when no liquidity
-'   horizon is found.
+'   Raises vbObjectError + ERR_APP, with the source "VegaRiskWeight", when no row is
+'   found.
 '
 ' DEPENDENCIES
-'   MinD (CORE_Util); ERR_APP (CORE_Util).
+'   ERR_APP (CORE_Util).
 '
 ' NOTES
-'   Vega risk weight: min(RW_sigma * sqrt(LH / 10), 100%) with the liquidity horizon
-'   looked up by risk class and bucket ("*" matches every bucket).
+'   The table holds the weights themselves: 100% for every risk class and 77.78% for
+'   equity large cap and indices. A set of rules with a liquidity horizon formula enters
+'   the results of its formula.
 '
 ' UPDATED
-'   2026-10-28
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1588,24 +1591,24 @@ Public Function VegaRiskWeight(ByVal rc As String, ByVal bucket As String) As Do
 '------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_Params.VegaRiskWeight"
 
-    Dim RowIndex                As Long     'Liquidity horizon row being tested
-    Dim LiquidityHorizon        As Double   'Liquidity horizon found
-    Dim HorizonFound            As Boolean  'True when a row matched
+    Dim RowIndex                As Long     'Vega risk weight row being tested
+    Dim Weight                  As Double   'Risk weight found
+    Dim WeightFound             As Boolean  'True when a row matched
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
 '------------------------------------------------------------------------------
-    'Start without a matching horizon
-        HorizonFound = False
+    'Start without a matching row
+        WeightFound = False
 
 '------------------------------------------------------------------------------
 ' FIND THE EXACT BUCKET
 '------------------------------------------------------------------------------
     'Look for a row with the same risk class and bucket
-        For RowIndex = 1 To mLHCount
-            If mLHClass(RowIndex) = rc And mLHBucket(RowIndex) = bucket Then
-                LiquidityHorizon = mLHValue(RowIndex)
-                HorizonFound = True
+        For RowIndex = 1 To mVegaRWCount
+            If mVegaRWClass(RowIndex) = rc And mVegaRWBucket(RowIndex) = bucket Then
+                Weight = mVegaRWValue(RowIndex)
+                WeightFound = True
                 Exit For
             End If
         Next RowIndex
@@ -1614,30 +1617,30 @@ Public Function VegaRiskWeight(ByVal rc As String, ByVal bucket As String) As Do
 ' FIND THE WILDCARD BUCKET
 '------------------------------------------------------------------------------
     'Fall back to the row of the risk class that matches every bucket
-        If Not HorizonFound Then
-            For RowIndex = 1 To mLHCount
-                If mLHClass(RowIndex) = rc And mLHBucket(RowIndex) = "*" Then
-                    LiquidityHorizon = mLHValue(RowIndex)
-                    HorizonFound = True
+        If Not WeightFound Then
+            For RowIndex = 1 To mVegaRWCount
+                If mVegaRWClass(RowIndex) = rc And mVegaRWBucket(RowIndex) = "*" Then
+                    Weight = mVegaRWValue(RowIndex)
+                    WeightFound = True
                     Exit For
                 End If
             Next RowIndex
         End If
 
 '------------------------------------------------------------------------------
-' VALIDATE HORIZON
+' VALIDATE ROW
 '------------------------------------------------------------------------------
-    'Reject a risk class and bucket without a liquidity horizon
-        If Not HorizonFound Then
+    'Reject a risk class and bucket without a vega risk weight
+        If Not WeightFound Then
             Err.Raise vbObjectError + ERR_APP, "VegaRiskWeight", _
-                "No liquidity horizon for " & rc & " bucket " & bucket
+                "No vega risk weight for " & rc & " bucket " & bucket
         End If
 
 '------------------------------------------------------------------------------
 ' RETURN VALUE
 '------------------------------------------------------------------------------
-    'Scale the sigma by the square root of the horizon, capped at 100%
-        VegaRiskWeight = MinD(mVegaRWSigma * Sqr(LiquidityHorizon / 10#), 1#)
+    'Return the risk weight of the row
+        VegaRiskWeight = Weight
 
 End Function
 

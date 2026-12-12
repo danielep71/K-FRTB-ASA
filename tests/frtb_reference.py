@@ -59,9 +59,8 @@ class Params:
     fx_curv_divisor_all_on: bool = False
     high_mult: float = 1.25
     low_mult: float = 0.75
-    vega_rw_sigma: float = 0.55
     vega_alpha: float = 0.01
-    vega_lh: list[tuple[str, str, float]] = field(default_factory=list)  # (class, bucket, lh)
+    vega_weights: list[tuple[str, str, float]] = field(default_factory=list)  # (class, bucket or *, weight)
     vertices: dict[str, list[float]] = field(default_factory=dict)
     girr_rw: dict[float, float] = field(default_factory=dict)
     girr: dict[str, float] = field(default_factory=dict)
@@ -204,8 +203,8 @@ def params_from_workbook(wb) -> Params:
     kv = _kv(t, "CORR_SCENARIOS")
     p.high_mult, p.low_mult = float(kv["HIGH_MULTIPLIER"]), float(kv["LOW_MULTIPLIER"])
     kv = _kv(t, "VEGA")
-    p.vega_rw_sigma, p.vega_alpha = float(kv["RW_SIGMA"]), float(kv["ALPHA"])
-    p.vega_lh = [(_text(r[0]), _label(r[1]), float(r[2])) for r in t["VEGA_LH"][1]]
+    p.vega_alpha = float(kv["ALPHA"])
+    p.vega_weights = [(_text(r[0]), _label(r[1]), float(r[2])) for r in t["VEGA_RW"][1]]
     p.vertices = {k: [float(x) for x in str(v).split(",") if x.strip()] for k, v in _kv(t, "VERTICES").items()}
 
     t = _tables(wb["P_GIRR"])
@@ -519,10 +518,12 @@ def fx_pair_specified(p: Params, a: str, b: str) -> bool:
 
 
 def vega_rw(p: Params, rc, bucket) -> float:
-    lh = next((v for c, b, v in p.vega_lh if c == rc and b == bucket), None)
-    if lh is None:
-        lh = next(v for c, b, v in p.vega_lh if c == rc and b == "*")
-    return min(p.vega_rw_sigma * math.sqrt(lh / 10.0), 1.0)
+    """The vega risk weight of the bucket's own row, else of the row of the risk class for
+    every other bucket (CRR Article 325ax(2), Table 1)."""
+    rw = next((v for c, b, v in p.vega_weights if c == rc and b == bucket), None)
+    if rw is None:
+        rw = next(v for c, b, v in p.vega_weights if c == rc and b == "*")
+    return rw
 
 
 def _same_name_sub_type(rc: str, sub: str) -> bool:

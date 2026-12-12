@@ -212,9 +212,10 @@ def build_params() -> Params:
     # CRR Articles 325ae(3) and 325av(4): the division by sqrt(2) is not a discretion
     p.girr_specified_on = True
     p.fx_specified_on = True
-    # Equity large cap and indices (1-8, 12, 13): 20 days; small cap and other (9-11): 60 days
-    p.vega_lh = [("GIRR", "*", 60), ("CSR_NS", "*", 120), ("EQ", "*", 20), ("EQ", "9", 60), ("EQ", "10", 60),
-                 ("EQ", "11", 60), ("COM", "*", 120), ("FX", "*", 40)]
+    # Article 325ax(2), Table 1: 100%, and 77.78% for equity large cap and indices (1-8, 12, 13);
+    # equity small cap and other sector (9-11) 100%
+    p.vega_weights = [("GIRR", "*", 1.0), ("CSR_NS", "*", 1.0), ("EQ", "*", 0.7778), ("EQ", "9", 1.0),
+                      ("EQ", "10", 1.0), ("EQ", "11", 1.0), ("COM", "*", 1.0), ("FX", "*", 1.0)]
     p.vertices = {
         "GIRR_TENORS": [0.25, 0.5, 1, 2, 3, 5, 10, 15, 20, 30],
         "CSR_TENORS": [0.5, 1, 3, 5, 10],

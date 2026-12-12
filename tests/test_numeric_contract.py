@@ -79,8 +79,8 @@ INVALID_TABLE_VALUES = {
                          "[CSR_BUCKETS] data row 1, column 6 (P_CSR): '0,5'"),
     "blank-correlation": ("P_EQ", "EQ_GAMMA", 1, 3, None,
                           "[EQ_GAMMA] data row 1, column 3 (P_EQ): blank"),
-    "text-liquidity-horizon": ("P_General", "VEGA_LH", "GIRR", 3, "60d",
-                               "[VEGA_LH] data row 1, column 3 (P_General): '60d'"),
+    "text-vega-weight": ("P_General", "VEGA_RW", "GIRR", 3, "100pct",
+                         "[VEGA_RW] data row 1, column 3 (P_General): '100pct'"),
     "vertex-list": ("P_General", "VERTICES", "GIRR_TENORS", 2, "0.25,0.5,1,2,3,5,10,15,20,3O",
                     "Invalid number '3O' in GIRR_TENORS (P_General)"),
     "vertex-blank-entry": ("P_General", "VERTICES", "CSR_TENORS", 2, "0.5,1,,5,10",
@@ -119,7 +119,7 @@ INVALID_TABLE_VALUES = {
     "commodity-gamma-row-repeats": ("P_COM", "COM_GAMMA", "3B", 1, "3A",
                                     "[COM_GAMMA] data row 5 (P_COM): the bucket 3A repeats"),
     # Fails in the vega step, after the delta step has written Out_Buckets rows
-    "partial-outputs": ("P_General", "VEGA_LH", "GIRR", 1, "XX", "No liquidity horizon for GIRR"),
+    "partial-outputs": ("P_General", "VEGA_RW", "GIRR", 1, "XX", "No vega risk weight for GIRR"),
 }
 
 

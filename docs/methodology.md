@@ -122,7 +122,8 @@ one per commodity (all delivery locations together) (MAR21.8-MAR21.14).
 
 The workbook does not price instruments and applies no curvature risk
 weight, so the system that computes the CVRs must apply the prescribed
-shocks (#29, item 6):
+shocks (#29, item 6). The CRR sets the same positions and shocks in Articles
+325g(1)-(3) and 325ax(5)-(6); the FAQ readings below are Basel's:
 
 | Risk class | Shock to the curvature risk factor | Delta deducted for each instrument |
 | --- | --- | --- |
@@ -172,20 +173,20 @@ If the cross-bucket radicand is negative, the alternative specification
 `Out_RiskClass` shows `Y` under `Alternative Sb used`.
 
 The "other sector" buckets (CSR 18, equity 11) use `K_b = sum |WS_k|`, without
-diversification within the bucket (CRR Article 325ai(2), MAR21.79(1)). Across
+diversification within the bucket (CRR Articles 325ai(2) and 325aq(5)). Across
 buckets they stay inside the square root like every bucket, and `gamma_bc` is
 0% between them and any other bucket: CSR Table 5 gives 0% for bucket 18 (CRR
-Article 325aj), and equity gives "0% if either of bucket b and
-bucket c is bucket 11" (MAR21.80(2)). Vega takes the same `gamma_bc`
-(MAR21.95) and curvature squares it (MAR21.101), so it stays 0 in every
-component and scenario. Only bucket 25 of non-CTP securitizations, out of
+Article 325aj), and equity gives 0% where either of the two buckets is
+bucket 11 (Article 325ar). Vega takes the same `gamma_bc`
+(Article 325ay(3)) and curvature squares it (Article 325ay(5)), so it stays 0
+in every component and scenario. Only bucket 25 of non-CTP securitizations, out of
 scope, is added outside the square root (MAR21.70, MAR21.71). Until #458 the
 engine added the other-sector buckets outside the square root, which
 overstated the charge; the first benchmark against an independent
 implementation found it ([record](evidence/2026-12-11-benchmark-python-mit.md),
 #445).
 
-### Curvature (MAR21.5)
+### Curvature (CRR Article 325g)
 
 ```
 K_b+ = sqrt( max(0, sum_k max(CVR_k+, 0)^2 + sum_k sum_{l!=k} rho_kl CVR_k+ CVR_l+ psi(CVR_k+, CVR_l+)) )
@@ -197,12 +198,13 @@ Charge = sqrt( max(0, sum_b K_b^2 + sum_b sum_{c!=b} gamma_bc S_b S_c psi(S_b, S
 uses the scenario with the larger `K_b`; on a tie, the upward scenario if
 `sum CVR+ > sum CVR-`, otherwise the downward one. `S_b` is the sum of the
 CVRs of the selected scenario. For the other-sector buckets,
-`K_b = max(sum max(CVR+, 0), sum max(CVR-, 0))`.
+`K_b = max(sum max(CVR+, 0), sum max(CVR-, 0))` (Article 325g(5)).
 
 ### Correlations
 
 Within a bucket, vega and curvature use only the dimension their risk
-factors share with delta (MAR21.94, MAR21.100 and their FAQs): the name
+factors share with delta (CRR Article 325ay; the FAQs of MAR21.94 and
+MAR21.100): the name
 correlation for CSR and equity, the commodity correlation for commodity.
 
 ```
@@ -229,7 +231,7 @@ transformed per scenario: high `min(1.25 rho, 1)`, medium `rho`, low
 | --- | --- | --- | --- |
 | GIRR | 1.7%-1.1% by tenor (CRR Article 325ae(1), Table 3); inflation and cross-currency basis 1.6% (Article 325ae(2)); all divided by sqrt(2) for the most liquid currencies and the reporting currency (Article 325ae(3)) | `max(exp(-3% abs(Tk-Tl) / min(Tk,Tl)), 40%)`; x 99.9% across curves; inflation vs yield 40%; cross-currency basis 0% (Article 325af) | 50%; the pairs of `GIRR_GAMMA_PAIRS` take their own value: 80% between the euro and the Danish krone (Article 325ag) |
 | CSR_NS | 0.5%-12% by bucket; bucket 10 1.5% for credit quality step 1 (`10A`) and 2.5% for steps 2 to 3 (`10B`) (CRR Article 325ah, Table 4) | name 35% (indices 80%) x tenor 65% x bond/CDS basis 99.9% (Article 325ai) | rating factor x sector (Article 325aj, Table 5). Rating factor 50% between different credit quality categories, otherwise 100%; 100% with bucket 18; bucket 1 counts as steps 1 to 3 against named buckets, but against the index buckets 19 and 20, and between 19 and 20, it is 50% ([decision O3](crr3-differences.md#open-points)). Each bucket has a rating group on `P_CSR`, and the rating factor is the `CSR_GAMMA_RATING` matrix of the two groups |
-| EQ | Spot 15%-70%, repo spot/100 (MAR21.77 Table 10) | names 15% / 25% / 7.5% / 12.5% / 80% by bucket; spot vs repo 99.9% (MAR21.78) | 15%; 0% with bucket 11; 75% between 12 and 13; 45% between 12/13 and 1-10 (MAR21.80) |
+| EQ | Spot 15%-70%, repo spot/100 (CRR Article 325ap, Table 8) | names 15% / 25% / 7.5% / 12.5% / 80% by bucket, for repo in the index buckets too ([decision O4](crr3-differences.md#open-points)); spot vs repo 99.9% (Article 325aq) | 15%; 0% with bucket 11; 75% between 12 and 13; 45% between 12/13 and 1-10 (Article 325ar) |
 | COM | 20%-80% by bucket; EU ETS carbon trading (`3A`) 40%, other carbon trading (`3B`) 60% (CRR Article 325as, Table 9) | commodity (by bucket; 40% for 3, `3A` and `3B`, [decision O5](crr3-differences.md#open-points)) x tenor 99% x delivery location 99.9% (Article 325at). Until December 31, 2029 the tenor correlation of `3A` is 99% / 99.1% (Delegated Regulation (EU) 2026/1221, Article 495r): the column `RHO_TENOR_DIVISOR` of `COM_BUCKETS` holds the divisor of each bucket | 20%; 0% with bucket 11 (Article 325au); `3A` and `3B` count among buckets 1 to 10 |
 | FX | 15% (Article 325av(1)); divided by sqrt(2) for the most liquid pairs (Article 325av(4)); the pairs of `FX_RW_PAIRS` take their own weight: 2.25% for the Danish krone against the euro (Article 325av(3)) | n/a (one risk factor per bucket) | 60% (Article 325aw) |
 
@@ -249,10 +251,13 @@ Each row carries the date I checked it and its source:
   permission of Article 325av(5) `DIVISOR` 2; the table has no such row. A
   pair of this table is not divided by sqrt(2) as well.
 
-Vega risk weight: `min(55% x sqrt(LH / 10), 100%)` with liquidity horizons
-GIRR 60, CSR 120, equity large cap and indices (buckets 1-8, 12, 13) 20,
-equity small cap and other (9-11) 60, commodity 120, FX 40 days (MAR21.92
-Table 13): 100% everywhere except 77.78% for equity large cap and indices.
+Vega risk weights are the rows of `VEGA_RW` on `P_General` (CRR Article
+325ax(2), Table 1): 100% for every risk class, and 77.78% for equity large
+cap and indices (buckets 1-8, 12, 13). A row with the bucket `*` holds the
+weight of every bucket of its risk class that has no row of its own. The CRR
+has no liquidity horizon formula; a set of rules that has one, such as
+`min(55% x sqrt(LH / 10), 100%)` of MAR21.92, enters its results in the
+table.
 
 ### Settings (Control sheet)
 
@@ -264,8 +269,8 @@ off. The two FX curvature divisors are discretions, off by default.
 | --- | --- |
 | `GIRR_SPECIFIED_CCY_DISCRETION` | GIRR delta risk weights, including the inflation and cross-currency basis weights, divided by sqrt(2) for the most liquid currencies of `GIRR_SPECIFIED_CCY` (EUR, USD, GBP, JPY, AUD, SEK, CAD; Delegated Regulation (EU) 2022/2058, Annex I) and the reporting currency, which stands for the domestic currency (Article 325ae(3); [decision O1](crr3-differences.md#open-points); #136) |
 | `FX_SPECIFIED_PAIR_DISCRETION` | FX risk weight divided by sqrt(2) for the pairs of `FX_SPECIFIED_PAIRS`, the 202 most liquid pairs of Delegated Regulation (EU) 2022/2058, Annex II (Article 325av(4)). The first-order crosses of MAR21.88 footnote 23 qualify only with `FIRST_ORDER_CROSSES` = TRUE on `P_FX`, FALSE by default |
-| `FX_CURVATURE_DIVISOR` | FX CVRs of options that do not reference the reporting currency (`References reporting ccy` not TRUE on `In_Curvature`) divided by 1.5 (MAR21.98) |
-| `FX_CURVATURE_DIVISOR_ALL` | All FX CVRs divided by 1.5: the MAR21.98 alternative that needs supervisory approval and curvature sensitivities for all currencies, including shocks to the reporting currency; it overrides `FX_CURVATURE_DIVISOR` |
+| `FX_CURVATURE_DIVISOR` | FX CVRs of options that do not reference the reporting currency (`References reporting ccy` not TRUE on `In_Curvature`) divided by 1.5 (Article 325q(5)) |
+| `FX_CURVATURE_DIVISOR_ALL` | All FX CVRs divided by 1.5: the alternative of Article 325q(6), which needs supervisory approval and curvature sensitivities for all currencies, including shocks to the reporting currency; it overrides `FX_CURVATURE_DIVISOR` |
 
 ## 💳 Default risk capital, non-securitizations (MAR22)
 
