@@ -272,32 +272,72 @@ off. The two FX curvature divisors are discretions, off by default.
 | `FX_CURVATURE_DIVISOR` | FX CVRs of options that do not reference the reporting currency (`References reporting ccy` not TRUE on `In_Curvature`) divided by 1.5 (Article 325q(5)) |
 | `FX_CURVATURE_DIVISOR_ALL` | All FX CVRs divided by 1.5: the alternative of Article 325q(6), which needs supervisory approval and curvature sensitivities for all currencies, including shocks to the reporting currency; it overrides `FX_CURVATURE_DIVISOR` |
 
-## 💳 Default risk capital, non-securitizations (MAR22)
+## 💳 Default risk capital, non-securitizations (CRR Articles 325w-325y)
 
 1. Gross jump-to-default per position: `JTD = LGD x notional + (market value - notional)`,
    floored at zero for longs and capped at zero for shorts (signed amounts;
-   MAR22.11-MAR22.13). LGD defaults by seniority: equity and non-senior 100%,
-   senior 75%, covered bonds 25% (MAR22.12); a per-row LGD overrides it.
-2. Maturity scaling: `min(max(M, 0.25), 1)` (MAR22.15-18). Cash equity
-   (`EQUITY` seniority) takes a maturity of three months or at least one
-   year (MAR22.16 and its FAQ); any other maturity rejects the row (#134).
+   Article 325w(1), (2) and (5)). LGD defaults by seniority: equity and
+   non-senior 100%, senior 75%, covered bonds 25% (Article 325w(3) and (6));
+   a per-row LGD overrides it, for the cases of Article 325w(7)
+   ([decision O7](crr3-differences.md#open-points)).
+2. Maturity scaling: `min(max(M, 0.25), 1)` (Article 325x(2) and (3)). Cash
+   equity (`EQUITY` seniority) takes a maturity of three months or at least
+   one year (Article 325x(4)); any other maturity rejects the row (#134).
+   `EQUITY_ANY_MATURITY` = TRUE on `P_DRC` accepts every maturity on those
+   rows: the discretion of Delegated Regulation (EU) 2026/1221, Article
+   495q(a), until December 31, 2029, for a cash equity that hedges a
+   derivative and takes its maturity
+   ([decision O9](crr3-differences.md#open-points)). It is FALSE by default.
+   The three-month maturity of equity derivatives of Article 495q(b) is an
+   input choice.
 3. Netting per obligor: a short offsets a long only when it ranks the same as
-   or junior to the long (MAR22.19). An obligor belongs to one bucket: one
-   whose positions name different buckets is rejected with all its positions
-   (MAR22.22). When its positions differ in credit quality, the worst one, with
-   the highest risk weight, applies with a warning (MAR22.24; #142). Shorts are applied from the most junior
-   rank upward, which maximizes the eligible offset.
+   or junior to the long (Article 325x(1)). An obligor belongs to one bucket:
+   one whose positions name different buckets is rejected with all its
+   positions (Article 325y(3)). When its positions differ in credit quality,
+   the worst one, with the highest risk weight, applies with a warning (#142).
+   The CRR gives each exposure the credit quality of the standardized
+   approach for credit risk (Article 325y(6)) and does not say which one a
+   netted obligor takes, so this is a recorded interpretation. Shorts are
+   applied from the most junior rank upward, which maximizes the eligible
+   offset.
 4. Per bucket (corporates, sovereigns, local governments and municipalities):
    `HBR = sum net long / (sum net long + sum |net short|)` and
    `DRC_b = max(sum RW x net long - HBR x sum RW x |net short|, 0)`; the
-   total is the simple sum of buckets (MAR22.22-26). Risk weights by credit
-   quality: AAA 0.5%, AA 2%, A 3%, BBB 6%, BB 15%, B 30%, CCC 50%, unrated
-   15%, defaulted 100% (MAR22.24 Table 2).
+   total is the simple sum of buckets (Article 325y(3)-(5)). Risk weights by
+   credit quality, in `DRC_RW` on `P_DRC`: credit quality step 1 0.5%, step
+   2 3%, step 3 6%, step 4 15%, step 5 30%, step 6 50%, unrated 15%,
+   defaulted 100% (Article 325y(1), Table 2), entered as `CQS1` to `CQS6`,
+   `UNRATED` and `DEFAULTED`. `ZERO_RW` is the 0% of Article 325y(2), for an
+   exposure with a 0% risk weight under the standardized approach for credit
+   risk; its net JTD still counts in the hedge benefit ratio of its bucket.
+   The rating bands of the Basel text (`AAA` to `CCC`) are not keys of the
+   table, and a row that names one is rejected.
 
-## 🧩 Residual risk add-on (MAR23)
+## 🧩 Residual risk add-on (CRR Article 325u)
 
-`RRAO = sum gross notional x RW`, with RW 1.0% for exotic underlyings and
-0.1% for other residual risks (MAR23.8).
+`RRAO = sum gross notional x RW x multiplier`, with the risk weight and the
+multiplier of the row's category, in `RRAO_RW` on `P_RRAO`. `EXOTIC`, an
+exotic underlying, weighs 1.0% and `OTHER`, other residual risks, 0.1%
+(Article 325u(3)), both with a multiplier of 1. Five more categories have a
+multiplier of 0:
+
+| Category | RW | Rule |
+| --- | ---: | --- |
+| `REALIZED_VOL` | 1.0% | Instruments that reference future realized volatility, an exotic underlying (Delegated Regulation (EU) 2022/2328): Delegated Regulation (EU) 2026/1221, Article 495p(a), until December 31, 2029 |
+| `BERMUDAN` | 0.1% | Options exercisable on a finite set of predetermined dates: Article 495p(b), until December 31, 2029 |
+| `CMS_SPREAD` | 0.1% | Options on the difference between two constant maturity swap rates in one currency: Article 495p(c), until December 31, 2029 |
+| `EXOTIC_HEDGE`, `OTHER_HEDGE` | 1.0%, 0.1% | Hedges of positions with residual risks of the same type, with the permission of Article 325u(4a), until December 31, 2032 |
+
+Article 495p covers an instrument only when nothing else makes it subject to
+the add-on; one that is goes under `EXOTIC` or `OTHER`. The category is an
+input: the workbook does not classify instruments and does not check the
+permission of Article 325u(4a). `Out_Summary` and `Results` show the add-on
+before the multipliers (`RRAO_BEFORE_MULTIPLIER`) next to the applied one
+(`RRAO`), so the calculated requirement of the rows with a multiplier of 0
+stays visible; Article 325u(4a) asks institutions to report it for the
+exempted hedges. The row is one figure for all categories together. When a
+transitional rule ends, the multiplier of its category goes back to 1 on
+`P_RRAO`.
 
 <a id="bis-check"></a>
 

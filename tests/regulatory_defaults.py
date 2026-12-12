@@ -163,8 +163,15 @@ COM_BUCKETS = {
 # is divided by 99.1% for EU ETS carbon trading
 COM_TENOR_DIVISOR = {"3A": 0.991}
 
-DRC_RW = {"AAA": 0.005, "AA": 0.02, "A": 0.03, "BBB": 0.06, "BB": 0.15, "B": 0.30, "CCC": 0.50,
-          "UNRATED": 0.15, "DEFAULTED": 1.0}
+# CRR Article 325y(1), Table 2, by credit quality step; ZERO_RW is the 0% of Article 325y(2)
+DRC_RW = {"CQS1": 0.005, "CQS2": 0.03, "CQS3": 0.06, "CQS4": 0.15, "CQS5": 0.30, "CQS6": 0.50,
+          "UNRATED": 0.15, "DEFAULTED": 1.0, "ZERO_RW": 0.0}
+# CRR Article 325u(3): 1.0% exotic underlyings, 0.1% other residual risks. A multiplier of 0:
+# the instruments of Delegated Regulation (EU) 2026/1221, Article 495p (future realized
+# volatility is an exotic underlying, Delegated Regulation (EU) 2022/2328), until December 31,
+# 2029, and the hedges of CRR Article 325u(4a), until December 31, 2032.
+RRAO = {"EXOTIC": (0.01, 1.0), "OTHER": (0.001, 1.0), "REALIZED_VOL": (0.01, 0.0), "BERMUDAN": (0.001, 0.0),
+        "CMS_SPREAD": (0.001, 0.0), "EXOTIC_HEDGE": (0.01, 0.0), "OTHER_HEDGE": (0.001, 0.0)}
 DRC_SENIORITY = {"EQUITY": (1, 1.0), "NON_SENIOR": (2, 1.0), "SENIOR": (3, 0.75), "COVERED": (4, 0.25)}
 
 
@@ -247,6 +254,8 @@ def build_params() -> Params:
     p.drc_rw = dict(DRC_RW)
     p.drc_seniority = dict(DRC_SENIORITY)
     p.drc = {"MIN_MATURITY": 0.25, "MAX_MATURITY": 1.0}
+    p.drc_equity_any_maturity = False  # CRR Article 325x(4); Article 495q(a) is a discretion
     p.drc_buckets = ["CORP", "SOV", "LGM"]
-    p.rrao_rw = {"EXOTIC": 0.01, "OTHER": 0.001}
+    p.rrao_rw = {k: v[0] for k, v in RRAO.items()}
+    p.rrao_multiplier = {k: v[1] for k, v in RRAO.items()}
     return p

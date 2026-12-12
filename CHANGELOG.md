@@ -115,6 +115,24 @@ Unreleased describe integrated work, not a published version.
   curvature divisors Article 325q(5) and (6). The workbook's guide sheet now gives the commodity
   tenors as 0.25 to 30 years. The reference, the independent defaults, the expected values, the
   acceptance data and the template are updated; DRC and RRAO still follow MAR.
+- The default risk charge and the residual risk add-on follow CRR Articles 325u and 325w-325y (#472,
+  fifth area), all as parameters. `DRC_RW` on `P_DRC` holds the credit quality steps `CQS1` to
+  `CQS6` of Article 325y(1) with `UNRATED` and `DEFAULTED`, in place of the rating bands `AAA` to
+  `CCC`, and `ZERO_RW`, the 0% of Article 325y(2); a row of `In_DRC` that names a rating band is
+  rejected. The new key `EQUITY_ANY_MATURITY` of `DRC_PARAMS`, FALSE by default, lets a cash equity
+  take any maturity (Delegated Regulation (EU) 2026/1221, Article 495q(a)); a run without the key
+  stops. `RRAO_RW` on `P_RRAO` has a new column, `Multiplier`: 1 for `EXOTIC` and `OTHER`, 0 for
+  the new categories `REALIZED_VOL`, `BERMUDAN` and `CMS_SPREAD` (Article 495p, until December 31,
+  2029) and `EXOTIC_HEDGE` and `OTHER_HEDGE` (CRR Article 325u(4a), with permission, until December
+  31, 2032). `Out_Summary` has a new row, `RRAO_BEFORE_MULTIPLIER`, before `RRAO`, and `Results`
+  the row "Residual risk add-on before multipliers"; the rows below them move down by one. The
+  sample enters credit quality steps: the regional bond J008 moves from 2% to 0.5%, the DRC falls
+  from 636,589.40 to 613,939.40 and the total from 3,652,060.13 to 3,629,410.13. The DRC and RRAO
+  sheets, notes, messages and code comments cite the CRR. The reference, the independent defaults,
+  the expected values, the acceptance data and the template are updated; the regression test still
+  has 52 items. The adapter of the first benchmark sends each credit quality step as the rating
+  band with the same weight, and `ZERO_RW` with its zero-weight flag; no benchmark run covers this
+  yet. The adapter of the second benchmark still passes the credit quality through as it is.
 
 ### Fixed
 

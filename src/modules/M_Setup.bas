@@ -2159,7 +2159,7 @@ Private Sub BuildReadme()
             "1. Enable macros", "Open the .xlsm and click Enable Content. If Excel shows that macros are blocked, close the file, open its Properties, tick Unblock and reopen it.", _
             "2. Settings", "Control: reporting currency and the switches (sqrt(2) for the most liquid GIRR currencies and FX pairs, on as the CRR requires; FX curvature divisor). Cream cells are inputs.", _
             "3. Sensitivities", "In_Delta, In_Vega, In_Curvature: one row per sensitivity, in the reporting currency. Rows with the same risk factor are netted.", _
-            "4. Positions", "In_DRC: one row per position for the default risk charge. In_RRAO: gross notional of instruments with residual risks.", _
+            "4. Positions", "In_DRC: one row per position for the default risk charge. In_RRAO: gross notional of instruments with residual risks, by category of P_RRAO.", _
             "5. Run", "Click Run FRTB-SA (macro RunFRTB). Results, Out_*, Out_Summary and Log are rewritten on every run.", _
             "6. Review", "Log lists every rejected row with the reason; a rejected row is never counted as zero. Results shows the capital by risk class, component and correlation scenario.", _
             "7. Test", "Test_Expected compares the sample portfolio with values from an independent reference implementation (Run regression test, development build)."))
@@ -2173,7 +2173,7 @@ Private Sub BuildReadme()
             "Sub-type", "GIRR: YIELD, INFLATION or XCCY; curvature YIELD only. CSR_NS: BOND or CDS. EQ: SPOT or REPO; vega and curvature SPOT only. COM: delivery location. FX: none.", _
             "Tenors", "GIRR 0.25-30y, CSR 0.5-10y, COM 0.25-30y (0, spot, goes to 0.25y); vega option and GIRR underlying maturities 0.5, 1, 3, 5, 10y. GIRR INFLATION and XCCY vega: option maturity only.", _
             "Amounts", "Sensitivities as defined in MAR21.19-26 (for example GIRR: PV change for 1bp / 0.0001). Vega: vega x implied volatility. Curvature: CVR up and CVR down per risk factor; References reporting ccy TRUE marks FX options that reference the reporting currency (CRR Article 325q(5)).", _
-            "DRC", "Signed notional and market value (negative for shorts), maturity in years (cash equity: 0.25 or at least 1, MAR22.16), bucket CORP, SOV or LGM, credit quality AAA ... DEFAULTED, seniority EQUITY, NON_SENIOR, SENIOR or COVERED."))
+            "DRC", "Signed notional and market value (negative for shorts), maturity in years (cash equity: 0.25 or at least 1, CRR Article 325x(4)), bucket CORP, SOV or LGM, credit quality CQS1 ... CQS6, UNRATED, DEFAULTED or ZERO_RW, seniority EQUITY, NON_SENIOR, SENIOR or COVERED."))
     'Write the "Sheet map" block
         RowIndex = RowIndex + 1
         WriteSectionHeading ReadmeSheet, RowIndex, "Sheet map", 2
@@ -3271,7 +3271,7 @@ Private Sub BuildOutputSheets()
 '   None
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -3322,7 +3322,7 @@ Private Sub BuildOutputSheets()
 '------------------------------------------------------------------------------
     'Build the Out_DRC sheet
         Set OutputSheet = GetSheet(SH_OUT_DRC)
-        ApplyFrame OutputSheet, "Out_DRC", "Net jump-to-default per obligor after seniority netting, and the hedge benefit ratio and charge per bucket (MAR22).", 18
+        ApplyFrame OutputSheet, "Out_DRC", "Net jump-to-default per obligor after seniority netting, and the hedge benefit ratio and charge per bucket (CRR Articles 325x, 325y).", 18
         SetWidths OutputSheet, Array(16, 9, 13, 9, 14, 14, 3, 9, 14, 14, 10, 14, 14, 14)
         WriteOutputPlaceholder OutputSheet
 
@@ -3384,12 +3384,12 @@ Private Sub BuildInputSheets()
             Array("ID", "RiskClass", "Bucket", "Qualifier", "SubType", "CVR_Up", "CVR_Down", "RefReportingCcy", "Comment"), _
             Array(10, 16, 12, 18, 13, 14, 14, 20, 34), Array("", "", "", "", "", FMT_AMOUNT, FMT_AMOUNT, "", "")
     'Build the DRC input sheet
-        BuildInputSheet SH_IN_DRC, "Positions for the default risk charge: signed notional and market value, maturity in years, optional LGD override (MAR22).", _
+        BuildInputSheet SH_IN_DRC, "Positions for the default risk charge: signed notional and market value, maturity in years, optional LGD override (CRR Articles 325w-325y).", _
             Array("ID", "Obligor", "Bucket", "CreditQuality", "Seniority", "Notional", "MarketValue", "Maturity", "LGD", "Comment"), _
             Array(10, 16, 12, 18, 15, 14, 18, 14, 8, 30), _
             Array("", "", "", "", "", FMT_AMOUNT, FMT_AMOUNT, FMT_YEARS, FMT_YEARS, "")
     'Build the RRAO input sheet
-        BuildInputSheet SH_IN_RRAO, "Gross notional of instruments with residual risks: EXOTIC or OTHER (MAR23).", _
+        BuildInputSheet SH_IN_RRAO, "Gross notional of instruments with residual risks, by category of P_RRAO (CRR Article 325u).", _
             Array("ID", "Category", "GrossNotional", "Comment"), Array(10, 14, 20, 50), Array("", "", FMT_AMOUNT, "")
 
 End Sub
@@ -3624,23 +3624,27 @@ Private Function InputNotes(ByVal sheetName As String) As Variant
                 ReDim Notes(1 To 10)
                 Notes(1) = IdNote
                 Notes(2) = "Name of the obligor; required. A short offsets a long of the same obligor when its seniority is " & _
-                    "equal or lower (MAR22.19)."
+                    "equal or lower (CRR Article 325x(1))."
                 Notes(3) = "CORP, SOV or LGM (local governments and municipalities); see P_DRC."
-                Notes(4) = "AAA, AA, A, BBB, BB, B, CCC, UNRATED or DEFAULTED (MAR22.24); sets the risk weight."
+                Notes(4) = "CQS1 to CQS6 (credit quality step), UNRATED or DEFAULTED (CRR Article 325y(1)), or ZERO_RW for an " & _
+                    "exposure with a 0% risk weight under the standardized approach for credit risk (Article 325y(2)); " & _
+                    "sets the risk weight."
                 Notes(5) = "EQUITY, NON_SENIOR, SENIOR or COVERED; sets the rank for the offset and the LGD: 100%, 100%, " & _
-                    "75%, 25% (MAR22.12)."
+                    "75%, 25% (CRR Article 325w(3) and (6))."
                 Notes(6) = "Signed, in the reporting currency: positive for a long, negative for a short."
                 Notes(7) = "Signed market value in the reporting currency. Jump-to-default = LGD x notional + (market value " & _
                     "- notional)."
                 Notes(8) = "Years, for the maturity scaling: floor three months, cap one year. Blank counts as one year. " & _
-                    "Cash equity: three months or at least one year (MAR22.16)."
+                    "Cash equity: three months or at least one year (CRR Article 325x(4)), unless " & _
+                    "EQUITY_ANY_MATURITY on P_DRC is TRUE."
                 Notes(9) = "Optional override of the LGD, as a fraction, for example 0.75. Blank: the LGD of the seniority."
                 Notes(10) = CommentNote
             Case SH_IN_RRAO
                 ReDim Notes(1 To 4)
                 Notes(1) = IdNote
-                Notes(2) = "EXOTIC, an exotic underlying (1.0%), or OTHER, other residual risks (0.1%) (MAR23.8)."
-                Notes(3) = "Gross notional in the reporting currency (MAR23.8)."
+                Notes(2) = "A category of RRAO_RW on P_RRAO: EXOTIC, an exotic underlying (1.0%), OTHER, other residual " & _
+                    "risks (0.1%) (CRR Article 325u(3)), or a category with a multiplier of 0."
+                Notes(3) = "Gross notional in the reporting currency (CRR Article 325u(3))."
                 Notes(4) = CommentNote
             Case Else
                 InputNotes = Array()
@@ -4545,10 +4549,14 @@ Private Sub WriteParamDrc()
 '
 ' BEHAVIOR
 '   Writes four tagged tables:
-'     - DRC_RW: the risk weights by credit quality (MAR22.24 Table 2)
-'     - DRC_SENIORITY: the rank and LGD of each seniority (MAR22.12, MAR22.19)
-'     - DRC_PARAMS: the minimum and maximum maturity in years (MAR22.18, MAR22.15)
-'     - DRC_BUCKETS: the three buckets, CORP, SOV and LGM (MAR22.22)
+'     - DRC_RW: the risk weights by credit quality (CRR Article 325y(1), Table 2), and
+'       the 0% weight of Article 325y(2) as the credit quality ZERO_RW
+'     - DRC_SENIORITY: the rank and LGD of each seniority (CRR Articles 325w(3), 325w(6)
+'       and 325x(1))
+'     - DRC_PARAMS: the minimum and maximum maturity in years (CRR Article 325x(2) and
+'       (3)), and EQUITY_ANY_MATURITY, FALSE: the maturity a cash equity may take
+'       (CRR Article 325x(4); Delegated Regulation (EU) 2026/1221, Article 495q(a))
+'     - DRC_BUCKETS: the three buckets, CORP, SOV and LGM (CRR Article 325y(3))
 '
 ' ERROR POLICY
 '   Formatting is best effort inside the helpers; the cell writes raise normally.
@@ -4560,7 +4568,7 @@ Private Sub WriteParamDrc()
 '   None
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -4576,33 +4584,33 @@ Private Sub WriteParamDrc()
 '------------------------------------------------------------------------------
     'Write the frame of the sheet and set the column widths
         Set DrcSheet = ParamSheet(SH_P_DRC, "Default risk charge, non-securitization: risk weights, LGD, maturity scaling and buckets.", 7)
-        SetWidths DrcSheet, Array(16, 12, 12, 40)  'room for the 11 pt headers (#351)
+        SetWidths DrcSheet, Array(22, 12, 40, 40)  'room for the 11 pt headers (#351) and the longest key
 
 '------------------------------------------------------------------------------
 ' DRC_RW
 '------------------------------------------------------------------------------
     'Write the risk weights by credit quality
-        RowIndex = PutTable(DrcSheet, LAYOUT_HEADER_ROW, "DRC_RW", "Risk weights by credit quality (MAR22.24 Table 2)", Array("CreditQuality", "RW"))
-        PutRow DrcSheet, RowIndex, Array("AAA", 0.005)
-        PutRow DrcSheet, RowIndex + 1, Array("AA", 0.02)
-        PutRow DrcSheet, RowIndex + 2, Array("A", 0.03)
-        PutRow DrcSheet, RowIndex + 3, Array("BBB", 0.06)
-        PutRow DrcSheet, RowIndex + 4, Array("BB", 0.15)
-        PutRow DrcSheet, RowIndex + 5, Array("B", 0.3)
-        PutRow DrcSheet, RowIndex + 6, Array("CCC", 0.5)
-        PutRow DrcSheet, RowIndex + 7, Array("UNRATED", 0.15)
-        PutRow DrcSheet, RowIndex + 8, Array("DEFAULTED", 1)
-        FormatParamRows DrcSheet, RowIndex, RowIndex + 8, 2, 2, 2, "2"
+        RowIndex = PutTable(DrcSheet, LAYOUT_HEADER_ROW, "DRC_RW", "Risk weights by credit quality (Article 325y(1) and (2))", Array("CreditQuality", "RW", "Reference"))
+        PutRow DrcSheet, RowIndex, Array("CQS1", 0.005, "Article 325y(1) Table 2: credit quality step 1")
+        PutRow DrcSheet, RowIndex + 1, Array("CQS2", 0.03, "Article 325y(1) Table 2: credit quality step 2")
+        PutRow DrcSheet, RowIndex + 2, Array("CQS3", 0.06, "Article 325y(1) Table 2: credit quality step 3")
+        PutRow DrcSheet, RowIndex + 3, Array("CQS4", 0.15, "Article 325y(1) Table 2: credit quality step 4")
+        PutRow DrcSheet, RowIndex + 4, Array("CQS5", 0.3, "Article 325y(1) Table 2: credit quality step 5")
+        PutRow DrcSheet, RowIndex + 5, Array("CQS6", 0.5, "Article 325y(1) Table 2: credit quality step 6")
+        PutRow DrcSheet, RowIndex + 6, Array("UNRATED", 0.15, "Article 325y(1) Table 2: unrated")
+        PutRow DrcSheet, RowIndex + 7, Array("DEFAULTED", 1, "Article 325y(1) Table 2: defaulted")
+        PutRow DrcSheet, RowIndex + 8, Array("ZERO_RW", 0, "Article 325y(2): 0% under the standardized approach for credit risk")
+        FormatParamRows DrcSheet, RowIndex, RowIndex + 8, 3, 2, 2, "2"
 
 '------------------------------------------------------------------------------
 ' DRC_SENIORITY
 '------------------------------------------------------------------------------
     'Rank: 1 = most junior. A short may offset a long of the same or a more senior rank
-        RowIndex = PutTable(DrcSheet, RowIndex + 10, "DRC_SENIORITY", "Seniority rank and LGD (MAR22.12, MAR22.19)", Array("Seniority", "Rank", "LGD", "Reference"))
-        PutRow DrcSheet, RowIndex, Array("EQUITY", 1, 1, "MAR22.12")
-        PutRow DrcSheet, RowIndex + 1, Array("NON_SENIOR", 2, 1, "MAR22.12")
-        PutRow DrcSheet, RowIndex + 2, Array("SENIOR", 3, 0.75, "MAR22.12")
-        PutRow DrcSheet, RowIndex + 3, Array("COVERED", 4, 0.25, "MAR22.12")
+        RowIndex = PutTable(DrcSheet, RowIndex + 10, "DRC_SENIORITY", "Seniority rank and LGD (Articles 325w and 325x(1))", Array("Seniority", "Rank", "LGD", "Reference"))
+        PutRow DrcSheet, RowIndex, Array("EQUITY", 1, 1, "Article 325w(6)")
+        PutRow DrcSheet, RowIndex + 1, Array("NON_SENIOR", 2, 1, "Article 325w(3)(a)")
+        PutRow DrcSheet, RowIndex + 2, Array("SENIOR", 3, 0.75, "Article 325w(3)(b)")
+        PutRow DrcSheet, RowIndex + 3, Array("COVERED", 4, 0.25, "Article 325w(3)(c)")
         FormatParamRows DrcSheet, RowIndex, RowIndex + 3, 4, 2, 3, "3"
 
 '------------------------------------------------------------------------------
@@ -4610,15 +4618,16 @@ Private Sub WriteParamDrc()
 '------------------------------------------------------------------------------
     'Write the maturity scaling parameters
         RowIndex = PutTable(DrcSheet, RowIndex + 5, "DRC_PARAMS", "Maturity scaling (years)", Array("Code", "Value", "Reference"))
-        PutRow DrcSheet, RowIndex, Array("MIN_MATURITY", 0.25, "MAR22.18: floor of three months")
-        PutRow DrcSheet, RowIndex + 1, Array("MAX_MATURITY", 1, "MAR22.15: one-year capital horizon")
-        FormatParamRows DrcSheet, RowIndex, RowIndex + 1, 3, 2, 2, "", True
+        PutRow DrcSheet, RowIndex, Array("MIN_MATURITY", 0.25, "Article 325x(3): floor of three months")
+        PutRow DrcSheet, RowIndex + 1, Array("MAX_MATURITY", 1, "Article 325x(2) and (3): one year")
+        PutRow DrcSheet, RowIndex + 2, Array("EQUITY_ANY_MATURITY", False, "FALSE: cash equity at three months or one year (Article 325x(4)); TRUE: any maturity (Article 495q(a) of Delegated Regulation (EU) 2026/1221, to end 2029)")
+        FormatParamRows DrcSheet, RowIndex, RowIndex + 2, 3, 2, 2, "", True
 
 '------------------------------------------------------------------------------
 ' DRC_BUCKETS
 '------------------------------------------------------------------------------
     'Write the buckets
-        RowIndex = PutTable(DrcSheet, RowIndex + 3, "DRC_BUCKETS", "Buckets (MAR22.22)", Array("Bucket", "Description"))
+        RowIndex = PutTable(DrcSheet, RowIndex + 4, "DRC_BUCKETS", "Buckets (Article 325y(3))", Array("Bucket", "Description"))
         PutRow DrcSheet, RowIndex, Array("CORP", "Corporates")
         PutRow DrcSheet, RowIndex + 1, Array("SOV", "Sovereigns")
         PutRow DrcSheet, RowIndex + 2, Array("LGM", "Local governments and municipalities")
@@ -4633,7 +4642,7 @@ Private Sub WriteParamRrao()
 '                          WRITE THE RRAO PARAMETERS
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Writes the P_RRAO sheet: the residual risk add-on risk weights.
+'   Writes the P_RRAO sheet: the residual risk add-on risk weights and multipliers.
 '
 ' WHY THIS EXISTS
 '   The engine reads these tagged tables from the sheet; the defaults are written here.
@@ -4645,8 +4654,11 @@ Private Sub WriteParamRrao()
 '   Nothing
 '
 ' BEHAVIOR
-'   Writes one tagged table, RRAO_RW: the risk weights of the categories EXOTIC and OTHER
-'   (MAR23.8).
+'   Writes one tagged table, RRAO_RW: the risk weight and the multiplier of each category.
+'   EXOTIC and OTHER carry the weights of CRR Article 325u(3) and a multiplier of 1. The
+'   other categories carry a multiplier of 0: the three instrument types of Article 495p
+'   of Delegated Regulation (EU) 2026/1221, until December 31, 2029, and the hedges of
+'   CRR Article 325u(4a), which need permission, until December 31, 2032.
 '
 ' ERROR POLICY
 '   Formatting is best effort inside the helpers; the cell writes raise normally.
@@ -4658,7 +4670,7 @@ Private Sub WriteParamRrao()
 '   None
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -4673,13 +4685,18 @@ Private Sub WriteParamRrao()
 ' WRITE THE TABLE
 '------------------------------------------------------------------------------
     'Write the frame of the sheet and set the column widths
-        Set RraoSheet = ParamSheet(SH_P_RRAO, "Residual risk add-on risk weights.", 6)
-        SetWidths RraoSheet, Array(12, 10, 40)
-    'Write the risk weights
-        RowIndex = PutTable(RraoSheet, LAYOUT_HEADER_ROW, "RRAO_RW", "Risk weights (MAR23.8)", Array("Category", "RW", "Reference"))
-        PutRow RraoSheet, RowIndex, Array("EXOTIC", 0.01, "MAR23.8(2)(a): exotic underlying")
-        PutRow RraoSheet, RowIndex + 1, Array("OTHER", 0.001, "MAR23.8(2)(b): other residual risks")
-        FormatParamRows RraoSheet, RowIndex, RowIndex + 1, 3, 2, 2, "2"
+        Set RraoSheet = ParamSheet(SH_P_RRAO, "Residual risk add-on risk weights and multipliers.", 6)
+        SetWidths RraoSheet, Array(16, 10, 12, 60)
+    'Write the risk weights and the multipliers
+        RowIndex = PutTable(RraoSheet, LAYOUT_HEADER_ROW, "RRAO_RW", "Risk weights and multipliers (Article 325u)", Array("Category", "RW", "Multiplier", "Reference"))
+        PutRow RraoSheet, RowIndex, Array("EXOTIC", 0.01, 1, "Article 325u(3)(a): exotic underlying")
+        PutRow RraoSheet, RowIndex + 1, Array("OTHER", 0.001, 1, "Article 325u(3)(b): other residual risks")
+        PutRow RraoSheet, RowIndex + 2, Array("REALIZED_VOL", 0.01, 0, "Article 495p(a) of Delegated Regulation (EU) 2026/1221: future realized volatility, to end 2029")
+        PutRow RraoSheet, RowIndex + 3, Array("BERMUDAN", 0.001, 0, "Article 495p(b): option exercisable on a finite set of dates, to end 2029")
+        PutRow RraoSheet, RowIndex + 4, Array("CMS_SPREAD", 0.001, 0, "Article 495p(c): option on two CMS rates in one currency, to end 2029")
+        PutRow RraoSheet, RowIndex + 5, Array("EXOTIC_HEDGE", 0.01, 0, "Article 325u(4a): hedge of an exotic position, with permission, to end 2032")
+        PutRow RraoSheet, RowIndex + 6, Array("OTHER_HEDGE", 0.001, 0, "Article 325u(4a): hedge of another residual risk, with permission, to end 2032")
+        FormatParamRows RraoSheet, RowIndex, RowIndex + 6, 4, 2, 3, "2"
 
 End Sub
 
@@ -4921,7 +4938,7 @@ Private Sub WriteSampleDrc()
 '   The writes raise normally.
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -4937,16 +4954,16 @@ Private Sub WriteSampleDrc()
     'Locate the sheet
         Set DrcSheet = GetSheet(SH_IN_DRC)
     'Write the DRC positions
-        PutSample DrcSheet, 1, Array("J001", "ITALY", "SOV", "BBB", "SENIOR", 10000000, 9800000, 5, "", "BTP long")
-        PutSample DrcSheet, 2, Array("J002", "GERMANY", "SOV", "AAA", "SENIOR", -5000000, -5100000, 10, "", "Bund short")
-        PutSample DrcSheet, 3, Array("J003", "BANK_A", "CORP", "A", "SENIOR", 4000000, 4050000, 3, "", "Senior bond")
-        PutSample DrcSheet, 4, Array("J004", "BANK_A", "CORP", "A", "EQUITY", 2000000, 2000000, 1, "", "Shares")
-        PutSample DrcSheet, 5, Array("J005", "BANK_A", "CORP", "A", "SENIOR", -3000000, -3020000, 0.5, "", "Short senior bond")
-        PutSample DrcSheet, 6, Array("J006", "BANK_B", "CORP", "BBB", "NON_SENIOR", -1500000, -1450000, 2, "", "Short subordinated")
-        PutSample DrcSheet, 7, Array("J007", "CONSUMER_X", "CORP", "BB", "SENIOR", 1000000, 950000, 0.1, "", "Short-dated bond")
-        PutSample DrcSheet, 8, Array("J008", "REGION_X", "LGM", "AA", "SENIOR", 2000000, 2010000, 4, "", "Regional bond")
+        PutSample DrcSheet, 1, Array("J001", "ITALY", "SOV", "CQS3", "SENIOR", 10000000, 9800000, 5, "", "BTP long")
+        PutSample DrcSheet, 2, Array("J002", "GERMANY", "SOV", "CQS1", "SENIOR", -5000000, -5100000, 10, "", "Bund short")
+        PutSample DrcSheet, 3, Array("J003", "BANK_A", "CORP", "CQS2", "SENIOR", 4000000, 4050000, 3, "", "Senior bond")
+        PutSample DrcSheet, 4, Array("J004", "BANK_A", "CORP", "CQS2", "EQUITY", 2000000, 2000000, 1, "", "Shares")
+        PutSample DrcSheet, 5, Array("J005", "BANK_A", "CORP", "CQS2", "SENIOR", -3000000, -3020000, 0.5, "", "Short senior bond")
+        PutSample DrcSheet, 6, Array("J006", "BANK_B", "CORP", "CQS3", "NON_SENIOR", -1500000, -1450000, 2, "", "Short subordinated")
+        PutSample DrcSheet, 7, Array("J007", "CONSUMER_X", "CORP", "CQS4", "SENIOR", 1000000, 950000, 0.1, "", "Short-dated bond")
+        PutSample DrcSheet, 8, Array("J008", "REGION_X", "LGM", "CQS1", "SENIOR", 2000000, 2010000, 4, "", "Regional bond")
         PutSample DrcSheet, 9, Array("J009", "MISC_CO", "CORP", "UNRATED", "SENIOR", 500000, 480000, 2, "", "Unrated bond")
-        PutSample DrcSheet, 10, Array("J010", "BANK_Z", "CORP", "CCC", "COVERED", 800000, 700000, 1.5, "", "Covered bond")
+        PutSample DrcSheet, 10, Array("J010", "BANK_Z", "CORP", "CQS6", "COVERED", 800000, 700000, 1.5, "", "Covered bond")
 
 End Sub
 
@@ -5122,9 +5139,9 @@ Private Function WriteExpectedRows(ByVal ws As Object, ByVal r As Long) As Long
     PutRow ws, r + 1, Array("SBM_MEDIUM", 2835873.672791, Empty, Empty, Empty, "SBM", "Sum over risk classes of delta, vega and curvature, medium scenario", "MAR21.7; independent reference", "Parameters checked against the BIS text; reading not independently reviewed (#29)")
     PutRow ws, r + 2, Array("SBM_HIGH", 2725089.220596, Empty, Empty, Empty, "SBM", "Sum over risk classes of delta, vega and curvature, high scenario", "MAR21.7; independent reference", "Parameters checked against the BIS text; reading not independently reviewed (#29)")
     PutRow ws, r + 3, Array("SBM", 2937970.734435, Empty, Empty, Empty, "SBM", "The largest of the three scenario totals", "MAR21.7; independent reference", "Parameters checked against the BIS text; reading not independently reviewed (#29)")
-    PutRow ws, r + 4, Array("DRC_NONSEC", 636589.396433, Empty, Empty, Empty, "DRC", "Default risk capital of non-securitizations, sum of the buckets", "MAR22.22-MAR22.26; independent reference", "Parameters checked against the BIS text; reading not independently reviewed (#29)")
-    PutRow ws, r + 5, Array("RRAO", 77500, Empty, Empty, Empty, "RRAO", "Gross notional times 1.0% (exotic) and 0.1% (other)", "MAR23.8; independent reference", "Parameters checked against the BIS text; reading not independently reviewed (#29)")
-    PutRow ws, r + 6, Array("TOTAL", 3652060.130867, Empty, Empty, Empty, "Total", "SBM plus DRC plus RRAO", "docs/methodology.md; independent reference", "Parameters checked against the BIS text; reading not independently reviewed (#29)")
+    PutRow ws, r + 4, Array("DRC_NONSEC", 613939.396433, Empty, Empty, Empty, "DRC", "Default risk capital of non-securitizations, sum of the buckets", "CRR Articles 325w-325y; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 5, Array("RRAO", 77500, Empty, Empty, Empty, "RRAO", "Gross notional times the risk weight and the multiplier of the category", "CRR Article 325u; Delegated Regulation (EU) 2026/1221, Article 495p; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 6, Array("TOTAL", 3629410.130867, Empty, Empty, Empty, "Total", "SBM plus DRC plus RRAO", "docs/methodology.md; independent reference", "Parameters checked against the BIS text; reading not independently reviewed (#29)")
     PutRow ws, r + 7, Array("GIRR|DELTA|LOW", 42725.869131, Empty, Empty, Empty, "SBM | GIRR | Delta", "Delta capital of GIRR, low scenario", "CRR Articles 325l, 325ae-325ag; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
     PutRow ws, r + 8, Array("GIRR|DELTA|MEDIUM", 40291.106982, Empty, Empty, Empty, "SBM | GIRR | Delta", "Delta capital of GIRR, medium scenario", "CRR Articles 325l, 325ae-325ag; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
     PutRow ws, r + 9, Array("GIRR|DELTA|HIGH", 37699.425867, Empty, Empty, Empty, "SBM | GIRR | Delta", "Delta capital of GIRR, high scenario", "CRR Articles 325l, 325ae-325ag; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")

@@ -47,7 +47,7 @@ Option Private Module
 ' PUBLIC SURFACE
 '   LoadAllParameters; ReportingCcy, FxCurvatureDivisor, ScenarioCorrelation, VegaAlpha,
 '   VegaRiskWeight; IsValid* vertex and bucket checks, IsOtherBucket; *RiskWeight;
-'   correlation accessors; BucketGamma; Drc* and RraoRiskWeight.
+'   correlation accessors; BucketGamma; Drc*, RraoRiskWeight and RraoMultiplier.
 '
 ' STATE OWNERSHIP
 '   Owns the parameters of the current run (module variables m*), replaced by every
@@ -55,7 +55,7 @@ Option Private Module
 '   source, and M_Setup only writes their defaults.
 '
 ' UPDATED
-'   2026-10-28
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -166,9 +166,11 @@ Option Private Module
     Private mDrcBucketNames()   As String       'Bucket names in table order
     Private mDrcMinMat          As Double       'Minimum maturity (MIN_MATURITY)
     Private mDrcMaxMat          As Double       'Maximum maturity (MAX_MATURITY)
+    Private mDrcEquityAnyMat    As Boolean      'True when a cash equity may take any maturity (EQUITY_ANY_MATURITY)
 
     'RRAO
-    Private mRraoRW As Collection   'Risk weight by category
+    Private mRraoRW     As Collection   'Risk weight by category
+    Private mRraoMult   As Collection   'Multiplier by category
 
 
 '
@@ -1183,7 +1185,8 @@ Private Sub LoadDrc()
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Reads the DRC parameters of P_DRC: the risk weights by credit quality, the seniority
-'   ranks and loss given default, the buckets and the maturity limits.
+'   ranks and loss given default, the buckets, the maturity limits and the maturity a
+'   cash equity may take.
 '
 ' WHY THIS EXISTS
 '   The Drc* accessors answer from these values.
@@ -1201,21 +1204,21 @@ Private Sub LoadDrc()
 '       seniority
 '     - reads DRC_BUCKETS into a collection of positions by bucket name and an array of
 '       the names
-'     - reads MIN_MATURITY and MAX_MATURITY from DRC_PARAMS
+'     - reads MIN_MATURITY, MAX_MATURITY and EQUITY_ANY_MATURITY from DRC_PARAMS
 '
 ' ERROR POLICY
 '   Raises (CORE_Util) when a table or a required key is missing or a value is blank or
-'   not a number.
+'   not a number. Raises ERR_APP (CORE_Util) when EQUITY_ANY_MATURITY is missing.
 '
 ' DEPENDENCIES
-'   ReadKeyValues, ReadTable, KVNumber, TableNumber, ToText, AddKey (CORE_Util); SH_P_DRC
-'   (CORE_Config).
+'   ReadKeyValues, ReadTable, KVNumber, KVBool, KeyExists, TableNumber, ToText, AddKey
+'   (CORE_Util); SH_P_DRC (CORE_Config).
 '
 ' NOTES
 '   None
 '
 ' UPDATED
-'   2026-10-28
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1271,6 +1274,12 @@ Private Sub LoadDrc()
         Set KeyValues = ReadKeyValues(SH_P_DRC, "DRC_PARAMS")
         mDrcMinMat = KVNumber(KeyValues, "MIN_MATURITY", SH_P_DRC)
         mDrcMaxMat = KVNumber(KeyValues, "MAX_MATURITY", SH_P_DRC)
+    'Read whether a cash equity may take any maturity
+        If Not KeyExists(KeyValues, "EQUITY_ANY_MATURITY") Then
+            Err.Raise vbObjectError + ERR_APP, "LoadDrc", _
+                "[DRC_PARAMS] (" & SH_P_DRC & "): EQUITY_ANY_MATURITY is missing"
+        End If
+        mDrcEquityAnyMat = KVBool(KeyValues, "EQUITY_ANY_MATURITY", False)
 
 End Sub
 
@@ -1281,10 +1290,10 @@ Private Sub LoadRrao()
 '                           LOAD THE RRAO PARAMETERS
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Reads the RRAO risk weight of each category from P_RRAO.
+'   Reads the RRAO risk weight and multiplier of each category from P_RRAO.
 '
 ' WHY THIS EXISTS
-'   RraoRiskWeight answers from this collection.
+'   RraoRiskWeight and RraoMultiplier answer from these collections.
 '
 ' INPUTS
 '   None
@@ -1293,12 +1302,12 @@ Private Sub LoadRrao()
 '   Nothing
 '
 ' BEHAVIOR
-'   Reads the RRAO_RW table and stores the risk weight of each category in a collection
-'   keyed by category.
+'   Reads the RRAO_RW table and stores the risk weight and the multiplier of each
+'   category in two collections keyed by category.
 '
 ' ERROR POLICY
-'   Raises (CORE_Util) when the table is missing or a risk weight is blank or not a
-'   number.
+'   Raises (CORE_Util) when the table is missing or a risk weight or a multiplier is
+'   blank or not a number.
 '
 ' DEPENDENCIES
 '   ReadTable, TableNumber, ToText, AddKey (CORE_Util); SH_P_RRAO (CORE_Config).
@@ -1307,7 +1316,7 @@ Private Sub LoadRrao()
 '   None
 '
 ' UPDATED
-'   2026-10-28
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1323,11 +1332,13 @@ Private Sub LoadRrao()
 '------------------------------------------------------------------------------
 ' READ RISK WEIGHTS
 '------------------------------------------------------------------------------
-    'Read the risk weight of each RRAO category
+    'Read the risk weight and the multiplier of each RRAO category
         Set mRraoRW = New Collection
+        Set mRraoMult = New Collection
         TableData = ReadTable(SH_P_RRAO, "RRAO_RW", RowCount, ColumnCount)
         For RowIndex = 1 To RowCount
             AddKey mRraoRW, ToText(TableData(RowIndex, 1)), TableNumber(TableData, RowIndex, 2, SH_P_RRAO, "RRAO_RW")
+            AddKey mRraoMult, ToText(TableData(RowIndex, 1)), TableNumber(TableData, RowIndex, 3, SH_P_RRAO, "RRAO_RW")
         Next RowIndex
 
 End Sub
@@ -3882,6 +3893,50 @@ Public Function DrcMinMaturity() As Double
 
 End Function
 
+Public Function DrcEquityAnyMaturity() As Boolean
+
+'
+'------------------------------------------------------------------------------
+'               REPORT WHETHER A CASH EQUITY TAKES ANY MATURITY
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns True when a cash equity position of the DRC may take any maturity.
+'
+' WHY THIS EXISTS
+'   The value stays private to the module; callers read it here.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   The EQUITY_ANY_MATURITY value of DRC_PARAMS.
+'
+' BEHAVIOR
+'   Returns the value stored by LoadDrc.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   FALSE is CRR Article 325x(4): three months or one year. TRUE lets a cash equity that
+'   hedges a derivative take the maturity of that derivative, the discretion of Article
+'   495q(a) of Delegated Regulation (EU) 2026/1221, until December 31, 2029.
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return the stored value
+        DrcEquityAnyMaturity = mDrcEquityAnyMat
+
+End Function
+
 Public Function DrcMaxMaturity() As Double
 
 '
@@ -3974,6 +4029,56 @@ Public Function RraoRiskWeight(ByVal category As String, ByRef found As Boolean)
             RraoRiskWeight = CDbl(mRraoRW.Item(UCase$(category)))
         Else
             RraoRiskWeight = 0#
+        End If
+
+End Function
+
+Public Function RraoMultiplier(ByVal category As String) As Double
+
+'
+'------------------------------------------------------------------------------
+'                         RESOLVE THE RRAO MULTIPLIER
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the RRAO multiplier of a category.
+'
+' WHY THIS EXISTS
+'   The add-on of a category is its gross notional times its risk weight times its
+'   multiplier, and the multiplier is stored by category.
+'
+' INPUTS
+'   category
+'     RRAO category
+'
+' RETURNS
+'   The multiplier of the category, 0 when it is not listed.
+'
+' BEHAVIOR
+'   Returns the multiplier stored under the upper-case category, or 0 when it is not
+'   listed.
+'
+' ERROR POLICY
+'   None. A collection that is not loaded counts as an unlisted key.
+'
+' DEPENDENCIES
+'   KeyExists (CORE_Util).
+'
+' NOTES
+'   A multiplier of 0 is the transitional rule of Article 495p of Delegated Regulation
+'   (EU) 2026/1221 and the hedge exemption of CRR Article 325u(4a).
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RESOLVE VALUE
+'------------------------------------------------------------------------------
+    'Return the multiplier when the category is listed, 0 otherwise
+        If KeyExists(mRraoMult, category) Then
+            RraoMultiplier = CDbl(mRraoMult.Item(UCase$(category)))
+        Else
+            RraoMultiplier = 0#
         End If
 
 End Function

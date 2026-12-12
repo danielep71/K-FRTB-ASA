@@ -2765,7 +2765,8 @@ Private Sub WriteSummary()
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes Out_Summary: the SBM total of each scenario, the binding scenario,
-'   the SBM, DRC and RRAO capital, the total and the error and warning counts.
+'   the SBM and DRC capital, the RRAO before and after the multipliers of its
+'   categories, the total and the error and warning counts.
 '
 ' WHY THIS EXISTS
 '   The summary is the table that OutSummaryValue and the tests read, and it
@@ -2778,7 +2779,7 @@ Private Sub WriteSummary()
 '   Nothing
 '
 ' BEHAVIOR
-'   Finds the scenario with the highest SBM total, writes the ten summary rows,
+'   Finds the scenario with the highest SBM total, writes the eleven summary rows,
 '   formats them and calls
 '   WriteResultsSheet.
 '
@@ -2786,7 +2787,8 @@ Private Sub WriteSummary()
 '   Formatting errors are ignored (On Error Resume Next).
 '
 ' DEPENDENCIES
-'   SbmScenarioTotal (CORE_SBM), DrcTotal (CORE_DRC), RraoTotal (CORE_RRAO),
+'   SbmScenarioTotal (CORE_SBM), DrcTotal (CORE_DRC), RraoTotal,
+'   RraoBeforeMultiplier (CORE_RRAO),
 '   CORE_Util table helpers, PutSummary,
 '   WriteResultsSheet.
 '
@@ -2795,7 +2797,7 @@ Private Sub WriteSummary()
 '   the binding one.
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -2834,19 +2836,20 @@ Private Sub WriteSummary()
         Set SummarySheet = GetSheet(SH_OUT_SUMMARY)
         ClearTableArea SummarySheet
         WriteTableHeader SummarySheet, LAYOUT_HEADER_ROW, Array("Item", "Value"), COLOR_OUTPUT_HEADER
-    'Write the ten summary rows
+    'Write the eleven summary rows
         PutSummary SummarySheet, 1, "SBM_LOW", SbmScenarioTotal(SCEN_LOW)
         PutSummary SummarySheet, 2, "SBM_MEDIUM", SbmScenarioTotal(SCEN_MEDIUM)
         PutSummary SummarySheet, 3, "SBM_HIGH", SbmScenarioTotal(SCEN_HIGH)
         PutSummary SummarySheet, 4, "SBM_SCENARIO", ScenarioName(BestScenario)
         PutSummary SummarySheet, 5, "SBM", SbmValue
         PutSummary SummarySheet, 6, "DRC_NONSEC", DrcValue
-        PutSummary SummarySheet, 7, "RRAO", RraoValue
-        PutSummary SummarySheet, 8, "TOTAL", SbmValue + DrcValue + RraoValue
-        PutSummary SummarySheet, 9, "ERRORS", LogErrorCount()
-        PutSummary SummarySheet, 10, "WARNINGS", LogWarningCount()
+        PutSummary SummarySheet, 7, "RRAO_BEFORE_MULTIPLIER", RraoBeforeMultiplier()
+        PutSummary SummarySheet, 8, "RRAO", RraoValue
+        PutSummary SummarySheet, 9, "TOTAL", SbmValue + DrcValue + RraoValue
+        PutSummary SummarySheet, 10, "ERRORS", LogErrorCount()
+        PutSummary SummarySheet, 11, "WARNINGS", LogWarningCount()
     'Format the rows
-        FormatDataRows SummarySheet, LAYOUT_FIRST_DATA_ROW, LAYOUT_HEADER_ROW + 10, 2, 2, "#,##0", False
+        FormatDataRows SummarySheet, LAYOUT_FIRST_DATA_ROW, LAYOUT_HEADER_ROW + 11, 2, 2, "#,##0", False
     'Align the scenario name with the numbers (#206)
         On Error Resume Next
         TableCell(SummarySheet, LAYOUT_HEADER_ROW + 4, 2).HorizontalAlignment = -4152
@@ -2856,7 +2859,7 @@ Private Sub WriteSummary()
 ' WRITE THE RESULTS SHEET
 '------------------------------------------------------------------------------
     'Write the Results sheet from the same figures
-        WriteResultsSheet BestScenario, SbmValue, DrcValue, RraoValue
+        WriteResultsSheet BestScenario, SbmValue, DrcValue, RraoBeforeMultiplier(), RraoValue
 
 End Sub
 
@@ -2895,7 +2898,8 @@ Private Sub PutSummary(ByVal ws As Object, ByVal i As Long, ByVal item As String
 
 End Sub
 
-Private Sub WriteResultsSheet(ByVal best As Long, ByVal sbm As Double, ByVal drc As Double, ByVal rrao As Double)
+Private Sub WriteResultsSheet(ByVal best As Long, ByVal sbm As Double, ByVal drc As Double, _
+    ByVal rraoBefore As Double, ByVal rrao As Double)
 
 '
 '------------------------------------------------------------------------------
@@ -2913,8 +2917,11 @@ Private Sub WriteResultsSheet(ByVal best As Long, ByVal sbm As Double, ByVal drc
 '   best
 '     Binding scenario
 '
-'   sbm, drc, rrao
-'     The SBM, DRC and RRAO capital
+'   sbm, drc
+'     The SBM and DRC capital
+'
+'   rraoBefore, rrao
+'     The RRAO before and after the multipliers of its categories
 '
 ' RETURNS
 '   Nothing
@@ -2944,7 +2951,7 @@ Private Sub WriteResultsSheet(ByVal best As Long, ByVal sbm As Double, ByVal drc
 '   the capital is the same (#29, item 5).
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -3008,11 +3015,12 @@ Private Sub WriteResultsSheet(ByVal best As Long, ByVal sbm As Double, ByVal drc
         WriteKeyRow ResultsSheet, BlockRow + 1, "Binding correlation scenario", ScenarioName(best)
         WriteKeyRow ResultsSheet, BlockRow + 2, "SBM capital (max over scenarios)", sbm
         WriteKeyRow ResultsSheet, BlockRow + 3, "DRC (non-securitization)", drc
-        WriteKeyRow ResultsSheet, BlockRow + 4, "Residual risk add-on", rrao
-        WriteKeyRow ResultsSheet, BlockRow + 5, "Total capital requirement", sbm + drc + rrao
+        WriteKeyRow ResultsSheet, BlockRow + 4, "Residual risk add-on before multipliers", rraoBefore
+        WriteKeyRow ResultsSheet, BlockRow + 5, "Residual risk add-on", rrao
+        WriteKeyRow ResultsSheet, BlockRow + 6, "Total capital requirement", sbm + drc + rrao
     'Format the rows
-        FormatDataRows ResultsSheet, BlockRow + 1, BlockRow + 5, 3, 3, "#,##0", False
-        StyleTotalRow ResultsSheet, BlockRow + 5, 3
+        FormatDataRows ResultsSheet, BlockRow + 1, BlockRow + 6, 3, 3, "#,##0", False
+        StyleTotalRow ResultsSheet, BlockRow + 6, 3
     'Add the heading after the rows, so that their borders do not replace its rule (#206)
         WriteSectionHeading ResultsSheet, BlockRow, "Capital requirement", 3
 
@@ -3020,9 +3028,9 @@ Private Sub WriteResultsSheet(ByVal best As Long, ByVal sbm As Double, ByVal drc
 ' WRITE THE NOTES
 '------------------------------------------------------------------------------
     'Write the run note
-        TableCell(ResultsSheet, BlockRow + 7, 1).Value = "Last run " & Format(Now, "yyyy-mm-dd hh:mm:ss") & _
+        TableCell(ResultsSheet, BlockRow + 8, 1).Value = "Last run " & Format(Now, "yyyy-mm-dd hh:mm:ss") & _
             " - " & LogErrorCount() & " error(s), " & LogWarningCount() & " warning(s) on Log"
-        StyleNote TableCell(ResultsSheet, BlockRow + 7, 1), (LogErrorCount() > 0)
+        StyleNote TableCell(ResultsSheet, BlockRow + 8, 1), (LogErrorCount() > 0)
     'List the scenarios that share the binding total
         For ScenarioIndex = SCEN_LOW To SCEN_HIGH
             If SbmScenarioTotal(ScenarioIndex) = SbmScenarioTotal(best) Then
@@ -3033,9 +3041,9 @@ Private Sub WriteResultsSheet(ByVal best As Long, ByVal sbm As Double, ByVal drc
         Next ScenarioIndex
     'Write the tie note when several scenarios tie
         If TiedCount > 1 Then
-            TableCell(ResultsSheet, BlockRow + 8, 1).Value = "Scenario tie (" & TiedNames & "): same SBM total, " & _
+            TableCell(ResultsSheet, BlockRow + 9, 1).Value = "Scenario tie (" & TiedNames & "): same SBM total, " & _
                 ScenarioName(best) & " reported; ties resolve in the order low, medium, high"
-            StyleNote TableCell(ResultsSheet, BlockRow + 8, 1), False
+            StyleNote TableCell(ResultsSheet, BlockRow + 9, 1), False
         End If
 
 End Sub

@@ -55,6 +55,11 @@ SENIORITY = {"SENIOR": "Senior", "NON_SENIOR": "NonSenior", "EQUITY": "Equity",
              "COVERED": "Covered"}
 RATING = {"AAA": "AAA", "AA": "AA", "A": "A", "BBB": "BBB", "BB": "BB", "B": "B", "CCC": "CCC",
           "UNRATED": "Unrated", "DEFAULTED": "Defaulted"}
+# A case exported after the DRC moved to the CRR (#472) names credit quality steps. Each is sent
+# as the rating band with the same risk weight (step 1 as AAA, 0.5%), and ZERO_RW, the 0% of CRR
+# Article 325y(2), with the zero-weight flag.
+RATING |= {"CQS1": "AAA", "CQS2": "A", "CQS3": "BBB", "CQS4": "BB", "CQS5": "B", "CQS6": "CCC", "ZERO_RW": "AAA"}
+ZERO_RW = "ZERO_RW"
 RRAO_TYPE = {"EXOTIC": "Exotic", "OTHER": "Other"}
 COMPONENT = {"Delta": "DELTA", "Vega": "VEGA", "Curvature": "CURVATURE"}
 SCENARIO = {"Low": "LOW", "Medium": "MEDIUM", "High": "HIGH"}
@@ -150,7 +155,7 @@ def drc_rows(case_dir: Path) -> tuple[list[dict[str, object]], list[str]]:
                      "bucket": DRC_BUCKET[row["bucket"]], "obligor": row["obligor"],
                      "seniority": SENIORITY[row["seniority"]], "rating": RATING[row["credit_quality"]],
                      "notional": row["notional"], "market_value": row["market_value"],
-                     "maturity": row["maturity"], "zero_rw": False})
+                     "maturity": row["maturity"], "zero_rw": row["credit_quality"] == ZERO_RW})
     return rows, not_carried
 
 

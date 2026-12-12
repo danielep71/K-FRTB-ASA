@@ -15,8 +15,9 @@ SUMMARY: dict[str, tuple[str, str, str]] = {
     "SBM_MEDIUM": ("SBM", "Sum over risk classes of delta, vega and curvature, medium scenario", "MAR21.7"),
     "SBM_HIGH": ("SBM", "Sum over risk classes of delta, vega and curvature, high scenario", "MAR21.7"),
     "SBM": ("SBM", "The largest of the three scenario totals", "MAR21.7"),
-    "DRC_NONSEC": ("DRC", "Default risk capital of non-securitizations, sum of the buckets", "MAR22.22-MAR22.26"),
-    "RRAO": ("RRAO", "Gross notional times 1.0% (exotic) and 0.1% (other)", "MAR23.8"),
+    "DRC_NONSEC": ("DRC", "Default risk capital of non-securitizations, sum of the buckets", "CRR Articles 325w-325y"),
+    "RRAO": ("RRAO", "Gross notional times the risk weight and the multiplier of the category",
+             "CRR Article 325u; Delegated Regulation (EU) 2026/1221, Article 495p"),
     "TOTAL": ("Total", "SBM plus DRC plus RRAO", "docs/methodology.md"),
 }
 
@@ -38,15 +39,18 @@ RISK_CLASS = {"GIRR": "GIRR", "CSR_NS": "CSR non-securitization", "EQ": "equity"
 #: What agreement with the independent reference does and does not show.
 STATUS = "Parameters checked against the BIS text; reading not independently reviewed (#29)"
 #: The same for the parameters already moved to the CRR (docs/crr3-differences.md): the
-#: delta, vega and curvature items of every risk class.
+#: delta, vega and curvature items of every risk class, the DRC and the RRAO.
 STATUS_CRR = "Parameters checked against the CRR text; reading not independently reviewed (#29)"
+#: Summary items whose parameters already follow the CRR.
+CRR_SUMMARY = frozenset({"DRC_NONSEC", "RRAO"})
 
 
 def describe(item: str) -> tuple[str, str, str, str]:
     """(area, description, source, source status) of an expected-value item."""
     if item in SUMMARY:
         area, description, paragraphs = SUMMARY[item]
-        return area, description, f"{paragraphs}; independent reference", STATUS
+        status = STATUS_CRR if item in CRR_SUMMARY else STATUS
+        return area, description, f"{paragraphs}; independent reference", status
     risk_class, component, scenario = item.split("|")
     paragraphs = {"DELTA": DELTA[risk_class], "VEGA": VEGA, "CURVATURE": CURVATURE}[component]
     return (

@@ -85,8 +85,10 @@ class Params:
     drc_rw: dict[str, float] = field(default_factory=dict)
     drc_seniority: dict[str, tuple[int, float]] = field(default_factory=dict)  # name -> (rank, lgd)
     drc: dict[str, float] = field(default_factory=dict)
+    drc_equity_any_maturity: bool = False  # DRC_PARAMS, EQUITY_ANY_MATURITY
     drc_buckets: list[str] = field(default_factory=list)
     rrao_rw: dict[str, float] = field(default_factory=dict)
+    rrao_multiplier: dict[str, float] = field(default_factory=dict)
 
 
 # Numeric text as CORE_Util accepts it: optional sign, ASCII digits with an
@@ -263,11 +265,14 @@ def params_from_workbook(wb) -> Params:
     t = _tables(wb["P_DRC"])
     p.drc_rw = {_text(r[0]): float(r[1]) for r in t["DRC_RW"][1]}
     p.drc_seniority = {_text(r[0]): (int(r[1]), float(r[2])) for r in t["DRC_SENIORITY"][1]}
-    p.drc = {k: float(v) for k, v in _kv(t, "DRC_PARAMS").items()}
+    kv = _kv(t, "DRC_PARAMS")
+    p.drc_equity_any_maturity = _bool(kv.pop("EQUITY_ANY_MATURITY"))
+    p.drc = {k: float(v) for k, v in kv.items()}
     p.drc_buckets = [_text(r[0]) for r in t["DRC_BUCKETS"][1]]
 
     t = _tables(wb["P_RRAO"])
     p.rrao_rw = {_text(r[0]): float(r[1]) for r in t["RRAO_RW"][1]}
+    p.rrao_multiplier = {_text(r[0]): float(r[2]) for r in t["RRAO_RW"][1]}
     return p
 
 
@@ -858,8 +863,10 @@ def drc(p: Params, rows):
             continue
         notional, mv = _num(r[5]), _num(r[6])
         maturity = _num(r[7], p.drc["MAX_MATURITY"])
-        # MAR22.16 and its FAQ: cash equity is three months or at least one year.
-        if sen == "EQUITY" and not (abs(maturity - p.drc["MIN_MATURITY"]) < 1e-6 or maturity >= p.drc["MAX_MATURITY"]):
+        # CRR Article 325x(4): cash equity is three months or at least one year, unless the
+        # parameter lets it take any maturity (Delegated Regulation (EU) 2026/1221, Article 495q(a)).
+        allowed = abs(maturity - p.drc["MIN_MATURITY"]) < 1e-6 or maturity >= p.drc["MAX_MATURITY"]
+        if sen == "EQUITY" and not (allowed or p.drc_equity_any_maturity):
             continue
         lgd = _num(r[8]) if _is_num(r[8]) else p.drc_seniority[sen][1]
         jtd = lgd * notional + (mv - notional)
@@ -871,11 +878,12 @@ def drc(p: Params, rows):
     for obl, bucket, quality, rank, jtd in positions:
         o = obligors.setdefault(obl, {"buckets": set(), "quality": quality, "pos": []})
         o["buckets"].add(bucket)
-        # MAR22.24: the worst quality (highest risk weight); the first one on a tie
+        # A reading of CRR Article 325y(1) (#142): the worst quality (highest risk weight); the
+        # first one on a tie
         if p.drc_rw[quality] > p.drc_rw[o["quality"]]:
             o["quality"] = quality
         o["pos"].append((rank, jtd))
-    # MAR22.22: an obligor belongs to one bucket; a split obligor is an input error
+    # CRR Article 325y(3): an obligor belongs to one bucket; a split obligor is an input error
     obligors = OrderedDict((k, v) for k, v in obligors.items() if len(v["buckets"]) == 1)
     for o in obligors.values():
         o["bucket"] = next(iter(o["buckets"]))
@@ -916,12 +924,15 @@ def drc(p: Params, rows):
     return total, result, buckets
 
 
-def rrao(p: Params, rows) -> float:
+def rrao(p: Params, rows, multipliers: bool = True) -> float:
+    """Gross notional times the risk weight and the multiplier of each row's category (CRR
+    Article 325u(3); Delegated Regulation (EU) 2026/1221, Article 495p). With multipliers
+    False, the requirement before the multipliers."""
     total = 0.0
     for r in rows:
         cat = _text(r[1])
         if cat in p.rrao_rw and _is_num(r[2]) and _num(r[2]) >= 0:
-            total += p.rrao_rw[cat] * _num(r[2])
+            total += p.rrao_rw[cat] * _num(r[2]) * (p.rrao_multiplier[cat] if multipliers else 1.0)
     return total
 
 
@@ -957,6 +968,7 @@ def run(p: Params, inputs: dict[str, Any]) -> dict[str, Any]:
         "SBM_SCENARIO": best,
         "SBM": sbm_by_scen[best],
         "DRC_NONSEC": drc_total,
+        "RRAO_BEFORE_MULTIPLIER": rrao(p, inputs["rrao"], multipliers=False),
         "RRAO": rrao_total,
         "TOTAL": sbm_by_scen[best] + drc_total + rrao_total,
     }

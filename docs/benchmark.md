@@ -46,7 +46,7 @@ row of an obligor entered in two DRC buckets (MAR22.22).
 | `risk_class` | `capital` per risk class, component (`DELTA`, `VEGA`, `CURVATURE`) and scenario (`LOW`, `MEDIUM`, `HIGH`). The note `ALT_SB` marks the alternative S<sub>b</sub> of MAR21.4(5)(b) |
 | `bucket` | `K_b`, `S_b` and `risk_factors` per risk class, component, scenario and bucket. The note gives the curvature side (`UP`, `DOWN`), `OTHER` and `ALT_SB` |
 | `drc_obligor`, `drc_bucket` | Net long and short JTD and risk weight per obligor (the note is its credit quality); net JTDs, HBR, weighted sums and charge per bucket |
-| `summary` | `SBM_LOW`, `SBM_MEDIUM`, `SBM_HIGH`, `SBM_SCENARIO`, `SBM`, `DRC_NONSEC`, `RRAO`, `TOTAL` |
+| `summary` | `SBM_LOW`, `SBM_MEDIUM`, `SBM_HIGH`, `SBM_SCENARIO`, `SBM`, `DRC_NONSEC`, `RRAO_BEFORE_MULTIPLIER`, `RRAO`, `TOTAL` |
 
 `tests/test_benchmark_case.py` checks every file and column, that the results
 equal the reference run, and that the reference run on the exported inputs

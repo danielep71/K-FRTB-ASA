@@ -51,7 +51,7 @@ engine, the reference, the expected values and the documents.
 | GIRR and FX | G1-G4, F1-F3 | Implemented, all as parameters. G1 and F1: the two sqrt(2) settings are on by default, `GIRR_SPECIFIED_CCY` holds Annex I and `FX_SPECIFIED_PAIRS` the 202 pairs of Annex II; the first-order crosses are a key, `FIRST_ORDER_CROSSES`, off. G2: `GIRR_GAMMA_PAIRS`, a correlation per pair of currencies. G3: `INFLATION_RISK_FACTOR` = `CURRENCY`. G4: `GIRR_XCCY_BASES` (EUR, USD); a row with another basis is rejected and logged. F2 and F3: `FX_RW_PAIRS`, a weight or a divisor per pair; no pair with the permission of F3 is entered. |
 | Commodity | M1-M4 | Implemented, all as parameters on `P_COM` and `P_General`. M1 and M2: `COM_BUCKETS` and `COM_GAMMA` hold the buckets by label, with `3A` and `3B`, and decision O5. M3: `COM_TENORS` starts at 0.25 years, and `SPOT_VERTEX` = 0.25 names the vertex of a sensitivity with a tenor of 0 (decision O6); the log records each such row as a warning. M4: the column `RHO_TENOR_DIVISOR` of `COM_BUCKETS`, 99.1% for `3A` and 100% elsewhere. |
 | Vega and curvature | V1 | Implemented as a parameter table: `VEGA_RW` on `P_General` holds the vega risk weight of each risk class and bucket, in place of `RW_SIGMA` and the liquidity horizons of `VEGA_LH`. The vega, curvature and equity parameters, unchanged in value, now cite their CRR articles, and the FX curvature divisors Article 325q(5) and (6). |
-| DRC and RRAO | D1-D3, R1-R3 | To do |
+| DRC and RRAO | D1-D3, R1-R3 | Implemented, all as parameters on `P_DRC` and `P_RRAO`. D1: `DRC_RW` holds the credit quality steps `CQS1` to `CQS6`, with `UNRATED` and `DEFAULTED`. D2: its row `ZERO_RW`, 0%. D3 stays an input; `EQUITY_ANY_MATURITY`, FALSE, lets a cash equity take the maturity of Article 495q(a) (decision O9). R1 and R2: the column `Multiplier` of `RRAO_RW`, 0 for the categories `REALIZED_VOL`, `BERMUDAN`, `CMS_SPREAD`, `EXOTIC_HEDGE` and `OTHER_HEDGE`; the summary shows the add-on before the multipliers (`RRAO_BEFORE_MULTIPLIER`). R3 stays an input. |
 | Aggregation | A1 | To do |
 
 ## Differences
@@ -212,7 +212,7 @@ the text leaves room.
 | O6 | Without a 0-year commodity vertex (M3), where does a spot sensitivity go? | To the 0.25-year vertex, the shortest one, with a note in the log. |
 | O7 | The optional LGD override on `In_DRC` has no basis in Article 325w beyond the alternative methodologies of Article 325w(7). | It stays, documented as reserved for the cases of Article 325w(7) and Delegated Regulation (EU) 2022/2257. |
 | O8 | Which ERM II currencies and bands apply (F2, G2)? | The ERM II currencies are rows of two parameter tables, each with its source and date: `GIRR_GAMMA_PAIRS` on `P_GIRR` for G2 and `FX_RW_PAIRS` on `P_FX` for F2. On December 12, 2026 they hold the Danish krone with its ±2.25% band, so 80% and 2.25% against the euro: the [Commission](https://economy-finance.ec.europa.eu/euro/eu-countries-and-euro/denmark-and-euro_en) states the band, and the [ECB](https://www.ecb.europa.eu/press/pr/date/2020/html/ecb.pr200713~a93cfb85a9.en.html) rates (upper 7.62824, central 7.46038, lower 7.29252) match it. Bulgaria adopted the euro in 2026 and is not in the table. |
-| O9 | Which optional transitional reliefs the engine offers. | The maturity of equity hedges in the DRC (Article 495q), which is an input choice and needs no engine change, and the bank-specific multiplier (Article 495v), as a setting whose value is calculated outside the workbook. The others are not offered. |
+| O9 | Which optional transitional reliefs the engine offers. | The maturity of equity hedges in the DRC (Article 495q) and the bank-specific multiplier (Article 495v), as a setting whose value is calculated outside the workbook. The others are not offered. The three-month maturity of equity derivatives (Article 495q(b)) is an input choice. The maturity of a cash equity that hedges a derivative (Article 495q(a)) needs a parameter, `EQUITY_ANY_MATURITY` on `P_DRC`, FALSE by default: without it the engine rejects a cash equity between three months and one year (Article 325x(4)). I first recorded Article 495q as needing no engine change; the DRC area corrected that. |
 
 The mandatory transitional rules (A1, M4, R1) are always on in the CRR3
 profile: they apply to every calculation date up to December 31, 2029, and
@@ -243,5 +243,10 @@ says by how much each result changes.
   (V1). The equity vega capital falls from 348,369.33 to 348,361.51 in the
   medium scenario, and the SBM from 2,937,978.99 to 2,937,970.73 (low
   scenario).
-- DRC: the AA row J008 moves from 2% to 0.5% (D1).
+- DRC: the sample enters credit quality steps, `CQS1` to `CQS6`, in place of
+  the rating bands. The regional bond J008, AA before, is step 1 and moves
+  from 2% to 0.5% (D1). The DRC falls from 636,589.40 to 613,939.40 and the
+  total from 3,652,060.13 to 3,629,410.13. No sample row uses `ZERO_RW` (D2).
+- RRAO: no sample row has a category with a multiplier of 0 (R1, R2), so the
+  add-on stays 77,500.00, before and after the multipliers.
 - SBM: the total is multiplied by 0.9 (A1).
