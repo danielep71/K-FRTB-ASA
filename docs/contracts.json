@@ -903,7 +903,7 @@
           "fields": [
             "Tenor"
           ],
-          "when": "A `COM` row with a tenor of 0 or blank while `SPOT_VERTEX` on `P_COM` is not 0",
+          "when": "A `COM` row with a tenor of 0 or blank while `SPOT_VERTEX` on `P_COM` is not 0. The rules after this one still apply: a row without a qualifier gets this warning and then `SBM-QUALIFIER-REQUIRED`",
           "effect": "row-kept",
           "messages": [
             "Commodity tenor 0 is assigned to the {vertex}-year vertex"
@@ -1104,6 +1104,30 @@
                 "reference": "E-D36",
                 "field": "Qualifier",
                 "message": "Qualifier (curve, issuer or commodity) is required; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-D37",
+                  "COM",
+                  2,
+                  null,
+                  null,
+                  0,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-D37",
+                "field": "Qualifier",
+                "message": "Qualifier (curve, issuer or commodity) is required; row skipped"
+              },
+              "warned": {
+                "code": "SBM-COM-SPOT-VERTEX",
+                "field": "Tenor",
+                "message": "Commodity tenor 0 is assigned to the 0.25-year vertex"
               }
             }
           ]

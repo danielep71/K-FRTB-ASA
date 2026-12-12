@@ -56,7 +56,7 @@ Unreleased describe integrated work, not a published version.
   reject or keep a row, each with its `Log` code, level, field, message and effect; every column of
   `Results`, `Out_Summary`, `Out_RiskClass`, `Out_Buckets`, `Out_DRC` and `Log`, the 13 items of
   `Out_Summary` and the rows of `Results`; the lines of the run and the state of an empty or failed
-  output. The contracts are in `docs/contracts.json`, with 108 example rows that break a rule and 18
+  output. The contracts are in `docs/contracts.json`, with 109 example rows that break a rule and 18
   that look unusual and are accepted; `tools/contracts.py` writes the document from them and fails
   on a `LogMessage` call of the source that no contract names, or names with another level, field
   or message, on a rule the source does not log, and on a column or a row the workbook does not

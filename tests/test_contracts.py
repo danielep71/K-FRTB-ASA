@@ -150,6 +150,11 @@ def expected_lines(placed: dict[tuple[str, int], int]) -> list[tuple[Any, ...]]:
         caption = {column["field"]: column["caption"] for column in INPUTS[sheet]["columns"]}
         row = None if logged["row"] is None else first + logged["row"]
         source = sheet if row is None else f"{sheet} row {row}"
+        if "warned" in case:
+            # A warning keeps the row, and a rule after it rejects it: the row has both lines
+            warned = case["warned"]
+            lines.append(("WARN", source, warned["message"], row, logged["reference"] or None, warned["code"],
+                          caption[warned["field"]], warned["code"].split("-")[0]))
         lines.append((rule["level"], source, logged["message"], row, logged["reference"] or None, rule["code"],
                       caption[logged["field"]], rule["code"].split("-")[0]))
     return lines
@@ -198,7 +203,7 @@ def test_engine_logs_each_example_row_with_its_rule_and_nothing_else(contract_ru
     wb, placed = contract_run
     assert findings(wb) == expected_lines(placed)
     summary = dict(row[:2] for row in sheet_rows(wb, "Out_Summary"))
-    levels = [rule["level"] for _, rule, _ in rejections()]
+    levels = [line[0] for line in expected_lines(placed)]
     assert (summary["ERRORS"], summary["WARNINGS"]) == (levels.count("ERROR"), levels.count("WARN"))
     run_lines = [row[5] for row in log_rows(wb) if str(row[5]).startswith("RUN-")]
     assert run_lines == ["RUN-STARTED", "RUN-FINISHED"]

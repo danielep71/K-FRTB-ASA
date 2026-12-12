@@ -28,12 +28,16 @@ plain rows they are equal to.
   [workbook guide](workbook-guide.md#numeric-cells-and-numeric-text) has the
   full rule. Text with a decimal comma, `0,5`, is not a number.
 - **Blank.** An empty cell, or text of spaces only.
-- **One line per row.** A row that breaks a rule is logged once, with the first
-  rule it breaks in the order of the table of its sheet. `Row` on the `Log` is
-  its sheet row and `Reference` its `ID`.
+- **One line per rejected row.** A rule that rejects a row ends its checks: the
+  row is logged once as rejected, with the first such rule in the order of the
+  table of its sheet. A warning does not end them: a row that a warning keeps
+  is still checked against the rules after it, and one of them can reject it.
+  The row then has both lines and adds nothing to any result. `Row` on the
+  `Log` is the sheet row and `Reference` its `ID`.
 - **Effect.** *Row skipped*: the row adds nothing to any result. *Positions of
   the obligor skipped*: none of the obligor's rows adds to a result. *Row
-  kept*: the row is used as the rule says, with a warning.
+  kept*: the row is used as the rule says, with a warning, unless a rule
+  after it rejects the row.
 - **Level.** An `ERROR` line adds to `ERRORS` on `Out_Summary`, a `WARN` line
   to `WARNINGS`. Neither stops the run: check both after every run.
 - **Messages.** `{name}` in a message stands for a value of the row or of the
@@ -65,7 +69,7 @@ outputs of a run with the contracts.
 > errors stop the run with `RUN-FAILED`, are not in this document yet: they
 > are the second part of #474.
 
-The contracts cover 5 input sheets with 55 rules, 108 example rows that break them and 18 examples of accepted rows, and 6 output sheets.
+The contracts cover 5 input sheets with 55 rules, 109 example rows that break them and 18 examples of accepted rows, and 6 output sheets.
 
 ## Inputs
 
@@ -101,7 +105,7 @@ Rules, in the order the run applies them; `Field` is the caption the `Log` shows
 | `SBM-CSR-TENOR` | ERROR | Tenor | A `CSR_NS` row whose tenor is not a vertex of `CSR_TENORS`; a blank tenor counts as 0 | Row skipped | `CSR tenor {tenor} is not a regulatory vertex; row skipped` |
 | `SBM-CSR-SUBBUCKET` | ERROR | Bucket | A `CSR_NS` row in a bucket that has one risk weight per credit quality step, entered as the bucket number: the delta risk weight needs the sub-bucket | Row skipped | `CSR bucket {bucket} has one risk weight per credit quality step: enter its sub-bucket ({sub-buckets}); row skipped` |
 | `SBM-EQ-SUBTYPE` | ERROR | Sub-type | An `EQ` row with any other sub-type | Row skipped | `Equity sub-type must be SPOT or REPO; row skipped` |
-| `SBM-COM-SPOT-VERTEX` | WARN | Tenor | A `COM` row with a tenor of 0 or blank while `SPOT_VERTEX` on `P_COM` is not 0 | Row kept | `Commodity tenor 0 is assigned to the {vertex}-year vertex` |
+| `SBM-COM-SPOT-VERTEX` | WARN | Tenor | A `COM` row with a tenor of 0 or blank while `SPOT_VERTEX` on `P_COM` is not 0. The rules after this one still apply: a row without a qualifier gets this warning and then `SBM-QUALIFIER-REQUIRED` | Row kept | `Commodity tenor 0 is assigned to the {vertex}-year vertex` |
 | `SBM-COM-TENOR` | ERROR | Tenor | A `COM` row whose tenor, after the spot rule, is not a vertex of `COM_TENORS` | Row skipped | `Commodity tenor {tenor} is not a regulatory vertex; row skipped` |
 | `SBM-FX-SUBTYPE` | ERROR | Sub-type | An `FX` row with a sub-type | Row skipped | `FX takes no sub-type; row skipped` |
 | `SBM-QUALIFIER-REQUIRED` | ERROR | Qualifier | The qualifier is blank on a row that needs it: `GIRR` `YIELD`, `GIRR` `INFLATION` with one risk factor per curve, `CSR_NS`, `EQ` and `COM` | Row skipped | `Qualifier (curve, issuer or commodity) is required; row skipped` |

@@ -169,6 +169,22 @@ class Shape(unittest.TestCase):
         found = errors(change)
         self.assertTrue(any("is not a later rule of the sheet" in error for error in found), found)
 
+    def test_a_warning_before_a_rejection_is_an_earlier_warning_of_the_sheet(self) -> None:
+        def cases(data: dict[str, Any]) -> list[dict[str, Any]]:
+            found: list[dict[str, Any]] = [case for case in rule(data, "In_Delta", "SBM-QUALIFIER-REQUIRED")["cases"]
+                                           if "warned" in case]
+            return found
+
+        self.assertEqual(len(cases(DATA)), 1)
+        found = errors(lambda data: cases(data)[0]["warned"].update(code="SBM-COM-TENOR"))
+        self.assertIn("In_Delta SBM-QUALIFIER-REQUIRED: SBM-COM-TENOR is not an earlier warning of the sheet, "
+                      "or the row is kept", found)
+        found = errors(lambda data: cases(data)[0]["warned"].update(message="Another text"))
+        self.assertIn("In_Delta SBM-QUALIFIER-REQUIRED: the warning is not the field and the message of "
+                      "SBM-COM-SPOT-VERTEX", found)
+        found = errors(lambda data: cases(data)[0]["warned"].pop("field"))
+        self.assertTrue(any("warned: missing field field" in error for error in found), found)
+
     def test_an_id_used_twice_fails(self) -> None:
         def change(data: dict[str, Any]) -> None:
             cases = [case for found in sheet(data, "In_RRAO")["rules"] for case in found["cases"]]

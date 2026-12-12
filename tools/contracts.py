@@ -320,11 +320,13 @@ def _row_errors(name: str, rows: Any, width: int) -> list[str]:
 
 
 def _case_errors(name: str, rule: dict[str, Any], case: Any, width: int) -> list[str]:
-    errors = _keys(case, ("rows", "logged"), name, optional=("equivalent", "also"))
+    errors = _keys(case, ("rows", "logged"), name, optional=("equivalent", "also", "warned"))
     if errors:
         return errors
     errors = _row_errors(name, case["rows"], width)
     errors += _keys(case["logged"], ("row", "reference", "field", "message"), f"{name} logged")
+    if "warned" in case:
+        errors += _keys(case["warned"], ("code", "field", "message"), f"{name} warned")
     if errors:
         return errors
     logged = case["logged"]
@@ -371,6 +373,22 @@ def _rule_errors(sheet: str, fields: list[str], rule: Any, width: int) -> list[s
     return errors
 
 
+def _warned_errors(name: str, rule: dict[str, Any], earlier: dict[str, dict[str, Any]]) -> list[str]:
+    """A rejected example row may also show the line of an earlier rule that keeps the row with a warning."""
+    errors = []
+    for case in rule["cases"]:
+        if "warned" not in case:
+            continue
+        warned = case["warned"]
+        warning = earlier.get(warned["code"])
+        if rule["effect"] == KEPT or warning is None:
+            errors.append(f"{name}: {warned['code']} is not an earlier warning of the sheet, or the row is kept")
+        elif warned["field"] not in warning["fields"] or not any(
+                message_pattern(text).fullmatch(str(warned["message"])) for text in warning["messages"]):
+            errors.append(f"{name}: the warning is not the field and the message of {warned['code']}")
+    return errors
+
+
 def _input_errors(sheet: Any) -> list[str]:
     name = str(sheet.get("sheet", "?")) if isinstance(sheet, dict) else "an input"
     errors = _keys(sheet, INPUT_KEYS, name)
@@ -395,6 +413,8 @@ def _input_errors(sheet: Any) -> list[str]:
         later = codes[position + 1:]
         errors += [f"{name} {rule['code']}: {case['also']} is not a later rule of the sheet"
                    for case in rule["cases"] if "also" in case and case["also"] not in later]
+        earlier = {item["code"]: item for item in sheet["rules"][:position] if item["effect"] == KEPT}
+        errors += _warned_errors(f"{name} {rule['code']}", rule, earlier)
     for number, accepted in enumerate(sheet["accepted"], start=1):
         label = f"{name} accepted {number}"
         errors += _keys(accepted, ("what", "rows", "equivalent"), label)
@@ -655,12 +675,16 @@ plain rows they are equal to.
   [workbook guide](workbook-guide.md#numeric-cells-and-numeric-text) has the
   full rule. Text with a decimal comma, `0,5`, is not a number.
 - **Blank.** An empty cell, or text of spaces only.
-- **One line per row.** A row that breaks a rule is logged once, with the first
-  rule it breaks in the order of the table of its sheet. `Row` on the `Log` is
-  its sheet row and `Reference` its `ID`.
+- **One line per rejected row.** A rule that rejects a row ends its checks: the
+  row is logged once as rejected, with the first such rule in the order of the
+  table of its sheet. A warning does not end them: a row that a warning keeps
+  is still checked against the rules after it, and one of them can reject it.
+  The row then has both lines and adds nothing to any result. `Row` on the
+  `Log` is the sheet row and `Reference` its `ID`.
 - **Effect.** *Row skipped*: the row adds nothing to any result. *Positions of
   the obligor skipped*: none of the obligor's rows adds to a result. *Row
-  kept*: the row is used as the rule says, with a warning.
+  kept*: the row is used as the rule says, with a warning, unless a rule
+  after it rejects the row.
 - **Level.** An `ERROR` line adds to `ERRORS` on `Out_Summary`, a `WARN` line
   to `WARNINGS`. Neither stops the run: check both after every run.
 - **Messages.** `{name}` in a message stands for a value of the row or of the
