@@ -75,6 +75,22 @@ Unreleased describe integrated work, not a published version.
   the total from 3,794,088.06 to 3,795,972.08. The reference, the independent defaults, the expected
   values, the acceptance data, the input validation (which reads the sub-buckets from `P_CSR`) and
   the template are updated; the other areas still follow MAR.
+- GIRR and FX delta follow CRR Articles 325l, 325ae-325ag, 325q and 325av-325aw (#472, second area),
+  all as parameters. The two sqrt(2) settings on `Control` are on by default, since the CRR makes
+  the divisions mandatory: `GIRR_SPECIFIED_CCY` holds the most liquid currencies of Delegated
+  Regulation (EU) 2022/2058, Annex I, and `FX_SPECIFIED_PAIRS` the 202 most liquid pairs of its
+  Annex II; the first-order crosses of MAR21.88 count only with `FIRST_ORDER_CROSSES` on `P_FX`, off
+  by default. GIRR inflation is one risk factor per currency (`INFLATION_RISK_FACTOR` = `CURRENCY`
+  on `P_GIRR`; `CURVE` keeps one per curve), for delta and vega. A GIRR cross-currency basis row
+  names the currency its basis is over, from `GIRR_XCCY_BASES` (EUR, USD): the sample row D010
+  now names EUR, and a row with another qualifier is rejected (`SBM-GIRR-XCCY-BASE`). The ERM II
+  treatment is two tables with a date and a source on each row: `GIRR_GAMMA_PAIRS` (a correlation
+  per pair of currencies; the euro and the Danish krone at 80%) and `FX_RW_PAIRS` (a weight or a
+  divisor per pair; EUR/DKK at 2.25%), whose pairs are not divided by sqrt(2) as well. On the
+  sample the GIRR delta charge falls from 56,980.23 to 40,291.11 and the FX delta charge from
+  396,465.64 to 280,343.54 (medium scenario), both by sqrt(2), and the total from 3,795,972.08 to
+  3,652,068.39. The reference, the independent defaults, the expected values, the acceptance data
+  and the template are updated; commodity, vega, curvature, DRC and RRAO still follow MAR.
 
 ### Fixed
 

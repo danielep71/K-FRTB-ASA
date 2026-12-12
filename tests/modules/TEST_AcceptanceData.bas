@@ -411,13 +411,13 @@ Public Function AcceptanceSampleExpected() As Collection
 ' BUILD THE DATA
 '------------------------------------------------------------------------------
     'Add one entry per row of data
-        Items.Add Array("SBM_LOW", 3081882.679738)
-        Items.Add Array("SBM_MEDIUM", 2968692.711511)
-        Items.Add Array("SBM_HIGH", 2845786.994233)
-        Items.Add Array("SBM", 3081882.679738)
+        Items.Add Array("SBM_LOW", 2937978.99204)
+        Items.Add Array("SBM_MEDIUM", 2835881.492475)
+        Items.Add Array("SBM_HIGH", 2725096.576332)
+        Items.Add Array("SBM", 2937978.99204)
         Items.Add Array("DRC_NONSEC", 636589.396433)
         Items.Add Array("RRAO", 77500)
-        Items.Add Array("TOTAL", 3795972.076171)
+        Items.Add Array("TOTAL", 3652068.388473)
         Items.Add Array("SBM_SCENARIO", "LOW")
 
 '------------------------------------------------------------------------------
@@ -706,6 +706,7 @@ Public Function AcceptanceValidation() As Collection
         Items.Add Array("P_GIRR", "C7", 7, 1, "Invalid parameter")
         Items.Add Array("P_GIRR", "D7", 7, 2, "Check the risk weight")
         Items.Add Array("P_GIRR", "D20", 7, 1, "Invalid parameter")
+        Items.Add Array("P_GIRR", "E48", 7, 2, "Check the correlation")
         Items.Add Array("P_CSR", "C7", 7, 1, "Invalid parameter")
         Items.Add Array("P_CSR", "C18", 7, 1, "Invalid parameter")
         Items.Add Array("P_CSR", "C38", 7, 2, "Check the correlation")
@@ -765,6 +766,7 @@ Public Function AcceptanceValidation() As Collection
         Items.Add Array("P_COM", "M26", 7, 2, "Check the correlation")
         Items.Add Array("P_COM", "N26", 7, 2, "Check the correlation")
         Items.Add Array("P_FX", "D7", 7, 1, "Invalid parameter")
+        Items.Add Array("P_FX", "E15", 7, 1, "Invalid parameter")
         Items.Add Array("P_DRC", "D7", 7, 2, "Check the risk weight")
         Items.Add Array("P_DRC", "D19", 7, 1, "Invalid parameter")
         Items.Add Array("P_DRC", "D26", 7, 1, "Invalid parameter")
@@ -828,11 +830,11 @@ Public Function AcceptanceKeyTables() As Collection
         Items.Add Array("P_General", 7, 9)
         Items.Add Array("P_General", 12, 14)
         Items.Add Array("P_General", 28, 32)
-        Items.Add Array("P_GIRR", 20, 29)
+        Items.Add Array("P_GIRR", 20, 30)
         Items.Add Array("P_CSR", 31, 35)
         Items.Add Array("P_EQ", 23, 24)
         Items.Add Array("P_COM", 21, 23)
-        Items.Add Array("P_FX", 7, 11)
+        Items.Add Array("P_FX", 7, 12)
         Items.Add Array("P_DRC", 26, 28)
 
 '------------------------------------------------------------------------------

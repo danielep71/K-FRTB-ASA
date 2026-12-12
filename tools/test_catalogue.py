@@ -22,11 +22,11 @@ SUMMARY: dict[str, tuple[str, str, str]] = {
 
 #: Paragraphs of the delta risk weights and correlations per risk class.
 DELTA = {
-    "GIRR": "MAR21.42-MAR21.50",
+    "GIRR": "CRR Articles 325l, 325ae-325ag",
     "CSR_NS": "CRR Articles 325ah-325aj",
     "EQ": "MAR21.72-MAR21.80",
     "COM": "MAR21.82-MAR21.85",
-    "FX": "MAR21.87-MAR21.89",
+    "FX": "CRR Articles 325q, 325av-325aw",
 }
 VEGA = "MAR21.25, MAR21.92, MAR21.94"
 CURVATURE = "MAR21.5, MAR21.98-MAR21.101"
@@ -39,7 +39,7 @@ STATUS = "Parameters checked against the BIS text; reading not independently rev
 #: The same for the parameters already moved to the CRR (docs/crr3-differences.md).
 STATUS_CRR = "Parameters checked against the CRR text; reading not independently reviewed (#29)"
 #: Delta risk classes whose parameters follow the CRR.
-CRR_DELTA = {"CSR_NS"}
+CRR_DELTA = {"GIRR", "CSR_NS", "FX"}
 
 
 def describe(item: str) -> tuple[str, str, str, str]:

@@ -59,7 +59,7 @@ instruments for each risk factor.
 
 | Risk class | Bucket | Qualifier | Delta sub-type | Tenor / maturity |
 | --- | --- | --- | --- | --- |
-| GIRR | Currency | Curve name | `YIELD`, `INFLATION`, `XCCY` | Yield tenors 0.25-30y |
+| GIRR | Currency | `YIELD`: curve name. `INFLATION`: not used. `XCCY`: `EUR` or `USD`, the currency the basis is over | `YIELD`, `INFLATION`, `XCCY` | Yield tenors 0.25-30y |
 | CSR_NS | 1-20; delta in bucket 10: `10A` or `10B` | Issuer or index | `BOND`, `CDS` | 0.5, 1, 3, 5, 10y |
 | EQ | 1-13 | Issuer or index | `SPOT`, `REPO` | n/a |
 | COM | 1-11 | Commodity | Delivery location | 0-30y |
@@ -69,6 +69,19 @@ The FX bucket is the currency's ISO code. Onshore and offshore, and
 deliverable and non-deliverable variants of a currency are one risk factor
 (MAR21.14(4) and its FAQ): enter KRW, not KRO, for every Korean won
 sensitivity.
+
+GIRR inflation is one risk factor per currency (CRR Article 325l(5)): the
+run does not read the qualifier of an `INFLATION` row, and all inflation
+sensitivities of a currency net into one. `INFLATION_RISK_FACTOR` on `P_GIRR`
+holds this choice: `CURRENCY`, or `CURVE` for one risk factor per inflation
+curve (MAR21.47 and its FAQ). GIRR cross-currency basis is at most two risk
+factors per currency, the basis over the euro and the basis over the US
+dollar (Article 325l(6)): the qualifier of an `XCCY` row is one of the
+currencies of the table `GIRR_XCCY_BASES`. A basis over another currency has
+to be re-expressed before it reaches the workbook, so a row with another
+qualifier is rejected and logged (`SBM-GIRR-XCCY-BASE`); a table without rows
+accepts every qualifier. Both rules apply to the delta rows and to the vega
+sub-types below.
 
 Vega and curvature take the delta sub-types that name the same risk factor,
 or none: CSR `BOND` or `CDS` and equity `SPOT`, merged into one risk factor
@@ -83,9 +96,12 @@ Vega risk factors are the underlying and the option maturity (0.5, 1, 3, 5,
 
 * `YIELD`, the default: one surface per currency, by option maturity and
   underlying residual maturity on the same grid;
-* `INFLATION`, one risk factor per inflation curve (the qualifier), and
-  `XCCY`, the cross-currency basis: the option maturity only. A row of either
-  with an underlying maturity is rejected (#209).
+* `INFLATION`, one risk factor per currency as for delta, and `XCCY`, the
+  cross-currency basis over the euro or the US dollar: the option maturity
+  only. A row of either with an underlying maturity is rejected (#209). The
+  CRR defines GIRR vega on risk-free rates only (Article 325l(7)); these two
+  sub-types stay as an interpretation
+  ([decision O2](crr3-differences.md#open-points)).
 
 Curvature risk factors are one per currency for GIRR (all curves shifted
 together; no inflation or cross-currency basis curvature) and FX, one per
@@ -186,8 +202,8 @@ vega:       rho_kl = min(rho_option_maturity x rho_underlying, 1)
               maturity, same formula, no floor
             GIRR, other pairs: rho_underlying is the delta correlation of the
               corresponding risk factors: 1 for the same curve, 99.9% between two
-              inflation curves, 40% between yield and inflation, 0% with XCCY
-              (MAR21.46-MAR21.49)
+              inflation curves (only with INFLATION_RISK_FACTOR = CURVE), 40%
+              between yield and inflation, 0% with XCCY (Article 325af)
 curvature:  rho_kl = (rho_underlying)^2,  gamma_bc = (gamma_bc)^2
 ```
 
@@ -201,23 +217,43 @@ transformed per scenario: high `min(1.25 rho, 1)`, medium `rho`, low
 
 | Risk class | Risk weights | Within-bucket correlation | Cross-bucket |
 | --- | --- | --- | --- |
-| GIRR | 1.7%-1.1% by tenor; inflation and cross-currency basis 1.6% (MAR21.42-43) | `max(exp(-3% abs(Tk-Tl) / min(Tk,Tl)), 40%)`; x 99.9% across curves (also between two inflation curves); inflation vs yield 40%; cross-currency basis 0% (MAR21.45-49) | 50% (MAR21.50) |
+| GIRR | 1.7%-1.1% by tenor (CRR Article 325ae(1), Table 3); inflation and cross-currency basis 1.6% (Article 325ae(2)); all divided by sqrt(2) for the most liquid currencies and the reporting currency (Article 325ae(3)) | `max(exp(-3% abs(Tk-Tl) / min(Tk,Tl)), 40%)`; x 99.9% across curves; inflation vs yield 40%; cross-currency basis 0% (Article 325af) | 50%; the pairs of `GIRR_GAMMA_PAIRS` take their own value: 80% between the euro and the Danish krone (Article 325ag) |
 | CSR_NS | 0.5%-12% by bucket; bucket 10 1.5% for credit quality step 1 (`10A`) and 2.5% for steps 2 to 3 (`10B`) (CRR Article 325ah, Table 4) | name 35% (indices 80%) x tenor 65% x bond/CDS basis 99.9% (Article 325ai) | rating factor x sector (Article 325aj, Table 5). Rating factor 50% between different credit quality categories, otherwise 100%; 100% with bucket 18; bucket 1 counts as steps 1 to 3 against named buckets, but against the index buckets 19 and 20, and between 19 and 20, it is 50% ([decision O3](crr3-differences.md#open-points)). Each bucket has a rating group on `P_CSR`, and the rating factor is the `CSR_GAMMA_RATING` matrix of the two groups |
 | EQ | Spot 15%-70%, repo spot/100 (MAR21.77 Table 10) | names 15% / 25% / 7.5% / 12.5% / 80% by bucket; spot vs repo 99.9% (MAR21.78) | 15%; 0% with bucket 11; 75% between 12 and 13; 45% between 12/13 and 1-10 (MAR21.80) |
 | COM | 20%-80% by bucket (MAR21.82 Table 11) | commodity (by bucket) x tenor 99% x delivery location 99.9% (MAR21.83) | 20%; 0% with bucket 11 (MAR21.85) |
-| FX | 15% (MAR21.87) | n/a (one risk factor per bucket) | 60% (MAR21.89) |
+| FX | 15% (Article 325av(1)); divided by sqrt(2) for the most liquid pairs (Article 325av(4)); the pairs of `FX_RW_PAIRS` take their own weight: 2.25% for the Danish krone against the euro (Article 325av(3)) | n/a (one risk factor per bucket) | 60% (Article 325aw) |
+
+An FX risk factor is the rate between the bucket currency and the reporting
+currency (Article 325q(1)), so the pair of a row is its bucket and
+`REPORTING_CCY`. Two tables hold the pairs with a treatment of their own.
+Each row carries the date I checked it and its source:
+
+* `GIRR_GAMMA_PAIRS` on `P_GIRR`: the correlation between two currencies, in
+  place of the 50%. It holds the euro and the Danish krone at 80%: the krone
+  is in ERM II with a band of +/-2.25%, narrower than the standard +/-15%
+  (Article 325ag(2); [decision O8](crr3-differences.md#open-points)).
+* `FX_RW_PAIRS` on `P_FX`: the risk weight of a pair, given as a weight
+  (`RW`) or as a divisor of the 15% (`DIVISOR`). It holds EUR/DKK at 2.25%,
+  the agreed band (Article 325av(3)). An ERM II currency without a narrower
+  band would take `DIVISOR` 3 (Article 325av(2)), and a euro pair with the
+  permission of Article 325av(5) `DIVISOR` 2; the table has no such row. A
+  pair of this table is not divided by sqrt(2) as well.
 
 Vega risk weight: `min(55% x sqrt(LH / 10), 100%)` with liquidity horizons
 GIRR 60, CSR 120, equity large cap and indices (buckets 1-8, 12, 13) 20,
 equity small cap and other (9-11) 60, commodity 120, FX 40 days (MAR21.92
 Table 13): 100% everywhere except 77.78% for equity large cap and indices.
 
-### Discretions (Control sheet)
+### Settings (Control sheet)
+
+The two sqrt(2) divisions are mandatory in the CRR, so their settings are on
+by default; they stay settings so that another set of rules can turn them
+off. The two FX curvature divisors are discretions, off by default.
 
 | Setting | Effect |
 | --- | --- |
-| `GIRR_SPECIFIED_CCY_DISCRETION` | GIRR delta risk weights, including the inflation and cross-currency basis weights, divided by sqrt(2) for EUR, USD, GBP, AUD, JPY, SEK, CAD and the reporting currency (MAR21.44; #136) |
-| `FX_SPECIFIED_PAIR_DISCRETION` | FX risk weight divided by sqrt(2) for the specified pairs and their first-order crosses (MAR21.88, fn 23) |
+| `GIRR_SPECIFIED_CCY_DISCRETION` | GIRR delta risk weights, including the inflation and cross-currency basis weights, divided by sqrt(2) for the most liquid currencies of `GIRR_SPECIFIED_CCY` (EUR, USD, GBP, JPY, AUD, SEK, CAD; Delegated Regulation (EU) 2022/2058, Annex I) and the reporting currency, which stands for the domestic currency (Article 325ae(3); [decision O1](crr3-differences.md#open-points); #136) |
+| `FX_SPECIFIED_PAIR_DISCRETION` | FX risk weight divided by sqrt(2) for the pairs of `FX_SPECIFIED_PAIRS`, the 202 most liquid pairs of Delegated Regulation (EU) 2022/2058, Annex II (Article 325av(4)). The first-order crosses of MAR21.88 footnote 23 qualify only with `FIRST_ORDER_CROSSES` = TRUE on `P_FX`, FALSE by default |
 | `FX_CURVATURE_DIVISOR` | FX CVRs of options that do not reference the reporting currency (`References reporting ccy` not TRUE on `In_Curvature`) divided by 1.5 (MAR21.98) |
 | `FX_CURVATURE_DIVISOR_ALL` | All FX CVRs divided by 1.5: the MAR21.98 alternative that needs supervisory approval and curvature sensitivities for all currencies, including shocks to the reporting currency; it overrides `FX_CURVATURE_DIVISOR` |
 
@@ -293,7 +329,9 @@ workbook takes as inputs. The review led to:
 1. **GIRR sqrt(2) discretion scope.** Decided on October 27, 2026 (#29,
    item 1) and implemented in #136: MAR21.44 divides "the above risk
    weights", which follow the inflation and cross-currency basis weights of
-   MAR21.43, so the discretion divides those weights too. The second
+   MAR21.43, so the discretion divides those weights too. CRR Article
+   325ae(3) divides the weights of the most liquid currencies without a
+   distinction, and I read it the same way. The second
    [benchmark](evidence/2026-12-11-benchmark-rust-gpl.md) (#446) met an
    implementation that divides only the tenor weights.
 2. **Covered bonds.** Under MAR the 1.5% risk weight for covered bonds rated

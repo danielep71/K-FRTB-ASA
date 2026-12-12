@@ -4,9 +4,10 @@ Used to spot-check the parameter sheets the VBA setup writes and to build
 self-contained parameter sets for hand-calculated tests. Values follow the
 Basel Framework MAR21-MAR23 (in force 1 January 2023), checked against the
 BIS text on 2026-10-17; review them against the regulation that applies.
-The CSR non-securitization values follow CRR Articles 325ah-325aj
-(consolidated text 02013R0575-20270101, read on 2026-12-12): the rest moves
-to the CRR area by area (docs/crr3-differences.md).
+The CSR non-securitization, GIRR and FX delta values follow the CRR, Articles
+325l, 325ae-325aj, 325av and 325aw (consolidated text 02013R0575-20270101,
+read on 2026-12-12), with the lists of Delegated Regulation (EU) 2022/2058:
+the rest moves to the CRR area by area (docs/crr3-differences.md).
 """
 
 from __future__ import annotations
@@ -15,7 +16,62 @@ import math
 
 from frtb_reference import Params
 
+# CRR Article 325ae(1), Table 3.
 GIRR_RW = {0.25: 0.017, 0.5: 0.017, 1: 0.016, 2: 0.013, 3: 0.012, 5: 0.011, 10: 0.011, 15: 0.011, 20: 0.011, 30: 0.011}
+
+# Delegated Regulation (EU) 2022/2058, Annex I: the most liquid currencies (CRR Article 325ae(3)).
+MOST_LIQUID_CURRENCIES = {"EUR", "USD", "GBP", "JPY", "AUD", "SEK", "CAD"}
+
+# Delegated Regulation (EU) 2022/2058, Annex II: the 202 most liquid currency
+# pairs (CRR Article 325av(4)), in the order of the annex.
+MOST_LIQUID_PAIRS = """
+    EUR/USD, EUR/JPY, EUR/GBP, EUR/CHF, EUR/CAD, EUR/MXN, EUR/CNY, EUR/NZD, EUR/RUB, EUR/HKD, EUR/SGD, EUR/TRY,
+    EUR/KRW, EUR/SEK, EUR/ZAR, EUR/INR, EUR/NOK, EUR/BRL, EUR/AUD, USD/JPY, USD/GBP, USD/AUD, USD/CAD, USD/CHF,
+    USD/MXN, USD/CNY, USD/NZD, USD/RUB, USD/HKD, USD/SGD, USD/TRY, USD/KRW, USD/SEK, USD/ZAR, USD/INR, USD/NOK,
+    USD/BRL, USD/DKK, USD/BGN, USD/HRK, JPY/GBP, JPY/CAD, JPY/CHF, JPY/MXN, JPY/CNY, JPY/NZD, JPY/RUB, JPY/HKD,
+    JPY/SGD, JPY/TRY, JPY/KRW, JPY/SEK, JPY/ZAR, JPY/INR, JPY/NOK, JPY/BRL, JPY/DKK, JPY/AUD, JPY/BGN, JPY/HRK,
+    GBP/AUD, GBP/CAD, GBP/CHF, GBP/MXN, GBP/CNY, GBP/NZD, GBP/RUB, GBP/HKD, GBP/SGD, GBP/TRY, GBP/KRW, GBP/SEK,
+    GBP/ZAR, GBP/INR, GBP/NOK, GBP/BRL, GBP/DKK, GBP/BGN, GBP/HRK, AUD/CAD, AUD/CHF, AUD/MXN, AUD/CNY, AUD/NZD,
+    AUD/RUB, AUD/HKD, AUD/SGD, AUD/TRY, AUD/KRW, AUD/SEK, AUD/ZAR, AUD/INR, AUD/NOK, AUD/BRL, CAD/CHF, CAD/MXN,
+    CAD/CNY, CAD/NZD, CAD/RUB, CAD/HKD, CAD/SGD, CAD/TRY, CAD/KRW, CAD/SEK, CAD/ZAR, CAD/INR, CAD/NOK, CAD/BRL,
+    CHF/MXN, CHF/CNY, CHF/NZD, CHF/RUB, CHF/HKD, CHF/SGD, CHF/TRY, CHF/KRW, CHF/SEK, CHF/ZAR, CHF/INR, CHF/NOK,
+    CHF/BRL, CHF/DKK, CHF/BGN, CHF/HRK, MXN/CNY, MXN/NZD, MXN/RUB, MXN/HKD, MXN/SGD, MXN/TRY, MXN/KRW, MXN/SEK,
+    MXN/ZAR, MXN/INR, MXN/NOK, MXN/BRL, CNY/NZD, CNY/RUB, CNY/HKD, CNY/SGD, CNY/TRY, CNY/KRW, CNY/SEK, CNY/ZAR,
+    CNY/INR, CNY/NOK, CNY/BRL, NZD/RUB, NZD/HKD, NZD/SGD, NZD/TRY, NZD/KRW, NZD/SEK, NZD/ZAR, NZD/INR, NZD/NOK,
+    NZD/BRL, RUB/HKD, RUB/SGD, RUB/TRY, RUB/KRW, RUB/SEK, RUB/ZAR, RUB/INR, RUB/NOK, RUB/BRL, HKD/SGD, HKD/TRY,
+    HKD/KRW, HKD/SEK, HKD/ZAR, HKD/INR, HKD/NOK, HKD/BRL, SGD/TRY, SGD/KRW, SGD/SEK, SGD/ZAR, SGD/INR, SGD/NOK,
+    SGD/BRL, TRY/KRW, TRY/SEK, TRY/ZAR, TRY/INR, TRY/NOK, TRY/BRL, KRW/SEK, KRW/ZAR, KRW/INR, KRW/NOK, KRW/BRL,
+    SEK/ZAR, SEK/INR, SEK/NOK, SEK/BRL, ZAR/INR, ZAR/NOK, ZAR/BRL, INR/NOK, INR/BRL, NOK/BRL
+"""
+
+# ERM II currencies and their fluctuation band against the euro, on 2026-12-12:
+# the Danish krone, +/-2.25% (docs/crr3-differences.md, decision O8). The band
+# is narrower than the standard +/-15%, so it is the FX risk weight (CRR Article
+# 325av(3)) and the GIRR gamma with the euro is 80% (Article 325ag(2)).
+ERM2_BANDS = {"DKK": 0.0225}
+ERM2_STANDARD_BAND = 0.15
+
+
+def most_liquid_pairs() -> set[str]:
+    return {pair.strip() for pair in MOST_LIQUID_PAIRS.split(",")}
+
+
+def _pair(a: str, b: str) -> tuple[str, str]:
+    return (a, b) if a <= b else (b, a)
+
+
+def erm2_fx_rw() -> dict[tuple[str, str], tuple[str, float]]:
+    """CRR Article 325av(2) and (3): the band when it is narrower than the standard
+    one, otherwise the general risk weight divided by 3."""
+    out: dict[tuple[str, str], tuple[str, float]] = {}
+    for ccy, band in ERM2_BANDS.items():
+        out[_pair("EUR", ccy)] = ("RW", band) if band < ERM2_STANDARD_BAND else ("DIVISOR", 3.0)
+    return out
+
+
+def erm2_girr_gamma() -> dict[tuple[str, str], float]:
+    """CRR Article 325ag(2): 80% between the euro and a currency of Article 325av(3)."""
+    return {_pair("EUR", ccy): 0.80 for ccy, band in ERM2_BANDS.items() if band < ERM2_STANDARD_BAND}
 
 # CRR Article 325ah, Table 4. label: (rating group, sector group, type, rw).
 # Bucket 10 has a risk weight per credit quality step: sub-buckets 10A (step 1)
@@ -147,6 +203,9 @@ def csr_sector() -> dict[tuple[str, str], float]:
 
 def build_params() -> Params:
     p = Params()
+    # CRR Articles 325ae(3) and 325av(4): the division by sqrt(2) is not a discretion
+    p.girr_specified_on = True
+    p.fx_specified_on = True
     # Equity large cap and indices (1-8, 12, 13): 20 days; small cap and other (9-11): 60 days
     p.vega_lh = [("GIRR", "*", 60), ("CSR_NS", "*", 120), ("EQ", "*", 20), ("EQ", "9", 60), ("EQ", "10", 60),
                  ("EQ", "11", 60), ("COM", "*", 120), ("FX", "*", 40)]
@@ -159,7 +218,10 @@ def build_params() -> Params:
     p.girr_rw = {float(k): v for k, v in GIRR_RW.items()}
     p.girr = {"THETA": 0.03, "RHO_FLOOR": 0.40, "RHO_DIFF_CURVE": 0.999, "RHO_INFLATION": 0.40, "RHO_XCCY": 0.0,
               "RW_INFLATION": 0.016, "RW_XCCY": 0.016, "GAMMA": 0.50, "SPECIFIED_DIVISOR": math.sqrt(2)}
-    p.girr_specified = {"EUR", "USD", "GBP", "AUD", "JPY", "SEK", "CAD"}
+    p.girr_specified = set(MOST_LIQUID_CURRENCIES)
+    p.girr_inflation_factor = "CURRENCY"  # CRR Article 325l(5): one inflation risk factor per currency
+    p.girr_xccy_bases = {"EUR", "USD"}  # CRR Article 325l(6): basis over euro and over US dollar
+    p.girr_gamma_pairs = erm2_girr_gamma()
     p.csr_buckets = {b: {"rating": q, "group": g, "type": t, "rw": rw} for b, (q, g, t, rw) in CSR_BUCKETS.items()}
     p.csr = {"RHO_NAME": 0.35, "RHO_NAME_INDEX": 0.80, "RHO_TENOR": 0.65, "RHO_BASIS": 0.999}
     p.csr_sector = csr_sector()
@@ -171,9 +233,9 @@ def build_params() -> Params:
     p.com = {"RHO_TENOR": 0.99, "RHO_BASIS": 0.999}
     p.com_gamma = {(str(b), str(c)): com_gamma(b, c) for b in range(1, 12) for c in range(1, 12)}
     p.fx = {"RW": 0.15, "GAMMA": 0.60, "SPECIFIED_DIVISOR": math.sqrt(2), "CURVATURE_DIVISOR": 1.5}
-    p.fx_pairs = {"USD/EUR", "USD/JPY", "USD/GBP", "USD/AUD", "USD/CAD", "USD/CHF", "USD/MXN", "USD/CNY",
-                  "USD/NZD", "USD/RUB", "USD/HKD", "USD/SGD", "USD/TRY", "USD/KRW", "USD/SEK", "USD/ZAR",
-                  "USD/INR", "USD/NOK", "USD/BRL", "EUR/JPY", "EUR/GBP", "EUR/CHF", "JPY/AUD"}
+    p.fx_pairs = most_liquid_pairs()
+    p.fx_first_order_crosses = False  # CRR Article 325av(4): the annex lists every pair
+    p.fx_rw_pairs = erm2_fx_rw()
     p.drc_rw = dict(DRC_RW)
     p.drc_seniority = dict(DRC_SENIORITY)
     p.drc = {"MIN_MATURITY": 0.25, "MAX_MATURITY": 1.0}

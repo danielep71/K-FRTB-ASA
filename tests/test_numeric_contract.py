@@ -8,6 +8,7 @@ import frtb_reference as ref
 import lo_runner
 from conftest import require_libreoffice
 from test_vba_engine import FIRST_COL, log_rows, reconcile, sheet_rows
+from test_vba_engine import set_table_value as _set_table_value
 
 OUTPUT_SHEETS = ("Results", "Out_Summary", "Out_RiskClass", "Out_Buckets", "Out_DRC", "Log")
 NO_RESULTS = "No results yet: press Run FRTB-SA."
@@ -71,20 +72,6 @@ def test_invariant_numeric_text_preserves_reconciled_outputs(lo_default_path, tm
     assert reconcile(result) == []
 
 
-def _set_table_value(wb, sheet, tag, key, column, value):
-    """Set column (1 = first table column) of the row whose first cell is key in table [tag]."""
-    in_table = False
-    for row in wb[sheet].iter_rows(min_col=FIRST_COL):
-        first = row[0].value
-        if isinstance(first, str) and first.startswith("["):
-            in_table = first.startswith(f"[{tag}]")
-            continue
-        if in_table and first is not None and str(first).strip().upper() == str(key).upper():
-            row[column - 1].value = value
-            return
-    raise KeyError((sheet, tag, key))
-
-
 INVALID_TABLE_VALUES = {
     "blank-risk-weight": ("P_CSR", "CSR_BUCKETS", 1, 6, None,
                           "[CSR_BUCKETS] data row 1, column 6 (P_CSR): blank"),
@@ -102,6 +89,22 @@ INVALID_TABLE_VALUES = {
                               "Blank entry in COM_TENORS (P_General)"),
     "vertex-empty": ("P_General", "VERTICES", "VEGA_MATURITIES", 2, None,
                      "Missing list VEGA_MATURITIES (P_General)"),
+    "inflation-factor": ("P_GIRR", "GIRR_PARAMS", "INFLATION_RISK_FACTOR", 2, "ISSUER",
+                         "[GIRR_PARAMS] (P_GIRR): INFLATION_RISK_FACTOR must be CURRENCY or CURVE"),
+    "inflation-factor-blank": ("P_GIRR", "GIRR_PARAMS", "INFLATION_RISK_FACTOR", 2, None,
+                               "[GIRR_PARAMS] (P_GIRR): INFLATION_RISK_FACTOR must be CURRENCY or CURVE"),
+    "gamma-pair-one-currency": ("P_GIRR", "GIRR_GAMMA_PAIRS", "EUR", 2, "eur",
+                                "[GIRR_GAMMA_PAIRS] data row 1 (P_GIRR): a row names two different currencies"),
+    "gamma-pair-text": ("P_GIRR", "GIRR_GAMMA_PAIRS", "EUR", 3, "80%",
+                        "[GIRR_GAMMA_PAIRS] data row 1, column 3 (P_GIRR): '80%'"),
+    "first-order-crosses-missing": ("P_FX", "FX_PARAMS", "FIRST_ORDER_CROSSES", 1, "CROSSES",
+                                    "[FX_PARAMS] (P_FX): FIRST_ORDER_CROSSES is missing"),
+    "pair-weight-not-a-pair": ("P_FX", "FX_RW_PAIRS", "EUR/DKK", 1, "EURDKK",
+                               "[FX_RW_PAIRS] data row 1 (P_FX): the pair 'EURDKK' is not two different currencies"),
+    "pair-weight-method": ("P_FX", "FX_RW_PAIRS", "EUR/DKK", 2, "HALF",
+                           "[FX_RW_PAIRS] data row 1 (P_FX): the method must be RW or DIVISOR"),
+    "pair-weight-negative": ("P_FX", "FX_RW_PAIRS", "EUR/DKK", 3, -0.0225,
+                             "[FX_RW_PAIRS] data row 1 (P_FX): the risk weight is negative"),
     # Fails in the vega step, after the delta step has written Out_Buckets rows
     "partial-outputs": ("P_General", "VEGA_LH", "GIRR", 1, "XX", "No liquidity horizon for GIRR"),
 }
