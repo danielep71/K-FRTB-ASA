@@ -74,7 +74,7 @@ for buckets 1-18 and 80% for the indices, ρ(tenor) 65%, ρ(basis) 99.90%
 
 | ID | Provision | CRR3 | Engine today | Class |
 | --- | --- | --- | --- | --- |
-| E1 | Repo correlation in the index buckets | Between two repo sensitivities in a bucket, the correlations of Article 325aq(2) points (a) to (d) apply; point (e), the 80% of buckets 12 and 13, is not referenced (Article 325aq(3)). | 80% in buckets 12 and 13 (MAR21.78(3) refers to (a) to (e)). | Open point O4 |
+| E1 | Repo correlation in the index buckets | Between two repo sensitivities in a bucket, the correlations of Article 325aq(2) points (a) to (d) apply; point (e), the 80% of buckets 12 and 13, is not referenced (Article 325aq(3)). | 80% in buckets 12 and 13 (MAR21.78(3) refers to (a) to (e)). | Decided (O4): unchanged at 80% |
 | E2 | Bucket assignment | Large market capitalization means above EUR 1.75 billion or a member of a main index (2022/2058 Article 7); emerging and advanced economies follow Delegated Regulation (EU) 2022/1622. | Not specified. | Input |
 
 Unchanged: the 13 buckets, the spot and repo risk weights (Article 325ap
@@ -85,7 +85,7 @@ Table 8), the correlations (Articles 325aq and 325ar).
 | ID | Provision | CRR3 | Engine today | Class |
 | --- | --- | --- | --- | --- |
 | M1 | Buckets | Bucket 3 is electricity (60%); EU ETS carbon trading is bucket 3a (40%) and non-EU ETS carbon trading bucket 3b (60%) (Article 325as, Table 9). | Bucket 3, electricity and carbon trading, 60% (MAR21.82). | Rule and Parameter |
-| M2 | Correlations of 3a and 3b | Table 10 (Article 325at(3)) keeps a single row for bucket 3, "electricity and carbon trading", 40%; Article 325au sets γ by bucket number. | n/a | Open point O5 |
+| M2 | Correlations of 3a and 3b | Table 10 (Article 325at(3)) keeps a single row for bucket 3, "electricity and carbon trading", 40%; Article 325au sets γ by bucket number. | n/a | Parameter (decided in O5) |
 | M3 | Delta tenors | 0.25 to 30 years (Article 325p(2)); there is no 0-year vertex. | 0 to 30 years (MAR21.13). | Rule |
 | M4 | EU ETS tenor correlation | Until December 31, 2029, the tenor correlation (99%) is divided by 99.1% for EU ETS carbon trading delta risk (Delegated Regulation (EU) 2026/1221, Article 495r, mandatory). | 99% for every bucket. | Rule |
 
@@ -158,8 +158,8 @@ December 31, 2029: the look-through of collective investment undertakings
 (Article 495o), the maturity of equity hedges in the DRC (Article 495q), the
 index treatment for correlation trading positions (Article 495t), the
 derogation for small trading books (Article 495u) and a bank-specific
-multiplier (Article 495v). Class: Discretion. Which of them the engine
-offers is open in [scope](SCOPE.md#crr3-sources); Article 495t concerns
+multiplier (Article 495v). Class: Discretion. The engine offers Articles
+495q and 495v ([decision O9](#open-points)); Article 495t concerns
 securitizations, which v1.0 excludes.
 
 ### Not applicable
@@ -179,22 +179,29 @@ securitizations, which v1.0 excludes.
 - Securitizations (Articles 325n, 325z-325ad, 325ak-325ao), excluded from
   v1.0 ([scope](SCOPE.md#v1-scope-decisions)).
 
-## Open points
+<a id="open-points"></a>
 
-I decide these before the implementation steps start; each decision is
-recorded here with its reason.
+## Decisions
 
-| ID | Question |
-| --- | --- |
-| O1 | Article 325ae(3) names the institution's domestic currency, not the reporting currency. Is the domestic currency taken as the reporting currency, or does it become a separate setting? |
-| O2 | Article 325l(7) defines GIRR vega risk factors on risk-free rates only. What happens to the engine's inflation and cross-currency basis vega sub-types (MAR21.8 FAQ4)? |
-| O3 | Article 325aj, read literally, gives γ(rating) = 50% between the two index buckets 19 and 20 (γ = 75% × 50%), and counts bucket 1 as credit quality steps 1 to 3 only for point (a), not against the index buckets in points (c) and (d). Are those the readings? |
-| O4 | Article 325aq(3) sets no repo correlation in the index buckets 12 and 13 (E1). Which value applies? |
-| O5 | Which ρ(commodity) applies inside buckets 3a and 3b, and is bucket 3 to 3a or 3b inside "buckets 1 to 10" of Article 325au (M2)? |
-| O6 | Without a 0-year commodity vertex (M3), where does a spot commodity sensitivity go: the 0.25-year vertex, or is it rejected? |
-| O7 | The optional LGD override on `In_DRC` has no basis in Article 325w except the alternative methodologies of Article 325w(7) and Delegated Regulation (EU) 2022/2257. Does it stay? |
-| O8 | Which ERM II currencies and bands apply (F2, G2)? Bulgaria adopted the euro in 2026; the Danish krone and its band need confirming against the ECB at implementation, and the list needs a source and a date on its parameter sheet. |
-| O9 | Which optional transitional reliefs the engine offers ([optional reliefs](#optional-transitional-reliefs)). |
+I decided the open points on December 12, 2026. The implementation steps
+follow these decisions, and each one is recorded as an interpretation where
+the text leaves room.
+
+| ID | Question | Decision |
+| --- | --- | --- |
+| O1 | Article 325ae(3) names the institution's domestic currency, not the reporting currency. | The domestic currency is the reporting currency (`REPORTING_CCY`); no new setting. |
+| O2 | Article 325l(7) defines GIRR vega risk factors on risk-free rates only; the engine also takes inflation and cross-currency basis vega sub-types (MAR21.8 FAQ4). | They stay as today. The CRR does not name these risk factors, so their treatment is a recorded interpretation that keeps their volatility risk in the charge. |
+| O3 | Article 325aj, read literally, gives γ(rating) = 50% between the index buckets 19 and 20, and counts bucket 1 as credit quality steps 1 to 3 only in point (a). | The literal reading: γ(rating) = 50% between buckets 19 and 20 (γ = 75% × 50%), and between bucket 1 and each index bucket, since points (c) and (d) do not count bucket 1 in either category. |
+| O4 | Article 325aq(3) sets no repo correlation in the index buckets 12 and 13 (E1). | 80%, as for spot in those buckets (Article 325aq(2)(e)) and as today. |
+| O5 | Which ρ(commodity) applies in buckets 3a and 3b, and are they inside "buckets 1 to 10" of Article 325au (M2)? | 40%, the single row of Table 10 for electricity and carbon trading, for buckets 3, 3a and 3b; all three are inside buckets 1 to 10, so γ = 20% to the other buckets 1 to 10. |
+| O6 | Without a 0-year commodity vertex (M3), where does a spot sensitivity go? | To the 0.25-year vertex, the shortest one, with a note in the log. |
+| O7 | The optional LGD override on `In_DRC` has no basis in Article 325w beyond the alternative methodologies of Article 325w(7). | It stays, documented as reserved for the cases of Article 325w(7) and Delegated Regulation (EU) 2022/2257. |
+| O8 | Which ERM II currencies and bands apply (F2, G2)? | A parameter table of ERM II currencies, with its source and date. On December 12, 2026 it holds the Danish krone with its ±2.25% band, so 2.25% against the euro: the [Commission](https://economy-finance.ec.europa.eu/euro/eu-countries-and-euro/denmark-and-euro_en) states the band, and the [ECB](https://www.ecb.europa.eu/press/pr/date/2020/html/ecb.pr200713~a93cfb85a9.en.html) rates (upper 7.62824, central 7.46038, lower 7.29252) match it. Bulgaria adopted the euro in 2026 and is not in the table. |
+| O9 | Which optional transitional reliefs the engine offers. | The maturity of equity hedges in the DRC (Article 495q), which is an input choice and needs no engine change, and the bank-specific multiplier (Article 495v), as a setting whose value is calculated outside the workbook. The others are not offered. |
+
+The mandatory transitional rules (A1, M4, R1) are always on in the CRR3
+profile: they apply to every calculation date up to December 31, 2029, and
+from 2030 the profile needs a new version without them.
 
 ## Effect on the sample
 
@@ -205,7 +212,7 @@ says by how much each result changes.
 - CSR: the buckets are renumbered (2 to 3, 3 to 4, 11 to 13, 16 to 18, 17 to
   19), and the rating correlation now applies between the index bucket 19
   and bucket 13 (C1, C5).
-- Commodity: the spot gold row D031 has a 0-year tenor (M3, O6).
+- Commodity: the spot gold row D031 has a 0-year tenor (M3, O6: it moves to the 0.25-year vertex).
 - FX: the USD, GBP, JPY and CHF weights are divided by √2 (F1).
 - Vega: the equity large-cap and index weight becomes 77.78% (V1).
 - DRC: the AA row J008 moves from 2% to 0.5% (D1).

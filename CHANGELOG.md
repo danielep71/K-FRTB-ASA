@@ -51,8 +51,11 @@ Unreleased describe integrated work, not a published version.
   202 currency pairs of Delegated Regulation (EU) 2022/2058 in place of the first-order crosses,
   DRC risk weights by credit quality step (an AA exposure moves from 2% to 0.5%), the √2 divisors
   for specified currencies and pairs required instead of optional, and the mandatory transitional
-  rules of Delegated Regulation (EU) 2026/1221, such as the 0.9 multiplier on the SBM. Nine open
-  points wait for my decision before the implementation steps. The engine does not change yet.
+  rules of Delegated Regulation (EU) 2026/1221, such as the 0.9 multiplier on the SBM. The engine
+  does not change yet. I decided its nine open points on December 12, 2026: among them, a spot
+  commodity sensitivity moves to the 0.25-year vertex, the Danish krone keeps its ±2.25% ERM II
+  band, the mandatory transitional rules are always on, and the engine offers the optional reliefs
+  of Articles 495q and 495v.
 
 ### Fixed
 

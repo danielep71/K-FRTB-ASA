@@ -190,12 +190,14 @@ Where Chapter 1a puts each component:
 The securitization articles are outside v1.0 ([decisions](#v1-scope-decisions)).
 
 Open points that #472 resolves before marking a calculation complete (the
-[CRR3 differences](crr3-differences.md#open-points) list the rest):
+[CRR3 differences](crr3-differences.md#open-points) record the decisions on
+the others):
 
 - The mandatory transitional rules of Delegated Regulation (EU) 2026/1221
   (Articles 495p, 495r and 495s) are part of the profile for every calculation
-  date up to December 31, 2029, so #472 implements them. Which of its optional
-  reliefs (Articles 495o, 495q, 495t and 495v) the engine offers is still open.
+  date up to December 31, 2029, so #472 implements them. Of its optional
+  reliefs, the engine offers Articles 495q and 495v (decided on December 12,
+  2026).
 - Mandates not yet adopted as delegated acts on December 10, 2026: the EBA
   final drafts on the residual risk add-on hedge exemption (EBA/RTS/2024/20)
   and on structural FX positions (EBA/RTS/2025/09), the supervisory
