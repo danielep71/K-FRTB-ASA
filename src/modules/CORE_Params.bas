@@ -2060,7 +2060,7 @@ Public Function IsOtherBucket(ByVal rc As String, ByVal bucket As String) As Boo
 '
 ' WHY THIS EXISTS
 '   Within the other sector bucket, Kb is a simple sum instead of a correlated sum of
-'   squares (MAR21.56, MAR21.79), so callers need to tell it apart.
+'   squares (CRR Articles 325ai(2) and 325aq(5)), so callers need to tell it apart.
 '
 ' INPUTS
 '   rc
@@ -2084,13 +2084,14 @@ Public Function IsOtherBucket(ByVal rc As String, ByVal bucket As String) As Boo
 '   RC_CSR, RC_EQ (CORE_Config).
 '
 ' NOTES
-'   "Other sector" buckets (CSR 16, equity 11) differ only within the bucket. Across
+'   "Other sector" buckets (CSR 18, equity 11) differ only within the bucket. Across
 '   buckets they stay inside the square root, with a gamma of 0% to every other bucket from
-'   the parameter tables (MAR21.57 Table 5, MAR21.80(2)); only bucket 25 of non-CTP
-'   securitizations, out of scope, would be added outside it (MAR21.71) (#458).
+'   the parameter tables (CRR Articles 325aj, Table 5, and 325ar(b)); only bucket 25 of
+'   non-ACTP securitizations, out of scope, would be added outside it (Article 325ao(2))
+'   (#458).
 '
 ' UPDATED
-'   2026-12-11
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------

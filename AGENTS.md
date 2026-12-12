@@ -45,7 +45,7 @@ only. The procedures are in [governance](docs/GOVERNANCE.md) and
 
 The workbook is built for desktop Excel. The VBA source is kept as exported
 modules under `src/modules` and `tests/modules`, next to a macro-free
-template. The calculations follow the Basel Framework, and their results are
+template. The calculations follow the EU CRR3, and their results are
 reconciled with an independent Python reference in LibreOffice. These are
 deliberate defaults of this project, not leftovers from other projects: keep
 them unless an issue I approve changes them.

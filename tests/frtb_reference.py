@@ -7,7 +7,8 @@ them as plain Python structures in unit tests.
 
 Scope: SBM delta/vega/curvature for GIRR, CSR non-securitization, equity,
 commodity and FX under three correlation scenarios; DRC non-securitization;
-residual risk add-on. References are to the Basel Framework (MAR21-MAR23).
+residual risk add-on. References are to the CRR, Articles 325c to 325ay; a MAR
+paragraph is cited where a reading comes from the Basel text or its FAQs.
 """
 
 from __future__ import annotations
@@ -418,7 +419,7 @@ def _net(rfs):
     return list(out.values())
 
 
-def delta_risk_factors(  # noqa: C901 -- follows the MAR21 steps in order, to be read against the standard
+def delta_risk_factors(  # noqa: C901 -- follows the CRR steps in order, to be read against the regulation
     p: Params, rows
 ):
     rfs = []
@@ -480,7 +481,7 @@ def delta_rw(p: Params, f: RF) -> float:
         else:
             rw = next(v for k, v in p.girr_rw.items() if abs(k - f.t1) < EPS)
         # CRR Article 325ae(3), points (a) and (b): the yield, inflation and
-        # cross-currency basis weights (MAR21.44: "the above risk weights").
+        # cross-currency basis weights.
         if p.girr_specified_on and (f.bucket in p.girr_specified or f.bucket == p.reporting_ccy):
             rw /= p.girr["SPECIFIED_DIVISOR"]
         return rw
@@ -538,7 +539,7 @@ def vega_rw(p: Params, rc, bucket) -> float:
 def _same_name_sub_type(rc: str, sub: str) -> bool:
     """Vega and curvature sub-types outside GIRR. CSR may name the bond or CDS
     curve and equity the spot price, both one risk factor per name; equity repo
-    rates have no vega or curvature (MAR21.12), FX has no sub-type, and a
+    rates have no vega or curvature (CRR Article 325o(3) and (4)), FX has no sub-type, and a
     commodity's sub-type is its delivery location (free text)."""
     allowed = {"CSR_NS": ("", "BOND", "CDS"), "EQ": ("", "SPOT"), "FX": ("",)}
     return rc not in allowed or sub in allowed[rc]
@@ -609,13 +610,13 @@ def curvature_risk_factors(p: Params, rows):
         if ref_ccy is None:
             continue
         up, dn = _num(r[5]), _num(r[6])
-        # MAR21.98: options not referencing the reporting currency may be divided
-        # by 1.5; every FX instrument only with supervisory approval (_ALL)
+        # CRR Article 325q(5): options not referencing the reporting currency may be divided
+        # by 1.5; Article 325q(6): every FX instrument only with supervisory approval (_ALL)
         divided = p.fx_curv_divisor_all_on or (p.fx_curv_divisor_on and not ref_ccy)
         div = p.fx["CURVATURE_DIVISOR"] if divided else 1.0
         if rc == "GIRR":
             if sub not in ("", "YIELD"):
-                continue  # MAR21.8: no curvature for inflation or cross-currency basis
+                continue  # CRR Article 325l(9): no curvature for inflation or cross-currency basis
             q, sub = "", ""
         elif not _same_name_sub_type(rc, sub):
             continue
@@ -696,9 +697,10 @@ def _name_rho(p: Params, rc, bucket, a: RF, b: RF) -> float:
 
 
 def _girr_vega_rho(p: Params, a: RF, b: RF) -> float:
-    """Delta correlation of the GIRR delta risk factors two vega risk factors
-    correspond to (MAR21.94, MAR21.46-MAR21.49): the underlying maturity for
-    two yield surfaces, otherwise the sub-type and curve correlations."""
+    """Correlation of the underlyings of two GIRR vega risk factors: the
+    underlying maturity correlation of CRR Article 325ay(1) for two yield
+    surfaces, otherwise the sub-type and curve correlations of Article 325af
+    (inflation and cross-currency basis: MAR21.8 FAQ4, decision O2)."""
     g = p.girr
     if a.sub == b.sub == "YIELD":
         return _mat_rho(p, a.t2, b.t2)
@@ -757,7 +759,7 @@ def _psi_matrix(x):
     return np.where(np.outer(neg, neg), 0.0, 1.0)
 
 
-def sbm_component(  # noqa: C901 -- follows the MAR21 steps in order, to be read against the standard
+def sbm_component(  # noqa: C901 -- follows the CRR steps in order, to be read against the regulation
     p: Params, comp, rfs
 ):
     """Return (capital[rc][scen], alt[rc][scen], buckets[(rc, scen, bucket)] = (Kb, Sb, n, note))."""
@@ -784,8 +786,8 @@ def sbm_component(  # noqa: C901 -- follows the MAR21 steps in order, to be read
                         m[i, j] = rho_fn(p, rc, b, fs[i], fs[j])
             base_rho[b] = m
         other = np.array([is_other(p, rc, b) for b in labels])
-        # Every bucket, the "other" ones included, is inside the square root of MAR21.4(5);
-        # gamma is 0% between an "other" bucket and any other bucket (MAR21.57, MAR21.80(2)).
+        # Every bucket, the "other" ones included, is inside the square root of CRR Article 325f(8);
+        # gamma is 0% between an "other" bucket and any other bucket (Articles 325aj and 325ar(b)).
         base_gamma = np.array([
             [1.0 if b == c else gamma(p, rc, b, c) for c in labels]
             for b in labels

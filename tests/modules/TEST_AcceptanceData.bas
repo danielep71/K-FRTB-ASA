@@ -44,7 +44,7 @@ Option Explicit
 '   AcceptanceRows: one Array per row: sheet, column to give the Boolean format (0 for none), then the
 '     cell values from column C.
 '   AcceptanceBooleanFormat: that number format.
-'   AcceptanceSubTypeRows: the rows with sub-types MAR21 does not define, in the same form;
+'   AcceptanceSubTypeRows: the rows with sub-types the CRR does not define, in the same form;
 '     AcceptanceSubTypeErrors: their expected Log messages, sorted.
 '   AcceptanceSampleExpected, AcceptanceVariantExpected: Out_Summary items and their reference values,
 '     as Array(item, value) pairs.
@@ -247,7 +247,7 @@ Public Function AcceptanceSubTypeRows() As Collection
 '                           RETURN THE SUB-TYPE ROWS
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Returns the rows with sub-types that MAR21 does not define.
+'   Returns the rows with sub-types that the CRR does not define.
 '
 ' WHY THIS EXISTS
 '   The Excel check compares the workbook with this data, which the reference computes.

@@ -2,12 +2,9 @@
 
 Used to spot-check the parameter sheets the VBA setup writes and to build
 self-contained parameter sets for hand-calculated tests. Values follow the
-Basel Framework MAR21-MAR23 (in force 1 January 2023), checked against the
-BIS text on 2026-10-17; review them against the regulation that applies.
-The CSR non-securitization, GIRR and FX delta values follow the CRR, Articles
-325l, 325ae-325aj, 325av and 325aw (consolidated text 02013R0575-20270101,
-read on 2026-12-12), with the lists of Delegated Regulation (EU) 2022/2058:
-the rest moves to the CRR area by area (docs/crr3-differences.md).
+CRR, Articles 325c to 325ay (consolidated text 02013R0575-20270101), with
+Delegated Regulations (EU) 2022/2058 and 2026/1221, read on 2026-12-12
+(docs/crr3-differences.md); review them against the regulation that applies.
 """
 
 from __future__ import annotations

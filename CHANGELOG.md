@@ -151,6 +151,22 @@ Unreleased describe integrated work, not a published version.
   summary items cite CRR Article 325h. The reference, the independent defaults, the expected
   values, the acceptance data and the template are updated. The benchmark adapters still report
   the other implementations' totals without the multipliers.
+- The code, the workbook and the documents cite the CRR articles in place of the MAR paragraphs
+  (#472), with no change of behavior or of any result. In the VBA modules and the reference, the
+  comments on the aggregation, the risk factors, the curvature and the other-sector buckets cite
+  Articles 325f to 325h, 325l to 325q, 325ai to 325ar and 325ax to 325ay. In the workbook, the
+  `ReadMe` and `Home` texts, the subtitles of the input and output sheets, the header notes and the
+  references of `VERTICES` cite the articles, so the template is rebuilt. The README, the
+  methodology, the validation document, the scope, the workbook guide, the issue forms and
+  `AGENTS.md` name the EU CRR3 as the framework; the README badge and the validation badge follow. A
+  MAR paragraph stays where a reading comes from a Basel FAQ (the inflation and cross-currency basis
+  vega of MAR21.8 FAQ4, the curvature shocks of MAR21.99, the vega correlations of MAR21.94 and
+  MAR21.100, the tie of the curvature scenarios of MAR21.5(3)), for the first-order crosses of
+  MAR21.88, in the BIS check of the methodology, which is the record of the Basel prototype, and in
+  the benchmark records. The column "Engine today" of the [CRR3
+  differences](docs/crr3-differences.md) is now "Engine before #472". The sensitivity shifts in the
+  input notes are described as before: the consolidated text shows the formulas of Articles 325r and
+  325s as images, and I did not compare them one by one.
 
 ### Fixed
 

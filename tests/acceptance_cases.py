@@ -1,7 +1,7 @@
 """The invalid-row variant shared by the LibreOffice tests and the Excel checks.
 
 The variant switches the three discretions on and adds invalid rows to every
-input sheet (#28). The undefined sub-types are rows that MAR21 gives no
+input sheet (#28). The undefined sub-types are rows that the CRR gives no
 meaning to (#245). ``tests/test_vba_engine.py`` runs both in LibreOffice, and
 ``tools/build_acceptance_data.py`` writes the same rows, their reference
 results and the expected messages into
@@ -60,7 +60,7 @@ BOOLEAN_ROW = ["Z6", "FX", "JPY", "JPY", None, 9000, 6000, 2]
 BOOLEAN_COLUMN = 8  # References reporting ccy, the eighth column of In_Curvature
 BOOLEAN_FORMAT = '"TRUE";"TRUE";"FALSE"'
 
-# Sub-types MAR21 does not define for these risk factors: each row is rejected
+# Sub-types the CRR does not define for these risk factors: each row is rejected
 # with its message, and the results stay those of the sample (#245)
 UNDEFINED_SUB_TYPE_ROWS: dict[str, list[list[Any]]] = {
     "In_Delta": [["D_FX", "FX", "USD", "", "SPOT", None, 1_000]],

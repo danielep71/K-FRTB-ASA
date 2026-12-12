@@ -51,15 +51,15 @@ certify (#471):
 | Question | Decision | Consequence |
 | --- | --- | --- |
 | Securitizations | **Excluded from v1.0.** CSR securitization (non-CTP and CTP) and securitization DRC stay out of the certified scope. | CSR securitization rows keep being rejected and logged, never counted as zero. `In_DRC` cannot identify a securitization, so do not enter securitization DRC positions: the workbook would calculate them as non-securitizations. Both can be added after v1.0, with their own scope and validation work. |
-| Regulatory profile | **The EU CRR3 only.** The certified engine follows the alternative standardized approach of the CRR as amended by CRR3 ([sources](#crr3-sources)). | The Basel MAR21-MAR23 standard stays a reference that the CRR follows, not a profile I certify. Moving the engine, its parameters and the reference from MAR to CRR3 is #472. |
+| Regulatory profile | **The EU CRR3 only.** The certified engine follows the alternative standardized approach of the CRR as amended by CRR3 ([sources](#crr3-sources)). | The Basel MAR21-MAR23 standard stays a reference that the CRR follows, not a profile I certify. #472 moved the engine, its parameters and the reference from MAR to CRR3; the [differences](crr3-differences.md) are listed one by one. |
 | Engine platform | **The Excel/VBA workbook.** The certified engine is the VBA of the workbook built from `src/workbook` and `src/modules`. | The Python reference (`tests/frtb_reference.py`) stays an independent source of expected values, never the engine. The supported Excel hosts are still to be recorded. |
 
-Until #472 is done, the engine, its parameters, the reference and every
-recorded result follow Basel MAR21-MAR23, not CRR3. That covers
-[methodology](methodology.md), [validation](validation.md), the
+Since #472 the engine, its parameters and the reference follow CRR3; the tag
+`basel-mar-final` holds the last Basel MAR21-MAR23 state. Every result
+recorded before #472 follows Basel MAR: the
 [benchmarks](benchmark.md) (#445, #446), the Excel checks and the closeout
-records up to v0.3.0: they describe the Basel MAR prototype, and none of them
-is evidence for the CRR3 profile.
+records up to v0.3.0 describe the Basel MAR prototype, and none of them is
+evidence for the CRR3 profile.
 
 ## Prototype coverage and boundaries
 
@@ -89,7 +89,7 @@ execution is a distinct compatibility runtime.
 | Decision or evidence | Current record and remaining work |
 | --- | --- |
 | Long-term engine language/runtime and supported platforms | Excel/VBA, decided on December 11, 2026 (#471), informed by the [prototype closeout](evidence/2026-11-16-prototype-closeout.md) (#32); the supported Excel hosts are not recorded yet |
-| Regulatory profile | The EU CRR3 only, decided on December 11, 2026 (#471, [sources](#crr3-sources)); the engine still follows the Basel MAR21-MAR23 prototype baseline of the methodology until #472 |
+| Regulatory profile | The EU CRR3 only, decided on December 11, 2026 (#471, [sources](#crr3-sources)); the engine follows it since #472 ([differences](crr3-differences.md)), and the tag `basel-mar-final` holds the last Basel MAR21-MAR23 state |
 | Initial products/risk classes | Prototype coverage above; securitizations excluded from v1.0 (#471): CSR securitization rows rejected, securitization DRC not identifiable on `In_DRC` |
 | Inputs, units, signs, identifiers and outputs | Workbook guide and methodology; the #29 interpretations are decided and implemented, and v0.3.0 reviews them for the certified scope |
 | Expected-value provenance/tolerances | Independent Python reference, hand-calculated cases and validation record |

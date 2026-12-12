@@ -143,7 +143,7 @@ Option Private Module
     Public Const COMP_CURV  As Long = 3 'Curvature
     Public Const COMP_COUNT As Long = 3 'Number of components
 
-    'Correlation scenarios (MAR21.6)
+    'Correlation scenarios (CRR Article 325h(2))
     Public Const SCEN_LOW       As Long = 1 'Low correlations
     Public Const SCEN_MEDIUM    As Long = 2 'Medium correlations
     Public Const SCEN_HIGH      As Long = 3 'High correlations
@@ -389,7 +389,7 @@ Public Function ScenarioName(ByVal scen As Long) As String
 '   LOW, MEDIUM or HIGH, or an empty string for any other value.
 '
 ' BEHAVIOR
-'   Maps each SCEN_* constant to its upper-case name (MAR21.6).
+'   Maps each SCEN_* constant to its upper-case name (CRR Article 325h(2)).
 '
 ' ERROR POLICY
 '   None

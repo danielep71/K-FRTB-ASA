@@ -11,7 +11,7 @@ Option Explicit
 '   (#274): the sample run, the state after a failed run and after Clear
 '   outputs (#85), the place and macro of every button, a click on each and
 '   its pressed look (#436), numeric text with a comma and with a point, the rejection
-'   of sub-types MAR21 does not define (#245, #276), the frozen panes, the
+'   of sub-types the CRR does not define (#245, #276), the frozen panes, the
 '   autofilters, the width of the Control descriptions (#203), the values
 '   Excel displays, the absence of dates and the view of every sheet (#206,
 '   #316), the data validation of the input and parameter sheets (#348), the
@@ -2161,7 +2161,7 @@ Private Function CheckSubTypes(ByRef detail As String) As String
 '                        CHECK THE UNDEFINED SUB-TYPES
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Adds rows whose sub-type MAR21 does not define, runs, and checks that each is
+'   Adds rows whose sub-type the CRR does not define, runs, and checks that each is
 '   rejected with its message while the results stay those of the sample
 '   (#245).
 '

@@ -174,8 +174,8 @@ tests, with the configuration of [`pyproject.toml`](../pyproject.toml):
 
 - **Exceptions:** a function above the complexity limit carries a
   `# noqa: C901` with its reason. Six do: the independent FRTB reference's
-  `delta_risk_factors` and `sbm_component`, which follow the MAR21 steps in
-  order, the engine reconciliation, the evidence validator, the LibreOffice
+  `delta_risk_factors` and `sbm_component`, which follow the steps of CRR Articles 325f
+  to 325h in order, the engine reconciliation, the evidence validator, the LibreOffice
   runner and the VBA lint parser. No stubs exist for the LibreOffice UNO
   bridge or CairoSVG, so mypy does not follow those imports.
 - **Versions:** Ruff, mypy and the PyYAML and openpyxl stubs are pinned with

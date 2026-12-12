@@ -157,7 +157,7 @@ def test_default_run_has_clean_log(lo_default_run):
 
 
 # CSR delta rows of tests/test_reference.py: buckets 1 and 3 give a negative radicand, so the
-# alternative Sb is used (MAR21.4(5)(b)); bucket 18 inside the square root makes it positive (#458).
+# alternative Sb is used (CRR Article 325f(8)); bucket 18 inside the square root makes it positive (#458).
 # Since #458 the sample no longer triggers the alternative Sb, so these runs cover it in the VBA.
 CSR_ALT_ROWS = [
     ["A1", "CSR_NS", 1, "ITALY", "BOND", 5, 3_000_000],
@@ -674,7 +674,7 @@ def test_aggregation_multipliers_carry_other_values(lo_default_path, tmp_path):
 
 
 def test_fx_curvature_divisor_all(lo_default_path, tmp_path):
-    # The approved alternative of MAR21.98 divides every FX row, flagged or not (#144)
+    # The approved alternative of CRR Article 325q(6) divides every FX row, flagged or not (#144)
     wb = openpyxl.load_workbook(lo_default_path)
     for row in wb["Control"].iter_rows(min_row=1, min_col=FIRST_COL):
         if row[0].value == "FX_CURVATURE_DIVISOR_ALL":

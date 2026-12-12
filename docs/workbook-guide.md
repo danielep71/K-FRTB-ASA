@@ -223,7 +223,7 @@ empty template's extent.
 | Gold | `In_Delta`, `In_Vega`, `In_Curvature` | Sensitivity inputs (see [methodology](methodology.md#-inputs)) |
 | Gold | `In_DRC` | Positions: obligor, bucket (`CORP`, `SOV`, `LGM`), credit quality (`CQS1` to `CQS6`, `UNRATED`, `DEFAULTED`, `ZERO_RW`), seniority, notional, market value, maturity, optional LGD |
 | Gold | `In_RRAO` | Category of `RRAO_RW` on `P_RRAO` (`EXOTIC`, `OTHER` and the categories with a multiplier of 0) and gross notional |
-| Gold | `P_General`, `P_GIRR`, `P_CSR`, `P_EQ`, `P_COM`, `P_FX`, `P_DRC`, `P_RRAO` | Regulatory parameters in tagged tables (`[TAG]` heading, header row, data rows), with MAR references |
+| Gold | `P_General`, `P_GIRR`, `P_CSR`, `P_EQ`, `P_COM`, `P_FX`, `P_DRC`, `P_RRAO` | Regulatory parameters in tagged tables (`[TAG]` heading, header row, data rows), with CRR article references |
 | Blue | `Results` | Capital by risk class, component and scenario; the binding correlation scenario, SBM, DRC, the RRAO before and after the multipliers of its categories, and the total; the run note, and a note when scenarios tie (#138) |
 | Blue | `Out_Summary` | Key/value results used by tests |
 | Blue | `Out_RiskClass` | Capital per risk class, component and scenario; `Alternative Sb used` flag |
@@ -272,7 +272,7 @@ checks that it turns red.
 Each column header of the five input sheets carries a note, shown when the
 pointer rests on the header, that says what the column holds and which values
 the run accepts: the risk classes, buckets, qualifiers, sub-types and vertices,
-the definition of each amount and the paragraph of MAR21 to MAR23 it follows
+the definition of each amount and the CRR article it follows
 (#346). `M_Setup.InputNotes` holds the texts and `BuildInputSheet` writes them,
 so **Load sample data** writes them again; a protected sheet is opened for the
 notes and protected again. LibreOffice saves notes without their boxes, so
