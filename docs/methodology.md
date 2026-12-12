@@ -14,7 +14,8 @@ January 1, 2023. Paragraph references below point to those chapters.
 > v1.0 will certify the EU CRR3 profile, not Basel MAR
 > ([scope decisions](SCOPE.md#v1-scope-decisions), #471). This document
 > describes the engine as it is: the Basel MAR21-MAR23 prototype. #472 moves
-> the engine, its parameters and this document to CRR3.
+> the engine, its parameters and this document to CRR3; the
+> [CRR3 differences](crr3-differences.md) list what changes.
 
 > [!IMPORTANT]
 > Parameters are editable defaults on the `P_*` sheets. They were checked

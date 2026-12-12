@@ -10,6 +10,7 @@ procedures. Keep root entry documents linked rather than copying them here.
 | Prototype formulas, parameters and decided interpretations | [Methodology](methodology.md) |
 | The theory step by step, with worked numbers from the sample portfolio | [Methodology guide, 78 slides (PDF)](FRTB-SA_methodology_guide.pdf) |
 | Prototype source, template, build, sheets and inputs | [Workbook guide](workbook-guide.md) |
+| Where the EU CRR3 profile differs from the MAR prototype, and the open points | [CRR3 differences](crr3-differences.md) |
 | Prototype checks and what is not validated | [Validation](validation.md) |
 | Benchmark case, comparison method and records against independent implementations | [Benchmark](benchmark.md) |
 | Recording and validating an Excel run | [Excel evidence](EXCEL_EVIDENCE.md) |

@@ -189,7 +189,8 @@ Where Chapter 1a puts each component:
 
 The securitization articles are outside v1.0 ([decisions](#v1-scope-decisions)).
 
-Open points that #472 resolves before marking a calculation complete:
+Open points that #472 resolves before marking a calculation complete (the
+[CRR3 differences](crr3-differences.md#open-points) list the rest):
 
 - The mandatory transitional rules of Delegated Regulation (EU) 2026/1221
   (Articles 495p, 495r and 495s) are part of the profile for every calculation

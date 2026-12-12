@@ -45,6 +45,14 @@ Unreleased describe integrated work, not a published version.
   engine is the Excel/VBA workbook, with the Python reference kept as an independent source of
   expected values. The CRR3 legal sources are listed in the scope. The engine, its parameters and
   every recorded result still follow Basel MAR21-MAR23 until #472.
+- The [CRR3 differences](docs/crr3-differences.md) register where the CRR3 profile differs from the
+  engine, provision by provision, with the article for each and its class (#472). The main ones:
+  20 CSR buckets instead of 18, a split carbon bucket and no 0-year tenor in commodity, the
+  202 currency pairs of Delegated Regulation (EU) 2022/2058 in place of the first-order crosses,
+  DRC risk weights by credit quality step (an AA exposure moves from 2% to 0.5%), the √2 divisors
+  for specified currencies and pairs required instead of optional, and the mandatory transitional
+  rules of Delegated Regulation (EU) 2026/1221, such as the 0.9 multiplier on the SBM. Nine open
+  points wait for my decision before the implementation steps. The engine does not change yet.
 
 ### Fixed
 
