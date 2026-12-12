@@ -133,6 +133,24 @@ Unreleased describe integrated work, not a published version.
   has 52 items. The adapter of the first benchmark sends each credit quality step as the rating
   band with the same weight, and `ZERO_RW` with its zero-weight flag; no benchmark run covers this
   yet. The adapter of the second benchmark still passes the credit quality through as it is.
+- The aggregation follows CRR Articles 325c(2) and 325h with the two multipliers of Delegated
+  Regulation (EU) 2026/1221 (#472, sixth area), both as parameters. The new table `AGGREGATION` on
+  `P_General` holds `SBM_MULTIPLIER`, 0.9: the multiplier of the result of the sensitivities-based
+  method until December 31, 2029 (Article 495s(1)). The new setting `MARKET_RISK_MULTIPLIER` on
+  `Control`, 1 by default, holds the optional bank-specific multiplier of Article 495v, which the
+  institution calibrates outside the workbook; the cell takes a number greater than zero. A run
+  stops when either is missing, not a number, zero or negative, so a workbook built before this
+  change needs both. `Out_Summary` has two new rows: `SBM_AFTER_MULTIPLIER` after `SBM`, which
+  stays the largest scenario total, and `TOTAL_BEFORE_MULTIPLIER` before `TOTAL`; `TOTAL` is now
+  (`SBM` x `SBM_MULTIPLIER` + `DRC_NONSEC` + `RRAO`) x `MARKET_RISK_MULTIPLIER`. `Results` has the
+  rows "SBM capital after the multiplier" and "Total before the multiplier", and the rows below
+  them move down. On the sample the SBM enters the total as 2,644,173.66 instead of 2,937,970.73,
+  and the total falls from 3,629,410.13 to 3,335,613.06. The regression test has 55 items, from
+  52: `SBM_AFTER_MULTIPLIER`, `RRAO_BEFORE_MULTIPLIER` and `TOTAL_BEFORE_MULTIPLIER` are new, and
+  `regression_items` of the Excel evidence policy follows. The correlation scenarios and the
+  summary items cite CRR Article 325h. The reference, the independent defaults, the expected
+  values, the acceptance data and the template are updated. The benchmark adapters still report
+  the other implementations' totals without the multipliers.
 
 ### Fixed
 

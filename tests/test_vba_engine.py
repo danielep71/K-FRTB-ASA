@@ -236,7 +236,7 @@ def test_in_workbook_regression_test_passes(lo_default_run):
     ws = lo_default_run["Test_Expected"]
     assert str(ws["C3"].value).startswith("Result: PASS")
     statuses = [r[4] for r in ws.iter_rows(min_row=7, min_col=FIRST_COL, values_only=True) if r[0]]
-    assert len(statuses) == 52 and set(statuses) == {"PASS"}
+    assert len(statuses) == 55 and set(statuses) == {"PASS"}
 
 
 def test_workbook_layout(lo_default_run):
@@ -273,6 +273,8 @@ def test_parameter_sheets_match_regulatory_defaults(lo_default_run):
     exp = reg.build_params()
     assert (got.reporting_ccy, got.girr_specified_on, got.fx_specified_on) == ("EUR", True, True)
     assert (got.girr_specified_on, got.fx_specified_on) == (exp.girr_specified_on, exp.fx_specified_on)
+    assert (got.sbm_multiplier, got.market_risk_multiplier) == (0.9, 1.0)
+    assert (got.sbm_multiplier, got.market_risk_multiplier) == (exp.sbm_multiplier, exp.market_risk_multiplier)
     assert got.girr_rw == pytest.approx(exp.girr_rw)
     assert got.girr == pytest.approx(exp.girr)
     assert got.girr_specified == exp.girr_specified
@@ -616,7 +618,7 @@ def test_rrao_multipliers_reconcile(lo_default_path, tmp_path):
     summary = {r[0]: r[1] for r in sheet_rows(result, "Out_Summary")}
     assert summary["RRAO"] == pytest.approx(50_000)
     assert summary["RRAO_BEFORE_MULTIPLIER"] == pytest.approx(111_000)
-    assert summary["TOTAL"] == pytest.approx(summary["SBM"] + summary["DRC_NONSEC"] + 50_000)
+    assert summary["TOTAL"] == pytest.approx(summary["SBM_AFTER_MULTIPLIER"] + summary["DRC_NONSEC"] + 50_000)
     labels = {row[0]: row[2] for row in sheet_rows(result, "Results") if isinstance(row[0], str)}
     assert labels["Residual risk add-on before multipliers"] == pytest.approx(111_000)
     assert labels["Residual risk add-on"] == pytest.approx(50_000)
@@ -634,6 +636,41 @@ def test_rrao_multipliers_carry_other_values(lo_default_path, tmp_path):
     summary = {r[0]: r[1] for r in sheet_rows(result, "Out_Summary")}
     assert summary["RRAO"] == pytest.approx(25_000 + 2_000)
     assert summary["RRAO_BEFORE_MULTIPLIER"] == pytest.approx(111_000)
+
+
+def test_aggregation_multipliers_on_the_sample(lo_default_run):
+    # Delegated Regulation (EU) 2026/1221, Article 495s(1): 0.9 on the largest scenario total, which
+    # stays on its own row; Article 495v: the multiplier of the total is 1 unless the institution sets it
+    summary = {r[0]: r[1] for r in sheet_rows(lo_default_run, "Out_Summary")}
+    assert list(summary) == ["SBM_LOW", "SBM_MEDIUM", "SBM_HIGH", "SBM_SCENARIO", "SBM", "SBM_AFTER_MULTIPLIER",
+                             "DRC_NONSEC", "RRAO_BEFORE_MULTIPLIER", "RRAO", "TOTAL_BEFORE_MULTIPLIER", "TOTAL",
+                             "ERRORS", "WARNINGS"]
+    assert summary["SBM"] == pytest.approx(max(summary[f"SBM_{name}"] for name in ("LOW", "MEDIUM", "HIGH")))
+    assert summary["SBM_AFTER_MULTIPLIER"] == pytest.approx(0.9 * summary["SBM"])
+    total = summary["SBM_AFTER_MULTIPLIER"] + summary["DRC_NONSEC"] + summary["RRAO"]
+    assert summary["TOTAL_BEFORE_MULTIPLIER"] == pytest.approx(total)
+    assert summary["TOTAL"] == pytest.approx(total)
+    labels = {row[0]: row[2] for row in sheet_rows(lo_default_run, "Results") if isinstance(row[0], str)}
+    assert labels["SBM capital (max over scenarios)"] == pytest.approx(summary["SBM"])
+    assert labels["SBM capital after the multiplier"] == pytest.approx(summary["SBM_AFTER_MULTIPLIER"])
+    assert labels["Total before the multiplier"] == pytest.approx(total)
+    assert labels["Total capital requirement"] == pytest.approx(summary["TOTAL"])
+
+
+def test_aggregation_multipliers_carry_other_values(lo_default_path, tmp_path):
+    # Both multipliers are parameters: 1 for the SBM after the transitional period, and the
+    # multiplier that the institution calibrates for the total
+    def edit(wb):
+        set_table_value(wb, "P_General", "AGGREGATION", "SBM_MULTIPLIER", 2, 1)
+        set_table_value(wb, "Control", "SETTINGS", "MARKET_RISK_MULTIPLIER", 2, 0.8)
+
+    result = run_rows(lo_default_path, tmp_path, "aggregation-other", GIRR_FX_ROWS, edit)
+    assert reconcile(result) == []
+    summary = {r[0]: r[1] for r in sheet_rows(result, "Out_Summary")}
+    assert summary["SBM"] > 0 and summary["SBM_AFTER_MULTIPLIER"] == pytest.approx(summary["SBM"])
+    total = summary["SBM"] + summary["DRC_NONSEC"] + summary["RRAO"]
+    assert summary["TOTAL_BEFORE_MULTIPLIER"] == pytest.approx(total)
+    assert summary["TOTAL"] == pytest.approx(0.8 * total)
 
 
 def test_fx_curvature_divisor_all(lo_default_path, tmp_path):

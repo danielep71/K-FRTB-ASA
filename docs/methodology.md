@@ -26,10 +26,28 @@ January 1, 2023. Paragraph references below point to those chapters.
 > jurisdiction) before relying on any figure.
 
 ```text
-Total = SBM + DRC (non-securitization) + RRAO
+Total = (SBM x SBM_MULTIPLIER + DRC (non-securitization) + RRAO) x MARKET_RISK_MULTIPLIER
 SBM   = max over {low, medium, high} correlation scenarios of
-        sum over risk classes of (delta + vega + curvature)      (MAR21.7)
+        sum over risk classes of (delta + vega + curvature)      (CRR Article 325h(3) and (4))
 ```
+
+The total is the sum of the three components (CRR Article 325c(2)), with two
+multipliers of Delegated Regulation (EU) 2026/1221, both parameters:
+
+- `SBM_MULTIPLIER`, in the table `AGGREGATION` on `P_General`, is 0.9: until
+  December 31, 2029 institutions multiply the result of the
+  sensitivities-based method by it (Article 495s(1)). From 2030 the value is 1.
+- `MARKET_RISK_MULTIPLIER`, a setting on `Control`, is 1. An institution that
+  applies the optional multiplier of Article 495v enters its own value: the
+  ratio between its requirements under the earlier and the current rules,
+  which it calibrates every three months outside the workbook. The workbook
+  does not check the conditions of that article.
+
+`Out_Summary` and `Results` keep each step: `SBM` is the largest scenario
+total, `SBM_AFTER_MULTIPLIER` that figure times `SBM_MULTIPLIER`,
+`TOTAL_BEFORE_MULTIPLIER` the sum of the three components, and `TOTAL` that sum
+times `MARKET_RISK_MULTIPLIER`. A run stops when a multiplier is missing, not
+a number, zero or negative.
 
 <a id="scope"></a>
 
@@ -219,7 +237,7 @@ vega:       rho_kl = min(rho_option_maturity x rho_underlying, 1)
 curvature:  rho_kl = (rho_underlying)^2,  gamma_bc = (gamma_bc)^2
 ```
 
-### Correlation scenarios (MAR21.6)
+### Correlation scenarios (CRR Article 325h(2))
 
 Every correlation (`rho` and `gamma`, after squaring for curvature) is
 transformed per scenario: high `min(1.25 rho, 1)`, medium `rho`, low
@@ -263,7 +281,8 @@ table.
 
 The two sqrt(2) divisions are mandatory in the CRR, so their settings are on
 by default; they stay settings so that another set of rules can turn them
-off. The two FX curvature divisors are discretions, off by default.
+off. The two FX curvature divisors are discretions, off by default. The
+multiplier of the total is 1 unless the institution applies its own.
 
 | Setting | Effect |
 | --- | --- |
@@ -271,6 +290,7 @@ off. The two FX curvature divisors are discretions, off by default.
 | `FX_SPECIFIED_PAIR_DISCRETION` | FX risk weight divided by sqrt(2) for the pairs of `FX_SPECIFIED_PAIRS`, the 202 most liquid pairs of Delegated Regulation (EU) 2022/2058, Annex II (Article 325av(4)). The first-order crosses of MAR21.88 footnote 23 qualify only with `FIRST_ORDER_CROSSES` = TRUE on `P_FX`, FALSE by default |
 | `FX_CURVATURE_DIVISOR` | FX CVRs of options that do not reference the reporting currency (`References reporting ccy` not TRUE on `In_Curvature`) divided by 1.5 (Article 325q(5)) |
 | `FX_CURVATURE_DIVISOR_ALL` | All FX CVRs divided by 1.5: the alternative of Article 325q(6), which needs supervisory approval and curvature sensitivities for all currencies, including shocks to the reporting currency; it overrides `FX_CURVATURE_DIVISOR` |
+| `MARKET_RISK_MULTIPLIER` | The total is multiplied by this number, greater than zero: 1, or the bank-specific multiplier of Delegated Regulation (EU) 2026/1221, Article 495v, which the institution may apply until December 31, 2029 and calibrates every three months ([decision O9](crr3-differences.md#open-points)) |
 
 ## 💳 Default risk capital, non-securitizations (CRR Articles 325w-325y)
 
@@ -415,7 +435,7 @@ workbook takes as inputs. The review led to:
    #134; a maturity other than 0.25 or at least 1 rejects the row.
 5. **Binding scenario ties** resolve in the order low, medium, high. Decided
    on October 27, 2026 (#29, item 5) as a reporting convention, not a reading
-   of MAR21.7: the capital is the same, only the reported scenario and its
+   of CRR Article 325h(4): the capital is the same, only the reported scenario and its
    breakdown depend on the order. Since #138, `Results` notes a tie and names
    the tied scenarios.
 6. **Curvature risk weights** are not used: CVRs are inputs computed by the

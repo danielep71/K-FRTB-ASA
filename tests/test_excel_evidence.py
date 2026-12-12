@@ -75,7 +75,7 @@ class Bundle:
         self.logs = {
             "session.log": f"CANDIDATE={sha}\nCompile development: no error\nCompile production: no error\n",
             "build-development.log": (f"CANDIDATE={sha}\nNew workbook from a copy of src\\workbook\\FRTB_Template.xlsx\n"
-                                      "Imported CORE_Config.bas\nRegression test: Result: PASS (52 items)\n"
+                                      "Imported CORE_Config.bas\nRegression test: Result: PASS (55 items)\n"
                                       "Saved C:\\FRTB\\dist\\K-FRTB-ASA.xlsm\n"),
             "build-production.log": f"CANDIDATE={sha}\nImported CORE_Config.bas\nSaved C:\\FRTB\\dist\\prod.xlsm\n",
             "round-trip-development.log": compare_log(sha, "development", template, WORKBOOK_DEV),
@@ -99,7 +99,7 @@ class Bundle:
             "stages": {
                 "build_development": self.stage("build-development.log"),
                 "compile_development": self.stage("session.log"),
-                "regression": {**self.stage("build-development.log"), "items": {"total": 52, "failures": 0}},
+                "regression": {**self.stage("build-development.log"), "items": {"total": 55, "failures": 0}},
                 "round_trip_development": {**self.stage("round-trip-development.log"), "workbook_sha256": WORKBOOK_DEV},
                 "build_production": self.stage("build-production.log"),
                 "compile_production": self.stage("session.log"),
@@ -160,7 +160,7 @@ def test_a_record_of_another_repository_is_invalid(bundle):
 
 def test_policy_matches_the_source():
     assert tool.check_policy(ROOT) == []
-    assert tool.generated_items((ROOT / tool.SETUP_MODULE).read_text(encoding="cp1252")) == 52
+    assert tool.generated_items((ROOT / tool.SETUP_MODULE).read_text(encoding="cp1252")) == 55
 
 
 def test_inventory_is_of_the_git_blobs(repo):
@@ -190,7 +190,7 @@ def test_a_record_for_another_candidate_is_invalid(bundle, repo):
         ("build-production.log", "CANDIDATE=", "COMMIT=", "exactly one CANDIDATE= line, found 0"),
         ("session.log", "CANDIDATE=", "CANDIDATE=0000", "not the candidate"),
         ("build-development.log", "Saved ", "Not saved ", "must show the saved workbook"),
-        ("build-development.log", "PASS (52 items)", "PASS (51 items)", "the policy at the candidate expects 52"),
+        ("build-development.log", "PASS (55 items)", "PASS (54 items)", "the policy at the candidate expects 55"),
         ("round-trip-production.log", "Mode:      production", "Mode:      development", "the stage needs production"),
         ("round-trip-development.log", "binding=VERIFIED", "binding=UNVERIFIED", "binding=VERIFIED"),
         ("round-trip-development.log", "RESULT=PASS", "RESULT=FAIL", "RESULT=PASS and binding=VERIFIED"),
@@ -245,8 +245,8 @@ def test_the_same_comparison_cited_twice_is_invalid(bundle):
 
 def test_a_failed_regression_is_test_failed(bundle):
     bundle.logs["build-development.log"] = bundle.logs["build-development.log"].replace(
-        "Result: PASS (52 items)", "Result: FAIL (2 of 52 items)")
-    bundle.record["stages"]["regression"].update(status="FAIL", items={"total": 52, "failures": 2})
+        "Result: PASS (55 items)", "Result: FAIL (2 of 55 items)")
+    bundle.record["stages"]["regression"].update(status="FAIL", items={"total": 55, "failures": 2})
     check = bundle.validate()
     assert check.errors == []
     assert check.outcomes == ["TEST_FAILED"]
@@ -254,8 +254,8 @@ def test_a_failed_regression_is_test_failed(bundle):
 
 def test_a_failed_regression_with_wrong_counts_is_invalid(bundle):
     bundle.logs["build-development.log"] = bundle.logs["build-development.log"].replace(
-        "Result: PASS (52 items)", "Result: FAIL (2 of 52 items)")
-    bundle.record["stages"]["regression"].update(status="FAIL", items={"total": 52, "failures": 1})
+        "Result: PASS (55 items)", "Result: FAIL (2 of 55 items)")
+    bundle.record["stages"]["regression"].update(status="FAIL", items={"total": 55, "failures": 1})
     assert_invalid(bundle.validate(), "do not match the log")
 
 
@@ -404,8 +404,8 @@ def test_the_validator_reads_the_lines_the_tools_print(tmp_path):
     flat = re.sub(r"\s*_\r?\n\s*", " ", regression)  # a continued line reads as one statement
     assert '"Result: PASS (" & total & " items)"' in flat
     assert '"Result: FAIL (" & FailureCount & " of " & total & " items)"' in flat
-    assert tool.REGRESSION_LINE.match("Regression test: Result: PASS (52 items)")
-    assert tool.REGRESSION_LINE.match("Regression test: Result: FAIL (2 of 52 items)")
+    assert tool.REGRESSION_LINE.match("Regression test: Result: PASS (55 items)")
+    assert tool.REGRESSION_LINE.match("Regression test: Result: FAIL (2 of 55 items)")
     # The comparison tool prints the lines the round-trip stages parse.
     import compare_vba_export
     export = tmp_path / "export"

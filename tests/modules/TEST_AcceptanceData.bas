@@ -415,9 +415,12 @@ Public Function AcceptanceSampleExpected() As Collection
         Items.Add Array("SBM_MEDIUM", 2835873.672791)
         Items.Add Array("SBM_HIGH", 2725089.220596)
         Items.Add Array("SBM", 2937970.734435)
+        Items.Add Array("SBM_AFTER_MULTIPLIER", 2644173.660991)
         Items.Add Array("DRC_NONSEC", 613939.396433)
+        Items.Add Array("RRAO_BEFORE_MULTIPLIER", 77500)
         Items.Add Array("RRAO", 77500)
-        Items.Add Array("TOTAL", 3629410.130867)
+        Items.Add Array("TOTAL_BEFORE_MULTIPLIER", 3335613.057424)
+        Items.Add Array("TOTAL", 3335613.057424)
         Items.Add Array("SBM_SCENARIO", "LOW")
 
 '------------------------------------------------------------------------------
@@ -477,9 +480,12 @@ Public Function AcceptanceVariantExpected() As Collection
         Items.Add Array("SBM_MEDIUM", 2835873.672791)
         Items.Add Array("SBM_HIGH", 2725089.220596)
         Items.Add Array("SBM", 2937970.734435)
+        Items.Add Array("SBM_AFTER_MULTIPLIER", 2644173.660991)
         Items.Add Array("DRC_NONSEC", 797351.360987)
+        Items.Add Array("RRAO_BEFORE_MULTIPLIER", 77500)
         Items.Add Array("RRAO", 77500)
-        Items.Add Array("TOTAL", 3812822.095421)
+        Items.Add Array("TOTAL_BEFORE_MULTIPLIER", 3519025.021978)
+        Items.Add Array("TOTAL", 3519025.021978)
         Items.Add Array("SBM_SCENARIO", "LOW")
 
 '------------------------------------------------------------------------------
@@ -673,6 +679,7 @@ Public Function AcceptanceValidation() As Collection
     'Add one entry per row of data
         Items.Add Array("Control", "D7", 7, 2, "Check the currency")
         Items.Add Array("Control", "D8", 3, 1, "Invalid flag")
+        Items.Add Array("Control", "D12", 7, 1, "Invalid multiplier")
         Items.Add Array("In_Delta", "D6", 3, 1, "Invalid risk class")
         Items.Add Array("In_Delta", "E6", 7, 1, "Invalid bucket")
         Items.Add Array("In_Delta", "G6", 7, 1, "Invalid sub-type")
@@ -702,6 +709,7 @@ Public Function AcceptanceValidation() As Collection
         Items.Add Array("P_General", "D7", 7, 1, "Invalid parameter")
         Items.Add Array("P_General", "D12", 7, 1, "Invalid parameter")
         Items.Add Array("P_General", "D19", 7, 1, "Invalid parameter")
+        Items.Add Array("P_General", "D34", 7, 1, "Invalid parameter")
         Items.Add Array("P_General", "E16", 7, 2, "Check the risk weight")
         Items.Add Array("P_GIRR", "C7", 7, 1, "Invalid parameter")
         Items.Add Array("P_GIRR", "D7", 7, 2, "Check the risk weight")
@@ -832,10 +840,11 @@ Public Function AcceptanceKeyTables() As Collection
 ' BUILD THE DATA
 '------------------------------------------------------------------------------
     'Add one entry per row of data
-        Items.Add Array("Control", 7, 12)
+        Items.Add Array("Control", 7, 13)
         Items.Add Array("P_General", 7, 9)
         Items.Add Array("P_General", 12, 13)
         Items.Add Array("P_General", 27, 31)
+        Items.Add Array("P_General", 34, 35)
         Items.Add Array("P_GIRR", 20, 30)
         Items.Add Array("P_CSR", 31, 35)
         Items.Add Array("P_EQ", 23, 24)

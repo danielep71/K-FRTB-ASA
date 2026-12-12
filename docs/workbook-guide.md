@@ -256,8 +256,8 @@ decided against both (#350).
 A key that repeats in the first column of a `Key | Value` table, which the run
 ignores with a warning, is highlighted in red where it is typed or pasted, also in
 the row directly below the table, which the run reads too. The
-rule is conditional formatting on the ten tables that `CORE_Params` reads that
-way (`SETTINGS`, `CORR_SCENARIOS`, `VEGA`, `VERTICES`, `GIRR_PARAMS`,
+rule is conditional formatting on the eleven tables that `CORE_Params` reads that
+way (`SETTINGS`, `CORR_SCENARIOS`, `VEGA`, `VERTICES`, `AGGREGATION`, `GIRR_PARAMS`,
 `CSR_PARAMS`, `EQ_PARAMS`, `COM_PARAMS`, `FX_PARAMS` and `DRC_PARAMS`). The keys
 are locked on a protected sheet, so a repeat appears only after the sheet is
 unprotected or a block is pasted over it. `tools/key_highlights.py` writes the
@@ -355,6 +355,7 @@ whatever the rules say.
 | --- | --- |
 | `Control` switches | A drop-down of `TRUE` and `FALSE`; blank is accepted |
 | `Control` reporting currency | A warning unless the text has three letters |
+| `Control` multiplier of the total | A number greater than zero |
 | `In_*` risk class | A drop-down of `GIRR`, `CSR_NS`, `EQ`, `COM` and `FX` |
 | `In_Delta`, `In_Vega`, `In_Curvature` bucket | `GIRR` and `FX`: a three-letter currency. `CSR_NS`, `EQ` and `COM`: a number of 1 or more, or a text label of the class on its parameter sheet: `10A` or `10B` for `CSR_NS` (`P_CSR`), `3A` or `3B` for `COM` (`P_COM`) |
 | `In_Delta`, `In_Vega`, `In_Curvature` sub-type | The sub-types the run accepts for the risk class: delta `GIRR` `YIELD`, `INFLATION` or `XCCY`, `CSR_NS` `BOND` or `CDS`, `EQ` `SPOT` or `REPO`; vega the same without `REPO`; curvature `GIRR` `YIELD` only. `COM` takes free text, `FX` none, and a blank takes the default |

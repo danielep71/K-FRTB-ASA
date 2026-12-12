@@ -35,7 +35,8 @@ import test_catalogue  # noqa: E402
 SETUP = REPO_ROOT / "src" / "modules" / "M_Setup.bas"
 BEGIN = "    ' BEGIN GENERATED EXPECTED VALUES"
 END = "    ' END GENERATED EXPECTED VALUES"
-SUMMARY_ITEMS = ("SBM_LOW", "SBM_MEDIUM", "SBM_HIGH", "SBM", "DRC_NONSEC", "RRAO", "TOTAL")
+SUMMARY_ITEMS = ("SBM_LOW", "SBM_MEDIUM", "SBM_HIGH", "SBM", "SBM_AFTER_MULTIPLIER", "DRC_NONSEC",
+                 "RRAO_BEFORE_MULTIPLIER", "RRAO", "TOTAL_BEFORE_MULTIPLIER", "TOTAL")
 
 
 def expected_items(result: Mapping[str, Any]) -> list[tuple[str, float]]:

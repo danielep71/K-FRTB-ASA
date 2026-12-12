@@ -219,6 +219,10 @@ def build_params() -> Params:
     # CRR Articles 325ae(3) and 325av(4): the division by sqrt(2) is not a discretion
     p.girr_specified_on = True
     p.fx_specified_on = True
+    # Delegated Regulation (EU) 2026/1221: Article 495s(1), 0.9 on the SBM until December 31, 2029;
+    # Article 495v, the optional bank-specific multiplier, is 1 unless the institution applies it
+    p.sbm_multiplier = 0.9
+    p.market_risk_multiplier = 1.0
     # Article 325ax(2), Table 1: 100%, and 77.78% for equity large cap and indices (1-8, 12, 13);
     # equity small cap and other sector (9-11) 100%
     p.vega_weights = [("GIRR", "*", 1.0), ("CSR_NS", "*", 1.0), ("EQ", "*", 0.7778), ("EQ", "9", 1.0),

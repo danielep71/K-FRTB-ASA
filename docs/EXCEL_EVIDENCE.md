@@ -77,7 +77,7 @@ pull request. `python tools/check_excel_evidence.py --check-policy`, run by
 | --- | --- | --- | --- | --- |
 | `build_development` | build | none | `build-development.log` | one `CANDIDATE=` line and the `Saved ...` line of `Build-Workbook.ps1` |
 | `compile_development` | manual | `build_development` | `session.log` | one `CANDIDATE=` line; **Debug → Compile VBAProject** with no error |
-| `regression` | regression | `compile_development` | `build-development.log` | one `Regression test: Result: PASS (52 items)` line; `items` equal to it; 52 is `regression_items` in the policy |
+| `regression` | regression | `compile_development` | `build-development.log` | one `Regression test: Result: PASS (55 items)` line; `items` equal to it; 55 is `regression_items` in the policy |
 | `round_trip_development` | compare | `build_development` | `round-trip-development.log` | the output of `compare_vba_export.py`: the candidate, `development` mode, the template digest of the inventory, `RESULT=PASS` and `binding=VERIFIED`; `workbook_sha256` equal to its workbook line |
 | `build_production` | build | none | `build-production.log` | as for the development build |
 | `compile_production` | manual | `build_production` | `session.log` | as for the development compile |
@@ -434,7 +434,7 @@ Replace every value with what was observed. This shape is not evidence.
   "stages": {
     "build_development": {"status": "PASS", "detail": "Build-Workbook.ps1 -RunTests -Force", "log": {"path": "build-development.log", "sha256": "DIGEST"}},
     "compile_development": {"status": "PASS", "detail": "Debug > Compile VBAProject: no error", "log": {"path": "session.log", "sha256": "DIGEST"}},
-    "regression": {"status": "PASS", "detail": "Test_RunRegression_Silent through -RunTests", "log": {"path": "build-development.log", "sha256": "DIGEST"}, "items": {"total": 52, "failures": 0}},
+    "regression": {"status": "PASS", "detail": "Test_RunRegression_Silent through -RunTests", "log": {"path": "build-development.log", "sha256": "DIGEST"}, "items": {"total": 55, "failures": 0}},
     "round_trip_development": {"status": "PASS", "detail": "Export and comparison", "log": {"path": "round-trip-development.log", "sha256": "DIGEST"}, "workbook_sha256": "WORKBOOK_DIGEST_FROM_THE_LOG"},
     "build_production": {"status": "PASS", "detail": "Build-Workbook.ps1 -Production", "log": {"path": "build-production.log", "sha256": "DIGEST"}},
     "compile_production": {"status": "PASS", "detail": "Debug > Compile VBAProject: no error", "log": {"path": "session.log", "sha256": "DIGEST"}},
