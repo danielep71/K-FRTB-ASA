@@ -255,6 +255,20 @@ def test_equity_cross_bucket_index(p):
     assert capital["EQ"]["MEDIUM"] == approx(math.sqrt(a * a + b * b + 2 * 0.45 * a * b))
 
 
+def test_equity_other_sector_bucket_sums_absolute_values(p):
+    # CRR Article 325aq(5): Kb of bucket 11 is the sum of |WS|, with no offset between its names.
+    # Article 325ar(b): gamma is 0% between bucket 11 and any other bucket (#473)
+    rows = [["1", "EQ", 11, "A", "SPOT", None, 100_000], ["2", "EQ", 11, "B", "SPOT", None, -60_000],
+            ["3", "EQ", 8, "BANK_A", "SPOT", None, 2_000_000]]
+    capital, _, buckets = run_delta(p, rows)
+    k11, k8 = 0.70 * 100_000 + 0.70 * 60_000, 1_000_000.0
+    assert buckets[("EQ", "MEDIUM", "11")][0] == approx(k11)
+    assert buckets[("EQ", "MEDIUM", "11")][1] == approx(0.70 * 40_000)
+    assert buckets[("EQ", "MEDIUM", "11")][3] == "OTHER"
+    for name in ref.SCENARIOS:
+        assert capital["EQ"][name] == approx(math.sqrt(k8**2 + k11**2))
+
+
 def test_commodity_tenor_and_location(p):
     rows = [
         ["1", "COM", 2, "BRENT", "ROTTERDAM", 0.5, 800_000],
@@ -394,6 +408,17 @@ def test_vega_option_maturity_correlation(p):
     a, b = rw * 300_000, rw * -100_000
     rho = math.exp(-0.01 * 0.5 / 0.5)
     assert capital["EQ"]["MEDIUM"] == approx(math.sqrt(a * a + b * b + 2 * rho * a * b))
+
+
+def test_vega_across_buckets_uses_the_delta_gamma(p):
+    # CRR Article 325ay(3): across buckets, vega takes the gamma of delta; FX: 60% (Article 325aw) (#473)
+    rows = [["1", "FX", "USD", "USD", None, 1, None, 100_000], ["2", "FX", "GBP", "GBP", None, 1, None, -40_000]]
+    capital, _, _ = ref.sbm_component(p, "VEGA", ref.vega_risk_factors(p, rows))
+    a, b = 100_000.0, -40_000.0                 # the vega risk weight of FX is 100%
+    k = lambda gamma: math.sqrt(a * a + b * b + 2 * gamma * a * b)  # noqa: E731
+    assert capital["FX"]["MEDIUM"] == approx(k(0.60))
+    assert capital["FX"]["HIGH"] == approx(k(0.75))
+    assert capital["FX"]["LOW"] == approx(k(0.45))
 
 
 def test_vega_girr_underlying_maturity(p):
@@ -732,6 +757,22 @@ def test_aggregation_multipliers_are_parameters(p):
     total = base["SBM"] + base["DRC_NONSEC"] + base["RRAO"]
     assert summary["TOTAL_BEFORE_MULTIPLIER"] == approx(total)
     assert summary["TOTAL"] == approx(0.85 * total)
+
+
+def test_scenario_total_sums_risk_classes_and_components(p):
+    # CRR Article 325h(3): the total of a scenario is the simple sum of the delta, vega and curvature
+    # requirements of every risk class. One risk factor each, so the three scenarios are equal (#473)
+    inputs = {
+        "delta": [["1", "GIRR", "EUR", "ESTR", "YIELD", 10, 1_000_000], ["2", "FX", "USD", "USD", None, None, 1_000_000]],
+        "vega": [["3", "EQ", 1, "A", None, 1, None, 100_000]],
+        "curvature": [["4", "FX", "GBP", "GBP", None, 10_000, 0, None]],
+        "drc": [], "rrao": [],
+    }
+    summary = ref.run(p, inputs)["summary"]
+    total = 0.011 / SQRT2 * 1_000_000 + 0.15 / SQRT2 * 1_000_000 + 0.7778 * 100_000 + 10_000
+    for name in ref.SCENARIOS:
+        assert summary[f"SBM_{name}"] == approx(total)
+    assert summary["SBM"] == approx(total) and summary["TOTAL"] == approx(0.9 * total)
 
 
 # --------------------------------------------------------------------------

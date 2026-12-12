@@ -305,6 +305,7 @@ what is **not** validated yet.
 | Formulas, parameters, interpretations, the BIS check of the prototype | [Methodology](docs/methodology.md) |
 | Source layout, build, sheets, inputs, running | [Workbook guide](docs/workbook-guide.md) |
 | Automated checks and what is not validated | [Validation](docs/validation.md) |
+| Each requirement with its article, formula, parameters, VBA procedure, reference function and tests | [Traceability matrix](docs/traceability.md) |
 | Recording a desktop Excel run and validating the record | [Excel evidence](docs/EXCEL_EVIDENCE.md) |
 | Market risk and CVA method maps | [Diagrams](docs/assets/market-risk/README.md) |
 | Guided pages on the regulation and the workbook | [Wiki](https://github.com/danielep71/K-FRTB-ASA/wiki) |

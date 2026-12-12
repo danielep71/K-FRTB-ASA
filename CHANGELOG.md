@@ -33,6 +33,20 @@ Unreleased describe integrated work, not a published version.
   `RIBBON_TAB_SHOWN` not run by design and the Trust Center error path not requested. Excel
   reproduces the sample total 3,794,088.06 and the variant's 3,833,596.34 after #458, and the
   regression test passes its 52 items.
+- The [traceability matrix](docs/traceability.md) (#473): 67 requirements of the scope, each with
+  its CRR article or delegated act, the MAR paragraph it corresponds to, its formula, its
+  parameters, the VBA procedure, the reference function, the tests and the items of `Test_Expected`.
+  The rows are in `docs/traceability.json`; `tools/traceability.py` writes the document from them
+  and fails on a name that does not exist, on a row that is not covered and names no issue, on a
+  parameter table, `Code | Value` parameter or item of `Test_Expected` that no row names, and on a
+  document that no longer matches. The repository check runs it, and
+  `tests/tooling/test_traceability.py` tests it with one deliberate defect of each kind. All 67 rows
+  are covered. The check reads names: it does not prove that a procedure implements its formula or
+  that a test exercises its row. Writing the matrix showed three requirements without a
+  hand-calculated test, which `tests/test_reference.py` now has: the sum of the absolute values in
+  equity bucket 11 (Article 325aq(5)), the vega aggregation across buckets with the delta
+  correlations (Article 325ay(3)), and the scenario total as the sum over the risk classes and the
+  delta, vega and curvature components (Article 325h(3)).
 
 ### Changed
 

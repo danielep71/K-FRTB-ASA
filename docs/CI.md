@@ -63,6 +63,14 @@ after installation and all maintenance fixtures are offline.
   fixtures run once through their authoritative scripts. The path-filtered
   label workflows remain responsible for their own live evidence and trusted
   reconciliation; this runner does not duplicate their implementations.
+- The [traceability matrix](traceability.md) names only what exists (#473):
+  `tools/traceability.py` fails on a VBA procedure, parameter, reference
+  function, test or expected value of `docs/traceability.json` that is not in
+  the repository, on a row that is not covered and names no issue, on a
+  parameter table, `Code | Value` parameter or item of `Test_Expected` that no
+  row names, and on a `docs/traceability.md` that no longer matches the JSON.
+  It reads names: it does not prove that a procedure implements its formula
+  or that a test exercises its row.
 - Offline maintenance tests under `tests/tooling` cover malformed/duplicate
   configuration (including non-standard JSON numeric constants), binary policy,
   broken links, whitespace, unpinned actions, narrowed trigger

@@ -31,6 +31,7 @@ prototype, milestone v0.2.0 (issue #20). None of them holds calculation logic.
 | `update_expected.py` | Regenerates (or `--check`s) the expected values embedded in `M_Setup` from the independent reference, and rebuilds the template when they change |
 | `template_presentation.py` | Restores, in the template's OOXML, the view and print properties and README guide borders that the headless build cannot set; used by `build_template.py` |
 | `check_repository.py` | Offline, tracked-file repository checks; the universal maintenance check below. No Excel or regulatory validation |
+| `traceability.py` | Checks the [traceability matrix](../docs/traceability.md): every VBA procedure, parameter, reference function, test and expected value named by `docs/traceability.json` exists, and every parameter table, `Code \| Value` parameter and item of `Test_Expected` is named by a row; `--write` regenerates `docs/traceability.md`. Run by `check_repository.py`; needs no package |
 | `check_issues.py` | Read-only check of the issue metadata and dependency status that issue forms cannot enforce; run by Issue triage. See [Labels](../docs/LABELS.md) |
 | `traffic_history.py` | Merges collected traffic API responses into the CSV history and writes traffic alerts; see *Traffic tooling* below |
 | `traffic_publish.py` | Publishes the merged traffic history atomically to the data-only `traffic-history` branch; see *Traffic tooling* below |

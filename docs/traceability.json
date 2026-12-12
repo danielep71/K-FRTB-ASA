@@ -1,0 +1,1908 @@
+{
+  "requirements": [
+    {
+      "id": "SBM-NET",
+      "area": "Sensitivities-based method: aggregation",
+      "requirement": "Net sensitivity per risk factor",
+      "source": "CRR Article 325f(5)",
+      "mar": "MAR21.4(2)",
+      "formula": "s_k = sum of the sensitivities to risk factor k",
+      "parameters": [],
+      "vba": [
+        "CORE_SBM.AddRiskFactor"
+      ],
+      "reference": [
+        "_net",
+        "delta_risk_factors"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_girr_netting_of_identical_risk_factors",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": ""
+    },
+    {
+      "id": "SBM-WS",
+      "area": "Sensitivities-based method: aggregation",
+      "requirement": "Weighted sensitivity",
+      "source": "CRR Article 325f(6)",
+      "mar": "MAR21.4(3)",
+      "formula": "WS_k = RW_k x s_k",
+      "parameters": [],
+      "vba": [
+        "CORE_SBM.LoadDelta",
+        "CORE_SBM.LoadVega",
+        "CORE_SBM.DeltaRiskWeight"
+      ],
+      "reference": [
+        "delta_risk_factors",
+        "vega_risk_factors"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_girr_same_curve_two_tenors",
+        "tests/test_reference.py::test_vega_risk_weights",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": ""
+    },
+    {
+      "id": "SBM-KB",
+      "area": "Sensitivities-based method: aggregation",
+      "requirement": "Aggregation within a bucket, delta and vega",
+      "source": "CRR Article 325f(7)",
+      "mar": "MAR21.4(4)",
+      "formula": "K_b = sqrt(max(0, sum_k WS_k^2 + sum_k sum_l<>k rho_kl WS_k WS_l))",
+      "parameters": [],
+      "vba": [
+        "CORE_SBM.ComputeRiskClass",
+        "CORE_SBM.PairCorrelation"
+      ],
+      "reference": [
+        "sbm_component"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_girr_same_curve_two_tenors",
+        "tests/test_reference.py::test_equity_spot_repo_and_names",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": ""
+    },
+    {
+      "id": "SBM-ACROSS",
+      "area": "Sensitivities-based method: aggregation",
+      "requirement": "Aggregation across the buckets of a risk class, delta and vega",
+      "source": "CRR Article 325f(8)",
+      "mar": "MAR21.4(5)",
+      "formula": "sqrt(sum_b K_b^2 + sum_b sum_c<>b gamma_bc S_b S_c), S_b = sum_k WS_k",
+      "parameters": [],
+      "vba": [
+        "CORE_SBM.AcrossBuckets",
+        "CORE_SBM.CrossBucketCorrelation",
+        "CORE_SBM.ComputeRiskClass"
+      ],
+      "reference": [
+        "sbm_component",
+        "gamma"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_girr_two_currencies",
+        "tests/test_reference.py::test_equity_cross_bucket_index",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": ""
+    },
+    {
+      "id": "SBM-ALT-SB",
+      "area": "Sensitivities-based method: aggregation",
+      "requirement": "Alternative S_b when the sum under the square root is negative",
+      "source": "CRR Article 325f(8)",
+      "mar": "MAR21.4(5)(b)",
+      "formula": "S_b = max(min(sum_k WS_k, K_b), -K_b) for every bucket",
+      "parameters": [],
+      "vba": [
+        "CORE_SBM.ComputeRiskClass",
+        "CORE_SBM.AcrossBuckets"
+      ],
+      "reference": [
+        "sbm_component"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_csr_alternative_sb",
+        "tests/test_reference.py::test_csr_other_sector_bucket_counts_in_the_radicand",
+        "tests/test_vba_engine.py::test_alternative_sb_and_other_bucket_reconcile"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": ""
+    },
+    {
+      "id": "SBM-SCENARIOS",
+      "area": "Sensitivities-based method: aggregation",
+      "requirement": "Three correlation scenarios",
+      "source": "CRR Article 325h(2)",
+      "mar": "MAR21.6",
+      "formula": "medium: rho, gamma; high: min(1.25 x, 100%); low: max(2 x - 100%, 75% x)",
+      "parameters": [
+        "P_General.CORR_SCENARIOS.HIGH_MULTIPLIER",
+        "P_General.CORR_SCENARIOS.LOW_MULTIPLIER"
+      ],
+      "vba": [
+        "CORE_Params.ScenarioCorrelation",
+        "CORE_SBM.PairCorrelation",
+        "CORE_SBM.CrossBucketCorrelation"
+      ],
+      "reference": [
+        "scenario"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_scenario_transform",
+        "tests/test_reference.py::test_girr_same_curve_two_tenors",
+        "tests/test_vba_engine.py::test_parameter_sheets_match_regulatory_defaults",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": ""
+    },
+    {
+      "id": "SBM-SCENARIO-TOTAL",
+      "area": "Sensitivities-based method: aggregation",
+      "requirement": "Total of a scenario",
+      "source": "CRR Article 325h(3)",
+      "mar": "MAR21.7",
+      "formula": "sum over the risk classes of delta + vega + curvature",
+      "parameters": [],
+      "vba": [
+        "CORE_SBM.SbmScenarioTotal",
+        "CORE_SBM.SbmCapital",
+        "M_Main.WriteSummary"
+      ],
+      "reference": [
+        "run"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_scenario_total_sums_risk_classes_and_components",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [
+        "SBM_LOW",
+        "SBM_MEDIUM",
+        "SBM_HIGH"
+      ],
+      "status": "covered",
+      "issue": null,
+      "note": ""
+    },
+    {
+      "id": "SBM-LARGEST",
+      "area": "Sensitivities-based method: aggregation",
+      "requirement": "The requirement is the largest scenario total",
+      "source": "CRR Article 325h(4)",
+      "mar": "MAR21.7",
+      "formula": "SBM = max(low, medium, high)",
+      "parameters": [],
+      "vba": [
+        "M_Main.WriteSummary"
+      ],
+      "reference": [
+        "run"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_sbm_multiplier_applies_to_the_largest_scenario_total",
+        "tests/test_vba_engine.py::test_aggregation_multipliers_on_the_sample",
+        "tests/test_vba_engine.py::test_empty_inputs_give_zero_capital"
+      ],
+      "expected": [
+        "SBM"
+      ],
+      "status": "covered",
+      "issue": null,
+      "note": "On a tie the reported scenario is the first in the order low, medium, high (#138)."
+    },
+    {
+      "id": "SBM-MULTIPLIER",
+      "area": "Sensitivities-based method: aggregation",
+      "requirement": "Multiplier of the sensitivities-based method, until December 31, 2029",
+      "source": "Delegated Regulation (EU) 2026/1221, Article 495s(1)",
+      "mar": "",
+      "formula": "SBM after the multiplier = SBM x 0.9",
+      "parameters": [
+        "P_General.AGGREGATION.SBM_MULTIPLIER"
+      ],
+      "vba": [
+        "CORE_Params.SbmMultiplier",
+        "M_Main.WriteSummary"
+      ],
+      "reference": [
+        "run"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_sbm_multiplier_applies_to_the_largest_scenario_total",
+        "tests/test_reference.py::test_aggregation_multipliers_are_parameters",
+        "tests/test_vba_engine.py::test_aggregation_multipliers_on_the_sample",
+        "tests/test_vba_engine.py::test_aggregation_multipliers_carry_other_values"
+      ],
+      "expected": [
+        "SBM_AFTER_MULTIPLIER"
+      ],
+      "status": "covered",
+      "issue": null,
+      "note": ""
+    },
+    {
+      "id": "GIRR-RISK-FACTORS",
+      "area": "GIRR delta",
+      "requirement": "Risk factors: one bucket per currency, a curve and a tenor",
+      "source": "CRR Article 325l(1)-(4)",
+      "mar": "MAR21.8(1)",
+      "formula": "vertices 0.25, 0.5, 1, 2, 3, 5, 10, 15, 20, 30 years",
+      "parameters": [
+        "P_General.VERTICES.GIRR_TENORS"
+      ],
+      "vba": [
+        "CORE_SBM.LoadDelta",
+        "CORE_Params.IsValidGirrTenor",
+        "CORE_Params.IsValidBucket"
+      ],
+      "reference": [
+        "delta_risk_factors"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_girr_same_curve_two_tenors",
+        "tests/test_reference.py::test_nonnumeric_tenor_is_rejected",
+        "tests/test_vba_engine.py::test_parameter_sheets_match_regulatory_defaults",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": ""
+    },
+    {
+      "id": "GIRR-RW",
+      "area": "GIRR delta",
+      "requirement": "Risk weights of risk-free rates by tenor",
+      "source": "CRR Article 325ae(1), Table 3",
+      "mar": "MAR21.42",
+      "formula": "1.7% to 1.1% by tenor",
+      "parameters": [
+        "P_GIRR.GIRR_RW"
+      ],
+      "vba": [
+        "CORE_Params.GirrRiskWeight",
+        "CORE_SBM.DeltaRiskWeight"
+      ],
+      "reference": [
+        "delta_rw"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_girr_same_curve_two_tenors",
+        "tests/test_vba_engine.py::test_parameter_sheets_match_regulatory_defaults",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [
+        "GIRR|DELTA|*"
+      ],
+      "status": "covered",
+      "issue": null,
+      "note": ""
+    },
+    {
+      "id": "GIRR-RW-INFLATION-XCCY",
+      "area": "GIRR delta",
+      "requirement": "Risk weight of inflation and cross-currency basis",
+      "source": "CRR Article 325ae(2)",
+      "mar": "MAR21.43",
+      "formula": "1.6%",
+      "parameters": [
+        "P_GIRR.GIRR_PARAMS.RW_INFLATION",
+        "P_GIRR.GIRR_PARAMS.RW_XCCY"
+      ],
+      "vba": [
+        "CORE_Params.GirrRiskWeight"
+      ],
+      "reference": [
+        "delta_rw"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_girr_different_curves_inflation_and_xccy",
+        "tests/test_vba_engine.py::test_parameter_sheets_match_regulatory_defaults",
+        "tests/test_vba_engine.py::test_girr_and_fx_crr_parameters_reconcile"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": ""
+    },
+    {
+      "id": "GIRR-SQRT2",
+      "area": "GIRR delta",
+      "requirement": "Most liquid currencies and the domestic currency",
+      "source": "CRR Article 325ae(3); Delegated Regulation (EU) 2022/2058, Annex I",
+      "mar": "MAR21.44",
+      "formula": "RW / sqrt(2), also for inflation and cross-currency basis",
+      "parameters": [
+        "Control.SETTINGS.GIRR_SPECIFIED_CCY_DISCRETION",
+        "Control.SETTINGS.REPORTING_CCY",
+        "P_GIRR.GIRR_SPECIFIED_CCY",
+        "P_GIRR.GIRR_PARAMS.SPECIFIED_DIVISOR"
+      ],
+      "vba": [
+        "CORE_Params.GirrRiskWeight",
+        "CORE_Params.ReportingCcy"
+      ],
+      "reference": [
+        "delta_rw"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_girr_most_liquid_currencies_divide_by_sqrt2",
+        "tests/test_vba_engine.py::test_parameter_sheets_match_regulatory_defaults",
+        "tests/test_vba_engine.py::test_sqrt2_switches_off_multiply_the_girr_and_fx_delta",
+        "tests/test_vba_engine.py::test_girr_and_fx_crr_parameters_reconcile"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": "The domestic currency is the reporting currency (decision O1)."
+    },
+    {
+      "id": "GIRR-RHO-TENOR",
+      "area": "GIRR delta",
+      "requirement": "Correlation of two tenors of one curve",
+      "source": "CRR Article 325af(2)",
+      "mar": "MAR21.46",
+      "formula": "max(exp(-3% x |T_k - T_l| / min(T_k, T_l)), 40%)",
+      "parameters": [
+        "P_GIRR.GIRR_PARAMS.THETA",
+        "P_GIRR.GIRR_PARAMS.RHO_FLOOR"
+      ],
+      "vba": [
+        "CORE_Params.GirrTenorCorrelation",
+        "CORE_SBM.DeltaCorrelation"
+      ],
+      "reference": [
+        "delta_rho"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_girr_same_curve_two_tenors",
+        "tests/test_reference.py::test_girr_tenor_correlation_floor",
+        "tests/test_vba_engine.py::test_parameter_sheets_match_regulatory_defaults",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": ""
+    },
+    {
+      "id": "GIRR-RHO-CURVE",
+      "area": "GIRR delta",
+      "requirement": "Correlation of two curves of one currency",
+      "source": "CRR Article 325af(1) and (3)",
+      "mar": "MAR21.45, MAR21.47",
+      "formula": "99.90%, times the tenor correlation",
+      "parameters": [
+        "P_GIRR.GIRR_PARAMS.RHO_DIFF_CURVE"
+      ],
+      "vba": [
+        "CORE_Params.GirrRhoDiffCurve",
+        "CORE_SBM.DeltaCorrelation"
+      ],
+      "reference": [
+        "delta_rho"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_girr_different_curves_inflation_and_xccy",
+        "tests/test_vba_engine.py::test_parameter_sheets_match_regulatory_defaults",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": ""
+    },
+    {
+      "id": "GIRR-RHO-INFLATION",
+      "area": "GIRR delta",
+      "requirement": "Correlation of inflation with a risk-free rate",
+      "source": "CRR Article 325af(4)",
+      "mar": "MAR21.48",
+      "formula": "40%",
+      "parameters": [
+        "P_GIRR.GIRR_PARAMS.RHO_INFLATION"
+      ],
+      "vba": [
+        "CORE_Params.GirrRhoInflation",
+        "CORE_SBM.DeltaCorrelation"
+      ],
+      "reference": [
+        "delta_rho"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_girr_different_curves_inflation_and_xccy",
+        "tests/test_vba_engine.py::test_parameter_sheets_match_regulatory_defaults",
+        "tests/test_vba_engine.py::test_girr_and_fx_crr_parameters_reconcile"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": ""
+    },
+    {
+      "id": "GIRR-RHO-XCCY",
+      "area": "GIRR delta",
+      "requirement": "Correlation of a cross-currency basis with any other risk factor",
+      "source": "CRR Article 325af(5)",
+      "mar": "MAR21.49",
+      "formula": "0%",
+      "parameters": [
+        "P_GIRR.GIRR_PARAMS.RHO_XCCY"
+      ],
+      "vba": [
+        "CORE_Params.GirrRhoXccy",
+        "CORE_SBM.DeltaCorrelation"
+      ],
+      "reference": [
+        "delta_rho"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_girr_different_curves_inflation_and_xccy",
+        "tests/test_vba_engine.py::test_parameter_sheets_match_regulatory_defaults",
+        "tests/test_vba_engine.py::test_girr_and_fx_parameters_carry_other_values"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": ""
+    },
+    {
+      "id": "GIRR-INFLATION-FACTOR",
+      "area": "GIRR delta",
+      "requirement": "One inflation risk factor per currency",
+      "source": "CRR Article 325l(5)",
+      "mar": "MAR21.8(2)",
+      "formula": "the inflation sensitivities of a currency net into one",
+      "parameters": [
+        "P_GIRR.GIRR_PARAMS.INFLATION_RISK_FACTOR"
+      ],
+      "vba": [
+        "CORE_Params.GirrInflationPerCurrency",
+        "CORE_SBM.LoadDelta"
+      ],
+      "reference": [
+        "inflation_qualifier",
+        "delta_risk_factors"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_girr_inflation_is_one_risk_factor_per_currency",
+        "tests/test_vba_engine.py::test_girr_and_fx_crr_parameters_reconcile",
+        "tests/test_vba_engine.py::test_girr_and_fx_parameters_carry_other_values"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": "MAR21.47 FAQ1 has one risk factor per inflation curve: the value CURVE of the parameter."
+    },
+    {
+      "id": "GIRR-XCCY-BASES",
+      "area": "GIRR delta",
+      "requirement": "Cross-currency basis over the euro or the US dollar only",
+      "source": "CRR Article 325l(6)",
+      "mar": "MAR21.8(3)",
+      "formula": "a row with another basis is rejected and logged",
+      "parameters": [
+        "P_GIRR.GIRR_XCCY_BASES"
+      ],
+      "vba": [
+        "CORE_Params.GirrXccyBaseAdmitted",
+        "CORE_Params.GirrXccyBases",
+        "CORE_SBM.LoadDelta"
+      ],
+      "reference": [
+        "xccy_base_admitted"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_girr_cross_currency_basis_is_over_an_admitted_base",
+        "tests/test_vba_engine.py::test_girr_and_fx_crr_parameters_reconcile",
+        "tests/test_vba_engine.py::test_girr_and_fx_parameters_carry_other_values"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": ""
+    },
+    {
+      "id": "GIRR-GAMMA",
+      "area": "GIRR delta",
+      "requirement": "Correlation across currencies",
+      "source": "CRR Article 325ag(1)",
+      "mar": "MAR21.50",
+      "formula": "gamma = 50%",
+      "parameters": [
+        "P_GIRR.GIRR_PARAMS.GAMMA"
+      ],
+      "vba": [
+        "CORE_Params.BucketGamma",
+        "CORE_SBM.CrossBucketCorrelation"
+      ],
+      "reference": [
+        "gamma"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_girr_two_currencies",
+        "tests/test_vba_engine.py::test_parameter_sheets_match_regulatory_defaults",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": ""
+    },
+    {
+      "id": "GIRR-GAMMA-ERM2",
+      "area": "GIRR delta",
+      "requirement": "Correlation between the euro and an ERM II currency",
+      "source": "CRR Article 325ag(2)",
+      "mar": "",
+      "formula": "gamma = 80%",
+      "parameters": [
+        "P_GIRR.GIRR_GAMMA_PAIRS"
+      ],
+      "vba": [
+        "CORE_Params.BucketGamma"
+      ],
+      "reference": [
+        "gamma"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_girr_gamma_between_the_euro_and_an_erm2_currency",
+        "tests/test_vba_engine.py::test_parameter_sheets_match_regulatory_defaults",
+        "tests/test_vba_engine.py::test_girr_and_fx_crr_parameters_reconcile"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": "The table holds the Danish krone (decision O8)."
+    },
+    {
+      "id": "CSR-RISK-FACTORS",
+      "area": "CSR non-securitization delta",
+      "requirement": "Risk factors: issuer, bond or CDS curve, tenor",
+      "source": "CRR Article 325m(1)",
+      "mar": "MAR21.9(1)",
+      "formula": "vertices 0.5, 1, 3, 5, 10 years",
+      "parameters": [
+        "P_General.VERTICES.CSR_TENORS"
+      ],
+      "vba": [
+        "CORE_SBM.LoadDelta",
+        "CORE_Params.IsValidCsrTenor"
+      ],
+      "reference": [
+        "delta_risk_factors"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_csr_bond_cds_basis_and_index_bucket",
+        "tests/test_reference.py::test_fractional_bucket_is_rejected",
+        "tests/test_vba_engine.py::test_parameter_sheets_match_regulatory_defaults",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": ""
+    },
+    {
+      "id": "CSR-BUCKETS-RW",
+      "area": "CSR non-securitization delta",
+      "requirement": "Buckets and risk weights",
+      "source": "CRR Article 325ah(1), Table 4",
+      "mar": "MAR21.51, MAR21.53",
+      "formula": "20 buckets, 0.5% to 12%",
+      "parameters": [
+        "P_CSR.CSR_BUCKETS"
+      ],
+      "vba": [
+        "CORE_Params.CsrRiskWeight",
+        "CORE_Params.CsrBucketOf",
+        "CORE_SBM.DeltaRiskWeight"
+      ],
+      "reference": [
+        "delta_rw",
+        "csr_bucket_of"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_csr_bond_cds_basis_and_index_bucket",
+        "tests/test_vba_engine.py::test_parameter_sheets_match_regulatory_defaults",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [
+        "CSR_NS|DELTA|*"
+      ],
+      "status": "covered",
+      "issue": null,
+      "note": ""
+    },
+    {
+      "id": "CSR-BUCKET-10",
+      "area": "CSR non-securitization delta",
+      "requirement": "Two risk weights in bucket 10, by credit quality step",
+      "source": "CRR Article 325ah(1), Table 4",
+      "mar": "MAR21.53 fn 17",
+      "formula": "10A: 1.5% (step 1); 10B: 2.5% (steps 2 to 3); both aggregate in bucket 10",
+      "parameters": [
+        "P_CSR.CSR_BUCKETS.10A",
+        "P_CSR.CSR_BUCKETS.10B"
+      ],
+      "vba": [
+        "CORE_Params.CsrSubBuckets",
+        "CORE_Params.CsrHasRiskWeight",
+        "CORE_Params.CsrBucketOf"
+      ],
+      "reference": [
+        "csr_sub_buckets",
+        "aggregation_bucket",
+        "csr_bucket"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_csr_bucket_10_sub_buckets",
+        "tests/test_reference.py::test_csr_bucket_10_vega_and_curvature_take_the_bucket",
+        "tests/test_vba_engine.py::test_csr_sub_buckets_reconcile"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": ""
+    },
+    {
+      "id": "CSR-RHO",
+      "area": "CSR non-securitization delta",
+      "requirement": "Correlation within a bucket",
+      "source": "CRR Article 325ai(1)",
+      "mar": "MAR21.54, MAR21.55",
+      "formula": "rho = name (35%; 80% in the index buckets) x tenor (65%) x basis (99.90%)",
+      "parameters": [
+        "P_CSR.CSR_PARAMS.RHO_NAME",
+        "P_CSR.CSR_PARAMS.RHO_NAME_INDEX",
+        "P_CSR.CSR_PARAMS.RHO_TENOR",
+        "P_CSR.CSR_PARAMS.RHO_BASIS"
+      ],
+      "vba": [
+        "CORE_Params.CsrNameCorrelation",
+        "CORE_Params.CsrRhoTenor",
+        "CORE_Params.CsrRhoBasis",
+        "CORE_SBM.CsrIssuerCorrelation",
+        "CORE_SBM.DeltaCorrelation"
+      ],
+      "reference": [
+        "delta_rho",
+        "_issuer_rho"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_csr_bond_cds_basis_and_index_bucket",
+        "tests/test_reference.py::test_csr_alternative_sb",
+        "tests/test_vba_engine.py::test_parameter_sheets_match_regulatory_defaults",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": ""
+    },
+    {
+      "id": "CSR-OTHER-SECTOR",
+      "area": "CSR non-securitization delta",
+      "requirement": "Bucket 18, other sector",
+      "source": "CRR Article 325ai(2)",
+      "mar": "MAR21.56(1)",
+      "formula": "K_18 = sum_k |WS_k|; inside the square root across buckets, with gamma = 0%",
+      "parameters": [],
+      "vba": [
+        "CORE_Params.IsOtherBucket",
+        "CORE_SBM.ComputeRiskClass"
+      ],
+      "reference": [
+        "is_other",
+        "sbm_component"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_csr_other_sector_bucket_inside_the_square_root_with_zero_gamma",
+        "tests/test_reference.py::test_csr_other_sector_bucket_counts_in_the_radicand",
+        "tests/test_vba_engine.py::test_alternative_sb_and_other_bucket_reconcile"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": ""
+    },
+    {
+      "id": "CSR-GAMMA",
+      "area": "CSR non-securitization delta",
+      "requirement": "Correlation across buckets",
+      "source": "CRR Article 325aj, Table 5",
+      "mar": "MAR21.57",
+      "formula": "gamma = gamma(rating) x gamma(sector)",
+      "parameters": [
+        "P_CSR.CSR_GAMMA_SECTOR",
+        "P_CSR.CSR_GAMMA_RATING"
+      ],
+      "vba": [
+        "CORE_Params.BucketGamma",
+        "CORE_SBM.CrossBucketCorrelation"
+      ],
+      "reference": [
+        "gamma"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_csr_cross_bucket_gamma",
+        "tests/test_reference.py::test_csr_rating_gamma_follows_article_325aj_on_every_pair",
+        "tests/test_reference.py::test_csr_sector_table_other_sector_column",
+        "tests/test_vba_engine.py::test_parameter_sheets_match_regulatory_defaults",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": "The rating factor follows the literal reading of decision O3."
+    },
+    {
+      "id": "EQ-RISK-FACTORS",
+      "area": "Equity delta",
+      "requirement": "Risk factors: spot price and repo rate per name",
+      "source": "CRR Article 325o(2)",
+      "mar": "MAR21.12(1)",
+      "formula": "one spot and one repo risk factor per equity name",
+      "parameters": [],
+      "vba": [
+        "CORE_SBM.LoadDelta"
+      ],
+      "reference": [
+        "delta_risk_factors"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_equity_spot_repo_and_names",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": ""
+    },
+    {
+      "id": "EQ-BUCKETS-RW",
+      "area": "Equity delta",
+      "requirement": "Buckets and risk weights",
+      "source": "CRR Article 325ap, Table 8",
+      "mar": "MAR21.72, MAR21.77",
+      "formula": "spot 15% to 70%; repo 0.15% to 0.70%",
+      "parameters": [
+        "P_EQ.EQ_BUCKETS"
+      ],
+      "vba": [
+        "CORE_Params.EqRiskWeight",
+        "CORE_SBM.DeltaRiskWeight"
+      ],
+      "reference": [
+        "delta_rw"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_equity_spot_repo_and_names",
+        "tests/test_vba_engine.py::test_parameter_sheets_match_regulatory_defaults",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [
+        "EQ|DELTA|*"
+      ],
+      "status": "covered",
+      "issue": null,
+      "note": ""
+    },
+    {
+      "id": "EQ-RHO",
+      "area": "Equity delta",
+      "requirement": "Correlation within a bucket",
+      "source": "CRR Article 325aq(1)-(4)",
+      "mar": "MAR21.78",
+      "formula": "spot and repo of one name 99.90%; two names 15%, 25%, 7.5%, 12.5% or 80% by bucket; a spot and a repo of two names: the product",
+      "parameters": [
+        "P_EQ.EQ_PARAMS.RHO_SPOT_REPO",
+        "P_EQ.EQ_BUCKETS"
+      ],
+      "vba": [
+        "CORE_Params.EqNameCorrelation",
+        "CORE_Params.EqRhoSpotRepo",
+        "CORE_SBM.EqIssuerCorrelation",
+        "CORE_SBM.DeltaCorrelation"
+      ],
+      "reference": [
+        "delta_rho",
+        "_issuer_rho"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_equity_spot_repo_and_names",
+        "tests/test_vba_engine.py::test_parameter_sheets_match_regulatory_defaults",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": "Two repo rates in the index buckets 12 and 13 take 80% (decision O4)."
+    },
+    {
+      "id": "EQ-OTHER-SECTOR",
+      "area": "Equity delta",
+      "requirement": "Bucket 11, other sector",
+      "source": "CRR Article 325aq(5)",
+      "mar": "MAR21.79(1)",
+      "formula": "K_11 = sum_k |WS_k|; inside the square root across buckets, with gamma = 0%",
+      "parameters": [],
+      "vba": [
+        "CORE_Params.IsOtherBucket",
+        "CORE_SBM.ComputeRiskClass"
+      ],
+      "reference": [
+        "is_other",
+        "sbm_component"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_equity_other_sector_bucket_sums_absolute_values",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": ""
+    },
+    {
+      "id": "EQ-GAMMA",
+      "area": "Equity delta",
+      "requirement": "Correlation across buckets",
+      "source": "CRR Article 325ar",
+      "mar": "MAR21.80",
+      "formula": "15%; 0% with bucket 11; 75% between 12 and 13; 45% between 12 or 13 and 1 to 10",
+      "parameters": [
+        "P_EQ.EQ_GAMMA"
+      ],
+      "vba": [
+        "CORE_Params.BucketGamma",
+        "CORE_SBM.CrossBucketCorrelation"
+      ],
+      "reference": [
+        "gamma"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_equity_cross_bucket_index",
+        "tests/test_reference.py::test_equity_other_sector_bucket_sums_absolute_values",
+        "tests/test_vba_engine.py::test_parameter_sheets_match_regulatory_defaults",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": ""
+    },
+    {
+      "id": "COM-RISK-FACTORS",
+      "area": "Commodity delta",
+      "requirement": "Risk factors: commodity, delivery location, tenor",
+      "source": "CRR Article 325p(2)",
+      "mar": "MAR21.13(1)",
+      "formula": "vertices 0.25 to 30 years",
+      "parameters": [
+        "P_General.VERTICES.COM_TENORS"
+      ],
+      "vba": [
+        "CORE_SBM.LoadDelta",
+        "CORE_Params.IsValidComTenor"
+      ],
+      "reference": [
+        "delta_risk_factors"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_commodity_tenor_and_location",
+        "tests/test_vba_engine.py::test_parameter_sheets_match_regulatory_defaults",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": ""
+    },
+    {
+      "id": "COM-SPOT-VERTEX",
+      "area": "Commodity delta",
+      "requirement": "A spot sensitivity goes to the shortest vertex",
+      "source": "CRR Article 325p(2)",
+      "mar": "MAR21.13(1)",
+      "formula": "tenor 0 -> 0.25 years, with a warning in the log",
+      "parameters": [
+        "P_COM.COM_PARAMS.SPOT_VERTEX"
+      ],
+      "vba": [
+        "CORE_Params.ComSpotVertex",
+        "CORE_SBM.LoadDelta"
+      ],
+      "reference": [
+        "com_tenor"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_commodity_spot_sensitivity_goes_to_the_shortest_vertex",
+        "tests/test_vba_engine.py::test_commodity_crr_parameters_reconcile",
+        "tests/test_vba_engine.py::test_commodity_parameters_carry_other_values"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": "The CRR has no 0-year vertex, which MAR21.13(1) has: decision O6."
+    },
+    {
+      "id": "COM-BUCKETS-RW",
+      "area": "Commodity delta",
+      "requirement": "Buckets and risk weights",
+      "source": "CRR Article 325as, Table 9",
+      "mar": "MAR21.82",
+      "formula": "11 buckets, with 3a (EU ETS carbon trading, 40%) and 3b (other carbon trading, 60%); 20% to 80%",
+      "parameters": [
+        "P_COM.COM_BUCKETS"
+      ],
+      "vba": [
+        "CORE_Params.ComRiskWeight",
+        "CORE_SBM.DeltaRiskWeight"
+      ],
+      "reference": [
+        "delta_rw"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_commodity_carbon_trading_buckets",
+        "tests/test_reference.py::test_commodity_tenor_and_location",
+        "tests/test_vba_engine.py::test_parameter_sheets_match_regulatory_defaults",
+        "tests/test_vba_engine.py::test_commodity_crr_parameters_reconcile",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [
+        "COM|DELTA|*"
+      ],
+      "status": "covered",
+      "issue": null,
+      "note": ""
+    },
+    {
+      "id": "COM-RHO",
+      "area": "Commodity delta",
+      "requirement": "Correlation within a bucket",
+      "source": "CRR Article 325at",
+      "mar": "MAR21.83",
+      "formula": "rho = commodity (Table 10) x tenor (99%) x delivery location (99.90%)",
+      "parameters": [
+        "P_COM.COM_BUCKETS",
+        "P_COM.COM_PARAMS.RHO_TENOR",
+        "P_COM.COM_PARAMS.RHO_BASIS"
+      ],
+      "vba": [
+        "CORE_Params.ComCommodityCorrelation",
+        "CORE_Params.ComRhoTenor",
+        "CORE_Params.ComRhoBasis",
+        "CORE_SBM.ComUnderlyingCorrelation",
+        "CORE_SBM.DeltaCorrelation"
+      ],
+      "reference": [
+        "delta_rho",
+        "com_rho_tenor"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_commodity_tenor_and_location",
+        "tests/test_vba_engine.py::test_parameter_sheets_match_regulatory_defaults",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": "Buckets 3, 3a and 3b take the one row of Table 10 for electricity and carbon trading (decision O5)."
+    },
+    {
+      "id": "COM-RHO-TENOR-ETS",
+      "area": "Commodity delta",
+      "requirement": "Tenor correlation of EU ETS carbon trading, until December 31, 2029",
+      "source": "Delegated Regulation (EU) 2026/1221, Article 495r",
+      "mar": "",
+      "formula": "tenor correlation of bucket 3a = 99% / 99.1%",
+      "parameters": [
+        "P_COM.COM_BUCKETS.3A"
+      ],
+      "vba": [
+        "CORE_Params.ComRhoTenor"
+      ],
+      "reference": [
+        "com_rho_tenor"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_commodity_tenor_correlation_of_eu_ets_carbon_trading",
+        "tests/test_vba_engine.py::test_commodity_crr_parameters_reconcile",
+        "tests/test_vba_engine.py::test_commodity_parameters_carry_other_values"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": ""
+    },
+    {
+      "id": "COM-GAMMA",
+      "area": "Commodity delta",
+      "requirement": "Correlation across buckets",
+      "source": "CRR Article 325au",
+      "mar": "MAR21.85",
+      "formula": "20% within buckets 1 to 10; 0% with bucket 11",
+      "parameters": [
+        "P_COM.COM_GAMMA"
+      ],
+      "vba": [
+        "CORE_Params.BucketGamma",
+        "CORE_SBM.CrossBucketCorrelation"
+      ],
+      "reference": [
+        "gamma"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_commodity_carbon_trading_buckets",
+        "tests/test_vba_engine.py::test_parameter_sheets_match_regulatory_defaults",
+        "tests/test_vba_engine.py::test_commodity_crr_parameters_reconcile",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": ""
+    },
+    {
+      "id": "FX-RISK-FACTORS",
+      "area": "FX delta",
+      "requirement": "Risk factors: one per currency against the reporting currency",
+      "source": "CRR Article 325q(1) and (4)",
+      "mar": "MAR21.14(1) and (4)",
+      "formula": "the reporting currency is no risk factor; onshore and offshore variants are one",
+      "parameters": [
+        "Control.SETTINGS.REPORTING_CCY"
+      ],
+      "vba": [
+        "CORE_SBM.LoadDelta",
+        "CORE_Params.ReportingCcy"
+      ],
+      "reference": [
+        "delta_risk_factors"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_fx_reporting_currency_is_not_a_risk_factor",
+        "tests/test_reference.py::test_delta_fx_takes_no_sub_type",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": ""
+    },
+    {
+      "id": "FX-RW",
+      "area": "FX delta",
+      "requirement": "Risk weight",
+      "source": "CRR Article 325av(1)",
+      "mar": "MAR21.87",
+      "formula": "15%",
+      "parameters": [
+        "P_FX.FX_PARAMS.RW"
+      ],
+      "vba": [
+        "CORE_Params.FxRiskWeight",
+        "CORE_SBM.DeltaRiskWeight"
+      ],
+      "reference": [
+        "fx_rw"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_fx_buckets_and_specified_pairs",
+        "tests/test_vba_engine.py::test_parameter_sheets_match_regulatory_defaults",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [
+        "FX|DELTA|*"
+      ],
+      "status": "covered",
+      "issue": null,
+      "note": ""
+    },
+    {
+      "id": "FX-SQRT2",
+      "area": "FX delta",
+      "requirement": "Most liquid currency pairs",
+      "source": "CRR Article 325av(4); Delegated Regulation (EU) 2022/2058, Annex II",
+      "mar": "MAR21.88",
+      "formula": "RW / sqrt(2) for the 202 listed pairs",
+      "parameters": [
+        "Control.SETTINGS.FX_SPECIFIED_PAIR_DISCRETION",
+        "P_FX.FX_SPECIFIED_PAIRS",
+        "P_FX.FX_PARAMS.SPECIFIED_DIVISOR",
+        "P_FX.FX_PARAMS.FIRST_ORDER_CROSSES"
+      ],
+      "vba": [
+        "CORE_Params.FxRiskWeight"
+      ],
+      "reference": [
+        "fx_rw",
+        "fx_pair_specified",
+        "ccy_pair"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_fx_buckets_and_specified_pairs",
+        "tests/test_reference.py::test_most_liquid_pairs_of_the_annex",
+        "tests/test_reference.py::test_fx_first_order_crosses",
+        "tests/test_vba_engine.py::test_parameter_sheets_match_regulatory_defaults",
+        "tests/test_vba_engine.py::test_sqrt2_switches_off_multiply_the_girr_and_fx_delta",
+        "tests/test_vba_engine.py::test_girr_and_fx_parameters_carry_other_values"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": "The first-order crosses of MAR21.88 footnote 23 are a parameter, off in the CRR3 profile."
+    },
+    {
+      "id": "FX-RW-PAIRS",
+      "area": "FX delta",
+      "requirement": "Risk weight of an ERM II currency against the euro, and of a permitted constant peg",
+      "source": "CRR Article 325av(2), (3) and (5)",
+      "mar": "",
+      "formula": "the weight of the pair (2.25% for the Danish krone), or 15% divided by 3 or by 2",
+      "parameters": [
+        "P_FX.FX_RW_PAIRS"
+      ],
+      "vba": [
+        "CORE_Params.FxRiskWeight"
+      ],
+      "reference": [
+        "fx_rw"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_fx_erm2_currency_and_permitted_peg",
+        "tests/test_vba_engine.py::test_parameter_sheets_match_regulatory_defaults",
+        "tests/test_vba_engine.py::test_girr_and_fx_crr_parameters_reconcile",
+        "tests/test_vba_engine.py::test_girr_and_fx_parameters_carry_other_values"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": "No pair with the permission of Article 325av(5) is entered (decision O8)."
+    },
+    {
+      "id": "FX-GAMMA",
+      "area": "FX delta",
+      "requirement": "Correlation across currencies",
+      "source": "CRR Article 325aw",
+      "mar": "MAR21.89",
+      "formula": "gamma = 60%",
+      "parameters": [
+        "P_FX.FX_PARAMS.GAMMA"
+      ],
+      "vba": [
+        "CORE_Params.BucketGamma",
+        "CORE_SBM.CrossBucketCorrelation"
+      ],
+      "reference": [
+        "gamma"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_fx_buckets_and_specified_pairs",
+        "tests/test_reference.py::test_vega_across_buckets_uses_the_delta_gamma",
+        "tests/test_vba_engine.py::test_parameter_sheets_match_regulatory_defaults",
+        "tests/test_vba_engine.py::test_girr_and_fx_crr_parameters_reconcile",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": ""
+    },
+    {
+      "id": "VEGA-RISK-FACTORS",
+      "area": "Vega",
+      "requirement": "Risk factors: the underlying and the option maturity",
+      "source": "CRR Articles 325l(7), 325m(2), 325o(3), 325p(3), 325q(2)",
+      "mar": "MAR21.8(4), MAR21.9(2), MAR21.12(2), MAR21.13(2), MAR21.14(2)",
+      "formula": "option maturities 0.5, 1, 3, 5, 10 years; GIRR also the underlying maturity; no vega for equity repo rates",
+      "parameters": [
+        "P_General.VERTICES.VEGA_MATURITIES"
+      ],
+      "vba": [
+        "CORE_SBM.LoadVega",
+        "CORE_SBM.IsNameSubType",
+        "CORE_Params.IsValidVegaMaturity"
+      ],
+      "reference": [
+        "vega_risk_factors",
+        "_same_name_sub_type"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_vega_girr_underlying_maturity",
+        "tests/test_reference.py::test_vega_sub_types_outside_girr",
+        "tests/test_reference.py::test_vega_girr_invalid_rows_are_skipped",
+        "tests/test_vba_engine.py::test_parameter_sheets_match_regulatory_defaults",
+        "tests/test_vba_engine.py::test_undefined_vega_and_curvature_sub_types_are_rejected",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": ""
+    },
+    {
+      "id": "VEGA-GIRR-INFLATION-XCCY",
+      "area": "Vega",
+      "requirement": "GIRR vega of inflation and cross-currency basis",
+      "source": "CRR Article 325l(7)",
+      "mar": "MAR21.8 FAQ4",
+      "formula": "risk factors along the option maturity only; underlying correlations of Article 325af",
+      "parameters": [],
+      "vba": [
+        "CORE_SBM.LoadVega",
+        "CORE_SBM.GirrVegaUnderlyingCorrelation"
+      ],
+      "reference": [
+        "_girr_vega_factor",
+        "_girr_vega_rho"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_vega_girr_inflation_and_xccy_risk_factors",
+        "tests/test_reference.py::test_vega_girr_inflation_nets_per_currency_and_xccy_needs_an_admitted_base",
+        "tests/test_reference.py::test_vega_girr_same_inflation_curve_correlates_by_option_maturity_only",
+        "tests/test_vba_engine.py::test_girr_vega_inflation_and_xccy_reconcile",
+        "tests/test_vba_engine.py::test_girr_and_fx_crr_parameters_reconcile"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": "The CRR names risk-free rates only; the two sub-types follow the Basel FAQ (decision O2)."
+    },
+    {
+      "id": "VEGA-RW",
+      "area": "Vega",
+      "requirement": "Vega risk weights",
+      "source": "CRR Article 325ax(2), Table 1",
+      "mar": "MAR21.92",
+      "formula": "100%; 77.78% for equity large cap and indices",
+      "parameters": [
+        "P_General.VEGA_RW"
+      ],
+      "vba": [
+        "CORE_Params.VegaRiskWeight",
+        "CORE_SBM.LoadVega"
+      ],
+      "reference": [
+        "vega_rw"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_vega_risk_weights",
+        "tests/test_reference.py::test_vega_risk_weight_table_carries_other_values",
+        "tests/test_vba_engine.py::test_parameter_sheets_match_regulatory_defaults",
+        "tests/test_vba_engine.py::test_vega_risk_weights_reconcile",
+        "tests/test_vba_engine.py::test_vega_risk_weights_carry_other_values",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [
+        "GIRR|VEGA|*",
+        "CSR_NS|VEGA|*",
+        "EQ|VEGA|*",
+        "COM|VEGA|*",
+        "FX|VEGA|*"
+      ],
+      "status": "covered",
+      "issue": null,
+      "note": ""
+    },
+    {
+      "id": "VEGA-RHO",
+      "area": "Vega",
+      "requirement": "Vega correlation within a bucket",
+      "source": "CRR Article 325ay(1) and (2)",
+      "mar": "MAR21.93, MAR21.94",
+      "formula": "min(rho(option maturity) x rho(underlying), 1); rho(option maturity) = exp(-1% x |T_k - T_l| / min(T_k, T_l))",
+      "parameters": [
+        "P_General.VEGA.ALPHA"
+      ],
+      "vba": [
+        "CORE_SBM.VegaCorrelation",
+        "CORE_SBM.MaturityCorrelation",
+        "CORE_SBM.UnderlyingCorrelation",
+        "CORE_SBM.GirrVegaUnderlyingCorrelation",
+        "CORE_Params.VegaAlpha"
+      ],
+      "reference": [
+        "vega_rho",
+        "_mat_rho",
+        "_name_rho",
+        "_girr_vega_rho"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_vega_option_maturity_correlation",
+        "tests/test_reference.py::test_vega_girr_underlying_maturity",
+        "tests/test_reference.py::test_csr_vega_uses_name_correlation_only",
+        "tests/test_vba_engine.py::test_parameter_sheets_match_regulatory_defaults",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": "Outside GIRR the underlying correlation is the delta correlation of the name or of the commodity (MAR21.94 FAQ)."
+    },
+    {
+      "id": "VEGA-GAMMA",
+      "area": "Vega",
+      "requirement": "Vega correlation across buckets",
+      "source": "CRR Article 325ay(3)",
+      "mar": "MAR21.95",
+      "formula": "the gamma of delta",
+      "parameters": [],
+      "vba": [
+        "CORE_SBM.CrossBucketCorrelation",
+        "CORE_Params.BucketGamma"
+      ],
+      "reference": [
+        "gamma",
+        "sbm_component"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_vega_across_buckets_uses_the_delta_gamma",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": ""
+    },
+    {
+      "id": "CURV-RISK-FACTORS",
+      "area": "Curvature",
+      "requirement": "Risk factors: one per curve, name, commodity or currency",
+      "source": "CRR Articles 325l(8)-(9), 325m(3)-(4), 325o(4), 325p(4), 325q(3)",
+      "mar": "MAR21.8(5), MAR21.9(3), MAR21.12(3), MAR21.13(3), MAR21.14(3)",
+      "formula": "CVR+ and CVR- are inputs; no curvature for inflation, cross-currency basis and equity repo rates",
+      "parameters": [],
+      "vba": [
+        "CORE_SBM.LoadCurvature",
+        "CORE_SBM.IsNameSubType"
+      ],
+      "reference": [
+        "curvature_risk_factors"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_curvature_rejects_sub_types_without_curvature",
+        "tests/test_reference.py::test_csr_and_commodity_curvature_risk_factors",
+        "tests/test_vba_engine.py::test_undefined_vega_and_curvature_sub_types_are_rejected",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": ""
+    },
+    {
+      "id": "CURV-KB",
+      "area": "Curvature",
+      "requirement": "Curvature within a bucket",
+      "source": "CRR Article 325g(4)",
+      "mar": "MAR21.5(3)",
+      "formula": "K_b = max(K+, K-); K+- = sqrt(max(0, sum_k max(CVR_k, 0)^2 + sum_k sum_l<>k rho_kl CVR_k CVR_l psi)); psi = 0 when both CVR are negative",
+      "parameters": [],
+      "vba": [
+        "CORE_SBM.ComputeRiskClass",
+        "CORE_SBM.Psi",
+        "CORE_SBM.PairCorrelation"
+      ],
+      "reference": [
+        "sbm_component",
+        "_psi_matrix"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_curvature_bucket_selection_and_psi",
+        "tests/test_reference.py::test_curvature_both_negative_has_no_cross_term",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [
+        "GIRR|CURVATURE|*",
+        "CSR_NS|CURVATURE|*",
+        "EQ|CURVATURE|*",
+        "COM|CURVATURE|*",
+        "FX|CURVATURE|*"
+      ],
+      "status": "covered",
+      "issue": null,
+      "note": "When K+ = K-, the scenario with the larger sum of CVR is kept, as in MAR21.5(3)."
+    },
+    {
+      "id": "CURV-OTHER-SECTOR",
+      "area": "Curvature",
+      "requirement": "Curvature of the other-sector buckets",
+      "source": "CRR Article 325g(5)",
+      "mar": "MAR21.5(3)",
+      "formula": "K_b = max(sum_k max(CVR+_k, 0), sum_k max(CVR-_k, 0))",
+      "parameters": [],
+      "vba": [
+        "CORE_Params.IsOtherBucket",
+        "CORE_SBM.ComputeRiskClass"
+      ],
+      "reference": [
+        "is_other",
+        "sbm_component"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_curvature_other_bucket",
+        "tests/test_reference.py::test_curvature_other_bucket_inside_the_square_root",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": ""
+    },
+    {
+      "id": "CURV-ACROSS",
+      "area": "Curvature",
+      "requirement": "Curvature across buckets",
+      "source": "CRR Article 325g(6)",
+      "mar": "MAR21.5(4)",
+      "formula": "sqrt(max(0, sum_b K_b^2 + sum_b sum_c<>b gamma_bc S_b S_c psi)); S_b = the sum of CVR of the scenario kept in the bucket",
+      "parameters": [],
+      "vba": [
+        "CORE_SBM.AcrossBuckets",
+        "CORE_SBM.Psi",
+        "CORE_SBM.CrossBucketCorrelation"
+      ],
+      "reference": [
+        "sbm_component",
+        "_psi_matrix"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_curvature_across_buckets_floor_at_zero",
+        "tests/test_reference.py::test_curvature_other_bucket_inside_the_square_root",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": ""
+    },
+    {
+      "id": "CURV-RHO",
+      "area": "Curvature",
+      "requirement": "Curvature correlations",
+      "source": "CRR Article 325ay(5)",
+      "mar": "MAR21.100, MAR21.101",
+      "formula": "the square of the delta correlations rho and gamma",
+      "parameters": [],
+      "vba": [
+        "CORE_SBM.CurvatureCorrelation",
+        "CORE_SBM.UnderlyingCorrelation",
+        "CORE_SBM.CrossBucketCorrelation"
+      ],
+      "reference": [
+        "curvature_rho",
+        "gamma"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_curvature_bucket_selection_and_psi",
+        "tests/test_reference.py::test_curvature_across_buckets_floor_at_zero",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": "Within a bucket the delta correlation is that of the name or of the commodity (MAR21.100 FAQ)."
+    },
+    {
+      "id": "CURV-FX-DIVISOR",
+      "area": "Curvature",
+      "requirement": "FX curvature divided by 1.5",
+      "source": "CRR Article 325q(5) and (6)",
+      "mar": "MAR21.98",
+      "formula": "CVR / 1.5 for options that do not reference the reporting currency; with permission, for every FX option",
+      "parameters": [
+        "Control.SETTINGS.FX_CURVATURE_DIVISOR",
+        "Control.SETTINGS.FX_CURVATURE_DIVISOR_ALL",
+        "P_FX.FX_PARAMS.CURVATURE_DIVISOR"
+      ],
+      "vba": [
+        "CORE_Params.FxCurvatureDivisor",
+        "CORE_SBM.LoadCurvature"
+      ],
+      "reference": [
+        "curvature_risk_factors"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_curvature_fx_divisor",
+        "tests/test_reference.py::test_curvature_reporting_ccy_flag_rejects_other_values",
+        "tests/test_reference.py::test_curvature_reporting_ccy_flag_accepts_true_false_or_blank",
+        "tests/test_vba_engine.py::test_variant_run_applies_discretions",
+        "tests/test_vba_engine.py::test_fx_curvature_divisor_all"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": "The workbook does not check the conditions of the permission."
+    },
+    {
+      "id": "DRC-GROSS-JTD",
+      "area": "Default risk charge, non-securitizations",
+      "requirement": "Gross jump-to-default amount",
+      "source": "CRR Article 325w(1), (2) and (5)",
+      "mar": "MAR22.11",
+      "formula": "long: max(LGD x notional + P&L, 0); short: min(LGD x notional + P&L, 0); P&L = market value - notional",
+      "parameters": [],
+      "vba": [
+        "CORE_DRC.RunDRC"
+      ],
+      "reference": [
+        "drc"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_drc_jtd_long_short_and_maturity",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": ""
+    },
+    {
+      "id": "DRC-LGD",
+      "area": "Default risk charge, non-securitizations",
+      "requirement": "Loss given default by seniority",
+      "source": "CRR Article 325w(3) and (6)",
+      "mar": "MAR22.12",
+      "formula": "equity and non-senior debt 100%; senior debt 75%; covered bonds 25%",
+      "parameters": [
+        "P_DRC.DRC_SENIORITY"
+      ],
+      "vba": [
+        "CORE_Params.DrcLGD",
+        "CORE_DRC.RunDRC"
+      ],
+      "reference": [
+        "drc"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_drc_jtd_long_short_and_maturity",
+        "tests/test_reference.py::test_drc_nonnumeric_maturity_or_lgd_is_rejected",
+        "tests/test_vba_engine.py::test_parameter_sheets_match_regulatory_defaults",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": "The optional LGD of a row is for the cases of Article 325w(7) (decision O7)."
+    },
+    {
+      "id": "DRC-NETTING",
+      "area": "Default risk charge, non-securitizations",
+      "requirement": "Net jump-to-default per obligor",
+      "source": "CRR Article 325x(1)",
+      "mar": "MAR22.19-MAR22.21",
+      "formula": "a short offsets a long of the same obligor when its seniority is the same or lower",
+      "parameters": [
+        "P_DRC.DRC_SENIORITY"
+      ],
+      "vba": [
+        "CORE_Params.DrcSeniorityRank",
+        "CORE_Params.DrcMaxRank",
+        "CORE_DRC.RunDRC"
+      ],
+      "reference": [
+        "drc"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_drc_seniority_offsetting",
+        "tests/test_vba_engine.py::test_parameter_sheets_match_regulatory_defaults",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": ""
+    },
+    {
+      "id": "DRC-MATURITY",
+      "area": "Default risk charge, non-securitizations",
+      "requirement": "Maturity scaling",
+      "source": "CRR Article 325x(2) and (3)",
+      "mar": "MAR22.15-MAR22.18",
+      "formula": "JTD x min(max(M, 0.25), 1)",
+      "parameters": [
+        "P_DRC.DRC_PARAMS.MIN_MATURITY",
+        "P_DRC.DRC_PARAMS.MAX_MATURITY"
+      ],
+      "vba": [
+        "CORE_Params.DrcMinMaturity",
+        "CORE_Params.DrcMaxMaturity",
+        "CORE_DRC.RunDRC"
+      ],
+      "reference": [
+        "drc"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_drc_jtd_long_short_and_maturity",
+        "tests/test_vba_engine.py::test_parameter_sheets_match_regulatory_defaults",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": ""
+    },
+    {
+      "id": "DRC-EQUITY-MATURITY",
+      "area": "Default risk charge, non-securitizations",
+      "requirement": "Maturity of a cash equity",
+      "source": "CRR Article 325x(4); Delegated Regulation (EU) 2026/1221, Article 495q(a)",
+      "mar": "MAR22.16",
+      "formula": "three months or one year; any maturity with EQUITY_ANY_MATURITY",
+      "parameters": [
+        "P_DRC.DRC_PARAMS.EQUITY_ANY_MATURITY"
+      ],
+      "vba": [
+        "CORE_DRC.IsAllowedEquityMaturity",
+        "CORE_Params.DrcEquityAnyMaturity"
+      ],
+      "reference": [
+        "drc"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_drc_cash_equity_maturity_is_three_months_or_one_year",
+        "tests/test_reference.py::test_drc_cash_equity_takes_any_maturity_with_the_parameter",
+        "tests/test_vba_engine.py::test_drc_crr_parameters_reconcile",
+        "tests/test_vba_engine.py::test_drc_cash_equity_takes_any_maturity_with_the_parameter"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": "The parameter is off; on, it is the relief of Article 495q(a) (decision O9)."
+    },
+    {
+      "id": "DRC-RW",
+      "area": "Default risk charge, non-securitizations",
+      "requirement": "Default risk weights by credit quality step",
+      "source": "CRR Article 325y(1), Table 2",
+      "mar": "MAR22.24",
+      "formula": "0.5%, 3%, 6%, 15%, 30%, 50%; unrated 15%; defaulted 100%",
+      "parameters": [
+        "P_DRC.DRC_RW"
+      ],
+      "vba": [
+        "CORE_Params.DrcRiskWeight",
+        "CORE_DRC.RunDRC"
+      ],
+      "reference": [
+        "drc"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_drc_risk_weights_by_credit_quality_step",
+        "tests/test_vba_engine.py::test_parameter_sheets_match_regulatory_defaults",
+        "tests/test_vba_engine.py::test_drc_crr_parameters_reconcile",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": ""
+    },
+    {
+      "id": "DRC-ZERO-RW",
+      "area": "Default risk charge, non-securitizations",
+      "requirement": "0% default risk weight",
+      "source": "CRR Article 325y(2)",
+      "mar": "MAR22.7",
+      "formula": "an exposure with 0% under the standardized approach for credit risk: credit quality ZERO_RW",
+      "parameters": [
+        "P_DRC.DRC_RW.ZERO_RW"
+      ],
+      "vba": [
+        "CORE_Params.DrcRiskWeight"
+      ],
+      "reference": [
+        "drc"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_drc_zero_risk_weight_exposure",
+        "tests/test_vba_engine.py::test_drc_crr_parameters_reconcile"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": "The bank enters ZERO_RW; the workbook does not derive it."
+    },
+    {
+      "id": "DRC-BUCKETS",
+      "area": "Default risk charge, non-securitizations",
+      "requirement": "Buckets: corporates, sovereigns, local governments and municipalities",
+      "source": "CRR Article 325y(3)",
+      "mar": "MAR22.22",
+      "formula": "no offsetting across buckets; an obligor is in one bucket",
+      "parameters": [
+        "P_DRC.DRC_BUCKETS"
+      ],
+      "vba": [
+        "CORE_Params.IsValidDrcBucket",
+        "CORE_Params.DrcBucketIndex",
+        "CORE_Params.DrcBucketCount",
+        "CORE_Params.DrcBucketName",
+        "CORE_DRC.RunDRC"
+      ],
+      "reference": [
+        "drc"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_drc_buckets_do_not_offset",
+        "tests/test_reference.py::test_drc_obligor_split_across_buckets_is_rejected",
+        "tests/test_vba_engine.py::test_parameter_sheets_match_regulatory_defaults",
+        "tests/test_vba_engine.py::test_variant_run_logs_every_invalid_row",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": "An obligor with rows in two buckets is rejected; differing credit qualities take the worst, with a warning (#142)."
+    },
+    {
+      "id": "DRC-BUCKET-CHARGE",
+      "area": "Default risk charge, non-securitizations",
+      "requirement": "Requirement of a bucket and total",
+      "source": "CRR Article 325y(4) and (5)",
+      "mar": "MAR22.23, MAR22.25, MAR22.26",
+      "formula": "DRC_b = max(sum_long RW x net JTD - WtS x sum_short RW x |net JTD|, 0); WtS = long / (long + |short|); total = sum_b DRC_b",
+      "parameters": [],
+      "vba": [
+        "CORE_DRC.RunDRC",
+        "CORE_DRC.DrcTotal"
+      ],
+      "reference": [
+        "drc"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_drc_hedge_benefit_ratio",
+        "tests/test_reference.py::test_drc_buckets_do_not_offset",
+        "tests/test_reference.py::test_drc_obligor_takes_the_worst_credit_quality",
+        "tests/test_vba_engine.py::test_drc_crr_parameters_reconcile",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [
+        "DRC_NONSEC"
+      ],
+      "status": "covered",
+      "issue": null,
+      "note": ""
+    },
+    {
+      "id": "RRAO-CHARGE",
+      "area": "Residual risk add-on",
+      "requirement": "Residual risk add-on",
+      "source": "CRR Article 325u(3)",
+      "mar": "MAR23.8",
+      "formula": "gross notional x 1.0% (exotic underlying) or 0.1% (other residual risks)",
+      "parameters": [
+        "P_RRAO.RRAO_RW"
+      ],
+      "vba": [
+        "CORE_RRAO.RunRRAO",
+        "CORE_RRAO.RraoBeforeMultiplier",
+        "CORE_Params.RraoRiskWeight"
+      ],
+      "reference": [
+        "rrao"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_rrao",
+        "tests/test_vba_engine.py::test_parameter_sheets_match_regulatory_defaults",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [
+        "RRAO_BEFORE_MULTIPLIER"
+      ],
+      "status": "covered",
+      "issue": null,
+      "note": ""
+    },
+    {
+      "id": "RRAO-MULTIPLIER",
+      "area": "Residual risk add-on",
+      "requirement": "Instruments and hedges with no add-on",
+      "source": "Delegated Regulation (EU) 2026/1221, Article 495p; CRR Article 325u(4a)",
+      "mar": "",
+      "formula": "add-on x multiplier of the category; 0 for REALIZED_VOL, BERMUDAN, CMS_SPREAD, EXOTIC_HEDGE, OTHER_HEDGE",
+      "parameters": [
+        "P_RRAO.RRAO_RW"
+      ],
+      "vba": [
+        "CORE_RRAO.RraoTotal",
+        "CORE_Params.RraoMultiplier"
+      ],
+      "reference": [
+        "rrao"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_rrao_zero_multiplier_categories",
+        "tests/test_reference.py::test_rrao_multiplier_is_a_parameter",
+        "tests/test_vba_engine.py::test_parameter_sheets_match_regulatory_defaults",
+        "tests/test_vba_engine.py::test_rrao_multipliers_reconcile",
+        "tests/test_vba_engine.py::test_rrao_multipliers_carry_other_values"
+      ],
+      "expected": [
+        "RRAO"
+      ],
+      "status": "covered",
+      "issue": null,
+      "note": "The hedges of Article 325u(4a) need a permission that the workbook does not check."
+    },
+    {
+      "id": "TOTAL-SUM",
+      "area": "Total requirement",
+      "requirement": "Own funds requirement under the alternative standardized approach",
+      "source": "CRR Article 325c(2)",
+      "mar": "MAR20.4",
+      "formula": "SBM after its multiplier + DRC + RRAO",
+      "parameters": [],
+      "vba": [
+        "M_Main.WriteSummary"
+      ],
+      "reference": [
+        "run"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_sbm_multiplier_applies_to_the_largest_scenario_total",
+        "tests/test_vba_engine.py::test_aggregation_multipliers_on_the_sample"
+      ],
+      "expected": [
+        "TOTAL_BEFORE_MULTIPLIER"
+      ],
+      "status": "covered",
+      "issue": null,
+      "note": ""
+    },
+    {
+      "id": "TOTAL-MULTIPLIER",
+      "area": "Total requirement",
+      "requirement": "Optional bank-specific multiplier, until December 31, 2029",
+      "source": "Delegated Regulation (EU) 2026/1221, Article 495v",
+      "mar": "",
+      "formula": "total x MARKET_RISK_MULTIPLIER, 1 by default",
+      "parameters": [
+        "Control.SETTINGS.MARKET_RISK_MULTIPLIER"
+      ],
+      "vba": [
+        "CORE_Params.MarketRiskMultiplier",
+        "M_Main.WriteSummary"
+      ],
+      "reference": [
+        "run"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_aggregation_multipliers_are_parameters",
+        "tests/test_vba_engine.py::test_aggregation_multipliers_on_the_sample",
+        "tests/test_vba_engine.py::test_aggregation_multipliers_carry_other_values"
+      ],
+      "expected": [
+        "TOTAL"
+      ],
+      "status": "covered",
+      "issue": null,
+      "note": "The institution calibrates the value outside the workbook, which does not check the conditions of the article."
+    }
+  ]
+}
