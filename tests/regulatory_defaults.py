@@ -152,11 +152,16 @@ EQ_BUCKETS = {
     12: ("INDEX", 0.15, 0.80), 13: ("INDEX", 0.25, 0.80),
 }
 
-# bucket: (rw, rho between commodities)
+# CRR Article 325as, Table 9, and Article 325at(3), Table 10: bucket: (rw, rho between commodities).
+# Table 10 has one row 3, "electricity and carbon trading", for buckets 3, 3A and 3B (decision O5).
 COM_BUCKETS = {
-    1: (0.30, 0.55), 2: (0.35, 0.95), 3: (0.60, 0.40), 4: (0.80, 0.80), 5: (0.40, 0.60), 6: (0.45, 0.65),
-    7: (0.20, 0.55), 8: (0.35, 0.45), 9: (0.25, 0.15), 10: (0.35, 0.40), 11: (0.50, 0.15),
+    "1": (0.30, 0.55), "2": (0.35, 0.95), "3": (0.60, 0.40), "3A": (0.40, 0.40), "3B": (0.60, 0.40),
+    "4": (0.80, 0.80), "5": (0.40, 0.60), "6": (0.45, 0.65), "7": (0.20, 0.55), "8": (0.35, 0.45),
+    "9": (0.25, 0.15), "10": (0.35, 0.40), "11": (0.50, 0.15),
 }
+# Delegated Regulation (EU) 2026/1221, Article 495r: until December 31, 2029 the tenor correlation
+# is divided by 99.1% for EU ETS carbon trading
+COM_TENOR_DIVISOR = {"3A": 0.991}
 
 DRC_RW = {"AAA": 0.005, "AA": 0.02, "A": 0.03, "BBB": 0.06, "BB": 0.15, "B": 0.30, "CCC": 0.50,
           "UNRATED": 0.15, "DEFAULTED": 1.0}
@@ -175,10 +180,11 @@ def eq_gamma(b: int, c: int) -> float:
     return 0.15
 
 
-def com_gamma(b: int, c: int) -> float:
+def com_gamma(b: str, c: str) -> float:
+    """CRR Article 325au: 20% within bucket numbers 1 to 10, 3A and 3B included; 0% with 11."""
     if b == c:
         return 1.0
-    return 0.0 if 11 in (b, c) else 0.20
+    return 0.0 if "11" in (b, c) else 0.20
 
 
 def csr_rating() -> dict[tuple[str, str], float]:
@@ -212,7 +218,7 @@ def build_params() -> Params:
     p.vertices = {
         "GIRR_TENORS": [0.25, 0.5, 1, 2, 3, 5, 10, 15, 20, 30],
         "CSR_TENORS": [0.5, 1, 3, 5, 10],
-        "COM_TENORS": [0, 0.25, 0.5, 1, 2, 3, 5, 10, 15, 20, 30],
+        "COM_TENORS": [0.25, 0.5, 1, 2, 3, 5, 10, 15, 20, 30],       # Article 325p(2): no 0-year vertex
         "VEGA_MATURITIES": [0.5, 1, 3, 5, 10],
     }
     p.girr_rw = {float(k): v for k, v in GIRR_RW.items()}
@@ -229,9 +235,10 @@ def build_params() -> Params:
     p.eq_buckets = {str(b): {"type": t, "rw_spot": rw, "rw_repo": rw / 100, "rho": rho} for b, (t, rw, rho) in EQ_BUCKETS.items()}
     p.eq = {"RHO_SPOT_REPO": 0.999}
     p.eq_gamma = {(str(b), str(c)): eq_gamma(b, c) for b in range(1, 14) for c in range(1, 14)}
-    p.com_buckets = {str(b): {"rw": rw, "rho": rho} for b, (rw, rho) in COM_BUCKETS.items()}
-    p.com = {"RHO_TENOR": 0.99, "RHO_BASIS": 0.999}
-    p.com_gamma = {(str(b), str(c)): com_gamma(b, c) for b in range(1, 12) for c in range(1, 12)}
+    p.com_buckets = {b: {"rw": rw, "rho": rho, "div": COM_TENOR_DIVISOR.get(b, 1.0)}
+                     for b, (rw, rho) in COM_BUCKETS.items()}
+    p.com = {"RHO_TENOR": 0.99, "RHO_BASIS": 0.999, "SPOT_VERTEX": 0.25}    # decision O6
+    p.com_gamma = {(b, c): com_gamma(b, c) for b in COM_BUCKETS for c in COM_BUCKETS}
     p.fx = {"RW": 0.15, "GAMMA": 0.60, "SPECIFIED_DIVISOR": math.sqrt(2), "CURVATURE_DIVISOR": 1.5}
     p.fx_pairs = most_liquid_pairs()
     p.fx_first_order_crosses = False  # CRR Article 325av(4): the annex lists every pair

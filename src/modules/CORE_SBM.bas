@@ -702,6 +702,8 @@ Private Sub LoadDelta()
 '     - CSR: rejects the number of a bucket that has sub-buckets (bucket 10 of CRR Article
 '       325ah, Table 4), keeps the label of the row for the risk weight and aggregates the
 '       row in its bucket (10A and 10B in bucket 10)
+'     - commodity: moves a tenor of 0 to the vertex the parameters name for a spot
+'       sensitivity, with a warning, before the tenor is checked
 '     - rejects a row without a qualifier
 '     - adds the valid row as a risk factor, which nets identical ones
 '   After the rows, sets the weighted sensitivity of each risk factor to its delta risk
@@ -714,13 +716,14 @@ Private Sub LoadDelta()
 ' DEPENDENCIES
 '   GetSheet, TableCell, IsBlank, IsNumber, IsBlankOrNumber, ToText, ToDouble,
 '   BucketLabel, LogMessage (CORE_Util); IsValidGirrTenor, IsValidCsrTenor,
-'   IsValidComTenor, CsrHasRiskWeight, CsrSubBuckets, CsrBucketOf,
+'   IsValidComTenor, ComSpotVertex, CsrHasRiskWeight, CsrSubBuckets, CsrBucketOf,
 '   GirrInflationPerCurrency, GirrXccyBaseAdmitted, GirrXccyBases (CORE_Params);
 '   ResetStore, ValidateCommon, AddRiskFactor, DeltaRiskWeight.
 '
 ' NOTES
 '   The granularity of the inflation risk factor and the admitted bases are parameters of
-'   P_GIRR; their CRR values follow Article 325l(5) and (6).
+'   P_GIRR; their CRR values follow Article 325l(5) and (6). The vertex of a commodity
+'   spot sensitivity is a parameter of P_COM: Article 325p(2) has no 0-year vertex.
 '
 ' UPDATED
 '   2026-12-12
@@ -830,6 +833,12 @@ Private Sub LoadDelta()
                         End If
                         Tenor = 0#
                     Case RC_COM
+                        ' A spot sensitivity takes the vertex the parameters name for it
+                        If Tenor = 0# And ComSpotVertex() <> 0# Then
+                            Tenor = ComSpotVertex()
+                            LogMessage "WARN", Source, "Commodity tenor 0 is assigned to the " & Tenor & "-year vertex", _
+                                findingCode:="SBM-COM-SPOT-VERTEX", findingField:="Tenor"
+                        End If
                         If Not IsValidComTenor(Tenor) Then
                             LogMessage "ERROR", Source, "Commodity tenor " & Tenor & " is not a regulatory vertex; row skipped", _
                                 findingCode:="SBM-COM-TENOR", findingField:="Tenor"
@@ -1385,7 +1394,8 @@ Private Function DeltaCorrelation( _
 '       correlation, times GirrRhoDiffCurve when the curves differ
 '     - CSR: CsrIssuerCorrelation, times CsrRhoTenor when the tenors differ
 '     - equity: EqIssuerCorrelation, times EqRhoSpotRepo when the sub-types differ
-'     - commodity: ComUnderlyingCorrelation, times ComRhoTenor when the tenors differ
+'     - commodity: ComUnderlyingCorrelation, times the ComRhoTenor of the bucket when the
+'       tenors differ
 '     - any other risk class: 1
 '
 ' ERROR POLICY
@@ -1399,7 +1409,7 @@ Private Function DeltaCorrelation( _
 '   Tenors count as different when they differ by more than 0.000001.
 '
 ' UPDATED
-'   2026-11-15
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1433,7 +1443,7 @@ Private Function DeltaCorrelation( _
                 If mSub(i) <> mSub(j) Then Correlation = Correlation * EqRhoSpotRepo()
             Case RC_COM
                 Correlation = ComUnderlyingCorrelation(bucket, i, j)
-                If Abs(mT1(i) - mT1(j)) > 0.000001 Then Correlation = Correlation * ComRhoTenor()
+                If Abs(mT1(i) - mT1(j)) > 0.000001 Then Correlation = Correlation * ComRhoTenor(bucket)
             Case Else
                 Correlation = 1#
         End Select

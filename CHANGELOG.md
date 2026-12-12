@@ -91,6 +91,19 @@ Unreleased describe integrated work, not a published version.
   396,465.64 to 280,343.54 (medium scenario), both by sqrt(2), and the total from 3,795,972.08 to
   3,652,068.39. The reference, the independent defaults, the expected values, the acceptance data
   and the template are updated; commodity, vega, curvature, DRC and RRAO still follow MAR.
+- Commodity delta follows CRR Articles 325p and 325as-325au (#472, third area), all as parameters.
+  `COM_BUCKETS` and `COM_GAMMA` on `P_COM` hold the buckets by label: bucket 3 is electricity (60%),
+  `3A` EU ETS carbon trading (40%) and `3B` other carbon trading (60%); the three share the 40%
+  commodity correlation and count among buckets 1 to 10 (decision O5). The new column
+  `RHO_TENOR_DIVISOR` divides the tenor correlation of a bucket: 99.1% for `3A` until December 31,
+  2029 (Delegated Regulation (EU) 2026/1221, Article 495r), 100% elsewhere. `COM_TENORS` starts at
+  0.25 years (Article 325p(2)); a delta row with a tenor of 0 goes to the vertex `SPOT_VERTEX`
+  names, 0.25 years, with a warning in the log (`SBM-COM-SPOT-VERTEX`, decision O6). The input
+  validation accepts the text labels it reads from `P_COM`, and its bucket rule now matches the
+  listed labels in one text to stay within 255 characters. Bucket labels sort by their number and
+  then by text (3, 3A, 3B, 4). The sample row D031, spot gold, is entered at 0.25 years; no sample
+  result changes. The reference, the independent defaults, the acceptance data and the template are
+  updated; vega, curvature, DRC and RRAO still follow MAR.
 
 ### Fixed
 

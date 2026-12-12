@@ -2168,7 +2168,7 @@ Private Sub BuildReadme()
         WriteSectionHeading ReadmeSheet, RowIndex, "Input conventions", 2
         RowIndex = WriteGuideRows(ReadmeSheet, RowIndex + 1, Array( _
             "Risk classes", "GIRR, CSR_NS (credit spread, non-securitization), EQ, COM, FX. CSR securitization and the correlation trading portfolio are not implemented and are rejected.", _
-            "Buckets", "GIRR and FX: ISO currency code, one for all variants of a currency (KRW, not KRO). CSR_NS 1-20 as in CRR Article 325ah (delta: bucket 10 as 10A, credit quality step 1, or 10B, steps 2 to 3), EQ 1-13 and COM 1-11 as in MAR21.72 and MAR21.82 (see the P_* sheets).", _
+            "Buckets", "GIRR and FX: ISO currency code, one for all variants of a currency (KRW, not KRO). CSR_NS 1-20 as in CRR Article 325ah (delta: bucket 10 as 10A, credit quality step 1, or 10B, steps 2 to 3), EQ 1-13 as in MAR21.72, COM 1-11 with 3A and 3B as in CRR Article 325as (see the P_* sheets).", _
             "Qualifier", "GIRR: curve name; XCCY: the currency the basis is over, EUR or USD; INFLATION: not read, one risk factor per currency. CSR_NS and EQ: issuer or index. COM: commodity. FX: the currency.", _
             "Sub-type", "GIRR: YIELD, INFLATION or XCCY; curvature YIELD only. CSR_NS: BOND or CDS. EQ: SPOT or REPO; vega and curvature SPOT only. COM: delivery location. FX: none.", _
             "Tenors", "GIRR 0.25-30y, CSR 0.5-10y, COM 0-30y; vega option and GIRR underlying maturities 0.5, 1, 3, 5, 10y. GIRR INFLATION and XCCY vega: option maturity only.", _
@@ -3564,10 +3564,11 @@ Private Function InputNotes(ByVal sheetName As String) As Variant
             "correlation trading portfolio are not implemented: their rows are rejected."
         BucketNote = "GIRR and FX: the ISO currency code, one for every variant of a currency (KRW, not KRO). CSR_NS " & _
             "1-20 (CRR Article 325ah; delta: bucket 10 as 10A, credit quality step 1, or 10B, steps 2 to " & _
-            "3), EQ 1-13, COM 1-11 (MAR21.72, MAR21.82; see the P_* sheets)."
+            "3), EQ 1-13 (MAR21.72), COM 1-11 with 3A (EU ETS carbon trading) and 3B (other carbon trading) " & _
+            "(CRR Article 325as; see the P_* sheets)."
         QualifierNote = "GIRR: curve name; XCCY: the currency the basis is over, EUR or USD (P_GIRR); INFLATION: not " & _
             "read, one risk factor per currency. CSR_NS and EQ: issuer or index. COM: the commodity; two " & _
-            "commodities are distinct as MAR21.84 says (for electricity, each region and each delivery interval " & _
+            "commodities are distinct as CRR Article 325at says (for electricity, each region and each delivery period " & _
             "such as peak or off-peak). FX: the currency."
         CommentNote = "Free text; the run does not read it."
 
@@ -3585,7 +3586,7 @@ Private Function InputNotes(ByVal sheetName As String) As Variant
                 Notes(5) = "GIRR: YIELD (blank means YIELD), INFLATION or XCCY. CSR_NS: BOND (blank) or CDS. EQ: SPOT " & _
                     "(blank) or REPO. COM: delivery location, free text. FX: none."
                 Notes(6) = "Years, on a regulatory vertex only: GIRR YIELD 0.25, 0.5, 1, 2, 3, 5, 10, 15, 20, 30; CSR_NS " & _
-                    "0.5, 1, 3, 5, 10; COM 0 (spot), 0.25 ... 30. GIRR INFLATION and XCCY, EQ and FX: not read. " & _
+                    "0.5, 1, 3, 5, 10; COM 0.25 ... 30 (0, spot, goes to 0.25). GIRR INFLATION and XCCY, EQ and FX: not read. " & _
                     "Assign other maturities to the vertices first (MAR21.8)."
                 Notes(7) = "In the reporting currency, as MAR21.19-MAR21.24 define it: GIRR and CSR_NS, PV change for 1 bp /" & _
                     " 0.0001; EQ, COM and FX, PV change for a 1% relative shift / 0.01. Rows with the same risk " & _
@@ -3776,8 +3777,8 @@ Private Sub WriteParamGeneral()
 '     - VEGA: the vega risk weight sigma and the option maturity correlation parameter
 '       (MAR21.92, MAR21.93)
 '     - VEGA_LH: the vega liquidity horizons by risk class and bucket (MAR21.92)
-'     - VERTICES: the tenors of GIRR, CSR, COM and the vega maturities (MAR21.8, MAR21.9,
-'       MAR21.13)
+'     - VERTICES: the tenors of GIRR, CSR, COM and the vega maturities (MAR21.8, MAR21.9;
+'       commodity: CRR Article 325p(2), which has no 0-year vertex)
 '
 ' ERROR POLICY
 '   Formatting is best effort inside the helpers; the cell writes raise normally.
@@ -3789,7 +3790,7 @@ Private Sub WriteParamGeneral()
 '   None
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -3847,7 +3848,7 @@ Private Sub WriteParamGeneral()
         RowIndex = PutTable(GeneralSheet, RowIndex + 9, "VERTICES", "Regulatory vertices (years)", Array("Code", "Value", "Reference"))
         PutRow GeneralSheet, RowIndex, Array("GIRR_TENORS", "0.25,0.5,1,2,3,5,10,15,20,30", "MAR21.8(1)")
         PutRow GeneralSheet, RowIndex + 1, Array("CSR_TENORS", "0.5,1,3,5,10", "MAR21.9(1)")
-        PutRow GeneralSheet, RowIndex + 2, Array("COM_TENORS", "0,0.25,0.5,1,2,3,5,10,15,20,30", "MAR21.13(1)")
+        PutRow GeneralSheet, RowIndex + 2, Array("COM_TENORS", "0.25,0.5,1,2,3,5,10,15,20,30", "Article 325p(2)")
         PutRow GeneralSheet, RowIndex + 3, Array("VEGA_MATURITIES", "0.5,1,3,5,10", "MAR21.8(4)")
         FormatParamRows GeneralSheet, RowIndex, RowIndex + 3, 3, 2, 2, "", True
 
@@ -4277,8 +4278,9 @@ Private Sub WriteParamCommodity()
 '                        WRITE THE COMMODITY PARAMETERS
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Writes the P_COM sheet: the buckets with risk weights and commodity correlation, the
-'   correlations and the cross-bucket correlation matrix.
+'   Writes the P_COM sheet: the buckets with risk weights, commodity correlation and
+'   divisor of the tenor correlation, the correlations with the vertex of a spot
+'   sensitivity, and the cross-bucket correlation matrix.
 '
 ' WHY THIS EXISTS
 '   The engine reads these tagged tables from the sheet; the defaults are written here.
@@ -4291,11 +4293,15 @@ Private Sub WriteParamCommodity()
 '
 ' BEHAVIOR
 '   Writes three tagged tables:
-'     - COM_BUCKETS: the 11 buckets with description, risk weight and commodity correlation
-'       (MAR21.82, MAR21.83)
-'     - COM_PARAMS: the tenor and basis correlations (MAR21.83)
-'     - COM_GAMMA: the cross-bucket correlation (MAR21.85): 1 on the diagonal, 0 with bucket
-'       11, 0.2 otherwise
+'     - COM_BUCKETS: the 13 buckets of CRR Article 325as, Table 9 (1 to 11, with 3A for EU
+'       ETS carbon trading and 3B for other carbon trading), each with description, risk
+'       weight, commodity correlation (Article 325at(3), Table 10: its row 3, electricity
+'       and carbon trading, serves 3, 3A and 3B) and divisor of the tenor correlation (1;
+'       0.991 for 3A, Delegated Regulation (EU) 2026/1221, Article 495r)
+'     - COM_PARAMS: the tenor and basis correlations (Article 325at(2)) and the vertex of
+'       a sensitivity with a tenor of 0
+'     - COM_GAMMA: the cross-bucket correlation (Article 325au): 1 on the diagonal, 0 with
+'       bucket 11, 0.2 otherwise
 '
 ' ERROR POLICY
 '   Formatting is best effort inside the helpers; the cell writes raise normally.
@@ -4304,10 +4310,13 @@ Private Sub WriteParamCommodity()
 '   ParamSheet, SetWidths, PutTable, PutRow, FormatParamRows; TableCell (CORE_Util).
 '
 ' NOTES
-'   None
+'   Decisions O5 and O6 of docs/crr3-differences.md: buckets 3A and 3B take the
+'   commodity correlation of bucket 3 and count among buckets 1 to 10 for the cross-bucket
+'   correlation; a spot sensitivity goes to the shortest vertex, 0.25 years. Article 495r
+'   applies until December 31, 2029.
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -4317,66 +4326,75 @@ Private Sub WriteParamCommodity()
 
     Dim CommoditySheet          As Object       'P_COM sheet
     Dim RowIndex                As Long         'Row being written
-    Dim BucketRow               As Long         'Bucket of the matrix row
-    Dim BucketColumn            As Long         'Bucket of the matrix column
+    Dim Buckets                 As Variant      'Bucket labels, in the order of the tables
+    Dim BucketRow               As Long         'Index of the bucket of the matrix row
+    Dim BucketColumn            As Long         'Index of the bucket of the matrix column
     Dim Correlation             As Double       'Cross-bucket correlation of the pair
 
 '------------------------------------------------------------------------------
 ' WRITE THE FRAME
 '------------------------------------------------------------------------------
     'Write the frame of the sheet and set the column widths
-        Set CommoditySheet = ParamSheet(SH_P_COM, "Commodity risk: buckets, risk weights and correlations.", 14)
-        SetWidths CommoditySheet, Array(16, 45, 12, 10, 9, 9, 9, 9, 9, 9, 9, 9)
+        Set CommoditySheet = ParamSheet(SH_P_COM, "Commodity risk: buckets, risk weights and correlations.", 16)
+        SetWidths CommoditySheet, Array(16, 45, 12, 10, 22, 9, 9, 9, 9, 9, 9, 9, 9, 9)
 
 '------------------------------------------------------------------------------
 ' COM_BUCKETS
 '------------------------------------------------------------------------------
     'Write the buckets with their risk weights and correlations
-        RowIndex = PutTable(CommoditySheet, LAYOUT_HEADER_ROW, "COM_BUCKETS", "Buckets, risk weights and commodity correlation (MAR21.82-83)", _
-            Array("Bucket", "Description", "RW", "RHO_CTY"))
-        PutRow CommoditySheet, RowIndex, Array(1, "Energy - solid combustibles", 0.3, 0.55)
-        PutRow CommoditySheet, RowIndex + 1, Array(2, "Energy - liquid combustibles", 0.35, 0.95)
-        PutRow CommoditySheet, RowIndex + 2, Array(3, "Energy - electricity and carbon trading", 0.6, 0.4)
-        PutRow CommoditySheet, RowIndex + 3, Array(4, "Freight", 0.8, 0.8)
-        PutRow CommoditySheet, RowIndex + 4, Array(5, "Metals - non-precious", 0.4, 0.6)
-        PutRow CommoditySheet, RowIndex + 5, Array(6, "Gaseous combustibles", 0.45, 0.65)
-        PutRow CommoditySheet, RowIndex + 6, Array(7, "Precious metals (including gold)", 0.2, 0.55)
-        PutRow CommoditySheet, RowIndex + 7, Array(8, "Grains and oilseed", 0.35, 0.45)
-        PutRow CommoditySheet, RowIndex + 8, Array(9, "Livestock and dairy", 0.25, 0.15)
-        PutRow CommoditySheet, RowIndex + 9, Array(10, "Softs and other agriculturals", 0.35, 0.4)
-        PutRow CommoditySheet, RowIndex + 10, Array(11, "Other commodity", 0.5, 0.15)
-        FormatParamRows CommoditySheet, RowIndex, RowIndex + 10, 4, 3, 4, "3,4"
+        RowIndex = PutTable(CommoditySheet, LAYOUT_HEADER_ROW, "COM_BUCKETS", _
+            "Buckets, risk weights, commodity correlation and divisor of the tenor correlation (Articles 325as, 325at; " & _
+            "Delegated Regulation (EU) 2026/1221, Article 495r, until 2029-12-31)", _
+            Array("Bucket", "Description", "RW", "RHO_CTY", "RHO_TENOR_DIVISOR"))
+        PutRow CommoditySheet, RowIndex, Array(1, "Energy - solid combustibles", 0.3, 0.55, 1)
+        PutRow CommoditySheet, RowIndex + 1, Array(2, "Energy - liquid combustibles", 0.35, 0.95, 1)
+        PutRow CommoditySheet, RowIndex + 2, Array(3, "Energy - electricity", 0.6, 0.4, 1)
+        PutRow CommoditySheet, RowIndex + 3, Array("3A", "Energy - EU ETS carbon trading", 0.4, 0.4, 0.991)
+        PutRow CommoditySheet, RowIndex + 4, Array("3B", "Energy - non-EU ETS carbon trading", 0.6, 0.4, 1)
+        PutRow CommoditySheet, RowIndex + 5, Array(4, "Freight", 0.8, 0.8, 1)
+        PutRow CommoditySheet, RowIndex + 6, Array(5, "Metals - non-precious", 0.4, 0.6, 1)
+        PutRow CommoditySheet, RowIndex + 7, Array(6, "Gaseous combustibles", 0.45, 0.65, 1)
+        PutRow CommoditySheet, RowIndex + 8, Array(7, "Precious metals (including gold)", 0.2, 0.55, 1)
+        PutRow CommoditySheet, RowIndex + 9, Array(8, "Grains and oilseed", 0.35, 0.45, 1)
+        PutRow CommoditySheet, RowIndex + 10, Array(9, "Livestock and dairy", 0.25, 0.15, 1)
+        PutRow CommoditySheet, RowIndex + 11, Array(10, "Softs and other agricultural commodities", 0.35, 0.4, 1)
+        PutRow CommoditySheet, RowIndex + 12, Array(11, "Other commodities", 0.5, 0.15, 1)
+        FormatParamRows CommoditySheet, RowIndex, RowIndex + 12, 5, 3, 5, "3,4,5"
 
 '------------------------------------------------------------------------------
 ' COM_PARAMS
 '------------------------------------------------------------------------------
     'Write the tenor and basis correlations
-        RowIndex = PutTable(CommoditySheet, RowIndex + 12, "COM_PARAMS", "Correlations", Array("Code", "Value", "Reference"))
-        PutRow CommoditySheet, RowIndex, Array("RHO_TENOR", 0.99, "MAR21.83")
-        PutRow CommoditySheet, RowIndex + 1, Array("RHO_BASIS", 0.999, "MAR21.83 (delivery location)")
-        FormatParamRows CommoditySheet, RowIndex, RowIndex + 1, 3, 2, 2, "KEY", True
+        RowIndex = PutTable(CommoditySheet, RowIndex + 14, "COM_PARAMS", "Correlations and the vertex of a spot sensitivity", _
+            Array("Code", "Value", "Reference"))
+        PutRow CommoditySheet, RowIndex, Array("RHO_TENOR", 0.99, "Article 325at(2); divided by the RHO_TENOR_DIVISOR of the bucket")
+        PutRow CommoditySheet, RowIndex + 1, Array("RHO_BASIS", 0.999, "Article 325at(2) (delivery location)")
+        PutRow CommoditySheet, RowIndex + 2, Array("SPOT_VERTEX", 0.25, _
+            "Vertex of a delta sensitivity with a tenor of 0: Article 325p(2) has no 0-year vertex; 0 keeps the tenor")
+        FormatParamRows CommoditySheet, RowIndex, RowIndex + 2, 3, 2, 2, "KEY", True
 
 '------------------------------------------------------------------------------
 ' COM_GAMMA
 '------------------------------------------------------------------------------
     'Write the cross-bucket correlation matrix
-        RowIndex = PutTable(CommoditySheet, RowIndex + 3, "COM_GAMMA", "Cross-bucket correlation (MAR21.85)", _
-            Array("Bucket", 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11))
-        For BucketRow = 1 To 11
-            TableCell(CommoditySheet, RowIndex + BucketRow - 1, 1).Value = BucketRow
-            For BucketColumn = 1 To 11
+        Buckets = Array(1, 2, 3, "3A", "3B", 4, 5, 6, 7, 8, 9, 10, 11)
+        RowIndex = PutTable(CommoditySheet, RowIndex + 4, "COM_GAMMA", "Cross-bucket correlation (Article 325au)", _
+            Array("Bucket", 1, 2, 3, "3A", "3B", 4, 5, 6, 7, 8, 9, 10, 11))
+        For BucketRow = 0 To UBound(Buckets)
+            TableCell(CommoditySheet, RowIndex + BucketRow, 1).Value = Buckets(BucketRow)
+            For BucketColumn = 0 To UBound(Buckets)
                 If BucketRow = BucketColumn Then
                     Correlation = 1
-                ElseIf BucketRow = 11 Or BucketColumn = 11 Then
+                ElseIf BucketRow = UBound(Buckets) Or BucketColumn = UBound(Buckets) Then
                     Correlation = 0
                 Else
                     Correlation = 0.2
                 End If
-                TableCell(CommoditySheet, RowIndex + BucketRow - 1, BucketColumn + 1).Value = Correlation
+                TableCell(CommoditySheet, RowIndex + BucketRow, BucketColumn + 2).Value = Correlation
             Next BucketColumn
         Next BucketRow
     'Format the rows as percentages
-        FormatParamRows CommoditySheet, RowIndex, RowIndex + 10, 12, 2, 12, "2,3,4,5,6,7,8,9,10,11,12"
+        FormatParamRows CommoditySheet, RowIndex, RowIndex + UBound(Buckets), 14, 2, 14, "2,3,4,5,6,7,8,9,10,11,12,13,14"
 
 End Sub
 
@@ -4786,7 +4804,7 @@ Private Sub WriteSampleDelta()
         PutSample DeltaSheet, 28, Array("D028", "COM", 2, "BRENT", "ROTTERDAM", 0.5, 800000, "Futures")
         PutSample DeltaSheet, 29, Array("D029", "COM", 2, "BRENT", "ROTTERDAM", 1, -500000, "Futures")
         PutSample DeltaSheet, 30, Array("D030", "COM", 2, "WTI", "CUSHING", 1, 300000, "Futures")
-        PutSample DeltaSheet, 31, Array("D031", "COM", 7, "GOLD", "LONDON", 0, 1000000, "Spot gold")
+        PutSample DeltaSheet, 31, Array("D031", "COM", 7, "GOLD", "LONDON", 0.25, 1000000, "Spot gold, at the shortest vertex")
         PutSample DeltaSheet, 32, Array("D032", "COM", 3, "POWER_DE", "EEX", 0.25, 200000, "Power forward")
         PutSample DeltaSheet, 33, Array("D033", "FX", "USD", "USD", "", "", 3000000, "USD exposure")
         PutSample DeltaSheet, 34, Array("D034", "FX", "GBP", "GBP", "", "", -1500000, "GBP exposure")
@@ -5134,9 +5152,9 @@ Private Function WriteExpectedRows(ByVal ws As Object, ByVal r As Long) As Long
     PutRow ws, r + 31, Array("EQ|CURVATURE|LOW", 45746.584572, Empty, Empty, Empty, "SBM | EQ | Curvature", "Curvature capital of equity, low scenario", "MAR21.5, MAR21.98-MAR21.101; independent reference", "Parameters checked against the BIS text; reading not independently reviewed (#29)")
     PutRow ws, r + 32, Array("EQ|CURVATURE|MEDIUM", 44237.992721, Empty, Empty, Empty, "SBM | EQ | Curvature", "Curvature capital of equity, medium scenario", "MAR21.5, MAR21.98-MAR21.101; independent reference", "Parameters checked against the BIS text; reading not independently reviewed (#29)")
     PutRow ws, r + 33, Array("EQ|CURVATURE|HIGH", 42676.105727, Empty, Empty, Empty, "SBM | EQ | Curvature", "Curvature capital of equity, high scenario", "MAR21.5, MAR21.98-MAR21.101; independent reference", "Parameters checked against the BIS text; reading not independently reviewed (#29)")
-    PutRow ws, r + 34, Array("COM|DELTA|LOW", 352784.668318, Empty, Empty, Empty, "SBM | COM | Delta", "Delta capital of commodity, low scenario", "MAR21.82-MAR21.85; independent reference", "Parameters checked against the BIS text; reading not independently reviewed (#29)")
-    PutRow ws, r + 35, Array("COM|DELTA|MEDIUM", 366440.324064, Empty, Empty, Empty, "SBM | COM | Delta", "Delta capital of commodity, medium scenario", "MAR21.82-MAR21.85; independent reference", "Parameters checked against the BIS text; reading not independently reviewed (#29)")
-    PutRow ws, r + 36, Array("COM|DELTA|HIGH", 379605.057922, Empty, Empty, Empty, "SBM | COM | Delta", "Delta capital of commodity, high scenario", "MAR21.82-MAR21.85; independent reference", "Parameters checked against the BIS text; reading not independently reviewed (#29)")
+    PutRow ws, r + 34, Array("COM|DELTA|LOW", 352784.668318, Empty, Empty, Empty, "SBM | COM | Delta", "Delta capital of commodity, low scenario", "CRR Articles 325p, 325as-325au; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 35, Array("COM|DELTA|MEDIUM", 366440.324064, Empty, Empty, Empty, "SBM | COM | Delta", "Delta capital of commodity, medium scenario", "CRR Articles 325p, 325as-325au; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 36, Array("COM|DELTA|HIGH", 379605.057922, Empty, Empty, Empty, "SBM | COM | Delta", "Delta capital of commodity, high scenario", "CRR Articles 325p, 325as-325au; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
     PutRow ws, r + 37, Array("COM|VEGA|LOW", 120000, Empty, Empty, Empty, "SBM | COM | Vega", "Vega capital of commodity, low scenario", "MAR21.25, MAR21.92, MAR21.94; independent reference", "Parameters checked against the BIS text; reading not independently reviewed (#29)")
     PutRow ws, r + 38, Array("COM|VEGA|MEDIUM", 120000, Empty, Empty, Empty, "SBM | COM | Vega", "Vega capital of commodity, medium scenario", "MAR21.25, MAR21.92, MAR21.94; independent reference", "Parameters checked against the BIS text; reading not independently reviewed (#29)")
     PutRow ws, r + 39, Array("COM|VEGA|HIGH", 120000, Empty, Empty, Empty, "SBM | COM | Vega", "Vega capital of commodity, high scenario", "MAR21.25, MAR21.92, MAR21.94; independent reference", "Parameters checked against the BIS text; reading not independently reviewed (#29)")

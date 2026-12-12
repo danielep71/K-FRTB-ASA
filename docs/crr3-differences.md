@@ -49,7 +49,7 @@ engine, the reference, the expected values and the documents.
 | --- | --- | --- |
 | CSR non-securitization | C1-C6 | Implemented: 20 buckets, the sub-buckets `10A` and `10B` for the two risk weights of bucket 10, γ(rating) of Article 325aj with decision O3 as a parameter matrix by rating group (`CSR_GAMMA_RATING`), so no CRR3 rule is written in the engine code, bucket 18 as the other sector. C3 and C4 stay inputs. |
 | GIRR and FX | G1-G4, F1-F3 | Implemented, all as parameters. G1 and F1: the two sqrt(2) settings are on by default, `GIRR_SPECIFIED_CCY` holds Annex I and `FX_SPECIFIED_PAIRS` the 202 pairs of Annex II; the first-order crosses are a key, `FIRST_ORDER_CROSSES`, off. G2: `GIRR_GAMMA_PAIRS`, a correlation per pair of currencies. G3: `INFLATION_RISK_FACTOR` = `CURRENCY`. G4: `GIRR_XCCY_BASES` (EUR, USD); a row with another basis is rejected and logged. F2 and F3: `FX_RW_PAIRS`, a weight or a divisor per pair; no pair with the permission of F3 is entered. |
-| Commodity | M1-M4 | To do |
+| Commodity | M1-M4 | Implemented, all as parameters on `P_COM` and `P_General`. M1 and M2: `COM_BUCKETS` and `COM_GAMMA` hold the buckets by label, with `3A` and `3B`, and decision O5. M3: `COM_TENORS` starts at 0.25 years, and `SPOT_VERTEX` = 0.25 names the vertex of a sensitivity with a tenor of 0 (decision O6); the log records each such row as a warning. M4: the column `RHO_TENOR_DIVISOR` of `COM_BUCKETS`, 99.1% for `3A` and 100% elsewhere. |
 | Vega, DRC and RRAO | V1, D1-D3, R1-R3 | To do |
 | Aggregation | A1 | To do |
 
@@ -231,7 +231,10 @@ says by how much each result changes.
   and buckets 1 and 13 (C1, C5, O3). The delta capital rises from 42,464.09
   to 45,205.07 in the medium scenario, and the SBM from 3,079,998.67 to
   3,081,882.68 (low scenario).
-- Commodity: the spot gold row D031 has a 0-year tenor (M3, O6: it moves to the 0.25-year vertex).
+- Commodity: the spot gold row D031 had a 0-year tenor; the sample now enters
+  it at 0.25 years, the vertex O6 assigns it to (M3). It is the only risk
+  factor of its bucket, and the sample has no carbon trading row, so no
+  commodity result changes.
 - FX: the USD, GBP, JPY and CHF weights are divided by √2 (F1). The delta
   capital falls from 396,465.64 to 280,343.54 in the medium scenario. With
   GIRR, the SBM falls from 3,081,882.68 to 2,937,978.99 (low scenario).

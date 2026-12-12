@@ -144,17 +144,32 @@ def csr_sub_buckets(wb: Any) -> tuple[str, ...]:
     return tuple(_text(value) for value in values if isinstance(value, str) and not value.strip().isdigit())
 
 
-def _risk_class_rules(sheet: str, first: int, last: int, sub_labels: tuple[str, ...]) -> list[Rule]:
+def com_text_buckets(wb: Any) -> tuple[str, ...]:
+    """The commodity buckets of P_COM (COM_BUCKETS) whose label is not a number, such as 3A
+    and 3B for carbon trading (CRR Article 325as, Table 9)."""
+    ws = wb["P_COM"]
+    first, last = table_rows(ws, "COM_BUCKETS")
+    values = (ws.cell(row, 3).value for row in range(first, last + 1))
+    return tuple(_text(value) for value in values if isinstance(value, str) and not value.strip().isdigit())
+
+
+def _risk_class_rules(sheet: str, first: int, last: int, sub_labels: tuple[str, ...],
+                      com_labels: tuple[str, ...]) -> list[Rule]:
     r = first
     rc = f"TRIM($D{r})"
-    # A text bucket is valid only as a CSR sub-bucket; Excel compares text without case.
-    sub_buckets = ",".join(f'TRIM(E{r})="{label}"' for label in sub_labels) or "FALSE"
+    # GIRR and FX take a three-letter currency. Every other class takes a bucket number, or a text
+    # label listed for the class: a CSR sub-bucket or a commodity bucket such as 3A. The labels are
+    # matched as "|CLASS:LABEL|" in one text, which keeps the formula within Excel's 255 characters;
+    # UPPER makes the match ignore case, as the run does. A risk class that is not one of the five
+    # fails its own rule, so this one does not test it again.
+    keys = [f"CSR_NS:{label}" for label in sub_labels] + [f"COM:{label}" for label in com_labels]
+    listed = f'ISNUMBER(FIND("|"&UPPER({rc}&":"&TRIM(E{r}))&"|","|{"|".join(keys)}|"))' if keys else "FALSE"
     bucket = (
         f'OR(E{r}="",{rc}="",'
-        f'AND(OR({rc}="GIRR",{rc}="FX"),LEN(TRIM(E{r}))=3,NOT(ISNUMBER(E{r}))),'
-        f'AND(OR({rc}="CSR_NS",{rc}="EQ",{rc}="COM"),'
-        f'IF(ISNUMBER(E{r}),AND(E{r}>=1,E{r}=INT(E{r})),AND({rc}="CSR_NS",OR({sub_buckets})))))'
+        f'IF(OR({rc}="GIRR",{rc}="FX"),AND(LEN(TRIM(E{r}))=3,NOT(ISNUMBER(E{r}))),'
+        f'IF(ISNUMBER(E{r}),AND(E{r}>=1,E{r}=INT(E{r})),{listed})))'
     )
+    also = [f"{name} also {_or_list(labels)}" for name, labels in (("CSR_NS", sub_labels), ("COM", com_labels)) if labels]
     parts = [f'TRIM(G{r})=""', f'{rc}=""', f'{rc}="COM"']
     for risk_class, names in SUBTYPES[sheet].items():
         options = ",".join(f'TRIM(G{r})="{name}"' for name in names)
@@ -164,7 +179,7 @@ def _risk_class_rules(sheet: str, first: int, last: int, sub_labels: tuple[str, 
              "Use GIRR, CSR_NS, EQ, COM or FX."),
         _custom(sheet, f"E{first}:E{last}", bucket, "Invalid bucket",
                 "GIRR and FX: a three-letter currency. CSR_NS, EQ and COM: a bucket number of 1 or more, typed as a "
-                "number" + (f"; CSR_NS also {_or_list(sub_labels)}." if sub_labels else ".")),
+                "number" + (f"; {'; '.join(also)}." if also else ".")),
         _custom(sheet, f"G{first}:G{last}", f"OR({','.join(parts)})", "Invalid sub-type", SUBTYPE_MESSAGE[sheet]),
     ]
 
@@ -200,21 +215,22 @@ def input_rules(wb: Any) -> list[Rule]:
         _flag("Control", "D8:D11"),
     ]
     sub_labels = csr_sub_buckets(wb)
+    com_labels = com_text_buckets(wb)
     # In_Delta: ID C, risk class D, bucket E, qualifier F, sub-type G, tenor H, sensitivity I
-    rules += _risk_class_rules("In_Delta", first, last, sub_labels)
+    rules += _risk_class_rules("In_Delta", first, last, sub_labels, com_labels)
     rules += [
         _numeric("In_Delta", "H", first, last, "Invalid tenor", "A number of years of zero or more, or blank.", minimum=True),
         _numeric("In_Delta", "I", first, last, "Invalid sensitivity", "A number, or blank."),
     ]
     # In_Vega: option maturity H, underlying maturity I, sensitivity J
-    rules += _risk_class_rules("In_Vega", first, last, sub_labels)
+    rules += _risk_class_rules("In_Vega", first, last, sub_labels, com_labels)
     rules += [
         _numeric("In_Vega", "H", first, last, "Invalid maturity", "A number of years of zero or more, or blank.", minimum=True),
         _numeric("In_Vega", "I", first, last, "Invalid maturity", "A number of years of zero or more, or blank.", minimum=True),
         _numeric("In_Vega", "J", first, last, "Invalid sensitivity", "A number, or blank."),
     ]
     # In_Curvature: CVR up H, CVR down I, references reporting currency J
-    rules += _risk_class_rules("In_Curvature", first, last, sub_labels)
+    rules += _risk_class_rules("In_Curvature", first, last, sub_labels, com_labels)
     rules += [
         _numeric("In_Curvature", "H", first, last, "Invalid CVR", "A number, or blank."),
         _numeric("In_Curvature", "I", first, last, "Invalid CVR", "A number, or blank."),

@@ -294,6 +294,8 @@ def test_parameter_sheets_match_regulatory_defaults(lo_default_run):
     for b, v in exp.com_buckets.items():
         assert got.com_buckets[b]["rw"] == pytest.approx(v["rw"])
         assert got.com_buckets[b]["rho"] == pytest.approx(v["rho"])
+        assert got.com_buckets[b]["div"] == pytest.approx(v["div"])
+    assert got.com == pytest.approx(exp.com)
     assert got.com_gamma == pytest.approx(exp.com_gamma)
     assert got.fx == pytest.approx(exp.fx)
     assert got.fx_pairs == exp.fx_pairs and len(got.fx_pairs) == 202
@@ -455,6 +457,66 @@ def test_girr_and_fx_parameters_carry_other_values(lo_default_path, tmp_path):
     fx = bucket_rows(result, "FX", "DELTA")
     assert fx["EUR"][0] == pytest.approx(0.05 * 2_000_000)
     assert fx["AUD"][0] == pytest.approx(0.15 / s2 * 1_000_000) and fx["PLN"][0] == pytest.approx(0.15 * 1_000_000)
+
+
+# --------------------------------------------------------------------------
+# Commodity parameters of the CRR (docs/crr3-differences.md, M1-M4, O5 and O6)
+# --------------------------------------------------------------------------
+COM_ROWS: dict[str, list[list[Any]]] = {
+    "In_Delta": [["M1", "COM", 3, "POWER_DE", "EEX", 1, 100_000],
+                 ["M2", "COM", "3A", "EUA", "ICE", 1, 1_000_000],
+                 ["M3", "COM", "3a", "EUA", "ICE", 2, -1_000_000],
+                 ["M4", "COM", "3B", "CCA", "ICE", 1, 100_000],
+                 ["M5", "COM", 7, "GOLD", "LONDON", 0, 1_000_000],
+                 ["M6", "COM", 7, "GOLD", "LONDON", 0.25, -400_000],
+                 ["M7", "COM", "3C", "X", "Y", 1, 5],
+                 ["M8", "COM", 11, "OTHER", "X", 1, 100_000]],
+    "In_Vega": [["V1", "COM", "3A", "EUA", None, 1, None, 50_000]],
+    "In_Curvature": [["C1", "COM", "3B", "CCA", None, 2_000, 1_000, None]],
+}
+
+
+def test_commodity_crr_parameters_reconcile(lo_default_path, tmp_path):
+    result = run_rows(lo_default_path, tmp_path, "commodity", COM_ROWS)
+    assert reconcile(result) == []
+    # 3C is no row of COM_BUCKETS
+    errors = log_rows(result, "ERROR")
+    assert len(errors) == 1 and errors[0][1] == f"In_Delta row {FIRST_DATA_ROW + 6}", errors
+    # Article 325p(2) has no 0-year vertex: the spot row goes to 0.25 years (O6), with a warning
+    warnings = log_rows(result, "WARN")
+    assert len(warnings) == 1 and warnings[0][1] == f"In_Delta row {FIRST_DATA_ROW + 4}", warnings
+    assert "SBM-COM-SPOT-VERTEX" in warnings[0] and "0.25-year vertex" in str(warnings[0][2]), warnings
+    buckets = bucket_rows(result, "COM", "DELTA")
+    assert list(buckets) == ["3", "3A", "3B", "7", "11"]     # a label with letters follows its number
+    # Article 325as, Table 9: 60%, 40% and 60%; Article 495r: 99% / 99.1% between two tenors in 3A
+    k3a = math.sqrt(2 * 400_000.0**2 * (1 - 0.99 / 0.991))
+    assert buckets["3"] == pytest.approx((60_000, 60_000)) and buckets["3B"] == pytest.approx((60_000, 60_000))
+    assert buckets["3A"][0] == pytest.approx(k3a) and buckets["3A"][1] == pytest.approx(0, abs=1e-6)
+    assert buckets["7"] == pytest.approx((120_000, 120_000))    # the spot row nets with the 0.25-year row
+    assert buckets["11"] == pytest.approx((50_000, 50_000))
+    # Article 325au: 20% within buckets 1 to 10, 3A and 3B included (O5); 0% with bucket 11
+    cross = 0.20 * (60_000 * 60_000 + 2 * 60_000 * 120_000)
+    k2 = 2 * 60_000**2 + k3a**2 + 120_000**2 + 50_000**2
+    assert capital(result, "COM", "DELTA") == pytest.approx(math.sqrt(k2 + 2 * cross))
+    assert capital(result, "COM", "VEGA") == pytest.approx(50_000.0)
+    assert list(bucket_rows(result, "COM", "CURVATURE")) == ["3B"]
+
+
+def test_commodity_parameters_carry_other_values(lo_default_path, tmp_path):
+    # The same tables hold another regime: a 0-year vertex, so a spot sensitivity stays there, and
+    # no divisor of the tenor correlation
+    def edit(wb):
+        set_table_value(wb, "P_General", "VERTICES", "COM_TENORS", 2, "0,0.25,0.5,1,2,3,5,10,15,20,30")
+        set_table_value(wb, "P_COM", "COM_PARAMS", "SPOT_VERTEX", 2, 0)
+        set_table_value(wb, "P_COM", "COM_BUCKETS", "3A", 5, 1)
+
+    result = run_rows(lo_default_path, tmp_path, "commodity-other", COM_ROWS, edit)
+    assert reconcile(result) == []
+    assert len(log_rows(result, "ERROR")) == 1 and log_rows(result, "WARN") == []
+    buckets = bucket_rows(result, "COM", "DELTA")
+    assert buckets["3A"][0] == pytest.approx(math.sqrt(2 * 400_000.0**2 * (1 - 0.99)))
+    a, b = 200_000.0, -80_000.0
+    assert buckets["7"] == pytest.approx((math.sqrt(a * a + b * b + 2 * 0.99 * a * b), a + b))
 
 
 def test_fx_curvature_divisor_all(lo_default_path, tmp_path):

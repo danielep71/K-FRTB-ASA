@@ -85,7 +85,7 @@ INVALID_TABLE_VALUES = {
                     "Invalid number '3O' in GIRR_TENORS (P_General)"),
     "vertex-blank-entry": ("P_General", "VERTICES", "CSR_TENORS", 2, "0.5,1,,5,10",
                            "Blank entry in CSR_TENORS (P_General)"),
-    "vertex-trailing-comma": ("P_General", "VERTICES", "COM_TENORS", 2, "0,0.25,0.5,1,2,3,5,10,15,20,30,",
+    "vertex-trailing-comma": ("P_General", "VERTICES", "COM_TENORS", 2, "0.25,0.5,1,2,3,5,10,15,20,30,",
                               "Blank entry in COM_TENORS (P_General)"),
     "vertex-empty": ("P_General", "VERTICES", "VEGA_MATURITIES", 2, None,
                      "Missing list VEGA_MATURITIES (P_General)"),
@@ -105,6 +105,19 @@ INVALID_TABLE_VALUES = {
                            "[FX_RW_PAIRS] data row 1 (P_FX): the method must be RW or DIVISOR"),
     "pair-weight-negative": ("P_FX", "FX_RW_PAIRS", "EUR/DKK", 3, -0.0225,
                              "[FX_RW_PAIRS] data row 1 (P_FX): the risk weight is negative"),
+    "commodity-bucket-label": ("P_COM", "COM_BUCKETS", "3A", 1, "A3",
+                               "[COM_BUCKETS] data row 4 (P_COM): the bucket 'A3' is not a number or a number "
+                               "followed by letters"),
+    "commodity-bucket-repeats": ("P_COM", "COM_BUCKETS", "3A", 1, 3,
+                                 "[COM_BUCKETS] data row 4 (P_COM): the bucket 3 repeats"),
+    "commodity-tenor-divisor": ("P_COM", "COM_BUCKETS", "3A", 5, 0,
+                                "[COM_BUCKETS] data row 4 (P_COM): the divisor of the tenor correlation is not positive"),
+    "commodity-spot-vertex": ("P_COM", "COM_PARAMS", "SPOT_VERTEX", 2, 0.3,
+                              "[COM_PARAMS] (P_COM): SPOT_VERTEX must be 0 or a vertex of COM_TENORS"),
+    "commodity-gamma-row": ("P_COM", "COM_GAMMA", "3B", 1, "3C",
+                            "[COM_BUCKETS] (P_COM): bucket 3B has no row in COM_GAMMA"),
+    "commodity-gamma-row-repeats": ("P_COM", "COM_GAMMA", "3B", 1, "3A",
+                                    "[COM_GAMMA] data row 5 (P_COM): the bucket 3A repeats"),
     # Fails in the vega step, after the delta step has written Out_Buckets rows
     "partial-outputs": ("P_General", "VEGA_LH", "GIRR", 1, "XX", "No liquidity horizon for GIRR"),
 }

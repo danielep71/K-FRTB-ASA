@@ -267,6 +267,60 @@ def test_commodity_tenor_and_location(p):
     assert capital["COM"]["MEDIUM"] == approx(math.sqrt(k2))
 
 
+def test_commodity_carbon_trading_buckets(p):
+    # CRR Article 325as, Table 9: 3 electricity 60%, 3A EU ETS carbon trading 40%, 3B other carbon
+    # trading 60%. Article 325au sets gamma by bucket number: 3A and 3B are within 1 to 10 (decision O5)
+    rows = [
+        ["1", "COM", 3, "POWER_DE", "EEX", 1, 100_000],
+        ["2", "COM", "3A", "EUA", "ICE", 1, 100_000],
+        ["3", "COM", "3b", "CCA", "ICE", 1, 100_000],
+        ["4", "COM", 11, "OTHER", "X", 1, 100_000],
+    ]
+    capital, _, buckets = run_delta(p, rows)
+    assert [buckets[("COM", "MEDIUM", b)][0] for b in ("3", "3A", "3B", "11")] == [approx(k) for k in
+                                                                                 (60_000, 40_000, 60_000, 50_000)]
+    e, a, b, o = 60_000.0, 40_000.0, 60_000.0, 50_000.0
+    assert capital["COM"]["MEDIUM"] == approx(math.sqrt(e * e + a * a + b * b + o * o + 2 * 0.20 * (e * a + e * b + a * b)))
+    assert ref.gamma(p, "COM", "3A", "3B") == ref.gamma(p, "COM", "3", "3A") == ref.gamma(p, "COM", "3B", "10") == 0.20
+    assert ref.gamma(p, "COM", "3A", "11") == 0.0
+    # Table 10 has one row 3, electricity and carbon trading, 40%: two allowances in 3A
+    capital, _, _ = run_delta(p, [["1", "COM", "3A", "EUA", "ICE", 1, 100_000], ["2", "COM", "3A", "EUAA", "ICE", 1, 100_000]])
+    assert capital["COM"]["MEDIUM"] == approx(math.sqrt(2 * 40_000.0**2 * (1 + 0.40)))
+    # a label that is not a row of COM_BUCKETS is no bucket
+    assert ref.delta_risk_factors(p, [["1", "COM", "3C", "EUA", "ICE", 1, 100_000]]) == []
+
+
+def test_commodity_tenor_correlation_of_eu_ets_carbon_trading(p):
+    # Delegated Regulation (EU) 2026/1221, Article 495r: until December 31, 2029 the tenor correlation
+    # of Article 325at(2), 99%, is divided by 99.1% for EU ETS carbon trading delta risk
+    assert ref.com_rho_tenor(p, "3A") == approx(0.99 / 0.991)
+    assert ref.com_rho_tenor(p, "3") == ref.com_rho_tenor(p, "3B") == 0.99
+    for bucket, rw, rho in (("3A", 0.40, 0.99 / 0.991), ("3B", 0.60, 0.99)):
+        rows = [["1", "COM", bucket, "CO2", "ICE", 1, 1_000_000], ["2", "COM", bucket, "CO2", "ICE", 2, -1_000_000]]
+        capital, _, _ = run_delta(p, rows)
+        ws = rw * 1_000_000
+        assert capital["COM"]["MEDIUM"] == approx(math.sqrt(2 * ws * ws * (1 - rho)))
+
+
+def test_commodity_spot_sensitivity_goes_to_the_shortest_vertex(p):
+    # CRR Article 325p(2) has no 0-year vertex; decision O6 assigns a spot sensitivity to 0.25 years
+    rows = [["1", "COM", 7, "GOLD", "LONDON", 0, 1_000_000], ["2", "COM", 7, "GOLD", "LONDON", 0.25, -400_000],
+            ["3", "COM", 7, "GOLD", "LONDON", None, 100_000]]
+    rfs = ref.delta_risk_factors(p, rows)
+    assert [(f.t1, f.a1) for f in rfs] == [(0.25, 700_000)]
+    # SPOT_VERTEX = 0 keeps the tenor, which then has to be a vertex itself
+    p.com["SPOT_VERTEX"] = 0.0
+    assert [(f.t1, f.a1) for f in ref.delta_risk_factors(p, rows)] == [(0.25, -400_000)]
+    p.vertices["COM_TENORS"] = [0, *p.vertices["COM_TENORS"]]
+    assert sorted((f.t1, f.a1) for f in ref.delta_risk_factors(p, rows)) == [(0.0, 1_100_000), (0.25, -400_000)]
+
+
+def test_bucket_labels_sort_by_number_then_text():
+    labels = ["10", "3B", "3", "11", "3A", "2", "10B", "10A"]
+    assert sorted(labels, key=ref._bucket_sort_key) == ["2", "3", "3A", "3B", "10", "10A", "10B", "11"]
+    assert sorted(["USD", "EUR", "GBP"], key=ref._bucket_sort_key) == ["EUR", "GBP", "USD"]
+
+
 def test_fx_buckets_and_specified_pairs(p):
     rows = [["1", "FX", "USD", "USD", None, None, 3_000_000], ["2", "FX", "GBP", "GBP", None, None, -1_500_000]]
     capital, _, _ = run_delta(p, rows)
