@@ -365,7 +365,8 @@ whatever the rules say.
 
 The `ID`, `Qualifier`, `Obligor` and `Comment` columns have no rule: the run
 does not read the ID and the comment, and it reports a blank qualifier or
-obligor itself. Text lists are case-sensitive in Excel while the run ignores
+obligor itself, as well as a GIRR cross-currency basis whose qualifier is not
+a currency of `GIRR_XCCY_BASES` on `P_GIRR`. Text lists are case-sensitive in Excel while the run ignores
 case, and a bucket number must be typed as a number, not as text.
 
 `tools/input_validation.py` defines the rules once. `tools/build_template.py`

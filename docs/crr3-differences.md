@@ -48,7 +48,7 @@ engine, the reference, the expected values and the documents.
 | Area | IDs | Status |
 | --- | --- | --- |
 | CSR non-securitization | C1-C6 | Implemented: 20 buckets, the sub-buckets `10A` and `10B` for the two risk weights of bucket 10, γ(rating) of Article 325aj with decision O3 as a parameter matrix by rating group (`CSR_GAMMA_RATING`), so no CRR3 rule is written in the engine code, bucket 18 as the other sector. C3 and C4 stay inputs. |
-| GIRR and FX | G1-G4, F1-F3 | To do |
+| GIRR and FX | G1-G4, F1-F3 | Implemented, all as parameters. G1 and F1: the two sqrt(2) settings are on by default, `GIRR_SPECIFIED_CCY` holds Annex I and `FX_SPECIFIED_PAIRS` the 202 pairs of Annex II; the first-order crosses are a key, `FIRST_ORDER_CROSSES`, off. G2: `GIRR_GAMMA_PAIRS`, a correlation per pair of currencies. G3: `INFLATION_RISK_FACTOR` = `CURRENCY`. G4: `GIRR_XCCY_BASES` (EUR, USD); a row with another basis is rejected and logged. F2 and F3: `FX_RW_PAIRS`, a weight or a divisor per pair; no pair with the permission of F3 is entered. |
 | Commodity | M1-M4 | To do |
 | Vega, DRC and RRAO | V1, D1-D3, R1-R3 | To do |
 | Aggregation | A1 | To do |
@@ -210,7 +210,7 @@ the text leaves room.
 | O5 | Which ρ(commodity) applies in buckets 3a and 3b, and are they inside "buckets 1 to 10" of Article 325au (M2)? | 40%, the single row of Table 10 for electricity and carbon trading, for buckets 3, 3a and 3b; all three are inside buckets 1 to 10, so γ = 20% to the other buckets 1 to 10. |
 | O6 | Without a 0-year commodity vertex (M3), where does a spot sensitivity go? | To the 0.25-year vertex, the shortest one, with a note in the log. |
 | O7 | The optional LGD override on `In_DRC` has no basis in Article 325w beyond the alternative methodologies of Article 325w(7). | It stays, documented as reserved for the cases of Article 325w(7) and Delegated Regulation (EU) 2022/2257. |
-| O8 | Which ERM II currencies and bands apply (F2, G2)? | A parameter table of ERM II currencies, with its source and date. On December 12, 2026 it holds the Danish krone with its ±2.25% band, so 2.25% against the euro: the [Commission](https://economy-finance.ec.europa.eu/euro/eu-countries-and-euro/denmark-and-euro_en) states the band, and the [ECB](https://www.ecb.europa.eu/press/pr/date/2020/html/ecb.pr200713~a93cfb85a9.en.html) rates (upper 7.62824, central 7.46038, lower 7.29252) match it. Bulgaria adopted the euro in 2026 and is not in the table. |
+| O8 | Which ERM II currencies and bands apply (F2, G2)? | The ERM II currencies are rows of two parameter tables, each with its source and date: `GIRR_GAMMA_PAIRS` on `P_GIRR` for G2 and `FX_RW_PAIRS` on `P_FX` for F2. On December 12, 2026 they hold the Danish krone with its ±2.25% band, so 80% and 2.25% against the euro: the [Commission](https://economy-finance.ec.europa.eu/euro/eu-countries-and-euro/denmark-and-euro_en) states the band, and the [ECB](https://www.ecb.europa.eu/press/pr/date/2020/html/ecb.pr200713~a93cfb85a9.en.html) rates (upper 7.62824, central 7.46038, lower 7.29252) match it. Bulgaria adopted the euro in 2026 and is not in the table. |
 | O9 | Which optional transitional reliefs the engine offers. | The maturity of equity hedges in the DRC (Article 495q), which is an input choice and needs no engine change, and the bank-specific multiplier (Article 495v), as a setting whose value is calculated outside the workbook. The others are not offered. |
 
 The mandatory transitional rules (A1, M4, R1) are always on in the CRR3
@@ -222,14 +222,19 @@ from 2030 the profile needs a new version without them.
 These sample rows are touched; step 4 derives the new expected values and
 says by how much each result changes.
 
-- GIRR: the EUR and USD weights are divided by √2 (G1).
+- GIRR: the EUR and USD weights are divided by √2 (G1), and the basis row
+  D010 names the euro as its base (G4). The sample has one inflation curve
+  per currency and no krone, so G2 and G3 do not move it. The delta capital
+  falls from 56,980.23 to 40,291.11 in the medium scenario, that is by √2.
 - CSR: the buckets are renumbered (2 to 3, 3 to 4, 11 to 13, 16 to 18, 17 to
   19), and the rating correlation now applies between the index bucket 19
   and buckets 1 and 13 (C1, C5, O3). The delta capital rises from 42,464.09
   to 45,205.07 in the medium scenario, and the SBM from 3,079,998.67 to
   3,081,882.68 (low scenario).
 - Commodity: the spot gold row D031 has a 0-year tenor (M3, O6: it moves to the 0.25-year vertex).
-- FX: the USD, GBP, JPY and CHF weights are divided by √2 (F1).
+- FX: the USD, GBP, JPY and CHF weights are divided by √2 (F1). The delta
+  capital falls from 396,465.64 to 280,343.54 in the medium scenario. With
+  GIRR, the SBM falls from 3,081,882.68 to 2,937,978.99 (low scenario).
 - Vega: the equity large-cap and index weight becomes 77.78% (V1).
 - DRC: the AA row J008 moves from 2% to 0.5% (D1).
 - SBM: the total is multiplied by 0.9 (A1).

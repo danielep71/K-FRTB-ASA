@@ -65,6 +65,9 @@ class Params:
     girr_rw: dict[float, float] = field(default_factory=dict)
     girr: dict[str, float] = field(default_factory=dict)
     girr_specified: set[str] = field(default_factory=set)
+    girr_inflation_factor: str = "CURRENCY"  # one inflation risk factor per CURRENCY or per CURVE
+    girr_xccy_bases: set[str] = field(default_factory=set)  # admitted cross-currency bases; none admits all
+    girr_gamma_pairs: dict[tuple[str, str], float] = field(default_factory=dict)  # ccy_pair -> gamma
     csr_buckets: dict[str, CsrBucket] = field(default_factory=dict)  # b -> dict
     csr: dict[str, float] = field(default_factory=dict)
     csr_sector: dict[tuple[str, str], float] = field(default_factory=dict)  # (g1, g2) -> gamma
@@ -77,6 +80,8 @@ class Params:
     com_gamma: dict[tuple[str, str], float] = field(default_factory=dict)
     fx: dict[str, float] = field(default_factory=dict)
     fx_pairs: set[str] = field(default_factory=set)
+    fx_first_order_crosses: bool = False  # a cross of two currencies listed against USD counts as listed
+    fx_rw_pairs: dict[tuple[str, str], tuple[str, float]] = field(default_factory=dict)  # ccy_pair -> (method, value)
     drc_rw: dict[str, float] = field(default_factory=dict)
     drc_seniority: dict[str, tuple[int, float]] = field(default_factory=dict)  # name -> (rank, lgd)
     drc: dict[str, float] = field(default_factory=dict)
@@ -204,8 +209,14 @@ def params_from_workbook(wb) -> Params:
 
     t = _tables(wb["P_GIRR"])
     p.girr_rw = {float(r[0]): float(r[1]) for r in t["GIRR_RW"][1]}
-    p.girr = {k: float(v) for k, v in _kv(t, "GIRR_PARAMS").items()}
+    kv = _kv(t, "GIRR_PARAMS")
+    p.girr_inflation_factor = _text(kv.pop("INFLATION_RISK_FACTOR", None))
+    if p.girr_inflation_factor not in ("CURRENCY", "CURVE"):
+        raise ValueError("INFLATION_RISK_FACTOR must be CURRENCY or CURVE")
+    p.girr = {k: float(v) for k, v in kv.items()}
     p.girr_specified = {_text(r[0]) for r in t["GIRR_SPECIFIED_CCY"][1]}
+    p.girr_xccy_bases = {_text(r[0]) for r in t["GIRR_XCCY_BASES"][1]}
+    p.girr_gamma_pairs = {ccy_pair(_text(r[0]), _text(r[1])): float(r[2]) for r in t["GIRR_GAMMA_PAIRS"][1]}
 
     t = _tables(wb["P_CSR"])
     for r in t["CSR_BUCKETS"][1]:
@@ -241,8 +252,13 @@ def params_from_workbook(wb) -> Params:
             p.com_gamma[(_label(r[0]), _label(c))] = float(v)
 
     t = _tables(wb["P_FX"])
-    p.fx = {k: float(v) for k, v in _kv(t, "FX_PARAMS").items()}
+    kv = _kv(t, "FX_PARAMS")
+    p.fx_first_order_crosses = _bool(kv.pop("FIRST_ORDER_CROSSES"))
+    p.fx = {k: float(v) for k, v in kv.items()}
     p.fx_pairs = {_text(r[0]) for r in t["FX_SPECIFIED_PAIRS"][1]}
+    for r in t["FX_RW_PAIRS"][1]:
+        first, second = (c.strip() for c in _text(r[0]).split("/"))
+        p.fx_rw_pairs[ccy_pair(first, second)] = (_text(r[1]), float(r[2]))
 
     t = _tables(wb["P_DRC"])
     p.drc_rw = {_text(r[0]): float(r[1]) for r in t["DRC_RW"][1]}
@@ -341,6 +357,23 @@ def csr_bucket(p: Params, b: str) -> CsrBucket:
     return p.csr_buckets[b] if b in p.csr_buckets else p.csr_buckets[csr_sub_buckets(p, b)[0]]
 
 
+def ccy_pair(a: str, b: str) -> tuple[str, str]:
+    """The key of a currency pair, whatever the order of its two currencies."""
+    return (a, b) if a <= b else (b, a)
+
+
+def inflation_qualifier(p: Params, bucket: str, q: str) -> str:
+    """Qualifier of a GIRR inflation risk factor: the currency for one risk factor
+    per currency (CRR Article 325l(5)), the curve name for one per curve."""
+    return bucket if p.girr_inflation_factor == "CURRENCY" else q
+
+
+def xccy_base_admitted(p: Params, q: str) -> bool:
+    """True when a cross-currency basis may be over the currency q: one of the
+    admitted bases (CRR Article 325l(6): EUR and USD), or any when none is listed."""
+    return not p.girr_xccy_bases or q in p.girr_xccy_bases
+
+
 def _bucket_valid(p: Params, rc, b) -> bool:
     if rc in ("GIRR", "FX"):
         return len(b) == 3 and not (rc == "FX" and b == p.reporting_ccy)
@@ -383,6 +416,10 @@ def delta_risk_factors(  # noqa: C901 -- follows the MAR21 steps in order, to be
                 t = 0.0
             if sub not in ("YIELD", "INFLATION", "XCCY"):
                 continue
+            if sub == "INFLATION":
+                q = inflation_qualifier(p, b, q)
+            if sub == "XCCY" and not xccy_base_admitted(p, q):
+                continue
         elif rc == "CSR_NS":
             sub = sub or "BOND"
             if sub not in ("BOND", "CDS") or not _in(t, p.vertices["CSR_TENORS"]):
@@ -419,7 +456,8 @@ def delta_rw(p: Params, f: RF) -> float:
             rw = p.girr["RW_XCCY"]
         else:
             rw = next(v for k, v in p.girr_rw.items() if abs(k - f.t1) < EPS)
-        # MAR21.44: "the above risk weights" covers MAR21.42 and MAR21.43.
+        # CRR Article 325ae(3), points (a) and (b): the yield, inflation and
+        # cross-currency basis weights (MAR21.44: "the above risk weights").
         if p.girr_specified_on and (f.bucket in p.girr_specified or f.bucket == p.reporting_ccy):
             rw /= p.girr["SPECIFIED_DIVISOR"]
         return rw
@@ -430,16 +468,35 @@ def delta_rw(p: Params, f: RF) -> float:
         return b["rw_repo"] if f.sub == "REPO" else b["rw_spot"]
     if f.rc == "COM":
         return p.com_buckets[f.bucket]["rw"]
+    return fx_rw(p, f.bucket)
+
+
+def fx_rw(p: Params, ccy: str) -> float:
+    """FX delta risk weight of a currency against the reporting currency.
+
+    A pair with a risk weight of its own takes it, as the weight (RW) or as a
+    divisor of the general weight (DIVISOR), and is not divided again: the
+    ERM II currencies against the euro and the permitted constant pegs (CRR
+    Article 325av(2), (3) and (5)). Any other pair takes the general weight,
+    divided for a most liquid pair when the switch is on (Article 325av(4)).
+    """
+    own = p.fx_rw_pairs.get(ccy_pair(ccy, p.reporting_ccy))
+    if own is not None:
+        method, value = own
+        return value if method == "RW" else p.fx["RW"] / value
     rw = p.fx["RW"]
-    if p.fx_specified_on and fx_pair_specified(p, f.bucket, p.reporting_ccy):
+    if p.fx_specified_on and fx_pair_specified(p, ccy, p.reporting_ccy):
         rw /= p.fx["SPECIFIED_DIVISOR"]
     return rw
 
 
 def fx_pair_specified(p: Params, a: str, b: str) -> bool:
-    """Listed pair, or first-order cross of two currencies listed against USD (MAR21.88)."""
+    """Listed pair (CRR Article 325av(4)); with first-order crosses on, also a
+    cross of two currencies each listed against USD (MAR21.88)."""
     if {f"{a}/{b}", f"{b}/{a}"} & p.fx_pairs:
         return True
+    if not p.fx_first_order_crosses:
+        return False
     usd_paired = {"USD"} | {x.split("/")[1] for x in p.fx_pairs if x.startswith("USD/")} | {
         x.split("/")[0] for x in p.fx_pairs if x.endswith("/USD")
     }
@@ -462,6 +519,24 @@ def _same_name_sub_type(rc: str, sub: str) -> bool:
     return rc not in allowed or sub in allowed[rc]
 
 
+def _girr_vega_factor(p: Params, r, b: str, q: str, sub: str, tund: float) -> tuple[str, str, float] | None:
+    """Qualifier, sub-type and underlying maturity of a GIRR vega risk factor;
+    None when the row is rejected."""
+    sub = sub or "YIELD"
+    if sub == "YIELD":
+        # one vega surface per currency: option x underlying maturity
+        return ("", sub, tund) if _in(tund, p.vertices["VEGA_MATURITIES"]) else None
+    if sub not in ("INFLATION", "XCCY"):
+        return None
+    # option maturity only (MAR21.8 FAQ4): an underlying maturity is an input error
+    if not (r[6] is None or (isinstance(r[6], str) and r[6].strip() == "")):
+        return None
+    # the qualifier of the delta risk factor
+    if sub == "INFLATION":
+        return inflation_qualifier(p, b, q), sub, 0.0
+    return (q, sub, 0.0) if xccy_base_admitted(p, q) else None
+
+
 def vega_risk_factors(p: Params, rows):
     rfs = []
     mats = p.vertices["VEGA_MATURITIES"]
@@ -476,19 +551,10 @@ def vega_risk_factors(p: Params, rows):
         if not _in(topt, mats):
             continue
         if rc == "GIRR":
-            sub = sub or "YIELD"
-            if sub == "YIELD":
-                # one vega surface per currency: option x underlying maturity
-                if not _in(tund, mats):
-                    continue
-                q = ""
-            elif sub in ("INFLATION", "XCCY"):
-                # option maturity only (MAR21.8 FAQ4): an underlying maturity is an input error
-                if not (r[6] is None or (isinstance(r[6], str) and r[6].strip() == "")):
-                    continue
-                tund = 0.0
-            else:
+            factor = _girr_vega_factor(p, r, b, q, sub, tund)
+            if factor is None:
                 continue
+            q, sub, tund = factor
         else:
             tund = 0.0
             if not _same_name_sub_type(rc, sub):
@@ -631,7 +697,8 @@ def curvature_rho(p: Params, rc, bucket, a: RF, b: RF) -> float:
 
 def gamma(p: Params, rc, b, c) -> float:
     if rc == "GIRR":
-        return p.girr["GAMMA"]
+        # a pair with a gamma of its own: the euro and an ERM II currency (CRR Article 325ag(2))
+        return p.girr_gamma_pairs.get(ccy_pair(b, c), p.girr["GAMMA"])
     if rc == "FX":
         return p.fx["GAMMA"]
     if rc == "CSR_NS":

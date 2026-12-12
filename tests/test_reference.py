@@ -28,6 +28,11 @@ def approx(x):
     return pytest.approx(x, rel=1e-10, abs=1e-8)
 
 
+# CRR Articles 325ae(3) and 325av(4): the weights of the most liquid currencies
+# (EUR, USD, ...) and of the most liquid currency pairs are divided by sqrt(2).
+SQRT2 = math.sqrt(2)
+
+
 # --------------------------------------------------------------------------
 # Correlation scenarios (MAR21.6)
 # --------------------------------------------------------------------------
@@ -47,18 +52,18 @@ def test_scenario_transform(p, rho, low, high):
 def test_girr_same_curve_two_tenors(p):
     rows = [["1", "GIRR", "EUR", "ESTR", "YIELD", 1, 1_000_000], ["2", "GIRR", "EUR", "ESTR", "YIELD", 5, -500_000]]
     capital, _, _ = run_delta(p, rows)
-    ws1, ws2 = 0.016 * 1_000_000, 0.011 * -500_000
+    ws1, ws2 = 0.016 / SQRT2 * 1_000_000, 0.011 / SQRT2 * -500_000
     rho = max(math.exp(-0.03 * 4 / 1), 0.40)
     k = lambda r: math.sqrt(ws1**2 + ws2**2 + 2 * r * ws1 * ws2)  # noqa: E731
     assert capital["GIRR"]["MEDIUM"] == approx(k(rho))
-    assert capital["GIRR"]["HIGH"] == approx(10_500.0)  # rho_high = 1
+    assert capital["GIRR"]["HIGH"] == approx(10_500.0 / SQRT2)  # rho_high = 1
     assert capital["GIRR"]["LOW"] == approx(k(max(2 * rho - 1, 0.75 * rho)))
 
 
 def test_girr_tenor_correlation_floor(p):
     rows = [["1", "GIRR", "EUR", "ESTR", "YIELD", 0.25, 1_000_000], ["2", "GIRR", "EUR", "ESTR", "YIELD", 30, 1_000_000]]
     capital, _, _ = run_delta(p, rows)
-    ws1, ws2 = 17_000.0, 11_000.0
+    ws1, ws2 = 17_000.0 / SQRT2, 11_000.0 / SQRT2
     # exp(-0.03 * 29.75 / 0.25) is far below the 40% floor
     assert capital["GIRR"]["MEDIUM"] == approx(math.sqrt(ws1**2 + ws2**2 + 2 * 0.40 * ws1 * ws2))
 
@@ -68,10 +73,10 @@ def test_girr_different_curves_inflation_and_xccy(p):
         ["1", "GIRR", "EUR", "ESTR", "YIELD", 5, 1_000_000],
         ["2", "GIRR", "EUR", "EURIBOR6M", "YIELD", 5, 1_000_000],
         ["3", "GIRR", "EUR", "HICP", "INFLATION", None, 1_000_000],
-        ["4", "GIRR", "EUR", "EUR-USD", "XCCY", None, 1_000_000],
+        ["4", "GIRR", "EUR", "USD", "XCCY", None, 1_000_000],  # the basis of EUR over USD
     ]
     capital, _, _ = run_delta(p, rows)
-    y, i, x = 11_000.0, 16_000.0, 16_000.0
+    y, i, x = 11_000.0 / SQRT2, 16_000.0 / SQRT2, 16_000.0 / SQRT2
     k2 = 2 * y**2 + i**2 + x**2 + 2 * 0.999 * y * y + 2 * 2 * 0.40 * y * i
     assert capital["GIRR"]["MEDIUM"] == approx(math.sqrt(k2))
 
@@ -79,7 +84,7 @@ def test_girr_different_curves_inflation_and_xccy(p):
 def test_girr_two_currencies(p):
     rows = [["1", "GIRR", "EUR", "ESTR", "YIELD", 10, 1_000_000], ["2", "GIRR", "USD", "SOFR", "YIELD", 10, -1_000_000]]
     capital, alt, _ = run_delta(p, rows)
-    k = 11_000.0
+    k = 11_000.0 / SQRT2
     assert capital["GIRR"]["MEDIUM"] == approx(math.sqrt(2 * k**2 - 2 * 0.50 * k * k))
     assert capital["GIRR"]["LOW"] == approx(math.sqrt(2 * k**2 - 2 * 0.375 * k * k))
     assert capital["GIRR"]["HIGH"] == approx(math.sqrt(2 * k**2 - 2 * 0.625 * k * k))
@@ -89,24 +94,76 @@ def test_girr_two_currencies(p):
 def test_girr_netting_of_identical_risk_factors(p):
     rows = [["1", "GIRR", "USD", "SOFR", "YIELD", 10, 2_000_000], ["2", "GIRR", "USD", "SOFR", "YIELD", 10, 500_000]]
     capital, _, buckets = run_delta(p, rows)
-    assert capital["GIRR"]["MEDIUM"] == approx(0.011 * 2_500_000)
+    assert capital["GIRR"]["MEDIUM"] == approx(0.011 / SQRT2 * 2_500_000)
     assert buckets[("GIRR", "MEDIUM", "USD")][2] == 1
 
 
-def test_girr_specified_currency_discretion(p):
-    p.girr_specified_on = True
+def test_girr_most_liquid_currencies_divide_by_sqrt2(p):
+    # CRR Article 325ae(3): the most liquid currencies and the domestic currency
+    assert p.girr_specified_on
     rows = [["1", "GIRR", "EUR", "ESTR", "YIELD", 10, 1_000_000], ["2", "GIRR", "PLN", "WIBOR", "YIELD", 10, 1_000_000]]
     rfs = ref.delta_risk_factors(p, rows)
     assert rfs[0].rw == approx(0.011 / math.sqrt(2))
     assert rfs[1].rw == approx(0.011)
-    # MAR21.44 divides "the above risk weights": inflation and cross-currency basis too (#29)
+    # points (a) and (b): the inflation and cross-currency basis weights too (#29)
     rows = [["1", "GIRR", "EUR", "HICP", "INFLATION", None, 1], ["2", "GIRR", "USD", "EUR", "XCCY", None, 1],
             ["3", "GIRR", "PLN", "CPI", "INFLATION", None, 1]]
     rw = [f.rw for f in ref.delta_risk_factors(p, rows)]
     assert rw == [approx(0.016 / math.sqrt(2)), approx(0.016 / math.sqrt(2)), approx(0.016)]
+    # the domestic currency is the reporting currency (docs/crr3-differences.md, decision O1)
+    p.reporting_ccy = "PLN"
+    assert ref.delta_risk_factors(p, [["1", "GIRR", "PLN", "CPI", "INFLATION", None, 1]])[0].rw == approx(0.016 / SQRT2)
+    # the switch stays, so the parameters can also carry a regime where the division is a discretion
     p.girr_specified_on = False
     infl = ref.delta_risk_factors(p, [["1", "GIRR", "EUR", "HICP", "INFLATION", None, 1]])
     assert infl[0].rw == approx(0.016)
+
+
+def test_girr_inflation_is_one_risk_factor_per_currency(p):
+    # CRR Article 325l(5): the inflation sensitivities of a currency net into one, whatever the curve
+    rows = [["1", "GIRR", "EUR", "HICP", "INFLATION", None, 1_000_000],
+            ["2", "GIRR", "EUR", "FR_CPI", "INFLATION", None, -400_000],
+            ["3", "GIRR", "EUR", "", "INFLATION", None, 100_000]]  # the curve name is not read
+    rfs = ref.delta_risk_factors(p, rows)
+    assert [(f.bucket, f.qual, f.sub, f.a1) for f in rfs] == [("EUR", "EUR", "INFLATION", 700_000)]
+    capital, _, _ = run_delta(p, rows)
+    assert capital["GIRR"]["MEDIUM"] == approx(0.016 / SQRT2 * 700_000)
+    # one risk factor per curve, 99.90% between two curves, when the parameter says CURVE
+    p.girr_inflation_factor = "CURVE"
+    a, b = 0.016 / SQRT2 * 1_000_000, 0.016 / SQRT2 * -400_000
+    capital, _, _ = run_delta(p, rows[:2])
+    assert capital["GIRR"]["MEDIUM"] == approx(math.sqrt(a * a + b * b + 2 * 0.999 * a * b))
+    assert ref.delta_risk_factors(p, rows[2:]) == []  # a curve name is then required
+
+
+def test_girr_cross_currency_basis_is_over_an_admitted_base(p):
+    # CRR Article 325l(6): at most two risk factors per currency, basis over EUR and basis over USD
+    rows = [["1", "GIRR", "GBP", "EUR", "XCCY", None, 1_000_000],
+            ["2", "GIRR", "GBP", "USD", "XCCY", None, 500_000],
+            ["3", "GIRR", "GBP", "EUR", "XCCY", None, 250_000],    # nets with row 1
+            ["4", "GIRR", "GBP", "JPY", "XCCY", None, 9_000_000],  # another basis: rejected
+            ["5", "GIRR", "GBP", "GBP-USD", "XCCY", None, 9_000_000],
+            ["6", "GIRR", "GBP", "", "XCCY", None, 9_000_000]]
+    rfs = ref.delta_risk_factors(p, rows)
+    assert [(f.qual, f.a1) for f in rfs] == [("EUR", 1_250_000), ("USD", 500_000)]
+    capital, _, _ = run_delta(p, rows)
+    a, b = 0.016 / SQRT2 * 1_250_000, 0.016 / SQRT2 * 500_000
+    assert capital["GIRR"]["MEDIUM"] == approx(math.sqrt(a * a + b * b))  # 0% between the two bases
+    # no admitted basis listed: every qualifier is a risk factor
+    p.girr_xccy_bases = set()
+    assert [f.qual for f in ref.delta_risk_factors(p, rows)] == ["EUR", "USD", "JPY", "GBP-USD"]
+
+
+def test_girr_gamma_between_the_euro_and_an_erm2_currency(p):
+    # CRR Article 325ag(2): 80% between the euro and an ERM II currency with a narrower band (DKK)
+    assert ref.gamma(p, "GIRR", "EUR", "DKK") == ref.gamma(p, "GIRR", "DKK", "EUR") == 0.80
+    assert ref.gamma(p, "GIRR", "EUR", "PLN") == ref.gamma(p, "GIRR", "USD", "DKK") == 0.50
+    rows = [["1", "GIRR", "EUR", "ESTR", "YIELD", 10, 1_000_000], ["2", "GIRR", "DKK", "CIBOR", "YIELD", 10, -1_000_000]]
+    capital, _, _ = run_delta(p, rows)
+    e, d = 11_000.0 / SQRT2, -11_000.0  # the krone is not a most liquid currency
+    assert capital["GIRR"]["MEDIUM"] == approx(math.sqrt(e * e + d * d + 2 * 0.80 * e * d))
+    assert capital["GIRR"]["HIGH"] == approx(math.sqrt(e * e + d * d + 2 * 1.00 * e * d))
+    assert capital["GIRR"]["LOW"] == approx(math.sqrt(e * e + d * d + 2 * 0.60 * e * d))
 
 
 # --------------------------------------------------------------------------
@@ -213,14 +270,35 @@ def test_commodity_tenor_and_location(p):
 def test_fx_buckets_and_specified_pairs(p):
     rows = [["1", "FX", "USD", "USD", None, None, 3_000_000], ["2", "FX", "GBP", "GBP", None, None, -1_500_000]]
     capital, _, _ = run_delta(p, rows)
-    a, b = 450_000.0, -225_000.0
+    a, b = 450_000.0 / SQRT2, -225_000.0 / SQRT2  # EUR/USD and EUR/GBP are most liquid pairs
     assert capital["FX"]["MEDIUM"] == approx(math.sqrt(a * a + b * b + 2 * 0.60 * a * b))
-    p.fx_specified_on = True
+    assert p.fx_specified_on  # CRR Article 325av(4)
     rfs = ref.delta_risk_factors(p, rows + [["3", "FX", "PLN", "PLN", None, None, 1]])
     rw = {f.bucket: f.rw for f in rfs}
-    assert rw["USD"] == approx(0.15 / math.sqrt(2))  # USD/EUR is specified
-    assert rw["GBP"] == approx(0.15 / math.sqrt(2))  # EUR/GBP is specified
+    assert rw["USD"] == approx(0.15 / math.sqrt(2))  # EUR/USD is listed
+    assert rw["GBP"] == approx(0.15 / math.sqrt(2))  # EUR/GBP is listed
     assert rw["PLN"] == approx(0.15)
+    p.fx_specified_on = False
+    assert {f.rw for f in ref.delta_risk_factors(p, rows)} == {0.15}
+
+
+def test_fx_erm2_currency_and_permitted_peg(p):
+    # CRR Article 325av(3): the krone against the euro takes its band, 2.25%, whichever is the reporting currency
+    rows = [["1", "FX", "DKK", "DKK", None, None, 1_000_000], ["2", "FX", "USD", "USD", None, None, 1_000_000]]
+    rw = {f.bucket: f.rw for f in ref.delta_risk_factors(p, rows)}
+    assert rw == {"DKK": approx(0.0225), "USD": approx(0.15 / SQRT2)}
+    p.reporting_ccy = "DKK"
+    rows = [["1", "FX", "EUR", "EUR", None, None, 1_000_000], ["2", "FX", "USD", "USD", None, None, 1_000_000]]
+    rw = {f.bucket: f.rw for f in ref.delta_risk_factors(p, rows)}
+    assert rw == {"EUR": approx(0.0225), "USD": approx(0.15 / SQRT2)}  # USD/DKK is a most liquid pair
+    # Article 325av(2)(a) and (5): the general weight divided by 3 (ERM II standard band) or by 2
+    # (permitted constant peg); a pair with a weight of its own is not divided again
+    p.reporting_ccy = "EUR"
+    p.fx_rw_pairs[ref.ccy_pair("EUR", "PLN")] = ("DIVISOR", 3.0)
+    p.fx_rw_pairs[ref.ccy_pair("SEK", "EUR")] = ("DIVISOR", 2.0)
+    rows = [["1", "FX", "PLN", "PLN", None, None, 1], ["2", "FX", "SEK", "SEK", None, None, 1]]
+    rw = {f.bucket: f.rw for f in ref.delta_risk_factors(p, rows)}
+    assert rw == {"PLN": approx(0.05), "SEK": approx(0.075)}  # EUR/SEK is listed, yet not divided by sqrt(2)
 
 
 def test_fx_reporting_currency_is_not_a_risk_factor(p):
@@ -258,25 +336,43 @@ def test_vega_girr_underlying_maturity(p):
 
 
 
-def test_vega_girr_inflation_and_xccy_risk_factors(p):
+VEGA_INFLATION_XCCY_ROWS = [
+    ["1", "GIRR", "EUR", None, None, 1, 5, 400_000],            # yield surface (blank sub-type)
+    ["2", "GIRR", "EUR", "HICP", "INFLATION", 1, None, 300_000],
+    ["3", "GIRR", "EUR", "FR_CPI", "INFLATION", 5, None, -100_000],
+    ["4", "GIRR", "EUR", "USD", "XCCY", 1, None, 200_000],      # the basis of EUR over USD
+]
+
+
+@pytest.mark.parametrize("inflation_factor, rho_inflation", [("CURRENCY", 1.0), ("CURVE", 0.999)])
+def test_vega_girr_inflation_and_xccy_risk_factors(p, inflation_factor, rho_inflation):
     # MAR21.8 FAQ4: inflation and cross-currency basis vega along the option maturity only
-    rows = [
-        ["1", "GIRR", "EUR", None, None, 1, 5, 400_000],            # yield surface (blank sub-type)
-        ["2", "GIRR", "EUR", "HICP", "INFLATION", 1, None, 300_000],
-        ["3", "GIRR", "EUR", "FR_CPI", "INFLATION", 5, None, -100_000],
-        ["4", "GIRR", "EUR", "EURUSD", "XCCY", 1, None, 200_000],
-    ]
-    rfs = ref.vega_risk_factors(p, rows)
+    p.girr_inflation_factor = inflation_factor
+    rfs = ref.vega_risk_factors(p, VEGA_INFLATION_XCCY_ROWS)
     assert sorted(f.sub for f in rfs) == ["INFLATION", "INFLATION", "XCCY", "YIELD"]
     capital, _, _ = ref.sbm_component(p, "VEGA", rfs)
     y, i1, i2, x = 400_000.0, 300_000.0, -100_000.0, 200_000.0   # vega RW for GIRR is 100%
     opt_1_5 = math.exp(-0.01 * 4 / 1)
-    pairs = (0.4 * y * i1                     # yield x inflation: 40% (MAR21.48), same option maturity
+    # the two inflation rows are one risk factor of the currency at two option maturities (CRR
+    # Article 325l(5)), or two curves at 99.9% (MAR21.47 FAQ) when the parameter says CURVE
+    pairs = (0.4 * y * i1                     # yield x inflation: 40%, same option maturity
              + opt_1_5 * 0.4 * y * i2
-             + opt_1_5 * 0.999 * i1 * i2)     # two inflation curves: 99.9% (MAR21.47 FAQ)
-    # cross-currency basis: 0% with every other GIRR risk factor (MAR21.49)
+             + opt_1_5 * rho_inflation * i1 * i2)
+    # cross-currency basis: 0% with every other GIRR risk factor
     expected = math.sqrt(y * y + i1 * i1 + i2 * i2 + x * x + 2 * pairs)
     assert capital["GIRR"]["MEDIUM"] == approx(expected)
+
+
+def test_vega_girr_inflation_nets_per_currency_and_xccy_needs_an_admitted_base(p):
+    rows = [["1", "GIRR", "EUR", "HICP", "INFLATION", 1, None, 300_000],
+            ["2", "GIRR", "EUR", "FR_CPI", "INFLATION", 1, None, -100_000],
+            ["3", "GIRR", "EUR", "EURUSD", "XCCY", 1, None, 200_000],  # not EUR or USD: rejected
+            ["4", "GIRR", "EUR", "", "XCCY", 1, None, 200_000]]
+    rfs = ref.vega_risk_factors(p, rows)
+    assert [(f.qual, f.sub, f.a1) for f in rfs] == [("EUR", "INFLATION", 200_000)]
+    p.girr_inflation_factor, p.girr_xccy_bases = "CURVE", set()
+    assert [(f.qual, f.sub) for f in ref.vega_risk_factors(p, rows)] == [
+        ("HICP", "INFLATION"), ("FR_CPI", "INFLATION"), ("EURUSD", "XCCY"), ("", "XCCY")]
 
 
 def test_vega_girr_same_inflation_curve_correlates_by_option_maturity_only(p):
@@ -550,12 +646,32 @@ def test_csr_bucket_10_vega_and_curvature_take_the_bucket(p):
 
 
 def test_fx_first_order_crosses(p):
-    p.fx_specified_on = True
-    rows = [["1", "FX", c, c, None, None, 1_000] for c in ("AUD", "NZD", "PLN")]
+    # The annex of the CRR lists every pair, so a cross of two listed pairs does not qualify
+    # by itself: USD/DKK and USD/AUD are listed, AUD/DKK is not
+    p.reporting_ccy = "DKK"
+    rows = [["1", "FX", c, c, None, None, 1_000] for c in ("USD", "AUD", "PLN")]
     rw = {f.bucket: f.rw for f in ref.delta_risk_factors(p, rows)}
-    assert rw["AUD"] == approx(0.15 / math.sqrt(2))  # EUR/AUD: cross of USD/EUR and USD/AUD
-    assert rw["NZD"] == approx(0.15 / math.sqrt(2))
-    assert rw["PLN"] == approx(0.15)
+    assert rw == {"USD": approx(0.15 / math.sqrt(2)), "AUD": approx(0.15), "PLN": approx(0.15)}
+    # MAR21.88 counts the first-order cross: the parameter carries that rule
+    p.fx_first_order_crosses = True
+    rw = {f.bucket: f.rw for f in ref.delta_risk_factors(p, rows)}
+    assert rw == {"USD": approx(0.15 / math.sqrt(2)), "AUD": approx(0.15 / math.sqrt(2)), "PLN": approx(0.15)}
+
+
+def test_most_liquid_pairs_of_the_annex():
+    import regulatory_defaults as defaults
+
+    pairs = defaults.most_liquid_pairs()
+    assert len(pairs) == 202
+    currencies = {c for pair in pairs for c in pair.split("/")}
+    assert len(currencies) == 23
+    assert not {f"{b}/{a}" for a, b in (pair.split("/") for pair in pairs)} & pairs  # no pair listed twice
+    # with the euro, the 19 currencies whose weight was divisible under MAR21.88 too
+    with_euro = {c for pair in pairs if "EUR" in pair.split("/") for c in pair.split("/")} - {"EUR"}
+    assert with_euro == {"USD", "JPY", "GBP", "CHF", "CAD", "MXN", "CNY", "NZD", "RUB", "HKD", "SGD", "TRY", "KRW",
+                         "SEK", "ZAR", "INR", "NOK", "BRL", "AUD"}
+    # every pair of the 20 currencies that are not DKK, BGN or HRK, and those three against USD, JPY, GBP and CHF
+    assert len(pairs) == 20 * 19 // 2 + 3 * 4
 
 
 def test_csr_vega_uses_name_correlation_only(p):

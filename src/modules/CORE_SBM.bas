@@ -696,6 +696,9 @@ Private Sub LoadDelta()
 '       regulatory vertices (GIRR yield, CSR and commodity) or sets it to 0 (GIRR inflation
 '       and cross-currency basis, equity); FX takes no sub-type and uses the bucket as
 '       qualifier
+'     - GIRR inflation: uses the bucket as qualifier when the parameters set one inflation
+'       risk factor per currency, so the rows of a currency net whatever their curve
+'     - GIRR cross-currency basis: rejects a qualifier that is not an admitted basis
 '     - CSR: rejects the number of a bucket that has sub-buckets (bucket 10 of CRR Article
 '       325ah, Table 4), keeps the label of the row for the risk weight and aggregates the
 '       row in its bucket (10A and 10B in bucket 10)
@@ -711,11 +714,13 @@ Private Sub LoadDelta()
 ' DEPENDENCIES
 '   GetSheet, TableCell, IsBlank, IsNumber, IsBlankOrNumber, ToText, ToDouble,
 '   BucketLabel, LogMessage (CORE_Util); IsValidGirrTenor, IsValidCsrTenor,
-'   IsValidComTenor, CsrHasRiskWeight, CsrSubBuckets, CsrBucketOf (CORE_Params);
+'   IsValidComTenor, CsrHasRiskWeight, CsrSubBuckets, CsrBucketOf,
+'   GirrInflationPerCurrency, GirrXccyBaseAdmitted, GirrXccyBases (CORE_Params);
 '   ResetStore, ValidateCommon, AddRiskFactor, DeltaRiskWeight.
 '
 ' NOTES
-'   None
+'   The granularity of the inflation risk factor and the admitted bases are parameters of
+'   P_GIRR; their CRR values follow Article 325l(5) and (6).
 '
 ' UPDATED
 '   2026-12-12
@@ -781,8 +786,17 @@ Private Sub LoadDelta()
                                         findingCode:="SBM-GIRR-TENOR", findingField:="Tenor"
                                     RowIsValid = False
                                 End If
-                            Case "INFLATION", "XCCY"
+                            Case "INFLATION"
                                 Tenor = 0#
+                                ' One risk factor per currency: the curve name is not part of the key
+                                If GirrInflationPerCurrency() Then Qualifier = Bucket
+                            Case "XCCY"
+                                Tenor = 0#
+                                If Not GirrXccyBaseAdmitted(Qualifier) Then
+                                    LogMessage "ERROR", Source, "GIRR cross-currency basis takes the currency its basis is over as qualifier (" & _
+                                        GirrXccyBases() & "); row skipped", findingCode:="SBM-GIRR-XCCY-BASE", findingField:="Qualifier"
+                                    RowIsValid = False
+                                End If
                             Case Else
                                 LogMessage "ERROR", Source, "GIRR sub-type must be YIELD, INFLATION or XCCY; row skipped", _
                                     findingCode:="SBM-GIRR-SUBTYPE", findingField:="SubType"
@@ -1014,9 +1028,11 @@ Private Sub LoadVega()
 '       a regulatory vertex
 '     - per risk class: GIRR yield keys the risk factor by option and underlying maturity
 '       (checked against the vertices) and clears the qualifier; GIRR inflation and
-'       cross-currency basis take the option maturity only; CSR, equity and commodity
-'       check the sub-type with IsNameSubType and drop it; FX takes no sub-type and uses
-'       the bucket as qualifier
+'       cross-currency basis take the option maturity only, with the qualifier of the
+'       delta risk factor (the bucket for one inflation risk factor per currency, an
+'       admitted basis for the cross-currency basis); CSR, equity and commodity check the
+'       sub-type with IsNameSubType and drop it; FX takes no sub-type and uses the bucket
+'       as qualifier
 '     - rejects a row without a qualifier, except for GIRR
 '     - adds the valid row as a risk factor, which nets identical ones
 '   After the rows, sets the weighted sensitivity of each risk factor to its vega risk
@@ -1028,8 +1044,9 @@ Private Sub LoadVega()
 '
 ' DEPENDENCIES
 '   GetSheet, TableCell, IsBlank, IsNumber, IsBlankOrNumber, ToText, ToDouble,
-'   BucketLabel, LogMessage (CORE_Util); IsValidVegaMaturity, VegaRiskWeight, CsrBucketOf
-'   (CORE_Params); ResetStore, ValidateCommon, IsNameSubType, AddRiskFactor.
+'   BucketLabel, LogMessage (CORE_Util); IsValidVegaMaturity, VegaRiskWeight, CsrBucketOf,
+'   GirrInflationPerCurrency, GirrXccyBaseAdmitted, GirrXccyBases (CORE_Params);
+'   ResetStore, ValidateCommon, IsNameSubType, AddRiskFactor.
 '
 ' NOTES
 '   None
@@ -1114,13 +1131,22 @@ Private Sub LoadVega()
                                 Qualifier = vbNullString
                             Case "INFLATION", "XCCY"
                                 ' Inflation and cross-currency basis vega: the option
-                                ' maturity only, one risk factor per curve (MAR21.8 FAQ4)
+                                ' maturity only, with the qualifier of the delta risk factor
                                 If Not IsBlank(TableCell(InputSheet, RowIndex, 7).Value) Then
                                     LogMessage "ERROR", Source, "GIRR " & SubType & " vega takes no underlying maturity; row skipped", _
                                         findingCode:="SBM-UNDERLYING-MATURITY", findingField:="UnderlyingMaturity"
                                     RowIsValid = False
                                 End If
                                 UnderlyingMaturity = 0#
+                                If SubType = "INFLATION" Then
+                                    If GirrInflationPerCurrency() Then Qualifier = Bucket
+                                ElseIf RowIsValid Then
+                                    If Not GirrXccyBaseAdmitted(Qualifier) Then
+                                        LogMessage "ERROR", Source, "GIRR cross-currency basis takes the currency its basis is over as qualifier (" & _
+                                            GirrXccyBases() & "); row skipped", findingCode:="SBM-GIRR-XCCY-BASE", findingField:="Qualifier"
+                                        RowIsValid = False
+                                    End If
+                                End If
                             Case Else
                                 LogMessage "ERROR", Source, "GIRR sub-type must be YIELD, INFLATION or XCCY; row skipped", _
                                     findingCode:="SBM-GIRR-SUBTYPE", findingField:="SubType"

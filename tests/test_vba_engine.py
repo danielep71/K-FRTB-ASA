@@ -97,6 +97,47 @@ def log_rows(wb, level=None):
 # --------------------------------------------------------------------------
 # Default sample portfolio
 # --------------------------------------------------------------------------
+def set_table_value(wb, sheet, tag, key, column, value):
+    """Set column (1 = first table column) of the row whose first cell is key in table [tag]."""
+    in_table = False
+    for row in wb[sheet].iter_rows(min_col=FIRST_COL):
+        first = row[0].value
+        if isinstance(first, str) and first.startswith("["):
+            in_table = first.startswith(f"[{tag}]")
+            continue
+        if in_table and first is not None and str(first).strip().upper() == str(key).upper():
+            row[column - 1].value = value
+            return
+    raise KeyError((sheet, tag, key))
+
+
+def run_rows(lo_default_path, tmp_path, name, rows, edit=None):
+    """Run the engine on the given sensitivity rows alone, after edit(wb) has changed the parameters."""
+    wb = openpyxl.load_workbook(lo_default_path)
+    for sheet in ("In_Delta", "In_Vega", "In_Curvature"):
+        ws = wb[sheet]
+        ws.delete_rows(FIRST_DATA_ROW, ws.max_row)
+        for r, line in enumerate(rows.get(sheet, []), start=FIRST_DATA_ROW):
+            for c, v in enumerate(line, start=FIRST_COL):
+                ws.cell(r, c).value = v
+    if edit is not None:
+        edit(wb)
+    source = tmp_path / f"{name}-in.xlsx"
+    wb.save(source)
+    out = tmp_path / f"{name}-out.xlsx"
+    assert lo_runner.run(out, ["M_Main.RunFRTB_Silent"], input_book=source) == []
+    return openpyxl.load_workbook(out, data_only=True)
+
+
+def bucket_rows(wb, rc, comp, scenario="MEDIUM"):
+    """{bucket: (Kb, Sb)} of a risk class and component in a scenario."""
+    return {str(r[3]): r[4:6] for r in sheet_rows(wb, "Out_Buckets") if r[:3] == (rc, comp, scenario)}
+
+
+def capital(wb, rc, comp, scenario="MEDIUM"):
+    return {(r[0], r[1], r[2]): r[3] for r in sheet_rows(wb, "Out_RiskClass")}[(rc, comp, scenario)]
+
+
 def test_default_run_reconciles_with_reference(lo_default_run):
     assert reconcile(lo_default_run) == []
 
@@ -230,9 +271,14 @@ def test_rewritten_outputs_keep_the_workbook_style(lo_default_run):
 def test_parameter_sheets_match_regulatory_defaults(lo_default_run):
     got = ref.params_from_workbook(lo_default_run)
     exp = reg.build_params()
+    assert (got.reporting_ccy, got.girr_specified_on, got.fx_specified_on) == ("EUR", True, True)
+    assert (got.girr_specified_on, got.fx_specified_on) == (exp.girr_specified_on, exp.fx_specified_on)
     assert got.girr_rw == pytest.approx(exp.girr_rw)
     assert got.girr == pytest.approx(exp.girr)
     assert got.girr_specified == exp.girr_specified
+    assert got.girr_inflation_factor == exp.girr_inflation_factor == "CURRENCY"
+    assert got.girr_xccy_bases == exp.girr_xccy_bases
+    assert got.girr_gamma_pairs == pytest.approx(exp.girr_gamma_pairs)
     assert got.csr_buckets == exp.csr_buckets
     assert got.csr == pytest.approx(exp.csr)
     assert got.csr_sector == pytest.approx(exp.csr_sector)
@@ -250,7 +296,9 @@ def test_parameter_sheets_match_regulatory_defaults(lo_default_run):
         assert got.com_buckets[b]["rho"] == pytest.approx(v["rho"])
     assert got.com_gamma == pytest.approx(exp.com_gamma)
     assert got.fx == pytest.approx(exp.fx)
-    assert got.fx_pairs == exp.fx_pairs
+    assert got.fx_pairs == exp.fx_pairs and len(got.fx_pairs) == 202
+    assert got.fx_first_order_crosses is exp.fx_first_order_crosses is False
+    assert got.fx_rw_pairs == exp.fx_rw_pairs
     assert got.drc_rw == pytest.approx(exp.drc_rw)
     assert got.drc_seniority == exp.drc_seniority
     assert got.drc == pytest.approx(exp.drc)
@@ -299,15 +347,10 @@ def test_variant_run_logs_every_invalid_row(lo_variant_run):
 
 
 def test_variant_run_applies_discretions(lo_variant_run, lo_default_run):
-    def cap(wb, rc, comp):
-        return {(r[0], r[1], r[2]): r[3] for r in sheet_rows(wb, "Out_RiskClass")}[(rc, comp, "MEDIUM")]
-
-    # Specified currency and pair discretions divide the GIRR and FX delta charges by
-    # sqrt(2): the sample GIRR is EUR and USD only, inflation and cross-currency basis
-    # included (#136), and all sample FX currencies are specified against EUR,
-    # directly or as crosses
-    assert cap(lo_variant_run, "GIRR", "DELTA") == pytest.approx(cap(lo_default_run, "GIRR", "DELTA") / math.sqrt(2))
-    assert cap(lo_variant_run, "FX", "DELTA") == pytest.approx(cap(lo_default_run, "FX", "DELTA") / math.sqrt(2))
+    # The two sqrt(2) switches are on in the template, as the CRR requires, so the variant
+    # leaves the GIRR and FX delta charges as they are
+    assert capital(lo_variant_run, "GIRR", "DELTA") == pytest.approx(capital(lo_default_run, "GIRR", "DELTA"))
+    assert capital(lo_variant_run, "FX", "DELTA") == pytest.approx(capital(lo_default_run, "FX", "DELTA"))
     # The FX curvature divisor skips the USD row, flagged as referencing EUR (#144)
     fx = fx_curvature_buckets(lo_variant_run)
     assert fx["GBP"][0] == pytest.approx(15_000 / 1.5) and fx["USD"][1] == pytest.approx(-35_000)
@@ -318,6 +361,100 @@ def test_variant_run_applies_discretions(lo_variant_run, lo_default_run):
 def fx_curvature_buckets(wb):
     """{bucket: (Kb, Sb)} for FX curvature in the medium scenario."""
     return {r[3]: r[4:6] for r in sheet_rows(wb, "Out_Buckets") if r[:3] == ("FX", "CURVATURE", "MEDIUM")}
+
+
+def test_sqrt2_switches_off_multiply_the_girr_and_fx_delta(lo_default_run, lo_default_path, tmp_path):
+    # The switches stay on Control. Off, the weights are not divided: the sample GIRR is EUR
+    # and USD only, inflation and cross-currency basis included (#136), and every sample FX
+    # currency is in a most liquid pair with EUR
+    wb = openpyxl.load_workbook(lo_default_path)
+    for code in ("GIRR_SPECIFIED_CCY_DISCRETION", "FX_SPECIFIED_PAIR_DISCRETION"):
+        set_table_value(wb, "Control", "SETTINGS", code, 2, False)
+    source = tmp_path / "switches-off-in.xlsx"
+    wb.save(source)
+    out = tmp_path / "switches-off-out.xlsx"
+    assert lo_runner.run(out, ["M_Main.RunFRTB_Silent"], input_book=source) == []
+    result = openpyxl.load_workbook(out, data_only=True)
+    assert reconcile(result) == []
+    for rc in ("GIRR", "FX"):
+        assert capital(result, rc, "DELTA") == pytest.approx(capital(lo_default_run, rc, "DELTA") * math.sqrt(2))
+
+
+# --------------------------------------------------------------------------
+# GIRR and FX parameters of the CRR (docs/crr3-differences.md, G1-G4 and F1-F3)
+# --------------------------------------------------------------------------
+GIRR_FX_ROWS: dict[str, list[list[Any]]] = {
+    "In_Delta": [["G1", "GIRR", "EUR", "HICP", "INFLATION", None, 1_000_000],
+                 ["G2", "GIRR", "EUR", "FR_CPI", "INFLATION", None, -400_000],
+                 ["G3", "GIRR", "GBP", "EUR", "XCCY", None, 500_000],
+                 ["G4", "GIRR", "GBP", "JPY", "XCCY", None, 9_000_000],
+                 ["G5", "GIRR", "DKK", "CIBOR", "YIELD", 10, -1_000_000],
+                 ["G6", "GIRR", "EUR", "ESTR", "YIELD", 10, 1_000_000],
+                 ["F1", "FX", "DKK", "DKK", None, None, 2_000_000],
+                 ["F2", "FX", "PLN", "PLN", None, None, 1_000_000]],
+    "In_Vega": [["V1", "GIRR", "EUR", "HICP", "INFLATION", 1, None, 300_000],
+                ["V2", "GIRR", "EUR", "FR_CPI", "INFLATION", 1, None, -100_000],
+                ["V3", "GIRR", "EUR", "GBP", "XCCY", 1, None, 50_000]],
+}
+
+
+def test_girr_and_fx_crr_parameters_reconcile(lo_default_path, tmp_path):
+    result = run_rows(lo_default_path, tmp_path, "girr-fx", GIRR_FX_ROWS)
+    assert reconcile(result) == []
+    # Article 325l(6): a basis over JPY or GBP is not a risk factor; the log names the admitted bases
+    errors = log_rows(result, "ERROR")
+    assert sorted(r[1].split(" ")[0] for r in errors) == ["In_Delta", "In_Vega"], errors
+    assert all("SBM-GIRR-XCCY-BASE" in r and "(EUR, USD)" in str(r[2]) for r in errors), errors
+    s2 = math.sqrt(2)
+    # Article 325l(5): the two inflation curves of the euro net into one risk factor
+    i, y = 0.016 / s2 * 600_000, 11_000.0 / s2
+    k_eur, s_eur = math.sqrt(i * i + y * y + 2 * 0.40 * i * y), i + y
+    x = 0.016 / s2 * 500_000         # the pound is a most liquid currency
+    d = -11_000.0                    # the krone is not
+    buckets = bucket_rows(result, "GIRR", "DELTA")
+    assert buckets["EUR"] == pytest.approx((k_eur, s_eur))
+    assert buckets["GBP"] == pytest.approx((x, x)) and buckets["DKK"] == pytest.approx((-d, d))
+    # Article 325ag(2): 80% between the euro and the krone, 50% elsewhere
+    cross = 0.80 * s_eur * d + 0.50 * s_eur * x + 0.50 * x * d
+    assert capital(result, "GIRR", "DELTA") == pytest.approx(math.sqrt(k_eur**2 + x * x + d * d + 2 * cross))
+    assert capital(result, "GIRR", "VEGA") == pytest.approx(200_000.0)  # one inflation risk factor, weight 100%
+    # Article 325av(3): the krone weighs its band against the euro; the zloty is in no list
+    a, b = 0.0225 * 2_000_000, 0.15 * 1_000_000
+    assert bucket_rows(result, "FX", "DELTA") == {"DKK": pytest.approx((a, a)), "PLN": pytest.approx((b, b))}
+    assert capital(result, "FX", "DELTA") == pytest.approx(math.sqrt(a * a + b * b + 2 * 0.60 * a * b))
+
+
+def test_girr_and_fx_parameters_carry_other_values(lo_default_path, tmp_path):
+    # The same tables hold another regime: one inflation risk factor per curve, any
+    # cross-currency basis, first-order crosses, and a pair weight given as a divisor
+    def edit(wb):
+        set_table_value(wb, "Control", "SETTINGS", "REPORTING_CCY", 2, "DKK")
+        set_table_value(wb, "P_GIRR", "GIRR_PARAMS", "INFLATION_RISK_FACTOR", 2, "curve")
+        for base in ("EUR", "USD"):
+            set_table_value(wb, "P_GIRR", "GIRR_XCCY_BASES", base, 1, None)
+        set_table_value(wb, "P_FX", "FX_PARAMS", "FIRST_ORDER_CROSSES", 2, True)
+        set_table_value(wb, "P_FX", "FX_RW_PAIRS", "EUR/DKK", 3, 3)
+        set_table_value(wb, "P_FX", "FX_RW_PAIRS", "EUR/DKK", 2, "divisor")
+
+    rows = dict(GIRR_FX_ROWS)
+    rows["In_Delta"] = GIRR_FX_ROWS["In_Delta"][:6] + [["F1", "FX", "EUR", "EUR", None, None, 2_000_000],
+                                                      ["F2", "FX", "AUD", "AUD", None, None, 1_000_000],
+                                                      ["F3", "FX", "PLN", "PLN", None, None, 1_000_000]]
+    result = run_rows(lo_default_path, tmp_path, "girr-fx-other", rows, edit)
+    assert reconcile(result) == []
+    assert log_rows(result, "ERROR") == []
+    s2 = math.sqrt(2)
+    i1, i2, y = 0.016 / s2 * 1_000_000, 0.016 / s2 * -400_000, 11_000.0 / s2
+    k_eur = math.sqrt(i1 * i1 + i2 * i2 + y * y + 2 * (0.999 * i1 * i2 + 0.40 * i1 * y + 0.40 * i2 * y))
+    buckets = bucket_rows(result, "GIRR", "DELTA")
+    assert buckets["EUR"] == pytest.approx((k_eur, i1 + i2 + y))
+    x1, x2 = 0.016 / s2 * 500_000, 0.016 / s2 * 9_000_000
+    assert buckets["GBP"] == pytest.approx((math.sqrt(x1 * x1 + x2 * x2), x1 + x2))  # two bases, 0% between them
+    assert buckets["DKK"] == pytest.approx((11_000.0 / s2, -11_000.0 / s2))         # the domestic currency
+    # EUR/DKK: 15% / 3; AUD/DKK: a cross of USD/AUD and USD/DKK; the zloty is in no list
+    fx = bucket_rows(result, "FX", "DELTA")
+    assert fx["EUR"][0] == pytest.approx(0.05 * 2_000_000)
+    assert fx["AUD"][0] == pytest.approx(0.15 / s2 * 1_000_000) and fx["PLN"][0] == pytest.approx(0.15 * 1_000_000)
 
 
 def test_fx_curvature_divisor_all(lo_default_path, tmp_path):
@@ -341,10 +478,11 @@ GIRR_VEGA_ROWS: list[list[Any]] = [
     # MAR21.8 FAQ4: inflation and cross-currency basis vega along the option maturity only (#209)
     ["V1", "GIRR", "EUR", "HICP", "INFLATION", 1, None, 300_000],
     ["V2", "GIRR", "EUR", "FR_CPI", "INFLATION", 5, None, -100_000],
-    ["V3", "GIRR", "EUR", "EURUSD", "XCCY", 1, None, 200_000],
+    ["V3", "GIRR", "EUR", "USD", "XCCY", 1, None, 200_000],        # the basis of EUR over USD
     ["V4", "GIRR", "USD", "CPI", "INFLATION", 3, None, 150_000],
     ["V5", "GIRR", "EUR", "HICP", "INFLATION", 1, 5, 1_000],       # an underlying maturity: rejected
     ["V6", "GIRR", "EUR", "", "BASIS", 1, 5, 1_000],              # unknown sub-type: rejected
+    ["V7", "GIRR", "EUR", "EURUSD", "XCCY", 1, None, 1_000],       # not an admitted basis: rejected
 ]
 
 
@@ -366,6 +504,8 @@ def test_girr_vega_inflation_and_xccy_reconcile(lo_default_run, lo_default_path,
     assert reconcile(result) == []
     errors = sorted(r[2] for r in log_rows(result, "ERROR"))
     assert errors == ["GIRR INFLATION vega takes no underlying maturity; row skipped",
+                      "GIRR cross-currency basis takes the currency its basis is over as qualifier (EUR, USD); "
+                      "row skipped",
                       "GIRR sub-type must be YIELD, INFLATION or XCCY; row skipped"], errors
     # the valid rows are read as new risk factors: GIRR vega changes in every scenario
     def girr_vega(book):
@@ -398,7 +538,11 @@ def test_undefined_vega_and_curvature_sub_types_are_rejected(lo_default_run, lo_
         return {r[0]: r[1] for r in sheet_rows(book, "Out_Summary")}
     after, before = summary(result), summary(lo_default_run)
     assert after.pop("ERRORS") == 9 and before.pop("ERRORS") == 0
-    assert after == before
+    # The first run computed sqrt(2) and this one reads it from the saved book, which holds 15
+    # digits: with the divisor on by default, the totals can differ in the last digit
+    assert after.keys() == before.keys()
+    for item, value in before.items():
+        assert after[item] == (value if isinstance(value, str) else pytest.approx(value, rel=1e-12)), item
 
 
 # --------------------------------------------------------------------------

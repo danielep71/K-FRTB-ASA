@@ -147,7 +147,7 @@ need to **check** an FRTB-SA number:
 | Risk classes | GIRR, CSR non-securitization, equity, commodity, FX |
 | SBM measures | Delta, vega and curvature; netting per risk factor; other-sector buckets as a simple sum within the bucket, with a gamma of 0% across buckets |
 | Correlation scenarios | Low, medium and high for every `rho` and `gamma` (squared for curvature); SBM = max of the three totals |
-| Discretions | sqrt(2) for specified GIRR currencies and FX pairs (with first-order crosses), FX curvature divisor 1.5 for options not referencing the reporting currency, or for all FX with supervisory approval |
+| Settings | sqrt(2) for the most liquid GIRR currencies and FX pairs, on by default (CRR Articles 325ae(3) and 325av(4)); FX curvature divisor 1.5 for options not referencing the reporting currency, or for all FX with supervisory approval |
 | DRC | Non-securitization JTD, maturity scaling, obligor netting by seniority, hedge benefit ratio per bucket |
 | RRAO | Exotic (1.0%) and other (0.1%) residual risks |
 | Input validation | Unknown risk classes, buckets, tenors and sub-types (including a vega or curvature sub-type the risk class does not define), ratings and seniorities, non-numeric amounts and the reporting currency as an FX bucket are rejected and logged |
@@ -261,7 +261,7 @@ links a screenshot of every one of the 23 sheets.
 | VBA static lint | `Option Explicit`, module names and banners, no undeclared identifiers, no cross-module use of private procedures |
 | Hand-calculated tests | The reference reproduces small examples worked from the MAR formulas, including the points confirmed against the BIS text |
 | Parameter spot check | The `P_*` sheets equal an independently typed list of the regulatory values |
-| VBA reconciliation | The VBA, run headless in LibreOffice, reproduces every output of the Python reference, with and without the discretions, and logs every invalid row |
+| VBA reconciliation | The VBA, run headless in LibreOffice, reproduces every output of the Python reference, with and without the settings, and logs every invalid row |
 | In-workbook regression | 52 items PASS |
 | Acceptance checks | `TEST_Acceptance` passes in LibreOffice; with its Excel-only checks, it passed in desktop Excel on `1badef1`, `308cbc6`, `27eb55a`, `a7fa207`, `6777292`, `6b10581`, `425b49a`, `bc73dd9` and `92f6bc1` through `tools\Check-FRTB-Excel.cmd` |
 

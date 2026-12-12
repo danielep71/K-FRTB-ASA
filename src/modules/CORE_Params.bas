@@ -100,6 +100,12 @@ Option Private Module
     Private mGirrGamma          As Double       'Gamma between GIRR buckets (GAMMA)
     Private mGirrSpecDivisor    As Double       'Divisor of the specified-currency discretion (SPECIFIED_DIVISOR)
     Private mGirrSpecCcy        As Collection   'Specified currencies, keyed by currency
+    Private mGirrInflPerCcy     As Boolean      'True when inflation is one risk factor per currency (INFLATION_RISK_FACTOR)
+    Private mGirrXccyBases      As Collection   'Admitted cross-currency bases, keyed by currency; none admits every basis
+    Private mGirrXccyBaseList   As String       'Admitted cross-currency bases as text, for the log
+    Private mGirrGammaPairIdx   As Collection   'Row of each currency pair with a gamma of its own, keyed A|B in both orders
+    Private mGirrGammaPairN     As Long         'Number of rows of GIRR_GAMMA_PAIRS
+    Private mGirrGammaPair()    As Double       'Gamma of each row of GIRR_GAMMA_PAIRS
 
     'CSR non-securitization
     Private mCsrN               As Long         'Highest CSR bucket number
@@ -141,6 +147,11 @@ Option Private Module
     Private mFxSpecDivisor  As Double       'Divisor of the specified-pair discretion (SPECIFIED_DIVISOR)
     Private mFxCurvDivisor  As Double       'Divisor of the curvature discretion (CURVATURE_DIVISOR)
     Private mFxSpecPairs    As Collection   'Specified currency pairs, keyed by pair
+    Private mFxCrossesOn    As Boolean      'True when a first-order cross of two listed pairs counts as listed (FIRST_ORDER_CROSSES)
+    Private mFxPairIdx      As Collection   'Row of each currency pair with a risk weight of its own, keyed A/B in both orders
+    Private mFxPairN        As Long         'Number of rows of FX_RW_PAIRS
+    Private mFxPairIsRW()   As Boolean      'True when the row gives the risk weight, False when it gives a divisor
+    Private mFxPairValue()  As Double       'Risk weight or divisor of each row of FX_RW_PAIRS
 
     'DRC
     Private mDrcRW              As Collection   'Risk weight by credit quality
@@ -405,11 +416,12 @@ Private Sub LoadGirr()
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Reads the GIRR parameters of P_GIRR: the risk weights by tenor, the correlation and
-'   weight parameters and the specified currencies.
+'   weight parameters, the specified currencies, the admitted cross-currency bases and the
+'   currency pairs with a gamma of their own.
 '
 ' WHY THIS EXISTS
-'   GirrRiskWeight, GirrTenorCorrelation, BucketGamma and the GIRR correlation accessors
-'   answer from these values.
+'   GirrRiskWeight, GirrTenorCorrelation, BucketGamma, the GIRR correlation accessors and
+'   the inflation and cross-currency basis accessors answer from these values.
 '
 ' INPUTS
 '   None
@@ -422,22 +434,31 @@ Private Sub LoadGirr()
 '     - reads the GIRR_RW table into a tenor array and a risk weight array
 '     - reads THETA, RHO_FLOOR, RHO_DIFF_CURVE, RHO_INFLATION, RHO_XCCY, RW_INFLATION,
 '       RW_XCCY, GAMMA and SPECIFIED_DIVISOR from GIRR_PARAMS
+'     - reads INFLATION_RISK_FACTOR from GIRR_PARAMS: CURRENCY for one inflation risk
+'       factor per currency, CURVE for one per inflation curve
 '     - rebuilds the specified currencies from GIRR_SPECIFIED_CCY, adding each currency
 '       once
+'     - rebuilds the admitted cross-currency bases from GIRR_XCCY_BASES, adding each
+'       currency once; a table without rows admits every basis
+'     - rebuilds the currency pairs of GIRR_GAMMA_PAIRS, each with the gamma that replaces
+'       GAMMA between its two currencies
 '
 ' ERROR POLICY
 '   Raises (CORE_Util) when a table or a required key is missing or a value is blank or
-'   not a number.
+'   not a number. Raises vbObjectError + ERR_APP, with the source "LoadGirr", when
+'   INFLATION_RISK_FACTOR is neither CURRENCY nor CURVE, or a row of GIRR_GAMMA_PAIRS
+'   does not name two different currencies or repeats a pair.
 '
 ' DEPENDENCIES
-'   ReadKeyValues, ReadTable, KVNumber, TableNumber, ToText, KeyExists, AddKey
-'   (CORE_Util); SH_P_GIRR (CORE_Config).
+'   ReadKeyValues, ReadTable, KVNumber, KVText, TableNumber, ToText, KeyExists, AddKey
+'   (CORE_Util); SH_P_GIRR (CORE_Config); ERR_APP (CORE_Util).
 '
 ' NOTES
-'   None
+'   The tables carry the CRR values as parameters: Article 325l(5) and (6) for the
+'   inflation and cross-currency basis risk factors, Article 325ag(2) for the pair gamma.
 '
 ' UPDATED
-'   2026-10-28
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -450,6 +471,8 @@ Private Sub LoadGirr()
     Dim RowCount                As Long         'Rows of the table
     Dim ColumnCount             As Long         'Columns of the table
     Dim RowIndex                As Long         'Row being read
+    Dim CcyA                    As String       'First currency of a pair
+    Dim CcyB                    As String       'Second currency of a pair
 
 '------------------------------------------------------------------------------
 ' READ RISK WEIGHTS
@@ -479,6 +502,16 @@ Private Sub LoadGirr()
         mGirrRWXccy = KVNumber(KeyValues, "RW_XCCY", SH_P_GIRR)
         mGirrGamma = KVNumber(KeyValues, "GAMMA", SH_P_GIRR)
         mGirrSpecDivisor = KVNumber(KeyValues, "SPECIFIED_DIVISOR", SH_P_GIRR)
+    'Read the granularity of the inflation risk factor
+        Select Case UCase$(KVText(KeyValues, "INFLATION_RISK_FACTOR", vbNullString))
+            Case "CURRENCY"
+                mGirrInflPerCcy = True
+            Case "CURVE"
+                mGirrInflPerCcy = False
+            Case Else
+                Err.Raise vbObjectError + ERR_APP, "LoadGirr", _
+                    "[GIRR_PARAMS] (" & SH_P_GIRR & "): INFLATION_RISK_FACTOR must be CURRENCY or CURVE"
+        End Select
 
 '------------------------------------------------------------------------------
 ' READ SPECIFIED CURRENCIES
@@ -490,6 +523,47 @@ Private Sub LoadGirr()
             If Not KeyExists(mGirrSpecCcy, ToText(TableData(RowIndex, 1))) Then
                 AddKey mGirrSpecCcy, ToText(TableData(RowIndex, 1)), True
             End If
+        Next RowIndex
+
+'------------------------------------------------------------------------------
+' READ CROSS-CURRENCY BASES
+'------------------------------------------------------------------------------
+    'Rebuild the admitted bases, keeping each currency once; a table without rows admits every basis
+        Set mGirrXccyBases = New Collection
+        mGirrXccyBaseList = vbNullString
+        TableData = ReadTable(SH_P_GIRR, "GIRR_XCCY_BASES", RowCount, ColumnCount)
+        For RowIndex = 1 To RowCount
+            CcyA = ToText(TableData(RowIndex, 1))
+            If Not KeyExists(mGirrXccyBases, CcyA) Then
+                AddKey mGirrXccyBases, CcyA, True
+                If mGirrXccyBaseList <> vbNullString Then mGirrXccyBaseList = mGirrXccyBaseList & ", "
+                mGirrXccyBaseList = mGirrXccyBaseList & CcyA
+            End If
+        Next RowIndex
+
+'------------------------------------------------------------------------------
+' READ PAIR GAMMAS
+'------------------------------------------------------------------------------
+    'Rebuild the currency pairs with a gamma of their own, keyed in both orders
+        Set mGirrGammaPairIdx = New Collection
+        TableData = ReadTable(SH_P_GIRR, "GIRR_GAMMA_PAIRS", RowCount, ColumnCount)
+        mGirrGammaPairN = RowCount
+        If RowCount > 0 Then ReDim mGirrGammaPair(1 To RowCount)
+        For RowIndex = 1 To RowCount
+            CcyA = ToText(TableData(RowIndex, 1))
+            CcyB = ToText(TableData(RowIndex, 2))
+            If CcyB = vbNullString Or CcyA = CcyB Then
+                Err.Raise vbObjectError + ERR_APP, "LoadGirr", _
+                    "[GIRR_GAMMA_PAIRS] data row " & RowIndex & " (" & SH_P_GIRR & "): a row names two different currencies"
+            End If
+            If KeyExists(mGirrGammaPairIdx, CcyA & "|" & CcyB) Then
+                Err.Raise vbObjectError + ERR_APP, "LoadGirr", _
+                    "[GIRR_GAMMA_PAIRS] data row " & RowIndex & " (" & SH_P_GIRR & "): the pair " & CcyA & _
+                    " and " & CcyB & " repeats"
+            End If
+            mGirrGammaPair(RowIndex) = TableNumber(TableData, RowIndex, 3, SH_P_GIRR, "GIRR_GAMMA_PAIRS")
+            AddKey mGirrGammaPairIdx, CcyA & "|" & CcyB, RowIndex
+            AddKey mGirrGammaPairIdx, CcyB & "|" & CcyA, RowIndex
         Next RowIndex
 
 End Sub
@@ -902,8 +976,8 @@ Private Sub LoadFx()
 '                            LOAD THE FX PARAMETERS
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Reads the FX parameters of P_FX: the risk weight, the gamma, the two divisors and the
-'   specified currency pairs.
+'   Reads the FX parameters of P_FX: the risk weight, the gamma, the two divisors, the
+'   currency pairs with a risk weight of their own and the specified currency pairs.
 '
 ' WHY THIS EXISTS
 '   FxRiskWeight, FxCurvatureDivisor, BucketGamma and the specified-pair test answer from
@@ -918,21 +992,29 @@ Private Sub LoadFx()
 ' BEHAVIOR
 '   In order:
 '     - reads RW, GAMMA, SPECIFIED_DIVISOR and CURVATURE_DIVISOR from FX_PARAMS
+'     - reads FIRST_ORDER_CROSSES from FX_PARAMS: TRUE when a cross of two currencies each
+'       listed against USD counts as a listed pair
+'     - rebuilds the currency pairs of FX_RW_PAIRS, each with the method RW (the value is
+'       the risk weight) or DIVISOR (the value divides RW)
 '     - rebuilds the specified pairs from FX_SPECIFIED_PAIRS, adding each pair once
 '
 ' ERROR POLICY
 '   Raises (CORE_Util) when a table or a required key is missing or a value is blank or
-'   not a number.
+'   not a number. Raises vbObjectError + ERR_APP, with the source "LoadFx", when
+'   FIRST_ORDER_CROSSES is missing, or a row of FX_RW_PAIRS is not a pair of two different
+'   currencies written AAA/BBB, repeats a pair, has a method other than RW or DIVISOR, a
+'   negative risk weight or a divisor that is not positive.
 '
 ' DEPENDENCIES
-'   ReadKeyValues, ReadTable, KVNumber, ToText, KeyExists, AddKey (CORE_Util); SH_P_FX
-'   (CORE_Config).
+'   ReadKeyValues, ReadTable, KVNumber, KVBool, TableNumber, ToText, KeyExists, AddKey
+'   (CORE_Util); SH_P_FX (CORE_Config); ERR_APP (CORE_Util).
 '
 ' NOTES
-'   None
+'   The tables carry the CRR values as parameters: Article 325av(2), (3) and (5) for the
+'   pairs with a risk weight of their own, Article 325av(4) for the specified pairs.
 '
 ' UPDATED
-'   2026-10-28
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -941,10 +1023,14 @@ Private Sub LoadFx()
     Const PROC_NAME             As String = "CORE_Params.LoadFx"
 
     Dim KeyValues               As Collection   'Key and value pairs of the FX_PARAMS table
-    Dim TableData               As Variant      'Rows of the FX_SPECIFIED_PAIRS table
+    Dim TableData               As Variant      'Rows of the table being read
     Dim RowCount                As Long         'Rows of the table
     Dim ColumnCount             As Long         'Columns of the table
     Dim RowIndex                As Long         'Row being read
+    Dim PairText                As String       'Currency pair of a row, as AAA/BBB
+    Dim SlashAt                 As Long         'Position of the slash in the pair
+    Dim CcyA                    As String       'First currency of a pair
+    Dim CcyB                    As String       'Second currency of a pair
 
 '------------------------------------------------------------------------------
 ' READ PARAMETERS
@@ -955,6 +1041,63 @@ Private Sub LoadFx()
         mFxGamma = KVNumber(KeyValues, "GAMMA", SH_P_FX)
         mFxSpecDivisor = KVNumber(KeyValues, "SPECIFIED_DIVISOR", SH_P_FX)
         mFxCurvDivisor = KVNumber(KeyValues, "CURVATURE_DIVISOR", SH_P_FX)
+    'Read whether a first-order cross of two listed pairs counts as a listed pair
+        If Not KeyExists(KeyValues, "FIRST_ORDER_CROSSES") Then
+            Err.Raise vbObjectError + ERR_APP, "LoadFx", _
+                "[FX_PARAMS] (" & SH_P_FX & "): FIRST_ORDER_CROSSES is missing"
+        End If
+        mFxCrossesOn = KVBool(KeyValues, "FIRST_ORDER_CROSSES", False)
+
+'------------------------------------------------------------------------------
+' READ PAIR RISK WEIGHTS
+'------------------------------------------------------------------------------
+    'Rebuild the currency pairs with a risk weight of their own, keyed in both orders
+        Set mFxPairIdx = New Collection
+        TableData = ReadTable(SH_P_FX, "FX_RW_PAIRS", RowCount, ColumnCount)
+        mFxPairN = RowCount
+        If RowCount > 0 Then
+            ReDim mFxPairIsRW(1 To RowCount)
+            ReDim mFxPairValue(1 To RowCount)
+        End If
+        For RowIndex = 1 To RowCount
+            PairText = ToText(TableData(RowIndex, 1))
+            SlashAt = InStr(PairText, "/")
+            CcyA = vbNullString
+            CcyB = vbNullString
+            If SlashAt > 0 Then
+                CcyA = Trim$(Left$(PairText, SlashAt - 1))
+                CcyB = Trim$(Mid$(PairText, SlashAt + 1))
+            End If
+            If CcyA = vbNullString Or CcyB = vbNullString Or CcyA = CcyB Then
+                Err.Raise vbObjectError + ERR_APP, "LoadFx", _
+                    "[FX_RW_PAIRS] data row " & RowIndex & " (" & SH_P_FX & "): the pair '" & PairText & _
+                    "' is not two different currencies written AAA/BBB"
+            End If
+            If KeyExists(mFxPairIdx, CcyA & "/" & CcyB) Then
+                Err.Raise vbObjectError + ERR_APP, "LoadFx", _
+                    "[FX_RW_PAIRS] data row " & RowIndex & " (" & SH_P_FX & "): the pair " & PairText & " repeats"
+            End If
+            mFxPairValue(RowIndex) = TableNumber(TableData, RowIndex, 3, SH_P_FX, "FX_RW_PAIRS")
+            Select Case ToText(TableData(RowIndex, 2))
+                Case "RW"
+                    mFxPairIsRW(RowIndex) = True
+                    If mFxPairValue(RowIndex) < 0# Then
+                        Err.Raise vbObjectError + ERR_APP, "LoadFx", _
+                            "[FX_RW_PAIRS] data row " & RowIndex & " (" & SH_P_FX & "): the risk weight is negative"
+                    End If
+                Case "DIVISOR"
+                    mFxPairIsRW(RowIndex) = False
+                    If mFxPairValue(RowIndex) <= 0# Then
+                        Err.Raise vbObjectError + ERR_APP, "LoadFx", _
+                            "[FX_RW_PAIRS] data row " & RowIndex & " (" & SH_P_FX & "): the divisor is not positive"
+                    End If
+                Case Else
+                    Err.Raise vbObjectError + ERR_APP, "LoadFx", _
+                        "[FX_RW_PAIRS] data row " & RowIndex & " (" & SH_P_FX & "): the method must be RW or DIVISOR"
+            End Select
+            AddKey mFxPairIdx, CcyA & "/" & CcyB, RowIndex
+            AddKey mFxPairIdx, CcyB & "/" & CcyA, RowIndex
+        Next RowIndex
 
 '------------------------------------------------------------------------------
 ' READ SPECIFIED PAIRS
@@ -1827,7 +1970,7 @@ Public Function GirrRiskWeight(ByVal ccy As String, ByVal subType As String, ByV
 '   None
 '
 ' UPDATED
-'   2026-10-28
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1864,8 +2007,7 @@ Public Function GirrRiskWeight(ByVal ccy As String, ByVal subType As String, ByV
 '------------------------------------------------------------------------------
 ' APPLY SPECIFIED DIVISOR
 '------------------------------------------------------------------------------
-    'MAR21.44: "the above risk weights" covers the tenor, inflation and cross-currency
-    'basis weights of MAR21.42-43 (#29)
+    'The divisor covers the tenor, inflation and cross-currency basis weights (#29)
         If mGirrSpecifiedOn Then
             If KeyExists(mGirrSpecCcy, ccy) Or ccy = mReportingCcy Then Weight = Weight / mGirrSpecDivisor
         End If
@@ -2244,30 +2386,34 @@ Public Function FxRiskWeight(ByVal ccy As String) As Double
 '   Returns the FX delta risk weight of a currency.
 '
 ' WHY THIS EXISTS
-'   The weight is divided for a specified currency pair when the discretion is on.
+'   A currency pair can have a risk weight of its own, and the weight is divided for a
+'   specified currency pair when the switch is on.
 '
 ' INPUTS
 '   ccy
 '     Currency code, paired with the reporting currency
 '
 ' RETURNS
-'   The FX risk weight, divided by the specified divisor when the pair is specified.
+'   The FX risk weight of the pair of ccy and the reporting currency.
 '
 ' BEHAVIOR
-'   Starts from the FX risk weight; when the specified-pair discretion is on and the pair
-'   of ccy and the reporting currency is specified, divides it by the specified divisor.
+'   In order:
+'     - a pair listed in FX_RW_PAIRS takes its own risk weight, or RW divided by its
+'       divisor, and is not divided again
+'     - any other pair starts from RW; when the specified-pair switch is on and the pair
+'       is specified, the weight is divided by the specified divisor
 '
 ' ERROR POLICY
 '   None
 '
 ' DEPENDENCIES
-'   IsSpecifiedFxPair.
+'   IsSpecifiedFxPair; KeyIndex (CORE_Util).
 '
 ' NOTES
 '   None
 '
 ' UPDATED
-'   2026-10-28
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -2276,14 +2422,24 @@ Public Function FxRiskWeight(ByVal ccy As String) As Double
     Const PROC_NAME             As String = "CORE_Params.FxRiskWeight"
 
     Dim Weight                  As Double   'Risk weight being resolved
+    Dim PairRow                 As Long     'Row of the pair in FX_RW_PAIRS, 0 when it has none
 
 '------------------------------------------------------------------------------
 ' RESOLVE WEIGHT
 '------------------------------------------------------------------------------
     'Start from the FX risk weight
         Weight = mFxRW
-    'Divide the weight when the pair with the reporting currency is a specified pair
-        If mFxSpecifiedOn Then
+    'Look the pair with the reporting currency up among the pairs with a risk weight of their own
+        PairRow = 0
+        If mFxPairN > 0 Then PairRow = KeyIndex(mFxPairIdx, ccy & "/" & mReportingCcy)
+    'Take the weight of the pair; otherwise divide the weight when the pair is a specified pair
+        If PairRow > 0 Then
+            If mFxPairIsRW(PairRow) Then
+                Weight = mFxPairValue(PairRow)
+            Else
+                Weight = mFxRW / mFxPairValue(PairRow)
+            End If
+        ElseIf mFxSpecifiedOn Then
             If IsSpecifiedFxPair(ccy, mReportingCcy) Then Weight = Weight / mFxSpecDivisor
         End If
 
@@ -2303,7 +2459,7 @@ Private Function IsSpecifiedFxPair(ByVal ccyA As String, ByVal ccyB As String) A
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns True when a currency pair is a specified pair: it is listed in either
-'   direction, or both currencies are paired with USD.
+'   direction or, when first-order crosses count, both currencies are paired with USD.
 '
 ' INPUTS
 '   ccyA
@@ -2316,21 +2472,24 @@ Private Function IsSpecifiedFxPair(ByVal ccyA As String, ByVal ccyB As String) A
 '   True when the pair is specified.
 '
 ' NOTES
-'   A pair is specified when it is listed, or when it is a first-order cross of two
-'   currencies that are each listed against USD (MAR21.88, fn 23).
+'   A pair is specified when it is listed. With FIRST_ORDER_CROSSES on, a first-order
+'   cross of two currencies that are each listed against USD is specified too (MAR21.88,
+'   fn 23); the CRR lists every pair (Article 325av(4)), so the parameter is off.
 '
 ' UPDATED
-'   2026-10-28
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' TEST
 '------------------------------------------------------------------------------
-    'A listed pair is specified in either direction; otherwise both currencies must be paired with USD
+    'A listed pair is specified in either direction; a first-order cross only when crosses count
         If KeyExists(mFxSpecPairs, ccyA & "/" & ccyB) Or KeyExists(mFxSpecPairs, ccyB & "/" & ccyA) Then
             IsSpecifiedFxPair = True
-        Else
+        ElseIf mFxCrossesOn Then
             IsSpecifiedFxPair = IsUsdPaired(ccyA) And IsUsdPaired(ccyB)
+        Else
+            IsSpecifiedFxPair = False
         End If
 
 End Function
@@ -2547,6 +2706,140 @@ Public Function GirrRhoXccy() As Double
 '------------------------------------------------------------------------------
     'Return the stored value
         GirrRhoXccy = mGirrRhoXccy
+
+End Function
+
+Public Function GirrInflationPerCurrency() As Boolean
+
+'
+'------------------------------------------------------------------------------
+'                 TEST FOR ONE INFLATION FACTOR PER CURRENCY
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns True when the inflation of a currency is a single GIRR risk factor.
+'
+' WHY THIS EXISTS
+'   The loaders of the sensitivities net the inflation rows of a currency, whatever their
+'   curve, when the parameters say so.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   True when INFLATION_RISK_FACTOR of GIRR_PARAMS is CURRENCY, False when it is CURVE.
+'
+' BEHAVIOR
+'   Returns the value stored by LoadGirr.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   CURRENCY is the value of CRR Article 325l(5).
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return the stored value
+        GirrInflationPerCurrency = mGirrInflPerCcy
+
+End Function
+
+Public Function GirrXccyBaseAdmitted(ByVal baseCcy As String) As Boolean
+
+'
+'------------------------------------------------------------------------------
+'                  TEST FOR AN ADMITTED CROSS-CURRENCY BASIS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns True when a GIRR cross-currency basis risk factor may be a basis over the
+'   given currency.
+'
+' WHY THIS EXISTS
+'   The loaders of the sensitivities reject a cross-currency basis row whose basis is not
+'   one of the admitted bases.
+'
+' INPUTS
+'   baseCcy
+'     Currency the basis is over, as the row names it in its qualifier
+'
+' RETURNS
+'   True when GIRR_XCCY_BASES has no rows or lists the currency.
+'
+' BEHAVIOR
+'   Answers from the bases stored by LoadGirr.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   KeyExists (CORE_Util).
+'
+' NOTES
+'   CRR Article 325l(6) admits the basis over the euro and the basis over the US dollar.
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Admit every basis when no basis is listed, otherwise only a listed one
+        If mGirrXccyBases.Count = 0 Then
+            GirrXccyBaseAdmitted = True
+        Else
+            GirrXccyBaseAdmitted = KeyExists(mGirrXccyBases, baseCcy)
+        End If
+
+End Function
+
+Public Function GirrXccyBases() As String
+
+'
+'------------------------------------------------------------------------------
+'                  RETURN THE ADMITTED CROSS-CURRENCY BASES
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the admitted cross-currency bases as text.
+'
+' WHY THIS EXISTS
+'   The log names the admitted bases when it rejects a row.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   The currencies of GIRR_XCCY_BASES in table order, separated by a comma and a space.
+'
+' BEHAVIOR
+'   Returns the text stored by LoadGirr.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return the stored value
+        GirrXccyBases = mGirrXccyBaseList
 
 End Function
 
@@ -2930,7 +3223,9 @@ Public Function BucketGamma(ByVal rc As String, ByVal b As String, ByVal c As St
 '
 ' BEHAVIOR
 '   By risk class:
-'     - GIRR and FX: the single gamma of the class
+'     - GIRR: the gamma of the two currencies in GIRR_GAMMA_PAIRS when the pair is listed,
+'       otherwise the single gamma of the class
+'     - FX: the single gamma of the class
 '     - CSR: the sector matrix value of the two buckets' sector groups, times the rating
 '       matrix value of their rating groups (CRR Article 325aj, CSR_GAMMA_RATING)
 '     - equity and commodity: the matrix value of the two bucket numbers
@@ -2956,7 +3251,7 @@ Public Function BucketGamma(ByVal rc As String, ByVal b As String, ByVal c As St
 '------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_Params.BucketGamma"
 
-    Dim IndexB                  As Long     'Bucket number of the first bucket
+    Dim IndexB                  As Long     'Bucket number of the first bucket, or row of a GIRR currency pair
     Dim IndexC                  As Long     'Bucket number of the second bucket
 
 '------------------------------------------------------------------------------
@@ -2966,6 +3261,10 @@ Public Function BucketGamma(ByVal rc As String, ByVal b As String, ByVal c As St
         Select Case rc
             Case RC_GIRR
                 BucketGamma = mGirrGamma
+                If mGirrGammaPairN > 0 Then
+                    IndexB = KeyIndex(mGirrGammaPairIdx, b & "|" & c)
+                    If IndexB > 0 Then BucketGamma = mGirrGammaPair(IndexB)
+                End If
             Case RC_FX
                 BucketGamma = mFxGamma
             Case RC_CSR
