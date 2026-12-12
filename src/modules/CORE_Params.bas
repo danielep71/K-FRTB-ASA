@@ -134,12 +134,18 @@ Option Private Module
     Private mEqGamma()      As Double   'Cross-bucket gamma matrix
 
     'Commodity
-    Private mComN           As Long     'Highest commodity bucket number
-    Private mComRW()        As Double   'Risk weight of each bucket
-    Private mComRhoCty()    As Double   'Commodity correlation of each bucket
-    Private mComRhoTenor    As Double   'Tenor correlation (RHO_TENOR)
-    Private mComRhoBasis    As Double   'Basis correlation (RHO_BASIS)
-    Private mComGamma()     As Double   'Cross-bucket gamma matrix
+    Private mComN           As Long         'Number of rows of COM_BUCKETS
+    Private mComIdx         As Collection   'Row of each bucket in COM_BUCKETS, keyed by bucket label
+    Private mComLastLabel   As String       'Bucket label of the last row lookup
+    Private mComLastRow     As Long         'Row of the last row lookup, 0 before the first one
+    Private mComRW()        As Double       'Risk weight of each bucket row
+    Private mComRhoCty()    As Double       'Commodity correlation of each bucket row
+    Private mComTenorDiv()  As Double       'Divisor of the tenor correlation of each bucket row (RHO_TENOR_DIVISOR)
+    Private mComRhoTenor    As Double       'Tenor correlation (RHO_TENOR)
+    Private mComRhoBasis    As Double       'Basis correlation (RHO_BASIS)
+    Private mComSpotVertex  As Double       'Vertex that takes a sensitivity with a tenor of 0; 0 leaves it there (SPOT_VERTEX)
+    Private mComGammaRow()  As Long         'Row of each bucket row in COM_GAMMA
+    Private mComGamma()     As Double       'Cross-bucket gamma matrix, by row of COM_GAMMA
 
     'FX
     Private mFxRW           As Double       'FX risk weight (RW)
@@ -879,11 +885,11 @@ Private Sub LoadCommodity()
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Reads the commodity parameters of P_COM: the bucket table, the tenor and basis
-'   correlations and the cross-bucket gamma matrix.
+'   correlations, the vertex of a spot sensitivity and the cross-bucket gamma matrix.
 '
 ' WHY THIS EXISTS
-'   ComRiskWeight, ComCommodityCorrelation, ComRhoTenor, ComRhoBasis, BucketGamma and
-'   IsValidBucket answer from these values.
+'   ComRiskWeight, ComCommodityCorrelation, ComRhoTenor, ComRhoBasis, ComSpotVertex,
+'   BucketGamma and IsValidBucket answer from these values.
 '
 ' INPUTS
 '   None
@@ -893,23 +899,29 @@ Private Sub LoadCommodity()
 '
 ' BEHAVIOR
 '   In order:
-'     - reads COM_BUCKETS: the highest bucket number sets the array size, then the risk
-'       weight and the commodity correlation of each bucket are stored by bucket number
-'     - reads RHO_TENOR and RHO_BASIS from COM_PARAMS
-'     - reads the COM_GAMMA matrix, one row per bucket number in its first column
+'     - reads COM_BUCKETS: each row is a bucket, keyed by its label, a number or a number
+'       followed by letters (3A and 3B of CRR Article 325as, Table 9), with its risk
+'       weight, its commodity correlation and the divisor of its tenor correlation
+'     - reads RHO_TENOR, RHO_BASIS and SPOT_VERTEX from COM_PARAMS
+'     - reads the COM_GAMMA matrix, whose columns follow the order of its rows, and finds
+'       the row of each bucket
 '
 ' ERROR POLICY
 '   Raises (CORE_Util) when a table or a required key is missing or a value is blank or
-'   not a number.
+'   not a number. Raises ERR_APP when COM_BUCKETS has no rows, when a bucket label is not
+'   a number or a number followed by letters, when a label repeats, when a divisor is not
+'   positive, when SPOT_VERTEX is neither 0 nor a vertex of COM_TENORS, when COM_GAMMA has
+'   fewer columns than rows or repeats a row, or when a bucket has no row in COM_GAMMA.
 '
 ' DEPENDENCIES
-'   ReadKeyValues, ReadTable, KVNumber, TableNumber (CORE_Util); SH_P_COM (CORE_Config).
+'   ReadKeyValues, ReadTable, KVNumber, TableNumber, BucketLabel, KeyIndex, AddKey,
+'   InNumberList (CORE_Util); CsrBucketNumber; SH_P_COM, ERR_APP (CORE_Config).
 '
 ' NOTES
-'   None
+'   LoadGeneral runs first: SPOT_VERTEX is checked against the vertices it loaded.
 '
 ' UPDATED
-'   2026-10-28
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -923,26 +935,47 @@ Private Sub LoadCommodity()
     Dim ColumnCount             As Long         'Columns of the table
     Dim RowIndex                As Long         'Row being read
     Dim ColumnIndex             As Long         'Gamma column being read
-    Dim BucketNumber            As Long         'Bucket number of the row
+    Dim Label                   As String       'Bucket label of the row
+    Dim GammaIdx                As Collection   'Row of each bucket in COM_GAMMA, keyed by bucket label
+    Dim Labels()                As String       'Bucket label of each row of COM_BUCKETS
 
 '------------------------------------------------------------------------------
 ' READ BUCKETS
 '------------------------------------------------------------------------------
-    'Read the bucket table and find the highest bucket number
+    'Read the bucket table and size the bucket arrays by its rows
         TableData = ReadTable(SH_P_COM, "COM_BUCKETS", RowCount, ColumnCount)
-        mComN = 0
-        For RowIndex = 1 To RowCount
-            BucketNumber = CLng(TableNumber(TableData, RowIndex, 1, SH_P_COM, "COM_BUCKETS"))
-            If BucketNumber > mComN Then mComN = BucketNumber
-        Next RowIndex
-    'Size the bucket arrays
+        If RowCount = 0 Then
+            Err.Raise vbObjectError + ERR_APP, "LoadCommodity", "[COM_BUCKETS] (" & SH_P_COM & "): the table has no rows"
+        End If
+        mComN = RowCount
+        Set mComIdx = New Collection
+        mComLastLabel = vbNullString
+        mComLastRow = 0
         ReDim mComRW(1 To mComN)
         ReDim mComRhoCty(1 To mComN)
-    'Store the risk weight and commodity correlation of each bucket
+        ReDim mComTenorDiv(1 To mComN)
+        ReDim Labels(1 To mComN)
+    'Store the risk weight, commodity correlation and tenor divisor of each bucket under its label
         For RowIndex = 1 To RowCount
-            BucketNumber = CLng(TableNumber(TableData, RowIndex, 1, SH_P_COM, "COM_BUCKETS"))
-            mComRW(BucketNumber) = TableNumber(TableData, RowIndex, 3, SH_P_COM, "COM_BUCKETS")
-            mComRhoCty(BucketNumber) = TableNumber(TableData, RowIndex, 4, SH_P_COM, "COM_BUCKETS")
+            Label = BucketLabel(TableData(RowIndex, 1))
+            If CsrBucketNumber(Label) = 0 Then
+                Err.Raise vbObjectError + ERR_APP, "LoadCommodity", _
+                    "[COM_BUCKETS] data row " & RowIndex & " (" & SH_P_COM & "): the bucket '" & Label & _
+                    "' is not a number or a number followed by letters"
+            End If
+            If KeyIndex(mComIdx, Label) > 0 Then
+                Err.Raise vbObjectError + ERR_APP, "LoadCommodity", _
+                    "[COM_BUCKETS] data row " & RowIndex & " (" & SH_P_COM & "): the bucket " & Label & " repeats"
+            End If
+            AddKey mComIdx, Label, RowIndex
+            Labels(RowIndex) = Label
+            mComRW(RowIndex) = TableNumber(TableData, RowIndex, 3, SH_P_COM, "COM_BUCKETS")
+            mComRhoCty(RowIndex) = TableNumber(TableData, RowIndex, 4, SH_P_COM, "COM_BUCKETS")
+            mComTenorDiv(RowIndex) = TableNumber(TableData, RowIndex, 5, SH_P_COM, "COM_BUCKETS")
+            If mComTenorDiv(RowIndex) <= 0# Then
+                Err.Raise vbObjectError + ERR_APP, "LoadCommodity", _
+                    "[COM_BUCKETS] data row " & RowIndex & " (" & SH_P_COM & "): the divisor of the tenor correlation is not positive"
+            End If
         Next RowIndex
 
 '------------------------------------------------------------------------------
@@ -952,19 +985,48 @@ Private Sub LoadCommodity()
         Set KeyValues = ReadKeyValues(SH_P_COM, "COM_PARAMS")
         mComRhoTenor = KVNumber(KeyValues, "RHO_TENOR", SH_P_COM)
         mComRhoBasis = KVNumber(KeyValues, "RHO_BASIS", SH_P_COM)
+    'Read the vertex of a spot sensitivity: 0, or one of the commodity vertices
+        mComSpotVertex = KVNumber(KeyValues, "SPOT_VERTEX", SH_P_COM)
+        If mComSpotVertex <> 0# Then
+            If Not InNumberList(mComSpotVertex, mComTenors, mComTenorN) Then
+                Err.Raise vbObjectError + ERR_APP, "LoadCommodity", _
+                    "[COM_PARAMS] (" & SH_P_COM & "): SPOT_VERTEX must be 0 or a vertex of COM_TENORS"
+            End If
+        End If
 
 '------------------------------------------------------------------------------
 ' READ GAMMA MATRIX
 '------------------------------------------------------------------------------
-    'Read the gamma matrix and store each row under its bucket number
+    'Read the gamma matrix, whose columns follow the order of its rows
         TableData = ReadTable(SH_P_COM, "COM_GAMMA", RowCount, ColumnCount)
-        ReDim mComGamma(1 To mComN, 1 To mComN)
+        If ColumnCount < RowCount + 1 Then
+            Err.Raise vbObjectError + ERR_APP, "LoadCommodity", _
+                "[COM_GAMMA] (" & SH_P_COM & "): the matrix has " & RowCount & " rows and fewer columns"
+        End If
+        Set GammaIdx = New Collection
         For RowIndex = 1 To RowCount
-            BucketNumber = CLng(TableNumber(TableData, RowIndex, 1, SH_P_COM, "COM_GAMMA"))
-            For ColumnIndex = 1 To mComN
-                mComGamma(BucketNumber, ColumnIndex) = TableNumber(TableData, RowIndex, ColumnIndex + 1, SH_P_COM, _
+            Label = BucketLabel(TableData(RowIndex, 1))
+            If KeyIndex(GammaIdx, Label) > 0 Then
+                Err.Raise vbObjectError + ERR_APP, "LoadCommodity", _
+                    "[COM_GAMMA] data row " & RowIndex & " (" & SH_P_COM & "): the bucket " & Label & " repeats"
+            End If
+            AddKey GammaIdx, Label, RowIndex
+        Next RowIndex
+        If RowCount > 0 Then ReDim mComGamma(1 To RowCount, 1 To RowCount)
+        For RowIndex = 1 To RowCount
+            For ColumnIndex = 1 To RowCount
+                mComGamma(RowIndex, ColumnIndex) = TableNumber(TableData, RowIndex, ColumnIndex + 1, SH_P_COM, _
                     "COM_GAMMA")
             Next ColumnIndex
+        Next RowIndex
+    'Find the gamma row of each bucket
+        ReDim mComGammaRow(1 To mComN)
+        For RowIndex = 1 To mComN
+            mComGammaRow(RowIndex) = KeyIndex(GammaIdx, Labels(RowIndex))
+            If mComGammaRow(RowIndex) = 0 Then
+                Err.Raise vbObjectError + ERR_APP, "LoadCommodity", _
+                    "[COM_BUCKETS] (" & SH_P_COM & "): bucket " & Labels(RowIndex) & " has no row in COM_GAMMA"
+            End If
         Next RowIndex
 
 End Sub
@@ -1790,7 +1852,8 @@ Public Function IsValidBucket(ByVal rc As String, ByVal bucket As String) As Boo
 '       the sub-bucket, because the risk weight depends on it
 '     - equity: the label is a number from 1 to the highest loaded bucket, and the bucket
 '       has a type
-'     - commodity: the label is a number from 1 to the highest loaded bucket
+'     - commodity: the label is a row of COM_BUCKETS (a bucket number, or a label such as
+'       3A)
 '     - any other risk class: False
 '
 ' ERROR POLICY
@@ -1833,6 +1896,10 @@ Public Function IsValidBucket(ByVal rc As String, ByVal bucket As String) As Boo
                         Exit Function
                     End If
                 End If
+                If rc = RC_COM Then
+                    IsValidBucket = (KeyIndex(mComIdx, bucket) > 0)
+                    Exit Function
+                End If
                 If Not IsNumber(bucket) Then Exit Function
                 BucketNumber = CLng(Val(bucket))
                 If BucketNumber < 1 Then Exit Function
@@ -1841,8 +1908,6 @@ Public Function IsValidBucket(ByVal rc As String, ByVal bucket As String) As Boo
                         If BucketNumber <= mCsrN Then IsValidBucket = (mCsrType(BucketNumber) <> vbNullString)
                     Case RC_EQ
                         If BucketNumber <= mEqN Then IsValidBucket = (mEqType(BucketNumber) <> vbNullString)
-                    Case RC_COM
-                        IsValidBucket = (BucketNumber <= mComN)
                     Case Else
                         'Nothing is done for any other risk class
                 End Select
@@ -2347,32 +2412,32 @@ Public Function ComRiskWeight(ByVal bucket As String) As Double
 '
 ' INPUTS
 '   bucket
-'     Bucket label, a valid number
+'     Bucket label, a row of COM_BUCKETS
 '
 ' RETURNS
 '   The risk weight of the bucket.
 '
 ' BEHAVIOR
-'   Returns the weight stored for the bucket number.
+'   Returns the weight stored for the row of the bucket.
 '
 ' ERROR POLICY
-'   None of its own; a bucket outside the loaded range raises a VBA subscript error.
+'   None of its own; a bucket without a row raises a VBA subscript error.
 '
 ' DEPENDENCIES
-'   None
+'   ComRow.
 '
 ' NOTES
 '   None
 '
 ' UPDATED
-'   2026-10-28
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' RETURN VALUE
 '------------------------------------------------------------------------------
-    'Look the value up by bucket number
-        ComRiskWeight = mComRW(CLng(Val(bucket)))
+    'Look the value up by the row of the bucket
+        ComRiskWeight = mComRW(ComRow(bucket))
 
 End Function
 
@@ -3074,52 +3139,98 @@ Public Function ComCommodityCorrelation(ByVal bucket As String) As Double
 '
 ' INPUTS
 '   bucket
-'     Bucket label, a valid number
+'     Bucket label, a row of COM_BUCKETS
 '
 ' RETURNS
 '   The commodity correlation of the bucket.
 '
 ' BEHAVIOR
-'   Returns the value stored for the bucket number.
+'   Returns the value stored for the row of the bucket.
 '
 ' ERROR POLICY
-'   None of its own; a bucket outside the loaded range raises a VBA subscript error.
+'   None of its own; a bucket without a row raises a VBA subscript error.
 '
 ' DEPENDENCIES
-'   None
+'   ComRow.
 '
 ' NOTES
 '   None
 '
 ' UPDATED
-'   2026-10-28
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' RETURN VALUE
 '------------------------------------------------------------------------------
-    'Look the value up by bucket number
-        ComCommodityCorrelation = mComRhoCty(CLng(Val(bucket)))
+    'Look the value up by the row of the bucket
+        ComCommodityCorrelation = mComRhoCty(ComRow(bucket))
 
 End Function
 
-Public Function ComRhoTenor() As Double
+Public Function ComRhoTenor(ByVal bucket As String) As Double
 
 '
 '------------------------------------------------------------------------------
 '                    RETURN THE COMMODITY TENOR CORRELATION
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Returns the commodity correlation between tenors.
+'   Returns the commodity correlation between two tenors in a bucket.
 '
 ' WHY THIS EXISTS
-'   The value stays private to the module; callers read it here.
+'   The tenor correlation is one value divided by a divisor of the bucket: Delegated
+'   Regulation (EU) 2026/1221, Article 495r, divides it by 99.1% for EU ETS carbon
+'   trading until December 31, 2029.
+'
+' INPUTS
+'   bucket
+'     Bucket label, a row of COM_BUCKETS
+'
+' RETURNS
+'   The RHO_TENOR value of COM_PARAMS divided by the RHO_TENOR_DIVISOR of the bucket.
+'
+' BEHAVIOR
+'   Divides the value stored by LoadCommodity by the divisor of the row of the bucket.
+'
+' ERROR POLICY
+'   None of its own; a bucket without a row raises a VBA subscript error.
+'
+' DEPENDENCIES
+'   ComRow.
+'
+' NOTES
+'   LoadCommodity rejects a divisor that is not positive.
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Divide the tenor correlation by the divisor of the bucket
+        ComRhoTenor = mComRhoTenor / mComTenorDiv(ComRow(bucket))
+
+End Function
+
+Public Function ComSpotVertex() As Double
+
+'
+'------------------------------------------------------------------------------
+'                 RETURN THE VERTEX OF A COMMODITY SPOT SENSITIVITY
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the vertex that takes a commodity delta sensitivity with a tenor of 0.
+'
+' WHY THIS EXISTS
+'   CRR Article 325p(2) has no 0-year vertex, so a spot sensitivity needs a vertex; the
+'   choice is a parameter (decision O6 of docs/crr3-differences.md).
 '
 ' INPUTS
 '   None
 '
 ' RETURNS
-'   The RHO_TENOR value of COM_PARAMS.
+'   The SPOT_VERTEX value of COM_PARAMS; 0 leaves a spot sensitivity at a tenor of 0.
 '
 ' BEHAVIOR
 '   Returns the value stored by LoadCommodity.
@@ -3131,17 +3242,67 @@ Public Function ComRhoTenor() As Double
 '   None
 '
 ' NOTES
-'   None
+'   LoadCommodity accepts 0 or a vertex of COM_TENORS.
 '
 ' UPDATED
-'   2026-10-28
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' RETURN VALUE
 '------------------------------------------------------------------------------
     'Return the stored value
-        ComRhoTenor = mComRhoTenor
+        ComSpotVertex = mComSpotVertex
+
+End Function
+
+Private Function ComRow(ByVal bucket As String) As Long
+
+'
+'------------------------------------------------------------------------------
+'                     FIND THE ROW OF A COMMODITY BUCKET
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the row of a commodity bucket in COM_BUCKETS.
+'
+' WHY THIS EXISTS
+'   The buckets are keyed by label (3A, 3B), and the correlation of every pair of risk
+'   factors of a bucket asks for the same row.
+'
+' INPUTS
+'   bucket
+'     Bucket label
+'
+' RETURNS
+'   The row of the bucket, 0 when it has none.
+'
+' BEHAVIOR
+'   Looks the label up in the index of COM_BUCKETS and keeps the answer; a call with the
+'   same label as the previous one returns the kept row.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   KeyIndex (CORE_Util).
+'
+' NOTES
+'   LoadCommodity clears the kept answer.
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Look the label up unless it is the label of the previous call
+        If mComLastRow = 0 Or bucket <> mComLastLabel Then
+            mComLastRow = KeyIndex(mComIdx, bucket)
+            mComLastLabel = bucket
+        End If
+    'Return the row
+        ComRow = mComLastRow
 
 End Function
 
@@ -3228,7 +3389,8 @@ Public Function BucketGamma(ByVal rc As String, ByVal b As String, ByVal c As St
 '     - FX: the single gamma of the class
 '     - CSR: the sector matrix value of the two buckets' sector groups, times the rating
 '       matrix value of their rating groups (CRR Article 325aj, CSR_GAMMA_RATING)
-'     - equity and commodity: the matrix value of the two bucket numbers
+'     - equity: the matrix value of the two bucket numbers
+'     - commodity: the matrix value of the rows of the two buckets in COM_GAMMA
 '     - any other risk class: 0
 '
 ' ERROR POLICY
@@ -3277,7 +3439,7 @@ Public Function BucketGamma(ByVal rc As String, ByVal b As String, ByVal c As St
             Case RC_EQ
                 BucketGamma = mEqGamma(CLng(Val(b)), CLng(Val(c)))
             Case RC_COM
-                BucketGamma = mComGamma(CLng(Val(b)), CLng(Val(c)))
+                BucketGamma = mComGamma(mComGammaRow(KeyIndex(mComIdx, b)), mComGammaRow(KeyIndex(mComIdx, c)))
             Case Else
                 BucketGamma = 0#
         End Select

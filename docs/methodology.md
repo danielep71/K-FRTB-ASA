@@ -62,7 +62,7 @@ instruments for each risk factor.
 | GIRR | Currency | `YIELD`: curve name. `INFLATION`: not used. `XCCY`: `EUR` or `USD`, the currency the basis is over | `YIELD`, `INFLATION`, `XCCY` | Yield tenors 0.25-30y |
 | CSR_NS | 1-20; delta in bucket 10: `10A` or `10B` | Issuer or index | `BOND`, `CDS` | 0.5, 1, 3, 5, 10y |
 | EQ | 1-13 | Issuer or index | `SPOT`, `REPO` | n/a |
-| COM | 1-11 | Commodity | Delivery location | 0-30y |
+| COM | 1-11, with `3A` and `3B` | Commodity | Delivery location | 0.25-30y; 0 (spot) goes to 0.25y |
 | FX | Currency | (= bucket) | n/a | n/a |
 
 The FX bucket is the currency's ISO code. Onshore and offshore, and
@@ -82,6 +82,16 @@ to be re-expressed before it reaches the workbook, so a row with another
 qualifier is rejected and logged (`SBM-GIRR-XCCY-BASE`); a table without rows
 accepts every qualifier. Both rules apply to the delta rows and to the vega
 sub-types below.
+
+The commodity buckets are those of CRR Article 325as, Table 9: 1 to 11,
+with `3A` for EU ETS carbon trading and `3B` for other carbon trading next
+to bucket 3, electricity. The commodity delta vertices are 0.25 to 30 years
+(Article 325p(2)); there is no 0-year vertex. A delta row with a tenor of 0,
+or without a tenor, is a spot sensitivity: it goes to the vertex that
+`SPOT_VERTEX` on `P_COM` names, 0.25 years, and the log records it as a
+warning (`SBM-COM-SPOT-VERTEX`; [decision O6](crr3-differences.md#open-points)).
+With `SPOT_VERTEX` = 0 the tenor stays 0, which then has to be a vertex of
+`COM_TENORS`.
 
 Vega and curvature take the delta sub-types that name the same risk factor,
 or none: CSR `BOND` or `CDS` and equity `SPOT`, merged into one risk factor
@@ -220,7 +230,7 @@ transformed per scenario: high `min(1.25 rho, 1)`, medium `rho`, low
 | GIRR | 1.7%-1.1% by tenor (CRR Article 325ae(1), Table 3); inflation and cross-currency basis 1.6% (Article 325ae(2)); all divided by sqrt(2) for the most liquid currencies and the reporting currency (Article 325ae(3)) | `max(exp(-3% abs(Tk-Tl) / min(Tk,Tl)), 40%)`; x 99.9% across curves; inflation vs yield 40%; cross-currency basis 0% (Article 325af) | 50%; the pairs of `GIRR_GAMMA_PAIRS` take their own value: 80% between the euro and the Danish krone (Article 325ag) |
 | CSR_NS | 0.5%-12% by bucket; bucket 10 1.5% for credit quality step 1 (`10A`) and 2.5% for steps 2 to 3 (`10B`) (CRR Article 325ah, Table 4) | name 35% (indices 80%) x tenor 65% x bond/CDS basis 99.9% (Article 325ai) | rating factor x sector (Article 325aj, Table 5). Rating factor 50% between different credit quality categories, otherwise 100%; 100% with bucket 18; bucket 1 counts as steps 1 to 3 against named buckets, but against the index buckets 19 and 20, and between 19 and 20, it is 50% ([decision O3](crr3-differences.md#open-points)). Each bucket has a rating group on `P_CSR`, and the rating factor is the `CSR_GAMMA_RATING` matrix of the two groups |
 | EQ | Spot 15%-70%, repo spot/100 (MAR21.77 Table 10) | names 15% / 25% / 7.5% / 12.5% / 80% by bucket; spot vs repo 99.9% (MAR21.78) | 15%; 0% with bucket 11; 75% between 12 and 13; 45% between 12/13 and 1-10 (MAR21.80) |
-| COM | 20%-80% by bucket (MAR21.82 Table 11) | commodity (by bucket) x tenor 99% x delivery location 99.9% (MAR21.83) | 20%; 0% with bucket 11 (MAR21.85) |
+| COM | 20%-80% by bucket; EU ETS carbon trading (`3A`) 40%, other carbon trading (`3B`) 60% (CRR Article 325as, Table 9) | commodity (by bucket; 40% for 3, `3A` and `3B`, [decision O5](crr3-differences.md#open-points)) x tenor 99% x delivery location 99.9% (Article 325at). Until December 31, 2029 the tenor correlation of `3A` is 99% / 99.1% (Delegated Regulation (EU) 2026/1221, Article 495r): the column `RHO_TENOR_DIVISOR` of `COM_BUCKETS` holds the divisor of each bucket | 20%; 0% with bucket 11 (Article 325au); `3A` and `3B` count among buckets 1 to 10 |
 | FX | 15% (Article 325av(1)); divided by sqrt(2) for the most liquid pairs (Article 325av(4)); the pairs of `FX_RW_PAIRS` take their own weight: 2.25% for the Danish krone against the euro (Article 325av(3)) | n/a (one risk factor per bucket) | 60% (Article 325aw) |
 
 An FX risk factor is the rate between the bucket currency and the reporting

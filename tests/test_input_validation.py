@@ -180,10 +180,13 @@ def test_bucket_rule(tmp_path):
         {"D": None, "E": "anything"}, {"D": "COM", "E": None},
         {"D": "CSR_NS", "E": "10A"}, {"D": "csr_ns", "E": " 10b "}, {"D": "CSR_NS", "E": "10C"},
         {"D": "EQ", "E": "10A"}, {"D": "CSR_NS", "E": 20},
+        {"D": "COM", "E": "3A"}, {"D": "com", "E": " 3b "}, {"D": "COM", "E": "3C"},
+        {"D": "CSR_NS", "E": "3A"}, {"D": "COM", "E": "10A"}, {"D": "COM", "E": 3},
     ]
     assert evaluate(tmp_path, rule, rows) == [
         True, True, False, False, True, False, True, True, True, False, False, False, True, True,
-        True, True, False, False, True]
+        True, True, False, False, True,
+        True, True, False, False, False, True]
 
 
 def test_csr_sub_buckets_are_read_from_p_csr():
@@ -194,8 +197,20 @@ def test_csr_sub_buckets_are_read_from_p_csr():
     row = next(r for r in range(first, last + 1) if ws.cell(r, 3).value == "10B")
     ws.cell(row, 3).value = "10C"
     bucket = next(r for r in iv.input_rules(wb) if r.sheet == "In_Delta" and r.sqref.startswith("E"))
-    assert 'TRIM(E6)="10C"' in bucket.formula and "10B" not in bucket.formula
-    assert bucket.message.endswith("CSR_NS also 10A or 10C.")
+    assert "|CSR_NS:10A|CSR_NS:10C|" in bucket.formula and "10B" not in bucket.formula
+    assert bucket.message.endswith("CSR_NS also 10A or 10C; COM also 3A or 3B.")
+
+
+def test_commodity_text_buckets_are_read_from_p_com():
+    wb = openpyxl.load_workbook(TEMPLATE)
+    assert iv.com_text_buckets(wb) == ("3A", "3B")
+    ws = wb["P_COM"]
+    first, last = iv.table_rows(ws, "COM_BUCKETS")
+    row = next(r for r in range(first, last + 1) if ws.cell(r, 3).value == "3B")
+    ws.cell(row, 3).value = "3X"
+    bucket = next(r for r in iv.input_rules(wb) if r.sheet == "In_Vega" and r.sqref.startswith("E"))
+    assert "|COM:3A|COM:3X|" in bucket.formula and "3B" not in bucket.formula
+    assert bucket.message.endswith("COM also 3A or 3X.")
 
 
 @pytest.mark.parametrize("sheet", ["In_Delta", "In_Vega", "In_Curvature"])

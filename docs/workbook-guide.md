@@ -356,7 +356,7 @@ whatever the rules say.
 | `Control` switches | A drop-down of `TRUE` and `FALSE`; blank is accepted |
 | `Control` reporting currency | A warning unless the text has three letters |
 | `In_*` risk class | A drop-down of `GIRR`, `CSR_NS`, `EQ`, `COM` and `FX` |
-| `In_Delta`, `In_Vega`, `In_Curvature` bucket | `GIRR` and `FX`: a three-letter currency. `CSR_NS`, `EQ` and `COM`: a number of 1 or more |
+| `In_Delta`, `In_Vega`, `In_Curvature` bucket | `GIRR` and `FX`: a three-letter currency. `CSR_NS`, `EQ` and `COM`: a number of 1 or more, or a text label of the class on its parameter sheet: `10A` or `10B` for `CSR_NS` (`P_CSR`), `3A` or `3B` for `COM` (`P_COM`) |
 | `In_Delta`, `In_Vega`, `In_Curvature` sub-type | The sub-types the run accepts for the risk class: delta `GIRR` `YIELD`, `INFLATION` or `XCCY`, `CSR_NS` `BOND` or `CDS`, `EQ` `SPOT` or `REPO`; vega the same without `REPO`; curvature `GIRR` `YIELD` only. `COM` takes free text, `FX` none, and a blank takes the default |
 | Tenors, maturities, amounts, CVRs, LGD, notionals | Numbers only; tenors, maturities and the RRAO gross notional also zero or more |
 | `In_Curvature` references reporting ccy | A drop-down of `TRUE` and `FALSE` |
@@ -366,8 +366,10 @@ whatever the rules say.
 The `ID`, `Qualifier`, `Obligor` and `Comment` columns have no rule: the run
 does not read the ID and the comment, and it reports a blank qualifier or
 obligor itself, as well as a GIRR cross-currency basis whose qualifier is not
-a currency of `GIRR_XCCY_BASES` on `P_GIRR`. Text lists are case-sensitive in Excel while the run ignores
-case, and a bucket number must be typed as a number, not as text.
+a currency of `GIRR_XCCY_BASES` on `P_GIRR`. Text lists are case-sensitive in
+Excel while the run ignores case, and a bucket number must be typed as a
+number, not as text. A commodity tenor of 0 passes the rule: the run moves it
+to the vertex `SPOT_VERTEX` names and logs a warning.
 
 `tools/input_validation.py` defines the rules once. `tools/build_template.py`
 writes them into the template after the headless build, and

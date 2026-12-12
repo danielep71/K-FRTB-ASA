@@ -2305,7 +2305,8 @@ Public Function BucketLess(ByVal a As String, ByVal b As String) As Boolean
 '   Returns True when label a sorts before label b.
 '
 ' WHY THIS EXISTS
-'   Numbered buckets must sort by value (2 before 10), other labels by text.
+'   Numbered buckets must sort by value (2 before 10), a bucket whose label is a number
+'   followed by letters right after its number (3, 3A, 3B, 4), other labels by text.
 '
 ' INPUTS
 '   a, b
@@ -2315,30 +2316,93 @@ Public Function BucketLess(ByVal a As String, ByVal b As String) As Boolean
 '   True when a sorts before b.
 '
 ' BEHAVIOR
-'   Compares the numbers when both labels are numbers, otherwise the text.
+'   Compares the leading numbers when both labels start with a digit, and the text when
+'   those numbers are equal or a label starts with another character.
 '
 ' ERROR POLICY
 '   None
 '
 ' DEPENDENCIES
-'   IsNumber, ToDouble
+'   LeadingDigitCount
+'
+' NOTES
+'   The order is total, so SortLabels gives one result whatever the order of its input.
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Util.BucketLess"
+
+    Dim DigitsA                 As Long     'Number of leading digits of a
+    Dim DigitsB                 As Long     'Number of leading digits of b
+    Dim NumberA                 As Double   'Leading number of a
+    Dim NumberB                 As Double   'Leading number of b
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Compare as text unless both labels start with a number
+        BucketLess = (a < b)
+        DigitsA = LeadingDigitCount(a)
+        DigitsB = LeadingDigitCount(b)
+    'Compare the leading numbers when they differ
+        If DigitsA > 0 And DigitsB > 0 Then
+            NumberA = CDbl(Left$(a, DigitsA))
+            NumberB = CDbl(Left$(b, DigitsB))
+            If NumberA <> NumberB Then BucketLess = (NumberA < NumberB)
+        End If
+
+End Function
+
+Private Function LeadingDigitCount(ByVal label As String) As Long
+
+'
+'------------------------------------------------------------------------------
+'                    COUNT THE LEADING DIGITS OF A LABEL
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the number of digits a label starts with.
+'
+' WHY THIS EXISTS
+'   BucketLess compares bucket labels by their leading number.
+'
+' INPUTS
+'   label
+'     The label to read
+'
+' RETURNS
+'   The number of leading digits, 0 when the label starts with another character or is
+'   empty.
+'
+' BEHAVIOR
+'   Counts the characters 0 to 9 from the first one up to the first other character.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   None
 '
 ' NOTES
 '   None
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' RETURN VALUE
 '------------------------------------------------------------------------------
-    'Compare as numbers when both are numbers, otherwise as text
-        If IsNumber(a) And IsNumber(b) Then
-            BucketLess = (ToDouble(a, 0#) < ToDouble(b, 0#))
-        Else
-            BucketLess = (a < b)
-        End If
+    'Count the leading digits
+        LeadingDigitCount = 0
+        Do While LeadingDigitCount < Len(label)
+            If Not (Mid$(label, LeadingDigitCount + 1, 1) Like "#") Then Exit Do
+            LeadingDigitCount = LeadingDigitCount + 1
+        Loop
 
 End Function
 

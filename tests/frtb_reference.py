@@ -47,6 +47,7 @@ class EqBucket(TypedDict):
 class ComBucket(TypedDict):
     rw: float
     rho: float
+    div: float      # divisor of the tenor correlation (Delegated Regulation (EU) 2026/1221, Article 495r)
 
 
 @dataclass
@@ -244,7 +245,7 @@ def params_from_workbook(wb) -> Params:
 
     t = _tables(wb["P_COM"])
     for r in t["COM_BUCKETS"][1]:
-        p.com_buckets[_label(r[0])] = {"rw": float(r[2]), "rho": float(r[3])}
+        p.com_buckets[_label(r[0])] = {"rw": float(r[2]), "rho": float(r[3]), "div": float(r[4])}
     p.com = {k: float(v) for k, v in _kv(t, "COM_PARAMS").items()}
     header, rows = t["COM_GAMMA"]
     for r in rows:
@@ -374,6 +375,19 @@ def xccy_base_admitted(p: Params, q: str) -> bool:
     return not p.girr_xccy_bases or q in p.girr_xccy_bases
 
 
+def com_tenor(p: Params, t: float) -> float:
+    """Tenor of a commodity delta sensitivity: a tenor of 0 (spot) takes the vertex
+    SPOT_VERTEX names, since CRR Article 325p(2) has no 0-year vertex; 0 keeps it."""
+    spot = p.com.get("SPOT_VERTEX", 0.0)
+    return spot if t == 0.0 and spot else t
+
+
+def com_rho_tenor(p: Params, bucket: str) -> float:
+    """Correlation between two tenors of a commodity bucket: RHO_TENOR (CRR Article
+    325at(2)) divided by the divisor of the bucket (99.1% for EU ETS carbon trading)."""
+    return p.com["RHO_TENOR"] / p.com_buckets[bucket]["div"]
+
+
 def _bucket_valid(p: Params, rc, b) -> bool:
     if rc in ("GIRR", "FX"):
         return len(b) == 3 and not (rc == "FX" and b == p.reporting_ccy)
@@ -433,6 +447,7 @@ def delta_risk_factors(  # noqa: C901 -- follows the MAR21 steps in order, to be
                 continue
             t = 0.0
         elif rc == "COM":
+            t = com_tenor(p, t)
             if not _in(t, p.vertices["COM_TENORS"]):
                 continue
         elif rc == "FX":
@@ -649,7 +664,7 @@ def delta_rho(p: Params, rc, bucket, a: RF, b: RF) -> float:
     if rc == "EQ":
         return _issuer_rho(p, rc, bucket, a, b) * (1.0 if a.sub == b.sub else p.eq["RHO_SPOT_REPO"])
     if rc == "COM":
-        return _issuer_rho(p, rc, bucket, a, b) * (1.0 if abs(a.t1 - b.t1) < EPS else p.com["RHO_TENOR"])
+        return _issuer_rho(p, rc, bucket, a, b) * (1.0 if abs(a.t1 - b.t1) < EPS else com_rho_tenor(p, bucket))
     return 1.0
 
 
@@ -718,7 +733,10 @@ def is_other(p: Params, rc, b) -> bool:
 
 
 def _bucket_sort_key(b):
-    return (0, int(b), "") if b.isdigit() else (1, 0, b)
+    """Numbered buckets by value, a number followed by letters right after its number
+    (3, 3A, 3B, 4), other labels by text."""
+    m = re.match(r"[0-9]+", b)
+    return (0, int(m.group()), b) if m else (1, 0, b)
 
 
 # ---------------------------------------------------------------------------
