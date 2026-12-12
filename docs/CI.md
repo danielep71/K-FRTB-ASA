@@ -71,6 +71,15 @@ after installation and all maintenance fixtures are offline.
   row names, and on a `docs/traceability.md` that no longer matches the JSON.
   It reads names: it does not prove that a procedure implements its formula
   or that a test exercises its row.
+- The [input and output contracts](contracts.md) name what the source logs
+  and builds (#474): `tools/contracts.py` fails on a `LogMessage` call of
+  `src/modules` without a code, on a code, level, field or message that is
+  not the one of a rule or a line of the run in `docs/contracts.json`, on a
+  rule the source does not log, on a column, a summary item or a row of
+  `Results` that `M_Setup`, the output writers or the template do not have,
+  and on a `docs/contracts.md` that no longer matches the JSON. It reads the
+  source and the template: the example rows are run by
+  `tests/test_contracts.py` in the Prototype checks workflow.
 - Offline maintenance tests under `tests/tooling` cover malformed/duplicate
   configuration (including non-standard JSON numeric constants), binary policy,
   broken links, whitespace, unpinned actions, narrowed trigger

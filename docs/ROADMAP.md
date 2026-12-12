@@ -183,7 +183,7 @@ the parts of the v0.3.0 exit condition not reached, moves here as #473.
 | [#471](https://github.com/danielep71/K-FRTB-ASA/issues/471) | The v1.0 scope decisions and the CRR3 sources, recorded |
 | [#472](https://github.com/danielep71/K-FRTB-ASA/issues/472) | The engine, parameters and reference moved to the EU CRR3 profile |
 | [#473](https://github.com/danielep71/K-FRTB-ASA/issues/473) | Requirement → source → formula → parameter → test [traceability matrix](traceability.md) |
-| [#474](https://github.com/danielep71/K-FRTB-ASA/issues/474) | Input and output contracts of the workbook, defined and tested |
+| [#474](https://github.com/danielep71/K-FRTB-ASA/issues/474) | [Input and output contracts](contracts.md) of the workbook, defined and tested: the input sheets, the outputs and the `Log` codes are done, the settings and the parameter tables are next |
 | [#475](https://github.com/danielep71/K-FRTB-ASA/issues/475) | VBA calculation separated from worksheet access |
 
 The live milestone is authoritative for states.

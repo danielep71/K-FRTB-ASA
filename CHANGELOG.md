@@ -51,6 +51,21 @@ Unreleased describe integrated work, not a published version.
   each seniority and of a row (decision O7), the JTD at its floor and cap, and a negative RRAO
   notional. `test_branches_outside_the_sample_reconcile` runs the VBA in LibreOffice on the branches
   the sample does not reach and reconciles them with the reference. No test found a difference.
+- The [input and output contracts](docs/contracts.md), first part (#474): every column of the five
+  input sheets with its type, unit, sign, accepted values, default and cell rule; the 55 rules that
+  reject or keep a row, each with its `Log` code, level, field, message and effect; every column of
+  `Results`, `Out_Summary`, `Out_RiskClass`, `Out_Buckets`, `Out_DRC` and `Log`, the 13 items of
+  `Out_Summary` and the rows of `Results`; the lines of the run and the state of an empty or failed
+  output. The contracts are in `docs/contracts.json`, with 108 example rows that break a rule and 18
+  that look unusual and are accepted; `tools/contracts.py` writes the document from them and fails
+  on a `LogMessage` call of the source that no contract names, or names with another level, field
+  or message, on a rule the source does not log, and on a column or a row the workbook does not
+  have. The repository check runs it, and `tests/tooling/test_contract_check.py` tests it with one
+  deliberate defect of each kind. `tests/test_contracts.py` runs every example row through the
+  reference and, in LibreOffice, through the VBA engine: the `Log` shows each row with its code,
+  field and message and nothing else, the engine agrees with the reference, and **Validate inputs**
+  logs the same lines. The workbook guide and the methodology point to the contracts for the
+  columns and the rules. The settings of `Control` and the parameter tables are the second part.
 
 ### Changed
 

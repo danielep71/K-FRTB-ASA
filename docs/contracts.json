@@ -1,0 +1,5039 @@
+{
+  "inputs": [
+    {
+      "sheet": "In_Delta",
+      "title": "Delta sensitivities",
+      "source": "CRR Articles 325f(5) and 325r",
+      "procedure": "CORE_SBM.LoadDelta",
+      "reference": "delta_risk_factors",
+      "columns": [
+        {
+          "field": "ID",
+          "caption": "ID",
+          "type": "text",
+          "presence": "Optional",
+          "unit": "",
+          "sign": "",
+          "accepts": "Any label. The run copies it to `Reference` on the `Log`; it does not use it otherwise",
+          "default": "",
+          "values": null,
+          "validation": {
+            "kind": "none",
+            "alert": ""
+          },
+          "read": true
+        },
+        {
+          "field": "RiskClass",
+          "caption": "Risk class",
+          "type": "code",
+          "presence": "Required",
+          "unit": "",
+          "sign": "",
+          "accepts": "`GIRR`, `CSR_NS`, `EQ`, `COM` or `FX`",
+          "default": "",
+          "values": {
+            "list": [
+              "GIRR",
+              "CSR_NS",
+              "EQ",
+              "COM",
+              "FX"
+            ]
+          },
+          "validation": {
+            "kind": "list",
+            "alert": "stop"
+          },
+          "read": true
+        },
+        {
+          "field": "Bucket",
+          "caption": "Bucket",
+          "type": "label",
+          "presence": "Required",
+          "unit": "",
+          "sign": "",
+          "accepts": "`GIRR` and `FX`: a currency code of three characters; `FX`: not the reporting currency. `CSR_NS`: a label of `CSR_BUCKETS` on `P_CSR`, or the number of a bucket that has sub-buckets. `EQ`: a bucket number of `EQ_BUCKETS` on `P_EQ`. `COM`: a label of `COM_BUCKETS` on `P_COM`. A whole number may be typed as a number or as text",
+          "default": "",
+          "values": null,
+          "validation": {
+            "kind": "custom",
+            "alert": "stop"
+          },
+          "read": true
+        },
+        {
+          "field": "Qualifier",
+          "caption": "Qualifier",
+          "type": "text",
+          "presence": "Required, except `GIRR` `INFLATION` and `FX`",
+          "unit": "",
+          "sign": "",
+          "accepts": "`GIRR` `YIELD`: the curve name. `GIRR` `XCCY`: the currency the basis is over, one of `GIRR_XCCY_BASES` on `P_GIRR` (a table without rows accepts every text). `CSR_NS` and `EQ`: the issuer or index. `COM`: the commodity. `GIRR` `INFLATION`: not read while `INFLATION_RISK_FACTOR` on `P_GIRR` is `CURRENCY`; the inflation curve when it is `CURVE`. `FX`: not read",
+          "default": "",
+          "values": null,
+          "validation": {
+            "kind": "none",
+            "alert": ""
+          },
+          "read": true
+        },
+        {
+          "field": "SubType",
+          "caption": "Sub-type",
+          "type": "code",
+          "presence": "Optional",
+          "unit": "",
+          "sign": "",
+          "accepts": "`GIRR`: `YIELD`, `INFLATION` or `XCCY`. `CSR_NS`: `BOND` or `CDS`. `EQ`: `SPOT` or `REPO`. `COM`: the delivery location, free text. `FX`: blank",
+          "default": "`GIRR`: `YIELD`. `CSR_NS`: `BOND`. `EQ`: `SPOT`",
+          "values": {
+            "by_risk_class": {
+              "GIRR": [
+                "YIELD",
+                "INFLATION",
+                "XCCY"
+              ],
+              "CSR_NS": [
+                "BOND",
+                "CDS"
+              ],
+              "EQ": [
+                "SPOT",
+                "REPO"
+              ]
+            }
+          },
+          "validation": {
+            "kind": "custom",
+            "alert": "stop"
+          },
+          "read": true
+        },
+        {
+          "field": "Tenor",
+          "caption": "Tenor",
+          "type": "number",
+          "presence": "Required for `GIRR` `YIELD` and `CSR_NS`; optional for `COM`",
+          "unit": "Years",
+          "sign": "Zero or more",
+          "accepts": "A number or blank on every row. `GIRR` `YIELD`: a vertex of `GIRR_TENORS`. `CSR_NS`: a vertex of `CSR_TENORS`. `COM`: a vertex of `COM_TENORS`, or 0 or blank for a spot sensitivity. `GIRR` `INFLATION` and `XCCY`, `EQ` and `FX`: not read",
+          "default": "`COM`: 0, which goes to `SPOT_VERTEX` on `P_COM` with a warning",
+          "values": null,
+          "validation": {
+            "kind": "custom",
+            "alert": "stop"
+          },
+          "read": true
+        },
+        {
+          "field": "Sensitivity",
+          "caption": "Sensitivity",
+          "type": "number",
+          "presence": "Required",
+          "unit": "Reporting currency",
+          "sign": "Signed",
+          "accepts": "A number. `GIRR` and `CSR_NS`: the change of value for 1 bp, divided by 0.0001. `EQ`, `COM` and `FX`: the change of value for a 1% relative shift, divided by 0.01 (CRR Article 325r)",
+          "default": "",
+          "values": null,
+          "validation": {
+            "kind": "custom",
+            "alert": "stop"
+          },
+          "read": true
+        },
+        {
+          "field": "Comment",
+          "caption": "Comment",
+          "type": "text",
+          "presence": "Optional",
+          "unit": "",
+          "sign": "",
+          "accepts": "Free text",
+          "default": "",
+          "values": null,
+          "validation": {
+            "kind": "none",
+            "alert": ""
+          },
+          "read": false
+        }
+      ],
+      "rules": [
+        {
+          "code": "SBM-CLASS-NOT-IMPLEMENTED",
+          "level": "ERROR",
+          "fields": [
+            "RiskClass"
+          ],
+          "when": "The risk class is `CSR_SEC_NCTP` or `CSR_SEC_CTP`: the securitization classes are outside the scope",
+          "effect": "row-skipped",
+          "messages": [
+            "Risk class {class} is not implemented in this prototype; row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-D01",
+                  "CSR_SEC_CTP",
+                  1,
+                  "NAME_X",
+                  null,
+                  5,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-D01",
+                "field": "RiskClass",
+                "message": "Risk class CSR_SEC_CTP is not implemented in this prototype; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-D02",
+                  "csr_sec_nctp",
+                  1,
+                  "NAME_X",
+                  null,
+                  5,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-D02",
+                "field": "RiskClass",
+                "message": "Risk class CSR_SEC_NCTP is not implemented in this prototype; row skipped"
+              }
+            }
+          ]
+        },
+        {
+          "code": "SBM-CLASS-UNKNOWN",
+          "level": "ERROR",
+          "fields": [
+            "RiskClass"
+          ],
+          "when": "The risk class is blank or any other text",
+          "effect": "row-skipped",
+          "messages": [
+            "Unknown risk class '{value}'; row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-D03",
+                  "RATES",
+                  "EUR",
+                  "NAME_X",
+                  null,
+                  5,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-D03",
+                "field": "RiskClass",
+                "message": "Unknown risk class 'RATES'; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-D04",
+                  null,
+                  "EUR",
+                  "NAME_X",
+                  null,
+                  5,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-D04",
+                "field": "RiskClass",
+                "message": "Unknown risk class ''; row skipped"
+              }
+            }
+          ]
+        },
+        {
+          "code": "SBM-BUCKET-INVALID",
+          "level": "ERROR",
+          "fields": [
+            "Bucket"
+          ],
+          "when": "The bucket is not one the risk class accepts; a number that is not whole matches no bucket",
+          "effect": "row-skipped",
+          "messages": [
+            "Invalid bucket '{bucket}' for {class}; row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-D05",
+                  "EQ",
+                  99,
+                  "NAME_X",
+                  null,
+                  5,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-D05",
+                "field": "Bucket",
+                "message": "Invalid bucket '99' for EQ; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-D06",
+                  "GIRR",
+                  "EURO",
+                  "NAME_X",
+                  null,
+                  5,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-D06",
+                "field": "Bucket",
+                "message": "Invalid bucket 'EURO' for GIRR; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-D07",
+                  "FX",
+                  null,
+                  "NAME_X",
+                  null,
+                  5,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-D07",
+                "field": "Bucket",
+                "message": "Invalid bucket '' for FX; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-D08",
+                  "COM",
+                  "3C",
+                  "NAME_X",
+                  null,
+                  5,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-D08",
+                "field": "Bucket",
+                "message": "Invalid bucket '3C' for COM; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-D09",
+                  "CSR_NS",
+                  21,
+                  "NAME_X",
+                  null,
+                  5,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-D09",
+                "field": "Bucket",
+                "message": "Invalid bucket '21' for CSR_NS; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-D10",
+                  "EQ",
+                  8.5,
+                  "NAME_X",
+                  null,
+                  5,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-D10",
+                "field": "Bucket",
+                "message": "Invalid bucket 'NON-INTEGER 8.5' for EQ; row skipped"
+              }
+            }
+          ]
+        },
+        {
+          "code": "SBM-FX-REPORTING-CCY",
+          "level": "ERROR",
+          "fields": [
+            "Bucket"
+          ],
+          "when": "An `FX` row whose bucket is `REPORTING_CCY` of `Control`",
+          "effect": "row-skipped",
+          "messages": [
+            "FX bucket equals the reporting currency {currency}; row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-D11",
+                  "FX",
+                  "EUR",
+                  "NAME_X",
+                  null,
+                  5,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-D11",
+                "field": "Bucket",
+                "message": "FX bucket equals the reporting currency EUR; row skipped"
+              }
+            }
+          ]
+        },
+        {
+          "code": "SBM-DELTA-NOT-NUMERIC",
+          "level": "ERROR",
+          "fields": [
+            "Sensitivity"
+          ],
+          "when": "The sensitivity is blank or not a number",
+          "effect": "row-skipped",
+          "messages": [
+            "Sensitivity is not numeric; row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-D12",
+                  "EQ",
+                  8,
+                  "NAME_X",
+                  "SPOT",
+                  null,
+                  "abc"
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-D12",
+                "field": "Sensitivity",
+                "message": "Sensitivity is not numeric; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-D13",
+                  "EQ",
+                  8,
+                  "NAME_X",
+                  "SPOT",
+                  null,
+                  null
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-D13",
+                "field": "Sensitivity",
+                "message": "Sensitivity is not numeric; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-D14",
+                  "EQ",
+                  8,
+                  "NAME_X",
+                  "SPOT",
+                  null,
+                  "1,000"
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-D14",
+                "field": "Sensitivity",
+                "message": "Sensitivity is not numeric; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-D15",
+                  "COM",
+                  2,
+                  "NAME_X",
+                  null,
+                  "abc",
+                  "abc"
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-D15",
+                "field": "Sensitivity",
+                "message": "Sensitivity is not numeric; row skipped"
+              },
+              "also": "SBM-TENOR-NOT-NUMERIC"
+            }
+          ]
+        },
+        {
+          "code": "SBM-TENOR-NOT-NUMERIC",
+          "level": "ERROR",
+          "fields": [
+            "Tenor"
+          ],
+          "when": "The tenor is neither blank nor a number, on a row of any risk class",
+          "effect": "row-skipped",
+          "messages": [
+            "Tenor is not numeric; row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-D16",
+                  "COM",
+                  2,
+                  "NAME_X",
+                  null,
+                  "abc",
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-D16",
+                "field": "Tenor",
+                "message": "Tenor is not numeric; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-D17",
+                  "EQ",
+                  8,
+                  "NAME_X",
+                  "SPOT",
+                  "5y",
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-D17",
+                "field": "Tenor",
+                "message": "Tenor is not numeric; row skipped"
+              }
+            }
+          ]
+        },
+        {
+          "code": "SBM-GIRR-TENOR",
+          "level": "ERROR",
+          "fields": [
+            "Tenor"
+          ],
+          "when": "A `GIRR` `YIELD` row whose tenor is not a vertex of `GIRR_TENORS`; a blank tenor counts as 0",
+          "effect": "row-skipped",
+          "messages": [
+            "GIRR tenor {tenor} is not a regulatory vertex; row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-D18",
+                  "GIRR",
+                  "EUR",
+                  "CURVE_X",
+                  "YIELD",
+                  7,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-D18",
+                "field": "Tenor",
+                "message": "GIRR tenor 7 is not a regulatory vertex; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-D19",
+                  "GIRR",
+                  "EUR",
+                  "CURVE_X",
+                  null,
+                  null,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-D19",
+                "field": "Tenor",
+                "message": "GIRR tenor 0 is not a regulatory vertex; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-D20",
+                  "GIRR",
+                  "EUR",
+                  null,
+                  "YIELD",
+                  7,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-D20",
+                "field": "Tenor",
+                "message": "GIRR tenor 7 is not a regulatory vertex; row skipped"
+              },
+              "also": "SBM-QUALIFIER-REQUIRED"
+            }
+          ]
+        },
+        {
+          "code": "SBM-GIRR-XCCY-BASE",
+          "level": "ERROR",
+          "fields": [
+            "Qualifier"
+          ],
+          "when": "A `GIRR` `XCCY` row whose qualifier is blank or not a currency of `GIRR_XCCY_BASES`",
+          "effect": "row-skipped",
+          "messages": [
+            "GIRR cross-currency basis takes the currency its basis is over as qualifier ({bases}); row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-D21",
+                  "GIRR",
+                  "EUR",
+                  "GBP",
+                  "XCCY",
+                  null,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-D21",
+                "field": "Qualifier",
+                "message": "GIRR cross-currency basis takes the currency its basis is over as qualifier (EUR, USD); row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-D22",
+                  "GIRR",
+                  "EUR",
+                  null,
+                  "XCCY",
+                  null,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-D22",
+                "field": "Qualifier",
+                "message": "GIRR cross-currency basis takes the currency its basis is over as qualifier (EUR, USD); row skipped"
+              }
+            }
+          ]
+        },
+        {
+          "code": "SBM-GIRR-SUBTYPE",
+          "level": "ERROR",
+          "fields": [
+            "SubType"
+          ],
+          "when": "A `GIRR` row with any other sub-type",
+          "effect": "row-skipped",
+          "messages": [
+            "GIRR sub-type must be YIELD, INFLATION or XCCY; row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-D23",
+                  "GIRR",
+                  "EUR",
+                  "CURVE_X",
+                  "BASIS",
+                  5,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-D23",
+                "field": "SubType",
+                "message": "GIRR sub-type must be YIELD, INFLATION or XCCY; row skipped"
+              }
+            }
+          ]
+        },
+        {
+          "code": "SBM-CSR-SUBTYPE",
+          "level": "ERROR",
+          "fields": [
+            "SubType"
+          ],
+          "when": "A `CSR_NS` row with any other sub-type",
+          "effect": "row-skipped",
+          "messages": [
+            "CSR sub-type must be BOND or CDS; row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-D24",
+                  "CSR_NS",
+                  1,
+                  "NAME_X",
+                  "LOAN",
+                  5,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-D24",
+                "field": "SubType",
+                "message": "CSR sub-type must be BOND or CDS; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-D25",
+                  "CSR_NS",
+                  1,
+                  "NAME_X",
+                  "LOAN",
+                  2,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-D25",
+                "field": "SubType",
+                "message": "CSR sub-type must be BOND or CDS; row skipped"
+              },
+              "also": "SBM-CSR-TENOR"
+            }
+          ]
+        },
+        {
+          "code": "SBM-CSR-TENOR",
+          "level": "ERROR",
+          "fields": [
+            "Tenor"
+          ],
+          "when": "A `CSR_NS` row whose tenor is not a vertex of `CSR_TENORS`; a blank tenor counts as 0",
+          "effect": "row-skipped",
+          "messages": [
+            "CSR tenor {tenor} is not a regulatory vertex; row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-D26",
+                  "CSR_NS",
+                  1,
+                  "NAME_X",
+                  "BOND",
+                  2,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-D26",
+                "field": "Tenor",
+                "message": "CSR tenor 2 is not a regulatory vertex; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-D27",
+                  "CSR_NS",
+                  1,
+                  "NAME_X",
+                  "CDS",
+                  null,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-D27",
+                "field": "Tenor",
+                "message": "CSR tenor 0 is not a regulatory vertex; row skipped"
+              }
+            }
+          ]
+        },
+        {
+          "code": "SBM-CSR-SUBBUCKET",
+          "level": "ERROR",
+          "fields": [
+            "Bucket"
+          ],
+          "when": "A `CSR_NS` row in a bucket that has one risk weight per credit quality step, entered as the bucket number: the delta risk weight needs the sub-bucket",
+          "effect": "row-skipped",
+          "messages": [
+            "CSR bucket {bucket} has one risk weight per credit quality step: enter its sub-bucket ({sub-buckets}); row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-D28",
+                  "CSR_NS",
+                  10,
+                  "NAME_X",
+                  "BOND",
+                  5,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-D28",
+                "field": "Bucket",
+                "message": "CSR bucket 10 has one risk weight per credit quality step: enter its sub-bucket (10A, 10B); row skipped"
+              }
+            }
+          ]
+        },
+        {
+          "code": "SBM-EQ-SUBTYPE",
+          "level": "ERROR",
+          "fields": [
+            "SubType"
+          ],
+          "when": "An `EQ` row with any other sub-type",
+          "effect": "row-skipped",
+          "messages": [
+            "Equity sub-type must be SPOT or REPO; row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-D29",
+                  "EQ",
+                  8,
+                  "NAME_X",
+                  "FORWARD",
+                  null,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-D29",
+                "field": "SubType",
+                "message": "Equity sub-type must be SPOT or REPO; row skipped"
+              }
+            }
+          ]
+        },
+        {
+          "code": "SBM-COM-SPOT-VERTEX",
+          "level": "WARN",
+          "fields": [
+            "Tenor"
+          ],
+          "when": "A `COM` row with a tenor of 0 or blank while `SPOT_VERTEX` on `P_COM` is not 0",
+          "effect": "row-kept",
+          "messages": [
+            "Commodity tenor 0 is assigned to the {vertex}-year vertex"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "W-D30",
+                  "COM",
+                  2,
+                  "NAME_X",
+                  "PLACE_X",
+                  0,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "W-D30",
+                "field": "Tenor",
+                "message": "Commodity tenor 0 is assigned to the 0.25-year vertex"
+              },
+              "equivalent": [
+                [
+                  "W-D30",
+                  "COM",
+                  2,
+                  "NAME_X",
+                  "PLACE_X",
+                  0.25,
+                  1000
+                ]
+              ]
+            },
+            {
+              "rows": [
+                [
+                  "W-D31",
+                  "COM",
+                  2,
+                  "NAME_Y",
+                  null,
+                  null,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "W-D31",
+                "field": "Tenor",
+                "message": "Commodity tenor 0 is assigned to the 0.25-year vertex"
+              },
+              "equivalent": [
+                [
+                  "W-D31",
+                  "COM",
+                  2,
+                  "NAME_Y",
+                  null,
+                  0.25,
+                  1000
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "code": "SBM-COM-TENOR",
+          "level": "ERROR",
+          "fields": [
+            "Tenor"
+          ],
+          "when": "A `COM` row whose tenor, after the spot rule, is not a vertex of `COM_TENORS`",
+          "effect": "row-skipped",
+          "messages": [
+            "Commodity tenor {tenor} is not a regulatory vertex; row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-D32",
+                  "COM",
+                  2,
+                  "NAME_X",
+                  null,
+                  7,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-D32",
+                "field": "Tenor",
+                "message": "Commodity tenor 7 is not a regulatory vertex; row skipped"
+              }
+            }
+          ]
+        },
+        {
+          "code": "SBM-FX-SUBTYPE",
+          "level": "ERROR",
+          "fields": [
+            "SubType"
+          ],
+          "when": "An `FX` row with a sub-type",
+          "effect": "row-skipped",
+          "messages": [
+            "FX takes no sub-type; row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-D33",
+                  "FX",
+                  "USD",
+                  null,
+                  "SPOT",
+                  null,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-D33",
+                "field": "SubType",
+                "message": "FX takes no sub-type; row skipped"
+              }
+            }
+          ]
+        },
+        {
+          "code": "SBM-QUALIFIER-REQUIRED",
+          "level": "ERROR",
+          "fields": [
+            "Qualifier"
+          ],
+          "when": "The qualifier is blank on a row that needs it: `GIRR` `YIELD`, `GIRR` `INFLATION` with one risk factor per curve, `CSR_NS`, `EQ` and `COM`",
+          "effect": "row-skipped",
+          "messages": [
+            "Qualifier (curve, issuer or commodity) is required; row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-D34",
+                  "EQ",
+                  8,
+                  null,
+                  "SPOT",
+                  null,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-D34",
+                "field": "Qualifier",
+                "message": "Qualifier (curve, issuer or commodity) is required; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-D35",
+                  "GIRR",
+                  "EUR",
+                  null,
+                  "YIELD",
+                  5,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-D35",
+                "field": "Qualifier",
+                "message": "Qualifier (curve, issuer or commodity) is required; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-D36",
+                  "COM",
+                  2,
+                  null,
+                  null,
+                  5,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-D36",
+                "field": "Qualifier",
+                "message": "Qualifier (curve, issuer or commodity) is required; row skipped"
+              }
+            }
+          ]
+        }
+      ],
+      "accepted": [
+        {
+          "what": "Codes in any case, with spaces around them",
+          "rows": [
+            [
+              "A-D01",
+              " girr ",
+              "eur",
+              "curve_x",
+              "yield",
+              5,
+              1000
+            ]
+          ],
+          "equivalent": [
+            [
+              "A-D01",
+              "GIRR",
+              "EUR",
+              "CURVE_X",
+              "YIELD",
+              5,
+              1000
+            ]
+          ]
+        },
+        {
+          "what": "A number typed as text with a decimal point or an exponent",
+          "rows": [
+            [
+              "A-D02",
+              "GIRR",
+              "USD",
+              "CURVE_X",
+              "YIELD",
+              "0.5",
+              "1e3"
+            ]
+          ],
+          "equivalent": [
+            [
+              "A-D02",
+              "GIRR",
+              "USD",
+              "CURVE_X",
+              "YIELD",
+              0.5,
+              1000
+            ]
+          ]
+        },
+        {
+          "what": "A blank sub-type takes the default of the risk class",
+          "rows": [
+            [
+              "A-D03",
+              "GIRR",
+              "GBP",
+              "CURVE_X",
+              null,
+              5,
+              1000
+            ],
+            [
+              "A-D04",
+              "CSR_NS",
+              2,
+              "NAME_X",
+              null,
+              5,
+              1000
+            ],
+            [
+              "A-D05",
+              "EQ",
+              8,
+              "NAME_X",
+              null,
+              null,
+              1000
+            ]
+          ],
+          "equivalent": [
+            [
+              "A-D03",
+              "GIRR",
+              "GBP",
+              "CURVE_X",
+              "YIELD",
+              5,
+              1000
+            ],
+            [
+              "A-D04",
+              "CSR_NS",
+              2,
+              "NAME_X",
+              "BOND",
+              5,
+              1000
+            ],
+            [
+              "A-D05",
+              "EQ",
+              8,
+              "NAME_X",
+              "SPOT",
+              null,
+              1000
+            ]
+          ]
+        },
+        {
+          "what": "A bucket number typed as text",
+          "rows": [
+            [
+              "A-D06",
+              "EQ",
+              "7",
+              "NAME_X",
+              "SPOT",
+              null,
+              1000
+            ]
+          ],
+          "equivalent": [
+            [
+              "A-D06",
+              "EQ",
+              7,
+              "NAME_X",
+              "SPOT",
+              null,
+              1000
+            ]
+          ]
+        },
+        {
+          "what": "A tenor on a row that does not read it",
+          "rows": [
+            [
+              "A-D07",
+              "EQ",
+              6,
+              "NAME_X",
+              "REPO",
+              5,
+              1000
+            ],
+            [
+              "A-D08",
+              "FX",
+              "USD",
+              "ANY",
+              null,
+              3,
+              1000
+            ],
+            [
+              "A-D09",
+              "GIRR",
+              "JPY",
+              "ANY",
+              "INFLATION",
+              5,
+              1000
+            ]
+          ],
+          "equivalent": [
+            [
+              "A-D07",
+              "EQ",
+              6,
+              "NAME_X",
+              "REPO",
+              null,
+              1000
+            ],
+            [
+              "A-D08",
+              "FX",
+              "USD",
+              null,
+              null,
+              null,
+              1000
+            ],
+            [
+              "A-D09",
+              "GIRR",
+              "JPY",
+              null,
+              "INFLATION",
+              null,
+              1000
+            ]
+          ]
+        },
+        {
+          "what": "A row without an ID",
+          "rows": [
+            [
+              null,
+              "FX",
+              "GBP",
+              null,
+              null,
+              null,
+              1000
+            ]
+          ],
+          "equivalent": [
+            [
+              "A-D10",
+              "FX",
+              "GBP",
+              null,
+              null,
+              null,
+              1000
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "sheet": "In_Vega",
+      "title": "Vega sensitivities",
+      "source": "CRR Article 325s",
+      "procedure": "CORE_SBM.LoadVega",
+      "reference": "vega_risk_factors",
+      "columns": [
+        {
+          "field": "ID",
+          "caption": "ID",
+          "type": "text",
+          "presence": "Optional",
+          "unit": "",
+          "sign": "",
+          "accepts": "Any label. The run copies it to `Reference` on the `Log`; it does not use it otherwise",
+          "default": "",
+          "values": null,
+          "validation": {
+            "kind": "none",
+            "alert": ""
+          },
+          "read": true
+        },
+        {
+          "field": "RiskClass",
+          "caption": "Risk class",
+          "type": "code",
+          "presence": "Required",
+          "unit": "",
+          "sign": "",
+          "accepts": "`GIRR`, `CSR_NS`, `EQ`, `COM` or `FX`",
+          "default": "",
+          "values": {
+            "list": [
+              "GIRR",
+              "CSR_NS",
+              "EQ",
+              "COM",
+              "FX"
+            ]
+          },
+          "validation": {
+            "kind": "list",
+            "alert": "stop"
+          },
+          "read": true
+        },
+        {
+          "field": "Bucket",
+          "caption": "Bucket",
+          "type": "label",
+          "presence": "Required",
+          "unit": "",
+          "sign": "",
+          "accepts": "`GIRR` and `FX`: a currency code of three characters; `FX`: not the reporting currency. `CSR_NS`: a label of `CSR_BUCKETS` on `P_CSR`, or the number of a bucket that has sub-buckets. `EQ`: a bucket number of `EQ_BUCKETS` on `P_EQ`. `COM`: a label of `COM_BUCKETS` on `P_COM`. A whole number may be typed as a number or as text",
+          "default": "",
+          "values": null,
+          "validation": {
+            "kind": "custom",
+            "alert": "stop"
+          },
+          "read": true
+        },
+        {
+          "field": "Qualifier",
+          "caption": "Qualifier",
+          "type": "text",
+          "presence": "Required for `CSR_NS`, `EQ` and `COM`",
+          "unit": "",
+          "sign": "",
+          "accepts": "`CSR_NS` and `EQ`: the issuer or index. `COM`: the commodity. `GIRR` `XCCY`: the currency the basis is over, one of `GIRR_XCCY_BASES`. `GIRR` `INFLATION`: as on `In_Delta`. `GIRR` `YIELD` and `FX`: not read",
+          "default": "",
+          "values": null,
+          "validation": {
+            "kind": "none",
+            "alert": ""
+          },
+          "read": true
+        },
+        {
+          "field": "SubType",
+          "caption": "Sub-type",
+          "type": "code",
+          "presence": "Optional",
+          "unit": "",
+          "sign": "",
+          "accepts": "`GIRR`: `YIELD`, `INFLATION` or `XCCY`. `CSR_NS`: `BOND` or `CDS`, merged into one risk factor per name. `EQ`: `SPOT`. `COM`: the delivery location, free text, merged per commodity. `FX`: blank",
+          "default": "`GIRR`: `YIELD`",
+          "values": {
+            "by_risk_class": {
+              "GIRR": [
+                "YIELD",
+                "INFLATION",
+                "XCCY"
+              ],
+              "CSR_NS": [
+                "BOND",
+                "CDS"
+              ],
+              "EQ": [
+                "SPOT"
+              ]
+            }
+          },
+          "validation": {
+            "kind": "custom",
+            "alert": "stop"
+          },
+          "read": true
+        },
+        {
+          "field": "OptionMaturity",
+          "caption": "Option maturity (years)",
+          "type": "number",
+          "presence": "Required",
+          "unit": "Years",
+          "sign": "Zero or more",
+          "accepts": "A vertex of `VEGA_MATURITIES` on `P_General`",
+          "default": "",
+          "values": null,
+          "validation": {
+            "kind": "custom",
+            "alert": "stop"
+          },
+          "read": true
+        },
+        {
+          "field": "UnderlyingMaturity",
+          "caption": "Underlying maturity (years)",
+          "type": "number",
+          "presence": "Required for `GIRR` `YIELD`",
+          "unit": "Years",
+          "sign": "Zero or more",
+          "accepts": "A number or blank on every row. `GIRR` `YIELD`: a vertex of `VEGA_MATURITIES`. `GIRR` `INFLATION` and `XCCY`: blank. Other risk classes: not read",
+          "default": "",
+          "values": null,
+          "validation": {
+            "kind": "custom",
+            "alert": "stop"
+          },
+          "read": true
+        },
+        {
+          "field": "Sensitivity",
+          "caption": "Sensitivity",
+          "type": "number",
+          "presence": "Required",
+          "unit": "Reporting currency",
+          "sign": "Signed",
+          "accepts": "A number: vega times implied volatility (CRR Article 325s)",
+          "default": "",
+          "values": null,
+          "validation": {
+            "kind": "custom",
+            "alert": "stop"
+          },
+          "read": true
+        },
+        {
+          "field": "Comment",
+          "caption": "Comment",
+          "type": "text",
+          "presence": "Optional",
+          "unit": "",
+          "sign": "",
+          "accepts": "Free text",
+          "default": "",
+          "values": null,
+          "validation": {
+            "kind": "none",
+            "alert": ""
+          },
+          "read": false
+        }
+      ],
+      "rules": [
+        {
+          "code": "SBM-CLASS-NOT-IMPLEMENTED",
+          "level": "ERROR",
+          "fields": [
+            "RiskClass"
+          ],
+          "when": "The risk class is `CSR_SEC_NCTP` or `CSR_SEC_CTP`: the securitization classes are outside the scope",
+          "effect": "row-skipped",
+          "messages": [
+            "Risk class {class} is not implemented in this prototype; row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-V01",
+                  "CSR_SEC_CTP",
+                  1,
+                  "NAME_X",
+                  null,
+                  1,
+                  null,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-V01",
+                "field": "RiskClass",
+                "message": "Risk class CSR_SEC_CTP is not implemented in this prototype; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-V02",
+                  "csr_sec_nctp",
+                  1,
+                  "NAME_X",
+                  null,
+                  1,
+                  null,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-V02",
+                "field": "RiskClass",
+                "message": "Risk class CSR_SEC_NCTP is not implemented in this prototype; row skipped"
+              }
+            }
+          ]
+        },
+        {
+          "code": "SBM-CLASS-UNKNOWN",
+          "level": "ERROR",
+          "fields": [
+            "RiskClass"
+          ],
+          "when": "The risk class is blank or any other text",
+          "effect": "row-skipped",
+          "messages": [
+            "Unknown risk class '{value}'; row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-V03",
+                  "RATES",
+                  "EUR",
+                  "NAME_X",
+                  null,
+                  1,
+                  null,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-V03",
+                "field": "RiskClass",
+                "message": "Unknown risk class 'RATES'; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-V04",
+                  null,
+                  "EUR",
+                  "NAME_X",
+                  null,
+                  1,
+                  null,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-V04",
+                "field": "RiskClass",
+                "message": "Unknown risk class ''; row skipped"
+              }
+            }
+          ]
+        },
+        {
+          "code": "SBM-BUCKET-INVALID",
+          "level": "ERROR",
+          "fields": [
+            "Bucket"
+          ],
+          "when": "The bucket is not one the risk class accepts; a number that is not whole matches no bucket",
+          "effect": "row-skipped",
+          "messages": [
+            "Invalid bucket '{bucket}' for {class}; row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-V05",
+                  "EQ",
+                  99,
+                  "NAME_X",
+                  null,
+                  1,
+                  null,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-V05",
+                "field": "Bucket",
+                "message": "Invalid bucket '99' for EQ; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-V06",
+                  "GIRR",
+                  "EURO",
+                  "NAME_X",
+                  null,
+                  1,
+                  5,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-V06",
+                "field": "Bucket",
+                "message": "Invalid bucket 'EURO' for GIRR; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-V07",
+                  "FX",
+                  null,
+                  "NAME_X",
+                  null,
+                  1,
+                  null,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-V07",
+                "field": "Bucket",
+                "message": "Invalid bucket '' for FX; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-V08",
+                  "COM",
+                  "3C",
+                  "NAME_X",
+                  null,
+                  1,
+                  null,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-V08",
+                "field": "Bucket",
+                "message": "Invalid bucket '3C' for COM; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-V09",
+                  "CSR_NS",
+                  21,
+                  "NAME_X",
+                  null,
+                  1,
+                  null,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-V09",
+                "field": "Bucket",
+                "message": "Invalid bucket '21' for CSR_NS; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-V10",
+                  "EQ",
+                  8.5,
+                  "NAME_X",
+                  null,
+                  1,
+                  null,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-V10",
+                "field": "Bucket",
+                "message": "Invalid bucket 'NON-INTEGER 8.5' for EQ; row skipped"
+              }
+            }
+          ]
+        },
+        {
+          "code": "SBM-FX-REPORTING-CCY",
+          "level": "ERROR",
+          "fields": [
+            "Bucket"
+          ],
+          "when": "An `FX` row whose bucket is `REPORTING_CCY` of `Control`",
+          "effect": "row-skipped",
+          "messages": [
+            "FX bucket equals the reporting currency {currency}; row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-V11",
+                  "FX",
+                  "EUR",
+                  "NAME_X",
+                  null,
+                  1,
+                  null,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-V11",
+                "field": "Bucket",
+                "message": "FX bucket equals the reporting currency EUR; row skipped"
+              }
+            }
+          ]
+        },
+        {
+          "code": "SBM-VEGA-NOT-NUMERIC",
+          "level": "ERROR",
+          "fields": [
+            "Sensitivity"
+          ],
+          "when": "The sensitivity is blank or not a number",
+          "effect": "row-skipped",
+          "messages": [
+            "Vega sensitivity is not numeric; row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-V12",
+                  "EQ",
+                  8,
+                  "NAME_X",
+                  null,
+                  1,
+                  null,
+                  "n/a"
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-V12",
+                "field": "Sensitivity",
+                "message": "Vega sensitivity is not numeric; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-V13",
+                  "EQ",
+                  8,
+                  "NAME_X",
+                  null,
+                  1,
+                  null,
+                  null
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-V13",
+                "field": "Sensitivity",
+                "message": "Vega sensitivity is not numeric; row skipped"
+              }
+            }
+          ]
+        },
+        {
+          "code": "SBM-MATURITY-NOT-NUMERIC",
+          "level": "ERROR",
+          "fields": [
+            "OptionMaturity",
+            "UnderlyingMaturity"
+          ],
+          "when": "The option maturity or the underlying maturity is neither blank nor a number, on a row of any risk class; the field is the option maturity when it is the one at fault",
+          "effect": "row-skipped",
+          "messages": [
+            "Option or underlying maturity is not numeric; row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-V14",
+                  "EQ",
+                  8,
+                  "NAME_X",
+                  null,
+                  "1y",
+                  null,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-V14",
+                "field": "OptionMaturity",
+                "message": "Option or underlying maturity is not numeric; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-V15",
+                  "EQ",
+                  8,
+                  "NAME_X",
+                  null,
+                  1,
+                  "5y",
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-V15",
+                "field": "UnderlyingMaturity",
+                "message": "Option or underlying maturity is not numeric; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-V16",
+                  "GIRR",
+                  "EUR",
+                  null,
+                  null,
+                  "1y",
+                  "5y",
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-V16",
+                "field": "OptionMaturity",
+                "message": "Option or underlying maturity is not numeric; row skipped"
+              }
+            }
+          ]
+        },
+        {
+          "code": "SBM-OPTION-MATURITY",
+          "level": "ERROR",
+          "fields": [
+            "OptionMaturity"
+          ],
+          "when": "The option maturity is not a vertex of `VEGA_MATURITIES`; a blank one counts as 0",
+          "effect": "row-skipped",
+          "messages": [
+            "Option maturity {maturity} is not a regulatory vertex; row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-V17",
+                  "EQ",
+                  8,
+                  "NAME_X",
+                  null,
+                  2,
+                  null,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-V17",
+                "field": "OptionMaturity",
+                "message": "Option maturity 2 is not a regulatory vertex; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-V18",
+                  "FX",
+                  "USD",
+                  null,
+                  null,
+                  null,
+                  null,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-V18",
+                "field": "OptionMaturity",
+                "message": "Option maturity 0 is not a regulatory vertex; row skipped"
+              }
+            }
+          ]
+        },
+        {
+          "code": "SBM-UNDERLYING-MATURITY",
+          "level": "ERROR",
+          "fields": [
+            "UnderlyingMaturity"
+          ],
+          "when": "A `GIRR` `YIELD` row whose underlying maturity is not a vertex of `VEGA_MATURITIES` (a blank one counts as 0), or a `GIRR` `INFLATION` or `XCCY` row with an underlying maturity",
+          "effect": "row-skipped",
+          "messages": [
+            "GIRR underlying maturity {maturity} is not a regulatory vertex; row skipped",
+            "GIRR {sub-type} vega takes no underlying maturity; row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-V19",
+                  "GIRR",
+                  "EUR",
+                  null,
+                  null,
+                  1,
+                  2,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-V19",
+                "field": "UnderlyingMaturity",
+                "message": "GIRR underlying maturity 2 is not a regulatory vertex; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-V20",
+                  "GIRR",
+                  "EUR",
+                  null,
+                  "YIELD",
+                  1,
+                  null,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-V20",
+                "field": "UnderlyingMaturity",
+                "message": "GIRR underlying maturity 0 is not a regulatory vertex; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-V21",
+                  "GIRR",
+                  "EUR",
+                  null,
+                  "INFLATION",
+                  1,
+                  5,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-V21",
+                "field": "UnderlyingMaturity",
+                "message": "GIRR INFLATION vega takes no underlying maturity; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-V22",
+                  "GIRR",
+                  "EUR",
+                  "USD",
+                  "XCCY",
+                  1,
+                  5,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-V22",
+                "field": "UnderlyingMaturity",
+                "message": "GIRR XCCY vega takes no underlying maturity; row skipped"
+              }
+            }
+          ]
+        },
+        {
+          "code": "SBM-GIRR-XCCY-BASE",
+          "level": "ERROR",
+          "fields": [
+            "Qualifier"
+          ],
+          "when": "A `GIRR` `XCCY` row whose qualifier is blank or not a currency of `GIRR_XCCY_BASES`",
+          "effect": "row-skipped",
+          "messages": [
+            "GIRR cross-currency basis takes the currency its basis is over as qualifier ({bases}); row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-V23",
+                  "GIRR",
+                  "EUR",
+                  "GBP",
+                  "XCCY",
+                  1,
+                  null,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-V23",
+                "field": "Qualifier",
+                "message": "GIRR cross-currency basis takes the currency its basis is over as qualifier (EUR, USD); row skipped"
+              }
+            }
+          ]
+        },
+        {
+          "code": "SBM-GIRR-SUBTYPE",
+          "level": "ERROR",
+          "fields": [
+            "SubType"
+          ],
+          "when": "A `GIRR` row with any other sub-type",
+          "effect": "row-skipped",
+          "messages": [
+            "GIRR sub-type must be YIELD, INFLATION or XCCY; row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-V24",
+                  "GIRR",
+                  "EUR",
+                  null,
+                  "BASIS",
+                  1,
+                  5,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-V24",
+                "field": "SubType",
+                "message": "GIRR sub-type must be YIELD, INFLATION or XCCY; row skipped"
+              }
+            }
+          ]
+        },
+        {
+          "code": "SBM-CSR-SUBTYPE",
+          "level": "ERROR",
+          "fields": [
+            "SubType"
+          ],
+          "when": "A `CSR_NS` row whose sub-type is not `BOND`, `CDS` or blank",
+          "effect": "row-skipped",
+          "messages": [
+            "CSR vega sub-type must be BOND, CDS or none; row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-V25",
+                  "CSR_NS",
+                  1,
+                  "NAME_X",
+                  "LOAN",
+                  1,
+                  null,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-V25",
+                "field": "SubType",
+                "message": "CSR vega sub-type must be BOND, CDS or none; row skipped"
+              }
+            }
+          ]
+        },
+        {
+          "code": "SBM-EQ-SUBTYPE",
+          "level": "ERROR",
+          "fields": [
+            "SubType"
+          ],
+          "when": "An `EQ` row whose sub-type is not `SPOT` or blank: repo rates have no vega (CRR Article 325o(3))",
+          "effect": "row-skipped",
+          "messages": [
+            "Equity vega takes sub-type SPOT or none: repo rates have no vega; row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-V26",
+                  "EQ",
+                  8,
+                  "NAME_X",
+                  "REPO",
+                  1,
+                  null,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-V26",
+                "field": "SubType",
+                "message": "Equity vega takes sub-type SPOT or none: repo rates have no vega; row skipped"
+              }
+            }
+          ]
+        },
+        {
+          "code": "SBM-FX-SUBTYPE",
+          "level": "ERROR",
+          "fields": [
+            "SubType"
+          ],
+          "when": "An `FX` row with a sub-type",
+          "effect": "row-skipped",
+          "messages": [
+            "FX takes no sub-type; row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-V27",
+                  "FX",
+                  "USD",
+                  null,
+                  "SPOT",
+                  1,
+                  null,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-V27",
+                "field": "SubType",
+                "message": "FX takes no sub-type; row skipped"
+              }
+            }
+          ]
+        },
+        {
+          "code": "SBM-QUALIFIER-REQUIRED",
+          "level": "ERROR",
+          "fields": [
+            "Qualifier"
+          ],
+          "when": "The qualifier is blank on a `CSR_NS`, `EQ` or `COM` row",
+          "effect": "row-skipped",
+          "messages": [
+            "Qualifier (issuer or commodity) is required; row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-V28",
+                  "EQ",
+                  8,
+                  null,
+                  null,
+                  1,
+                  null,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-V28",
+                "field": "Qualifier",
+                "message": "Qualifier (issuer or commodity) is required; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-V29",
+                  "COM",
+                  2,
+                  null,
+                  null,
+                  1,
+                  null,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-V29",
+                "field": "Qualifier",
+                "message": "Qualifier (issuer or commodity) is required; row skipped"
+              }
+            }
+          ]
+        }
+      ],
+      "accepted": [
+        {
+          "what": "A blank `GIRR` sub-type is `YIELD`, and its qualifier is not read",
+          "rows": [
+            [
+              "A-V01",
+              "girr",
+              "eur",
+              "ANY",
+              null,
+              1,
+              5,
+              1000
+            ]
+          ],
+          "equivalent": [
+            [
+              "A-V01",
+              "GIRR",
+              "EUR",
+              null,
+              "YIELD",
+              1,
+              5,
+              1000
+            ]
+          ]
+        },
+        {
+          "what": "`CSR_NS` `BOND` and `CDS` and `EQ` `SPOT` name the risk factor of a blank sub-type",
+          "rows": [
+            [
+              "A-V02",
+              "CSR_NS",
+              1,
+              "NAME_X",
+              "CDS",
+              1,
+              null,
+              1000
+            ],
+            [
+              "A-V03",
+              "EQ",
+              8,
+              "NAME_X",
+              "SPOT",
+              1,
+              null,
+              1000
+            ]
+          ],
+          "equivalent": [
+            [
+              "A-V02",
+              "CSR_NS",
+              1,
+              "NAME_X",
+              null,
+              1,
+              null,
+              1000
+            ],
+            [
+              "A-V03",
+              "EQ",
+              8,
+              "NAME_X",
+              null,
+              1,
+              null,
+              1000
+            ]
+          ]
+        },
+        {
+          "what": "An underlying maturity on a row that does not read it",
+          "rows": [
+            [
+              "A-V04",
+              "COM",
+              2,
+              "NAME_X",
+              "PLACE_X",
+              1,
+              5,
+              1000
+            ]
+          ],
+          "equivalent": [
+            [
+              "A-V04",
+              "COM",
+              2,
+              "NAME_X",
+              null,
+              1,
+              null,
+              1000
+            ]
+          ]
+        },
+        {
+          "what": "Numbers typed as text",
+          "rows": [
+            [
+              "A-V05",
+              "FX",
+              "USD",
+              null,
+              null,
+              "0.5",
+              null,
+              "1000"
+            ]
+          ],
+          "equivalent": [
+            [
+              "A-V05",
+              "FX",
+              "USD",
+              null,
+              null,
+              0.5,
+              null,
+              1000
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "sheet": "In_Curvature",
+      "title": "Curvature sensitivities",
+      "source": "CRR Articles 325g and 325ax(5)-(6)",
+      "procedure": "CORE_SBM.LoadCurvature",
+      "reference": "curvature_risk_factors",
+      "columns": [
+        {
+          "field": "ID",
+          "caption": "ID",
+          "type": "text",
+          "presence": "Optional",
+          "unit": "",
+          "sign": "",
+          "accepts": "Any label. The run copies it to `Reference` on the `Log`; it does not use it otherwise",
+          "default": "",
+          "values": null,
+          "validation": {
+            "kind": "none",
+            "alert": ""
+          },
+          "read": true
+        },
+        {
+          "field": "RiskClass",
+          "caption": "Risk class",
+          "type": "code",
+          "presence": "Required",
+          "unit": "",
+          "sign": "",
+          "accepts": "`GIRR`, `CSR_NS`, `EQ`, `COM` or `FX`",
+          "default": "",
+          "values": {
+            "list": [
+              "GIRR",
+              "CSR_NS",
+              "EQ",
+              "COM",
+              "FX"
+            ]
+          },
+          "validation": {
+            "kind": "list",
+            "alert": "stop"
+          },
+          "read": true
+        },
+        {
+          "field": "Bucket",
+          "caption": "Bucket",
+          "type": "label",
+          "presence": "Required",
+          "unit": "",
+          "sign": "",
+          "accepts": "`GIRR` and `FX`: a currency code of three characters; `FX`: not the reporting currency. `CSR_NS`: a label of `CSR_BUCKETS` on `P_CSR`, or the number of a bucket that has sub-buckets. `EQ`: a bucket number of `EQ_BUCKETS` on `P_EQ`. `COM`: a label of `COM_BUCKETS` on `P_COM`. A whole number may be typed as a number or as text",
+          "default": "",
+          "values": null,
+          "validation": {
+            "kind": "custom",
+            "alert": "stop"
+          },
+          "read": true
+        },
+        {
+          "field": "Qualifier",
+          "caption": "Qualifier",
+          "type": "text",
+          "presence": "Required for `CSR_NS`, `EQ` and `COM`",
+          "unit": "",
+          "sign": "",
+          "accepts": "`CSR_NS` and `EQ`: the issuer or index. `COM`: the commodity. `GIRR` and `FX`: not read",
+          "default": "",
+          "values": null,
+          "validation": {
+            "kind": "none",
+            "alert": ""
+          },
+          "read": true
+        },
+        {
+          "field": "SubType",
+          "caption": "Sub-type",
+          "type": "code",
+          "presence": "Optional",
+          "unit": "",
+          "sign": "",
+          "accepts": "`GIRR`: `YIELD`. `CSR_NS`: `BOND` or `CDS`, merged into one risk factor per issuer. `EQ`: `SPOT`. `COM`: the delivery location, free text, merged per commodity. `FX`: blank",
+          "default": "",
+          "values": {
+            "by_risk_class": {
+              "GIRR": [
+                "YIELD"
+              ],
+              "CSR_NS": [
+                "BOND",
+                "CDS"
+              ],
+              "EQ": [
+                "SPOT"
+              ]
+            }
+          },
+          "validation": {
+            "kind": "custom",
+            "alert": "stop"
+          },
+          "read": true
+        },
+        {
+          "field": "CVR_Up",
+          "caption": "CVR up",
+          "type": "number",
+          "presence": "Required",
+          "unit": "Reporting currency",
+          "sign": "Signed, positive for a loss",
+          "accepts": "A number: the curvature risk position after the upward shock, net across instruments, before any FX divisor (CRR Article 325g(2))",
+          "default": "",
+          "values": null,
+          "validation": {
+            "kind": "custom",
+            "alert": "stop"
+          },
+          "read": true
+        },
+        {
+          "field": "CVR_Down",
+          "caption": "CVR down",
+          "type": "number",
+          "presence": "Required",
+          "unit": "Reporting currency",
+          "sign": "Signed, positive for a loss",
+          "accepts": "A number: as CVR up, for the downward shock",
+          "default": "",
+          "values": null,
+          "validation": {
+            "kind": "custom",
+            "alert": "stop"
+          },
+          "read": true
+        },
+        {
+          "field": "RefReportingCcy",
+          "caption": "References reporting ccy",
+          "type": "flag",
+          "presence": "Optional",
+          "unit": "",
+          "sign": "",
+          "accepts": "`TRUE`, `FALSE` or blank on every row: a Boolean cell, the text in any case, or a number whose format shows `TRUE` or `FALSE`. Read for `FX` only: `TRUE` keeps the row out of `FX_CURVATURE_DIVISOR` of `Control`",
+          "default": "`FALSE`",
+          "values": {
+            "list": [
+              "TRUE",
+              "FALSE"
+            ]
+          },
+          "validation": {
+            "kind": "list",
+            "alert": "stop"
+          },
+          "read": true
+        },
+        {
+          "field": "Comment",
+          "caption": "Comment",
+          "type": "text",
+          "presence": "Optional",
+          "unit": "",
+          "sign": "",
+          "accepts": "Free text",
+          "default": "",
+          "values": null,
+          "validation": {
+            "kind": "none",
+            "alert": ""
+          },
+          "read": false
+        }
+      ],
+      "rules": [
+        {
+          "code": "SBM-CLASS-NOT-IMPLEMENTED",
+          "level": "ERROR",
+          "fields": [
+            "RiskClass"
+          ],
+          "when": "The risk class is `CSR_SEC_NCTP` or `CSR_SEC_CTP`: the securitization classes are outside the scope",
+          "effect": "row-skipped",
+          "messages": [
+            "Risk class {class} is not implemented in this prototype; row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-C01",
+                  "CSR_SEC_CTP",
+                  1,
+                  "NAME_X",
+                  null,
+                  1000,
+                  800,
+                  null
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-C01",
+                "field": "RiskClass",
+                "message": "Risk class CSR_SEC_CTP is not implemented in this prototype; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-C02",
+                  "csr_sec_nctp",
+                  1,
+                  "NAME_X",
+                  null,
+                  1000,
+                  800,
+                  null
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-C02",
+                "field": "RiskClass",
+                "message": "Risk class CSR_SEC_NCTP is not implemented in this prototype; row skipped"
+              }
+            }
+          ]
+        },
+        {
+          "code": "SBM-CLASS-UNKNOWN",
+          "level": "ERROR",
+          "fields": [
+            "RiskClass"
+          ],
+          "when": "The risk class is blank or any other text",
+          "effect": "row-skipped",
+          "messages": [
+            "Unknown risk class '{value}'; row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-C03",
+                  "RATES",
+                  "EUR",
+                  "NAME_X",
+                  null,
+                  1000,
+                  800,
+                  null
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-C03",
+                "field": "RiskClass",
+                "message": "Unknown risk class 'RATES'; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-C04",
+                  null,
+                  "EUR",
+                  "NAME_X",
+                  null,
+                  1000,
+                  800,
+                  null
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-C04",
+                "field": "RiskClass",
+                "message": "Unknown risk class ''; row skipped"
+              }
+            }
+          ]
+        },
+        {
+          "code": "SBM-BUCKET-INVALID",
+          "level": "ERROR",
+          "fields": [
+            "Bucket"
+          ],
+          "when": "The bucket is not one the risk class accepts; a number that is not whole matches no bucket",
+          "effect": "row-skipped",
+          "messages": [
+            "Invalid bucket '{bucket}' for {class}; row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-C05",
+                  "EQ",
+                  99,
+                  "NAME_X",
+                  null,
+                  1000,
+                  800,
+                  null
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-C05",
+                "field": "Bucket",
+                "message": "Invalid bucket '99' for EQ; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-C06",
+                  "GIRR",
+                  "EURO",
+                  "NAME_X",
+                  null,
+                  1000,
+                  800,
+                  null
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-C06",
+                "field": "Bucket",
+                "message": "Invalid bucket 'EURO' for GIRR; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-C07",
+                  "FX",
+                  null,
+                  "NAME_X",
+                  null,
+                  1000,
+                  800,
+                  null
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-C07",
+                "field": "Bucket",
+                "message": "Invalid bucket '' for FX; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-C08",
+                  "COM",
+                  "3C",
+                  "NAME_X",
+                  null,
+                  1000,
+                  800,
+                  null
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-C08",
+                "field": "Bucket",
+                "message": "Invalid bucket '3C' for COM; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-C09",
+                  "CSR_NS",
+                  21,
+                  "NAME_X",
+                  null,
+                  1000,
+                  800,
+                  null
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-C09",
+                "field": "Bucket",
+                "message": "Invalid bucket '21' for CSR_NS; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-C10",
+                  "EQ",
+                  8.5,
+                  "NAME_X",
+                  null,
+                  1000,
+                  800,
+                  null
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-C10",
+                "field": "Bucket",
+                "message": "Invalid bucket 'NON-INTEGER 8.5' for EQ; row skipped"
+              }
+            }
+          ]
+        },
+        {
+          "code": "SBM-FX-REPORTING-CCY",
+          "level": "ERROR",
+          "fields": [
+            "Bucket"
+          ],
+          "when": "An `FX` row whose bucket is `REPORTING_CCY` of `Control`",
+          "effect": "row-skipped",
+          "messages": [
+            "FX bucket equals the reporting currency {currency}; row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-C11",
+                  "FX",
+                  "EUR",
+                  "NAME_X",
+                  null,
+                  1000,
+                  800,
+                  null
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-C11",
+                "field": "Bucket",
+                "message": "FX bucket equals the reporting currency EUR; row skipped"
+              }
+            }
+          ]
+        },
+        {
+          "code": "SBM-CVR-NOT-NUMERIC",
+          "level": "ERROR",
+          "fields": [
+            "CVR_Up",
+            "CVR_Down"
+          ],
+          "when": "CVR up or CVR down is blank or not a number; the field is CVR up when it is the one at fault",
+          "effect": "row-skipped",
+          "messages": [
+            "CVR up and CVR down must both be numeric; row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-C12",
+                  "EQ",
+                  8,
+                  "NAME_X",
+                  null,
+                  "abc",
+                  800,
+                  null
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-C12",
+                "field": "CVR_Up",
+                "message": "CVR up and CVR down must both be numeric; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-C13",
+                  "EQ",
+                  8,
+                  "NAME_X",
+                  null,
+                  1000,
+                  null,
+                  null
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-C13",
+                "field": "CVR_Down",
+                "message": "CVR up and CVR down must both be numeric; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-C14",
+                  "EQ",
+                  8,
+                  "NAME_X",
+                  null,
+                  null,
+                  null,
+                  null
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-C14",
+                "field": "CVR_Up",
+                "message": "CVR up and CVR down must both be numeric; row skipped"
+              }
+            }
+          ]
+        },
+        {
+          "code": "SBM-REF-REPORTING-CCY",
+          "level": "ERROR",
+          "fields": [
+            "RefReportingCcy"
+          ],
+          "when": "The flag is anything but `TRUE`, `FALSE` or blank, on a row of any risk class: `YES`, `NO`, `Y`, `N`, and 1 or 0 in a number format are rejected",
+          "effect": "row-skipped",
+          "messages": [
+            "References reporting ccy (RefReportingCcy) must be TRUE, FALSE or blank; row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-C15",
+                  "FX",
+                  "USD",
+                  null,
+                  null,
+                  1000,
+                  800,
+                  "maybe"
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-C15",
+                "field": "RefReportingCcy",
+                "message": "References reporting ccy (RefReportingCcy) must be TRUE, FALSE or blank; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-C16",
+                  "FX",
+                  "USD",
+                  null,
+                  null,
+                  1000,
+                  800,
+                  "YES"
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-C16",
+                "field": "RefReportingCcy",
+                "message": "References reporting ccy (RefReportingCcy) must be TRUE, FALSE or blank; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-C17",
+                  "FX",
+                  "USD",
+                  null,
+                  null,
+                  1000,
+                  800,
+                  1
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-C17",
+                "field": "RefReportingCcy",
+                "message": "References reporting ccy (RefReportingCcy) must be TRUE, FALSE or blank; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-C18",
+                  "EQ",
+                  8,
+                  "NAME_X",
+                  null,
+                  1000,
+                  800,
+                  "N"
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-C18",
+                "field": "RefReportingCcy",
+                "message": "References reporting ccy (RefReportingCcy) must be TRUE, FALSE or blank; row skipped"
+              }
+            }
+          ]
+        },
+        {
+          "code": "SBM-GIRR-SUBTYPE",
+          "level": "ERROR",
+          "fields": [
+            "SubType"
+          ],
+          "when": "A `GIRR` row whose sub-type is not `YIELD` or blank: inflation and cross-currency basis have no curvature (CRR Article 325l(9))",
+          "effect": "row-skipped",
+          "messages": [
+            "GIRR curvature takes sub-type YIELD or none: inflation and cross-currency basis have no curvature; row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-C19",
+                  "GIRR",
+                  "EUR",
+                  null,
+                  "INFLATION",
+                  1000,
+                  800,
+                  null
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-C19",
+                "field": "SubType",
+                "message": "GIRR curvature takes sub-type YIELD or none: inflation and cross-currency basis have no curvature; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-C20",
+                  "GIRR",
+                  "EUR",
+                  "USD",
+                  "XCCY",
+                  1000,
+                  800,
+                  null
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-C20",
+                "field": "SubType",
+                "message": "GIRR curvature takes sub-type YIELD or none: inflation and cross-currency basis have no curvature; row skipped"
+              }
+            }
+          ]
+        },
+        {
+          "code": "SBM-CSR-SUBTYPE",
+          "level": "ERROR",
+          "fields": [
+            "SubType"
+          ],
+          "when": "A `CSR_NS` row whose sub-type is not `BOND`, `CDS` or blank",
+          "effect": "row-skipped",
+          "messages": [
+            "CSR curvature sub-type must be BOND, CDS or none; row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-C21",
+                  "CSR_NS",
+                  1,
+                  "NAME_X",
+                  "LOAN",
+                  1000,
+                  800,
+                  null
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-C21",
+                "field": "SubType",
+                "message": "CSR curvature sub-type must be BOND, CDS or none; row skipped"
+              }
+            }
+          ]
+        },
+        {
+          "code": "SBM-EQ-SUBTYPE",
+          "level": "ERROR",
+          "fields": [
+            "SubType"
+          ],
+          "when": "An `EQ` row whose sub-type is not `SPOT` or blank: repo rates have no curvature (CRR Article 325o(4))",
+          "effect": "row-skipped",
+          "messages": [
+            "Equity curvature takes sub-type SPOT or none: repo rates have no curvature; row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-C22",
+                  "EQ",
+                  8,
+                  "NAME_X",
+                  "REPO",
+                  1000,
+                  800,
+                  null
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-C22",
+                "field": "SubType",
+                "message": "Equity curvature takes sub-type SPOT or none: repo rates have no curvature; row skipped"
+              }
+            }
+          ]
+        },
+        {
+          "code": "SBM-FX-SUBTYPE",
+          "level": "ERROR",
+          "fields": [
+            "SubType"
+          ],
+          "when": "An `FX` row with a sub-type",
+          "effect": "row-skipped",
+          "messages": [
+            "FX takes no sub-type; row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-C23",
+                  "FX",
+                  "USD",
+                  null,
+                  "SPOT",
+                  1000,
+                  800,
+                  null
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-C23",
+                "field": "SubType",
+                "message": "FX takes no sub-type; row skipped"
+              }
+            }
+          ]
+        },
+        {
+          "code": "SBM-QUALIFIER-REQUIRED",
+          "level": "ERROR",
+          "fields": [
+            "Qualifier"
+          ],
+          "when": "The qualifier is blank on a `CSR_NS`, `EQ` or `COM` row",
+          "effect": "row-skipped",
+          "messages": [
+            "Qualifier (issuer or commodity) is required; row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-C24",
+                  "COM",
+                  2,
+                  null,
+                  null,
+                  1000,
+                  800,
+                  null
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-C24",
+                "field": "Qualifier",
+                "message": "Qualifier (issuer or commodity) is required; row skipped"
+              }
+            }
+          ]
+        }
+      ],
+      "accepted": [
+        {
+          "what": "`GIRR` `YIELD` is the risk factor of a blank sub-type, and the qualifier is not read",
+          "rows": [
+            [
+              "A-C01",
+              "GIRR",
+              "GBP",
+              "ANY",
+              "yield",
+              1000,
+              800,
+              null
+            ]
+          ],
+          "equivalent": [
+            [
+              "A-C01",
+              "GIRR",
+              "GBP",
+              null,
+              null,
+              1000,
+              800,
+              null
+            ]
+          ]
+        },
+        {
+          "what": "`CSR_NS` `BOND` and `CDS` and `EQ` `SPOT` name the risk factor of a blank sub-type",
+          "rows": [
+            [
+              "A-C02",
+              "CSR_NS",
+              2,
+              "NAME_X",
+              "CDS",
+              1000,
+              800,
+              null
+            ],
+            [
+              "A-C03",
+              "EQ",
+              7,
+              "NAME_X",
+              "SPOT",
+              1000,
+              800,
+              null
+            ]
+          ],
+          "equivalent": [
+            [
+              "A-C02",
+              "CSR_NS",
+              2,
+              "NAME_X",
+              null,
+              1000,
+              800,
+              null
+            ],
+            [
+              "A-C03",
+              "EQ",
+              7,
+              "NAME_X",
+              null,
+              1000,
+              800,
+              null
+            ]
+          ]
+        },
+        {
+          "what": "The flag as text in any case, or as a Boolean",
+          "rows": [
+            [
+              "A-C04",
+              "FX",
+              "JPY",
+              null,
+              null,
+              1000,
+              800,
+              "true"
+            ],
+            [
+              "A-C05",
+              "FX",
+              "CHF",
+              null,
+              null,
+              1000,
+              800,
+              false
+            ]
+          ],
+          "equivalent": [
+            [
+              "A-C04",
+              "FX",
+              "JPY",
+              null,
+              null,
+              1000,
+              800,
+              true
+            ],
+            [
+              "A-C05",
+              "FX",
+              "CHF",
+              null,
+              null,
+              1000,
+              800,
+              null
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "sheet": "In_DRC",
+      "title": "Default risk positions",
+      "source": "CRR Articles 325w to 325y",
+      "procedure": "CORE_DRC.RunDRC",
+      "reference": "drc",
+      "columns": [
+        {
+          "field": "ID",
+          "caption": "ID",
+          "type": "text",
+          "presence": "Optional",
+          "unit": "",
+          "sign": "",
+          "accepts": "Any label. The run copies it to `Reference` on the `Log`; it does not use it otherwise",
+          "default": "",
+          "values": null,
+          "validation": {
+            "kind": "none",
+            "alert": ""
+          },
+          "read": true
+        },
+        {
+          "field": "Obligor",
+          "caption": "Obligor",
+          "type": "text",
+          "presence": "Required",
+          "unit": "",
+          "sign": "",
+          "accepts": "The name of the obligor. Positions with the same name, compared without case, are one obligor",
+          "default": "",
+          "values": null,
+          "validation": {
+            "kind": "none",
+            "alert": ""
+          },
+          "read": true
+        },
+        {
+          "field": "Bucket",
+          "caption": "Bucket",
+          "type": "code",
+          "presence": "Required",
+          "unit": "",
+          "sign": "",
+          "accepts": "A bucket of `DRC_BUCKETS` on `P_DRC`: `CORP`, `SOV` or `LGM`. One bucket per obligor",
+          "default": "",
+          "values": {
+            "table": "P_DRC.DRC_BUCKETS"
+          },
+          "validation": {
+            "kind": "range",
+            "alert": "warning"
+          },
+          "read": true
+        },
+        {
+          "field": "CreditQuality",
+          "caption": "Credit quality",
+          "type": "code",
+          "presence": "Required",
+          "unit": "",
+          "sign": "",
+          "accepts": "A key of `DRC_RW` on `P_DRC`: `CQS1` to `CQS6`, `UNRATED`, `DEFAULTED` or `ZERO_RW`. An obligor with several takes the one with the highest risk weight, with a warning",
+          "default": "",
+          "values": {
+            "table": "P_DRC.DRC_RW"
+          },
+          "validation": {
+            "kind": "range",
+            "alert": "warning"
+          },
+          "read": true
+        },
+        {
+          "field": "Seniority",
+          "caption": "Seniority",
+          "type": "code",
+          "presence": "Required",
+          "unit": "",
+          "sign": "",
+          "accepts": "A key of `DRC_SENIORITY` on `P_DRC`: `EQUITY`, `NON_SENIOR`, `SENIOR` or `COVERED`",
+          "default": "",
+          "values": {
+            "table": "P_DRC.DRC_SENIORITY"
+          },
+          "validation": {
+            "kind": "range",
+            "alert": "warning"
+          },
+          "read": true
+        },
+        {
+          "field": "Notional",
+          "caption": "Notional",
+          "type": "number",
+          "presence": "Required",
+          "unit": "Reporting currency",
+          "sign": "Signed: positive for a long, negative for a short",
+          "accepts": "A number",
+          "default": "",
+          "values": null,
+          "validation": {
+            "kind": "custom",
+            "alert": "stop"
+          },
+          "read": true
+        },
+        {
+          "field": "MarketValue",
+          "caption": "Market value",
+          "type": "number",
+          "presence": "Required",
+          "unit": "Reporting currency",
+          "sign": "Signed, as the notional",
+          "accepts": "A number",
+          "default": "",
+          "values": null,
+          "validation": {
+            "kind": "custom",
+            "alert": "stop"
+          },
+          "read": true
+        },
+        {
+          "field": "Maturity",
+          "caption": "Maturity",
+          "type": "number",
+          "presence": "Optional",
+          "unit": "Years",
+          "sign": "",
+          "accepts": "A number or blank; floored at `MIN_MATURITY` and capped at `MAX_MATURITY` of `DRC_PARAMS`. Seniority `EQUITY`: `MIN_MATURITY`, `MAX_MATURITY` or more, or blank, unless `EQUITY_ANY_MATURITY` is `TRUE`",
+          "default": "`MAX_MATURITY`, one year",
+          "values": null,
+          "validation": {
+            "kind": "custom",
+            "alert": "stop"
+          },
+          "read": true
+        },
+        {
+          "field": "LGD",
+          "caption": "LGD",
+          "type": "number",
+          "presence": "Optional",
+          "unit": "Fraction",
+          "sign": "",
+          "accepts": "A number or blank: an override of the loss given default, for example 0.75",
+          "default": "The LGD of the seniority",
+          "values": null,
+          "validation": {
+            "kind": "custom",
+            "alert": "stop"
+          },
+          "read": true
+        },
+        {
+          "field": "Comment",
+          "caption": "Comment",
+          "type": "text",
+          "presence": "Optional",
+          "unit": "",
+          "sign": "",
+          "accepts": "Free text",
+          "default": "",
+          "values": null,
+          "validation": {
+            "kind": "none",
+            "alert": ""
+          },
+          "read": false
+        }
+      ],
+      "rules": [
+        {
+          "code": "DRC-OBLIGOR-REQUIRED",
+          "level": "ERROR",
+          "fields": [
+            "Obligor"
+          ],
+          "when": "The obligor is blank",
+          "effect": "row-skipped",
+          "messages": [
+            "Obligor is required; row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-J01",
+                  null,
+                  "CORP",
+                  "CQS2",
+                  "SENIOR",
+                  1000,
+                  1000,
+                  1,
+                  null
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-J01",
+                "field": "Obligor",
+                "message": "Obligor is required; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-J02",
+                  null,
+                  "BANK",
+                  "CQS2",
+                  "SENIOR",
+                  1000,
+                  1000,
+                  1,
+                  null
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-J02",
+                "field": "Obligor",
+                "message": "Obligor is required; row skipped"
+              },
+              "also": "DRC-BUCKET-INVALID"
+            }
+          ]
+        },
+        {
+          "code": "DRC-BUCKET-INVALID",
+          "level": "ERROR",
+          "fields": [
+            "Bucket"
+          ],
+          "when": "The bucket is blank or not in `DRC_BUCKETS`",
+          "effect": "row-skipped",
+          "messages": [
+            "Invalid DRC bucket '{bucket}'; row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-J03",
+                  "OBLIGOR_03",
+                  "BANK",
+                  "CQS2",
+                  "SENIOR",
+                  1000,
+                  1000,
+                  1,
+                  null
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-J03",
+                "field": "Bucket",
+                "message": "Invalid DRC bucket 'BANK'; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-J04",
+                  "OBLIGOR_04",
+                  null,
+                  "CQS2",
+                  "SENIOR",
+                  1000,
+                  1000,
+                  1,
+                  null
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-J04",
+                "field": "Bucket",
+                "message": "Invalid DRC bucket ''; row skipped"
+              }
+            }
+          ]
+        },
+        {
+          "code": "DRC-SENIORITY-UNKNOWN",
+          "level": "ERROR",
+          "fields": [
+            "Seniority"
+          ],
+          "when": "The seniority is blank or not in `DRC_SENIORITY`",
+          "effect": "row-skipped",
+          "messages": [
+            "Unknown seniority '{seniority}'; row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-J05",
+                  "OBLIGOR_05",
+                  "CORP",
+                  "CQS2",
+                  "JUNIOR",
+                  1000,
+                  1000,
+                  1,
+                  null
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-J05",
+                "field": "Seniority",
+                "message": "Unknown seniority 'JUNIOR'; row skipped"
+              }
+            }
+          ]
+        },
+        {
+          "code": "DRC-AMOUNT-NOT-NUMERIC",
+          "level": "ERROR",
+          "fields": [
+            "Notional",
+            "MarketValue"
+          ],
+          "when": "The notional or the market value is blank or not a number; the field is the notional when it is the one at fault",
+          "effect": "row-skipped",
+          "messages": [
+            "Notional and market value must be numeric; row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-J06",
+                  "OBLIGOR_06",
+                  "CORP",
+                  "CQS2",
+                  "SENIOR",
+                  "abc",
+                  1000,
+                  1,
+                  null
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-J06",
+                "field": "Notional",
+                "message": "Notional and market value must be numeric; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-J07",
+                  "OBLIGOR_07",
+                  "CORP",
+                  "CQS2",
+                  "SENIOR",
+                  1000,
+                  null,
+                  1,
+                  null
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-J07",
+                "field": "MarketValue",
+                "message": "Notional and market value must be numeric; row skipped"
+              }
+            }
+          ]
+        },
+        {
+          "code": "DRC-MATURITY-NOT-NUMERIC",
+          "level": "ERROR",
+          "fields": [
+            "Maturity"
+          ],
+          "when": "The maturity is neither blank nor a number",
+          "effect": "row-skipped",
+          "messages": [
+            "Maturity is not numeric; row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-J08",
+                  "OBLIGOR_08",
+                  "CORP",
+                  "CQS2",
+                  "SENIOR",
+                  1000,
+                  1000,
+                  "1y",
+                  null
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-J08",
+                "field": "Maturity",
+                "message": "Maturity is not numeric; row skipped"
+              }
+            }
+          ]
+        },
+        {
+          "code": "DRC-LGD-NOT-NUMERIC",
+          "level": "ERROR",
+          "fields": [
+            "LGD"
+          ],
+          "when": "The LGD is neither blank nor a number",
+          "effect": "row-skipped",
+          "messages": [
+            "LGD override is not numeric; row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-J09",
+                  "OBLIGOR_09",
+                  "CORP",
+                  "CQS2",
+                  "SENIOR",
+                  1000,
+                  1000,
+                  1,
+                  "75%"
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-J09",
+                "field": "LGD",
+                "message": "LGD override is not numeric; row skipped"
+              }
+            }
+          ]
+        },
+        {
+          "code": "DRC-EQUITY-MATURITY",
+          "level": "ERROR",
+          "fields": [
+            "Maturity"
+          ],
+          "when": "Seniority `EQUITY` with a maturity that is neither `MIN_MATURITY` nor `MAX_MATURITY` or more, while `EQUITY_ANY_MATURITY` is `FALSE`",
+          "effect": "row-skipped",
+          "messages": [
+            "Cash equity maturity must be three months or at least one year (CRR Article 325x(4)); row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-J10",
+                  "OBLIGOR_10",
+                  "CORP",
+                  "CQS2",
+                  "EQUITY",
+                  1000,
+                  1000,
+                  0.5,
+                  null
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-J10",
+                "field": "Maturity",
+                "message": "Cash equity maturity must be three months or at least one year (CRR Article 325x(4)); row skipped"
+              }
+            }
+          ]
+        },
+        {
+          "code": "DRC-QUALITY-UNKNOWN",
+          "level": "ERROR",
+          "fields": [
+            "CreditQuality"
+          ],
+          "when": "The credit quality is blank or not in `DRC_RW`",
+          "effect": "row-skipped",
+          "messages": [
+            "Unknown credit quality '{quality}'; row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-J11",
+                  "OBLIGOR_11",
+                  "CORP",
+                  "AA",
+                  "SENIOR",
+                  1000,
+                  1000,
+                  1,
+                  null
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-J11",
+                "field": "CreditQuality",
+                "message": "Unknown credit quality 'AA'; row skipped"
+              }
+            }
+          ]
+        },
+        {
+          "code": "DRC-OBLIGOR-SPLIT",
+          "level": "ERROR",
+          "fields": [
+            "Bucket"
+          ],
+          "when": "The valid positions of an obligor name more than one bucket (CRR Article 325y(3))",
+          "effect": "obligor-skipped",
+          "messages": [
+            "Obligor {obligor} has positions in several buckets (CRR Article 325y(3)); its positions are skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-J12",
+                  "OBLIGOR_12",
+                  "CORP",
+                  "CQS2",
+                  "SENIOR",
+                  1000,
+                  1000,
+                  1,
+                  null
+                ],
+                [
+                  "E-J13",
+                  "OBLIGOR_12",
+                  "SOV",
+                  "CQS2",
+                  "SENIOR",
+                  1000,
+                  1000,
+                  1,
+                  null
+                ]
+              ],
+              "logged": {
+                "row": null,
+                "reference": "OBLIGOR_12",
+                "field": "Bucket",
+                "message": "Obligor OBLIGOR_12 has positions in several buckets (CRR Article 325y(3)); its positions are skipped"
+              }
+            }
+          ]
+        },
+        {
+          "code": "DRC-OBLIGOR-QUALITIES",
+          "level": "WARN",
+          "fields": [
+            "CreditQuality"
+          ],
+          "when": "The valid positions of an obligor name more than one credit quality: the one with the highest risk weight is used, the first one on a tie",
+          "effect": "row-kept",
+          "messages": [
+            "Obligor {obligor} has several credit qualities; the worst, {quality}, is used"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "W-J14",
+                  "OBLIGOR_14",
+                  "CORP",
+                  "CQS2",
+                  "SENIOR",
+                  1000,
+                  1000,
+                  1,
+                  null
+                ],
+                [
+                  "W-J15",
+                  "OBLIGOR_14",
+                  "CORP",
+                  "CQS4",
+                  "SENIOR",
+                  1000,
+                  1000,
+                  1,
+                  null
+                ]
+              ],
+              "logged": {
+                "row": null,
+                "reference": "OBLIGOR_14",
+                "field": "CreditQuality",
+                "message": "Obligor OBLIGOR_14 has several credit qualities; the worst, CQS4, is used"
+              },
+              "equivalent": [
+                [
+                  "W-J14",
+                  "OBLIGOR_14",
+                  "CORP",
+                  "CQS4",
+                  "SENIOR",
+                  1000,
+                  1000,
+                  1,
+                  null
+                ],
+                [
+                  "W-J15",
+                  "OBLIGOR_14",
+                  "CORP",
+                  "CQS4",
+                  "SENIOR",
+                  1000,
+                  1000,
+                  1,
+                  null
+                ]
+              ]
+            }
+          ]
+        }
+      ],
+      "accepted": [
+        {
+          "what": "Codes in any case; a blank maturity is one year and a blank LGD the LGD of the seniority",
+          "rows": [
+            [
+              "A-J01",
+              "obligor_a1",
+              "corp",
+              "cqs3",
+              "senior",
+              1000,
+              900,
+              null,
+              null
+            ]
+          ],
+          "equivalent": [
+            [
+              "A-J01",
+              "OBLIGOR_A1",
+              "CORP",
+              "CQS3",
+              "SENIOR",
+              1000,
+              900,
+              1,
+              0.75
+            ]
+          ]
+        },
+        {
+          "what": "A cash equity at three months, at two years and without a maturity",
+          "rows": [
+            [
+              "A-J02",
+              "OBLIGOR_A2",
+              "CORP",
+              "CQS3",
+              "EQUITY",
+              1000,
+              1000,
+              0.25,
+              null
+            ],
+            [
+              "A-J03",
+              "OBLIGOR_A3",
+              "CORP",
+              "CQS3",
+              "EQUITY",
+              1000,
+              1000,
+              2,
+              null
+            ],
+            [
+              "A-J04",
+              "OBLIGOR_A4",
+              "CORP",
+              "CQS3",
+              "EQUITY",
+              1000,
+              1000,
+              null,
+              null
+            ]
+          ],
+          "equivalent": [
+            [
+              "A-J02",
+              "OBLIGOR_A2",
+              "CORP",
+              "CQS3",
+              "EQUITY",
+              1000,
+              1000,
+              0.25,
+              1
+            ],
+            [
+              "A-J03",
+              "OBLIGOR_A3",
+              "CORP",
+              "CQS3",
+              "EQUITY",
+              1000,
+              1000,
+              1,
+              1
+            ],
+            [
+              "A-J04",
+              "OBLIGOR_A4",
+              "CORP",
+              "CQS3",
+              "EQUITY",
+              1000,
+              1000,
+              1,
+              1
+            ]
+          ]
+        },
+        {
+          "what": "A maturity below the floor counts as three months",
+          "rows": [
+            [
+              "A-J05",
+              "OBLIGOR_A5",
+              "SOV",
+              "CQS3",
+              "SENIOR",
+              1000,
+              1000,
+              0.1,
+              null
+            ]
+          ],
+          "equivalent": [
+            [
+              "A-J05",
+              "OBLIGOR_A5",
+              "SOV",
+              "CQS3",
+              "SENIOR",
+              1000,
+              1000,
+              0.25,
+              null
+            ]
+          ]
+        },
+        {
+          "what": "Numbers typed as text",
+          "rows": [
+            [
+              "A-J06",
+              "OBLIGOR_A6",
+              "LGM",
+              "CQS3",
+              "SENIOR",
+              "1000",
+              "900",
+              "0.5",
+              "0.6"
+            ]
+          ],
+          "equivalent": [
+            [
+              "A-J06",
+              "OBLIGOR_A6",
+              "LGM",
+              "CQS3",
+              "SENIOR",
+              1000,
+              900,
+              0.5,
+              0.6
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "sheet": "In_RRAO",
+      "title": "Residual risk positions",
+      "source": "CRR Article 325u",
+      "procedure": "CORE_RRAO.RunRRAO",
+      "reference": "rrao",
+      "columns": [
+        {
+          "field": "ID",
+          "caption": "ID",
+          "type": "text",
+          "presence": "Optional",
+          "unit": "",
+          "sign": "",
+          "accepts": "Any label. The run copies it to `Reference` on the `Log`; it does not use it otherwise",
+          "default": "",
+          "values": null,
+          "validation": {
+            "kind": "none",
+            "alert": ""
+          },
+          "read": true
+        },
+        {
+          "field": "Category",
+          "caption": "Category",
+          "type": "code",
+          "presence": "Required",
+          "unit": "",
+          "sign": "",
+          "accepts": "A category of `RRAO_RW` on `P_RRAO`: `EXOTIC`, `OTHER`, or a category with a multiplier of 0",
+          "default": "",
+          "values": {
+            "table": "P_RRAO.RRAO_RW"
+          },
+          "validation": {
+            "kind": "range",
+            "alert": "warning"
+          },
+          "read": true
+        },
+        {
+          "field": "GrossNotional",
+          "caption": "Gross notional",
+          "type": "number",
+          "presence": "Required",
+          "unit": "Reporting currency",
+          "sign": "Zero or more",
+          "accepts": "A number of zero or more",
+          "default": "",
+          "values": null,
+          "validation": {
+            "kind": "custom",
+            "alert": "stop"
+          },
+          "read": true
+        },
+        {
+          "field": "Comment",
+          "caption": "Comment",
+          "type": "text",
+          "presence": "Optional",
+          "unit": "",
+          "sign": "",
+          "accepts": "Free text",
+          "default": "",
+          "values": null,
+          "validation": {
+            "kind": "none",
+            "alert": ""
+          },
+          "read": false
+        }
+      ],
+      "rules": [
+        {
+          "code": "RRAO-CATEGORY-UNKNOWN",
+          "level": "ERROR",
+          "fields": [
+            "Category"
+          ],
+          "when": "The category is blank or not in `RRAO_RW`",
+          "effect": "row-skipped",
+          "messages": [
+            "Unknown RRAO category '{category}'; row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-R01",
+                  "STRUCTURED",
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-R01",
+                "field": "Category",
+                "message": "Unknown RRAO category 'STRUCTURED'; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-R02",
+                  null,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-R02",
+                "field": "Category",
+                "message": "Unknown RRAO category ''; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-R03",
+                  "STRUCTURED",
+                  "abc"
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-R03",
+                "field": "Category",
+                "message": "Unknown RRAO category 'STRUCTURED'; row skipped"
+              },
+              "also": "RRAO-NOTIONAL-NOT-NUMERIC"
+            }
+          ]
+        },
+        {
+          "code": "RRAO-NOTIONAL-NOT-NUMERIC",
+          "level": "ERROR",
+          "fields": [
+            "GrossNotional"
+          ],
+          "when": "The gross notional is blank or not a number",
+          "effect": "row-skipped",
+          "messages": [
+            "Gross notional is not numeric; row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-R04",
+                  "EXOTIC",
+                  "abc"
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-R04",
+                "field": "GrossNotional",
+                "message": "Gross notional is not numeric; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-R05",
+                  "OTHER",
+                  null
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-R05",
+                "field": "GrossNotional",
+                "message": "Gross notional is not numeric; row skipped"
+              }
+            }
+          ]
+        },
+        {
+          "code": "RRAO-NOTIONAL-NEGATIVE",
+          "level": "ERROR",
+          "fields": [
+            "GrossNotional"
+          ],
+          "when": "The gross notional is below zero",
+          "effect": "row-skipped",
+          "messages": [
+            "Gross notional must be non-negative; row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-R06",
+                  "OTHER",
+                  -5
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-R06",
+                "field": "GrossNotional",
+                "message": "Gross notional must be non-negative; row skipped"
+              }
+            }
+          ]
+        }
+      ],
+      "accepted": [
+        {
+          "what": "A category in any case and a notional typed as text",
+          "rows": [
+            [
+              "A-R01",
+              " exotic ",
+              "1000"
+            ]
+          ],
+          "equivalent": [
+            [
+              "A-R01",
+              "EXOTIC",
+              1000
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "sheet": "Results",
+      "title": "Results",
+      "procedure": "M_Main.WriteResultsSheet",
+      "tables": [
+        {
+          "name": "Capital by risk class",
+          "first_column": "C",
+          "columns": [
+            {
+              "field": "Risk class",
+              "caption": "Risk class",
+              "type": "code",
+              "unit": "",
+              "meaning": "`GIRR`, `CSR_NS`, `EQ`, `COM` or `FX`; `SBM total` on the last row",
+              "blank": "Never"
+            },
+            {
+              "field": "Component",
+              "caption": "Component",
+              "type": "code",
+              "unit": "",
+              "meaning": "`DELTA`, `VEGA` or `CURVATURE`",
+              "blank": "On the `SBM total` row"
+            },
+            {
+              "field": "Low",
+              "caption": "Low",
+              "type": "number",
+              "unit": "Reporting currency",
+              "meaning": "The requirement in the low correlation scenario",
+              "blank": "Never"
+            },
+            {
+              "field": "Medium",
+              "caption": "Medium",
+              "type": "number",
+              "unit": "Reporting currency",
+              "meaning": "The requirement in the medium correlation scenario",
+              "blank": "Never"
+            },
+            {
+              "field": "High",
+              "caption": "High",
+              "type": "number",
+              "unit": "Reporting currency",
+              "meaning": "The requirement in the high correlation scenario",
+              "blank": "Never"
+            }
+          ],
+          "rows": "Fifteen rows, one per risk class and component in that order, then `SBM total`, the sum of each scenario. A risk class without valid rows shows 0",
+          "items": []
+        },
+        {
+          "name": "Capital requirement",
+          "first_column": "C",
+          "columns": [],
+          "rows": "A heading two rows below `SBM total`, then eight rows with the label in column C and the value in column E. Two rows below them, the note `Last run`, with the time and the number of errors and warnings on `Log`; below it, a note when two scenarios have the same total",
+          "items": [
+            {
+              "key": "Binding correlation scenario",
+              "type": "code",
+              "unit": "",
+              "meaning": "As `SBM_SCENARIO` of `Out_Summary`"
+            },
+            {
+              "key": "SBM capital (max over scenarios)",
+              "type": "number",
+              "unit": "Reporting currency",
+              "meaning": "As `SBM`"
+            },
+            {
+              "key": "SBM capital after the multiplier",
+              "type": "number",
+              "unit": "Reporting currency",
+              "meaning": "As `SBM_AFTER_MULTIPLIER`"
+            },
+            {
+              "key": "DRC (non-securitization)",
+              "type": "number",
+              "unit": "Reporting currency",
+              "meaning": "As `DRC_NONSEC`"
+            },
+            {
+              "key": "Residual risk add-on before multipliers",
+              "type": "number",
+              "unit": "Reporting currency",
+              "meaning": "As `RRAO_BEFORE_MULTIPLIER`"
+            },
+            {
+              "key": "Residual risk add-on",
+              "type": "number",
+              "unit": "Reporting currency",
+              "meaning": "As `RRAO`"
+            },
+            {
+              "key": "Total before the multiplier",
+              "type": "number",
+              "unit": "Reporting currency",
+              "meaning": "As `TOTAL_BEFORE_MULTIPLIER`"
+            },
+            {
+              "key": "Total capital requirement",
+              "type": "number",
+              "unit": "Reporting currency",
+              "meaning": "As `TOTAL`"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "sheet": "Out_Summary",
+      "title": "Calculation summary",
+      "procedure": "M_Main.WriteSummary",
+      "tables": [
+        {
+          "name": "Summary",
+          "first_column": "C",
+          "columns": [
+            {
+              "field": "Item",
+              "caption": "Item",
+              "type": "code",
+              "unit": "",
+              "meaning": "The key of the result",
+              "blank": "Never"
+            },
+            {
+              "field": "Value",
+              "caption": "Value",
+              "type": "number or code",
+              "unit": "",
+              "meaning": "The result",
+              "blank": "Never"
+            }
+          ],
+          "rows": "Thirteen rows, in this order",
+          "items": [
+            {
+              "key": "SBM_LOW",
+              "type": "number",
+              "unit": "Reporting currency",
+              "meaning": "Sum over risk classes of delta, vega and curvature in the low correlation scenario"
+            },
+            {
+              "key": "SBM_MEDIUM",
+              "type": "number",
+              "unit": "Reporting currency",
+              "meaning": "The same sum in the medium correlation scenario"
+            },
+            {
+              "key": "SBM_HIGH",
+              "type": "number",
+              "unit": "Reporting currency",
+              "meaning": "The same sum in the high correlation scenario"
+            },
+            {
+              "key": "SBM_SCENARIO",
+              "type": "code",
+              "unit": "",
+              "meaning": "`LOW`, `MEDIUM` or `HIGH`: the scenario with the largest sum; on a tie, the first in that order"
+            },
+            {
+              "key": "SBM",
+              "type": "number",
+              "unit": "Reporting currency",
+              "meaning": "The largest of the three sums (CRR Article 325h(4))"
+            },
+            {
+              "key": "SBM_AFTER_MULTIPLIER",
+              "type": "number",
+              "unit": "Reporting currency",
+              "meaning": "`SBM` times `SBM_MULTIPLIER` of `AGGREGATION` on `P_General`"
+            },
+            {
+              "key": "DRC_NONSEC",
+              "type": "number",
+              "unit": "Reporting currency",
+              "meaning": "The own funds requirement for the default risk of non-securitizations"
+            },
+            {
+              "key": "RRAO_BEFORE_MULTIPLIER",
+              "type": "number",
+              "unit": "Reporting currency",
+              "meaning": "Gross notional times the risk weight of its category, before the multipliers of the categories"
+            },
+            {
+              "key": "RRAO",
+              "type": "number",
+              "unit": "Reporting currency",
+              "meaning": "The residual risk add-on, after the multipliers of the categories"
+            },
+            {
+              "key": "TOTAL_BEFORE_MULTIPLIER",
+              "type": "number",
+              "unit": "Reporting currency",
+              "meaning": "`SBM_AFTER_MULTIPLIER` + `DRC_NONSEC` + `RRAO`"
+            },
+            {
+              "key": "TOTAL",
+              "type": "number",
+              "unit": "Reporting currency",
+              "meaning": "`TOTAL_BEFORE_MULTIPLIER` times `MARKET_RISK_MULTIPLIER` of `Control`"
+            },
+            {
+              "key": "ERRORS",
+              "type": "number",
+              "unit": "Lines",
+              "meaning": "The `ERROR` lines on `Log`"
+            },
+            {
+              "key": "WARNINGS",
+              "type": "number",
+              "unit": "Lines",
+              "meaning": "The `WARN` lines on `Log`"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "sheet": "Out_RiskClass",
+      "title": "Capital by risk class",
+      "procedure": "CORE_SBM.WriteRiskClassOutput",
+      "tables": [
+        {
+          "name": "Capital by risk class",
+          "first_column": "C",
+          "columns": [
+            {
+              "field": "RiskClass",
+              "caption": "Risk class",
+              "type": "code",
+              "unit": "",
+              "meaning": "`GIRR`, `CSR_NS`, `EQ`, `COM` or `FX`",
+              "blank": "Never"
+            },
+            {
+              "field": "Component",
+              "caption": "Component",
+              "type": "code",
+              "unit": "",
+              "meaning": "`DELTA`, `VEGA` or `CURVATURE`",
+              "blank": "Never"
+            },
+            {
+              "field": "Scenario",
+              "caption": "Scenario",
+              "type": "code",
+              "unit": "",
+              "meaning": "`LOW`, `MEDIUM` or `HIGH`",
+              "blank": "Never"
+            },
+            {
+              "field": "Capital",
+              "caption": "Capital",
+              "type": "number",
+              "unit": "Reporting currency",
+              "meaning": "The requirement of the risk class and component in the scenario; zero or more",
+              "blank": "Never"
+            },
+            {
+              "field": "Buckets",
+              "caption": "Buckets",
+              "type": "number",
+              "unit": "Buckets",
+              "meaning": "The buckets of the risk class and component that hold a risk factor",
+              "blank": "Never"
+            },
+            {
+              "field": "AltSbUsed",
+              "caption": "Alternative Sb used",
+              "type": "code",
+              "unit": "",
+              "meaning": "`Y` when the sum across buckets was negative and the alternative S_b of CRR Article 325f(8) applied, otherwise `N`",
+              "blank": "Never"
+            }
+          ],
+          "rows": "Forty-five rows: one per risk class, component and scenario, in that order. A risk class without valid rows shows a capital of 0 and 0 buckets",
+          "items": []
+        }
+      ]
+    },
+    {
+      "sheet": "Out_Buckets",
+      "title": "Bucket aggregation",
+      "procedure": "CORE_SBM.WriteBucketRow",
+      "tables": [
+        {
+          "name": "Buckets",
+          "first_column": "C",
+          "columns": [
+            {
+              "field": "RiskClass",
+              "caption": "Risk class",
+              "type": "code",
+              "unit": "",
+              "meaning": "`GIRR`, `CSR_NS`, `EQ`, `COM` or `FX`",
+              "blank": "Never"
+            },
+            {
+              "field": "Component",
+              "caption": "Component",
+              "type": "code",
+              "unit": "",
+              "meaning": "`DELTA`, `VEGA` or `CURVATURE`",
+              "blank": "Never"
+            },
+            {
+              "field": "Scenario",
+              "caption": "Scenario",
+              "type": "code",
+              "unit": "",
+              "meaning": "`LOW`, `MEDIUM` or `HIGH`",
+              "blank": "Never"
+            },
+            {
+              "field": "Bucket",
+              "caption": "Bucket",
+              "type": "label",
+              "unit": "",
+              "meaning": "The bucket: a currency, a bucket number or a commodity label. A `CSR_NS` sub-bucket appears as its bucket number",
+              "blank": "Never"
+            },
+            {
+              "field": "Kb",
+              "caption": "Kb",
+              "type": "number",
+              "unit": "Reporting currency",
+              "meaning": "The bucket requirement K_b; zero or more",
+              "blank": "Never"
+            },
+            {
+              "field": "Sb",
+              "caption": "Sb",
+              "type": "number",
+              "unit": "Reporting currency",
+              "meaning": "The sum S_b used across buckets: of the weighted sensitivities for delta and vega, of the selected CVRs for curvature; the alternative S_b where the note says `ALT_SB`",
+              "blank": "Never"
+            },
+            {
+              "field": "RiskFactors",
+              "caption": "Risk factors",
+              "type": "number",
+              "unit": "Risk factors",
+              "meaning": "The risk factors of the bucket after netting",
+              "blank": "Never"
+            },
+            {
+              "field": "Note",
+              "caption": "Note",
+              "type": "code",
+              "unit": "",
+              "meaning": "`UP` or `DOWN`: the curvature scenario selected for the bucket. `OTHER`: an other-sector bucket, whose K_b is the sum of the absolute weighted sensitivities. `ALT_SB`: the alternative S_b applied, added after a semicolon when another note is there",
+              "blank": "For a delta or vega bucket with none of the three"
+            }
+          ],
+          "rows": "One row per bucket that holds a risk factor, for each risk class, component and scenario; no row for a risk class without valid rows",
+          "items": []
+        }
+      ]
+    },
+    {
+      "sheet": "Out_DRC",
+      "title": "Default risk calculation",
+      "procedure": "CORE_DRC.RunDRC",
+      "tables": [
+        {
+          "name": "Obligors",
+          "first_column": "C",
+          "columns": [
+            {
+              "field": "Obligor",
+              "caption": "Obligor",
+              "type": "text",
+              "unit": "",
+              "meaning": "The obligor, in upper case",
+              "blank": "Never"
+            },
+            {
+              "field": "Bucket",
+              "caption": "Bucket",
+              "type": "code",
+              "unit": "",
+              "meaning": "Its bucket of `DRC_BUCKETS`",
+              "blank": "Never"
+            },
+            {
+              "field": "CreditQuality",
+              "caption": "Credit quality",
+              "type": "code",
+              "unit": "",
+              "meaning": "Its credit quality; the one with the highest risk weight when its positions name several",
+              "blank": "Never"
+            },
+            {
+              "field": "RW",
+              "caption": "RW",
+              "type": "number",
+              "unit": "Fraction",
+              "meaning": "The risk weight of the credit quality",
+              "blank": "Never"
+            },
+            {
+              "field": "NetLong",
+              "caption": "Net long",
+              "type": "number",
+              "unit": "Reporting currency",
+              "meaning": "Net long jump-to-default after the maturity scaling and the offset by seniority; zero or more",
+              "blank": "Never"
+            },
+            {
+              "field": "NetShort",
+              "caption": "Net short",
+              "type": "number",
+              "unit": "Reporting currency",
+              "meaning": "Net short jump-to-default, as a positive amount",
+              "blank": "Never"
+            }
+          ],
+          "rows": "One row per obligor with a valid position, in the order of its first row on `In_DRC`. An obligor whose positions are skipped has no row",
+          "items": []
+        },
+        {
+          "name": "Buckets",
+          "first_column": "J",
+          "columns": [
+            {
+              "field": "Bucket",
+              "caption": "Bucket",
+              "type": "code",
+              "unit": "",
+              "meaning": "A bucket of `DRC_BUCKETS`",
+              "blank": "Never"
+            },
+            {
+              "field": "NetLong",
+              "caption": "Net long",
+              "type": "number",
+              "unit": "Reporting currency",
+              "meaning": "Sum of the net long amounts of its obligors",
+              "blank": "Never"
+            },
+            {
+              "field": "NetShort",
+              "caption": "Net short",
+              "type": "number",
+              "unit": "Reporting currency",
+              "meaning": "Sum of the net short amounts of its obligors",
+              "blank": "Never"
+            },
+            {
+              "field": "HBR",
+              "caption": "HBR",
+              "type": "number",
+              "unit": "Ratio",
+              "meaning": "Hedge benefit ratio: net long / (net long + net short); 0 when both are 0",
+              "blank": "Never"
+            },
+            {
+              "field": "WeightedLong",
+              "caption": "Weighted long",
+              "type": "number",
+              "unit": "Reporting currency",
+              "meaning": "Sum of risk weight times net long over its obligors",
+              "blank": "Never"
+            },
+            {
+              "field": "WeightedShort",
+              "caption": "Weighted short",
+              "type": "number",
+              "unit": "Reporting currency",
+              "meaning": "Sum of risk weight times net short over its obligors",
+              "blank": "Never"
+            },
+            {
+              "field": "DRC",
+              "caption": "DRC",
+              "type": "number",
+              "unit": "Reporting currency",
+              "meaning": "The bucket requirement: max(weighted long - HBR x weighted short, 0)",
+              "blank": "Never"
+            }
+          ],
+          "rows": "One row per bucket of `DRC_BUCKETS`, in the order of the table, also for a bucket without positions",
+          "items": []
+        }
+      ]
+    },
+    {
+      "sheet": "Log",
+      "title": "Log",
+      "procedure": "CORE_Util.LogMessage",
+      "tables": [
+        {
+          "name": "Log",
+          "first_column": "C",
+          "columns": [
+            {
+              "field": "Level",
+              "caption": "Level",
+              "type": "code",
+              "unit": "",
+              "meaning": "`INFO`, `WARN` or `ERROR`",
+              "blank": "Never"
+            },
+            {
+              "field": "Source",
+              "caption": "Source",
+              "type": "text",
+              "unit": "",
+              "meaning": "The sheet and row of the finding, such as `In_Delta row 7`; the sheet alone for a finding about an obligor or a parameter table; `RunFRTB` or `ValidateInputs` for the lines of the run",
+              "blank": "Never"
+            },
+            {
+              "field": "Message",
+              "caption": "Message",
+              "type": "text",
+              "unit": "",
+              "meaning": "The finding in words",
+              "blank": "Never"
+            },
+            {
+              "field": "Row",
+              "caption": "Row",
+              "type": "number",
+              "unit": "Sheet row",
+              "meaning": "The sheet row of the finding",
+              "blank": "When the finding is not about one row"
+            },
+            {
+              "field": "Reference",
+              "caption": "Reference",
+              "type": "text",
+              "unit": "",
+              "meaning": "The `ID` of the row; the obligor for a finding about an obligor; the key for a key that a parameter table repeats",
+              "blank": "When the row has no `ID`, and on the lines of the run"
+            },
+            {
+              "field": "Code",
+              "caption": "Code",
+              "type": "code",
+              "unit": "",
+              "meaning": "The rule, one of the codes of this document",
+              "blank": "Never"
+            },
+            {
+              "field": "Field",
+              "caption": "Field",
+              "type": "text",
+              "unit": "",
+              "meaning": "The caption of the input column the finding is about",
+              "blank": "On the lines of the run"
+            },
+            {
+              "field": "Origin",
+              "caption": "Origin",
+              "type": "code",
+              "unit": "",
+              "meaning": "The part of the code before its first hyphen: `SBM`, `DRC`, `RRAO`, `PARAM` or `RUN`",
+              "blank": "Never"
+            }
+          ],
+          "rows": "One line per finding, in the order the run meets them: the start of the run, the parameter tables, `In_Delta`, `In_Vega`, `In_Curvature`, `In_DRC` row by row and then obligor by obligor, `In_RRAO`, and the end of the run",
+          "items": []
+        }
+      ]
+    }
+  ],
+  "run_findings": [
+    {
+      "code": "RUN-STARTED",
+      "level": "INFO",
+      "source": "RunFRTB",
+      "procedure": "M_Main.ExecuteRun",
+      "when": "First line of a run",
+      "messages": [
+        "{product} {version} started"
+      ]
+    },
+    {
+      "code": "RUN-FINISHED",
+      "level": "INFO",
+      "source": "RunFRTB",
+      "procedure": "M_Main.ExecuteRun",
+      "when": "Last line of a run that reached the end; rejected rows do not prevent it",
+      "messages": [
+        "Finished with {errors} error(s) and {warnings} warning(s)"
+      ]
+    },
+    {
+      "code": "RUN-FAILED",
+      "level": "ERROR",
+      "source": "RunFRTB",
+      "procedure": "M_Main.ExecuteRun",
+      "when": "The run stopped: a parameter or a setting is missing or invalid, or a sheet could not be read or written. The outputs are cleared",
+      "messages": [
+        "Error {number}: {description}"
+      ]
+    },
+    {
+      "code": "RUN-VALIDATION-STARTED",
+      "level": "INFO",
+      "source": "ValidateInputs",
+      "procedure": "M_Main.ExecuteValidation",
+      "when": "First line of **Validate inputs**",
+      "messages": [
+        "{product} {version} input validation started"
+      ]
+    },
+    {
+      "code": "RUN-VALIDATION-FINISHED",
+      "level": "INFO",
+      "source": "ValidateInputs",
+      "procedure": "M_Main.ExecuteValidation",
+      "when": "Last line of a validation that reached the end. It applies the rules of the run and calculates nothing",
+      "messages": [
+        "Validated with {errors} error(s) and {warnings} warning(s); nothing was calculated"
+      ]
+    },
+    {
+      "code": "RUN-VALIDATION-FAILED",
+      "level": "ERROR",
+      "source": "ValidateInputs",
+      "procedure": "M_Main.ExecuteValidation",
+      "when": "The validation stopped, as a run would",
+      "messages": [
+        "Error {number}: {description}"
+      ]
+    },
+    {
+      "code": "PARAM-DUPLICATE-KEY",
+      "level": "WARN",
+      "source": "The parameter sheet",
+      "procedure": "CORE_Util.ReadKeyValues",
+      "when": "A key repeats in the first column of a `Code | Value` table: the first value is used. `Reference` is the key and `Field` is `Code`",
+      "messages": [
+        "Duplicate key ignored in [{table}]: {key}"
+      ]
+    }
+  ],
+  "empty": {
+    "no_results": "No results yet: press Run FRTB-SA.",
+    "failed": "Run failed (see the Log sheet): "
+  }
+}
