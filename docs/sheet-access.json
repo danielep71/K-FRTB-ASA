@@ -1,0 +1,353 @@
+{
+  "calculation_modules": [
+    "CORE_Config",
+    "CORE_DRC",
+    "CORE_Params",
+    "CORE_RRAO",
+    "CORE_SBM",
+    "CORE_Util"
+  ],
+  "other_modules": {
+    "M_Dev": "Development macros, left out of the production build",
+    "M_Main": "The run, **Validate inputs**, **Clear outputs**, the ribbon and the buttons; it also holds the total and the writers of `Out_Summary` and `Results` until step 7",
+    "M_Setup": "Builds the workbook: the sheets, the default parameters, the sample and the expected values"
+  },
+  "steps": [
+    {
+      "id": 1,
+      "title": "The map and the check",
+      "what": "This page and `tools/sheet_access.py`: the list of what reaches a worksheet, which only shrinks from here",
+      "done": true
+    },
+    {
+      "id": 2,
+      "title": "The `Log`",
+      "what": "The calculation modules keep their findings in memory; the output layer writes the `Log`, with the ID of each input row, at the end of a run and when a run fails",
+      "done": false
+    },
+    {
+      "id": 3,
+      "title": "RRAO",
+      "what": "The input layer reads `In_RRAO` into an array; `RunRRAO` works on the array",
+      "done": false
+    },
+    {
+      "id": 4,
+      "title": "DRC",
+      "what": "The input layer reads `In_DRC` into an array; `RunDRC` works on the array and keeps its buckets in memory; the output layer writes `Out_DRC`",
+      "done": false
+    },
+    {
+      "id": 5,
+      "title": "Sensitivity inputs",
+      "what": "The input layer reads `In_Delta`, `In_Vega` and `In_Curvature` into arrays, with the Boolean of a cell resolved; the three loaders of `CORE_SBM` work on the arrays",
+      "done": false
+    },
+    {
+      "id": 6,
+      "title": "Sensitivity outputs",
+      "what": "`CORE_SBM` keeps the bucket rows and the risk class rows in memory; the output layer writes `Out_Buckets` and `Out_RiskClass`",
+      "done": false
+    },
+    {
+      "id": 7,
+      "title": "The total",
+      "what": "The best scenario, the multipliers and the total move from `M_Main.WriteSummary` to a calculation module; the output layer writes `Out_Summary` and `Results`. `M_Main` is not a calculation module, so this step has no procedure in the tables",
+      "done": false
+    },
+    {
+      "id": 8,
+      "title": "Parameters",
+      "what": "The input layer reads the tagged tables of `Control` and the `P_*` sheets into arrays; the loaders of `CORE_Params` work on the arrays",
+      "done": false
+    },
+    {
+      "id": 9,
+      "title": "The helpers of `CORE_Util`",
+      "what": "The procedures of `CORE_Util` that hold a sheet move to the sheet layer, and `CORE_Util` keeps the conversions and the lists. The tables are then empty; an Excel check and the run time of the large portfolio of #438 close the plan",
+      "done": false
+    }
+  ],
+  "pending": [
+    {
+      "procedure": "CORE_DRC.RunDRC",
+      "access": "Reads `In_DRC` cell by cell, logs the rows it rejects and the findings of an obligor, and calls the writers of `Out_DRC`",
+      "step": 4
+    },
+    {
+      "procedure": "CORE_DRC.WriteDrcOutput",
+      "access": "Writes the obligor rows of `Out_DRC` and formats them",
+      "step": 4
+    },
+    {
+      "procedure": "CORE_DRC.WriteBucketHeader",
+      "access": "Writes and formats the header of the bucket table of `Out_DRC`",
+      "step": 4
+    },
+    {
+      "procedure": "CORE_DRC.FormatBucketRows",
+      "access": "Formats the bucket rows of `Out_DRC`",
+      "step": 4
+    },
+    {
+      "procedure": "CORE_Params.LoadAllParameters",
+      "access": "Calls the nine loaders",
+      "step": 8
+    },
+    {
+      "procedure": "CORE_Params.LoadSettings",
+      "access": "Reads `[SETTINGS]` of `Control`",
+      "step": 8
+    },
+    {
+      "procedure": "CORE_Params.LoadGeneral",
+      "access": "Reads the tables of `P_General`",
+      "step": 8
+    },
+    {
+      "procedure": "CORE_Params.LoadGirr",
+      "access": "Reads the tables of `P_GIRR`",
+      "step": 8
+    },
+    {
+      "procedure": "CORE_Params.LoadCsr",
+      "access": "Reads the tables of `P_CSR`",
+      "step": 8
+    },
+    {
+      "procedure": "CORE_Params.LoadEquity",
+      "access": "Reads the tables of `P_EQ`",
+      "step": 8
+    },
+    {
+      "procedure": "CORE_Params.LoadCommodity",
+      "access": "Reads the tables of `P_COM`",
+      "step": 8
+    },
+    {
+      "procedure": "CORE_Params.LoadFx",
+      "access": "Reads the tables of `P_FX`",
+      "step": 8
+    },
+    {
+      "procedure": "CORE_Params.LoadDrc",
+      "access": "Reads the tables of `P_DRC`",
+      "step": 8
+    },
+    {
+      "procedure": "CORE_Params.LoadRrao",
+      "access": "Reads `[RRAO_RW]` of `P_RRAO`",
+      "step": 8
+    },
+    {
+      "procedure": "CORE_RRAO.RunRRAO",
+      "access": "Reads `In_RRAO` cell by cell and logs the rows it rejects",
+      "step": 3
+    },
+    {
+      "procedure": "CORE_SBM.RunSBM",
+      "access": "Calls the three loaders, the calculation and the writers of `Out_Buckets` and `Out_RiskClass`",
+      "step": 6
+    },
+    {
+      "procedure": "CORE_SBM.ValidateSBM",
+      "access": "Calls the three loaders for **Validate inputs**",
+      "step": 5
+    },
+    {
+      "procedure": "CORE_SBM.ValidateCommon",
+      "access": "Logs a row whose risk class, bucket or qualifier it rejects",
+      "step": 2
+    },
+    {
+      "procedure": "CORE_SBM.LoadDelta",
+      "access": "Reads `In_Delta` cell by cell and logs the rows it rejects",
+      "step": 5
+    },
+    {
+      "procedure": "CORE_SBM.IsNameSubType",
+      "access": "Logs a row whose sub-type it rejects",
+      "step": 2
+    },
+    {
+      "procedure": "CORE_SBM.LoadVega",
+      "access": "Reads `In_Vega` cell by cell and logs the rows it rejects",
+      "step": 5
+    },
+    {
+      "procedure": "CORE_SBM.LoadCurvature",
+      "access": "Reads `In_Curvature` cell by cell, with the Boolean of the cell in its eighth column, and logs the rows it rejects",
+      "step": 5
+    },
+    {
+      "procedure": "CORE_SBM.ComputeComponent",
+      "access": "Calls the calculation of each risk class, which writes a row per bucket",
+      "step": 6
+    },
+    {
+      "procedure": "CORE_SBM.ComputeRiskClass",
+      "access": "Calculates a risk class and writes a row of `Out_Buckets` per bucket and scenario",
+      "step": 6
+    },
+    {
+      "procedure": "CORE_SBM.ResetBucketOutput",
+      "access": "Clears `Out_Buckets` and writes its header",
+      "step": 6
+    },
+    {
+      "procedure": "CORE_SBM.FormatBucketOutput",
+      "access": "Formats the rows of `Out_Buckets`",
+      "step": 6
+    },
+    {
+      "procedure": "CORE_SBM.WriteBucketRow",
+      "access": "Writes a row of `Out_Buckets`",
+      "step": 6
+    },
+    {
+      "procedure": "CORE_SBM.WriteRiskClassOutput",
+      "access": "Writes `Out_RiskClass` and formats it",
+      "step": 6
+    },
+    {
+      "procedure": "CORE_Util.SheetExists",
+      "access": "Looks a sheet up by its name",
+      "step": 9
+    },
+    {
+      "procedure": "CORE_Util.GetSheet",
+      "access": "Returns a sheet by its name",
+      "step": 9
+    },
+    {
+      "procedure": "CORE_Util.TableCell",
+      "access": "Returns the cell of a row and a table column",
+      "step": 9
+    },
+    {
+      "procedure": "CORE_Util.ClearTableArea",
+      "access": "Clears the table area of a sheet",
+      "step": 9
+    },
+    {
+      "procedure": "CORE_Util.FindTagRow",
+      "access": "Finds the row of a tag on a parameter sheet",
+      "step": 8
+    },
+    {
+      "procedure": "CORE_Util.ReadTable",
+      "access": "Reads a tagged table into an array",
+      "step": 8
+    },
+    {
+      "procedure": "CORE_Util.ReadKeyValues",
+      "access": "Reads a `Code | Value` table into a collection and logs a repeated key",
+      "step": 8
+    },
+    {
+      "procedure": "CORE_Util.IsBlankOrBoolCell",
+      "access": "Reads the value and the text of a cell, to tell a Boolean on every host",
+      "step": 5
+    },
+    {
+      "procedure": "CORE_Util.CellBool",
+      "access": "Reads the value and the text of a cell as a Boolean",
+      "step": 5
+    },
+    {
+      "procedure": "CORE_Util.WriteTableHeader",
+      "access": "Writes and formats a header row",
+      "step": 9
+    },
+    {
+      "procedure": "CORE_Util.WriteHeaderNotes",
+      "access": "Puts the notes on a header row",
+      "step": 9
+    },
+    {
+      "procedure": "CORE_Util.FormatDataRows",
+      "access": "Formats data rows",
+      "step": 9
+    },
+    {
+      "procedure": "CORE_Util.ExtendPrintArea",
+      "access": "Extends the print area of a sheet",
+      "step": 9
+    },
+    {
+      "procedure": "CORE_Util.FormatBorders",
+      "access": "Sets the borders of a range",
+      "step": 9
+    },
+    {
+      "procedure": "CORE_Util.WriteOutputPlaceholder",
+      "access": "Writes the empty state of an output sheet",
+      "step": 9
+    },
+    {
+      "procedure": "CORE_Util.ResetLog",
+      "access": "Clears the `Log` and writes its header",
+      "step": 2
+    },
+    {
+      "procedure": "CORE_Util.LogMessage",
+      "access": "Writes a line of the `Log` and formats it",
+      "step": 2
+    },
+    {
+      "procedure": "CORE_Util.RowReference",
+      "access": "Reads the ID of a row of an input sheet for the `Log`",
+      "step": 2
+    },
+    {
+      "procedure": "CORE_Util.BeginWrite",
+      "access": "Opens a write window: screen updating off and the sheets unprotected",
+      "step": 9
+    },
+    {
+      "procedure": "CORE_Util.EndWrite",
+      "access": "Closes a write window: the sheets protected and screen updating back",
+      "step": 9
+    },
+    {
+      "procedure": "CORE_Util.CloseWriteWindows",
+      "access": "Closes every open write window",
+      "step": 9
+    },
+    {
+      "procedure": "CORE_Util.SetProtection",
+      "access": "Protects or unprotects the sheets and the structure of the workbook",
+      "step": 9
+    },
+    {
+      "procedure": "CORE_Util.UnlockInputCells",
+      "access": "Unlocks the input cells of a sheet",
+      "step": 9
+    },
+    {
+      "procedure": "CORE_Util.LiftSheetProtection",
+      "access": "Unprotects a sheet for one change",
+      "step": 9
+    },
+    {
+      "procedure": "CORE_Util.RestoreSheetProtection",
+      "access": "Protects a sheet again after one change",
+      "step": 9
+    },
+    {
+      "procedure": "CORE_Util.AllowShapeChanges",
+      "access": "Protects a sheet for the interface only again",
+      "step": 9
+    },
+    {
+      "procedure": "CORE_Util.ProtectSheet",
+      "access": "Protects a sheet",
+      "step": 9
+    },
+    {
+      "procedure": "CORE_Util.KeepsInterfaceOnly",
+      "access": "Tells whether the host protects a sheet for the interface only",
+      "step": 9
+    }
+  ]
+}
