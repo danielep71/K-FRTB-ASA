@@ -24,7 +24,7 @@ module can only get such a value from a procedure the check already counts, or f
 
 ## Plan
 
-46 procedures of the calculation modules reach a worksheet.
+40 procedures of the calculation modules reach a worksheet.
 
 | Step | What moves | State | Procedures to move |
 | --- | --- | --- | --- |
@@ -32,7 +32,7 @@ module can only get such a value from a procedure the check already counts, or f
 | 2. The `Log` | The calculation modules keep their findings in memory (`CORE_Util.LogMessage`); `CORE_Output.WriteLog` writes the `Log`, with the ID of each input row, at the end of a run or of a validation and when one fails | Done | 0 |
 | 3. RRAO | `CORE_Input.ReadInputRows` reads `In_RRAO` into an array; `RunRRAO` works on the array and names each finding by the ID of its row | Done | 0 |
 | 4. DRC | `CORE_Input.ReadInputRows` reads `In_DRC` into an array; `RunDRC` works on the array and keeps the obligor rows and the bucket rows in memory; `CORE_Output.WriteDrcOutput` writes `Out_DRC` | Done | 0 |
-| 5. Sensitivity inputs | The input layer reads `In_Delta`, `In_Vega` and `In_Curvature` into arrays, with the Boolean of a cell resolved; the three loaders of `CORE_SBM` work on the arrays | Open | 6 |
+| 5. Sensitivity inputs | `CORE_Input.ReadInputRows` reads `In_Delta`, `In_Vega` and `In_Curvature` into arrays, with a number that shows TRUE or FALSE in the flag column of `In_Curvature` read as that flag; the three loaders of `CORE_SBM` work on the arrays and name each finding by the ID of its row | Done | 0 |
 | 6. Sensitivity outputs | `CORE_SBM` keeps the bucket rows and the risk class rows in memory; the output layer writes `Out_Buckets` and `Out_RiskClass` | Open | 7 |
 | 7. The total | The best scenario, the multipliers and the total move from `M_Main.WriteSummary` to a calculation module; the output layer writes `Out_Summary` and `Results`. `M_Main` is not a calculation module, so this step has no procedure in the tables | Open | 0 |
 | 8. Parameters | The input layer reads the tagged tables of `Control` and the `P_*` sheets into arrays; the loaders of `CORE_Params` work on the arrays | Open | 13 |
@@ -71,15 +71,11 @@ None of its 3 procedures reaches a worksheet.
 
 ### CORE_SBM
 
-11 of its 32 procedures reach a worksheet.
+7 of its 32 procedures reach a worksheet.
 
 | Procedure | What it reads or writes | How it reaches a worksheet | Step |
 | --- | --- | --- | --- |
-| `RunSBM` | Calls the three loaders, the calculation and the writers of `Out_Buckets` and `Out_RiskClass` | Calls: `ComputeComponent`, `FormatBucketOutput`, `LoadCurvature`, `LoadDelta`, `LoadVega`, `ResetBucketOutput`, `WriteRiskClassOutput` | 6 |
-| `ValidateSBM` | Calls the three loaders for **Validate inputs** | Calls: `LoadCurvature`, `LoadDelta`, `LoadVega` | 5 |
-| `LoadDelta` | Reads `In_Delta` cell by cell and logs the rows it rejects | Its code: `As Object`, `.Value`. Calls: `CORE_Util.GetSheet`, `CORE_Util.TableCell` | 5 |
-| `LoadVega` | Reads `In_Vega` cell by cell and logs the rows it rejects | Its code: `As Object`, `.Value`. Calls: `CORE_Util.GetSheet`, `CORE_Util.TableCell` | 5 |
-| `LoadCurvature` | Reads `In_Curvature` cell by cell, with the Boolean of the cell in its eighth column, and logs the rows it rejects | Its code: `As Object`, `.Value`. Calls: `CORE_Util.CellBool`, `CORE_Util.GetSheet`, `CORE_Util.IsBlankOrBoolCell`, `CORE_Util.TableCell` | 5 |
+| `RunSBM` | Calls the three loaders, the calculation and the writers of `Out_Buckets` and `Out_RiskClass` | Calls: `ComputeComponent`, `FormatBucketOutput`, `ResetBucketOutput`, `WriteRiskClassOutput` | 6 |
 | `ComputeComponent` | Calls the calculation of each risk class, which writes a row per bucket | Calls: `ComputeRiskClass` | 6 |
 | `ComputeRiskClass` | Calculates a risk class and writes a row of `Out_Buckets` per bucket and scenario | Calls: `WriteBucketRow` | 6 |
 | `ResetBucketOutput` | Clears `Out_Buckets` and writes its header | Its code: `As Object`. Calls: `CORE_Util.ClearTableArea`, `CORE_Util.GetSheet`, `CORE_Util.WriteTableHeader` | 6 |
@@ -89,7 +85,7 @@ None of its 3 procedures reaches a worksheet.
 
 ### CORE_Util
 
-25 of its 60 procedures reach a worksheet.
+23 of its 58 procedures reach a worksheet.
 
 | Procedure | What it reads or writes | How it reaches a worksheet | Step |
 | --- | --- | --- | --- |
@@ -100,8 +96,6 @@ None of its 3 procedures reaches a worksheet.
 | `FindTagRow` | Finds the row of a tag on a parameter sheet | Its code: `As Object`, `.Cells`, `.Value` | 8 |
 | `ReadTable` | Reads a tagged table into an array | Its code: `As Object`, `.Value`, `.UsedRange`, `.Row`, `.Rows`. Calls: `FindTagRow`, `GetSheet`, `TableCell` | 8 |
 | `ReadKeyValues` | Reads a `Code \| Value` table into a collection and logs a repeated key | Calls: `ReadTable` | 8 |
-| `IsBlankOrBoolCell` | Reads the value and the text of a cell, to tell a Boolean on every host | Its code: `As Object`, `.Value`, `.Text` | 5 |
-| `CellBool` | Reads the value and the text of a cell as a Boolean | Its code: `As Object`, `.Value`, `.Text` | 5 |
 | `WriteTableHeader` | Writes and formats a header row | Its code: `As Object`, `.Value`, `.Range`, `.Font`, `.Bold`, `.Size`, `.Color`, `.Interior`, `.VerticalAlignment`, `.HorizontalAlignment`, `.WrapText`, `.Rows`, `.RowHeight`. Calls: `ExtendPrintArea`, `FormatBorders`, `TableCell` | 9 |
 | `WriteHeaderNotes` | Puts the notes on a header row | Its code: `As Object`, `.Comment`, `.Text`, `.ClearComments`, `.AddComment`, `.Shape`, `.Width`, `.Height`. Calls: `LiftSheetProtection`, `RestoreSheetProtection`, `TableCell` | 9 |
 | `FormatDataRows` | Formats data rows | Its code: `As Object`, `.Range`, `.Font`, `.Size`, `.RowHeight`, `.Interior`, `.Color`, `.Locked`, `.NumberFormat`. Calls: `ExtendPrintArea`, `FormatBorders`, `TableCell` | 9 |
@@ -125,7 +119,7 @@ These modules may reach a worksheet; the check does not limit them.
 
 | Module | Role |
 | --- | --- |
-| `CORE_Input` | The input layer: reads the rows of the input sheets into arrays for the calculation modules; today `In_DRC` and `In_RRAO` |
+| `CORE_Input` | The input layer: reads the rows of the five input sheets into arrays for the calculation modules |
 | `CORE_Output` | The output layer: writes what the calculation modules hold in memory to the output sheets; today the `Log` and `Out_DRC` |
 | `M_Dev` | Development macros, left out of the production build |
 | `M_Main` | The run, **Validate inputs**, **Clear outputs**, the ribbon and the buttons; it also holds the total and the writers of `Out_Summary` and `Results` until step 7 |

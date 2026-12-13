@@ -8,7 +8,7 @@
     "CORE_Util"
   ],
   "other_modules": {
-    "CORE_Input": "The input layer: reads the rows of the input sheets into arrays for the calculation modules; today `In_DRC` and `In_RRAO`",
+    "CORE_Input": "The input layer: reads the rows of the five input sheets into arrays for the calculation modules",
     "CORE_Output": "The output layer: writes what the calculation modules hold in memory to the output sheets; today the `Log` and `Out_DRC`",
     "M_Dev": "Development macros, left out of the production build",
     "M_Main": "The run, **Validate inputs**, **Clear outputs**, the ribbon and the buttons; it also holds the total and the writers of `Out_Summary` and `Results` until step 7",
@@ -42,8 +42,8 @@
     {
       "id": 5,
       "title": "Sensitivity inputs",
-      "what": "The input layer reads `In_Delta`, `In_Vega` and `In_Curvature` into arrays, with the Boolean of a cell resolved; the three loaders of `CORE_SBM` work on the arrays",
-      "done": false
+      "what": "`CORE_Input.ReadInputRows` reads `In_Delta`, `In_Vega` and `In_Curvature` into arrays, with a number that shows TRUE or FALSE in the flag column of `In_Curvature` read as that flag; the three loaders of `CORE_SBM` work on the arrays and name each finding by the ID of its row",
+      "done": true
     },
     {
       "id": 6,
@@ -127,26 +127,6 @@
       "step": 6
     },
     {
-      "procedure": "CORE_SBM.ValidateSBM",
-      "access": "Calls the three loaders for **Validate inputs**",
-      "step": 5
-    },
-    {
-      "procedure": "CORE_SBM.LoadDelta",
-      "access": "Reads `In_Delta` cell by cell and logs the rows it rejects",
-      "step": 5
-    },
-    {
-      "procedure": "CORE_SBM.LoadVega",
-      "access": "Reads `In_Vega` cell by cell and logs the rows it rejects",
-      "step": 5
-    },
-    {
-      "procedure": "CORE_SBM.LoadCurvature",
-      "access": "Reads `In_Curvature` cell by cell, with the Boolean of the cell in its eighth column, and logs the rows it rejects",
-      "step": 5
-    },
-    {
       "procedure": "CORE_SBM.ComputeComponent",
       "access": "Calls the calculation of each risk class, which writes a row per bucket",
       "step": 6
@@ -210,16 +190,6 @@
       "procedure": "CORE_Util.ReadKeyValues",
       "access": "Reads a `Code | Value` table into a collection and logs a repeated key",
       "step": 8
-    },
-    {
-      "procedure": "CORE_Util.IsBlankOrBoolCell",
-      "access": "Reads the value and the text of a cell, to tell a Boolean on every host",
-      "step": 5
-    },
-    {
-      "procedure": "CORE_Util.CellBool",
-      "access": "Reads the value and the text of a cell as a Boolean",
-      "step": 5
     },
     {
       "procedure": "CORE_Util.WriteTableHeader",

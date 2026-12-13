@@ -24,7 +24,8 @@ Option Private Module
 '
 ' BEHAVIOR
 '   Flow per component:
-'     - reads and validates the input sheet and nets identical risk factors
+'     - validates the rows of the input sheet, which the caller passes, and nets
+'       identical risk factors
 '     - per risk class and bucket: weighted sensitivities, Kb and Sb
 '     - across buckets: aggregates with gamma (alternative Sb when needed)
 '
@@ -39,21 +40,33 @@ Option Private Module
 '   The module also runs in LibreOffice Calc with VBA support for the automated
 '   tests. It needs no references beyond the defaults.
 '
+'   The module does not read the input sheets (#475): the caller reads the rows of
+'   In_Delta, In_Vega and In_Curvature with CORE_Input.ReadInputRows and passes them
+'   to RunSBM or ValidateSBM.
+'
 ' PUBLIC SURFACE
 '   RunSBM; ValidateSBM, the rows without the calculation (#346); SbmCapital(risk class,
-'   component, scenario); SbmScenarioTotal(scenario).
+'   component, scenario); SbmScenarioTotal(scenario); SBM_DELTA_COLUMNS,
+'   SBM_VEGA_COLUMNS, SBM_CURV_COLUMNS and SBM_CURV_FLAG_COLUMN.
 '
 ' STATE OWNERSHIP
 '   Owns the netted risk factors of the component being processed and the capital of
-'   the last run. Reads In_Delta, In_Vega and In_Curvature; writes Out_Buckets and
-'   Out_RiskClass and logs rejected rows.
+'   the last run. Writes Out_Buckets and Out_RiskClass and logs rejected rows.
 '
 ' REFERENCE
 '   CRR (Regulation (EU) No 575/2013), Articles 325d-325h, 325l-325q and 325ae-325ay.
 '
 ' UPDATED
-'   2026-11-15
+'   2026-12-13
 '------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' PUBLIC CONSTANTS
+'------------------------------------------------------------------------------
+    Public Const SBM_DELTA_COLUMNS      As Long = 7 'Columns of In_Delta the calculation reads, from the ID to the sensitivity
+    Public Const SBM_VEGA_COLUMNS       As Long = 8 'Columns of In_Vega the calculation reads, from the ID to the sensitivity
+    Public Const SBM_CURV_COLUMNS       As Long = 8 'Columns of In_Curvature the calculation reads, from the ID to the flag
+    Public Const SBM_CURV_FLAG_COLUMN   As Long = 8 'Column of In_Curvature with the reporting currency flag
 
 '------------------------------------------------------------------------------
 ' PRIVATE STATE
@@ -87,14 +100,20 @@ Option Private Module
 '------------------------------------------------------------------------------
 '
 
-Public Sub RunSBM()
+Public Sub RunSBM( _
+    ByRef deltaRows As Variant, _
+    ByVal deltaCount As Long, _
+    ByRef vegaRows As Variant, _
+    ByVal vegaCount As Long, _
+    ByRef curvatureRows As Variant, _
+    ByVal curvatureCount As Long)
 
 '
 '------------------------------------------------------------------------------
 '                          CALCULATE THE SBM CAPITAL
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Runs the sensitivities-based method: loads the delta, vega and curvature inputs, computes
+'   Runs the sensitivities-based method on the delta, vega and curvature rows: computes
 '   the capital of each risk class, component and scenario and writes the bucket and risk
 '   class output tables.
 '
@@ -103,7 +122,25 @@ Public Sub RunSBM()
 '   available through SbmCapital and SbmScenarioTotal.
 '
 ' INPUTS
-'   None
+'   deltaRows
+'     Rows of In_Delta as CORE_Input.ReadInputRows returns them: an array (1 To
+'     deltaCount, 1 To SBM_DELTA_COLUMNS); it is not read when deltaCount is 0
+'
+'   deltaCount
+'     Number of rows of deltaRows
+'
+'   vegaRows
+'     Rows of In_Vega, an array (1 To vegaCount, 1 To SBM_VEGA_COLUMNS)
+'
+'   vegaCount
+'     Number of rows of vegaRows
+'
+'   curvatureRows
+'     Rows of In_Curvature, an array (1 To curvatureCount, 1 To SBM_CURV_COLUMNS), read
+'     with SBM_CURV_FLAG_COLUMN as the column of the flag
+'
+'   curvatureCount
+'     Number of rows of curvatureRows
 '
 ' RETURNS
 '   Nothing. The results are read with SbmCapital and SbmScenarioTotal.
@@ -112,7 +149,7 @@ Public Sub RunSBM()
 '   In order:
 '     - clears the capital, the alternative-Sb flags and the bucket counts, and resets the
 '       bucket output table
-'     - for delta, vega and curvature in turn: loads and validates the input sheet, then
+'     - for delta, vega and curvature in turn: loads and validates the rows, then
 '       computes the component
 '     - formats the bucket output table and writes the risk class output table
 '
@@ -130,7 +167,7 @@ Public Sub RunSBM()
 '   The parameters must be loaded before the call.
 '
 ' UPDATED
-'   2026-11-15
+'   2026-12-13
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -162,13 +199,13 @@ Public Sub RunSBM()
 ' COMPUTE COMPONENTS
 '------------------------------------------------------------------------------
     'Load the delta rows and compute the delta capital
-        LoadDelta
+        LoadDelta deltaRows, deltaCount
         ComputeComponent COMP_DELTA
     'Load the vega rows and compute the vega capital
-        LoadVega
+        LoadVega vegaRows, vegaCount
         ComputeComponent COMP_VEGA
     'Load the curvature rows and compute the curvature capital
-        LoadCurvature
+        LoadCurvature curvatureRows, curvatureCount
         ComputeComponent COMP_CURV
 
 '------------------------------------------------------------------------------
@@ -181,24 +218,48 @@ Public Sub RunSBM()
 
 End Sub
 
-Public Sub ValidateSBM()
+Public Sub ValidateSBM( _
+    ByRef deltaRows As Variant, _
+    ByVal deltaCount As Long, _
+    ByRef vegaRows As Variant, _
+    ByVal vegaCount As Long, _
+    ByRef curvatureRows As Variant, _
+    ByVal curvatureCount As Long)
 
 '
 '------------------------------------------------------------------------------
 '                        VALIDATE THE SENSITIVITY ROWS
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Reads and validates the rows of In_Delta, In_Vega and In_Curvature as a run does,
-'   logging every rejected row, and calculates nothing.
+'   Validates the rows of In_Delta, In_Vega and In_Curvature as a run does, logging
+'   every rejected row, and calculates nothing.
 '
 ' WHY THIS EXISTS
 '   Validate inputs checks a portfolio before a run (#346).
 '
 ' INPUTS
-'   None
+'   deltaRows
+'     Rows of In_Delta as CORE_Input.ReadInputRows returns them: an array (1 To
+'     deltaCount, 1 To SBM_DELTA_COLUMNS); it is not read when deltaCount is 0
+'
+'   deltaCount
+'     Number of rows of deltaRows
+'
+'   vegaRows
+'     Rows of In_Vega, an array (1 To vegaCount, 1 To SBM_VEGA_COLUMNS)
+'
+'   vegaCount
+'     Number of rows of vegaRows
+'
+'   curvatureRows
+'     Rows of In_Curvature, an array (1 To curvatureCount, 1 To SBM_CURV_COLUMNS), read
+'     with SBM_CURV_FLAG_COLUMN as the column of the flag
+'
+'   curvatureCount
+'     Number of rows of curvatureRows
 '
 ' RETURNS
-'   Nothing. The findings are on Log.
+'   Nothing. The findings are in the log kept in memory.
 '
 ' BEHAVIOR
 '   Calls LoadDelta, LoadVega and LoadCurvature, which reset the store of risk factors
@@ -215,7 +276,7 @@ Public Sub ValidateSBM()
 '   the last run are left as they are.
 '
 ' UPDATED
-'   2026-12-04
+'   2026-12-13
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -226,10 +287,10 @@ Public Sub ValidateSBM()
 '------------------------------------------------------------------------------
 ' VALIDATE
 '------------------------------------------------------------------------------
-    'Read and validate the rows of the three sensitivity sheets
-        LoadDelta
-        LoadVega
-        LoadCurvature
+    'Validate the rows of the three sensitivity sheets
+        LoadDelta deltaRows, deltaCount
+        LoadVega vegaRows, vegaCount
+        LoadCurvature curvatureRows, curvatureCount
 
 End Sub
 
@@ -574,7 +635,8 @@ End Sub
 Private Function ValidateCommon( _
     ByVal rc As String, _
     ByVal bucket As String, _
-    ByVal src As String) As Boolean
+    ByVal src As String, _
+    ByVal ref As String) As Boolean
 '
 '------------------------------------------------------------------------------
 '                        VALIDATE RISK CLASS AND BUCKET
@@ -596,6 +658,9 @@ Private Function ValidateCommon( _
 '   src
 '     Source reference for the Log message (sheet and row)
 '
+'   ref
+'     ID of the row, for the Log message
+'
 ' RETURNS
 '   True when the row passes the checks; False when it is rejected.
 '
@@ -616,7 +681,7 @@ Private Function ValidateCommon( _
 '   None
 '
 ' UPDATED
-'   2026-11-15
+'   2026-12-13
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -634,11 +699,11 @@ Private Function ValidateCommon( _
                 ' Implemented risk classes: no rejection here
             Case "CSR_SEC_NCTP", "CSR_SEC_CTP"
                 LogMessage "ERROR", src, "Risk class " & rc & " is not implemented in this prototype; row skipped", _
-                    findingCode:="SBM-CLASS-NOT-IMPLEMENTED", findingField:="RiskClass"
+                    findingReference:=ref, findingCode:="SBM-CLASS-NOT-IMPLEMENTED", findingField:="RiskClass"
                 Exit Function
             Case Else
                 LogMessage "ERROR", src, "Unknown risk class '" & rc & "'; row skipped", _
-                    findingCode:="SBM-CLASS-UNKNOWN", findingField:="RiskClass"
+                    findingReference:=ref, findingCode:="SBM-CLASS-UNKNOWN", findingField:="RiskClass"
                 Exit Function
         End Select
 
@@ -648,13 +713,13 @@ Private Function ValidateCommon( _
     'Reject a bucket that is not valid for the risk class
         If Not IsValidBucket(rc, bucket) Then
             LogMessage "ERROR", src, "Invalid bucket '" & bucket & "' for " & rc & "; row skipped", _
-                findingCode:="SBM-BUCKET-INVALID", findingField:="Bucket"
+                findingReference:=ref, findingCode:="SBM-BUCKET-INVALID", findingField:="Bucket"
             Exit Function
         End If
     'Reject an FX bucket equal to the reporting currency
         If rc = RC_FX And bucket = ReportingCcy() Then
             LogMessage "ERROR", src, "FX bucket equals the reporting currency " & bucket & "; row skipped", _
-                findingCode:="SBM-FX-REPORTING-CCY", findingField:="Bucket"
+                findingReference:=ref, findingCode:="SBM-FX-REPORTING-CCY", findingField:="Bucket"
             Exit Function
         End If
 
@@ -666,7 +731,9 @@ Private Function ValidateCommon( _
 
 End Function
 
-Private Sub LoadDelta()
+Private Sub LoadDelta( _
+    ByRef inputRows As Variant, _
+    ByVal rowCount As Long)
 
 '
 '------------------------------------------------------------------------------
@@ -680,14 +747,19 @@ Private Sub LoadDelta()
 '   The delta capital is calculated from netted, validated and weighted risk factors.
 '
 ' INPUTS
-'   None
+'   inputRows
+'     Rows of In_Delta as CORE_Input.ReadInputRows returns them: an array (1 To
+'     rowCount, 1 To SBM_DELTA_COLUMNS); it is not read when rowCount is 0
+'
+'   rowCount
+'     Number of rows of inputRows
 '
 ' RETURNS
 '   Nothing. The risk factors are left in the module store.
 '
 ' BEHAVIOR
-'   Resets the store, then reads the rows from the first data row to the first row whose
-'   first two columns are blank. For each row:
+'   Resets the store, then reads the rows of inputRows; row 1 is the first data row of
+'   the sheet. For each row:
 '     - reads the risk class (column 2), bucket (3), qualifier (4) and sub-type (5), and
 '       checks them with ValidateCommon
 '     - rejects a sensitivity (column 7) that is not numeric and a tenor (column 6) that is
@@ -711,11 +783,11 @@ Private Sub LoadDelta()
 '
 ' ERROR POLICY
 '   Invalid rows are logged as ERROR and skipped, never counted as zero. Errors from the
-'   callees (for example a missing sheet or parameter) are not handled here.
+'   callees (for example a missing parameter) are not handled here.
 '
 ' DEPENDENCIES
-'   GetSheet, TableCell, IsBlank, IsNumber, IsBlankOrNumber, ToText, ToDouble,
-'   BucketLabel, LogMessage (CORE_Util); IsValidGirrTenor, IsValidCsrTenor,
+'   IsNumber, IsBlankOrNumber, ToText, ToDouble, BucketLabel, RowId, LogMessage
+'   (CORE_Util); LAYOUT_FIRST_DATA_ROW (CORE_Config); IsValidGirrTenor, IsValidCsrTenor,
 '   IsValidComTenor, ComSpotVertex, CsrHasRiskWeight, CsrSubBuckets, CsrBucketOf,
 '   GirrInflationPerCurrency, GirrXccyBaseAdmitted, GirrXccyBases (CORE_Params);
 '   ResetStore, ValidateCommon, AddRiskFactor, DeltaRiskWeight.
@@ -726,7 +798,7 @@ Private Sub LoadDelta()
 '   spot sensitivity is a parameter of P_COM: Article 325p(2) has no 0-year vertex.
 '
 ' UPDATED
-'   2026-12-12
+'   2026-12-13
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -734,9 +806,10 @@ Private Sub LoadDelta()
 '------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_SBM.LoadDelta"
 
-    Dim InputSheet              As Object        'In_Delta sheet
-    Dim RowIndex                As Long          'Row being read, then risk factor index
+    Dim Index                   As Long          'Row of inputRows being read
+    Dim RowIndex                As Long          'Sheet row being read, then risk factor index
     Dim Source                  As String        'Row reference for the Log
+    Dim Reference               As String        'ID of the row, for the Log
     Dim RiskClass               As String        'Risk class of the row
     Dim Bucket                  As String        'Bucket of the row
     Dim Qualifier               As String        'Qualifier of the row
@@ -750,35 +823,33 @@ Private Sub LoadDelta()
 '------------------------------------------------------------------------------
     'Empty the risk factor store
         ResetStore
-    'Locate the input sheet
-        Set InputSheet = GetSheet(SH_IN_DELTA)
-    'Start at the first data row
-        RowIndex = LAYOUT_FIRST_DATA_ROW
 
 '------------------------------------------------------------------------------
 ' READ AND VALIDATE ROWS
 '------------------------------------------------------------------------------
-    'Read and validate each row until the first row whose first two columns are blank
-        Do While Not (IsBlank(TableCell(InputSheet, RowIndex, 1).Value) And _
-            IsBlank(TableCell(InputSheet, RowIndex, 2).Value))
+    'Validate each row; every finding names the sheet row and the ID of the row
+        For Index = 1 To rowCount
+            RowIndex = LAYOUT_FIRST_DATA_ROW + Index - 1
             Source = SH_IN_DELTA & " row " & RowIndex
-            RiskClass = ToText(TableCell(InputSheet, RowIndex, 2).Value)
-            Bucket = BucketLabel(TableCell(InputSheet, RowIndex, 3).Value)
-            Qualifier = ToText(TableCell(InputSheet, RowIndex, 4).Value)
-            SubType = ToText(TableCell(InputSheet, RowIndex, 5).Value)
+            Reference = RowId(inputRows(Index, 1))
+            RiskClass = ToText(inputRows(Index, 2))
+            Bucket = BucketLabel(inputRows(Index, 3))
+            Qualifier = ToText(inputRows(Index, 4))
+            SubType = ToText(inputRows(Index, 5))
             RiskWeightKey = vbNullString
-            RowIsValid = ValidateCommon(RiskClass, Bucket, Source)
-            If RowIsValid And Not IsNumber(TableCell(InputSheet, RowIndex, 7).Value) Then
+            RowIsValid = ValidateCommon(RiskClass, Bucket, Source, Reference)
+            If RowIsValid And Not IsNumber(inputRows(Index, 7)) Then
                 LogMessage "ERROR", Source, "Sensitivity is not numeric; row skipped", _
-                    findingCode:="SBM-DELTA-NOT-NUMERIC", findingField:="Sensitivity"
+                    findingReference:=Reference, findingCode:="SBM-DELTA-NOT-NUMERIC", findingField:="Sensitivity"
                 RowIsValid = False
             End If
-            If RowIsValid And Not IsBlankOrNumber(TableCell(InputSheet, RowIndex, 6).Value) Then
-                LogMessage "ERROR", Source, "Tenor is not numeric; row skipped", findingCode:="SBM-TENOR-NOT-NUMERIC", findingField:="Tenor"
+            If RowIsValid And Not IsBlankOrNumber(inputRows(Index, 6)) Then
+                LogMessage "ERROR", Source, "Tenor is not numeric; row skipped", _
+                    findingReference:=Reference, findingCode:="SBM-TENOR-NOT-NUMERIC", findingField:="Tenor"
                 RowIsValid = False
             End If
             If RowIsValid Then
-                Tenor = ToDouble(TableCell(InputSheet, RowIndex, 6).Value, 0#)
+                Tenor = ToDouble(inputRows(Index, 6), 0#)
                 Select Case RiskClass
                     Case RC_GIRR
                         If SubType = vbNullString Then SubType = "YIELD"
@@ -786,7 +857,7 @@ Private Sub LoadDelta()
                             Case "YIELD"
                                 If Not IsValidGirrTenor(Tenor) Then
                                     LogMessage "ERROR", Source, "GIRR tenor " & Tenor & " is not a regulatory vertex; row skipped", _
-                                        findingCode:="SBM-GIRR-TENOR", findingField:="Tenor"
+                                        findingReference:=Reference, findingCode:="SBM-GIRR-TENOR", findingField:="Tenor"
                                     RowIsValid = False
                                 End If
                             Case "INFLATION"
@@ -797,28 +868,29 @@ Private Sub LoadDelta()
                                 Tenor = 0#
                                 If Not GirrXccyBaseAdmitted(Qualifier) Then
                                     LogMessage "ERROR", Source, "GIRR cross-currency basis takes the currency its basis is over as qualifier (" & _
-                                        GirrXccyBases() & "); row skipped", findingCode:="SBM-GIRR-XCCY-BASE", findingField:="Qualifier"
+                                        GirrXccyBases() & "); row skipped", _
+                                        findingReference:=Reference, findingCode:="SBM-GIRR-XCCY-BASE", findingField:="Qualifier"
                                     RowIsValid = False
                                 End If
                             Case Else
                                 LogMessage "ERROR", Source, "GIRR sub-type must be YIELD, INFLATION or XCCY; row skipped", _
-                                    findingCode:="SBM-GIRR-SUBTYPE", findingField:="SubType"
+                                    findingReference:=Reference, findingCode:="SBM-GIRR-SUBTYPE", findingField:="SubType"
                                 RowIsValid = False
                         End Select
                     Case RC_CSR
                         If SubType = vbNullString Then SubType = "BOND"
                         If SubType <> "BOND" And SubType <> "CDS" Then
                             LogMessage "ERROR", Source, "CSR sub-type must be BOND or CDS; row skipped", _
-                                findingCode:="SBM-CSR-SUBTYPE", findingField:="SubType"
+                                findingReference:=Reference, findingCode:="SBM-CSR-SUBTYPE", findingField:="SubType"
                             RowIsValid = False
                         ElseIf Not IsValidCsrTenor(Tenor) Then
                             LogMessage "ERROR", Source, "CSR tenor " & Tenor & " is not a regulatory vertex; row skipped", _
-                                findingCode:="SBM-CSR-TENOR", findingField:="Tenor"
+                                findingReference:=Reference, findingCode:="SBM-CSR-TENOR", findingField:="Tenor"
                             RowIsValid = False
                         ElseIf Not CsrHasRiskWeight(Bucket) Then
                             LogMessage "ERROR", Source, "CSR bucket " & Bucket & " has one risk weight per credit " & _
                                 "quality step: enter its sub-bucket (" & CsrSubBuckets(Bucket) & "); row skipped", _
-                                findingCode:="SBM-CSR-SUBBUCKET", findingField:="Bucket"
+                                findingReference:=Reference, findingCode:="SBM-CSR-SUBBUCKET", findingField:="Bucket"
                             RowIsValid = False
                         Else
                             RiskWeightKey = Bucket
@@ -828,7 +900,7 @@ Private Sub LoadDelta()
                         If SubType = vbNullString Then SubType = "SPOT"
                         If SubType <> "SPOT" And SubType <> "REPO" Then
                             LogMessage "ERROR", Source, "Equity sub-type must be SPOT or REPO; row skipped", _
-                                findingCode:="SBM-EQ-SUBTYPE", findingField:="SubType"
+                                findingReference:=Reference, findingCode:="SBM-EQ-SUBTYPE", findingField:="SubType"
                             RowIsValid = False
                         End If
                         Tenor = 0#
@@ -837,17 +909,17 @@ Private Sub LoadDelta()
                         If Tenor = 0# And ComSpotVertex() <> 0# Then
                             Tenor = ComSpotVertex()
                             LogMessage "WARN", Source, "Commodity tenor 0 is assigned to the " & Tenor & "-year vertex", _
-                                findingCode:="SBM-COM-SPOT-VERTEX", findingField:="Tenor"
+                                findingReference:=Reference, findingCode:="SBM-COM-SPOT-VERTEX", findingField:="Tenor"
                         End If
                         If Not IsValidComTenor(Tenor) Then
                             LogMessage "ERROR", Source, "Commodity tenor " & Tenor & " is not a regulatory vertex; row skipped", _
-                                findingCode:="SBM-COM-TENOR", findingField:="Tenor"
+                                findingReference:=Reference, findingCode:="SBM-COM-TENOR", findingField:="Tenor"
                             RowIsValid = False
                         End If
                     Case RC_FX
                         If SubType <> vbNullString Then
                             LogMessage "ERROR", Source, "FX takes no sub-type; row skipped", _
-                                findingCode:="SBM-FX-SUBTYPE", findingField:="SubType"
+                                findingReference:=Reference, findingCode:="SBM-FX-SUBTYPE", findingField:="SubType"
                             RowIsValid = False
                         End If
                         Qualifier = Bucket
@@ -858,16 +930,15 @@ Private Sub LoadDelta()
                 End Select
                 If RowIsValid And Qualifier = vbNullString Then
                     LogMessage "ERROR", Source, "Qualifier (curve, issuer or commodity) is required; row skipped", _
-                        findingCode:="SBM-QUALIFIER-REQUIRED", findingField:="Qualifier"
+                        findingReference:=Reference, findingCode:="SBM-QUALIFIER-REQUIRED", findingField:="Qualifier"
                     RowIsValid = False
                 End If
             End If
             If RowIsValid Then
                 AddRiskFactor RiskClass, Bucket, Qualifier, SubType, Tenor, 0#, _
-                    ToDouble(TableCell(InputSheet, RowIndex, 7).Value, 0#), 0#, RiskWeightKey
+                    ToDouble(inputRows(Index, 7), 0#), 0#, RiskWeightKey
             End If
-            RowIndex = RowIndex + 1
-        Loop
+        Next Index
 
 '------------------------------------------------------------------------------
 ' WEIGHT SENSITIVITIES
@@ -930,6 +1001,7 @@ Private Function IsNameSubType( _
     ByVal rc As String, _
     ByVal subType As String, _
     ByVal src As String, _
+    ByVal ref As String, _
     ByVal kind As String) As Boolean
 '
 '------------------------------------------------------------------------------
@@ -955,6 +1027,9 @@ Private Function IsNameSubType( _
 '   src
 '     Source reference for the Log message
 '
+'   ref
+'     ID of the row, for the Log message
+'
 '   kind
 '     Component name used in the message (vega or curvature)
 '
@@ -975,7 +1050,7 @@ Private Function IsNameSubType( _
 '   None
 '
 ' UPDATED
-'   2026-12-12
+'   2026-12-13
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -992,14 +1067,14 @@ Private Function IsNameSubType( _
             Case RC_CSR
                 If subType <> vbNullString And subType <> "BOND" And subType <> "CDS" Then
                     LogMessage "ERROR", src, "CSR " & kind & " sub-type must be BOND, CDS or none; row skipped", _
-                        findingCode:="SBM-CSR-SUBTYPE", findingField:="SubType"
+                        findingReference:=ref, findingCode:="SBM-CSR-SUBTYPE", findingField:="SubType"
                     IsNameSubType = False
                 End If
             Case RC_EQ
                 If subType <> vbNullString And subType <> "SPOT" Then
                     LogMessage "ERROR", src, "Equity " & kind & " takes sub-type SPOT or none: repo rates have no " & _
                         kind & "; row skipped", _
-                        findingCode:="SBM-EQ-SUBTYPE", findingField:="SubType"
+                        findingReference:=ref, findingCode:="SBM-EQ-SUBTYPE", findingField:="SubType"
                     IsNameSubType = False
                 End If
             Case Else
@@ -1008,7 +1083,9 @@ Private Function IsNameSubType( _
 
 End Function
 
-Private Sub LoadVega()
+Private Sub LoadVega( _
+    ByRef inputRows As Variant, _
+    ByVal rowCount As Long)
 
 '
 '------------------------------------------------------------------------------
@@ -1022,14 +1099,19 @@ Private Sub LoadVega()
 '   The vega capital is calculated from netted, validated and weighted risk factors.
 '
 ' INPUTS
-'   None
+'   inputRows
+'     Rows of In_Vega as CORE_Input.ReadInputRows returns them: an array (1 To
+'     rowCount, 1 To SBM_VEGA_COLUMNS); it is not read when rowCount is 0
+'
+'   rowCount
+'     Number of rows of inputRows
 '
 ' RETURNS
 '   Nothing. The risk factors are left in the module store.
 '
 ' BEHAVIOR
-'   Resets the store, then reads the rows from the first data row to the first row whose
-'   first two columns are blank. For each row:
+'   Resets the store, then reads the rows of inputRows; row 1 is the first data row of
+'   the sheet. For each row:
 '     - reads the risk class (column 2), bucket (3), qualifier (4) and sub-type (5), and
 '       checks them with ValidateCommon; a CSR sub-bucket (10A, 10B) is read as its bucket
 '     - rejects a vega sensitivity (column 8) that is not numeric, an option (6) or underlying
@@ -1049,11 +1131,12 @@ Private Sub LoadVega()
 '
 ' ERROR POLICY
 '   Invalid rows are logged as ERROR and skipped, never counted as zero. Errors from the
-'   callees (for example a missing sheet or parameter) are not handled here.
+'   callees (for example a missing parameter) are not handled here.
 '
 ' DEPENDENCIES
-'   GetSheet, TableCell, IsBlank, IsNumber, IsBlankOrNumber, ToText, ToDouble,
-'   BucketLabel, LogMessage (CORE_Util); IsValidVegaMaturity, VegaRiskWeight, CsrBucketOf,
+'   IsBlank, IsNumber, IsBlankOrNumber, ToText, ToDouble, BucketLabel, RowId, LogMessage
+'   (CORE_Util); LAYOUT_FIRST_DATA_ROW (CORE_Config); IsValidVegaMaturity, VegaRiskWeight,
+'   CsrBucketOf,
 '   GirrInflationPerCurrency, GirrXccyBaseAdmitted, GirrXccyBases (CORE_Params);
 '   ResetStore, ValidateCommon, IsNameSubType, AddRiskFactor.
 '
@@ -1061,7 +1144,7 @@ Private Sub LoadVega()
 '   None
 '
 ' UPDATED
-'   2026-12-12
+'   2026-12-13
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1069,9 +1152,10 @@ Private Sub LoadVega()
 '------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_SBM.LoadVega"
 
-    Dim InputSheet              As Object        'In_Vega sheet
-    Dim RowIndex                As Long          'Row being read, then risk factor index
+    Dim Index                   As Long          'Row of inputRows being read
+    Dim RowIndex                As Long          'Sheet row being read, then risk factor index
     Dim Source                  As String        'Row reference for the Log
+    Dim Reference               As String        'ID of the row, for the Log
     Dim RiskClass               As String        'Risk class of the row
     Dim Bucket                  As String        'Bucket of the row
     Dim Qualifier               As String        'Qualifier of the row
@@ -1085,44 +1169,41 @@ Private Sub LoadVega()
 '------------------------------------------------------------------------------
     'Empty the risk factor store
         ResetStore
-    'Locate the input sheet
-        Set InputSheet = GetSheet(SH_IN_VEGA)
-    'Start at the first data row
-        RowIndex = LAYOUT_FIRST_DATA_ROW
 
 '------------------------------------------------------------------------------
 ' READ AND VALIDATE ROWS
 '------------------------------------------------------------------------------
-    'Read and validate each row until the first row whose first two columns are blank
-        Do While Not (IsBlank(TableCell(InputSheet, RowIndex, 1).Value) And _
-            IsBlank(TableCell(InputSheet, RowIndex, 2).Value))
+    'Validate each row; every finding names the sheet row and the ID of the row
+        For Index = 1 To rowCount
+            RowIndex = LAYOUT_FIRST_DATA_ROW + Index - 1
             Source = SH_IN_VEGA & " row " & RowIndex
-            RiskClass = ToText(TableCell(InputSheet, RowIndex, 2).Value)
-            Bucket = BucketLabel(TableCell(InputSheet, RowIndex, 3).Value)
-            Qualifier = ToText(TableCell(InputSheet, RowIndex, 4).Value)
-            SubType = ToText(TableCell(InputSheet, RowIndex, 5).Value)
-            RowIsValid = ValidateCommon(RiskClass, Bucket, Source)
+            Reference = RowId(inputRows(Index, 1))
+            RiskClass = ToText(inputRows(Index, 2))
+            Bucket = BucketLabel(inputRows(Index, 3))
+            Qualifier = ToText(inputRows(Index, 4))
+            SubType = ToText(inputRows(Index, 5))
+            RowIsValid = ValidateCommon(RiskClass, Bucket, Source, Reference)
             ' A CSR sub-bucket (10A, 10B) differs only in its delta risk weight: use its bucket
             If RowIsValid And RiskClass = RC_CSR Then Bucket = CsrBucketOf(Bucket)
-            If RowIsValid And Not IsNumber(TableCell(InputSheet, RowIndex, 8).Value) Then
+            If RowIsValid And Not IsNumber(inputRows(Index, 8)) Then
                 LogMessage "ERROR", Source, "Vega sensitivity is not numeric; row skipped", _
-                    findingCode:="SBM-VEGA-NOT-NUMERIC", findingField:="Sensitivity"
+                    findingReference:=Reference, findingCode:="SBM-VEGA-NOT-NUMERIC", findingField:="Sensitivity"
                 RowIsValid = False
             End If
-            If RowIsValid And Not (IsBlankOrNumber(TableCell(InputSheet, RowIndex, 6).Value) And _
-                IsBlankOrNumber(TableCell(InputSheet, RowIndex, 7).Value)) Then
+            If RowIsValid And Not (IsBlankOrNumber(inputRows(Index, 6)) And _
+                IsBlankOrNumber(inputRows(Index, 7))) Then
                 LogMessage "ERROR", Source, "Option or underlying maturity is not numeric; row skipped", _
-                    findingCode:="SBM-MATURITY-NOT-NUMERIC", _
-                    findingField:=IIf(IsBlankOrNumber(TableCell(InputSheet, RowIndex, 6).Value), "UnderlyingMaturity", "OptionMaturity")
+                    findingReference:=Reference, findingCode:="SBM-MATURITY-NOT-NUMERIC", _
+                    findingField:=IIf(IsBlankOrNumber(inputRows(Index, 6)), "UnderlyingMaturity", "OptionMaturity")
                 RowIsValid = False
             End If
             If RowIsValid Then
-                OptionMaturity = ToDouble(TableCell(InputSheet, RowIndex, 6).Value, 0#)
-                UnderlyingMaturity = ToDouble(TableCell(InputSheet, RowIndex, 7).Value, 0#)
+                OptionMaturity = ToDouble(inputRows(Index, 6), 0#)
+                UnderlyingMaturity = ToDouble(inputRows(Index, 7), 0#)
             End If
             If RowIsValid And Not IsValidVegaMaturity(OptionMaturity) Then
                 LogMessage "ERROR", Source, "Option maturity " & OptionMaturity & " is not a regulatory vertex; row skipped", _
-                    findingCode:="SBM-OPTION-MATURITY", findingField:="OptionMaturity"
+                    findingReference:=Reference, findingCode:="SBM-OPTION-MATURITY", findingField:="OptionMaturity"
                 RowIsValid = False
             End If
             If RowIsValid Then
@@ -1134,16 +1215,16 @@ Private Sub LoadVega()
                                 ' One vega surface per currency: option x underlying maturity
                                 If Not IsValidVegaMaturity(UnderlyingMaturity) Then
                                     LogMessage "ERROR", Source, "GIRR underlying maturity " & UnderlyingMaturity & " is not a regulatory vertex; row skipped", _
-                                        findingCode:="SBM-UNDERLYING-MATURITY", findingField:="UnderlyingMaturity"
+                                        findingReference:=Reference, findingCode:="SBM-UNDERLYING-MATURITY", findingField:="UnderlyingMaturity"
                                     RowIsValid = False
                                 End If
                                 Qualifier = vbNullString
                             Case "INFLATION", "XCCY"
                                 ' Inflation and cross-currency basis vega: the option
                                 ' maturity only, with the qualifier of the delta risk factor
-                                If Not IsBlank(TableCell(InputSheet, RowIndex, 7).Value) Then
+                                If Not IsBlank(inputRows(Index, 7)) Then
                                     LogMessage "ERROR", Source, "GIRR " & SubType & " vega takes no underlying maturity; row skipped", _
-                                        findingCode:="SBM-UNDERLYING-MATURITY", findingField:="UnderlyingMaturity"
+                                        findingReference:=Reference, findingCode:="SBM-UNDERLYING-MATURITY", findingField:="UnderlyingMaturity"
                                     RowIsValid = False
                                 End If
                                 UnderlyingMaturity = 0#
@@ -1152,26 +1233,27 @@ Private Sub LoadVega()
                                 ElseIf RowIsValid Then
                                     If Not GirrXccyBaseAdmitted(Qualifier) Then
                                         LogMessage "ERROR", Source, "GIRR cross-currency basis takes the currency its basis is over as qualifier (" & _
-                                            GirrXccyBases() & "); row skipped", findingCode:="SBM-GIRR-XCCY-BASE", findingField:="Qualifier"
+                                            GirrXccyBases() & "); row skipped", _
+                                            findingReference:=Reference, findingCode:="SBM-GIRR-XCCY-BASE", findingField:="Qualifier"
                                         RowIsValid = False
                                     End If
                                 End If
                             Case Else
                                 LogMessage "ERROR", Source, "GIRR sub-type must be YIELD, INFLATION or XCCY; row skipped", _
-                                    findingCode:="SBM-GIRR-SUBTYPE", findingField:="SubType"
+                                    findingReference:=Reference, findingCode:="SBM-GIRR-SUBTYPE", findingField:="SubType"
                                 RowIsValid = False
                         End Select
                     Case RC_CSR, RC_EQ, RC_COM
                         ' Vega risk factors are the underlying name and the option
                         ' maturity: no bond/CDS basis or delivery location (CRR Articles
                         ' 325m(2), 325o(3) and 325p(3))
-                        If Not IsNameSubType(RiskClass, SubType, Source, "vega") Then RowIsValid = False
+                        If Not IsNameSubType(RiskClass, SubType, Source, Reference, "vega") Then RowIsValid = False
                         SubType = vbNullString
                         UnderlyingMaturity = 0#
                     Case RC_FX
                         If SubType <> vbNullString Then
                             LogMessage "ERROR", Source, "FX takes no sub-type; row skipped", _
-                                findingCode:="SBM-FX-SUBTYPE", findingField:="SubType"
+                                findingReference:=Reference, findingCode:="SBM-FX-SUBTYPE", findingField:="SubType"
                             RowIsValid = False
                         End If
                         Qualifier = Bucket
@@ -1182,16 +1264,15 @@ Private Sub LoadVega()
                 End Select
                 If RowIsValid And Qualifier = vbNullString And RiskClass <> RC_GIRR Then
                     LogMessage "ERROR", Source, "Qualifier (issuer or commodity) is required; row skipped", _
-                        findingCode:="SBM-QUALIFIER-REQUIRED", findingField:="Qualifier"
+                        findingReference:=Reference, findingCode:="SBM-QUALIFIER-REQUIRED", findingField:="Qualifier"
                     RowIsValid = False
                 End If
             End If
             If RowIsValid Then
                 AddRiskFactor RiskClass, Bucket, Qualifier, SubType, OptionMaturity, UnderlyingMaturity, _
-                    ToDouble(TableCell(InputSheet, RowIndex, 8).Value, 0#), 0#, vbNullString
+                    ToDouble(inputRows(Index, 8), 0#), 0#, vbNullString
             End If
-            RowIndex = RowIndex + 1
-        Loop
+        Next Index
 
 '------------------------------------------------------------------------------
 ' WEIGHT SENSITIVITIES
@@ -1203,7 +1284,9 @@ Private Sub LoadVega()
 
 End Sub
 
-Private Sub LoadCurvature()
+Private Sub LoadCurvature( _
+    ByRef inputRows As Variant, _
+    ByVal rowCount As Long)
 
 '
 '------------------------------------------------------------------------------
@@ -1217,18 +1300,24 @@ Private Sub LoadCurvature()
 '   The curvature capital is calculated from netted and validated risk factors.
 '
 ' INPUTS
-'   None
+'   inputRows
+'     Rows of In_Curvature as CORE_Input.ReadInputRows returns them: an array (1 To
+'     rowCount, 1 To SBM_CURV_COLUMNS); it is not read when rowCount is 0
+'
+'   rowCount
+'     Number of rows of inputRows
 '
 ' RETURNS
 '   Nothing. The risk factors are left in the module store.
 '
 ' BEHAVIOR
-'   Resets the store, then reads the rows from the first data row to the first row whose
-'   first two columns are blank. For each row:
+'   Resets the store, then reads the rows of inputRows; row 1 is the first data row of
+'   the sheet. For each row:
 '     - reads the risk class (column 2), bucket (3), qualifier (4) and sub-type (5), and
 '       checks them with ValidateCommon; a CSR sub-bucket (10A, 10B) is read as its bucket
 '     - rejects CVR up (column 6) or CVR down (7) that is not numeric, and a reporting
-'       currency flag (8) that is not TRUE, FALSE or blank
+'       currency flag (8) that is not TRUE, FALSE or blank; the input layer has replaced
+'       a number that shows TRUE or FALSE by that flag (#144)
 '     - per risk class: GIRR takes sub-type YIELD or none and one risk factor per bucket;
 '       CSR, equity and commodity check the sub-type with IsNameSubType and drop it; FX
 '       takes no sub-type, uses the bucket as qualifier and divides both amounts by
@@ -1238,18 +1327,19 @@ Private Sub LoadCurvature()
 '
 ' ERROR POLICY
 '   Invalid rows are logged as ERROR and skipped, never counted as zero. Errors from the
-'   callees (for example a missing sheet or parameter) are not handled here.
+'   callees (for example a missing parameter) are not handled here.
 '
 ' DEPENDENCIES
-'   GetSheet, TableCell, IsBlank, IsNumber, IsBlankOrBoolCell, CellBool, ToText, ToDouble,
-'   BucketLabel, LogMessage (CORE_Util); FxCurvatureDivisor, CsrBucketOf (CORE_Params);
+'   IsNumber, IsBlankOrBool, ToBool, ToText, ToDouble, BucketLabel, RowId, LogMessage
+'   (CORE_Util); LAYOUT_FIRST_DATA_ROW (CORE_Config); FxCurvatureDivisor, CsrBucketOf
+'   (CORE_Params);
 '   ResetStore, ValidateCommon, IsNameSubType, AddRiskFactor.
 '
 ' NOTES
 '   None
 '
 ' UPDATED
-'   2026-12-12
+'   2026-12-13
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1257,9 +1347,10 @@ Private Sub LoadCurvature()
 '------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_SBM.LoadCurvature"
 
-    Dim InputSheet              As Object        'In_Curvature sheet
-    Dim RowIndex                As Long          'Row being read
+    Dim Index                   As Long          'Row of inputRows being read
+    Dim RowIndex                As Long          'Sheet row being read
     Dim Source                  As String        'Row reference for the Log
+    Dim Reference               As String        'ID of the row, for the Log
     Dim RiskClass               As String        'Risk class of the row
     Dim Bucket                  As String        'Bucket of the row
     Dim Qualifier               As String        'Qualifier of the row
@@ -1274,41 +1365,38 @@ Private Sub LoadCurvature()
 '------------------------------------------------------------------------------
     'Empty the risk factor store
         ResetStore
-    'Locate the input sheet
-        Set InputSheet = GetSheet(SH_IN_CURV)
-    'Start at the first data row
-        RowIndex = LAYOUT_FIRST_DATA_ROW
 
 '------------------------------------------------------------------------------
 ' READ AND VALIDATE ROWS
 '------------------------------------------------------------------------------
-    'Read and validate each row until the first row whose first two columns are blank
-        Do While Not (IsBlank(TableCell(InputSheet, RowIndex, 1).Value) And _
-            IsBlank(TableCell(InputSheet, RowIndex, 2).Value))
+    'Validate each row; every finding names the sheet row and the ID of the row
+        For Index = 1 To rowCount
+            RowIndex = LAYOUT_FIRST_DATA_ROW + Index - 1
             Source = SH_IN_CURV & " row " & RowIndex
-            RiskClass = ToText(TableCell(InputSheet, RowIndex, 2).Value)
-            Bucket = BucketLabel(TableCell(InputSheet, RowIndex, 3).Value)
-            Qualifier = ToText(TableCell(InputSheet, RowIndex, 4).Value)
-            SubType = ToText(TableCell(InputSheet, RowIndex, 5).Value)
-            RowIsValid = ValidateCommon(RiskClass, Bucket, Source)
+            Reference = RowId(inputRows(Index, 1))
+            RiskClass = ToText(inputRows(Index, 2))
+            Bucket = BucketLabel(inputRows(Index, 3))
+            Qualifier = ToText(inputRows(Index, 4))
+            SubType = ToText(inputRows(Index, 5))
+            RowIsValid = ValidateCommon(RiskClass, Bucket, Source, Reference)
             ' A CSR sub-bucket (10A, 10B) differs only in its delta risk weight: use its bucket
             If RowIsValid And RiskClass = RC_CSR Then Bucket = CsrBucketOf(Bucket)
-            If RowIsValid And (Not IsNumber(TableCell(InputSheet, RowIndex, 6).Value) Or _
-                Not IsNumber(TableCell(InputSheet, RowIndex, 7).Value)) Then
+            If RowIsValid And (Not IsNumber(inputRows(Index, 6)) Or _
+                Not IsNumber(inputRows(Index, 7))) Then
                 LogMessage "ERROR", Source, "CVR up and CVR down must both be numeric; row skipped", _
-                    findingCode:="SBM-CVR-NOT-NUMERIC", _
-                    findingField:=IIf(IsNumber(TableCell(InputSheet, RowIndex, 6).Value), "CVR_Down", "CVR_Up")
+                    findingReference:=Reference, findingCode:="SBM-CVR-NOT-NUMERIC", _
+                    findingField:=IIf(IsNumber(inputRows(Index, 6)), "CVR_Down", "CVR_Up")
                 RowIsValid = False
             End If
-            If RowIsValid And Not IsBlankOrBoolCell(TableCell(InputSheet, RowIndex, 8)) Then
+            If RowIsValid And Not IsBlankOrBool(inputRows(Index, 8)) Then
                 LogMessage "ERROR", Source, "References reporting ccy (RefReportingCcy) must be TRUE, FALSE or blank; row skipped", _
-                    findingCode:="SBM-REF-REPORTING-CCY", findingField:="RefReportingCcy"
+                    findingReference:=Reference, findingCode:="SBM-REF-REPORTING-CCY", findingField:="RefReportingCcy"
                 RowIsValid = False
             End If
             If RowIsValid Then
-                CvrUp = ToDouble(TableCell(InputSheet, RowIndex, 6).Value, 0#)
-                CvrDown = ToDouble(TableCell(InputSheet, RowIndex, 7).Value, 0#)
-                RefersToReportingCcy = CellBool(TableCell(InputSheet, RowIndex, 8))
+                CvrUp = ToDouble(inputRows(Index, 6), 0#)
+                CvrDown = ToDouble(inputRows(Index, 7), 0#)
+                RefersToReportingCcy = ToBool(inputRows(Index, 8), False)
                 Select Case RiskClass
                     Case RC_GIRR
                         ' All curves of a currency are shifted together: one risk factor
@@ -1316,7 +1404,7 @@ Private Sub LoadCurvature()
                         ' (CRR Article 325l(8) and (9))
                         If SubType <> vbNullString And SubType <> "YIELD" Then
                             LogMessage "ERROR", Source, "GIRR curvature takes sub-type YIELD or none: inflation and cross-currency basis have no curvature; row skipped", _
-                                findingCode:="SBM-GIRR-SUBTYPE", findingField:="SubType"
+                                findingReference:=Reference, findingCode:="SBM-GIRR-SUBTYPE", findingField:="SubType"
                             RowIsValid = False
                         End If
                         Qualifier = vbNullString
@@ -1325,12 +1413,12 @@ Private Sub LoadCurvature()
                         ' One curvature risk factor per issuer or commodity: bond and
                         ' CDS curves, and delivery locations, are not separate (CRR Articles
                         ' 325m(4), 325o(4) and 325p(4))
-                        If Not IsNameSubType(RiskClass, SubType, Source, "curvature") Then RowIsValid = False
+                        If Not IsNameSubType(RiskClass, SubType, Source, Reference, "curvature") Then RowIsValid = False
                         SubType = vbNullString
                     Case RC_FX
                         If SubType <> vbNullString Then
                             LogMessage "ERROR", Source, "FX takes no sub-type; row skipped", _
-                                findingCode:="SBM-FX-SUBTYPE", findingField:="SubType"
+                                findingReference:=Reference, findingCode:="SBM-FX-SUBTYPE", findingField:="SubType"
                             RowIsValid = False
                         End If
                         Qualifier = Bucket
@@ -1342,13 +1430,12 @@ Private Sub LoadCurvature()
                 End Select
                 If RowIsValid And Qualifier = vbNullString And RiskClass <> RC_GIRR Then
                     LogMessage "ERROR", Source, "Qualifier (issuer or commodity) is required; row skipped", _
-                        findingCode:="SBM-QUALIFIER-REQUIRED", findingField:="Qualifier"
+                        findingReference:=Reference, findingCode:="SBM-QUALIFIER-REQUIRED", findingField:="Qualifier"
                     RowIsValid = False
                 End If
             End If
             If RowIsValid Then AddRiskFactor RiskClass, Bucket, Qualifier, SubType, 0#, 0#, CvrUp, CvrDown, vbNullString
-            RowIndex = RowIndex + 1
-        Loop
+        Next Index
 
 End Sub
 
