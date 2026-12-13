@@ -2601,9 +2601,10 @@ Private Function ExecuteRun() As Boolean
 '     - opens a write window, clears the outputs and empties the log kept in
 '     memory
 '     - loads the parameters, runs SBM, DRC and RRAO, each on the rows of its
-'     input sheets that ReadInputRows returns, writes Out_DRC (WriteDrcOutput)
-'     after the DRC, writes the summary and writes the lines of the log to the
-'     Log sheet (WriteLog)
+'     input sheets that ReadInputRows returns, writes Out_Buckets and
+'     Out_RiskClass (WriteSbmBucketOutput, WriteSbmRiskClassOutput) after the
+'     SBM and Out_DRC (WriteDrcOutput) after the DRC, writes the summary and
+'     writes the lines of the log to the Log sheet (WriteLog)
 '     - on an error, stores it in the status, logs it, writes the lines of the
 '     log and clears the result sheets again
 '     - closes the write window, restores the settings and marks the run idle
@@ -2673,6 +2674,8 @@ Private Function ExecuteRun() As Boolean
         VegaRows = ReadInputRows(SH_IN_VEGA, SBM_VEGA_COLUMNS, VegaCount)
         CurvatureRows = ReadInputRows(SH_IN_CURV, SBM_CURV_COLUMNS, CurvatureCount, SBM_CURV_FLAG_COLUMN)
         RunSBM DeltaRows, DeltaCount, VegaRows, VegaCount, CurvatureRows, CurvatureCount
+        WriteSbmBucketOutput
+        WriteSbmRiskClassOutput
         InputRows = ReadInputRows(SH_IN_DRC, DRC_INPUT_COLUMNS, InputCount)
         RunDRC InputRows, InputCount
         WriteDrcOutput

@@ -85,7 +85,7 @@ docs/          methodology, workbook guide, validation, assets
 | `src/modules/CORE_DRC` | Default risk charge for non-securitizations |
 | `src/modules/CORE_RRAO` | Residual risk add-on |
 | `src/modules/CORE_Input` | Input layer: `ReadInputRows` reads the rows of an input sheet into an array for a calculation module |
-| `src/modules/CORE_Output` | Output layer: `WriteLog` writes the lines of the run to `Log` when a run or a validation ends, and `WriteDrcOutput` writes `Out_DRC` after the DRC is calculated |
+| `src/modules/CORE_Output` | Output layer: `WriteLog` writes the lines of the run to `Log` when a run or a validation ends, `WriteSbmBucketOutput` and `WriteSbmRiskClassOutput` write `Out_Buckets` and `Out_RiskClass` after the sensitivities-based method is calculated, and `WriteDrcOutput` writes `Out_DRC` after the DRC is calculated |
 | `src/modules/M_Main` | `RunFRTB`, `RunFRTB_Silent`, `ClearOutputs`; Results and Out_Summary |
 | `src/modules/M_Setup` | `BuildWorkbook`, `FinishWorkbook`, `AddNavigationBars`, `ResetParameters`, `LoadSampleData` |
 | `src/modules/M_Dev` | `Dev_ExportModules`: export the modules back to their folders |

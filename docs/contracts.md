@@ -972,7 +972,7 @@ Thirteen rows, in this order.
 
 ### `Out_RiskClass`: Capital by risk class
 
-Written by `CORE_SBM.WriteRiskClassOutput`.
+Written by `CORE_Output.WriteSbmRiskClassOutput`.
 
 | Column | Caption | Key | Type | Unit | Meaning | Blank |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -987,7 +987,7 @@ Forty-five rows: one per risk class, component and scenario, in that order. A ri
 
 ### `Out_Buckets`: Bucket aggregation
 
-Written by `CORE_SBM.WriteBucketRow`.
+Written by `CORE_Output.WriteSbmBucketOutput`.
 
 | Column | Caption | Key | Type | Unit | Meaning | Blank |
 | --- | --- | --- | --- | --- | --- | --- |

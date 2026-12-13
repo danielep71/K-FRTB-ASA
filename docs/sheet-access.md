@@ -24,7 +24,7 @@ module can only get such a value from a procedure the check already counts, or f
 
 ## Plan
 
-40 procedures of the calculation modules reach a worksheet.
+33 procedures of the calculation modules reach a worksheet.
 
 | Step | What moves | State | Procedures to move |
 | --- | --- | --- | --- |
@@ -33,7 +33,7 @@ module can only get such a value from a procedure the check already counts, or f
 | 3. RRAO | `CORE_Input.ReadInputRows` reads `In_RRAO` into an array; `RunRRAO` works on the array and names each finding by the ID of its row | Done | 0 |
 | 4. DRC | `CORE_Input.ReadInputRows` reads `In_DRC` into an array; `RunDRC` works on the array and keeps the obligor rows and the bucket rows in memory; `CORE_Output.WriteDrcOutput` writes `Out_DRC` | Done | 0 |
 | 5. Sensitivity inputs | `CORE_Input.ReadInputRows` reads `In_Delta`, `In_Vega` and `In_Curvature` into arrays, with a number that shows TRUE or FALSE in the flag column of `In_Curvature` read as that flag; the three loaders of `CORE_SBM` work on the arrays and name each finding by the ID of its row | Done | 0 |
-| 6. Sensitivity outputs | `CORE_SBM` keeps the bucket rows and the risk class rows in memory; the output layer writes `Out_Buckets` and `Out_RiskClass` | Open | 7 |
+| 6. Sensitivity outputs | `RunSBM` keeps the bucket rows in memory; `CORE_Output.WriteSbmBucketOutput` and `CORE_Output.WriteSbmRiskClassOutput` write `Out_Buckets` and `Out_RiskClass` from the rows that `CORE_SBM` returns | Done | 0 |
 | 7. The total | The best scenario, the multipliers and the total move from `M_Main.WriteSummary` to a calculation module; the output layer writes `Out_Summary` and `Results`. `M_Main` is not a calculation module, so this step has no procedure in the tables | Open | 0 |
 | 8. Parameters | The input layer reads the tagged tables of `Control` and the `P_*` sheets into arrays; the loaders of `CORE_Params` work on the arrays | Open | 13 |
 | 9. The helpers of `CORE_Util` | The procedures of `CORE_Util` that hold a sheet move to the sheet layer, and `CORE_Util` keeps the conversions and the lists. The tables are then empty; an Excel check and the run time of the large portfolio of #438 close the plan | Open | 20 |
@@ -71,17 +71,7 @@ None of its 3 procedures reaches a worksheet.
 
 ### CORE_SBM
 
-7 of its 32 procedures reach a worksheet.
-
-| Procedure | What it reads or writes | How it reaches a worksheet | Step |
-| --- | --- | --- | --- |
-| `RunSBM` | Calls the three loaders, the calculation and the writers of `Out_Buckets` and `Out_RiskClass` | Calls: `ComputeComponent`, `FormatBucketOutput`, `ResetBucketOutput`, `WriteRiskClassOutput` | 6 |
-| `ComputeComponent` | Calls the calculation of each risk class, which writes a row per bucket | Calls: `ComputeRiskClass` | 6 |
-| `ComputeRiskClass` | Calculates a risk class and writes a row of `Out_Buckets` per bucket and scenario | Calls: `WriteBucketRow` | 6 |
-| `ResetBucketOutput` | Clears `Out_Buckets` and writes its header | Its code: `As Object`. Calls: `CORE_Util.ClearTableArea`, `CORE_Util.GetSheet`, `CORE_Util.WriteTableHeader` | 6 |
-| `FormatBucketOutput` | Formats the rows of `Out_Buckets` | Its code: `As Object`, `.Range`, `.HorizontalAlignment`. Calls: `CORE_Util.FormatDataRows`, `CORE_Util.GetSheet`, `CORE_Util.TableCell` | 6 |
-| `WriteBucketRow` | Writes a row of `Out_Buckets` | Its code: `As Object`, `.Value`. Calls: `CORE_Util.GetSheet`, `CORE_Util.TableCell` | 6 |
-| `WriteRiskClassOutput` | Writes `Out_RiskClass` and formats it | Its code: `As Object`, `.Value`, `.Range`, `.HorizontalAlignment`. Calls: `CORE_Util.ClearTableArea`, `CORE_Util.FormatDataRows`, `CORE_Util.GetSheet`, `CORE_Util.TableCell`, `CORE_Util.WriteTableHeader` | 6 |
+None of its 31 procedures reaches a worksheet.
 
 ### CORE_Util
 
@@ -120,7 +110,7 @@ These modules may reach a worksheet; the check does not limit them.
 | Module | Role |
 | --- | --- |
 | `CORE_Input` | The input layer: reads the rows of the five input sheets into arrays for the calculation modules |
-| `CORE_Output` | The output layer: writes what the calculation modules hold in memory to the output sheets; today the `Log` and `Out_DRC` |
+| `CORE_Output` | The output layer: writes what the calculation modules hold in memory to the output sheets; today the `Log`, `Out_Buckets`, `Out_RiskClass` and `Out_DRC` |
 | `M_Dev` | Development macros, left out of the production build |
 | `M_Main` | The run, **Validate inputs**, **Clear outputs**, the ribbon and the buttons; it also holds the total and the writers of `Out_Summary` and `Results` until step 7 |
 | `M_Setup` | Builds the workbook: the sheets, the default parameters, the sample and the expected values |

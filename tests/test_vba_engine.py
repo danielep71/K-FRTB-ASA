@@ -8,6 +8,7 @@ show that the engine logic is right, not that Excel compiles or runs it.
 
 from __future__ import annotations
 
+import itertools
 import math
 from typing import Any
 
@@ -924,6 +925,31 @@ def test_branches_outside_the_sample_reconcile(lo_default_path, tmp_path):
     summary = {r[0]: r[1] for r in sheet_rows(result, "Out_Summary")}
     assert summary["DRC_NONSEC"] == pytest.approx(0.06 * 165_000)
     assert summary["RRAO"] == pytest.approx(1_000)
+
+
+def test_more_bucket_rows_than_the_first_block_are_all_written(lo_default_path, tmp_path):
+    # CORE_SBM keeps the bucket rows of a run in memory and the output layer writes them in one pass
+    # (#475). The module makes room for 256 rows at first and doubles the room when it is full: 100
+    # FX buckets give 300 delta rows and 300 curvature rows, which cross that limit twice
+    codes = ["".join(parts) for parts in itertools.product("QXZ", "ABCDEFGHIJ", "KLMN")][:100]
+    rows = {
+        "In_Delta": [[f"M{i}", "FX", code, code, None, None, (-1) ** i * 1000 * (i + 1)]
+                     for i, code in enumerate(codes)],
+        "In_Curvature": [[f"K{i}", "FX", code, code, None, 500 * (i + 1), 200 * (i + 1), None]
+                         for i, code in enumerate(codes)],
+    }
+    result = run_rows(lo_default_path, tmp_path, "sbm-many", rows)
+    assert reconcile(result) == []
+    assert log_rows(result, "ERROR") == []
+    written = sheet_rows(result, "Out_Buckets")
+    assert len(written) == 600
+    # The rows come in the order of the calculation: component, then scenario, then bucket
+    assert [r[:3] for r in written[::100]] == [("FX", component, scenario) for component in ("DELTA", "CURVATURE")
+                                              for scenario in ("LOW", "MEDIUM", "HIGH")]
+    assert all(isinstance(r[4], (int, float)) and isinstance(r[6], int) for r in written)
+    assert {(r[0], r[1], r[2]): r[4] for r in sheet_rows(result, "Out_RiskClass") if r[0] == "FX"} == {
+        ("FX", component, scenario): (0 if component == "VEGA" else 100)
+        for component in ("DELTA", "VEGA", "CURVATURE") for scenario in ("LOW", "MEDIUM", "HIGH")}
 
 
 def test_empty_inputs_give_zero_capital(lo_default_path, tmp_path):

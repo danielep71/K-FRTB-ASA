@@ -317,6 +317,13 @@ Unreleased describe integrated work, not a published version.
   value. A finding of a row names the sheet row and the ID of its row. The results, the output
   sheets and the `Log` are the same. Six procedures leave the list of the map, which has 40
   procedures.
+- The sensitivities-based method keeps its bucket rows in memory, and `CORE_SBM` no longer reaches
+  a worksheet (#475, step 6 of the [plan](docs/sheet-access.md)). `RunSBM` writes no sheet:
+  `CORE_SBM.SbmBucketRows` and `CORE_SBM.SbmRiskClassRows` return the rows of the last run, and
+  `CORE_Output.WriteSbmBucketOutput` and `CORE_Output.WriteSbmRiskClassOutput`, which `M_Main`
+  calls after `RunSBM`, write `Out_Buckets` and `Out_RiskClass` in one pass each, where `CORE_SBM`
+  wrote `Out_Buckets` cell by cell. The results, the output sheets and the `Log` are the same.
+  The seven procedures of `CORE_SBM` leave the list of the map, which has 33 procedures.
 
 ### Fixed
 

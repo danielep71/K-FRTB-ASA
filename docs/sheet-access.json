@@ -9,7 +9,7 @@
   ],
   "other_modules": {
     "CORE_Input": "The input layer: reads the rows of the five input sheets into arrays for the calculation modules",
-    "CORE_Output": "The output layer: writes what the calculation modules hold in memory to the output sheets; today the `Log` and `Out_DRC`",
+    "CORE_Output": "The output layer: writes what the calculation modules hold in memory to the output sheets; today the `Log`, `Out_Buckets`, `Out_RiskClass` and `Out_DRC`",
     "M_Dev": "Development macros, left out of the production build",
     "M_Main": "The run, **Validate inputs**, **Clear outputs**, the ribbon and the buttons; it also holds the total and the writers of `Out_Summary` and `Results` until step 7",
     "M_Setup": "Builds the workbook: the sheets, the default parameters, the sample and the expected values"
@@ -48,8 +48,8 @@
     {
       "id": 6,
       "title": "Sensitivity outputs",
-      "what": "`CORE_SBM` keeps the bucket rows and the risk class rows in memory; the output layer writes `Out_Buckets` and `Out_RiskClass`",
-      "done": false
+      "what": "`RunSBM` keeps the bucket rows in memory; `CORE_Output.WriteSbmBucketOutput` and `CORE_Output.WriteSbmRiskClassOutput` write `Out_Buckets` and `Out_RiskClass` from the rows that `CORE_SBM` returns",
+      "done": true
     },
     {
       "id": 7,
@@ -120,41 +120,6 @@
       "procedure": "CORE_Params.LoadRrao",
       "access": "Reads `[RRAO_RW]` of `P_RRAO`",
       "step": 8
-    },
-    {
-      "procedure": "CORE_SBM.RunSBM",
-      "access": "Calls the three loaders, the calculation and the writers of `Out_Buckets` and `Out_RiskClass`",
-      "step": 6
-    },
-    {
-      "procedure": "CORE_SBM.ComputeComponent",
-      "access": "Calls the calculation of each risk class, which writes a row per bucket",
-      "step": 6
-    },
-    {
-      "procedure": "CORE_SBM.ComputeRiskClass",
-      "access": "Calculates a risk class and writes a row of `Out_Buckets` per bucket and scenario",
-      "step": 6
-    },
-    {
-      "procedure": "CORE_SBM.ResetBucketOutput",
-      "access": "Clears `Out_Buckets` and writes its header",
-      "step": 6
-    },
-    {
-      "procedure": "CORE_SBM.FormatBucketOutput",
-      "access": "Formats the rows of `Out_Buckets`",
-      "step": 6
-    },
-    {
-      "procedure": "CORE_SBM.WriteBucketRow",
-      "access": "Writes a row of `Out_Buckets`",
-      "step": 6
-    },
-    {
-      "procedure": "CORE_SBM.WriteRiskClassOutput",
-      "access": "Writes `Out_RiskClass` and formats it",
-      "step": 6
     },
     {
       "procedure": "CORE_Util.SheetExists",
