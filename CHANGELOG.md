@@ -90,8 +90,22 @@ Unreleased describe integrated work, not a published version.
   calculation module and on a procedure of the list that no longer reaches a worksheet, so the list
   only shrinks; `tests/tooling/test_sheet_access.py` tests it with one deliberate defect of each
   kind. No VBA changes: the plan has nine steps, and this is the first.
+- A check of the preview image (#501). `tools/social_preview.py` compares every figure and scenario
+  bar of `docs/assets/FRTB_social_preview.html` with the expected values of the sample in
+  `M_Setup` and its version with `APP_VERSION`, and checks that `FRTB_social_preview.png` is
+  1280 x 640 and was rendered from the HTML as it is: the render, `--render`, stores the SHA-256 of
+  the HTML in the PNG. The repository check runs it, and `tests/tooling/test_social_preview.py`
+  tests it with one deliberate defect of each kind.
 
 ### Changed
+
+- The preview image and the website page show the CRR3 engine (#501). The image had the figures of
+  the Basel MAR engine, total 3,877,793; it now shows the sample under the EU CRR3: total
+  2,910,216, the SBM of the three scenarios, the SBM after the 0.9 multiplier, DRC 188,543, RRAO
+  77,500 and the five risk classes of the low scenario, with the label EU CRR3 and the version of
+  the workbook. On `index.html` the formula names the 0.9 multiplier of the SBM, the note names
+  the EU CRR3 and the tag `basel-mar-final`, and the parameter sheets are described with their CRR
+  article references.
 
 - `release/v0.4.0` is the active integration branch, for v0.4.0 — Calculation engine completion and
   repository maintenance (#451). It starts at the commit tagged `v0.3.0`. Dependabot, the integrity
