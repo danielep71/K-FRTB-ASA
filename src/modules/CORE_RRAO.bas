@@ -23,8 +23,8 @@ Option Private Module
 '   Nothing at module level
 '
 ' BEHAVIOR
-'   Reads the rows of In_RRAO, logs the rows it rejects and keeps two totals of the
-'   last run: the add-on, and the add-on before the multipliers.
+'   Takes the rows of In_RRAO as an array, logs the rows it rejects and keeps two
+'   totals of the last run: the add-on, and the add-on before the multipliers.
 '
 ' ERROR POLICY
 '   Invalid rows are logged as ERROR and skipped.
@@ -43,15 +43,23 @@ Option Private Module
 '   The module also runs in LibreOffice Calc with VBA support for the automated
 '   tests. It needs no references beyond the defaults.
 '
+'   The module does not reach a worksheet (#475): the caller reads the rows with
+'   CORE_Input.ReadInputRows and passes them to RunRRAO.
+'
 ' PUBLIC SURFACE
-'   RunRRAO; RraoTotal; RraoBeforeMultiplier.
+'   RunRRAO; RraoTotal; RraoBeforeMultiplier; RRAO_INPUT_COLUMNS.
 '
 ' STATE OWNERSHIP
-'   Owns the two totals of the last run. Reads In_RRAO and logs rejected rows.
+'   Owns the two totals of the last run. Logs rejected rows.
 '
 ' UPDATED
-'   2026-12-12
+'   2026-12-13
 '------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' PUBLIC CONSTANTS
+'------------------------------------------------------------------------------
+    Public Const RRAO_INPUT_COLUMNS As Long = 3 'Columns of In_RRAO the calculation reads: ID, category, gross notional
 
 '------------------------------------------------------------------------------
 ' PRIVATE STATE
@@ -144,7 +152,7 @@ Public Function RraoBeforeMultiplier() As Double
 
 End Function
 
-Public Sub RunRRAO()
+Public Sub RunRRAO(ByRef inputRows As Variant, ByVal rowCount As Long)
 
 '
 '------------------------------------------------------------------------------
@@ -159,34 +167,41 @@ Public Sub RunRRAO()
 '   must show in the Log and not stop the run.
 '
 ' INPUTS
-'   None
+'   inputRows
+'     Rows of In_RRAO as CORE_Input.ReadInputRows returns them: an array (1 To
+'     rowCount, 1 To RRAO_INPUT_COLUMNS) of the ID, the category and the gross
+'     notional of each row; it is not read when rowCount is 0
+'
+'   rowCount
+'     Number of rows
 '
 ' RETURNS
 '   Nothing. The totals are read with RraoTotal and RraoBeforeMultiplier.
 '
 ' BEHAVIOR
-'   Walks the rows of In_RRAO from the first data row to the first row whose first
-'   two columns are blank. For each row:
+'   Walks the rows. For each row:
 '     - an unknown category is logged as ERROR and skipped
 '     - a gross notional that is not a number is logged as ERROR and skipped
 '     - a negative gross notional is logged as ERROR and skipped
 '     - otherwise the risk weight of the category times the gross notional is
 '       added to the total before the multipliers, and the same amount times the
 '       multiplier of the category to the total
+'   A finding names the sheet row, the first data row for row 1, and the ID of the
+'   row.
 '
 ' ERROR POLICY
-'   Does not raise for a bad row. Errors from the callees (for example a missing
-'   sheet) are not handled here.
+'   Does not raise for a bad row.
 '
 ' DEPENDENCIES
-'   GetSheet, TableCell, IsBlank, IsNumber, ToText, ToDouble, LogMessage (CORE_Util);
-'   RraoRiskWeight, RraoMultiplier (CORE_Params).
+'   IsNumber, ToText, ToDouble, RowId, LogMessage (CORE_Util); RraoRiskWeight,
+'   RraoMultiplier (CORE_Params).
 '
 ' NOTES
-'   The parameters must be loaded before the call.
+'   The parameters must be loaded before the call. The procedure does not reach a
+'   worksheet (#475).
 '
 ' UPDATED
-'   2026-12-12
+'   2026-12-13
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -194,9 +209,10 @@ Public Sub RunRRAO()
 '------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_RRAO.RunRRAO"
 
-    Dim InputSheet              As Object       'In_RRAO sheet
-    Dim RowIndex                As Long         'Row being read
+    Dim Index                   As Long         'Row of inputRows being read
+    Dim RowIndex                As Long         'Sheet row of that row
     Dim Source                  As String       'Row reference for the Log
+    Dim Reference               As String       'ID of the row for the Log
     Dim Category                As String       'Residual risk category of the row
     Dim RiskWeight              As Double       'Risk weight of the category
     Dim Calculated              As Double       'Gross notional of the row times the risk weight
@@ -208,39 +224,34 @@ Public Sub RunRRAO()
     'Start the totals at zero
         mTotal = 0#
         mGross = 0#
-    'Locate the input sheet
-        Set InputSheet = GetSheet(SH_IN_RRAO)
-    'Start at the first data row
-        RowIndex = LAYOUT_FIRST_DATA_ROW
 
 '------------------------------------------------------------------------------
-' PROCESS ROWS
+' SUM ROWS
 '------------------------------------------------------------------------------
-    'Read rows until the first two columns are both blank
-        Do While Not (IsBlank(TableCell(InputSheet, RowIndex, 1).Value) And _
-            IsBlank(TableCell(InputSheet, RowIndex, 2).Value))
-            'Name the row for the Log
+    'Walk the rows
+        For Index = 1 To rowCount
+            'Name the row for the Log by its sheet row and its ID
+            RowIndex = LAYOUT_FIRST_DATA_ROW + Index - 1
             Source = SH_IN_RRAO & " row " & RowIndex
+            Reference = RowId(inputRows(Index, 1))
             'Look up the risk weight of the category
-            Category = ToText(TableCell(InputSheet, RowIndex, 2).Value)
+            Category = ToText(inputRows(Index, 2))
             RiskWeight = RraoRiskWeight(Category, Found)
             'Log and skip a row that cannot be used, add the others
             If Not Found Then
                 LogMessage "ERROR", Source, "Unknown RRAO category '" & Category & "'; row skipped", _
-                    findingCode:="RRAO-CATEGORY-UNKNOWN", findingField:="Category"
-            ElseIf Not IsNumber(TableCell(InputSheet, RowIndex, 3).Value) Then
+                    findingReference:=Reference, findingCode:="RRAO-CATEGORY-UNKNOWN", findingField:="Category"
+            ElseIf Not IsNumber(inputRows(Index, 3)) Then
                 LogMessage "ERROR", Source, "Gross notional is not numeric; row skipped", _
-                    findingCode:="RRAO-NOTIONAL-NOT-NUMERIC", findingField:="GrossNotional"
-            ElseIf ToDouble(TableCell(InputSheet, RowIndex, 3).Value, 0#) < 0# Then
+                    findingReference:=Reference, findingCode:="RRAO-NOTIONAL-NOT-NUMERIC", findingField:="GrossNotional"
+            ElseIf ToDouble(inputRows(Index, 3), 0#) < 0# Then
                 LogMessage "ERROR", Source, "Gross notional must be non-negative; row skipped", _
-                    findingCode:="RRAO-NOTIONAL-NEGATIVE", findingField:="GrossNotional"
+                    findingReference:=Reference, findingCode:="RRAO-NOTIONAL-NEGATIVE", findingField:="GrossNotional"
             Else
-                Calculated = RiskWeight * ToDouble(TableCell(InputSheet, RowIndex, 3).Value, 0#)
+                Calculated = RiskWeight * ToDouble(inputRows(Index, 3), 0#)
                 mGross = mGross + Calculated
                 mTotal = mTotal + Calculated * RraoMultiplier(Category)
             End If
-            'Move to the next row
-            RowIndex = RowIndex + 1
-        Loop
+        Next Index
 
 End Sub

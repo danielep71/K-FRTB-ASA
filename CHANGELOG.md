@@ -277,6 +277,14 @@ Unreleased describe integrated work, not a published version.
   `CORE_Util`, and `ValidateCommon` and `IsNameSubType` of `CORE_SBM`, which reached a worksheet
   only through the log. A workbook needs the new module: build it from the source, or import
   `src/modules/CORE_Output.bas` with the other modules.
+- The residual risk add-on is calculated on an array, and `CORE_RRAO` no longer reaches a worksheet
+  (#475, step 3 of the [plan](docs/sheet-access.md)). The new module `CORE_Input` is the input
+  layer: `ReadInputRows` reads the rows of an input sheet at once, up to the first row whose first
+  two cells are blank, as before. `M_Main` reads `In_RRAO` with it and passes the rows to `RunRRAO`,
+  which now takes them as arguments; a finding names the sheet row and the ID of its row, which
+  `CORE_Util.RowId` gives as the text the `Log` showed before. The results and the `Log` are the
+  same. `RunRRAO` leaves the list of the map, which has 50 procedures. A workbook needs the new
+  module `CORE_Input` too.
 
 ### Fixed
 

@@ -53,8 +53,9 @@ Option Explicit
 ' DEPENDENCIES
 '   CORE_Params, CORE_SBM, CORE_DRC and CORE_RRAO for the calculation;
 '   CORE_Util and
-'   CORE_Config for sheets, layout, palette and the log, and CORE_Output to write
-'   the log to its sheet; M_Setup for the
+'   CORE_Config for sheets, layout, palette and the log, CORE_Input to read the
+'   input rows for a calculation module and CORE_Output to write the log to its
+'   sheet; M_Setup for the
 '   navigation toggle of
 '   the ribbon (SetNavigationVisible).
 '
@@ -1204,7 +1205,8 @@ Private Function ExecuteValidation() As Boolean
 '       settings
 '     - opens a write window and empties the log kept in memory
 '     - loads the parameters and reads the rows of SBM, DRC and RRAO without
-'       calculating (ValidateSBM, RunDRC with validateOnly, RunRRAO)
+'       calculating (ValidateSBM, RunDRC with validateOnly, RunRRAO on the rows of
+'       In_RRAO that ReadInputRows returns)
 '     - logs the counts, or the error that stopped it, and writes the lines of the
 '       log to the Log sheet (WriteLog), in both cases
 '     - closes the write window, restores the settings and marks the workbook idle
@@ -1214,7 +1216,8 @@ Private Function ExecuteValidation() As Boolean
 '
 ' DEPENDENCIES
 '   SetBusy, CaptureSettings, RestoreSettings, BeginWrite, EndWrite, ResetLog,
-'   LogMessage, WriteLog, LoadAllParameters, ValidateSBM, RunDRC, RunRRAO.
+'   LogMessage, WriteLog, LoadAllParameters, ValidateSBM, RunDRC, ReadInputRows,
+'   RunRRAO.
 '
 ' NOTES
 '   RunRRAO only adds up its total, which the summary of the next run rewrites.
@@ -1237,6 +1240,8 @@ Private Function ExecuteValidation() As Boolean
     Dim Opened                  As Boolean       'True once the write window is open
     Dim ErrorNumber             As Long          'Primary error; 0 for none
     Dim ErrorDescription        As String        'Description of the primary error
+    Dim InputRows               As Variant       'Rows of an input sheet, read for a calculation module
+    Dim InputCount              As Long          'Number of those rows
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
@@ -1260,7 +1265,8 @@ Private Function ExecuteValidation() As Boolean
         LoadAllParameters
         ValidateSBM
         RunDRC True
-        RunRRAO
+        InputRows = ReadInputRows(SH_IN_RRAO, RRAO_INPUT_COLUMNS, InputCount)
+        RunRRAO InputRows, InputCount
     'Log the counts
         LogMessage "INFO", "ValidateInputs", "Validated with " & LogErrorCount() & " error(s) and " & _
             LogWarningCount() & " warning(s); nothing was calculated", findingCode:="RUN-VALIDATION-FINISHED"
@@ -2583,8 +2589,9 @@ Private Function ExecuteRun() As Boolean
 '     settings
 '     - opens a write window, clears the outputs and empties the log kept in
 '     memory
-'     - loads the parameters, runs SBM, DRC and RRAO, writes the summary and
-'     writes the lines of the log to the Log sheet (WriteLog)
+'     - loads the parameters, runs SBM, DRC and RRAO, the last on the rows of
+'     In_RRAO that ReadInputRows returns, writes the summary and writes the
+'     lines of the log to the Log sheet (WriteLog)
 '     - on an error, stores it in the status, logs it, writes the lines of the
 '     log and clears the result sheets again
 '     - closes the write window, restores the settings and marks the run idle
@@ -2594,8 +2601,8 @@ Private Function ExecuteRun() As Boolean
 '   ignores its own errors.
 '
 ' DEPENDENCIES
-'   CORE_Params, CORE_SBM, CORE_DRC, CORE_RRAO, CORE_Util and CORE_Output, and
-'   the helpers of this module for the Excel
+'   CORE_Params, CORE_SBM, CORE_DRC, CORE_RRAO, CORE_Util, CORE_Input and
+'   CORE_Output, and the helpers of this module for the Excel
 '   settings, the busy state, the clearing of the outputs and the summary.
 '
 ' NOTES
@@ -2620,6 +2627,8 @@ Private Function ExecuteRun() As Boolean
     Dim Opened                  As Boolean       'True once the write window is open
     Dim ErrorNumber             As Long          'Primary error; 0 for none
     Dim ErrorDescription        As String        'Description of the primary error
+    Dim InputRows               As Variant       'Rows of an input sheet, read for a calculation module
+    Dim InputCount              As Long          'Number of those rows
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
@@ -2644,7 +2653,8 @@ Private Function ExecuteRun() As Boolean
         LoadAllParameters
         RunSBM
         RunDRC
-        RunRRAO
+        InputRows = ReadInputRows(SH_IN_RRAO, RRAO_INPUT_COLUMNS, InputCount)
+        RunRRAO InputRows, InputCount
     'Summarize the capital and record the status
         WriteSummary
         LogMessage "INFO", "RunFRTB", "Finished with " & LogErrorCount() & " error(s) and " & LogWarningCount() & _
