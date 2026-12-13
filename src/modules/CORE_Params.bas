@@ -56,7 +56,7 @@ Option Private Module
 '   source, and M_Setup only writes their defaults.
 '
 ' UPDATED
-'   2026-12-12
+'   2026-12-13
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -279,12 +279,14 @@ Private Sub LoadSettings()
 '   Reads the SETTINGS table of Control as key and value pairs, then stores:
 '     - REPORTING_CCY in upper case, EUR when the key is absent
 '     - GIRR_SPECIFIED_CCY_DISCRETION, FX_SPECIFIED_PAIR_DISCRETION, FX_CURVATURE_DIVISOR
-'       and FX_CURVATURE_DIVISOR_ALL, each False when the key is absent
+'       and FX_CURVATURE_DIVISOR_ALL, each False when the key is absent or its value is
+'       blank
 '     - MARKET_RISK_MULTIPLIER, a required number greater than zero
 '
 ' ERROR POLICY
-'   Raises vbObjectError + ERR_APP when MARKET_RISK_MULTIPLIER is zero or negative.
-'   ReadKeyValues raises when the SETTINGS table is missing, and KVNumber when
+'   Raises vbObjectError + ERR_APP when REPORTING_CCY has a row and a blank value, or
+'   MARKET_RISK_MULTIPLIER is zero or negative. ReadKeyValues raises when the SETTINGS
+'   table is missing, KVBool when a switch is neither blank nor a flag, and KVNumber when
 '   MARKET_RISK_MULTIPLIER is missing, blank or not a number.
 '
 ' DEPENDENCIES
@@ -296,7 +298,7 @@ Private Sub LoadSettings()
 '   495v of Delegated Regulation (EU) 2026/1221, which it calibrates outside the workbook.
 '
 ' UPDATED
-'   2026-12-12
+'   2026-12-13
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -311,13 +313,17 @@ Private Sub LoadSettings()
 '------------------------------------------------------------------------------
     'Read the SETTINGS table of the Control sheet
         Set KeyValues = ReadKeyValues(SH_CONTROL, "SETTINGS")
-    'Store the reporting currency in upper case
+    'Store the reporting currency in upper case and reject a blank one
         mReportingCcy = UCase$(KVText(KeyValues, "REPORTING_CCY", "EUR"))
+        If mReportingCcy = vbNullString Then
+            Err.Raise vbObjectError + ERR_APP, "LoadSettings", _
+                "[SETTINGS] (" & SH_CONTROL & "): REPORTING_CCY is blank"
+        End If
     'Store the discretion and divisor switches
-        mGirrSpecifiedOn = KVBool(KeyValues, "GIRR_SPECIFIED_CCY_DISCRETION", False)
-        mFxSpecifiedOn = KVBool(KeyValues, "FX_SPECIFIED_PAIR_DISCRETION", False)
-        mFxCurvDivisorOn = KVBool(KeyValues, "FX_CURVATURE_DIVISOR", False)
-        mFxCurvDivisorAllOn = KVBool(KeyValues, "FX_CURVATURE_DIVISOR_ALL", False)
+        mGirrSpecifiedOn = KVBool(KeyValues, "GIRR_SPECIFIED_CCY_DISCRETION", False, SH_CONTROL)
+        mFxSpecifiedOn = KVBool(KeyValues, "FX_SPECIFIED_PAIR_DISCRETION", False, SH_CONTROL)
+        mFxCurvDivisorOn = KVBool(KeyValues, "FX_CURVATURE_DIVISOR", False, SH_CONTROL)
+        mFxCurvDivisorAllOn = KVBool(KeyValues, "FX_CURVATURE_DIVISOR_ALL", False, SH_CONTROL)
     'Store the multiplier of the total requirement and reject zero or a negative number
         mMarketRiskMult = KVNumber(KeyValues, "MARKET_RISK_MULTIPLIER", SH_CONTROL)
         If mMarketRiskMult <= 0# Then
@@ -362,17 +368,18 @@ Private Sub LoadGeneral()
 ' ERROR POLICY
 '   Raises (CORE_Util) when a table or a required key is missing, a value is blank or not
 '   a number, or a vertex list is empty or has a blank or non-numeric entry. Raises
-'   vbObjectError + ERR_APP when SBM_MULTIPLIER is zero or negative.
+'   vbObjectError + ERR_APP when a risk class and bucket are on two rows of VEGA_RW, or
+'   SBM_MULTIPLIER is zero or negative.
 '
 ' DEPENDENCIES
 '   ReadKeyValues, ReadTable, KVNumber, KVText, TableNumber, ToText, BucketLabel,
-'   ParseNumberList (CORE_Util); SH_P_GENERAL, ERR_APP (CORE_Config).
+'   KeyExists, AddKey, ParseNumberList (CORE_Util); SH_P_GENERAL, ERR_APP (CORE_Config).
 '
 ' NOTES
 '   None
 '
 ' UPDATED
-'   2026-12-12
+'   2026-12-13
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -385,6 +392,8 @@ Private Sub LoadGeneral()
     Dim RowCount                As Long         'Rows of the table
     Dim ColumnCount             As Long         'Columns of the table
     Dim RowIndex                As Long         'Row being read
+    Dim SeenRows                As Collection   'Row of each risk class and bucket read so far
+    Dim RowKey                  As String       'Risk class and bucket of the row
 
 '------------------------------------------------------------------------------
 ' READ CORRELATION SCENARIOS
@@ -412,10 +421,18 @@ Private Sub LoadGeneral()
             ReDim mVegaRWBucket(1 To RowCount)
             ReDim mVegaRWValue(1 To RowCount)
         End If
-    'Store the risk class, bucket label and risk weight of each row
+    'Store the risk class, bucket label and risk weight of each row and reject a risk class and bucket on two rows
+        Set SeenRows = New Collection
         For RowIndex = 1 To RowCount
             mVegaRWClass(RowIndex) = ToText(TableData(RowIndex, 1))
             mVegaRWBucket(RowIndex) = BucketLabel(TableData(RowIndex, 2))
+            RowKey = mVegaRWClass(RowIndex) & "|" & mVegaRWBucket(RowIndex)
+            If KeyExists(SeenRows, RowKey) Then
+                Err.Raise vbObjectError + ERR_APP, "LoadGeneral", _
+                    "[VEGA_RW] data row " & RowIndex & " (" & SH_P_GENERAL & "): the risk class " & _
+                    mVegaRWClass(RowIndex) & " and bucket " & mVegaRWBucket(RowIndex) & " repeat"
+            End If
+            AddKey SeenRows, RowKey, RowIndex
             mVegaRWValue(RowIndex) = TableNumber(TableData, RowIndex, 3, SH_P_GENERAL, "VEGA_RW")
         Next RowIndex
 
@@ -469,7 +486,8 @@ Private Sub LoadGirr()
 '
 ' BEHAVIOR
 '   In order:
-'     - reads the GIRR_RW table into a tenor array and a risk weight array
+'     - reads the GIRR_RW table into a tenor array and a risk weight array, and checks
+'       that every vertex of GIRR_TENORS has a row
 '     - reads THETA, RHO_FLOOR, RHO_DIFF_CURVE, RHO_INFLATION, RHO_XCCY, RW_INFLATION,
 '       RW_XCCY, GAMMA and SPECIFIED_DIVISOR from GIRR_PARAMS
 '     - reads INFLATION_RISK_FACTOR from GIRR_PARAMS: CURRENCY for one inflation risk
@@ -484,19 +502,24 @@ Private Sub LoadGirr()
 ' ERROR POLICY
 '   Raises (CORE_Util) when a table or a required key is missing or a value is blank or
 '   not a number. Raises vbObjectError + ERR_APP, with the source "LoadGirr", when
-'   INFLATION_RISK_FACTOR is neither CURRENCY nor CURVE, or a row of GIRR_GAMMA_PAIRS
-'   does not name two different currencies or repeats a pair.
+'   GIRR_RW has no rows, a negative risk weight or a tenor on two rows, or leaves a
+'   vertex of GIRR_TENORS without a row; when INFLATION_RISK_FACTOR is neither CURRENCY
+'   nor CURVE; or when a row of GIRR_GAMMA_PAIRS does not name two different currencies
+'   or repeats a pair.
 '
 ' DEPENDENCIES
-'   ReadKeyValues, ReadTable, KVNumber, KVText, TableNumber, ToText, KeyExists, AddKey
-'   (CORE_Util); SH_P_GIRR (CORE_Config); ERR_APP (CORE_Util).
+'   ReadKeyValues, ReadTable, KVNumber, KVText, TableNumber, ToText, KeyExists, AddKey,
+'   InNumberList (CORE_Util); SH_P_GIRR (CORE_Config); ERR_APP (CORE_Util).
 '
 ' NOTES
 '   The tables carry the CRR values as parameters: Article 325l(5) and (6) for the
 '   inflation and cross-currency basis risk factors, Article 325ag(2) for the pair gamma.
 '
+'   LoadGeneral runs first: the vertices of GIRR_TENORS are those it read. Two tenors
+'   are the same when they differ by less than 0.000001, as in GirrRiskWeight.
+'
 ' UPDATED
-'   2026-12-12
+'   2026-12-13
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -509,22 +532,46 @@ Private Sub LoadGirr()
     Dim RowCount                As Long         'Rows of the table
     Dim ColumnCount             As Long         'Columns of the table
     Dim RowIndex                As Long         'Row being read
+    Dim OtherIndex              As Long         'Earlier risk weight row, or vertex, being compared
     Dim CcyA                    As String       'First currency of a pair
     Dim CcyB                    As String       'Second currency of a pair
 
 '------------------------------------------------------------------------------
 ' READ RISK WEIGHTS
 '------------------------------------------------------------------------------
-    'Read the risk weight table and size the tenor and weight arrays
+    'Read the risk weight table and reject one without rows
         TableData = ReadTable(SH_P_GIRR, "GIRR_RW", RowCount, ColumnCount)
+        If RowCount = 0 Then
+            Err.Raise vbObjectError + ERR_APP, "LoadGirr", "[GIRR_RW] (" & SH_P_GIRR & "): the table has no rows"
+        End If
+    'Size the tenor and weight arrays
         mGirrRWCount = RowCount
         ReDim mGirrRWTenor(1 To RowCount)
         ReDim mGirrRWValue(1 To RowCount)
-    'Store the tenor and the risk weight of each row
+    'Store the tenor and the risk weight of each row; reject a negative risk weight and a tenor on two rows
         For RowIndex = 1 To RowCount
             mGirrRWTenor(RowIndex) = TableNumber(TableData, RowIndex, 1, SH_P_GIRR, "GIRR_RW")
             mGirrRWValue(RowIndex) = TableNumber(TableData, RowIndex, 2, SH_P_GIRR, "GIRR_RW")
+            If mGirrRWValue(RowIndex) < 0# Then
+                Err.Raise vbObjectError + ERR_APP, "LoadGirr", _
+                    "[GIRR_RW] data row " & RowIndex & " (" & SH_P_GIRR & "): the risk weight is negative"
+            End If
+            For OtherIndex = 1 To RowIndex - 1
+                If Abs(mGirrRWTenor(OtherIndex) - mGirrRWTenor(RowIndex)) < 0.000001 Then
+                    Err.Raise vbObjectError + ERR_APP, "LoadGirr", _
+                        "[GIRR_RW] data row " & RowIndex & " (" & SH_P_GIRR & "): the tenor " & _
+                        mGirrRWTenor(RowIndex) & " repeats"
+                End If
+            Next OtherIndex
         Next RowIndex
+    'Reject a vertex of GIRR_TENORS without a risk weight row
+        For OtherIndex = 1 To mGirrTenorN
+            If Not InNumberList(mGirrTenors(OtherIndex), mGirrRWTenor, mGirrRWCount) Then
+                Err.Raise vbObjectError + ERR_APP, "LoadGirr", _
+                    "[GIRR_RW] (" & SH_P_GIRR & "): the vertex " & mGirrTenors(OtherIndex) & _
+                    " of GIRR_TENORS has no row"
+            End If
+        Next OtherIndex
 
 '------------------------------------------------------------------------------
 ' READ PARAMETERS
@@ -642,11 +689,12 @@ Private Sub LoadCsr()
 '
 ' ERROR POLICY
 '   Raises (CORE_Util) when a table or a required key is missing or a value is blank or
-'   not a number. Raises vbObjectError + ERR_APP, with the source "LoadCsr", when a bucket
-'   label is neither a number nor a number followed by letters, when a label repeats, when
-'   a bucket has both a plain row and sub-bucket rows, or when the sub-bucket rows of a
-'   bucket differ in rating group, sector group or type, or when a bucket's sector group or
-'   rating group has no row in its matrix.
+'   not a number. Raises vbObjectError + ERR_APP, with the source "LoadCsr", when
+'   CSR_BUCKETS has no rows, when a bucket label is neither a number nor a number followed
+'   by letters, when a label repeats, when a bucket has both a plain row and sub-bucket
+'   rows, when the sub-bucket rows of a bucket differ in rating group, sector group or
+'   type, when a matrix has no rows, fewer columns than its rows need or a group on two
+'   rows, or when a bucket's sector group or rating group has no row in its matrix.
 '
 ' DEPENDENCIES
 '   ReadKeyValues, ReadTable, KVNumber, TableNumber, ToText, BucketLabel, AddKey, KeyIndex,
@@ -656,7 +704,7 @@ Private Sub LoadCsr()
 '   None
 '
 ' UPDATED
-'   2026-12-12
+'   2026-12-13
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -671,15 +719,19 @@ Private Sub LoadCsr()
     Dim RowIndex                As Long         'Row being read
     Dim ColumnIndex             As Long         'Column of the sector matrix being read
     Dim BucketNumber            As Long         'Bucket number of the row
-    Dim Label                   As String       'Bucket or sub-bucket label of the row
+    Dim Label                   As String       'Bucket or sub-bucket label of the row, or group of a matrix row
     Dim IsSubBucket             As Boolean      'True when the label is a sub-bucket
     Dim HasPlainRow()           As Boolean      'True when a bucket has a row labeled by its number
 
 '------------------------------------------------------------------------------
 ' READ BUCKETS
 '------------------------------------------------------------------------------
-    'Read the bucket table, check every label and find the highest bucket number
+    'Read the bucket table and reject one without rows
         TableData = ReadTable(SH_P_CSR, "CSR_BUCKETS", RowCount, ColumnCount)
+        If RowCount = 0 Then
+            Err.Raise vbObjectError + ERR_APP, "LoadCsr", "[CSR_BUCKETS] (" & SH_P_CSR & "): the table has no rows"
+        End If
+    'Check every label and find the highest bucket number
         mCsrN = 0
         For RowIndex = 1 To RowCount
             Label = BucketLabel(TableData(RowIndex, 1))
@@ -752,10 +804,24 @@ Private Sub LoadCsr()
 '------------------------------------------------------------------------------
     'Sector matrix: first column holds the row group, header holds the column groups
         TableData = ReadTable(SH_P_CSR, "CSR_GAMMA_SECTOR", RowCount, ColumnCount)
-    'Index the sector groups by row
+    'Reject a matrix without rows, or with fewer columns than its rows need
+        If RowCount = 0 Then
+            Err.Raise vbObjectError + ERR_APP, "LoadCsr", _
+                "[CSR_GAMMA_SECTOR] (" & SH_P_CSR & "): the table has no rows"
+        End If
+        If ColumnCount < RowCount + 1 Then
+            Err.Raise vbObjectError + ERR_APP, "LoadCsr", _
+                "[CSR_GAMMA_SECTOR] (" & SH_P_CSR & "): the matrix has " & RowCount & " rows and fewer columns"
+        End If
+    'Index the sector groups by row and reject a group on two rows
         Set mCsrGroupIdx = New Collection
         For RowIndex = 1 To RowCount
-            AddKey mCsrGroupIdx, BucketLabel(TableData(RowIndex, 1)), RowIndex
+            Label = BucketLabel(TableData(RowIndex, 1))
+            If KeyIndex(mCsrGroupIdx, Label) > 0 Then
+                Err.Raise vbObjectError + ERR_APP, "LoadCsr", _
+                    "[CSR_GAMMA_SECTOR] data row " & RowIndex & " (" & SH_P_CSR & "): the group " & Label & " repeats"
+            End If
+            AddKey mCsrGroupIdx, Label, RowIndex
         Next RowIndex
     'Store the gamma of each pair of sector groups
         ReDim mCsrSector(1 To RowCount, 1 To RowCount)
@@ -771,10 +837,24 @@ Private Sub LoadCsr()
 '------------------------------------------------------------------------------
     'Rating matrix: first column holds the row group, header holds the column groups
         TableData = ReadTable(SH_P_CSR, "CSR_GAMMA_RATING", RowCount, ColumnCount)
-    'Index the rating groups by row
+    'Reject a matrix without rows, or with fewer columns than its rows need
+        If RowCount = 0 Then
+            Err.Raise vbObjectError + ERR_APP, "LoadCsr", _
+                "[CSR_GAMMA_RATING] (" & SH_P_CSR & "): the table has no rows"
+        End If
+        If ColumnCount < RowCount + 1 Then
+            Err.Raise vbObjectError + ERR_APP, "LoadCsr", _
+                "[CSR_GAMMA_RATING] (" & SH_P_CSR & "): the matrix has " & RowCount & " rows and fewer columns"
+        End If
+    'Index the rating groups by row and reject a group on two rows
         Set mCsrRatingIdx = New Collection
         For RowIndex = 1 To RowCount
-            AddKey mCsrRatingIdx, ToText(TableData(RowIndex, 1)), RowIndex
+            Label = ToText(TableData(RowIndex, 1))
+            If KeyIndex(mCsrRatingIdx, Label) > 0 Then
+                Err.Raise vbObjectError + ERR_APP, "LoadCsr", _
+                    "[CSR_GAMMA_RATING] data row " & RowIndex & " (" & SH_P_CSR & "): the group " & Label & " repeats"
+            End If
+            AddKey mCsrRatingIdx, Label, RowIndex
         Next RowIndex
     'Store the rating factor of each pair of rating groups
         ReDim mCsrRatingGamma(1 To RowCount, 1 To RowCount)
@@ -828,25 +908,36 @@ Private Sub LoadEquity()
 '
 ' BEHAVIOR
 '   In order:
-'     - reads EQ_BUCKETS: the highest bucket number sets the array size, then the type,
-'       spot risk weight, repo risk weight and name correlation of each bucket are stored
-'       by bucket number
+'     - reads EQ_BUCKETS and finds the highest bucket number
+'     - reads the EQ_GAMMA matrix and checks that it has a column per bucket number, so
+'       the highest bucket number is at most the columns a sheet has when the arrays
+'       are sized by it
+'     - stores the type, spot risk weight, repo risk weight and name correlation of each
+'       bucket by bucket number
 '     - reads RHO_SPOT_REPO from EQ_PARAMS
-'     - reads the EQ_GAMMA matrix, one row per bucket number in its first column
+'     - stores the EQ_GAMMA matrix, one row per bucket number in its first column, and
+'       checks that every bucket of EQ_BUCKETS has a row
 '
 ' ERROR POLICY
 '   Raises (CORE_Util) when a table or a required key is missing or a value is blank or
-'   not a number.
+'   not a number. Raises vbObjectError + ERR_APP, with the source "LoadEquity", when
+'   EQ_BUCKETS has no rows, a bucket that is not a whole number from 1 to 999999999 or a
+'   bucket on two rows; when EQ_GAMMA has fewer columns than the bucket numbers need, a
+'   row for a bucket without a row in EQ_BUCKETS or a bucket on two rows; or when a bucket
+'   of EQ_BUCKETS has no row in EQ_GAMMA.
 '
 ' DEPENDENCIES
-'   ReadKeyValues, ReadTable, KVNumber, TableNumber, ToText (CORE_Util); SH_P_EQ
+'   ReadKeyValues, ReadTable, KVNumber, TableNumber, ToText (CORE_Util); SH_P_EQ, ERR_APP
 '   (CORE_Config).
 '
 ' NOTES
-'   None
+'   The bucket numbers index the arrays, so the largest one sets their size. The limit of
+'   nine digits is the one the bucket labels of the other risk classes have; the columns
+'   of EQ_GAMMA are checked before the arrays are sized, so a bucket number above them
+'   stops the run with the message of the matrix and not with the host's out of memory.
 '
 ' UPDATED
-'   2026-10-28
+'   2026-12-13
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -855,31 +946,59 @@ Private Sub LoadEquity()
     Const PROC_NAME             As String = "CORE_Params.LoadEquity"
 
     Dim KeyValues               As Collection   'Key and value pairs of the EQ_PARAMS table
-    Dim TableData               As Variant      'Rows of the table being read
-    Dim RowCount                As Long         'Rows of the table
-    Dim ColumnCount             As Long         'Columns of the table
+    Dim TableData               As Variant      'Rows of the bucket table
+    Dim RowCount                As Long         'Rows of the bucket table
+    Dim ColumnCount             As Long         'Columns of the bucket table
+    Dim GammaData               As Variant      'Rows of the gamma matrix
+    Dim GammaRowCount           As Long         'Rows of the gamma matrix
+    Dim GammaColumnCount        As Long         'Columns of the gamma matrix
     Dim RowIndex                As Long         'Row being read
     Dim ColumnIndex             As Long         'Gamma column being read
+    Dim BucketValue             As Double       'Bucket number of the row, as read
     Dim BucketNumber            As Long         'Bucket number of the row
+    Dim HasRow()                As Boolean      'True when a bucket number has a row in EQ_BUCKETS
+    Dim HasGammaRow()           As Boolean      'True when a bucket number has a row in EQ_GAMMA
 
 '------------------------------------------------------------------------------
 ' READ BUCKETS
 '------------------------------------------------------------------------------
-    'Read the bucket table and find the highest bucket number
+    'Read the bucket table and reject one without rows
         TableData = ReadTable(SH_P_EQ, "EQ_BUCKETS", RowCount, ColumnCount)
+        If RowCount = 0 Then
+            Err.Raise vbObjectError + ERR_APP, "LoadEquity", "[EQ_BUCKETS] (" & SH_P_EQ & "): the table has no rows"
+        End If
+    'Check every bucket number and find the highest
         mEqN = 0
         For RowIndex = 1 To RowCount
-            BucketNumber = CLng(TableNumber(TableData, RowIndex, 1, SH_P_EQ, "EQ_BUCKETS"))
-            If BucketNumber > mEqN Then mEqN = BucketNumber
+            BucketValue = TableNumber(TableData, RowIndex, 1, SH_P_EQ, "EQ_BUCKETS")
+            If BucketValue < 1# Or BucketValue > 999999999# Or BucketValue <> Fix(BucketValue) Then
+                Err.Raise vbObjectError + ERR_APP, "LoadEquity", _
+                    "[EQ_BUCKETS] data row " & RowIndex & " (" & SH_P_EQ & "): the bucket '" & _
+                    ToText(TableData(RowIndex, 1)) & "' is not a whole number from 1 to 999999999"
+            End If
+            If CLng(BucketValue) > mEqN Then mEqN = CLng(BucketValue)
         Next RowIndex
+    'Read the gamma matrix and reject one with fewer columns than the bucket numbers need, before any array is sized
+        GammaData = ReadTable(SH_P_EQ, "EQ_GAMMA", GammaRowCount, GammaColumnCount)
+        If GammaColumnCount < mEqN + 1 Then
+            Err.Raise vbObjectError + ERR_APP, "LoadEquity", _
+                "[EQ_GAMMA] (" & SH_P_EQ & "): the matrix needs one column per bucket number up to " & mEqN & _
+                " and has fewer"
+        End If
     'Size the bucket arrays
         ReDim mEqType(1 To mEqN)
         ReDim mEqRWSpot(1 To mEqN)
         ReDim mEqRWRepo(1 To mEqN)
         ReDim mEqRhoName(1 To mEqN)
-    'Store the type, risk weights and name correlation of each bucket
+        ReDim HasRow(1 To mEqN)
+    'Store the type, risk weights and name correlation of each bucket and reject a bucket on two rows
         For RowIndex = 1 To RowCount
             BucketNumber = CLng(TableNumber(TableData, RowIndex, 1, SH_P_EQ, "EQ_BUCKETS"))
+            If HasRow(BucketNumber) Then
+                Err.Raise vbObjectError + ERR_APP, "LoadEquity", _
+                    "[EQ_BUCKETS] data row " & RowIndex & " (" & SH_P_EQ & "): the bucket " & BucketNumber & " repeats"
+            End If
+            HasRow(BucketNumber) = True
             mEqType(BucketNumber) = ToText(TableData(RowIndex, 3))
             mEqRWSpot(BucketNumber) = TableNumber(TableData, RowIndex, 4, SH_P_EQ, "EQ_BUCKETS")
             mEqRWRepo(BucketNumber) = TableNumber(TableData, RowIndex, 5, SH_P_EQ, "EQ_BUCKETS")
@@ -896,16 +1015,37 @@ Private Sub LoadEquity()
 '------------------------------------------------------------------------------
 ' READ GAMMA MATRIX
 '------------------------------------------------------------------------------
-    'Read the gamma matrix and store each row under its bucket number
-        TableData = ReadTable(SH_P_EQ, "EQ_GAMMA", RowCount, ColumnCount)
+    'Store each row under its bucket number; reject a bucket without a row in EQ_BUCKETS and a bucket on two rows
         ReDim mEqGamma(1 To mEqN, 1 To mEqN)
-        For RowIndex = 1 To RowCount
-            BucketNumber = CLng(TableNumber(TableData, RowIndex, 1, SH_P_EQ, "EQ_GAMMA"))
+        ReDim HasGammaRow(1 To mEqN)
+        For RowIndex = 1 To GammaRowCount
+            BucketValue = TableNumber(GammaData, RowIndex, 1, SH_P_EQ, "EQ_GAMMA")
+            BucketNumber = 0
+            If BucketValue >= 1# And BucketValue <= mEqN And BucketValue = Fix(BucketValue) Then
+                If HasRow(CLng(BucketValue)) Then BucketNumber = CLng(BucketValue)
+            End If
+            If BucketNumber = 0 Then
+                Err.Raise vbObjectError + ERR_APP, "LoadEquity", _
+                    "[EQ_GAMMA] data row " & RowIndex & " (" & SH_P_EQ & "): the bucket '" & _
+                    ToText(GammaData(RowIndex, 1)) & "' has no row in EQ_BUCKETS"
+            End If
+            If HasGammaRow(BucketNumber) Then
+                Err.Raise vbObjectError + ERR_APP, "LoadEquity", _
+                    "[EQ_GAMMA] data row " & RowIndex & " (" & SH_P_EQ & "): the bucket " & BucketNumber & " repeats"
+            End If
+            HasGammaRow(BucketNumber) = True
             For ColumnIndex = 1 To mEqN
-                mEqGamma(BucketNumber, ColumnIndex) = TableNumber(TableData, RowIndex, ColumnIndex + 1, SH_P_EQ, _
+                mEqGamma(BucketNumber, ColumnIndex) = TableNumber(GammaData, RowIndex, ColumnIndex + 1, SH_P_EQ, _
                     "EQ_GAMMA")
             Next ColumnIndex
         Next RowIndex
+    'Reject a bucket of EQ_BUCKETS without a row in the gamma matrix
+        For BucketNumber = 1 To mEqN
+            If HasRow(BucketNumber) And Not HasGammaRow(BucketNumber) Then
+                Err.Raise vbObjectError + ERR_APP, "LoadEquity", _
+                    "[EQ_BUCKETS] (" & SH_P_EQ & "): bucket " & BucketNumber & " has no row in EQ_GAMMA"
+            End If
+        Next BucketNumber
 
 End Sub
 
@@ -1140,7 +1280,7 @@ Private Sub LoadFx()
             Err.Raise vbObjectError + ERR_APP, "LoadFx", _
                 "[FX_PARAMS] (" & SH_P_FX & "): FIRST_ORDER_CROSSES is missing"
         End If
-        mFxCrossesOn = KVBool(KeyValues, "FIRST_ORDER_CROSSES", False)
+        mFxCrossesOn = KVBool(KeyValues, "FIRST_ORDER_CROSSES", False, SH_P_FX)
 
 '------------------------------------------------------------------------------
 ' READ PAIR RISK WEIGHTS
@@ -1238,17 +1378,19 @@ Private Sub LoadDrc()
 '
 ' ERROR POLICY
 '   Raises (CORE_Util) when a table or a required key is missing or a value is blank or
-'   not a number. Raises ERR_APP (CORE_Util) when EQUITY_ANY_MATURITY is missing.
+'   not a number. Raises vbObjectError + ERR_APP, with the source "LoadDrc", when a credit
+'   quality, a seniority or a bucket is on two rows of its table, when DRC_BUCKETS has no
+'   rows, when MIN_MATURITY is above MAX_MATURITY, or when EQUITY_ANY_MATURITY is missing.
 '
 ' DEPENDENCIES
 '   ReadKeyValues, ReadTable, KVNumber, KVBool, KeyExists, TableNumber, ToText, AddKey
-'   (CORE_Util); SH_P_DRC (CORE_Config).
+'   (CORE_Util); SH_P_DRC, ERR_APP (CORE_Config).
 '
 ' NOTES
 '   None
 '
 ' UPDATED
-'   2026-12-12
+'   2026-12-13
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1261,55 +1403,78 @@ Private Sub LoadDrc()
     Dim RowCount                As Long         'Rows of the table
     Dim ColumnCount             As Long         'Columns of the table
     Dim RowIndex                As Long         'Row being read
+    Dim RowKey                  As String       'Key of the row: its credit quality, seniority or bucket
 
 '------------------------------------------------------------------------------
 ' READ RISK WEIGHTS
 '------------------------------------------------------------------------------
-    'Read the risk weight of each credit quality
+    'Read the risk weight of each credit quality and reject a credit quality on two rows
         Set mDrcRW = New Collection
         TableData = ReadTable(SH_P_DRC, "DRC_RW", RowCount, ColumnCount)
         For RowIndex = 1 To RowCount
-            AddKey mDrcRW, ToText(TableData(RowIndex, 1)), TableNumber(TableData, RowIndex, 2, SH_P_DRC, "DRC_RW")
+            RowKey = ToText(TableData(RowIndex, 1))
+            If KeyExists(mDrcRW, RowKey) Then
+                Err.Raise vbObjectError + ERR_APP, "LoadDrc", _
+                    "[DRC_RW] data row " & RowIndex & " (" & SH_P_DRC & "): the credit quality " & RowKey & " repeats"
+            End If
+            AddKey mDrcRW, RowKey, TableNumber(TableData, RowIndex, 2, SH_P_DRC, "DRC_RW")
         Next RowIndex
 
 '------------------------------------------------------------------------------
 ' READ SENIORITIES
 '------------------------------------------------------------------------------
-    'Read the rank and the loss given default of each seniority
+    'Read the rank and the loss given default of each seniority and reject a seniority on two rows
         Set mDrcLGD = New Collection
         Set mDrcRank = New Collection
         TableData = ReadTable(SH_P_DRC, "DRC_SENIORITY", RowCount, ColumnCount)
         For RowIndex = 1 To RowCount
-            AddKey mDrcRank, ToText(TableData(RowIndex, 1)), _
-                CLng(TableNumber(TableData, RowIndex, 2, SH_P_DRC, "DRC_SENIORITY"))
-            AddKey mDrcLGD, ToText(TableData(RowIndex, 1)), TableNumber(TableData, RowIndex, 3, SH_P_DRC, "DRC_SENIORITY")
+            RowKey = ToText(TableData(RowIndex, 1))
+            If KeyExists(mDrcRank, RowKey) Then
+                Err.Raise vbObjectError + ERR_APP, "LoadDrc", _
+                    "[DRC_SENIORITY] data row " & RowIndex & " (" & SH_P_DRC & "): the seniority " & RowKey & " repeats"
+            End If
+            AddKey mDrcRank, RowKey, CLng(TableNumber(TableData, RowIndex, 2, SH_P_DRC, "DRC_SENIORITY"))
+            AddKey mDrcLGD, RowKey, TableNumber(TableData, RowIndex, 3, SH_P_DRC, "DRC_SENIORITY")
         Next RowIndex
 
 '------------------------------------------------------------------------------
 ' READ BUCKETS
 '------------------------------------------------------------------------------
-    'Read the bucket names and index them by position
+    'Read the bucket table and reject one without rows
         Set mDrcBuckets = New Collection
         TableData = ReadTable(SH_P_DRC, "DRC_BUCKETS", RowCount, ColumnCount)
+        If RowCount = 0 Then
+            Err.Raise vbObjectError + ERR_APP, "LoadDrc", "[DRC_BUCKETS] (" & SH_P_DRC & "): the table has no rows"
+        End If
+    'Index the bucket names by position and reject a bucket on two rows
         ReDim mDrcBucketNames(1 To RowCount)
         For RowIndex = 1 To RowCount
-            AddKey mDrcBuckets, ToText(TableData(RowIndex, 1)), RowIndex
-            mDrcBucketNames(RowIndex) = ToText(TableData(RowIndex, 1))
+            RowKey = ToText(TableData(RowIndex, 1))
+            If KeyExists(mDrcBuckets, RowKey) Then
+                Err.Raise vbObjectError + ERR_APP, "LoadDrc", _
+                    "[DRC_BUCKETS] data row " & RowIndex & " (" & SH_P_DRC & "): the bucket " & RowKey & " repeats"
+            End If
+            AddKey mDrcBuckets, RowKey, RowIndex
+            mDrcBucketNames(RowIndex) = RowKey
         Next RowIndex
 
 '------------------------------------------------------------------------------
 ' READ PARAMETERS
 '------------------------------------------------------------------------------
-    'Read the minimum and maximum maturity
+    'Read the minimum and maximum maturity and reject a minimum above the maximum
         Set KeyValues = ReadKeyValues(SH_P_DRC, "DRC_PARAMS")
         mDrcMinMat = KVNumber(KeyValues, "MIN_MATURITY", SH_P_DRC)
         mDrcMaxMat = KVNumber(KeyValues, "MAX_MATURITY", SH_P_DRC)
+        If mDrcMinMat > mDrcMaxMat Then
+            Err.Raise vbObjectError + ERR_APP, "LoadDrc", _
+                "[DRC_PARAMS] (" & SH_P_DRC & "): MIN_MATURITY is above MAX_MATURITY"
+        End If
     'Read whether a cash equity may take any maturity
         If Not KeyExists(KeyValues, "EQUITY_ANY_MATURITY") Then
             Err.Raise vbObjectError + ERR_APP, "LoadDrc", _
                 "[DRC_PARAMS] (" & SH_P_DRC & "): EQUITY_ANY_MATURITY is missing"
         End If
-        mDrcEquityAnyMat = KVBool(KeyValues, "EQUITY_ANY_MATURITY", False)
+        mDrcEquityAnyMat = KVBool(KeyValues, "EQUITY_ANY_MATURITY", False, SH_P_DRC)
 
 End Sub
 
@@ -1337,16 +1502,18 @@ Private Sub LoadRrao()
 '
 ' ERROR POLICY
 '   Raises (CORE_Util) when the table is missing or a risk weight or a multiplier is
-'   blank or not a number.
+'   blank or not a number. Raises vbObjectError + ERR_APP, with the source "LoadRrao",
+'   when a category is on two rows.
 '
 ' DEPENDENCIES
-'   ReadTable, TableNumber, ToText, AddKey (CORE_Util); SH_P_RRAO (CORE_Config).
+'   ReadTable, TableNumber, ToText, KeyExists, AddKey (CORE_Util); SH_P_RRAO, ERR_APP
+'   (CORE_Config).
 '
 ' NOTES
 '   None
 '
 ' UPDATED
-'   2026-12-12
+'   2026-12-13
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1358,17 +1525,23 @@ Private Sub LoadRrao()
     Dim RowCount                As Long     'Rows of the table
     Dim ColumnCount             As Long     'Columns of the table
     Dim RowIndex                As Long     'Row being read
+    Dim RowKey                  As String   'Category of the row
 
 '------------------------------------------------------------------------------
 ' READ RISK WEIGHTS
 '------------------------------------------------------------------------------
-    'Read the risk weight and the multiplier of each RRAO category
+    'Read the risk weight and the multiplier of each RRAO category and reject a category on two rows
         Set mRraoRW = New Collection
         Set mRraoMult = New Collection
         TableData = ReadTable(SH_P_RRAO, "RRAO_RW", RowCount, ColumnCount)
         For RowIndex = 1 To RowCount
-            AddKey mRraoRW, ToText(TableData(RowIndex, 1)), TableNumber(TableData, RowIndex, 2, SH_P_RRAO, "RRAO_RW")
-            AddKey mRraoMult, ToText(TableData(RowIndex, 1)), TableNumber(TableData, RowIndex, 3, SH_P_RRAO, "RRAO_RW")
+            RowKey = ToText(TableData(RowIndex, 1))
+            If KeyExists(mRraoRW, RowKey) Then
+                Err.Raise vbObjectError + ERR_APP, "LoadRrao", _
+                    "[RRAO_RW] data row " & RowIndex & " (" & SH_P_RRAO & "): the category " & RowKey & " repeats"
+            End If
+            AddKey mRraoRW, RowKey, TableNumber(TableData, RowIndex, 2, SH_P_RRAO, "RRAO_RW")
+            AddKey mRraoMult, RowKey, TableNumber(TableData, RowIndex, 3, SH_P_RRAO, "RRAO_RW")
         Next RowIndex
 
 End Sub

@@ -54,12 +54,13 @@ Unreleased describe integrated work, not a published version.
 - The [input and output contracts](docs/contracts.md) (#474): every column of the five input sheets
   with its type, unit, sign, accepted values, default and cell rule; the 55 rules that reject or
   keep a row, each with its `Log` code, level, field, message and effect; the 29 tables of settings
-  and parameters of `Control` and the `P_*` sheets, each with its columns, its keys and the 38 rules
-  that stop the run with their messages; every column of `Results`, `Out_Summary`, `Out_RiskClass`,
+  and parameters of `Control` and the `P_*` sheets, each with its columns, its keys and the 65 rules
+  that stop the run with their messages (38 before the guards of #491); every column of `Results`, `Out_Summary`, `Out_RiskClass`,
   `Out_Buckets`, `Out_DRC` and `Log`, the 13 items of `Out_Summary` and the rows of `Results`; the
   lines of the run and the state of an empty or failed output. The contracts are in
   `docs/contracts.json`, with 109 example rows that break a rule, 18 that look unusual and are
-  accepted, 66 example edits of a table that stop the run and 16 that are accepted.
+  accepted, 101 example edits of a table that stop the run (66 before #491) and 16 that are
+  accepted.
   `tools/contracts.py` writes the document from them and fails on a `LogMessage` call of the source
   that no contract names, or names with another level, field or message, on a rule the source does
   not log, on a column or a row the workbook does not have, on a table, a header or a key that the
@@ -71,11 +72,9 @@ Unreleased describe integrated work, not a published version.
   nothing else, the engine agrees with the reference, and **Validate inputs** logs the same lines.
   It runs every example of a table in one LibreOffice session on the default workbook: a table that
   breaks a rule stops the run and **Validate inputs** with the message of the rule and leaves the
-  outputs empty, and an accepted shape finishes and agrees with the reference. The contracts also
-  record 15 shapes of a table that the run neither rejects with a message of its own nor gives a
-  meaning, such as a switch with another text, which reads as `FALSE`, or `GIRR_RW` without rows,
-  which stops with the host's own error; the tests keep what happens today, and #491 is to guard
-  them. The reference now reads a table as the VBA does in two places where it differed: a table
+  outputs empty, and an accepted shape finishes and agrees with the reference. No example has a
+  third outcome: the 15 shapes of a table that the run neither rejected with a message of its own
+  nor gave a meaning now stop it (#491, under Changed). The reference now reads a table as the VBA does in two places where it differed: a table
   ends at a blank first cell or at the next tag, and the first row of a repeated key is used. The
   workbook guide and the methodology point to the contracts for the columns, the keys and the rules;
   `tests/test_numeric_contract.py` keeps the numeric text and the look of the empty outputs, and the
@@ -214,6 +213,39 @@ Unreleased describe integrated work, not a published version.
   differences](docs/crr3-differences.md) is now "Engine before #472". The sensitivity shifts in the
   input notes are described as before: the consolidated text shows the formulas of Articles 325r and
   325s as images, and I did not compare them one by one.
+- The run stops on the shapes of a table of settings or parameters that it did not check, each with
+  a message that names the table and its sheet (#491). Before, such a shape finished with a value
+  the table does not state, or stopped with an error text of the host that names neither the table
+  nor the sheet. A workbook with one of these shapes ran before and stops now; the parameters the
+  workbook ships with have none, and their results are the same. The guards are in the loaders of
+  `CORE_Params` and in `CORE_Util.KVBool`:
+  - A switch whose value is neither blank nor `TRUE`, `YES`, `Y`, `1`, `-1`, `FALSE`, `NO`, `N` or
+    `0` stops the run with `Invalid flag parameter`; it read as `FALSE`, also for the two divisions
+    the CRR requires. The switches are the four of `[SETTINGS]`, `FIRST_ORDER_CROSSES` of
+    `FX_PARAMS` and `EQUITY_ANY_MATURITY` of `DRC_PARAMS`. A blank switch is still `FALSE`.
+  - A blank `REPORTING_CCY` stops the run; the run went on without a reporting currency.
+  - A key on two rows stops the run: the risk class and bucket of `VEGA_RW` and the tenor of
+    `GIRR_RW` (the first row was used), the bucket of `EQ_BUCKETS` (the last row was used) and of
+    `EQ_GAMMA`, and the key of `DRC_RW`, `DRC_SENIORITY`, `DRC_BUCKETS`, `RRAO_RW`,
+    `CSR_GAMMA_SECTOR` and `CSR_GAMMA_RATING` (the host's error).
+  - A table without rows stops the run with its own message: `GIRR_RW`, `CSR_BUCKETS`,
+    `CSR_GAMMA_SECTOR`, `CSR_GAMMA_RATING`, `EQ_BUCKETS` and `DRC_BUCKETS`.
+  - `GIRR_RW` needs a row for every vertex of `GIRR_TENORS` and no risk weight below zero; a vertex
+    without a row stopped the run only when a delta row used it.
+  - A correlation matrix needs a column for each of its rows (`CSR_GAMMA_SECTOR`,
+    `CSR_GAMMA_RATING`) or for each bucket number (`EQ_GAMMA`). A bucket of `EQ_BUCKETS` is a whole
+    number from 1 to 999999999 and has a row in `EQ_GAMMA`, and a row of `EQ_GAMMA` is a bucket of
+    `EQ_BUCKETS`; a bucket without a row had a correlation of zero with every other bucket.
+  - `MIN_MATURITY` above `MAX_MATURITY` in `DRC_PARAMS` stops the run.
+
+  The [contracts](docs/contracts.md#settings-and-parameters) have each rule with its message and an
+  example, and no shape is left without a rule: `tools/contracts.py` no longer reads a list of
+  shapes that are not guarded and fails on a table that has one. `tests/test_contracts.py` runs the
+  101 example edits in LibreOffice: each stops the run and **Validate inputs** with the message of
+  its rule and leaves the outputs empty, and the default workbook gives the same results afterwards.
+  The reference is unchanged: it refuses no table, as for the earlier stops, and reads every table
+  the run accepts as the run does. An error value in a parameter cell still has no example, because
+  LibreOffice does not pass it to the VBA as Excel does.
 
 ### Fixed
 

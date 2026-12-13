@@ -5265,6 +5265,51 @@
         ]
       },
       {
+        "procedure": "CORE_Util.KVBool",
+        "when": "The value of a switch is neither blank nor a flag: a Boolean cell, or the text `TRUE`, `YES`, `Y`, `1`, `-1`, `FALSE`, `NO`, `N` or `0` in any case. A blank switch is `FALSE`",
+        "messages": [
+          "Invalid flag parameter {key} ({sheet}): use TRUE or FALSE"
+        ],
+        "cases": [
+          {
+            "edits": [
+              {
+                "row": 2,
+                "column": 2,
+                "value": "MAYBE",
+                "sheet": "Control",
+                "table": "SETTINGS"
+              }
+            ],
+            "message": "Invalid flag parameter GIRR_SPECIFIED_CCY_DISCRETION (Control): use TRUE or FALSE"
+          },
+          {
+            "edits": [
+              {
+                "row": 5,
+                "column": 2,
+                "value": "2",
+                "sheet": "P_FX",
+                "table": "FX_PARAMS"
+              }
+            ],
+            "message": "Invalid flag parameter FIRST_ORDER_CROSSES (P_FX): use TRUE or FALSE"
+          },
+          {
+            "edits": [
+              {
+                "row": 3,
+                "column": 2,
+                "value": "any",
+                "sheet": "P_DRC",
+                "table": "DRC_PARAMS"
+              }
+            ],
+            "message": "Invalid flag parameter EQUITY_ANY_MATURITY (P_DRC): use TRUE or FALSE"
+          }
+        ]
+      },
+      {
         "procedure": "CORE_Util.TableNumber",
         "when": "A cell that must hold a number, in a table that is not `Code | Value`, is blank or not a number. The column is counted from the first column of the table, and the message ends with `blank`, `error value` or the text of the cell in quotes",
         "messages": [
@@ -5478,7 +5523,7 @@
             "unit": "—",
             "required": false,
             "default": "`EUR`, when the table has no row for the key",
-            "accepts": "The reporting currency, compared in upper case and without the spaces around it",
+            "accepts": "The reporting currency, compared in upper case and without the spaces around it; a row with a blank value stops the run",
             "validation": {
               "kind": "custom",
               "alert": "warning"
@@ -5490,7 +5535,7 @@
             "unit": "—",
             "required": false,
             "default": "`FALSE`",
-            "accepts": "`TRUE` or `FALSE`: a Boolean cell, or the text in any case; `YES`, `Y`, `1` and `-1` read as `TRUE`, `NO`, `N` and `0` as `FALSE`",
+            "accepts": "`TRUE` or `FALSE`: a Boolean cell, or the text in any case; `YES`, `Y`, `1` and `-1` read as `TRUE`, `NO`, `N` and `0` as `FALSE`; any other value stops the run",
             "validation": {
               "kind": "list",
               "alert": "stop"
@@ -5502,7 +5547,7 @@
             "unit": "—",
             "required": false,
             "default": "`FALSE`",
-            "accepts": "`TRUE` or `FALSE`: a Boolean cell, or the text in any case; `YES`, `Y`, `1` and `-1` read as `TRUE`, `NO`, `N` and `0` as `FALSE`",
+            "accepts": "`TRUE` or `FALSE`: a Boolean cell, or the text in any case; `YES`, `Y`, `1` and `-1` read as `TRUE`, `NO`, `N` and `0` as `FALSE`; any other value stops the run",
             "validation": {
               "kind": "list",
               "alert": "stop"
@@ -5514,7 +5559,7 @@
             "unit": "—",
             "required": false,
             "default": "`FALSE`",
-            "accepts": "`TRUE` or `FALSE`: a Boolean cell, or the text in any case; `YES`, `Y`, `1` and `-1` read as `TRUE`, `NO`, `N` and `0` as `FALSE`",
+            "accepts": "`TRUE` or `FALSE`: a Boolean cell, or the text in any case; `YES`, `Y`, `1` and `-1` read as `TRUE`, `NO`, `N` and `0` as `FALSE`; any other value stops the run",
             "validation": {
               "kind": "list",
               "alert": "stop"
@@ -5526,7 +5571,7 @@
             "unit": "—",
             "required": false,
             "default": "`FALSE`",
-            "accepts": "`TRUE` or `FALSE`: a Boolean cell, or the text in any case; `YES`, `Y`, `1` and `-1` read as `TRUE`, `NO`, `N` and `0` as `FALSE`. `TRUE` overrides `FX_CURVATURE_DIVISOR`",
+            "accepts": "`TRUE` or `FALSE`: a Boolean cell, or the text in any case; `YES`, `Y`, `1` and `-1` read as `TRUE`, `NO`, `N` and `0` as `FALSE`; any other value stops the run. `TRUE` overrides `FX_CURVATURE_DIVISOR`",
             "validation": {
               "kind": "list",
               "alert": "stop"
@@ -5574,28 +5619,33 @@
                 "message": "[SETTINGS] (Control): MARKET_RISK_MULTIPLIER must be greater than zero"
               }
             ]
-          }
-        ],
-        "unguarded": [
-          {
-            "what": "A switch with any other text, such as `MAYBE`, reads as `FALSE` without a line on the `Log`, also for the two divisions the CRR requires",
-            "outcome": "finishes",
-            "edits": [
-              {
-                "row": 2,
-                "column": 2,
-                "value": "MAYBE"
-              }
-            ]
           },
           {
-            "what": "A blank `REPORTING_CCY` is not replaced by `EUR`: the run has no reporting currency, so no FX bucket is rejected as the reporting currency and no pair of `FX_RW_PAIRS` or `FX_SPECIFIED_PAIRS` matches",
-            "outcome": "finishes",
-            "edits": [
+            "procedure": "CORE_Params.LoadSettings",
+            "when": "The row of `REPORTING_CCY` has a blank value",
+            "messages": [
+              "[SETTINGS] ({sheet}): REPORTING_CCY is blank"
+            ],
+            "cases": [
               {
-                "row": 1,
-                "column": 2,
-                "value": null
+                "edits": [
+                  {
+                    "row": 1,
+                    "column": 2,
+                    "value": null
+                  }
+                ],
+                "message": "[SETTINGS] (Control): REPORTING_CCY is blank"
+              },
+              {
+                "edits": [
+                  {
+                    "row": 1,
+                    "column": 2,
+                    "value": "  "
+                  }
+                ],
+                "message": "[SETTINGS] (Control): REPORTING_CCY is blank"
               }
             ]
           }
@@ -5725,7 +5775,6 @@
           }
         ],
         "rules": [],
-        "unguarded": [],
         "accepted": []
       },
       {
@@ -5769,7 +5818,6 @@
           }
         ],
         "rules": [],
-        "unguarded": [],
         "accepted": []
       },
       {
@@ -5778,7 +5826,7 @@
         "title": "Vega risk weights",
         "kind": "table",
         "procedure": "CORE_Params.LoadGeneral",
-        "rows": "One row per risk class and bucket. A vega row takes the first row of its risk class and bucket, and without one the first row of its risk class with the bucket `*`",
+        "rows": "One row per risk class and bucket, each once. A vega row takes the row of its risk class and bucket, and without one the row of its risk class with the bucket `*`",
         "columns": [
           {
             "caption": "Risk class",
@@ -5812,6 +5860,35 @@
         "keys": [],
         "rules": [
           {
+            "procedure": "CORE_Params.LoadGeneral",
+            "when": "A risk class and bucket are on two rows",
+            "messages": [
+              "[VEGA_RW] data row {row} ({sheet}): the risk class {class} and bucket {bucket} repeat"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "row": 5,
+                    "column": 2,
+                    "value": 9
+                  }
+                ],
+                "message": "[VEGA_RW] data row 5 (P_General): the risk class EQ and bucket 9 repeat"
+              },
+              {
+                "edits": [
+                  {
+                    "row": 2,
+                    "column": 1,
+                    "value": "girr"
+                  }
+                ],
+                "message": "[VEGA_RW] data row 2 (P_General): the risk class GIRR and bucket * repeat"
+              }
+            ]
+          },
+          {
             "procedure": "CORE_Params.VegaRiskWeight",
             "when": "A vega row whose risk class has neither a row for its bucket nor a `*` row. The run stops when it reaches the row, after the delta step",
             "messages": [
@@ -5838,19 +5915,6 @@
                   }
                 ],
                 "message": "No vega risk weight for GIRR bucket EUR"
-              }
-            ]
-          }
-        ],
-        "unguarded": [
-          {
-            "what": "A risk class and bucket on two rows: the first row is used, without a line on the `Log`",
-            "outcome": "finishes",
-            "edits": [
-              {
-                "row": 5,
-                "column": 2,
-                "value": 9
               }
             ]
           }
@@ -5922,19 +5986,6 @@
           }
         ],
         "rules": [],
-        "unguarded": [
-          {
-            "what": "A vertex of `GIRR_TENORS` without a row in `GIRR_RW` is accepted until a delta row uses it; the run then stops with `No GIRR risk weight`",
-            "outcome": "finishes",
-            "edits": [
-              {
-                "row": 1,
-                "column": 2,
-                "value": "0.25,0.5,1,2,3,5,10,15,20,30,40"
-              }
-            ]
-          }
-        ],
         "accepted": []
       },
       {
@@ -5998,7 +6049,6 @@
             ]
           }
         ],
-        "unguarded": [],
         "accepted": [
           {
             "what": "A number typed as text with a decimal point",
@@ -6030,7 +6080,7 @@
         "title": "Delta risk weights by tenor",
         "kind": "table",
         "procedure": "CORE_Params.LoadGirr",
-        "rows": "One row per tenor of `GIRR_TENORS`; at least one row. A delta row takes the first row of its tenor",
+        "rows": "One row per vertex of `GIRR_TENORS`, each tenor once; at least one row",
         "columns": [
           {
             "caption": "Tenor",
@@ -6050,10 +6100,68 @@
         "keys": [],
         "rules": [
           {
-            "procedure": "CORE_Params.GirrRiskWeight",
-            "when": "A `GIRR` `YIELD` delta row at a vertex that has no row here, or whose risk weight is below zero. The run stops when it reaches the row",
+            "procedure": "CORE_Params.LoadGirr",
+            "when": "The table has no rows",
             "messages": [
-              "No GIRR risk weight for tenor {tenor}"
+              "[GIRR_RW] ({sheet}): the table has no rows"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "clear": [
+                      1,
+                      10
+                    ]
+                  }
+                ],
+                "message": "[GIRR_RW] (P_GIRR): the table has no rows"
+              }
+            ]
+          },
+          {
+            "procedure": "CORE_Params.LoadGirr",
+            "when": "A risk weight is below zero",
+            "messages": [
+              "[GIRR_RW] data row {row} ({sheet}): the risk weight is negative"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "row": 3,
+                    "column": 2,
+                    "value": -0.01
+                  }
+                ],
+                "message": "[GIRR_RW] data row 3 (P_GIRR): the risk weight is negative"
+              }
+            ]
+          },
+          {
+            "procedure": "CORE_Params.LoadGirr",
+            "when": "A tenor is on two rows: two tenors are the same when they differ by less than 0.000001",
+            "messages": [
+              "[GIRR_RW] data row {row} ({sheet}): the tenor {tenor} repeats"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "row": 2,
+                    "column": 1,
+                    "value": 0.25
+                  }
+                ],
+                "message": "[GIRR_RW] data row 2 (P_GIRR): the tenor 0.25 repeats"
+              }
+            ]
+          },
+          {
+            "procedure": "CORE_Params.LoadGirr",
+            "when": "A vertex of `GIRR_TENORS` has no row",
+            "messages": [
+              "[GIRR_RW] ({sheet}): the vertex {tenor} of GIRR_TENORS has no row"
             ],
             "cases": [
               {
@@ -6064,44 +6172,30 @@
                     "value": 4
                   }
                 ],
-                "message": "No GIRR risk weight for tenor 5"
+                "message": "[GIRR_RW] (P_GIRR): the vertex 5 of GIRR_TENORS has no row"
               },
               {
                 "edits": [
                   {
-                    "row": 3,
+                    "row": 1,
                     "column": 2,
-                    "value": -0.01
+                    "value": "0.25,0.5,1,2,3,5,10,15,20,30,40",
+                    "sheet": "P_General",
+                    "table": "VERTICES"
                   }
                 ],
-                "message": "No GIRR risk weight for tenor 1"
-              }
-            ]
-          }
-        ],
-        "unguarded": [
-          {
-            "what": "A table without rows stops the run with the host's own error text, which names neither the table nor the sheet",
-            "outcome": "host-error",
-            "edits": [
-              {
-                "clear": [
-                  1,
-                  10
-                ]
+                "message": "[GIRR_RW] (P_GIRR): the vertex 40 of GIRR_TENORS has no row"
               }
             ]
           },
           {
-            "what": "A tenor on two rows: the first row is used, without a line on the `Log`",
-            "outcome": "finishes",
-            "edits": [
-              {
-                "row": 2,
-                "column": 1,
-                "value": 0.25
-              }
-            ]
+            "procedure": "CORE_Params.GirrRiskWeight",
+            "when": "A `GIRR` `YIELD` delta row at a vertex that has no row here",
+            "messages": [
+              "No GIRR risk weight for tenor {tenor}"
+            ],
+            "cases": [],
+            "guard": "No row of `In_Delta` reaches it: a tenor that is not a vertex of `GIRR_TENORS` is rejected with `SBM-GIRR-TENOR`, and the run stops at the table when a vertex has no row"
           }
         ],
         "accepted": []
@@ -6259,7 +6353,6 @@
             ]
           }
         ],
-        "unguarded": [],
         "accepted": [
           {
             "what": "`curve` in lower case",
@@ -6298,7 +6391,6 @@
         ],
         "keys": [],
         "rules": [],
-        "unguarded": [],
         "accepted": [
           {
             "what": "A table without rows",
@@ -6331,7 +6423,6 @@
         ],
         "keys": [],
         "rules": [],
-        "unguarded": [],
         "accepted": [
           {
             "what": "A table without rows",
@@ -6451,7 +6542,6 @@
             ]
           }
         ],
-        "unguarded": [],
         "accepted": [
           {
             "what": "A table without rows: every pair takes `GAMMA`",
@@ -6519,6 +6609,26 @@
         ],
         "keys": [],
         "rules": [
+          {
+            "procedure": "CORE_Params.LoadCsr",
+            "when": "The table has no rows",
+            "messages": [
+              "[CSR_BUCKETS] ({sheet}): the table has no rows"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "clear": [
+                      1,
+                      21
+                    ]
+                  }
+                ],
+                "message": "[CSR_BUCKETS] (P_CSR): the table has no rows"
+              }
+            ]
+          },
           {
             "procedure": "CORE_Params.LoadCsr",
             "when": "A bucket is not a number of one to nine digits, alone or followed by capital letters only",
@@ -6706,20 +6816,6 @@
             "guard": "No row of `In_Delta` reaches it: a bucket without a row is rejected with `SBM-BUCKET-INVALID`, and the number of a bucket that has sub-buckets with `SBM-CSR-SUBBUCKET`"
           }
         ],
-        "unguarded": [
-          {
-            "what": "A table without rows stops the run with the host's own error text",
-            "outcome": "host-error",
-            "edits": [
-              {
-                "clear": [
-                  1,
-                  21
-                ]
-              }
-            ]
-          }
-        ],
         "accepted": []
       },
       {
@@ -6787,7 +6883,6 @@
           }
         ],
         "rules": [],
-        "unguarded": [],
         "accepted": []
       },
       {
@@ -6796,7 +6891,7 @@
         "title": "Cross-bucket sector correlation",
         "kind": "matrix",
         "procedure": "CORE_Params.LoadCsr",
-        "rows": "One row per sector group, and one column per sector group after the first column, in the order of the rows. The columns are read by position: the run does not read the labels of the header",
+        "rows": "One row per sector group, and one column per sector group after the first column, in the order of the rows. The columns are read by position: the run does not read the labels of the header; at least one row, each group once",
         "columns": [
           {
             "caption": "Group",
@@ -6814,16 +6909,62 @@
           }
         ],
         "keys": [],
-        "rules": [],
-        "unguarded": [
+        "rules": [
           {
-            "what": "A header with fewer columns than the table has rows stops the run with the host's own error text",
-            "outcome": "host-error",
-            "edits": [
+            "procedure": "CORE_Params.LoadCsr",
+            "when": "The table has no rows",
+            "messages": [
+              "[CSR_GAMMA_SECTOR] ({sheet}): the table has no rows"
+            ],
+            "cases": [
               {
-                "row": 0,
-                "column": 12,
-                "value": null
+                "edits": [
+                  {
+                    "clear": [
+                      1,
+                      11
+                    ]
+                  }
+                ],
+                "message": "[CSR_GAMMA_SECTOR] (P_CSR): the table has no rows"
+              }
+            ]
+          },
+          {
+            "procedure": "CORE_Params.LoadCsr",
+            "when": "The header has fewer columns than the table has rows, plus one",
+            "messages": [
+              "[CSR_GAMMA_SECTOR] ({sheet}): the matrix has {rows} rows and fewer columns"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "row": 0,
+                    "column": 12,
+                    "value": null
+                  }
+                ],
+                "message": "[CSR_GAMMA_SECTOR] (P_CSR): the matrix has 11 rows and fewer columns"
+              }
+            ]
+          },
+          {
+            "procedure": "CORE_Params.LoadCsr",
+            "when": "A group is on two rows",
+            "messages": [
+              "[CSR_GAMMA_SECTOR] data row {row} ({sheet}): the group {group} repeats"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "row": 2,
+                    "column": 1,
+                    "value": 1
+                  }
+                ],
+                "message": "[CSR_GAMMA_SECTOR] data row 2 (P_CSR): the group 1 repeats"
               }
             ]
           }
@@ -6836,7 +6977,7 @@
         "title": "Cross-bucket rating factor",
         "kind": "matrix",
         "procedure": "CORE_Params.LoadCsr",
-        "rows": "One row per rating group, and one column per rating group after the first column, in the order of the rows, read by position",
+        "rows": "One row per rating group, and one column per rating group after the first column, in the order of the rows, read by position; at least one row, each group once",
         "columns": [
           {
             "caption": "Group",
@@ -6854,8 +6995,66 @@
           }
         ],
         "keys": [],
-        "rules": [],
-        "unguarded": [],
+        "rules": [
+          {
+            "procedure": "CORE_Params.LoadCsr",
+            "when": "The table has no rows",
+            "messages": [
+              "[CSR_GAMMA_RATING] ({sheet}): the table has no rows"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "clear": [
+                      1,
+                      6
+                    ]
+                  }
+                ],
+                "message": "[CSR_GAMMA_RATING] (P_CSR): the table has no rows"
+              }
+            ]
+          },
+          {
+            "procedure": "CORE_Params.LoadCsr",
+            "when": "The header has fewer columns than the table has rows, plus one",
+            "messages": [
+              "[CSR_GAMMA_RATING] ({sheet}): the matrix has {rows} rows and fewer columns"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "row": 0,
+                    "column": 7,
+                    "value": null
+                  }
+                ],
+                "message": "[CSR_GAMMA_RATING] (P_CSR): the matrix has 6 rows and fewer columns"
+              }
+            ]
+          },
+          {
+            "procedure": "CORE_Params.LoadCsr",
+            "when": "A group is on two rows",
+            "messages": [
+              "[CSR_GAMMA_RATING] data row {row} ({sheet}): the group {group} repeats"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "row": 2,
+                    "column": 1,
+                    "value": "any"
+                  }
+                ],
+                "message": "[CSR_GAMMA_RATING] data row 2 (P_CSR): the group ANY repeats"
+              }
+            ]
+          }
+        ],
         "accepted": []
       },
       {
@@ -6864,13 +7063,13 @@
         "title": "Buckets and delta risk weights",
         "kind": "table",
         "procedure": "CORE_Params.LoadEquity",
-        "rows": "One row per bucket; at least one row",
+        "rows": "One row per bucket, each once; at least one row. Every bucket needs a row in `EQ_GAMMA`",
         "columns": [
           {
             "caption": "Bucket",
             "type": "number",
             "unit": "—",
-            "accepts": "A whole number of 1 or more",
+            "accepts": "A whole number from 1 to 999999999. The largest one sets the number of columns `EQ_GAMMA` needs",
             "read": true
           },
           {
@@ -6910,27 +7109,104 @@
           }
         ],
         "keys": [],
-        "rules": [],
-        "unguarded": [
+        "rules": [
           {
-            "what": "A table without rows, and a bucket number of zero, stop the run with the host's own error text",
-            "outcome": "host-error",
-            "edits": [
+            "procedure": "CORE_Params.LoadEquity",
+            "when": "The table has no rows",
+            "messages": [
+              "[EQ_BUCKETS] ({sheet}): the table has no rows"
+            ],
+            "cases": [
               {
-                "row": 2,
-                "column": 1,
-                "value": 0
+                "edits": [
+                  {
+                    "clear": [
+                      1,
+                      13
+                    ]
+                  }
+                ],
+                "message": "[EQ_BUCKETS] (P_EQ): the table has no rows"
               }
             ]
           },
           {
-            "what": "A bucket number on two rows: the last row is used, without a line on the `Log`",
-            "outcome": "finishes",
-            "edits": [
+            "procedure": "CORE_Params.LoadEquity",
+            "when": "A bucket is not a whole number from 1 to 999999999",
+            "messages": [
+              "[EQ_BUCKETS] data row {row} ({sheet}): the bucket '{bucket}' is not a whole number from 1 to 999999999"
+            ],
+            "cases": [
               {
-                "row": 2,
-                "column": 1,
-                "value": 1
+                "edits": [
+                  {
+                    "row": 2,
+                    "column": 1,
+                    "value": 0
+                  }
+                ],
+                "message": "[EQ_BUCKETS] data row 2 (P_EQ): the bucket '0' is not a whole number from 1 to 999999999"
+              },
+              {
+                "edits": [
+                  {
+                    "row": 2,
+                    "column": 1,
+                    "value": 2.5
+                  }
+                ],
+                "message": "[EQ_BUCKETS] data row 2 (P_EQ): the bucket '2.5' is not a whole number from 1 to 999999999"
+              },
+              {
+                "edits": [
+                  {
+                    "row": 13,
+                    "column": 1,
+                    "value": -13
+                  }
+                ],
+                "message": "[EQ_BUCKETS] data row 13 (P_EQ): the bucket '-13' is not a whole number from 1 to 999999999"
+              }
+            ]
+          },
+          {
+            "procedure": "CORE_Params.LoadEquity",
+            "when": "A bucket is on two rows",
+            "messages": [
+              "[EQ_BUCKETS] data row {row} ({sheet}): the bucket {bucket} repeats"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "row": 2,
+                    "column": 1,
+                    "value": 1
+                  }
+                ],
+                "message": "[EQ_BUCKETS] data row 2 (P_EQ): the bucket 1 repeats"
+              }
+            ]
+          },
+          {
+            "procedure": "CORE_Params.LoadEquity",
+            "when": "A bucket has no row in `EQ_GAMMA`",
+            "messages": [
+              "[EQ_BUCKETS] ({sheet}): bucket {bucket} has no row in EQ_GAMMA"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "clear": [
+                      13,
+                      13
+                    ],
+                    "sheet": "P_EQ",
+                    "table": "EQ_GAMMA"
+                  }
+                ],
+                "message": "[EQ_BUCKETS] (P_EQ): bucket 13 has no row in EQ_GAMMA"
               }
             ]
           }
@@ -6978,7 +7254,6 @@
           }
         ],
         "rules": [],
-        "unguarded": [],
         "accepted": [
           {
             "what": "A key on two rows: the first value is used, with a warning",
@@ -7028,7 +7303,7 @@
         "title": "Cross-bucket correlation",
         "kind": "matrix",
         "procedure": "CORE_Params.LoadEquity",
-        "rows": "One row per bucket, and one column per bucket number after the first column: column n + 1 is bucket n, up to the largest bucket number of `EQ_BUCKETS`. The run does not read the labels of the header",
+        "rows": "One row per bucket of `EQ_BUCKETS`, each once and in any order, and one column per bucket number after the first column: column n + 1 is bucket n, up to the largest bucket number of `EQ_BUCKETS`. The run does not read the labels of the header",
         "columns": [
           {
             "caption": "Bucket",
@@ -7046,28 +7321,83 @@
           }
         ],
         "keys": [],
-        "rules": [],
-        "unguarded": [
+        "rules": [
           {
-            "what": "A header with fewer columns than the largest bucket number, and a row whose bucket number is above it, stop the run with the host's own error text",
-            "outcome": "host-error",
-            "edits": [
+            "procedure": "CORE_Params.LoadEquity",
+            "when": "The header has fewer columns than the largest bucket number of `EQ_BUCKETS`, plus one. The run checks it before it sizes anything by that number, so a bucket number above the columns of a sheet stops here",
+            "messages": [
+              "[EQ_GAMMA] ({sheet}): the matrix needs one column per bucket number up to {bucket} and has fewer"
+            ],
+            "cases": [
               {
-                "row": 0,
-                "column": 14,
-                "value": null
+                "edits": [
+                  {
+                    "row": 0,
+                    "column": 14,
+                    "value": null
+                  }
+                ],
+                "message": "[EQ_GAMMA] (P_EQ): the matrix needs one column per bucket number up to 13 and has fewer"
+              },
+              {
+                "edits": [
+                  {
+                    "row": 13,
+                    "column": 1,
+                    "value": 999999999,
+                    "sheet": "P_EQ",
+                    "table": "EQ_BUCKETS"
+                  }
+                ],
+                "message": "[EQ_GAMMA] (P_EQ): the matrix needs one column per bucket number up to 999999999 and has fewer"
               }
             ]
           },
           {
-            "what": "A bucket without a row has a correlation of zero with every other bucket, without a line on the `Log`",
-            "outcome": "finishes",
-            "edits": [
+            "procedure": "CORE_Params.LoadEquity",
+            "when": "The bucket of a row has no row in `EQ_BUCKETS`",
+            "messages": [
+              "[EQ_GAMMA] data row {row} ({sheet}): the bucket '{bucket}' has no row in EQ_BUCKETS"
+            ],
+            "cases": [
               {
-                "clear": [
-                  13,
-                  13
-                ]
+                "edits": [
+                  {
+                    "row": 13,
+                    "column": 1,
+                    "value": 14
+                  }
+                ],
+                "message": "[EQ_GAMMA] data row 13 (P_EQ): the bucket '14' has no row in EQ_BUCKETS"
+              },
+              {
+                "edits": [
+                  {
+                    "row": 1,
+                    "column": 1,
+                    "value": 0
+                  }
+                ],
+                "message": "[EQ_GAMMA] data row 1 (P_EQ): the bucket '0' has no row in EQ_BUCKETS"
+              }
+            ]
+          },
+          {
+            "procedure": "CORE_Params.LoadEquity",
+            "when": "A bucket is on two rows",
+            "messages": [
+              "[EQ_GAMMA] data row {row} ({sheet}): the bucket {bucket} repeats"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "row": 2,
+                    "column": 1,
+                    "value": 1
+                  }
+                ],
+                "message": "[EQ_GAMMA] data row 2 (P_EQ): the bucket 1 repeats"
               }
             ]
           }
@@ -7219,7 +7549,6 @@
             ]
           }
         ],
-        "unguarded": [],
         "accepted": [
           {
             "what": "A sub-bucket label in lower case",
@@ -7311,7 +7640,6 @@
             ]
           }
         ],
-        "unguarded": [],
         "accepted": []
       },
       {
@@ -7378,7 +7706,6 @@
             ]
           }
         ],
-        "unguarded": [],
         "accepted": []
       },
       {
@@ -7450,7 +7777,7 @@
             "unit": "—",
             "required": true,
             "default": "—",
-            "accepts": "`TRUE` or `FALSE`: a Boolean cell, or the text in any case; `YES`, `Y`, `1` and `-1` read as `TRUE`, `NO`, `N` and `0` as `FALSE`; a blank value is `FALSE`. The row itself is required"
+            "accepts": "`TRUE` or `FALSE`: a Boolean cell, or the text in any case; `YES`, `Y`, `1` and `-1` read as `TRUE`, `NO`, `N` and `0` as `FALSE`; any other value stops the run; a blank value is `FALSE`. The row itself is required"
           }
         ],
         "rules": [
@@ -7474,7 +7801,6 @@
             ]
           }
         ],
-        "unguarded": [],
         "accepted": []
       },
       {
@@ -7654,7 +7980,6 @@
             ]
           }
         ],
-        "unguarded": [],
         "accepted": [
           {
             "what": "A table without rows: every currency takes `RW`",
@@ -7714,7 +8039,6 @@
         ],
         "keys": [],
         "rules": [],
-        "unguarded": [],
         "accepted": []
       },
       {
@@ -7723,7 +8047,7 @@
         "title": "Risk weights by credit quality",
         "kind": "table",
         "procedure": "CORE_Params.LoadDrc",
-        "rows": "One row per credit quality. A position whose credit quality has no row is rejected with `DRC-QUALITY-UNKNOWN`",
+        "rows": "One row per credit quality, each once. A position whose credit quality has no row is rejected with `DRC-QUALITY-UNKNOWN`",
         "columns": [
           {
             "caption": "Credit quality",
@@ -7748,16 +8072,23 @@
           }
         ],
         "keys": [],
-        "rules": [],
-        "unguarded": [
+        "rules": [
           {
-            "what": "A credit quality on two rows stops the run with the host's own error text; the same holds for a key on two rows of `DRC_SENIORITY`, `DRC_BUCKETS`, `RRAO_RW`, `CSR_GAMMA_SECTOR` and `CSR_GAMMA_RATING`",
-            "outcome": "host-error",
-            "edits": [
+            "procedure": "CORE_Params.LoadDrc",
+            "when": "A credit quality is on two rows, in any case",
+            "messages": [
+              "[DRC_RW] data row {row} ({sheet}): the credit quality {key} repeats"
+            ],
+            "cases": [
               {
-                "row": 2,
-                "column": 1,
-                "value": "CQS1"
+                "edits": [
+                  {
+                    "row": 2,
+                    "column": 1,
+                    "value": "cqs1"
+                  }
+                ],
+                "message": "[DRC_RW] data row 2 (P_DRC): the credit quality CQS1 repeats"
               }
             ]
           }
@@ -7770,7 +8101,7 @@
         "title": "Seniority rank and LGD",
         "kind": "table",
         "procedure": "CORE_Params.LoadDrc",
-        "rows": "One row per seniority. A position whose seniority has no row is rejected with `DRC-SENIORITY-UNKNOWN`",
+        "rows": "One row per seniority, each once. A position whose seniority has no row is rejected with `DRC-SENIORITY-UNKNOWN`",
         "columns": [
           {
             "caption": "Seniority",
@@ -7802,8 +8133,27 @@
           }
         ],
         "keys": [],
-        "rules": [],
-        "unguarded": [],
+        "rules": [
+          {
+            "procedure": "CORE_Params.LoadDrc",
+            "when": "A seniority is on two rows, in any case",
+            "messages": [
+              "[DRC_SENIORITY] data row {row} ({sheet}): the seniority {key} repeats"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "row": 2,
+                    "column": 1,
+                    "value": "EQUITY"
+                  }
+                ],
+                "message": "[DRC_SENIORITY] data row 2 (P_DRC): the seniority EQUITY repeats"
+              }
+            ]
+          }
+        ],
         "accepted": []
       },
       {
@@ -7843,7 +8193,7 @@
             "unit": "Years",
             "required": true,
             "default": "—",
-            "accepts": "A number"
+            "accepts": "A number, `MAX_MATURITY` at most"
           },
           {
             "key": "MAX_MATURITY",
@@ -7851,7 +8201,7 @@
             "unit": "Years",
             "required": true,
             "default": "—",
-            "accepts": "A number"
+            "accepts": "A number, `MIN_MATURITY` at least"
           },
           {
             "key": "EQUITY_ANY_MATURITY",
@@ -7859,10 +8209,39 @@
             "unit": "—",
             "required": true,
             "default": "—",
-            "accepts": "`TRUE` or `FALSE`: a Boolean cell, or the text in any case; `YES`, `Y`, `1` and `-1` read as `TRUE`, `NO`, `N` and `0` as `FALSE`; a blank value is `FALSE`. The row itself is required"
+            "accepts": "`TRUE` or `FALSE`: a Boolean cell, or the text in any case; `YES`, `Y`, `1` and `-1` read as `TRUE`, `NO`, `N` and `0` as `FALSE`; any other value stops the run; a blank value is `FALSE`. The row itself is required"
           }
         ],
         "rules": [
+          {
+            "procedure": "CORE_Params.LoadDrc",
+            "when": "`MIN_MATURITY` is above `MAX_MATURITY`",
+            "messages": [
+              "[DRC_PARAMS] ({sheet}): MIN_MATURITY is above MAX_MATURITY"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "row": 1,
+                    "column": 2,
+                    "value": 2
+                  }
+                ],
+                "message": "[DRC_PARAMS] (P_DRC): MIN_MATURITY is above MAX_MATURITY"
+              },
+              {
+                "edits": [
+                  {
+                    "row": 2,
+                    "column": 2,
+                    "value": 0.1
+                  }
+                ],
+                "message": "[DRC_PARAMS] (P_DRC): MIN_MATURITY is above MAX_MATURITY"
+              }
+            ]
+          },
           {
             "procedure": "CORE_Params.LoadDrc",
             "when": "The table has no row for `EQUITY_ANY_MATURITY`",
@@ -7883,19 +8262,6 @@
             ]
           }
         ],
-        "unguarded": [
-          {
-            "what": "`MIN_MATURITY` above `MAX_MATURITY` is accepted",
-            "outcome": "finishes",
-            "edits": [
-              {
-                "row": 1,
-                "column": 2,
-                "value": 2
-              }
-            ]
-          }
-        ],
         "accepted": []
       },
       {
@@ -7904,7 +8270,7 @@
         "title": "Buckets",
         "kind": "list",
         "procedure": "CORE_Params.LoadDrc",
-        "rows": "One row per bucket; at least one row. A position whose bucket has no row is rejected with `DRC-BUCKET-INVALID`",
+        "rows": "One row per bucket, each once; at least one row. A position whose bucket has no row is rejected with `DRC-BUCKET-INVALID`",
         "columns": [
           {
             "caption": "Bucket",
@@ -7922,17 +8288,43 @@
           }
         ],
         "keys": [],
-        "rules": [],
-        "unguarded": [
+        "rules": [
           {
-            "what": "A table without rows stops the run with the host's own error text",
-            "outcome": "host-error",
-            "edits": [
+            "procedure": "CORE_Params.LoadDrc",
+            "when": "The table has no rows",
+            "messages": [
+              "[DRC_BUCKETS] ({sheet}): the table has no rows"
+            ],
+            "cases": [
               {
-                "clear": [
-                  1,
-                  3
-                ]
+                "edits": [
+                  {
+                    "clear": [
+                      1,
+                      3
+                    ]
+                  }
+                ],
+                "message": "[DRC_BUCKETS] (P_DRC): the table has no rows"
+              }
+            ]
+          },
+          {
+            "procedure": "CORE_Params.LoadDrc",
+            "when": "A bucket is on two rows, in any case",
+            "messages": [
+              "[DRC_BUCKETS] data row {row} ({sheet}): the bucket {key} repeats"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "row": 2,
+                    "column": 1,
+                    "value": "CORP"
+                  }
+                ],
+                "message": "[DRC_BUCKETS] data row 2 (P_DRC): the bucket CORP repeats"
               }
             ]
           }
@@ -7945,7 +8337,7 @@
         "title": "Risk weights and multipliers",
         "kind": "table",
         "procedure": "CORE_Params.LoadRrao",
-        "rows": "One row per category. A position whose category has no row is rejected with `RRAO-CATEGORY-UNKNOWN`",
+        "rows": "One row per category, each once. A position whose category has no row is rejected with `RRAO-CATEGORY-UNKNOWN`",
         "columns": [
           {
             "caption": "Category",
@@ -7977,8 +8369,27 @@
           }
         ],
         "keys": [],
-        "rules": [],
-        "unguarded": [],
+        "rules": [
+          {
+            "procedure": "CORE_Params.LoadRrao",
+            "when": "A category is on two rows, in any case",
+            "messages": [
+              "[RRAO_RW] data row {row} ({sheet}): the category {key} repeats"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "row": 2,
+                    "column": 1,
+                    "value": "EXOTIC"
+                  }
+                ],
+                "message": "[RRAO_RW] data row 2 (P_RRAO): the category EXOTIC repeats"
+              }
+            ]
+          }
+        ],
         "accepted": []
       }
     ],

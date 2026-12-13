@@ -454,9 +454,9 @@ class ParameterShape(unittest.TestCase):
             data["parameters"]["stops"][0]["cases"][0]["edits"][0]["table"] = "EQ_EXTRA"
         self.assertIn("parameters: an edit names P_EQ [EQ_EXTRA], which is not a table of the contracts", errors(change))
 
-    def test_an_unknown_outcome_of_a_shape_that_is_not_guarded_fails(self) -> None:
-        self.assertIn("Control [SETTINGS] not guarded 1: unknown outcome 'warns'",
-                      errors(lambda data: table(data, "SETTINGS")["unguarded"][0].update(outcome="warns")))
+    def test_a_table_with_a_list_of_shapes_that_are_not_guarded_fails(self) -> None:
+        found = errors(lambda data: table(data, "SETTINGS").update(unguarded=[]))
+        self.assertTrue(any(error.startswith("Control [SETTINGS]") and "unguarded" in error for error in found), found)
 
     def test_an_accepted_shape_with_a_line_the_run_does_not_write_fails(self) -> None:
         expected = "P_EQ [EQ_PARAMS] accepted 1: the logged line is not a line of the run with its level and its message"
@@ -554,13 +554,13 @@ class ParameterTables(unittest.TestCase):
 class Stops(unittest.TestCase):
     def test_every_error_the_source_raises_is_a_rule(self) -> None:
         written = contracts.raised(KNOWN["bodies"])
-        self.assertEqual(len(written), 42)
+        self.assertEqual(len(written), 69)
         self.assertTrue(all(item["message"] for item in written))
         parameters = DATA["parameters"]
         rules = parameters["stops"] + parameters["other_stops"] + [
             found for item in parameters["tables"] for found in item["rules"]]
         self.assertEqual({item["procedure"] for item in written}, {found["procedure"] for found in rules})
-        self.assertEqual(sum(len(found["messages"]) for found in rules), 42)
+        self.assertEqual(sum(len(found["messages"]) for found in rules), 69)
 
     def test_a_rule_the_source_does_not_raise_fails(self) -> None:
         def change(data: dict[str, Any]) -> None:
@@ -636,14 +636,14 @@ class Document(unittest.TestCase):
             self.assertIn(f"### `{item['sheet']}` `[{item['table']}]`: {item['title']}", text)
             for found in item["keys"]:
                 self.assertIn(f"| `{found['key']}` |", text)
-            for found in item["unguarded"] + item["accepted"]:
+            for found in item["accepted"]:
                 self.assertIn(f"- {found['what']}.", text)
         rules = parameters["stops"] + parameters["other_stops"] + [
             found for item in parameters["tables"] for found in item["rules"]]
         for found in rules:
             for message in found["messages"]:
                 self.assertIn(f"`{message}`", text)
-        self.assertIn(contracts.GUARDS_ISSUE, text)
+        self.assertNotIn("Not guarded", text)
 
     def test_the_counts_of_the_parameters_are_those_of_the_contracts(self) -> None:
         counts = contracts.parameter_counts(DATA)

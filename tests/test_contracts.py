@@ -13,14 +13,12 @@ tests here compare it with what happens:
   agrees with the reference; Validate inputs logs the same lines;
 * every example of a table of settings or parameters, run in LibreOffice on
   the default workbook, stops the run with the message of its rule, or
-  finishes and agrees with the reference, or does what the contract records
-  for a shape that is not guarded;
+  finishes and agrees with the reference;
 * a run writes the columns and rows of the output contracts.
 """
 
 from __future__ import annotations
 
-import re
 from collections.abc import Iterator
 from typing import Any
 
@@ -260,9 +258,8 @@ def parameter_examples() -> list[dict[str, Any]]:
         for number, rule in enumerate(table["rules"], start=1):
             found += [{**case, "name": f"{place[1]}-{number}.{position}", "kind": "stop", "place": place}
                       for position, case in enumerate(rule["cases"], start=1)]
-        for kind in ("accepted", "unguarded"):
-            found += [{**item, "name": f"{place[1]}-{kind}-{position}", "kind": kind, "place": place}
-                      for position, item in enumerate(table[kind], start=1)]
+        found += [{**item, "name": f"{place[1]}-accepted-{position}", "kind": "accepted", "place": place}
+                  for position, item in enumerate(table["accepted"], start=1)]
     return found
 
 
@@ -417,7 +414,8 @@ def test_cell_rules_of_the_settings_follow_the_contract():
 def test_every_table_has_examples_of_what_stops_it_or_says_why_not():
     rules = PARAMETERS["stops"] + [rule for table in PARAMETERS["tables"] for rule in table["rules"]]
     assert all(rule["cases"] or rule["guard"] for rule in rules + PARAMETERS["other_stops"])
-    assert [rule["procedure"] for rule in rules if not rule["cases"]] == ["CORE_Params.CsrRiskWeight"]
+    assert [rule["procedure"] for rule in rules if not rule["cases"]] == ["CORE_Params.GirrRiskWeight",
+                                                                          "CORE_Params.CsrRiskWeight"]
     assert len({example["name"] for example in EXAMPLES}) == len(EXAMPLES)
 
 
@@ -435,17 +433,6 @@ def test_a_table_that_breaks_a_rule_stops_the_run_with_its_message(parameter_run
     assert record["validation"][1] == ("ERROR", "ValidateInputs", message, None, None, "RUN-VALIDATION-FAILED", None,
                                        "RUN")
     assert record["validated"] == record["before"], "Validate inputs changed an output"
-
-
-@pytest.mark.parametrize("example", examples("unguarded"), ids=example_name)
-def test_a_shape_that_is_not_guarded_does_what_the_contract_records(parameter_runs, example):
-    log = parameter_runs[example["name"]]["log"]
-    lines = [line for line in log if line[0] != "INFO"]
-    if example["outcome"] == "finishes":
-        assert lines == [] and log[-1][5] == "RUN-FINISHED"
-    else:
-        assert [line[5] for line in lines] == ["RUN-FAILED"]
-        assert re.fullmatch(r"Error \d+: .+", lines[0][2]), "the run stopped with a message of its own"
 
 
 @pytest.mark.parametrize("example", examples("accepted"), ids=example_name)
