@@ -13,8 +13,8 @@ Option Private Module
 '   windows that lift and restore the sheet protection. No regulatory logic lives here.
 '
 ' WHY THIS EXISTS
-'   The engine and workbook modules read sheets, tables and values and write the Log
-'   through these helpers, so each of those rules is written once.
+'   The engine and workbook modules read sheets, tables and values and log their
+'   findings through these helpers, so each of those rules is written once.
 '
 ' INPUTS
 '   None at module level
@@ -33,7 +33,7 @@ Option Private Module
 '     - sorting of bucket labels
 '     - formatting of table headers, data rows and borders, and the print area
 '     - output placeholders
-'     - the run log and its error and warning counters
+'     - the run log, kept in memory, and its error and warning counters
 '     - sheet and workbook protection write windows
 '
 ' ERROR POLICY
@@ -72,14 +72,16 @@ Option Private Module
 '   Formatting: WriteTableHeader, WriteHeaderNotes, FormatDataRows, HeaderCaption, FormatBorders,
 '   ExtendPrintArea.
 '   Output placeholders: WriteOutputPlaceholder.
-'   Log: ResetLog, LogMessage, LogErrorCount, LogWarningCount.
+'   Log: ResetLog, LogMessage, LogLineCount, LogLineField, LogErrorCount, LogWarningCount.
 '   Protection: BeginWrite, EndWrite, CloseWriteWindows, LiftSheetProtection, RestoreSheetProtection,
 '   AllowShapeChanges.
 '
 ' STATE OWNERSHIP
-'   Owns the log cursor and the error and warning counters of the current run (mLogRow,
-'   mErrorCount, mWarningCount); ResetLog resets them. Owns the depth of the open write
-'   windows (mWriteDepth): the protection comes back when the outermost window closes.
+'   Owns the lines of the log and the error and warning counters of the current run
+'   (mLogLines, mLogCount, mLogCapacity, mErrorCount, mWarningCount); ResetLog resets
+'   them, and CORE_Output.WriteLog writes the lines to the Log sheet (#475). Owns the
+'   depth of the open write windows (mWriteDepth): the protection comes back when the
+'   outermost window closes.
 '
 ' UPDATED
 '   2026-12-13
@@ -90,6 +92,8 @@ Option Private Module
 '------------------------------------------------------------------------------
     Private Const TAG_SCAN_ROWS     As Long = 1000  'Rows searched for a table tag
     Private Const BINARY_COMPARE    As Long = 0     'vbBinaryCompare
+    Private Const LOG_FIELDS        As Long = 9     'Fields kept for a log line: the columns of the Log and the lookup sheet
+    Private Const LOG_FIRST_LINES   As Long = 16    'Log lines the first block holds; each further block doubles it
 
 '------------------------------------------------------------------------------
 ' PUBLIC CONSTANTS
@@ -99,7 +103,9 @@ Option Private Module
 '------------------------------------------------------------------------------
 ' PRIVATE STATE
 '------------------------------------------------------------------------------
-    Private mLogRow                 As Long         'Last row written on the Log sheet
+    Private mLogLines()             As Variant      'Log lines of the current run: field, line
+    Private mLogCount               As Long         'Log lines kept
+    Private mLogCapacity            As Long         'Log lines mLogLines has room for; 0 before the first line
     Private mErrorCount             As Long         'ERROR lines of the current run
     Private mWarningCount           As Long         'WARN lines of the current run
     Private mWriteDepth             As Long         'Open write windows; the sheets are unprotected above 0
@@ -3195,10 +3201,10 @@ Public Sub ResetLog()
 '                              RESET THE RUN LOG
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Clears the Log sheet, writes its header and resets the log cursor and the counters.
+'   Empties the lines of the log kept in memory and resets the counters.
 '
 ' WHY THIS EXISTS
-'   Each run starts with an empty Log and zero errors and warnings.
+'   Each run starts with an empty log and zero errors and warnings.
 '
 ' INPUTS
 '   None
@@ -3207,44 +3213,30 @@ Public Sub ResetLog()
 '   Nothing
 '
 ' BEHAVIOR
-'   Gets the Log sheet, clears its table area, writes the header (Level, Source,
-'   Message, Row, Reference, Code, Field, Origin) and sets mLogRow to LAYOUT_HEADER_ROW and the two counters
-'   to 0.
+'   Sizes the lines for the first block, without a line, and sets the two counters to
+'   0. The Log sheet is not touched: CORE_Output.WriteLog clears it and writes the
+'   lines when the run ends (#475).
 '
 ' ERROR POLICY
-'   A missing Log sheet raises the error of GetSheet; it is not handled here.
+'   None
 '
 ' DEPENDENCIES
-'   GetSheet, ClearTableArea, WriteTableHeader
+'   None
 '
 ' NOTES
 '   None
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-13
 '------------------------------------------------------------------------------
-
-'------------------------------------------------------------------------------
-' DECLARE
-'------------------------------------------------------------------------------
-    Const PROC_NAME             As String = "CORE_Util.ResetLog"
-
-    Dim LogSheet                As Object   'Log sheet
-
-'------------------------------------------------------------------------------
-' RESET LOG SHEET
-'------------------------------------------------------------------------------
-    'Get the Log sheet, clear it and write the header
-        Set LogSheet = GetSheet(SH_LOG)
-        ClearTableArea LogSheet
-        WriteTableHeader LogSheet, LAYOUT_HEADER_ROW, _
-            Array("Level", "Source", "Message", "Row", "Reference", "Code", "Field", "Origin"), COLOR_OUTPUT_HEADER
 
 '------------------------------------------------------------------------------
 ' RESET STATE
 '------------------------------------------------------------------------------
-    'Reset the log cursor and the counters
-        mLogRow = LAYOUT_HEADER_ROW
+    'Size the lines for the first block and reset the counters
+        mLogCapacity = LOG_FIRST_LINES
+        ReDim mLogLines(1 To LOG_FIELDS, 1 To mLogCapacity)
+        mLogCount = 0
         mErrorCount = 0
         mWarningCount = 0
 
@@ -3260,20 +3252,21 @@ Public Sub LogMessage( _
     Optional ByVal findingField As Variant)
 '
 '------------------------------------------------------------------------------
-'                               WRITE A LOG LINE
+'                               KEEP A LOG LINE
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Appends one line to the Log sheet and counts it as an error or a warning.
+'   Adds one line to the log kept in memory and counts it as an error or a warning.
 '
 ' WHY THIS EXISTS
 '   findingRow and findingReference name the finding's row and its ID or key (#350);
 '   findingCode and findingField give a stable code and the input column, as the findings of
 '   the reference template do (#346). They are Variants because LibreOffice does not give an omitted typed argument its
-'   default.
+'   default. The line stays in memory, so that the calculation modules log without
+'   reaching a worksheet (#475).
 '
 ' INPUTS
 '   level
-'     ERROR or WARN; other levels are written without a count or a color
+'     ERROR or WARN; other levels are kept without a count
 '
 '   source
 '     Origin of the message, for example a sheet name or "In_Delta row 7"
@@ -3289,11 +3282,11 @@ Public Sub LogMessage( _
 '
 '   findingCode
 '     Optional code of the finding, ORIGIN-WHAT such as SBM-GIRR-TENOR; the part before the
-'     first hyphen is written as the origin
+'     first hyphen is kept as the origin
 '
 '   findingField
 '     Optional input column of the finding, as its code, for example OptionMaturity; it is
-'     written as the caption the sheet shows (HeaderCaption), for example Option maturity
+'     kept as the caption the sheet shows (HeaderCaption), for example Option maturity
 '
 ' RETURNS
 '   Nothing
@@ -3302,27 +3295,25 @@ Public Sub LogMessage( _
 '   In order:
 '     - reads the optional arguments; when no row is given and the source ends in "
 '       row N" (for example "In_Delta row 7"), takes N as the row and, when no reference
-'       is given, the ID in the first column of that row of the sheet named before " row
-'       "
-'     - adds a line under the last one and writes level, source, message, row,
-'       reference, code, field and origin
-'     - stores the reference as text
-'     - formats the line, with the fail colors for ERROR and the warn colors for WARN
+'       is given, keeps the name of the sheet before " row ": the ID of the line is
+'       in the first column of that row, and CORE_Output.WriteLog reads it there
+'     - makes room for the line: the first block of lines, then twice as many each
+'       time
+'     - keeps level, source, message, row, reference, code, field, origin and that
+'       sheet name
 '     - adds 1 to the error or the warning counter
 '
 ' ERROR POLICY
-'   Formatting ignores errors from the host (On Error Resume Next). A missing Log sheet
-'   raises the error of GetSheet.
+'   None
 '
 ' DEPENDENCIES
-'   GetSheet, TableCell, RowReference, HeaderCaption, FormatDataRows, SH_LOG and the COLOR_* constants
-'   (CORE_Config)
+'   HeaderCaption
 '
 ' NOTES
 '   Text after " row " that is not numeric leaves the row empty.
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-13
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -3330,19 +3321,17 @@ Public Sub LogMessage( _
 '------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_Util.LogMessage"
 
-    Dim LogSheet                As Object   'Log sheet
     Dim MarkerPosition          As Long     'Position of " row " in the source, 0 when absent
     Dim SheetRow                As Long     'Sheet row of the finding, 0 when none
     Dim ReferenceText           As String   'ID or key of the finding
     Dim CodeText                As String   'Code of the finding
     Dim FieldText               As String   'Input column of the finding
+    Dim LookupSheet             As String   'Sheet whose first column holds the ID of the row, blank for none
 
 '------------------------------------------------------------------------------
 ' PREPARE
 '------------------------------------------------------------------------------
-    'Start the cursor at the header row when it is not set
-        If mLogRow < LAYOUT_HEADER_ROW Then mLogRow = LAYOUT_HEADER_ROW
-    'Read the optional row and reference
+    'Read the optional row, reference, code and field
         If Not IsMissing(findingRow) Then SheetRow = CLng(findingRow)
         If Not IsMissing(findingReference) Then ReferenceText = CStr(findingReference)
         If Not IsMissing(findingCode) Then CodeText = CStr(findingCode)
@@ -3351,62 +3340,44 @@ Public Sub LogMessage( _
 '------------------------------------------------------------------------------
 ' DERIVE ROW
 '------------------------------------------------------------------------------
-    'Without a row, read it from a source that ends in " row N", and the ID of that row
+    'Without a row, read it from a source that ends in " row N"; without a reference, keep the
+    'sheet named before " row ", whose first column holds the ID of that row
         If SheetRow = 0 Then
             MarkerPosition = InStr(1, source, " row ", BINARY_COMPARE)
             If MarkerPosition > 0 Then
                 If IsNumeric(Mid$(source, MarkerPosition + 5)) Then
                     SheetRow = CLng(Mid$(source, MarkerPosition + 5))
-                    If ReferenceText = vbNullString Then
-                        ReferenceText = RowReference(Left$(source, MarkerPosition - 1), SheetRow)
-                    End If
+                    If ReferenceText = vbNullString Then LookupSheet = Left$(source, MarkerPosition - 1)
                 End If
             End If
         End If
 
 '------------------------------------------------------------------------------
-' WRITE LINE
+' KEEP LINE
 '------------------------------------------------------------------------------
-    'Add a line under the last one and write the level, source and message
-        Set LogSheet = GetSheet(SH_LOG)
-        mLogRow = mLogRow + 1
-        TableCell(LogSheet, mLogRow, 1).Value = level
-        TableCell(LogSheet, mLogRow, 2).Value = source
-        TableCell(LogSheet, mLogRow, 3).Value = message
-    'Write the row when there is one
-        If SheetRow > 0 Then TableCell(LogSheet, mLogRow, 4).Value = SheetRow
-    'Write the reference as text, so that an ID such as 00123 stays text
-        If ReferenceText <> vbNullString Then
-            On Error Resume Next
-            TableCell(LogSheet, mLogRow, 5).NumberFormat = "@"
-            On Error GoTo 0
-            TableCell(LogSheet, mLogRow, 5).Value = ReferenceText
+    'Make room for the line: the first block, then twice as many lines each time
+        If mLogCapacity = 0 Then
+            mLogCapacity = LOG_FIRST_LINES
+            ReDim mLogLines(1 To LOG_FIELDS, 1 To mLogCapacity)
+        ElseIf mLogCount = mLogCapacity Then
+            mLogCapacity = 2 * mLogCapacity
+            ReDim Preserve mLogLines(1 To LOG_FIELDS, 1 To mLogCapacity)
         End If
-    'Write the code, the field and the origin, the part of the code before its first hyphen
-        If CodeText <> vbNullString Then
-            TableCell(LogSheet, mLogRow, 6).Value = CodeText
-            TableCell(LogSheet, mLogRow, 8).Value = Split(CodeText, "-")(0)
-        End If
-        If FieldText <> vbNullString Then TableCell(LogSheet, mLogRow, 7).Value = HeaderCaption(FieldText)
-
-'------------------------------------------------------------------------------
-' FORMAT LINE
-'------------------------------------------------------------------------------
-    'Format the line
-        FormatDataRows LogSheet, mLogRow, mLogRow, LOG_COLUMNS, 0, vbNullString, False
-    'Color the level cell of an error or a warning, ignoring host errors
-        On Error Resume Next
-        Select Case level
-            Case "ERROR"
-                TableCell(LogSheet, mLogRow, 1).Interior.Color = COLOR_FAIL_FILL
-                TableCell(LogSheet, mLogRow, 1).Font.Color = COLOR_FAIL_TEXT
-            Case "WARN"
-                TableCell(LogSheet, mLogRow, 1).Interior.Color = COLOR_WARN_FILL
-                TableCell(LogSheet, mLogRow, 1).Font.Color = COLOR_WARN_TEXT
-            Case Else
-                'Other levels keep the default colors; nothing is done
-        End Select
-        On Error GoTo 0
+    'Keep the level, source, message, row and reference
+        mLogCount = mLogCount + 1
+        mLogLines(1, mLogCount) = level
+        mLogLines(2, mLogCount) = source
+        mLogLines(3, mLogCount) = message
+        mLogLines(4, mLogCount) = SheetRow
+        mLogLines(5, mLogCount) = ReferenceText
+    'Keep the code, the field as its caption and the origin, the part of the code before its first hyphen
+        mLogLines(6, mLogCount) = CodeText
+        mLogLines(7, mLogCount) = vbNullString
+        mLogLines(8, mLogCount) = vbNullString
+        If FieldText <> vbNullString Then mLogLines(7, mLogCount) = HeaderCaption(FieldText)
+        If CodeText <> vbNullString Then mLogLines(8, mLogCount) = Split(CodeText, "-")(0)
+    'Keep the sheet that holds the ID of the row
+        mLogLines(9, mLogCount) = LookupSheet
 
 '------------------------------------------------------------------------------
 ' COUNT LINE
@@ -3417,45 +3388,99 @@ Public Sub LogMessage( _
 
 End Sub
 
-Private Function RowReference(ByVal sheetName As String, ByVal sheetRow As Long) As String
+Public Function LogLineCount() As Long
 
 '
 '------------------------------------------------------------------------------
-'                             READ THE ID OF A ROW
+'                          RETURN THE NUMBER OF LOG LINES
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Returns the ID in the first column of a row of an input sheet, trimmed; blank when
-'   there is none.
+'   Returns the number of lines of the log kept in memory.
+'
+' WHY THIS EXISTS
+'   The lines stay private to the module; CORE_Output.WriteLog reads them here to
+'   write the Log sheet (#475).
 '
 ' INPUTS
-'   sheetName
-'     Name of the sheet
-'
-'   sheetRow
-'     Row to read
+'   None
 '
 ' RETURNS
-'   The trimmed text of the first table cell of the row, or an empty string when the
-'   sheet does not exist or the cell is blank.
+'   The number of lines since the last ResetLog, or 0 when there is none.
+'
+' BEHAVIOR
+'   Returns mLogCount.
 '
 ' ERROR POLICY
-'   Errors are ignored (On Error Resume Next).
+'   None
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   None
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-13
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
-' READ REFERENCE
+' RETURN VALUE
 '------------------------------------------------------------------------------
-    'Read the first table cell of the row when the sheet exists, ignoring errors
-        On Error Resume Next
-        If SheetExists(sheetName) Then
-            If Not IsBlank(TableCell(GetSheet(sheetName), sheetRow, 1).Value) Then
-                RowReference = Trim$(CStr(TableCell(GetSheet(sheetName), sheetRow, 1).Value))
-            End If
+    'Return the number of lines
+        LogLineCount = mLogCount
+
+End Function
+
+Public Function LogLineField(ByVal lineIndex As Long, ByVal fieldIndex As Long) As Variant
+
+'
+'------------------------------------------------------------------------------
+'                          RETURN A FIELD OF A LOG LINE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns one field of a line of the log kept in memory.
+'
+' WHY THIS EXISTS
+'   The lines stay private to the module; CORE_Output.WriteLog reads them here to
+'   write the Log sheet (#475).
+'
+' INPUTS
+'   lineIndex
+'     Line, from 1 to LogLineCount, in the order the lines were logged
+'
+'   fieldIndex
+'     Field: 1 level, 2 source, 3 message, 4 row (0 for none), 5 reference, 6 code, 7
+'     field caption, 8 origin, as the columns of the Log; 9 the sheet whose first
+'     column holds the ID of the row, for a line without a reference that names a
+'     row, blank otherwise
+'
+' RETURNS
+'   The field; a blank text for a field the line does not have, and Empty for a line
+'   or a field outside those bounds.
+'
+' BEHAVIOR
+'   Returns the field of the line when both indexes are within their bounds.
+'
+' ERROR POLICY
+'   None; a line or a field that does not exist gives Empty.
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-13
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return the field of a line that exists; Empty otherwise
+        If lineIndex >= 1 And lineIndex <= mLogCount And fieldIndex >= 1 And fieldIndex <= LOG_FIELDS Then
+            LogLineField = mLogLines(fieldIndex, lineIndex)
         End If
-        On Error GoTo 0
 
 End Function
 

@@ -8,6 +8,7 @@
     "CORE_Util"
   ],
   "other_modules": {
+    "CORE_Output": "The output layer: writes what the calculation modules hold in memory to the output sheets; today the `Log`",
     "M_Dev": "Development macros, left out of the production build",
     "M_Main": "The run, **Validate inputs**, **Clear outputs**, the ribbon and the buttons; it also holds the total and the writers of `Out_Summary` and `Results` until step 7",
     "M_Setup": "Builds the workbook: the sheets, the default parameters, the sample and the expected values"
@@ -22,8 +23,8 @@
     {
       "id": 2,
       "title": "The `Log`",
-      "what": "The calculation modules keep their findings in memory; the output layer writes the `Log`, with the ID of each input row, at the end of a run and when a run fails",
-      "done": false
+      "what": "The calculation modules keep their findings in memory (`CORE_Util.LogMessage`); `CORE_Output.WriteLog` writes the `Log`, with the ID of each input row, at the end of a run or of a validation and when one fails",
+      "done": true
     },
     {
       "id": 3,
@@ -155,19 +156,9 @@
       "step": 5
     },
     {
-      "procedure": "CORE_SBM.ValidateCommon",
-      "access": "Logs a row whose risk class, bucket or qualifier it rejects",
-      "step": 2
-    },
-    {
       "procedure": "CORE_SBM.LoadDelta",
       "access": "Reads `In_Delta` cell by cell and logs the rows it rejects",
       "step": 5
-    },
-    {
-      "procedure": "CORE_SBM.IsNameSubType",
-      "access": "Logs a row whose sub-type it rejects",
-      "step": 2
     },
     {
       "procedure": "CORE_SBM.LoadVega",
@@ -283,21 +274,6 @@
       "procedure": "CORE_Util.WriteOutputPlaceholder",
       "access": "Writes the empty state of an output sheet",
       "step": 9
-    },
-    {
-      "procedure": "CORE_Util.ResetLog",
-      "access": "Clears the `Log` and writes its header",
-      "step": 2
-    },
-    {
-      "procedure": "CORE_Util.LogMessage",
-      "access": "Writes a line of the `Log` and formats it",
-      "step": 2
-    },
-    {
-      "procedure": "CORE_Util.RowReference",
-      "access": "Reads the ID of a row of an input sheet for the `Log`",
-      "step": 2
     },
     {
       "procedure": "CORE_Util.BeginWrite",

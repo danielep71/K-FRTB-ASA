@@ -79,11 +79,12 @@ docs/          methodology, workbook guide, validation, assets
 | Module | Responsibility |
 | --- | --- |
 | `src/modules/CORE_Config` | Product name, sheet names, layout, palette, risk class codes, components, scenarios |
-| `src/modules/CORE_Util` | Sheet access, tagged parameter tables, conversions, table formatting, output placeholders, run log |
+| `src/modules/CORE_Util` | Sheet access, tagged parameter tables, conversions, table formatting, output placeholders, run log kept in memory |
 | `src/modules/CORE_Params` | Control settings and `P_*` parameters; risk weight and correlation accessors |
 | `src/modules/CORE_SBM` | Delta, vega and curvature: validation, netting, bucket and cross-bucket aggregation |
 | `src/modules/CORE_DRC` | Default risk charge for non-securitizations |
 | `src/modules/CORE_RRAO` | Residual risk add-on |
+| `src/modules/CORE_Output` | Output layer: `WriteLog` writes the lines of the run to `Log` when a run or a validation ends |
 | `src/modules/M_Main` | `RunFRTB`, `RunFRTB_Silent`, `ClearOutputs`; Results and Out_Summary |
 | `src/modules/M_Setup` | `BuildWorkbook`, `FinishWorkbook`, `AddNavigationBars`, `ResetParameters`, `LoadSampleData` |
 | `src/modules/M_Dev` | `Dev_ExportModules`: export the modules back to their folders |
