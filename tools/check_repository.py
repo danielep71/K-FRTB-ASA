@@ -568,6 +568,7 @@ def run_checks(root: Path, checks: list[dict[str, Any]]) -> int:
         [sys.executable, "tools/check_issues.py", "--check-config"],
         [sys.executable, "tools/traceability.py"],
         [sys.executable, "tools/contracts.py"],
+        [sys.executable, "tools/sheet_access.py"],
         [sys.executable, "-m", "unittest", "discover", "-s", "tests/tooling", "-p", "test_*.py", "-v"],
     ]
     for command in commands:

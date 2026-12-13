@@ -307,6 +307,7 @@ what is **not** validated yet.
 | Automated checks and what is not validated | [Validation](docs/validation.md) |
 | Each requirement with its article, formula, parameters, VBA procedure, reference function and tests | [Traceability matrix](docs/traceability.md) |
 | Every column of the input and output sheets, the rule and the `Log` code of every rejected row, every table of settings and parameters and what stops the run | [Input and output contracts](docs/contracts.md) |
+| Where the calculation modules still read or write a worksheet, and the plan that separates them from the sheets | [Worksheet access](docs/sheet-access.md) |
 | Recording a desktop Excel run and validating the record | [Excel evidence](docs/EXCEL_EVIDENCE.md) |
 | Market risk and CVA method maps | [Diagrams](docs/assets/market-risk/README.md) |
 | Guided pages on the regulation and the workbook | [Wiki](https://github.com/danielep71/K-FRTB-ASA/wiki) |

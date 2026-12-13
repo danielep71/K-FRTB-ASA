@@ -79,6 +79,17 @@ Unreleased describe integrated work, not a published version.
   workbook guide and the methodology point to the contracts for the columns, the keys and the rules;
   `tests/test_numeric_contract.py` keeps the numeric text and the look of the empty outputs, and the
   stops it tested are examples of the contracts.
+- The [map of worksheet access](docs/sheet-access.md) of the calculation modules, the first step of
+  the separation of the calculation from the sheets (#475). `tools/sheet_access.py` reads
+  `src/modules` and finds the procedures that reach a worksheet: their code names an object of
+  Excel, declares something `As Object` or reads a member that is not one of a `Collection` or of
+  `Err`, or they call a procedure that does. `docs/sheet-access.json` lists the 56 procedures of
+  `CORE_DRC`, `CORE_Params`, `CORE_RRAO`, `CORE_SBM` and `CORE_Util` that do today, each with what
+  it reads or writes and the step of the plan that moves it to the input layer, the output layer
+  or the sheet layer; `CORE_Config` has none. The repository check fails on a new access in a
+  calculation module and on a procedure of the list that no longer reaches a worksheet, so the list
+  only shrinks; `tests/tooling/test_sheet_access.py` tests it with one deliberate defect of each
+  kind. No VBA changes: the plan has nine steps, and this is the first.
 
 ### Changed
 
