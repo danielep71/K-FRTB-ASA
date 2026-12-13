@@ -76,7 +76,7 @@ the contracts.
 > rule in another way, and they run in LibreOffice, not in Excel
 > ([validation](validation.md#not-validated)).
 
-The contracts cover 5 input sheets with 55 rules, 109 example rows that break them and 18 examples of accepted rows; 29 tables of settings and parameters with 38 rules that stop the run, 66 examples that break them, 16 accepted shapes and 15 shapes that are not guarded; and 6 output sheets.
+The contracts cover 5 input sheets with 55 rules, 109 example rows that break them and 18 examples of accepted rows; 29 tables of settings and parameters with 65 rules that stop the run, 101 examples that break them and 16 accepted shapes; and 6 output sheets.
 
 ## Inputs
 
@@ -298,11 +298,10 @@ input row is: **the run stops**.
   header and `column` from the first column of the table.
 - **Accepted as well** lists shapes that look unusual and are read as the
   plain ones: the run finishes, and the reference gives the same result.
-- **Not guarded** lists shapes the run neither rejects with a message of its
-  own nor gives a meaning: it finishes with a result that depends on the
-  mistake, or it stops with the error text of the host, which names neither
-  the table nor the sheet. The tests record what happens today, so that a
-  change is seen; #491 is to guard them.
+- **No third outcome.** Every example of a table is accepted or stops the run
+  with a message of its own, which names the table and its sheet. An error
+  text of the host instead, which names neither and has a positive error
+  number, fails the tests.
 - **Error values.** A cell that shows an error, such as `#DIV/0!`, is not a
   number. It has no example: the examples run in LibreOffice, which does not
   pass such a cell to the VBA as Excel does.
@@ -324,6 +323,7 @@ The procedures that read every table raise these.
 | `CORE_Util.ReadTable` | A blank row is followed by a row with values before the next tag. Blank rows after the last row of a table are its end | `Blank data row in [{table}] data row {row} ({sheet})` |
 | `CORE_Util.KVNumber` | A `Code \| Value` table has no row for a key that must be a number | `Missing parameter {key} ({sheet})` |
 | `CORE_Util.KVNumber` | The value of a key that must be a number is blank or not a number | `Invalid numeric parameter {key} ({sheet})` |
+| `CORE_Util.KVBool` | The value of a switch is neither blank nor a flag: a Boolean cell, or the text `TRUE`, `YES`, `Y`, `1`, `-1`, `FALSE`, `NO`, `N` or `0` in any case. A blank switch is `FALSE` | `Invalid flag parameter {key} ({sheet}): use TRUE or FALSE` |
 | `CORE_Util.TableNumber` | A cell that must hold a number, in a table that is not `Code \| Value`, is blank or not a number. The column is counted from the first column of the table, and the message ends with `blank`, `error value` or the text of the cell in quotes | `Invalid numeric parameter in [{table}] data row {row}, column {column} ({sheet}): {value}` |
 | `CORE_Util.ParseNumberList` | A list of vertices is blank or its key is missing | `Missing list {list} ({sheet})` |
 | `CORE_Util.ParseNumberList` | A list of vertices has nothing between two commas, or ends with a comma | `Blank entry in {list} ({sheet})` |
@@ -342,11 +342,11 @@ A `Code | Value` table, read by `CORE_Params.LoadSettings`. One row per key. The
 
 | Key | Type | Unit | Row | Default | Accepts | Cell rule |
 | --- | --- | --- | --- | --- | --- | --- |
-| `REPORTING_CCY` | Code | — | Optional | `EUR`, when the table has no row for the key | The reporting currency, compared in upper case and without the spaces around it | Checked as typed; another value warns |
-| `GIRR_SPECIFIED_CCY_DISCRETION` | Flag | — | Optional | `FALSE` | `TRUE` or `FALSE`: a Boolean cell, or the text in any case; `YES`, `Y`, `1` and `-1` read as `TRUE`, `NO`, `N` and `0` as `FALSE` | A drop-down; another value is refused |
-| `FX_SPECIFIED_PAIR_DISCRETION` | Flag | — | Optional | `FALSE` | `TRUE` or `FALSE`: a Boolean cell, or the text in any case; `YES`, `Y`, `1` and `-1` read as `TRUE`, `NO`, `N` and `0` as `FALSE` | A drop-down; another value is refused |
-| `FX_CURVATURE_DIVISOR` | Flag | — | Optional | `FALSE` | `TRUE` or `FALSE`: a Boolean cell, or the text in any case; `YES`, `Y`, `1` and `-1` read as `TRUE`, `NO`, `N` and `0` as `FALSE` | A drop-down; another value is refused |
-| `FX_CURVATURE_DIVISOR_ALL` | Flag | — | Optional | `FALSE` | `TRUE` or `FALSE`: a Boolean cell, or the text in any case; `YES`, `Y`, `1` and `-1` read as `TRUE`, `NO`, `N` and `0` as `FALSE`. `TRUE` overrides `FX_CURVATURE_DIVISOR` | A drop-down; another value is refused |
+| `REPORTING_CCY` | Code | — | Optional | `EUR`, when the table has no row for the key | The reporting currency, compared in upper case and without the spaces around it; a row with a blank value stops the run | Checked as typed; another value warns |
+| `GIRR_SPECIFIED_CCY_DISCRETION` | Flag | — | Optional | `FALSE` | `TRUE` or `FALSE`: a Boolean cell, or the text in any case; `YES`, `Y`, `1` and `-1` read as `TRUE`, `NO`, `N` and `0` as `FALSE`; any other value stops the run | A drop-down; another value is refused |
+| `FX_SPECIFIED_PAIR_DISCRETION` | Flag | — | Optional | `FALSE` | `TRUE` or `FALSE`: a Boolean cell, or the text in any case; `YES`, `Y`, `1` and `-1` read as `TRUE`, `NO`, `N` and `0` as `FALSE`; any other value stops the run | A drop-down; another value is refused |
+| `FX_CURVATURE_DIVISOR` | Flag | — | Optional | `FALSE` | `TRUE` or `FALSE`: a Boolean cell, or the text in any case; `YES`, `Y`, `1` and `-1` read as `TRUE`, `NO`, `N` and `0` as `FALSE`; any other value stops the run | A drop-down; another value is refused |
+| `FX_CURVATURE_DIVISOR_ALL` | Flag | — | Optional | `FALSE` | `TRUE` or `FALSE`: a Boolean cell, or the text in any case; `YES`, `Y`, `1` and `-1` read as `TRUE`, `NO`, `N` and `0` as `FALSE`; any other value stops the run. `TRUE` overrides `FX_CURVATURE_DIVISOR` | A drop-down; another value is refused |
 | `MARKET_RISK_MULTIPLIER` | Number | — | Required | — | A number greater than zero | Checked as typed; another value is refused |
 
 Stops the run:
@@ -354,6 +354,7 @@ Stops the run:
 | When | Message |
 | --- | --- |
 | `MARKET_RISK_MULTIPLIER` is zero or less | `[SETTINGS] ({sheet}): MARKET_RISK_MULTIPLIER must be greater than zero` |
+| The row of `REPORTING_CCY` has a blank value | `[SETTINGS] ({sheet}): REPORTING_CCY is blank` |
 
 Accepted as well:
 
@@ -362,11 +363,6 @@ Accepted as well:
 - A switch left blank is `FALSE`.
 - A table without the row of `REPORTING_CCY`: `EUR`.
 - The multiplier typed as text with a decimal point.
-
-Not guarded (#491):
-
-- A switch with any other text, such as `MAYBE`, reads as `FALSE` without a line on the `Log`, also for the two divisions the CRR requires.
-- A blank `REPORTING_CCY` is not replaced by `EUR`: the run has no reporting currency, so no FX bucket is rejected as the reporting currency and no pair of `FX_RW_PAIRS` or `FX_SPECIFIED_PAIRS` matches.
 
 ### `P_General` `[CORR_SCENARIOS]`: Correlation scenarios
 
@@ -399,7 +395,7 @@ A `Code | Value` table, read by `CORE_Params.LoadGeneral`. One row per key. The 
 
 ### `P_General` `[VEGA_RW]`: Vega risk weights
 
-A table, read by `CORE_Params.LoadGeneral`. One row per risk class and bucket. A vega row takes the first row of its risk class and bucket, and without one the first row of its risk class with the bucket `*`.
+A table, read by `CORE_Params.LoadGeneral`. One row per risk class and bucket, each once. A vega row takes the row of its risk class and bucket, and without one the row of its risk class with the bucket `*`.
 
 | Column | Caption | Type | Unit | Accepts |
 | --- | --- | --- | --- | --- |
@@ -412,11 +408,8 @@ Stops the run:
 
 | When | Message |
 | --- | --- |
+| A risk class and bucket are on two rows | `[VEGA_RW] data row {row} ({sheet}): the risk class {class} and bucket {bucket} repeat` |
 | A vega row whose risk class has neither a row for its bucket nor a `*` row. The run stops when it reaches the row, after the delta step | `No vega risk weight for {class} bucket {bucket}` |
-
-Not guarded (#491):
-
-- A risk class and bucket on two rows: the first row is used, without a line on the `Log`.
 
 ### `P_General` `[VERTICES]`: Regulatory vertices
 
@@ -434,10 +427,6 @@ A `Code | Value` table, read by `CORE_Params.LoadGeneral`. One row per key. The 
 | `CSR_TENORS` | List | Years | Required | — | Numbers separated by commas, each with a decimal point, as text or as one number |
 | `COM_TENORS` | List | Years | Required | — | Numbers separated by commas, each with a decimal point, as text or as one number |
 | `VEGA_MATURITIES` | List | Years | Required | — | Numbers separated by commas, each with a decimal point, as text or as one number |
-
-Not guarded (#491):
-
-- A vertex of `GIRR_TENORS` without a row in `GIRR_RW` is accepted until a delta row uses it; the run then stops with `No GIRR risk weight`.
 
 ### `P_General` `[AGGREGATION]`: Aggregation
 
@@ -466,7 +455,7 @@ Accepted as well:
 
 ### `P_GIRR` `[GIRR_RW]`: Delta risk weights by tenor
 
-A table, read by `CORE_Params.LoadGirr`. One row per tenor of `GIRR_TENORS`; at least one row. A delta row takes the first row of its tenor.
+A table, read by `CORE_Params.LoadGirr`. One row per vertex of `GIRR_TENORS`, each tenor once; at least one row.
 
 | Column | Caption | Type | Unit | Accepts |
 | --- | --- | --- | --- | --- |
@@ -477,12 +466,11 @@ Stops the run:
 
 | When | Message |
 | --- | --- |
-| A `GIRR` `YIELD` delta row at a vertex that has no row here, or whose risk weight is below zero. The run stops when it reaches the row | `No GIRR risk weight for tenor {tenor}` |
-
-Not guarded (#491):
-
-- A table without rows stops the run with the host's own error text, which names neither the table nor the sheet.
-- A tenor on two rows: the first row is used, without a line on the `Log`.
+| The table has no rows | `[GIRR_RW] ({sheet}): the table has no rows` |
+| A risk weight is below zero | `[GIRR_RW] data row {row} ({sheet}): the risk weight is negative` |
+| A tenor is on two rows: two tenors are the same when they differ by less than 0.000001 | `[GIRR_RW] data row {row} ({sheet}): the tenor {tenor} repeats` |
+| A vertex of `GIRR_TENORS` has no row | `[GIRR_RW] ({sheet}): the vertex {tenor} of GIRR_TENORS has no row` |
+| A `GIRR` `YIELD` delta row at a vertex that has no row here. No row of `In_Delta` reaches it: a tenor that is not a vertex of `GIRR_TENORS` is rejected with `SBM-GIRR-TENOR`, and the run stops at the table when a vertex has no row | `No GIRR risk weight for tenor {tenor}` |
 
 ### `P_GIRR` `[GIRR_PARAMS]`: Correlations and other risk weights
 
@@ -581,6 +569,7 @@ Stops the run:
 
 | When | Message |
 | --- | --- |
+| The table has no rows | `[CSR_BUCKETS] ({sheet}): the table has no rows` |
 | A bucket is not a number of one to nine digits, alone or followed by capital letters only | `[CSR_BUCKETS] data row {row} ({sheet}): bucket '{bucket}' is neither a bucket number nor a bucket number followed by letters` |
 | A bucket or a sub-bucket is on two rows | `[CSR_BUCKETS] data row {row} ({sheet}): bucket '{bucket}' repeats` |
 | A bucket has a row with its number alone and rows of sub-buckets | `[CSR_BUCKETS] data row {row} ({sheet}): bucket {number} has both a row of its own and sub-bucket rows` |
@@ -588,10 +577,6 @@ Stops the run:
 | The sector group of a bucket has no row in `CSR_GAMMA_SECTOR` | `[CSR_BUCKETS] ({sheet}): bucket {number} has sector group '{group}', which has no row in CSR_GAMMA_SECTOR` |
 | The rating group of a bucket has no row in `CSR_GAMMA_RATING` | `[CSR_BUCKETS] ({sheet}): bucket {number} has rating group '{group}', which has no row in CSR_GAMMA_RATING` |
 | A delta row in a bucket or sub-bucket without a row here. No row of `In_Delta` reaches it: a bucket without a row is rejected with `SBM-BUCKET-INVALID`, and the number of a bucket that has sub-buckets with `SBM-CSR-SUBBUCKET` | `No CSR risk weight for bucket {bucket}` |
-
-Not guarded (#491):
-
-- A table without rows stops the run with the host's own error text.
 
 ### `P_CSR` `[CSR_PARAMS]`: Correlations
 
@@ -612,43 +597,59 @@ A `Code | Value` table, read by `CORE_Params.LoadCsr`. One row per key. The run 
 
 ### `P_CSR` `[CSR_GAMMA_SECTOR]`: Cross-bucket sector correlation
 
-A matrix, read by `CORE_Params.LoadCsr`. One row per sector group, and one column per sector group after the first column, in the order of the rows. The columns are read by position: the run does not read the labels of the header.
+A matrix, read by `CORE_Params.LoadCsr`. One row per sector group, and one column per sector group after the first column, in the order of the rows. The columns are read by position: the run does not read the labels of the header; at least one row, each group once.
 
 | Column | Caption | Type | Unit | Accepts |
 | --- | --- | --- | --- | --- |
 | C | Group | Label | — | A sector group, the `SectorGroup` of a row of `CSR_BUCKETS` |
 | D onward | (one per group) | Number | — | A number, a correlation as a fraction: 0.35 is 35% |
 
-Not guarded (#491):
+Stops the run:
 
-- A header with fewer columns than the table has rows stops the run with the host's own error text.
+| When | Message |
+| --- | --- |
+| The table has no rows | `[CSR_GAMMA_SECTOR] ({sheet}): the table has no rows` |
+| The header has fewer columns than the table has rows, plus one | `[CSR_GAMMA_SECTOR] ({sheet}): the matrix has {rows} rows and fewer columns` |
+| A group is on two rows | `[CSR_GAMMA_SECTOR] data row {row} ({sheet}): the group {group} repeats` |
 
 ### `P_CSR` `[CSR_GAMMA_RATING]`: Cross-bucket rating factor
 
-A matrix, read by `CORE_Params.LoadCsr`. One row per rating group, and one column per rating group after the first column, in the order of the rows, read by position.
+A matrix, read by `CORE_Params.LoadCsr`. One row per rating group, and one column per rating group after the first column, in the order of the rows, read by position; at least one row, each group once.
 
 | Column | Caption | Type | Unit | Accepts |
 | --- | --- | --- | --- | --- |
 | C | Group | Code | — | A rating group, the `RatingGroup` of a row of `CSR_BUCKETS` |
 | D onward | (one per group) | Number | — | A number, a correlation as a fraction: 0.35 is 35% |
 
+Stops the run:
+
+| When | Message |
+| --- | --- |
+| The table has no rows | `[CSR_GAMMA_RATING] ({sheet}): the table has no rows` |
+| The header has fewer columns than the table has rows, plus one | `[CSR_GAMMA_RATING] ({sheet}): the matrix has {rows} rows and fewer columns` |
+| A group is on two rows | `[CSR_GAMMA_RATING] data row {row} ({sheet}): the group {group} repeats` |
+
 ### `P_EQ` `[EQ_BUCKETS]`: Buckets and delta risk weights
 
-A table, read by `CORE_Params.LoadEquity`. One row per bucket; at least one row.
+A table, read by `CORE_Params.LoadEquity`. One row per bucket, each once; at least one row. Every bucket needs a row in `EQ_GAMMA`.
 
 | Column | Caption | Type | Unit | Accepts |
 | --- | --- | --- | --- | --- |
-| C | Bucket | Number | — | A whole number of 1 or more |
+| C | Bucket | Number | — | A whole number from 1 to 999999999. The largest one sets the number of columns `EQ_GAMMA` needs |
 | D | Description | Text | — | What the row is; the run does not read it |
 | E | Type | Code | — | `OTHER` for the other-sector bucket; any other text, such as `NAME` or `INDEX`, is a label. A bucket needs a type: without one its rows are rejected with `SBM-BUCKET-INVALID` |
 | F | RW_SPOT | Number | Fraction | A number, a risk weight as a fraction: 0.015 is 1.5% |
 | G | RW_REPO | Number | Fraction | A number, a risk weight as a fraction: 0.015 is 1.5% |
 | H | RHO_NAME | Number | — | A number, a correlation as a fraction: 0.35 is 35% |
 
-Not guarded (#491):
+Stops the run:
 
-- A table without rows, and a bucket number of zero, stop the run with the host's own error text.
-- A bucket number on two rows: the last row is used, without a line on the `Log`.
+| When | Message |
+| --- | --- |
+| The table has no rows | `[EQ_BUCKETS] ({sheet}): the table has no rows` |
+| A bucket is not a whole number from 1 to 999999999 | `[EQ_BUCKETS] data row {row} ({sheet}): the bucket '{bucket}' is not a whole number from 1 to 999999999` |
+| A bucket is on two rows | `[EQ_BUCKETS] data row {row} ({sheet}): the bucket {bucket} repeats` |
+| A bucket has no row in `EQ_GAMMA` | `[EQ_BUCKETS] ({sheet}): bucket {bucket} has no row in EQ_GAMMA` |
 
 ### `P_EQ` `[EQ_PARAMS]`: Correlations
 
@@ -671,17 +672,20 @@ Accepted as well:
 
 ### `P_EQ` `[EQ_GAMMA]`: Cross-bucket correlation
 
-A matrix, read by `CORE_Params.LoadEquity`. One row per bucket, and one column per bucket number after the first column: column n + 1 is bucket n, up to the largest bucket number of `EQ_BUCKETS`. The run does not read the labels of the header.
+A matrix, read by `CORE_Params.LoadEquity`. One row per bucket of `EQ_BUCKETS`, each once and in any order, and one column per bucket number after the first column: column n + 1 is bucket n, up to the largest bucket number of `EQ_BUCKETS`. The run does not read the labels of the header.
 
 | Column | Caption | Type | Unit | Accepts |
 | --- | --- | --- | --- | --- |
 | C | Bucket | Number | — | A bucket number of `EQ_BUCKETS` |
 | D onward | (one per bucket number) | Number | — | A number, a correlation as a fraction: 0.35 is 35% |
 
-Not guarded (#491):
+Stops the run:
 
-- A header with fewer columns than the largest bucket number, and a row whose bucket number is above it, stop the run with the host's own error text.
-- A bucket without a row has a correlation of zero with every other bucket, without a line on the `Log`.
+| When | Message |
+| --- | --- |
+| The header has fewer columns than the largest bucket number of `EQ_BUCKETS`, plus one. The run checks it before it sizes anything by that number, so a bucket number above the columns of a sheet stops here | `[EQ_GAMMA] ({sheet}): the matrix needs one column per bucket number up to {bucket} and has fewer` |
+| The bucket of a row has no row in `EQ_BUCKETS` | `[EQ_GAMMA] data row {row} ({sheet}): the bucket '{bucket}' has no row in EQ_BUCKETS` |
+| A bucket is on two rows | `[EQ_GAMMA] data row {row} ({sheet}): the bucket {bucket} repeats` |
 
 ### `P_COM` `[COM_BUCKETS]`: Buckets, risk weights, commodity correlation and divisor of the tenor correlation
 
@@ -763,7 +767,7 @@ A `Code | Value` table, read by `CORE_Params.LoadFx`. One row per key. The run r
 | `GAMMA` | Number | — | Required | — | A number, a correlation as a fraction: 0.35 is 35% |
 | `SPECIFIED_DIVISOR` | Number | — | Required | — | A number; the risk weight of the most liquid pairs is divided by it, so it must not be zero |
 | `CURVATURE_DIVISOR` | Number | — | Required | — | A number; the FX CVRs are divided by it when a setting of `Control` says so, so it must not be zero |
-| `FIRST_ORDER_CROSSES` | Flag | — | Required | — | `TRUE` or `FALSE`: a Boolean cell, or the text in any case; `YES`, `Y`, `1` and `-1` read as `TRUE`, `NO`, `N` and `0` as `FALSE`; a blank value is `FALSE`. The row itself is required |
+| `FIRST_ORDER_CROSSES` | Flag | — | Required | — | `TRUE` or `FALSE`: a Boolean cell, or the text in any case; `YES`, `Y`, `1` and `-1` read as `TRUE`, `NO`, `N` and `0` as `FALSE`; any other value stops the run; a blank value is `FALSE`. The row itself is required |
 
 Stops the run:
 
@@ -808,7 +812,7 @@ A list, read by `CORE_Params.LoadFx`. One row per pair; a pair on two rows count
 
 ### `P_DRC` `[DRC_RW]`: Risk weights by credit quality
 
-A table, read by `CORE_Params.LoadDrc`. One row per credit quality. A position whose credit quality has no row is rejected with `DRC-QUALITY-UNKNOWN`.
+A table, read by `CORE_Params.LoadDrc`. One row per credit quality, each once. A position whose credit quality has no row is rejected with `DRC-QUALITY-UNKNOWN`.
 
 | Column | Caption | Type | Unit | Accepts |
 | --- | --- | --- | --- | --- |
@@ -816,13 +820,15 @@ A table, read by `CORE_Params.LoadDrc`. One row per credit quality. A position w
 | D | RW | Number | Fraction | A number, a risk weight as a fraction: 0.015 is 1.5% |
 | E | Reference | Text | — | The article the value comes from; the run does not read it |
 
-Not guarded (#491):
+Stops the run:
 
-- A credit quality on two rows stops the run with the host's own error text; the same holds for a key on two rows of `DRC_SENIORITY`, `DRC_BUCKETS`, `RRAO_RW`, `CSR_GAMMA_SECTOR` and `CSR_GAMMA_RATING`.
+| When | Message |
+| --- | --- |
+| A credit quality is on two rows, in any case | `[DRC_RW] data row {row} ({sheet}): the credit quality {key} repeats` |
 
 ### `P_DRC` `[DRC_SENIORITY]`: Seniority rank and LGD
 
-A table, read by `CORE_Params.LoadDrc`. One row per seniority. A position whose seniority has no row is rejected with `DRC-SENIORITY-UNKNOWN`.
+A table, read by `CORE_Params.LoadDrc`. One row per seniority, each once. A position whose seniority has no row is rejected with `DRC-SENIORITY-UNKNOWN`.
 
 | Column | Caption | Type | Unit | Accepts |
 | --- | --- | --- | --- | --- |
@@ -830,6 +836,12 @@ A table, read by `CORE_Params.LoadDrc`. One row per seniority. A position whose 
 | D | Rank | Number | — | A whole number: a long position offsets a short one of the same or a higher rank |
 | E | LGD | Number | Fraction | A number, the loss given default as a fraction |
 | F | Reference | Text | — | The article the value comes from; the run does not read it |
+
+Stops the run:
+
+| When | Message |
+| --- | --- |
+| A seniority is on two rows, in any case | `[DRC_SENIORITY] data row {row} ({sheet}): the seniority {key} repeats` |
 
 ### `P_DRC` `[DRC_PARAMS]`: Maturity scaling
 
@@ -843,36 +855,36 @@ A `Code | Value` table, read by `CORE_Params.LoadDrc`. One row per key. The run 
 
 | Key | Type | Unit | Row | Default | Accepts |
 | --- | --- | --- | --- | --- | --- |
-| `MIN_MATURITY` | Number | Years | Required | — | A number |
-| `MAX_MATURITY` | Number | Years | Required | — | A number |
-| `EQUITY_ANY_MATURITY` | Flag | — | Required | — | `TRUE` or `FALSE`: a Boolean cell, or the text in any case; `YES`, `Y`, `1` and `-1` read as `TRUE`, `NO`, `N` and `0` as `FALSE`; a blank value is `FALSE`. The row itself is required |
+| `MIN_MATURITY` | Number | Years | Required | — | A number, `MAX_MATURITY` at most |
+| `MAX_MATURITY` | Number | Years | Required | — | A number, `MIN_MATURITY` at least |
+| `EQUITY_ANY_MATURITY` | Flag | — | Required | — | `TRUE` or `FALSE`: a Boolean cell, or the text in any case; `YES`, `Y`, `1` and `-1` read as `TRUE`, `NO`, `N` and `0` as `FALSE`; any other value stops the run; a blank value is `FALSE`. The row itself is required |
 
 Stops the run:
 
 | When | Message |
 | --- | --- |
+| `MIN_MATURITY` is above `MAX_MATURITY` | `[DRC_PARAMS] ({sheet}): MIN_MATURITY is above MAX_MATURITY` |
 | The table has no row for `EQUITY_ANY_MATURITY` | `[DRC_PARAMS] ({sheet}): EQUITY_ANY_MATURITY is missing` |
-
-Not guarded (#491):
-
-- `MIN_MATURITY` above `MAX_MATURITY` is accepted.
 
 ### `P_DRC` `[DRC_BUCKETS]`: Buckets
 
-A list, read by `CORE_Params.LoadDrc`. One row per bucket; at least one row. A position whose bucket has no row is rejected with `DRC-BUCKET-INVALID`.
+A list, read by `CORE_Params.LoadDrc`. One row per bucket, each once; at least one row. A position whose bucket has no row is rejected with `DRC-BUCKET-INVALID`.
 
 | Column | Caption | Type | Unit | Accepts |
 | --- | --- | --- | --- | --- |
 | C | Bucket | Code | — | The key `In_DRC` names in its column `Bucket` |
 | D | Description | Text | — | What the row is; the run does not read it |
 
-Not guarded (#491):
+Stops the run:
 
-- A table without rows stops the run with the host's own error text.
+| When | Message |
+| --- | --- |
+| The table has no rows | `[DRC_BUCKETS] ({sheet}): the table has no rows` |
+| A bucket is on two rows, in any case | `[DRC_BUCKETS] data row {row} ({sheet}): the bucket {key} repeats` |
 
 ### `P_RRAO` `[RRAO_RW]`: Risk weights and multipliers
 
-A table, read by `CORE_Params.LoadRrao`. One row per category. A position whose category has no row is rejected with `RRAO-CATEGORY-UNKNOWN`.
+A table, read by `CORE_Params.LoadRrao`. One row per category, each once. A position whose category has no row is rejected with `RRAO-CATEGORY-UNKNOWN`.
 
 | Column | Caption | Type | Unit | Accepts |
 | --- | --- | --- | --- | --- |
@@ -880,6 +892,12 @@ A table, read by `CORE_Params.LoadRrao`. One row per category. A position whose 
 | D | RW | Number | Fraction | A number, a risk weight as a fraction: 0.015 is 1.5% |
 | E | Multiplier | Number | — | A number: 1, or 0 for a category a transitional rule exempts |
 | F | Reference | Text | — | The article the value comes from; the run does not read it |
+
+Stops the run:
+
+| When | Message |
+| --- | --- |
+| A category is on two rows, in any case | `[RRAO_RW] data row {row} ({sheet}): the category {key} repeats` |
 
 ### Other messages that stop the run
 

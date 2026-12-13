@@ -68,8 +68,6 @@ CELL_RULE = {
 PARAMETER_TYPE_TEXT = TYPE_TEXT | {"value": "Value", "list": "List"}
 KEY_TYPES = ("number", "flag", "code", "list")
 KIND_TEXT = {"key-value": "A `Code | Value` table", "table": "A table", "matrix": "A matrix", "list": "A list"}
-OUTCOMES = ("finishes", "host-error")
-GUARDS_ISSUE = "#491"
 ORIGINS = ("SBM", "DRC", "RRAO", "PARAM", "RUN")
 CODE = re.compile(r"[A-Z]+(-[A-Z0-9]+)+")
 PLACEHOLDER = re.compile(r"\{[^{}]*\}")
@@ -92,8 +90,7 @@ OUT_COLUMN_KEYS = ("field", "caption", "type", "unit", "meaning", "blank")
 ITEM_KEYS = ("key", "type", "unit", "meaning")
 RUN_KEYS = ("code", "level", "source", "procedure", "when", "messages")
 PARAMETER_KEYS = ("stops", "tables", "other_stops")
-PARAMETER_TABLE_KEYS = ("sheet", "table", "title", "kind", "procedure", "rows", "columns", "keys", "rules",
-                        "unguarded", "accepted")
+PARAMETER_TABLE_KEYS = ("sheet", "table", "title", "kind", "procedure", "rows", "columns", "keys", "rules", "accepted")
 PARAMETER_COLUMN_KEYS = ("caption", "type", "unit", "accepts", "read")
 PARAMETER_KEY_KEYS = ("key", "type", "unit", "required", "default", "accepts")
 STOP_KEYS = ("procedure", "when", "messages", "cases")
@@ -613,16 +610,8 @@ def _parameter_field_errors(name: str, table: dict[str, Any]) -> list[str]:
 
 
 def _parameter_example_errors(name: str, table: dict[str, Any], lines: dict[str, dict[str, Any]]) -> list[str]:
-    """The shapes of a table the run accepts and those it does not guard, each with its edits."""
+    """The shapes of a table that look unusual and that the run accepts, each with its edits."""
     errors = []
-    for number, item in enumerate(table["unguarded"], start=1):
-        label = f"{name} not guarded {number}"
-        problems = _keys(item, ("what", "outcome", "edits"), label)
-        if not problems:
-            problems = _texts(item, ("what",), label) + _edit_errors(label, item["edits"], False)
-            if item["outcome"] not in OUTCOMES:
-                problems.append(f"{label}: unknown outcome {item['outcome']!r}")
-        errors += problems
     for number, item in enumerate(table["accepted"], start=1):
         label = f"{name} accepted {number}"
         problems = _keys(item, ("what", "edits"), label, optional=("same_as", "logged"))
@@ -673,7 +662,7 @@ def _parameter_edits(parameters: dict[str, Any]) -> list[dict[str, Any]]:
     """Every edit of every example of the settings and the parameters."""
     groups = [case for rule in parameters["stops"] + parameters["other_stops"] for case in rule["cases"]]
     for table in parameters["tables"]:
-        groups += [case for rule in table["rules"] for case in rule["cases"]] + table["unguarded"] + table["accepted"]
+        groups += [case for rule in table["rules"] for case in rule["cases"]] + table["accepted"]
     return [edit for group in groups for edit in group["edits"] + group.get("same_as", [])]
 
 
@@ -1032,7 +1021,7 @@ the contracts.
 > ([validation](validation.md#not-validated)).
 """
 
-PARAMETERS = f"""\
+PARAMETERS = """\
 ## Settings and parameters
 
 The run reads the settings of `Control` and the tables of the `P_*` sheets
@@ -1063,11 +1052,10 @@ input row is: **the run stops**.
   header and `column` from the first column of the table.
 - **Accepted as well** lists shapes that look unusual and are read as the
   plain ones: the run finishes, and the reference gives the same result.
-- **Not guarded** lists shapes the run neither rejects with a message of its
-  own nor gives a meaning: it finishes with a result that depends on the
-  mistake, or it stops with the error text of the host, which names neither
-  the table nor the sheet. The tests record what happens today, so that a
-  change is seen; {GUARDS_ISSUE} is to guard them.
+- **No third outcome.** Every example of a table is accepted or stops the run
+  with a message of its own, which names the table and its sheet. An error
+  text of the host instead, which names neither and has a positive error
+  number, fails the tests.
 - **Error values.** A cell that shows an error, such as `#DIV/0!`, is not a
   number. It has no example: the examples run in LibreOffice, which does not
   pass such a cell to the VBA as Excel does.
@@ -1152,9 +1140,8 @@ def _render_parameter_table(table: dict[str, Any]) -> list[str]:
     if table["rules"]:
         lines.append("Stops the run:\n")
         lines += _table(["When", "Message"], _stop_rows(table["rules"], raised_by=False))
-    for title, items in (("Accepted as well:", table["accepted"]), (f"Not guarded ({GUARDS_ISSUE}):", table["unguarded"])):
-        if items:
-            lines += [f"{title}\n"] + [f"- {item['what']}." for item in items] + [""]
+    if table["accepted"]:
+        lines += ["Accepted as well:\n"] + [f"- {item['what']}." for item in table["accepted"]] + [""]
     return lines
 
 
@@ -1176,8 +1163,7 @@ def parameter_counts(data: dict[str, Any]) -> dict[str, int]:
     rules = parameters["stops"] + [rule for table in parameters["tables"] for rule in table["rules"]]
     return {"tables": len(parameters["tables"]), "rules": len(rules),
             "cases": sum(len(rule["cases"]) for rule in rules),
-            "accepted": sum(len(table["accepted"]) for table in parameters["tables"]),
-            "unguarded": sum(len(table["unguarded"]) for table in parameters["tables"])}
+            "accepted": sum(len(table["accepted"]) for table in parameters["tables"])}
 
 
 def _render_output(output: dict[str, Any]) -> list[str]:
@@ -1243,8 +1229,7 @@ def render(data: dict[str, Any]) -> str:
              f"The contracts cover {len(data['inputs'])} input sheets with {rules} rules, {cases} example rows "
              f"that break them and {accepted} examples of accepted rows; {counts['tables']} tables of settings and "
              f"parameters with {counts['rules']} rules that stop the run, {counts['cases']} examples that break "
-             f"them, {counts['accepted']} accepted shapes and {counts['unguarded']} shapes that are not guarded; "
-             f"and {len(data['outputs'])} output sheets.\n",
+             f"them and {counts['accepted']} accepted shapes; and {len(data['outputs'])} output sheets.\n",
              "## Inputs\n"]
     for sheet in data["inputs"]:
         lines += _render_input(sheet)

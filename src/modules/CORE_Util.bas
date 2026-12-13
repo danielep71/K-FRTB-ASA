@@ -82,7 +82,7 @@ Option Private Module
 '   windows (mWriteDepth): the protection comes back when the outermost window closes.
 '
 ' UPDATED
-'   2026-12-06
+'   2026-12-13
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -901,17 +901,24 @@ Public Function KVText(ByVal col As Collection, ByVal key As String, ByVal defau
 
 End Function
 
-Public Function KVBool(ByVal col As Collection, ByVal key As String, ByVal defaultValue As Boolean) As Boolean
+Public Function KVBool( _
+    ByVal col As Collection, _
+    ByVal key As String, _
+    ByVal defaultValue As Boolean, _
+    ByVal source As String) As Boolean
 
 '
 '------------------------------------------------------------------------------
 '                            READ AN OPTIONAL FLAG
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Returns the flag stored under a key, or a default when the key is absent.
+'   Returns the flag stored under a key, or a default when the key is absent or its
+'   value is blank.
 '
 ' WHY THIS EXISTS
-'   A flag parameter may be left out of its table.
+'   A flag parameter may be left out of its table or left blank, but a value that is
+'   not a flag must stop the run and name the key: read as the default, it would turn a
+'   switch off without a word.
 '
 ' INPUTS
 '   col
@@ -921,37 +928,68 @@ Public Function KVBool(ByVal col As Collection, ByVal key As String, ByVal defau
 '     Key to read; the case is ignored
 '
 '   defaultValue
-'     Flag returned when the key is absent
+'     Flag returned when the key is absent or its value is blank
+'
+'   source
+'     Name of the table, used in the error message
 '
 ' RETURNS
 '   The flag read by ToBool, or defaultValue.
 '
 ' BEHAVIOR
-'   Reads the item with ToBool, using the default for an unrecognized value, when the
-'   key exists; otherwise returns the default.
+'   Returns the default when the key is absent. Otherwise reads its value: a blank value
+'   is the default, a Boolean or one of the texts ToBool knows is that flag, and any
+'   other value is rejected.
 '
 ' ERROR POLICY
-'   None
+'   Raises vbObjectError + ERR_APP when the value is neither blank nor a flag ("Invalid
+'   flag parameter"); the message names the key and the source.
 '
 ' DEPENDENCIES
-'   KeyExists, ToBool
+'   KeyExists, IsBlank, ToBool
 '
 ' NOTES
-'   None
+'   ToBool returns the default it is given for a value it does not know, so a value
+'   that reads differently under the two defaults is not a flag.
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-13
 '------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Util.KVBool"
+
+    Dim FlagValue               As Variant  'Value stored under the key
+
+'------------------------------------------------------------------------------
+' HANDLE MISSING KEY
+'------------------------------------------------------------------------------
+    'Return the default when the key is absent
+        If Not KeyExists(col, key) Then
+            KVBool = defaultValue
+            Exit Function
+        End If
+
+'------------------------------------------------------------------------------
+' VALIDATE VALUE
+'------------------------------------------------------------------------------
+    'Read the value stored under the key
+        FlagValue = col.Item(UCase$(key))
+    'Reject a value that is neither blank nor a flag
+        If Not IsBlank(FlagValue) Then
+            If ToBool(FlagValue, True) <> ToBool(FlagValue, False) Then
+                Err.Raise vbObjectError + ERR_APP, PROC_NAME, _
+                    "Invalid flag parameter " & key & " (" & source & "): use TRUE or FALSE"
+            End If
+        End If
 
 '------------------------------------------------------------------------------
 ' RETURN VALUE
 '------------------------------------------------------------------------------
-    'Return the stored flag or the default
-        If KeyExists(col, key) Then
-            KVBool = ToBool(col.Item(UCase$(key)), defaultValue)
-        Else
-            KVBool = defaultValue
-        End If
+    'Return the stored flag, or the default for a blank value
+        KVBool = ToBool(FlagValue, defaultValue)
 
 End Function
 

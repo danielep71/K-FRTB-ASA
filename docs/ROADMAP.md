@@ -185,6 +185,6 @@ the parts of the v0.3.0 exit condition not reached, moves here as #473.
 | [#473](https://github.com/danielep71/K-FRTB-ASA/issues/473) | Requirement → source → formula → parameter → test [traceability matrix](traceability.md) |
 | [#474](https://github.com/danielep71/K-FRTB-ASA/issues/474) | [Input and output contracts](contracts.md) of the workbook, defined and tested: the input sheets, the settings, the parameter tables, the outputs and the `Log` codes |
 | [#475](https://github.com/danielep71/K-FRTB-ASA/issues/475) | VBA calculation separated from worksheet access |
-| [#491](https://github.com/danielep71/K-FRTB-ASA/issues/491) | Guards for the shapes of the parameter tables that the run does not check |
+| [#491](https://github.com/danielep71/K-FRTB-ASA/issues/491) | Guards for the shapes of the parameter tables that the run did not check: each stops the run with a message of its own |
 
 The live milestone is authoritative for states.

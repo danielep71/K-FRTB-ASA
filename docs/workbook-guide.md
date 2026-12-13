@@ -24,7 +24,15 @@ that is blank, not a number or otherwise against the rules of its table stops
 the run, and the `Log` names the sheet, the table and the row, the key or the
 list: the [contracts](contracts.md#settings-and-parameters) list every table
 of `Control` and the `P_*` sheets with its columns, its keys and the rules
-that stop the run (#48, #474).
+that stop the run (#48, #474). The run also stops on a table it cannot read
+in one way only (#491): a switch that is neither blank nor a flag such as
+`TRUE` or `FALSE`, a blank `REPORTING_CCY`, a key on two rows of a table of
+risk weights, buckets or correlations, a `GIRR_RW`, a table of buckets or a
+correlation matrix without rows, a vertex of `GIRR_TENORS` without a row in
+`GIRR_RW`, a correlation matrix with fewer columns than it needs, an equity
+bucket without a row in `EQ_GAMMA`, and `MIN_MATURITY` above `MAX_MATURITY`.
+Before, such a table gave a result from a value it does not state, or stopped
+the run with an error text that names no table.
 Every run clears the output sheets first and again when it fails, so a
 failed run shows "Run failed" on `Results` and leaves neither earlier nor
 partial capital behind (#45). **Clear outputs** and a failed run keep the
@@ -351,7 +359,7 @@ whatever the rules say.
 | --- | --- |
 | `Control` settings | The [contract of `[SETTINGS]`](contracts.md#control-settings-run-settings) says, in its column `Cell rule`, whether the cell of a setting refuses another value or only warns, and, in `Accepts`, what the run reads. The switches have a drop-down of `TRUE` and `FALSE` and accept a blank; the reporting currency warns unless the text has three letters; the multiplier of the total must be a number greater than zero |
 | `In_*` columns | The [contract](contracts.md#inputs) of each input sheet says, in its column `Cell rule`, which columns have a rule and whether it refuses another value or only warns, and, in `Accepts`, the values. The rules differ from the run only as described below |
-| `P_*` numeric cells | Numbers only. A risk weight below zero and a correlation outside -1 to 1 only warn. What the run does with each table is in the [contracts](contracts.md#settings-and-parameters) |
+| `P_*` numeric cells | Numbers only. A risk weight below zero and a correlation outside -1 to 1 only warn in the cell. What the run does with each table is in the [contracts](contracts.md#settings-and-parameters) |
 
 A cell rule is narrower or wider than the run in these places:
 
