@@ -8,9 +8,10 @@ Option Private Module
 ' MODULE: CORE_Util
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Provides sheet access, tagged parameter tables, keyed lookups on Collections, value
-'   conversions, table formatting in the workbook palette, the run log and the write
-'   windows that lift and restore the sheet protection. No regulatory logic lives here.
+'   Provides sheet access, lookups on the parameter tables the input layer read, keyed
+'   lookups on Collections, value conversions, table formatting in the workbook palette,
+'   the run log and the write windows that lift and restore the sheet protection. No
+'   regulatory logic lives here.
 '
 ' WHY THIS EXISTS
 '   The engine and workbook modules read sheets, tables and values and log their
@@ -25,8 +26,8 @@ Option Private Module
 ' BEHAVIOR
 '   Offers these groups of procedures:
 '     - sheets: look up, read a table cell, clear the table area
-'     - tagged tables: find a table by its tag, read it, read key and value pairs and
-'       numbers
+'     - parameter tables: take a table among those the input layer read, its key and
+'       value pairs and its numbers
 '     - keyed lookups on Collections
 '     - conversions: blank and number tests, numbers, flags, text, bucket labels,
 '       tenor keys and number lists
@@ -37,9 +38,10 @@ Option Private Module
 '     - sheet and workbook protection write windows
 '
 ' ERROR POLICY
-'   GetSheet and ReadTable raise vbObjectError + ERR_APP for a missing sheet or table,
-'   WriteOutputPlaceholder for a sheet that is not an output; KVNumber, TableNumber and
-'   ParseNumberList raise it for a required parameter that is blank or not a number.
+'   GetSheet raises vbObjectError + ERR_APP for a missing sheet, WriteOutputPlaceholder
+'   for a sheet that is not an output; ParameterTable raises the error the input layer
+'   met when it read the table; KVNumber, TableNumber and ParseNumberList raise
+'   vbObjectError + ERR_APP for a required parameter that is blank or not a number.
 '   Formatting is cosmetic: a host that rejects a format property leaves the cell
 '   unformatted instead of stopping the run. BeginWrite raises vbObjectError + ERR_APP,
 '   naming the sheets, when a sheet or the workbook structure has a password of its own.
@@ -48,10 +50,8 @@ Option Private Module
 '   CORE_Config for sheet names, layout and palette.
 '
 ' NOTES
-'   A tagged table starts with a heading cell in column C whose text begins with
-'   "[TAG]"; the next row is the header and data rows continue to the next tag or
-'   used-range end. Blank keys and internal blank rows raise rather than silently
-'   truncating the table.
+'   CORE_Input reads the tagged tables of the parameter sheets (#475); the procedures
+'   of this module that take a table work on the arrays it returns.
 '
 '   The sheets and the workbook structure are protected without a password; a command
 '   that writes to locked cells opens a write window with BeginWrite and closes it with
@@ -62,8 +62,8 @@ Option Private Module
 '
 ' PUBLIC SURFACE
 '   Sheets: SheetExists, GetSheet, TableCell, ClearTableArea.
-'   Tagged tables: FindTagRow, ReadTable, ReadKeyValues, KVNumber, KVText, KVBool,
-'   TableNumber.
+'   Parameter tables: ParameterTable, ParameterKeyValues, KVNumber, KVText, KVBool,
+'   TableNumber; TABLE_FIELD_SHEET to TABLE_FIELD_ERROR_TEXT and TABLE_FIELDS.
 '   Keyed lookups on Collections: KeyExists, KeyIndex, AddKey.
 '   Conversions: IsBlank, IsBlankOrNumber, IsBlankOrBool, ToDouble, IsNumber, ToBool,
 '   ToText, BucketLabel, MaxD, MinD, NearlyEqual, TenorKey, ParseNumberList, InNumberList.
@@ -90,7 +90,6 @@ Option Private Module
 '------------------------------------------------------------------------------
 ' PRIVATE CONSTANTS
 '------------------------------------------------------------------------------
-    Private Const TAG_SCAN_ROWS     As Long = 1000  'Rows searched for a table tag
     Private Const BINARY_COMPARE    As Long = 0     'vbBinaryCompare
     Private Const LOG_FIELDS        As Long = 9     'Fields kept for a log line: the columns of the Log and the lookup sheet
     Private Const LOG_FIRST_LINES   As Long = 16    'Log lines the first block holds; each further block doubles it
@@ -99,6 +98,17 @@ Option Private Module
 ' PUBLIC CONSTANTS
 '------------------------------------------------------------------------------
     Public Const ERR_APP            As Long = 2048  'Offset from vbObjectError
+
+    'Fields of a parameter table that the input layer read: the columns of the array of tables
+    Public Const TABLE_FIELD_SHEET          As Long = 1 'Name of the sheet
+    Public Const TABLE_FIELD_TAG            As Long = 2 'Tag of the table, without brackets
+    Public Const TABLE_FIELD_DATA           As Long = 3 'Data rows as a 1-based 2D array, or Empty
+    Public Const TABLE_FIELD_ROWS           As Long = 4 'Number of data rows
+    Public Const TABLE_FIELD_COLUMNS        As Long = 5 'Number of columns of the header row
+    Public Const TABLE_FIELD_ERROR          As Long = 6 'Number of the error met when the table was read; 0 for none
+    Public Const TABLE_FIELD_ERROR_SOURCE   As Long = 7 'Source of that error
+    Public Const TABLE_FIELD_ERROR_TEXT     As Long = 8 'Message of that error
+    Public Const TABLE_FIELDS               As Long = 8 'Number of fields
 
 '------------------------------------------------------------------------------
 ' PRIVATE STATE
@@ -356,99 +366,35 @@ End Sub
 '
 '------------------------------------------------------------------------------
 '
-'                                TAGGED TABLES
+'                              PARAMETER TABLES
 '
 '------------------------------------------------------------------------------
 '
 
-Public Function FindTagRow(ByVal ws As Object, ByVal tag As String) As Long
-
-'
-'------------------------------------------------------------------------------
-'                         FIND THE ROW OF A TABLE TAG
-'------------------------------------------------------------------------------
-' PURPOSE
-'   Returns the row of the heading cell of a tagged table.
-'
-' WHY THIS EXISTS
-'   A tagged table is found by the text of its heading in column C, not by a fixed
-'   position.
-'
-' INPUTS
-'   ws
-'     Sheet to search
-'
-'   tag
-'     Tag text without brackets; the case is ignored
-'
-' RETURNS
-'   The row number, or 0 when no heading in the first TAG_SCAN_ROWS rows begins with the
-'   tag.
-'
-' BEHAVIOR
-'   Builds the marker "[TAG]" in upper case, then reads column C from row 1 to
-'   TAG_SCAN_ROWS and returns the first row whose trimmed upper-case text begins with
-'   the marker.
-'
-' ERROR POLICY
-'   None
-'
-' DEPENDENCIES
-'   TAG_SCAN_ROWS; LAYOUT_FIRST_COL (CORE_Config)
-'
-' NOTES
-'   None
-'
-' UPDATED
-'   2026-11-20
-'------------------------------------------------------------------------------
-
-'------------------------------------------------------------------------------
-' DECLARE
-'------------------------------------------------------------------------------
-    Const PROC_NAME             As String = "CORE_Util.FindTagRow"
-
-    Dim Marker                  As String   'Upper-case tag in brackets
-    Dim RowIndex                As Long     'Row being tested
-
-'------------------------------------------------------------------------------
-' BUILD MARKER
-'------------------------------------------------------------------------------
-    'Build the upper-case marker and assume the tag is absent
-        Marker = "[" & UCase$(tag) & "]"
-        FindTagRow = 0
-
-'------------------------------------------------------------------------------
-' SEARCH
-'------------------------------------------------------------------------------
-    'Return the first row whose heading begins with the marker
-        For RowIndex = 1 To TAG_SCAN_ROWS
-            If Left$(UCase$(Trim$(CStr(ws.Cells(RowIndex, LAYOUT_FIRST_COL).Value))), Len(Marker)) = Marker Then
-                FindTagRow = RowIndex
-                Exit Function
-            End If
-        Next RowIndex
-
-End Function
-
-Public Function ReadTable( _
+Public Function ParameterTable( _
+    ByRef tables As Variant, _
     ByVal sheetName As String, _
     ByVal tag As String, _
     ByRef nRows As Long, _
     ByRef nCols As Long) As Variant
 '
 '------------------------------------------------------------------------------
-'                             READ A TAGGED TABLE
+'                         RETURN A PARAMETER TABLE
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Returns the data rows of a tagged table as a 1-based 2D array (rows x columns) and
-'   sets nRows and nCols.
+'   Returns the data rows of a tagged table, among the tables the input layer read, as
+'   a 1-based 2D array (rows x columns) and sets nRows and nCols.
 '
 ' WHY THIS EXISTS
-'   Parameter tables are read by their tag and must not be truncated silently by a blank
-'   key or a gap.
+'   The loaders of the parameters do not reach a worksheet (#475): the input layer
+'   reads the tables before the load, and the loaders take each table here, by its
+'   sheet and its tag.
 '
 ' INPUTS
+'   tables
+'     Tables that CORE_Input.ReadParameterTables returned: one row per table, with
+'     the fields TABLE_FIELD_SHEET to TABLE_FIELD_ERROR_TEXT
+'
 '   sheetName
 '     Name of the sheet that holds the table
 '
@@ -465,134 +411,85 @@ Public Function ReadTable( _
 '   The array of cell values, or Empty when the table has no data rows or no columns.
 '
 ' BEHAVIOR
-'   In order:
-'     - gets the sheet and the row of the tag
-'     - counts the header cells in the row below the tag until the first blank
-'     - walks the rows below the header to the next row whose first cell starts with
-'       "[" or to the end of the used range, counting the rows that have data
-'     - copies the data rows into the array
+'   Finds the table by its sheet and its tag. When the input layer met an error as it
+'   read the table, raises that error again; else returns the rows and their counts.
 '
 ' ERROR POLICY
-'   Raises vbObjectError + ERR_APP when the sheet or the table is not found, when a data
-'   row has a blank first cell (blank key) and when a blank data row precedes a row with
-'   data. The messages name the table, the data row and the sheet.
+'   Raises the error the input layer kept for the table, with its number, source and
+'   message: a missing sheet, a missing table, a blank key or a blank data row. The
+'   error is raised here, when a loader asks for the table, so that a run stops on the
+'   first problem in the order of the load, as when each loader read its sheet. Raises
+'   vbObjectError + ERR_APP when the table is not among those read.
 '
 ' DEPENDENCIES
-'   GetSheet, FindTagRow, TableCell, ToText, IsBlank, ERR_APP
+'   TABLE_FIELD_SHEET, TABLE_FIELD_TAG, TABLE_FIELD_DATA, TABLE_FIELD_ROWS,
+'   TABLE_FIELD_COLUMNS, TABLE_FIELD_ERROR, TABLE_FIELD_ERROR_SOURCE,
+'   TABLE_FIELD_ERROR_TEXT, ERR_APP
 '
 ' NOTES
 '   None
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-13
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
-    Const PROC_NAME             As String = "CORE_Util.ReadTable"
+    Const PROC_NAME             As String = "CORE_Util.ParameterTable"
 
-    Dim SourceSheet             As Object   'Sheet that holds the table
-    Dim TagRow                  As Long     'Row of the tag
-    Dim RowIndex                As Long     'Row being read
-    Dim ColumnIndex             As Long     'Column being read
-    Dim LastRow                 As Long     'Last row of the used range
-    Dim FirstBlankRow           As Long     'Data row number of the first blank row, 0 when none
-    Dim RowHasData              As Boolean  'True when the row has a non-blank cell
-    Dim TableData()             As Variant  'Data rows to return
+    Dim TableIndex              As Long     'Table being tested
 
 '------------------------------------------------------------------------------
-' LOCATE TABLE
+' FIND TABLE
 '------------------------------------------------------------------------------
-    'Get the sheet and the row of the tag
-        Set SourceSheet = GetSheet(sheetName)
-        TagRow = FindTagRow(SourceSheet, tag)
-    'Reject a table that is not on the sheet
-        If TagRow = 0 Then
-            Err.Raise vbObjectError + ERR_APP, PROC_NAME, _
-                "Table [" & tag & "] not found on sheet " & sheetName
-        End If
-
-'------------------------------------------------------------------------------
-' COUNT COLUMNS
-'------------------------------------------------------------------------------
-    'Count the header cells below the tag until the first blank
-        nCols = 0
-        Do While Trim$(CStr(TableCell(SourceSheet, TagRow + 1, nCols + 1).Value)) <> vbNullString
-            nCols = nCols + 1
-        Loop
-
-'------------------------------------------------------------------------------
-' COUNT ROWS
-'------------------------------------------------------------------------------
-    'Count the data rows to the next tag or the end of the used range
+    'Return the table with this sheet and tag, or raise the error met when it was read
         nRows = 0
-        FirstBlankRow = 0
-        LastRow = SourceSheet.UsedRange.Row + SourceSheet.UsedRange.Rows.Count - 1
-        For RowIndex = TagRow + 2 To LastRow
-            If Left$(ToText(TableCell(SourceSheet, RowIndex, 1).Value), 1) = "[" Then Exit For
-            RowHasData = False
-            For ColumnIndex = 1 To nCols
-                If Not IsBlank(TableCell(SourceSheet, RowIndex, ColumnIndex).Value) Then RowHasData = True
-            Next ColumnIndex
-            If RowHasData Then
-                If IsBlank(TableCell(SourceSheet, RowIndex, 1).Value) Then
-                    Err.Raise vbObjectError + ERR_APP, PROC_NAME, _
-                        "Blank key in [" & tag & "] data row " & RowIndex - TagRow - 1 & _
-                        " (" & sheetName & ")"
+        nCols = 0
+        ParameterTable = Empty
+        If IsArray(tables) Then
+            For TableIndex = LBound(tables, 1) To UBound(tables, 1)
+                If tables(TableIndex, TABLE_FIELD_SHEET) = sheetName And tables(TableIndex, TABLE_FIELD_TAG) = tag Then
+                    If tables(TableIndex, TABLE_FIELD_ERROR) <> 0 Then
+                        Err.Raise tables(TableIndex, TABLE_FIELD_ERROR), tables(TableIndex, TABLE_FIELD_ERROR_SOURCE), _
+                            tables(TableIndex, TABLE_FIELD_ERROR_TEXT)
+                    End If
+                    nRows = tables(TableIndex, TABLE_FIELD_ROWS)
+                    nCols = tables(TableIndex, TABLE_FIELD_COLUMNS)
+                    ParameterTable = tables(TableIndex, TABLE_FIELD_DATA)
+                    Exit Function
                 End If
-                If FirstBlankRow > 0 Then
-                    Err.Raise vbObjectError + ERR_APP, PROC_NAME, _
-                        "Blank data row in [" & tag & "] data row " & FirstBlankRow & _
-                        " (" & sheetName & ")"
-                End If
-                nRows = nRows + 1
-            ElseIf FirstBlankRow = 0 Then
-                FirstBlankRow = RowIndex - TagRow - 1
-            End If
-        Next RowIndex
-
-'------------------------------------------------------------------------------
-' HANDLE EMPTY TABLE
-'------------------------------------------------------------------------------
-    'Return Empty when there are no data rows or no columns
-        If nRows = 0 Or nCols = 0 Then
-            ReadTable = Empty
-            Exit Function
+            Next TableIndex
         End If
 
 '------------------------------------------------------------------------------
-' COPY DATA
+' REJECT UNKNOWN TABLE
 '------------------------------------------------------------------------------
-    'Copy the data rows into the array
-        ReDim TableData(1 To nRows, 1 To nCols)
-        For RowIndex = 1 To nRows
-            For ColumnIndex = 1 To nCols
-                TableData(RowIndex, ColumnIndex) = TableCell(SourceSheet, TagRow + 1 + RowIndex, ColumnIndex).Value
-            Next ColumnIndex
-        Next RowIndex
-
-'------------------------------------------------------------------------------
-' RETURN VALUE
-'------------------------------------------------------------------------------
-    'Return the array
-        ReadTable = TableData
+    'Reject a table the input layer was not asked to read
+        Err.Raise vbObjectError + ERR_APP, PROC_NAME, _
+            "Table [" & tag & "] of sheet " & sheetName & " was not read"
 
 End Function
 
-Public Function ReadKeyValues(ByVal sheetName As String, ByVal tag As String) As Collection
-
+Public Function ParameterKeyValues( _
+    ByRef tables As Variant, _
+    ByVal sheetName As String, _
+    ByVal tag As String) As Collection
 '
 '------------------------------------------------------------------------------
 '                           READ KEY AND VALUE PAIRS
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Reads a [TAG] Key | Value table into a Collection keyed by upper-case key.
+'   Returns a [TAG] Key | Value table, among the tables the input layer read, as a
+'   Collection keyed by upper-case key.
 '
 ' WHY THIS EXISTS
 '   Parameters are looked up by name; the Collection gives that lookup.
 '
 ' INPUTS
+'   tables
+'     Tables that CORE_Input.ReadParameterTables returned
+'
 '   sheetName
 '     Name of the sheet that holds the table
 '
@@ -604,29 +501,29 @@ Public Function ReadKeyValues(ByVal sheetName As String, ByVal tag As String) As
 '   upper-case first column.
 '
 ' BEHAVIOR
-'   Reads the table with ReadTable, then adds one item per row. A key that is already in
-'   the Collection is not added again.
+'   Takes the table with ParameterTable, then adds one item per row. A key that is
+'   already in the Collection is not added again.
 '
 ' ERROR POLICY
 '   A duplicate key is logged as WARN (key and table named) and ignored. Errors of
-'   ReadTable are not handled here.
+'   ParameterTable are not handled here.
 '
 ' DEPENDENCIES
-'   ReadTable, LogMessage
+'   ParameterTable, LogMessage
 '
 ' NOTES
 '   None
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-13
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
-    Const PROC_NAME             As String = "CORE_Util.ReadKeyValues"
+    Const PROC_NAME             As String = "CORE_Util.ParameterKeyValues"
 
-    Dim TableValues             As Variant          'Table read by ReadTable
+    Dim TableValues             As Variant          'Table returned by ParameterTable
     Dim RowCount                As Long             'Number of data rows
     Dim ColumnCount             As Long             'Number of columns
     Dim RowIndex                As Long             'Row being added
@@ -635,8 +532,8 @@ Public Function ReadKeyValues(ByVal sheetName As String, ByVal tag As String) As
 '------------------------------------------------------------------------------
 ' READ TABLE
 '------------------------------------------------------------------------------
-    'Read the table as an array
-        TableValues = ReadTable(sheetName, tag, RowCount, ColumnCount)
+    'Take the table as an array
+        TableValues = ParameterTable(tables, sheetName, tag, RowCount, ColumnCount)
 
 '------------------------------------------------------------------------------
 ' ADD PAIRS
@@ -659,7 +556,7 @@ Public Function ReadKeyValues(ByVal sheetName As String, ByVal tag As String) As
 ' RETURN VALUE
 '------------------------------------------------------------------------------
     'Return the Collection
-        Set ReadKeyValues = KeyValues
+        Set ParameterKeyValues = KeyValues
 
 End Function
 
@@ -677,7 +574,7 @@ Public Function KVNumber(ByVal col As Collection, ByVal key As String, ByVal sou
 '
 ' INPUTS
 '   col
-'     Collection built by ReadKeyValues
+'     Collection built by ParameterKeyValues
 '
 '   key
 '     Key to read; the case is ignored
@@ -753,7 +650,7 @@ Public Function TableNumber( _
 '                         READ A REQUIRED TABLE NUMBER
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Returns the number in data row r, column c of a table returned by ReadTable.
+'   Returns the number in data row r, column c of a table returned by ParameterTable.
 '
 ' WHY THIS EXISTS
 '   A parameter that is blank or not a number must never be read as zero; the error
@@ -761,7 +658,7 @@ Public Function TableNumber( _
 '
 ' INPUTS
 '   t
-'     Array returned by ReadTable
+'     Array returned by ParameterTable
 '
 '   r
 '     Data row
@@ -867,7 +764,7 @@ Public Function KVText(ByVal col As Collection, ByVal key As String, ByVal defau
 '
 ' INPUTS
 '   col
-'     Collection built by ReadKeyValues
+'     Collection built by ParameterKeyValues
 '
 '   key
 '     Key to read; the case is ignored
@@ -928,7 +825,7 @@ Public Function KVBool( _
 '
 ' INPUTS
 '   col
-'     Collection built by ReadKeyValues
+'     Collection built by ParameterKeyValues
 '
 '   key
 '     Key to read; the case is ignored

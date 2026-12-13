@@ -14,8 +14,9 @@ Option Private Module
 '   parameters.
 '
 ' WHY THIS EXISTS
-'   The P_* sheets are the source of the parameters. The module reads them at each run and
-'   the engines read them through typed accessors.
+'   The P_* sheets are the source of the parameters. The module loads them at each run
+'   from the tables the input layer read, and the engines read them through typed
+'   accessors.
 '
 ' INPUTS
 '   None at module level
@@ -24,10 +25,11 @@ Option Private Module
 '   Nothing at module level
 '
 ' BEHAVIOR
-'   LoadAllParameters reads the settings, the general tables, the GIRR, CSR, equity,
-'   commodity and FX tables, and the DRC and RRAO tables into module variables. The
-'   accessors return those values, and the validity and classification checks answer from
-'   them.
+'   LoadAllParameters loads the settings, the general tables, the GIRR, CSR, equity,
+'   commodity and FX tables, and the DRC and RRAO tables into module variables, from
+'   the tables it is given. ParameterTableNames names those tables for the input layer.
+'   The accessors return the values, and the validity and classification checks answer
+'   from them.
 '
 ' ERROR POLICY
 '   A missing table, or a required key, table value or vertex list entry that is blank or
@@ -38,14 +40,19 @@ Option Private Module
 '   CORE_Config, CORE_Util.
 '
 ' NOTES
-'   Each ReadKeyValues(SH_*, "TAG") call stays on one line, exactly as written: the
-'   workbook tools read these calls by pattern to list the key tables.
+'   Each ParameterKeyValues(tables, SH_*, "TAG") and ParameterTable(tables, SH_*, "TAG",
+'   ...) call stays on one line, exactly as written: the workbook tools read these
+'   calls by pattern to list the tables.
+'
+'   The module does not reach a worksheet (#475): CORE_Input reads the tables, and
+'   the caller passes them to LoadAllParameters.
 '
 '   The module also runs in LibreOffice Calc with VBA support for the automated tests. It
 '   needs no references beyond the defaults.
 '
 ' PUBLIC SURFACE
-'   LoadAllParameters; ReportingCcy, FxCurvatureDivisor, MarketRiskMultiplier,
+'   LoadAllParameters; ParameterTableNames; ReportingCcy, FxCurvatureDivisor,
+'   MarketRiskMultiplier,
 '   ScenarioCorrelation, SbmMultiplier, VegaAlpha, VegaRiskWeight; IsValid* vertex and
 '   bucket checks, IsOtherBucket; *RiskWeight; correlation accessors; BucketGamma; Drc*,
 '   RraoRiskWeight and RraoMultiplier.
@@ -58,6 +65,11 @@ Option Private Module
 ' UPDATED
 '   2026-12-13
 '------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' PRIVATE CONSTANTS
+'------------------------------------------------------------------------------
+    Private Const PARAMETER_TABLES  As Long = 29    'Tables that LoadAllParameters loads
 
 '------------------------------------------------------------------------------
 ' PRIVATE STATE
@@ -184,7 +196,7 @@ Option Private Module
 '------------------------------------------------------------------------------
 '
 
-Public Sub LoadAllParameters()
+Public Sub LoadAllParameters(ByRef tables As Variant)
 
 '
 '------------------------------------------------------------------------------
@@ -195,10 +207,12 @@ Public Sub LoadAllParameters()
 '
 ' WHY THIS EXISTS
 '   Every run starts from the current content of the Control and P_* sheets, so the
-'   parameters are read again at each call and replace those of the previous run.
+'   parameters are loaded again at each call and replace those of the previous run.
 '
 ' INPUTS
-'   None
+'   tables
+'     Parameter tables that the input layer read for this run
+'     (CORE_Input.ReadParameterTables on the tables of ParameterTableNames)
 '
 ' RETURNS
 '   Nothing
@@ -224,37 +238,165 @@ Public Sub LoadAllParameters()
 '   LoadDrc, LoadRrao.
 '
 ' NOTES
-'   None
+'   The module does not reach a worksheet (#475): the caller reads the tables and
+'   passes them.
 '
 ' UPDATED
-'   2026-10-28
+'   2026-12-13
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' LOAD PARAMETERS
 '------------------------------------------------------------------------------
     'Read the run settings of the Control sheet
-        LoadSettings
+        LoadSettings tables
     'Read the general parameters
-        LoadGeneral
+        LoadGeneral tables
     'Read the GIRR parameters
-        LoadGirr
+        LoadGirr tables
     'Read the CSR parameters
-        LoadCsr
+        LoadCsr tables
     'Read the equity parameters
-        LoadEquity
+        LoadEquity tables
     'Read the commodity parameters
-        LoadCommodity
+        LoadCommodity tables
     'Read the FX parameters
-        LoadFx
+        LoadFx tables
     'Read the DRC parameters
-        LoadDrc
+        LoadDrc tables
     'Read the RRAO parameters
-        LoadRrao
+        LoadRrao tables
 
 End Sub
 
-Private Sub LoadSettings()
+Public Function ParameterTableNames() As Variant
+
+'
+'------------------------------------------------------------------------------
+'                        NAME THE PARAMETER TABLES
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the sheet and the tag of every table that LoadAllParameters loads.
+'
+' WHY THIS EXISTS
+'   The loaders do not reach a worksheet (#475). The input layer reads the tables
+'   before the load, and this list tells it which ones.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   An array (1 To PARAMETER_TABLES, 1 To 2) with the sheet name in column 1 and the
+'   tag, without brackets, in column 2, in the order the loaders take the tables.
+'
+' BEHAVIOR
+'   Names the table of Control and the tables of the eight P_* sheets.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   NameTable; SH_CONTROL and the SH_P_* sheet names (CORE_Config).
+'
+' NOTES
+'   A table that a loader takes and this list does not name stops the run
+'   (CORE_Util.ParameterTable); a repository test compares the two.
+'
+' UPDATED
+'   2026-12-13
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Params.ParameterTableNames"
+
+    Dim TableNames()            As Variant  'Sheet and tag of each table
+    Dim TableCount              As Long     'Tables named so far
+
+'------------------------------------------------------------------------------
+' NAME TABLES
+'------------------------------------------------------------------------------
+    'Name each table by its sheet and its tag
+        ReDim TableNames(1 To PARAMETER_TABLES, 1 To 2)
+        NameTable TableNames, TableCount, SH_CONTROL, "SETTINGS"
+        NameTable TableNames, TableCount, SH_P_GENERAL, "CORR_SCENARIOS"
+        NameTable TableNames, TableCount, SH_P_GENERAL, "VEGA"
+        NameTable TableNames, TableCount, SH_P_GENERAL, "VEGA_RW"
+        NameTable TableNames, TableCount, SH_P_GENERAL, "VERTICES"
+        NameTable TableNames, TableCount, SH_P_GENERAL, "AGGREGATION"
+        NameTable TableNames, TableCount, SH_P_GIRR, "GIRR_RW"
+        NameTable TableNames, TableCount, SH_P_GIRR, "GIRR_PARAMS"
+        NameTable TableNames, TableCount, SH_P_GIRR, "GIRR_SPECIFIED_CCY"
+        NameTable TableNames, TableCount, SH_P_GIRR, "GIRR_XCCY_BASES"
+        NameTable TableNames, TableCount, SH_P_GIRR, "GIRR_GAMMA_PAIRS"
+        NameTable TableNames, TableCount, SH_P_CSR, "CSR_BUCKETS"
+        NameTable TableNames, TableCount, SH_P_CSR, "CSR_PARAMS"
+        NameTable TableNames, TableCount, SH_P_CSR, "CSR_GAMMA_SECTOR"
+        NameTable TableNames, TableCount, SH_P_CSR, "CSR_GAMMA_RATING"
+        NameTable TableNames, TableCount, SH_P_EQ, "EQ_BUCKETS"
+        NameTable TableNames, TableCount, SH_P_EQ, "EQ_GAMMA"
+        NameTable TableNames, TableCount, SH_P_EQ, "EQ_PARAMS"
+        NameTable TableNames, TableCount, SH_P_COM, "COM_BUCKETS"
+        NameTable TableNames, TableCount, SH_P_COM, "COM_PARAMS"
+        NameTable TableNames, TableCount, SH_P_COM, "COM_GAMMA"
+        NameTable TableNames, TableCount, SH_P_FX, "FX_PARAMS"
+        NameTable TableNames, TableCount, SH_P_FX, "FX_RW_PAIRS"
+        NameTable TableNames, TableCount, SH_P_FX, "FX_SPECIFIED_PAIRS"
+        NameTable TableNames, TableCount, SH_P_DRC, "DRC_RW"
+        NameTable TableNames, TableCount, SH_P_DRC, "DRC_SENIORITY"
+        NameTable TableNames, TableCount, SH_P_DRC, "DRC_BUCKETS"
+        NameTable TableNames, TableCount, SH_P_DRC, "DRC_PARAMS"
+        NameTable TableNames, TableCount, SH_P_RRAO, "RRAO_RW"
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return the names
+        ParameterTableNames = TableNames
+
+End Function
+
+Private Sub NameTable( _
+    ByRef tableNames As Variant, _
+    ByRef tableCount As Long, _
+    ByVal sheetName As String, _
+    ByVal tag As String)
+'
+'------------------------------------------------------------------------------
+'                           NAME A PARAMETER TABLE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Adds the sheet and the tag of a table to the list of ParameterTableNames.
+'
+' INPUTS
+'   tableNames
+'     List being filled
+'
+'   tableCount
+'     Tables named so far; receives the new count
+'
+'   sheetName, tag
+'     Sheet and tag of the table
+'
+' RETURNS
+'   Nothing
+'
+' UPDATED
+'   2026-12-13
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' ADD NAME
+'------------------------------------------------------------------------------
+    'Add the sheet and the tag in the next row
+        tableCount = tableCount + 1
+        tableNames(tableCount, 1) = sheetName
+        tableNames(tableCount, 2) = tag
+
+End Sub
+
+Private Sub LoadSettings(ByRef tables As Variant)
 
 '
 '------------------------------------------------------------------------------
@@ -270,7 +412,8 @@ Private Sub LoadSettings()
 '   the total that M_Main writes.
 '
 ' INPUTS
-'   None
+'   tables
+'     Parameter tables that the input layer read (CORE_Input.ReadParameterTables)
 '
 ' RETURNS
 '   Nothing
@@ -285,12 +428,12 @@ Private Sub LoadSettings()
 '
 ' ERROR POLICY
 '   Raises vbObjectError + ERR_APP when REPORTING_CCY has a row and a blank value, or
-'   MARKET_RISK_MULTIPLIER is zero or negative. ReadKeyValues raises when the SETTINGS
+'   MARKET_RISK_MULTIPLIER is zero or negative. ParameterKeyValues raises when the SETTINGS
 '   table is missing, KVBool when a switch is neither blank nor a flag, and KVNumber when
 '   MARKET_RISK_MULTIPLIER is missing, blank or not a number.
 '
 ' DEPENDENCIES
-'   ReadKeyValues, KVText, KVBool, KVNumber (CORE_Util); SH_CONTROL, ERR_APP
+'   ParameterKeyValues, KVText, KVBool, KVNumber (CORE_Util); SH_CONTROL, ERR_APP
 '   (CORE_Config).
 '
 ' NOTES
@@ -312,7 +455,7 @@ Private Sub LoadSettings()
 ' READ SETTINGS
 '------------------------------------------------------------------------------
     'Read the SETTINGS table of the Control sheet
-        Set KeyValues = ReadKeyValues(SH_CONTROL, "SETTINGS")
+        Set KeyValues = ParameterKeyValues(tables, SH_CONTROL, "SETTINGS")
     'Store the reporting currency in upper case and reject a blank one
         mReportingCcy = UCase$(KVText(KeyValues, "REPORTING_CCY", "EUR"))
         If mReportingCcy = vbNullString Then
@@ -333,7 +476,7 @@ Private Sub LoadSettings()
 
 End Sub
 
-Private Sub LoadGeneral()
+Private Sub LoadGeneral(ByRef tables As Variant)
 
 '
 '------------------------------------------------------------------------------
@@ -350,7 +493,8 @@ Private Sub LoadGeneral()
 '   these values.
 '
 ' INPUTS
-'   None
+'   tables
+'     Parameter tables that the input layer read (CORE_Input.ReadParameterTables)
 '
 ' RETURNS
 '   Nothing
@@ -372,7 +516,7 @@ Private Sub LoadGeneral()
 '   SBM_MULTIPLIER is zero or negative.
 '
 ' DEPENDENCIES
-'   ReadKeyValues, ReadTable, KVNumber, KVText, TableNumber, ToText, BucketLabel,
+'   ParameterKeyValues, ParameterTable, KVNumber, KVText, TableNumber, ToText, BucketLabel,
 '   KeyExists, AddKey, ParseNumberList (CORE_Util); SH_P_GENERAL, ERR_APP (CORE_Config).
 '
 ' NOTES
@@ -399,7 +543,7 @@ Private Sub LoadGeneral()
 ' READ CORRELATION SCENARIOS
 '------------------------------------------------------------------------------
     'Read the multipliers of the high and low correlation scenarios
-        Set KeyValues = ReadKeyValues(SH_P_GENERAL, "CORR_SCENARIOS")
+        Set KeyValues = ParameterKeyValues(tables, SH_P_GENERAL, "CORR_SCENARIOS")
         mHighMult = KVNumber(KeyValues, "HIGH_MULTIPLIER", SH_P_GENERAL)
         mLowMult = KVNumber(KeyValues, "LOW_MULTIPLIER", SH_P_GENERAL)
 
@@ -407,14 +551,14 @@ Private Sub LoadGeneral()
 ' READ VEGA PARAMETERS
 '------------------------------------------------------------------------------
     'Read the vega alpha
-        Set KeyValues = ReadKeyValues(SH_P_GENERAL, "VEGA")
+        Set KeyValues = ParameterKeyValues(tables, SH_P_GENERAL, "VEGA")
         mVegaAlpha = KVNumber(KeyValues, "ALPHA", SH_P_GENERAL)
 
 '------------------------------------------------------------------------------
 ' READ VEGA RISK WEIGHTS
 '------------------------------------------------------------------------------
     'Read the vega risk weight table and size one array per column
-        TableData = ReadTable(SH_P_GENERAL, "VEGA_RW", RowCount, ColumnCount)
+        TableData = ParameterTable(tables, SH_P_GENERAL, "VEGA_RW", RowCount, ColumnCount)
         mVegaRWCount = RowCount
         If RowCount > 0 Then
             ReDim mVegaRWClass(1 To RowCount)
@@ -440,7 +584,7 @@ Private Sub LoadGeneral()
 ' READ VERTEX LISTS
 '------------------------------------------------------------------------------
     'Read the tenor lists of the GIRR, CSR and commodity risk classes and the vega maturities
-        Set KeyValues = ReadKeyValues(SH_P_GENERAL, "VERTICES")
+        Set KeyValues = ParameterKeyValues(tables, SH_P_GENERAL, "VERTICES")
         mGirrTenorN = ParseNumberList(KVText(KeyValues, "GIRR_TENORS", vbNullString), mGirrTenors, _
             "GIRR_TENORS (" & SH_P_GENERAL & ")")
         mCsrTenorN = ParseNumberList(KVText(KeyValues, "CSR_TENORS", vbNullString), mCsrTenors, _
@@ -454,7 +598,7 @@ Private Sub LoadGeneral()
 ' READ AGGREGATION
 '------------------------------------------------------------------------------
     'Read the multiplier of the sensitivities-based method and reject zero or a negative number
-        Set KeyValues = ReadKeyValues(SH_P_GENERAL, "AGGREGATION")
+        Set KeyValues = ParameterKeyValues(tables, SH_P_GENERAL, "AGGREGATION")
         mSbmMult = KVNumber(KeyValues, "SBM_MULTIPLIER", SH_P_GENERAL)
         If mSbmMult <= 0# Then
             Err.Raise vbObjectError + ERR_APP, "LoadGeneral", _
@@ -463,7 +607,7 @@ Private Sub LoadGeneral()
 
 End Sub
 
-Private Sub LoadGirr()
+Private Sub LoadGirr(ByRef tables As Variant)
 
 '
 '------------------------------------------------------------------------------
@@ -479,7 +623,8 @@ Private Sub LoadGirr()
 '   the inflation and cross-currency basis accessors answer from these values.
 '
 ' INPUTS
-'   None
+'   tables
+'     Parameter tables that the input layer read (CORE_Input.ReadParameterTables)
 '
 ' RETURNS
 '   Nothing
@@ -508,7 +653,7 @@ Private Sub LoadGirr()
 '   or repeats a pair.
 '
 ' DEPENDENCIES
-'   ReadKeyValues, ReadTable, KVNumber, KVText, TableNumber, ToText, KeyExists, AddKey,
+'   ParameterKeyValues, ParameterTable, KVNumber, KVText, TableNumber, ToText, KeyExists, AddKey,
 '   InNumberList (CORE_Util); SH_P_GIRR (CORE_Config); ERR_APP (CORE_Util).
 '
 ' NOTES
@@ -540,7 +685,7 @@ Private Sub LoadGirr()
 ' READ RISK WEIGHTS
 '------------------------------------------------------------------------------
     'Read the risk weight table and reject one without rows
-        TableData = ReadTable(SH_P_GIRR, "GIRR_RW", RowCount, ColumnCount)
+        TableData = ParameterTable(tables, SH_P_GIRR, "GIRR_RW", RowCount, ColumnCount)
         If RowCount = 0 Then
             Err.Raise vbObjectError + ERR_APP, "LoadGirr", "[GIRR_RW] (" & SH_P_GIRR & "): the table has no rows"
         End If
@@ -577,7 +722,7 @@ Private Sub LoadGirr()
 ' READ PARAMETERS
 '------------------------------------------------------------------------------
     'Read the correlation, weight, gamma and divisor parameters
-        Set KeyValues = ReadKeyValues(SH_P_GIRR, "GIRR_PARAMS")
+        Set KeyValues = ParameterKeyValues(tables, SH_P_GIRR, "GIRR_PARAMS")
         mGirrTheta = KVNumber(KeyValues, "THETA", SH_P_GIRR)
         mGirrRhoFloor = KVNumber(KeyValues, "RHO_FLOOR", SH_P_GIRR)
         mGirrRhoDiffCurve = KVNumber(KeyValues, "RHO_DIFF_CURVE", SH_P_GIRR)
@@ -603,7 +748,7 @@ Private Sub LoadGirr()
 '------------------------------------------------------------------------------
     'Rebuild the specified currencies, keeping each currency once
         Set mGirrSpecCcy = New Collection
-        TableData = ReadTable(SH_P_GIRR, "GIRR_SPECIFIED_CCY", RowCount, ColumnCount)
+        TableData = ParameterTable(tables, SH_P_GIRR, "GIRR_SPECIFIED_CCY", RowCount, ColumnCount)
         For RowIndex = 1 To RowCount
             If Not KeyExists(mGirrSpecCcy, ToText(TableData(RowIndex, 1))) Then
                 AddKey mGirrSpecCcy, ToText(TableData(RowIndex, 1)), True
@@ -616,7 +761,7 @@ Private Sub LoadGirr()
     'Rebuild the admitted bases, keeping each currency once; a table without rows admits every basis
         Set mGirrXccyBases = New Collection
         mGirrXccyBaseList = vbNullString
-        TableData = ReadTable(SH_P_GIRR, "GIRR_XCCY_BASES", RowCount, ColumnCount)
+        TableData = ParameterTable(tables, SH_P_GIRR, "GIRR_XCCY_BASES", RowCount, ColumnCount)
         For RowIndex = 1 To RowCount
             CcyA = ToText(TableData(RowIndex, 1))
             If Not KeyExists(mGirrXccyBases, CcyA) Then
@@ -631,7 +776,7 @@ Private Sub LoadGirr()
 '------------------------------------------------------------------------------
     'Rebuild the currency pairs with a gamma of their own, keyed in both orders
         Set mGirrGammaPairIdx = New Collection
-        TableData = ReadTable(SH_P_GIRR, "GIRR_GAMMA_PAIRS", RowCount, ColumnCount)
+        TableData = ParameterTable(tables, SH_P_GIRR, "GIRR_GAMMA_PAIRS", RowCount, ColumnCount)
         mGirrGammaPairN = RowCount
         If RowCount > 0 Then ReDim mGirrGammaPair(1 To RowCount)
         For RowIndex = 1 To RowCount
@@ -653,7 +798,7 @@ Private Sub LoadGirr()
 
 End Sub
 
-Private Sub LoadCsr()
+Private Sub LoadCsr(ByRef tables As Variant)
 
 '
 '------------------------------------------------------------------------------
@@ -668,7 +813,8 @@ Private Sub LoadCsr()
 '   from these values.
 '
 ' INPUTS
-'   None
+'   tables
+'     Parameter tables that the input layer read (CORE_Input.ReadParameterTables)
 '
 ' RETURNS
 '   Nothing
@@ -697,7 +843,7 @@ Private Sub LoadCsr()
 '   rows, or when a bucket's sector group or rating group has no row in its matrix.
 '
 ' DEPENDENCIES
-'   ReadKeyValues, ReadTable, KVNumber, TableNumber, ToText, BucketLabel, AddKey, KeyIndex,
+'   ParameterKeyValues, ParameterTable, KVNumber, TableNumber, ToText, BucketLabel, AddKey, KeyIndex,
 '   ERR_APP (CORE_Util); CsrBucketNumber; SH_P_CSR (CORE_Config).
 '
 ' NOTES
@@ -727,7 +873,7 @@ Private Sub LoadCsr()
 ' READ BUCKETS
 '------------------------------------------------------------------------------
     'Read the bucket table and reject one without rows
-        TableData = ReadTable(SH_P_CSR, "CSR_BUCKETS", RowCount, ColumnCount)
+        TableData = ParameterTable(tables, SH_P_CSR, "CSR_BUCKETS", RowCount, ColumnCount)
         If RowCount = 0 Then
             Err.Raise vbObjectError + ERR_APP, "LoadCsr", "[CSR_BUCKETS] (" & SH_P_CSR & "): the table has no rows"
         End If
@@ -793,7 +939,7 @@ Private Sub LoadCsr()
 ' READ PARAMETERS
 '------------------------------------------------------------------------------
     'Read the correlation parameters
-        Set KeyValues = ReadKeyValues(SH_P_CSR, "CSR_PARAMS")
+        Set KeyValues = ParameterKeyValues(tables, SH_P_CSR, "CSR_PARAMS")
         mCsrRhoName = KVNumber(KeyValues, "RHO_NAME", SH_P_CSR)
         mCsrRhoNameIndex = KVNumber(KeyValues, "RHO_NAME_INDEX", SH_P_CSR)
         mCsrRhoTenor = KVNumber(KeyValues, "RHO_TENOR", SH_P_CSR)
@@ -803,7 +949,7 @@ Private Sub LoadCsr()
 ' READ SECTOR MATRIX
 '------------------------------------------------------------------------------
     'Sector matrix: first column holds the row group, header holds the column groups
-        TableData = ReadTable(SH_P_CSR, "CSR_GAMMA_SECTOR", RowCount, ColumnCount)
+        TableData = ParameterTable(tables, SH_P_CSR, "CSR_GAMMA_SECTOR", RowCount, ColumnCount)
     'Reject a matrix without rows, or with fewer columns than its rows need
         If RowCount = 0 Then
             Err.Raise vbObjectError + ERR_APP, "LoadCsr", _
@@ -836,7 +982,7 @@ Private Sub LoadCsr()
 ' READ RATING MATRIX
 '------------------------------------------------------------------------------
     'Rating matrix: first column holds the row group, header holds the column groups
-        TableData = ReadTable(SH_P_CSR, "CSR_GAMMA_RATING", RowCount, ColumnCount)
+        TableData = ParameterTable(tables, SH_P_CSR, "CSR_GAMMA_RATING", RowCount, ColumnCount)
     'Reject a matrix without rows, or with fewer columns than its rows need
         If RowCount = 0 Then
             Err.Raise vbObjectError + ERR_APP, "LoadCsr", _
@@ -886,7 +1032,7 @@ Private Sub LoadCsr()
 
 End Sub
 
-Private Sub LoadEquity()
+Private Sub LoadEquity(ByRef tables As Variant)
 
 '
 '------------------------------------------------------------------------------
@@ -901,7 +1047,8 @@ Private Sub LoadEquity()
 '   IsOtherBucket answer from these values.
 '
 ' INPUTS
-'   None
+'   tables
+'     Parameter tables that the input layer read (CORE_Input.ReadParameterTables)
 '
 ' RETURNS
 '   Nothing
@@ -927,7 +1074,7 @@ Private Sub LoadEquity()
 '   of EQ_BUCKETS has no row in EQ_GAMMA.
 '
 ' DEPENDENCIES
-'   ReadKeyValues, ReadTable, KVNumber, TableNumber, ToText (CORE_Util); SH_P_EQ, ERR_APP
+'   ParameterKeyValues, ParameterTable, KVNumber, TableNumber, ToText (CORE_Util); SH_P_EQ, ERR_APP
 '   (CORE_Config).
 '
 ' NOTES
@@ -963,7 +1110,7 @@ Private Sub LoadEquity()
 ' READ BUCKETS
 '------------------------------------------------------------------------------
     'Read the bucket table and reject one without rows
-        TableData = ReadTable(SH_P_EQ, "EQ_BUCKETS", RowCount, ColumnCount)
+        TableData = ParameterTable(tables, SH_P_EQ, "EQ_BUCKETS", RowCount, ColumnCount)
         If RowCount = 0 Then
             Err.Raise vbObjectError + ERR_APP, "LoadEquity", "[EQ_BUCKETS] (" & SH_P_EQ & "): the table has no rows"
         End If
@@ -979,7 +1126,7 @@ Private Sub LoadEquity()
             If CLng(BucketValue) > mEqN Then mEqN = CLng(BucketValue)
         Next RowIndex
     'Read the gamma matrix and reject one with fewer columns than the bucket numbers need, before any array is sized
-        GammaData = ReadTable(SH_P_EQ, "EQ_GAMMA", GammaRowCount, GammaColumnCount)
+        GammaData = ParameterTable(tables, SH_P_EQ, "EQ_GAMMA", GammaRowCount, GammaColumnCount)
         If GammaColumnCount < mEqN + 1 Then
             Err.Raise vbObjectError + ERR_APP, "LoadEquity", _
                 "[EQ_GAMMA] (" & SH_P_EQ & "): the matrix needs one column per bucket number up to " & mEqN & _
@@ -1009,7 +1156,7 @@ Private Sub LoadEquity()
 ' READ PARAMETERS
 '------------------------------------------------------------------------------
     'Read the spot-repo correlation
-        Set KeyValues = ReadKeyValues(SH_P_EQ, "EQ_PARAMS")
+        Set KeyValues = ParameterKeyValues(tables, SH_P_EQ, "EQ_PARAMS")
         mEqRhoSpotRepo = KVNumber(KeyValues, "RHO_SPOT_REPO", SH_P_EQ)
 
 '------------------------------------------------------------------------------
@@ -1049,7 +1196,7 @@ Private Sub LoadEquity()
 
 End Sub
 
-Private Sub LoadCommodity()
+Private Sub LoadCommodity(ByRef tables As Variant)
 
 '
 '------------------------------------------------------------------------------
@@ -1064,7 +1211,8 @@ Private Sub LoadCommodity()
 '   BucketGamma and IsValidBucket answer from these values.
 '
 ' INPUTS
-'   None
+'   tables
+'     Parameter tables that the input layer read (CORE_Input.ReadParameterTables)
 '
 ' RETURNS
 '   Nothing
@@ -1086,14 +1234,14 @@ Private Sub LoadCommodity()
 '   fewer columns than rows or repeats a row, or when a bucket has no row in COM_GAMMA.
 '
 ' DEPENDENCIES
-'   ReadKeyValues, ReadTable, KVNumber, TableNumber, BucketLabel, KeyIndex, AddKey,
+'   ParameterKeyValues, ParameterTable, KVNumber, TableNumber, BucketLabel, KeyIndex, AddKey,
 '   InNumberList (CORE_Util); CsrBucketNumber; SH_P_COM, ERR_APP (CORE_Config).
 '
 ' NOTES
 '   LoadGeneral runs first: SPOT_VERTEX is checked against the vertices it loaded.
 '
 ' UPDATED
-'   2026-12-12
+'   2026-12-13
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1115,7 +1263,7 @@ Private Sub LoadCommodity()
 ' READ BUCKETS
 '------------------------------------------------------------------------------
     'Read the bucket table and size the bucket arrays by its rows
-        TableData = ReadTable(SH_P_COM, "COM_BUCKETS", RowCount, ColumnCount)
+        TableData = ParameterTable(tables, SH_P_COM, "COM_BUCKETS", RowCount, ColumnCount)
         If RowCount = 0 Then
             Err.Raise vbObjectError + ERR_APP, "LoadCommodity", "[COM_BUCKETS] (" & SH_P_COM & "): the table has no rows"
         End If
@@ -1154,7 +1302,7 @@ Private Sub LoadCommodity()
 ' READ PARAMETERS
 '------------------------------------------------------------------------------
     'Read the tenor and basis correlations
-        Set KeyValues = ReadKeyValues(SH_P_COM, "COM_PARAMS")
+        Set KeyValues = ParameterKeyValues(tables, SH_P_COM, "COM_PARAMS")
         mComRhoTenor = KVNumber(KeyValues, "RHO_TENOR", SH_P_COM)
         mComRhoBasis = KVNumber(KeyValues, "RHO_BASIS", SH_P_COM)
     'Read the vertex of a spot sensitivity: 0, or one of the commodity vertices
@@ -1170,7 +1318,7 @@ Private Sub LoadCommodity()
 ' READ GAMMA MATRIX
 '------------------------------------------------------------------------------
     'Read the gamma matrix, whose columns follow the order of its rows
-        TableData = ReadTable(SH_P_COM, "COM_GAMMA", RowCount, ColumnCount)
+        TableData = ParameterTable(tables, SH_P_COM, "COM_GAMMA", RowCount, ColumnCount)
         If ColumnCount < RowCount + 1 Then
             Err.Raise vbObjectError + ERR_APP, "LoadCommodity", _
                 "[COM_GAMMA] (" & SH_P_COM & "): the matrix has " & RowCount & " rows and fewer columns"
@@ -1203,7 +1351,7 @@ Private Sub LoadCommodity()
 
 End Sub
 
-Private Sub LoadFx()
+Private Sub LoadFx(ByRef tables As Variant)
 
 '
 '------------------------------------------------------------------------------
@@ -1218,7 +1366,8 @@ Private Sub LoadFx()
 '   these values.
 '
 ' INPUTS
-'   None
+'   tables
+'     Parameter tables that the input layer read (CORE_Input.ReadParameterTables)
 '
 ' RETURNS
 '   Nothing
@@ -1240,7 +1389,7 @@ Private Sub LoadFx()
 '   negative risk weight or a divisor that is not positive.
 '
 ' DEPENDENCIES
-'   ReadKeyValues, ReadTable, KVNumber, KVBool, TableNumber, ToText, KeyExists, AddKey
+'   ParameterKeyValues, ParameterTable, KVNumber, KVBool, TableNumber, ToText, KeyExists, AddKey
 '   (CORE_Util); SH_P_FX (CORE_Config); ERR_APP (CORE_Util).
 '
 ' NOTES
@@ -1248,7 +1397,7 @@ Private Sub LoadFx()
 '   pairs with a risk weight of their own, Article 325av(4) for the specified pairs.
 '
 ' UPDATED
-'   2026-12-12
+'   2026-12-13
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1270,7 +1419,7 @@ Private Sub LoadFx()
 ' READ PARAMETERS
 '------------------------------------------------------------------------------
     'Read the risk weight, the gamma and the two divisors
-        Set KeyValues = ReadKeyValues(SH_P_FX, "FX_PARAMS")
+        Set KeyValues = ParameterKeyValues(tables, SH_P_FX, "FX_PARAMS")
         mFxRW = KVNumber(KeyValues, "RW", SH_P_FX)
         mFxGamma = KVNumber(KeyValues, "GAMMA", SH_P_FX)
         mFxSpecDivisor = KVNumber(KeyValues, "SPECIFIED_DIVISOR", SH_P_FX)
@@ -1287,7 +1436,7 @@ Private Sub LoadFx()
 '------------------------------------------------------------------------------
     'Rebuild the currency pairs with a risk weight of their own, keyed in both orders
         Set mFxPairIdx = New Collection
-        TableData = ReadTable(SH_P_FX, "FX_RW_PAIRS", RowCount, ColumnCount)
+        TableData = ParameterTable(tables, SH_P_FX, "FX_RW_PAIRS", RowCount, ColumnCount)
         mFxPairN = RowCount
         If RowCount > 0 Then
             ReDim mFxPairIsRW(1 To RowCount)
@@ -1338,7 +1487,7 @@ Private Sub LoadFx()
 '------------------------------------------------------------------------------
     'Rebuild the specified pairs, keeping each pair once
         Set mFxSpecPairs = New Collection
-        TableData = ReadTable(SH_P_FX, "FX_SPECIFIED_PAIRS", RowCount, ColumnCount)
+        TableData = ParameterTable(tables, SH_P_FX, "FX_SPECIFIED_PAIRS", RowCount, ColumnCount)
         For RowIndex = 1 To RowCount
             If Not KeyExists(mFxSpecPairs, ToText(TableData(RowIndex, 1))) Then
                 AddKey mFxSpecPairs, ToText(TableData(RowIndex, 1)), True
@@ -1347,7 +1496,7 @@ Private Sub LoadFx()
 
 End Sub
 
-Private Sub LoadDrc()
+Private Sub LoadDrc(ByRef tables As Variant)
 
 '
 '------------------------------------------------------------------------------
@@ -1362,7 +1511,8 @@ Private Sub LoadDrc()
 '   The Drc* accessors answer from these values.
 '
 ' INPUTS
-'   None
+'   tables
+'     Parameter tables that the input layer read (CORE_Input.ReadParameterTables)
 '
 ' RETURNS
 '   Nothing
@@ -1383,7 +1533,7 @@ Private Sub LoadDrc()
 '   rows, when MIN_MATURITY is above MAX_MATURITY, or when EQUITY_ANY_MATURITY is missing.
 '
 ' DEPENDENCIES
-'   ReadKeyValues, ReadTable, KVNumber, KVBool, KeyExists, TableNumber, ToText, AddKey
+'   ParameterKeyValues, ParameterTable, KVNumber, KVBool, KeyExists, TableNumber, ToText, AddKey
 '   (CORE_Util); SH_P_DRC, ERR_APP (CORE_Config).
 '
 ' NOTES
@@ -1410,7 +1560,7 @@ Private Sub LoadDrc()
 '------------------------------------------------------------------------------
     'Read the risk weight of each credit quality and reject a credit quality on two rows
         Set mDrcRW = New Collection
-        TableData = ReadTable(SH_P_DRC, "DRC_RW", RowCount, ColumnCount)
+        TableData = ParameterTable(tables, SH_P_DRC, "DRC_RW", RowCount, ColumnCount)
         For RowIndex = 1 To RowCount
             RowKey = ToText(TableData(RowIndex, 1))
             If KeyExists(mDrcRW, RowKey) Then
@@ -1426,7 +1576,7 @@ Private Sub LoadDrc()
     'Read the rank and the loss given default of each seniority and reject a seniority on two rows
         Set mDrcLGD = New Collection
         Set mDrcRank = New Collection
-        TableData = ReadTable(SH_P_DRC, "DRC_SENIORITY", RowCount, ColumnCount)
+        TableData = ParameterTable(tables, SH_P_DRC, "DRC_SENIORITY", RowCount, ColumnCount)
         For RowIndex = 1 To RowCount
             RowKey = ToText(TableData(RowIndex, 1))
             If KeyExists(mDrcRank, RowKey) Then
@@ -1442,7 +1592,7 @@ Private Sub LoadDrc()
 '------------------------------------------------------------------------------
     'Read the bucket table and reject one without rows
         Set mDrcBuckets = New Collection
-        TableData = ReadTable(SH_P_DRC, "DRC_BUCKETS", RowCount, ColumnCount)
+        TableData = ParameterTable(tables, SH_P_DRC, "DRC_BUCKETS", RowCount, ColumnCount)
         If RowCount = 0 Then
             Err.Raise vbObjectError + ERR_APP, "LoadDrc", "[DRC_BUCKETS] (" & SH_P_DRC & "): the table has no rows"
         End If
@@ -1462,7 +1612,7 @@ Private Sub LoadDrc()
 ' READ PARAMETERS
 '------------------------------------------------------------------------------
     'Read the minimum and maximum maturity and reject a minimum above the maximum
-        Set KeyValues = ReadKeyValues(SH_P_DRC, "DRC_PARAMS")
+        Set KeyValues = ParameterKeyValues(tables, SH_P_DRC, "DRC_PARAMS")
         mDrcMinMat = KVNumber(KeyValues, "MIN_MATURITY", SH_P_DRC)
         mDrcMaxMat = KVNumber(KeyValues, "MAX_MATURITY", SH_P_DRC)
         If mDrcMinMat > mDrcMaxMat Then
@@ -1478,7 +1628,7 @@ Private Sub LoadDrc()
 
 End Sub
 
-Private Sub LoadRrao()
+Private Sub LoadRrao(ByRef tables As Variant)
 
 '
 '------------------------------------------------------------------------------
@@ -1491,7 +1641,8 @@ Private Sub LoadRrao()
 '   RraoRiskWeight and RraoMultiplier answer from these collections.
 '
 ' INPUTS
-'   None
+'   tables
+'     Parameter tables that the input layer read (CORE_Input.ReadParameterTables)
 '
 ' RETURNS
 '   Nothing
@@ -1506,7 +1657,7 @@ Private Sub LoadRrao()
 '   when a category is on two rows.
 '
 ' DEPENDENCIES
-'   ReadTable, TableNumber, ToText, KeyExists, AddKey (CORE_Util); SH_P_RRAO, ERR_APP
+'   ParameterTable, TableNumber, ToText, KeyExists, AddKey (CORE_Util); SH_P_RRAO, ERR_APP
 '   (CORE_Config).
 '
 ' NOTES
@@ -1533,7 +1684,7 @@ Private Sub LoadRrao()
     'Read the risk weight and the multiplier of each RRAO category and reject a category on two rows
         Set mRraoRW = New Collection
         Set mRraoMult = New Collection
-        TableData = ReadTable(SH_P_RRAO, "RRAO_RW", RowCount, ColumnCount)
+        TableData = ParameterTable(tables, SH_P_RRAO, "RRAO_RW", RowCount, ColumnCount)
         For RowIndex = 1 To RowCount
             RowKey = ToText(TableData(RowIndex, 1))
             If KeyExists(mRraoRW, RowKey) Then

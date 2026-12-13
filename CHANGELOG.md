@@ -334,6 +334,18 @@ Unreleased describe integrated work, not a published version.
   `M_Main` held for them. The check of the map covers `CORE_Total`, which does not reach a
   worksheet. The results, the output sheets and the `Log` are the same; the list of the map still
   has 33 procedures.
+- The input layer reads the tables of settings and parameters, and `CORE_Params` no longer reaches
+  a worksheet (#475, step 8 of the [plan](docs/sheet-access.md)). `CORE_Input.ReadParameterTables`
+  reads the 29 tagged tables of `Control` and the `P_*` sheets that
+  `CORE_Params.ParameterTableNames` lists, before a run or a validation loads them;
+  `LoadAllParameters` and the nine loaders take the tables as an argument and read them with
+  `CORE_Util.ParameterTable` and `CORE_Util.ParameterKeyValues`, where they called
+  `CORE_Util.ReadTable` and `CORE_Util.ReadKeyValues`. A problem met while a table is read (a
+  missing sheet or tag, a blank key, a blank row inside a table) stays with the table and stops
+  the run when a loader asks for it, so the problem reported is the first in load order, with the
+  same message as before. `FindTagRow` moved to `CORE_Input`. The results, the output sheets and
+  the `Log` are the same. Thirteen procedures leave the list of the map, which has 20 procedures,
+  all of them sheet helpers of `CORE_Util`.
 
 ### Fixed
 

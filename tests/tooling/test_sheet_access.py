@@ -12,6 +12,7 @@ from __future__ import annotations
 import contextlib
 import copy
 import io
+import re
 import shutil
 import sys
 import tempfile
@@ -315,6 +316,33 @@ class RepositoryTests(unittest.TestCase):
         for name in ("CORE_Params.SbmMultiplier", "CORE_Params.MarketRiskMultiplier"):
             users = {key for key, called in access.calls.items() if name in called}
             self.assertEqual(users, {"CORE_Total.RunTotal"})
+
+    def test_the_loaders_work_on_the_tables_the_input_layer_reads(self) -> None:
+        loaded = sheet_access.load(ROOT)
+        access = sheet_access.analyze(sheet_access.read_modules(ROOT))
+        self.assertTrue(loaded["steps"][7]["done"])
+        self.assertEqual([key for key in access.reaching if key.startswith("CORE_Params.")], [])
+        for name in ("ParameterTable", "ParameterKeyValues"):
+            self.assertNotIn(f"CORE_Util.{name}", access.reaching)
+        # The input layer reads the tables, and the run and the validation alone ask for them
+        self.assertIn("CORE_Input.ReadParameterTables", access.reaching)
+        runners = {"M_Main.ExecuteRun", "M_Main.ExecuteValidation"}
+        for name in ("CORE_Input.ReadParameterTables", "CORE_Params.ParameterTableNames",
+                     "CORE_Params.LoadAllParameters"):
+            self.assertEqual({key for key, called in access.calls.items() if name in called}, runners)
+        # The tables read are the tables the loaders ask for, in load order
+        source = (ROOT / "src/modules/CORE_Params.bas").read_bytes().decode("ascii")
+        named = re.findall(r'NameTable TableNames, TableCount, (SH_\w+), "(\w+)"', source)
+        asked = re.findall(r'\bParameter(?:Table|KeyValues)\(tables, (SH_\w+), "(\w+)"', source)
+        self.assertEqual(named, asked)
+        self.assertEqual(len(named), len(set(named)))
+        count = re.search(r"Const PARAMETER_TABLES\s+As Long = (\d+)", source)
+        assert count is not None
+        self.assertEqual(len(named), int(count.group(1)))
+        loaders = re.findall(r"^        (Load\w+) tables\r$", source, re.MULTILINE)
+        order = [name for name in re.findall(r"^Private Sub (Load\w+)\(ByRef tables As Variant\)", source, re.MULTILINE)]
+        self.assertEqual(loaders, order)
+        self.assertEqual(len(loaders), 9)
 
     def test_a_sheet_read_added_to_the_engine_fails(self) -> None:
         source = sheet_access.read_modules(ROOT)

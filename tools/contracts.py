@@ -75,7 +75,7 @@ STRING = re.compile(r'"((?:[^"]|"")*)"')
 ARRAY = re.compile(r"Array\(([^()]*)\)")
 CALL = re.compile(r"(?:^|\bThen\s+|\bElse\s+)LogMessage\s+(.*)$")
 RAISE = re.compile(r"Err\.Raise vbObjectError \+ ERR_APP,\s*(.*)$")
-READ = re.compile(r'\b(ReadTable|ReadKeyValues)\((SH_\w+), "(\w+)"')
+READ = re.compile(r'\b(ParameterTable|ParameterKeyValues)\(tables, (SH_\w+), "(\w+)"')
 KEY_READ = re.compile(r'\b(KVNumber|KVText|KVBool|KeyExists)\(KeyValues, "(\w+)"')
 TAG = re.compile(r"\[([A-Z0-9_]+)\]")
 PROCEDURE = re.compile(r"(?:Public |Private |Friend )?(?:Sub|Function|Property (?:Get|Let|Set)) (\w+)")
@@ -294,7 +294,7 @@ def table_reads(bodies: dict[str, list[str]], constants: dict[str, str]) -> dict
         current: dict[str, Any] | None = None
         for line in lines:
             for match in READ.finditer(line):
-                current = {"procedure": procedure, "key_value": match.group(1) == "ReadKeyValues", "keys": {}}
+                current = {"procedure": procedure, "key_value": match.group(1) == "ParameterKeyValues", "keys": {}}
                 reads[(constants.get(match.group(2), match.group(2)), match.group(3))] = current
             if current is None:
                 continue

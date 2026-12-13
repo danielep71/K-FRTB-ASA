@@ -1239,6 +1239,7 @@ Private Function ExecuteValidation() As Boolean
     Dim Opened                  As Boolean       'True once the write window is open
     Dim ErrorNumber             As Long          'Primary error; 0 for none
     Dim ErrorDescription        As String        'Description of the primary error
+    Dim ParameterTables         As Variant       'Tables of Control and the P_* sheets
     Dim InputRows               As Variant       'Rows of In_DRC, then of In_RRAO, read for their calculation module
     Dim InputCount              As Long          'Number of those rows
     Dim DeltaRows               As Variant       'Rows of In_Delta
@@ -1267,7 +1268,8 @@ Private Function ExecuteValidation() As Boolean
         ResetLog
         LogMessage "INFO", "ValidateInputs", APP_NAME & " " & APP_VERSION & " input validation started", _
             findingCode:="RUN-VALIDATION-STARTED"
-        LoadAllParameters
+        ParameterTables = ReadParameterTables(ParameterTableNames())
+        LoadAllParameters ParameterTables
         DeltaRows = ReadInputRows(SH_IN_DELTA, SBM_DELTA_COLUMNS, DeltaCount)
         VegaRows = ReadInputRows(SH_IN_VEGA, SBM_VEGA_COLUMNS, VegaCount)
         CurvatureRows = ReadInputRows(SH_IN_CURV, SBM_CURV_COLUMNS, CurvatureCount, SBM_CURV_FLAG_COLUMN)
@@ -2640,6 +2642,7 @@ Private Function ExecuteRun() As Boolean
     Dim Opened                  As Boolean       'True once the write window is open
     Dim ErrorNumber             As Long          'Primary error; 0 for none
     Dim ErrorDescription        As String        'Description of the primary error
+    Dim ParameterTables         As Variant       'Tables of Control and the P_* sheets
     Dim InputRows               As Variant       'Rows of In_DRC, then of In_RRAO, read for their calculation module
     Dim InputCount              As Long          'Number of those rows
     Dim DeltaRows               As Variant       'Rows of In_Delta
@@ -2669,7 +2672,8 @@ Private Function ExecuteRun() As Boolean
     'Log the start, load the parameters and run the three engines
         ResetLog
         LogMessage "INFO", "RunFRTB", APP_NAME & " " & APP_VERSION & " started", findingCode:="RUN-STARTED"
-        LoadAllParameters
+        ParameterTables = ReadParameterTables(ParameterTableNames())
+        LoadAllParameters ParameterTables
         DeltaRows = ReadInputRows(SH_IN_DELTA, SBM_DELTA_COLUMNS, DeltaCount)
         VegaRows = ReadInputRows(SH_IN_VEGA, SBM_VEGA_COLUMNS, VegaCount)
         CurvatureRows = ReadInputRows(SH_IN_CURV, SBM_CURV_COLUMNS, CurvatureCount, SBM_CURV_FLAG_COLUMN)

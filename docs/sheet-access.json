@@ -9,7 +9,7 @@
     "CORE_Util"
   ],
   "other_modules": {
-    "CORE_Input": "The input layer: reads the rows of the five input sheets into arrays for the calculation modules",
+    "CORE_Input": "The input layer: reads the rows of the five input sheets and the tagged tables of `Control` and the `P_*` sheets into arrays for the calculation modules",
     "CORE_Output": "The output layer: writes what the calculation modules hold in memory to the output sheets: `Results`, `Out_Summary`, `Out_RiskClass`, `Out_Buckets`, `Out_DRC` and the `Log`",
     "M_Dev": "Development macros, left out of the production build",
     "M_Main": "The run, **Validate inputs**, **Clear outputs**, the ribbon and the buttons",
@@ -61,8 +61,8 @@
     {
       "id": 8,
       "title": "Parameters",
-      "what": "The input layer reads the tagged tables of `Control` and the `P_*` sheets into arrays; the loaders of `CORE_Params` work on the arrays",
-      "done": false
+      "what": "`CORE_Input.ReadParameterTables` reads the 29 tagged tables of `Control` and the `P_*` sheets, which `CORE_Params.ParameterTableNames` lists, into arrays; the loaders of `CORE_Params` take the tables as an argument (`CORE_Util.ParameterTable`, `CORE_Util.ParameterKeyValues`). A problem met while a table is read stays with the table and stops the run when a loader asks for it, so the first problem in load order is the one reported, as before",
+      "done": true
     },
     {
       "id": 9,
@@ -72,56 +72,6 @@
     }
   ],
   "pending": [
-    {
-      "procedure": "CORE_Params.LoadAllParameters",
-      "access": "Calls the nine loaders",
-      "step": 8
-    },
-    {
-      "procedure": "CORE_Params.LoadSettings",
-      "access": "Reads `[SETTINGS]` of `Control`",
-      "step": 8
-    },
-    {
-      "procedure": "CORE_Params.LoadGeneral",
-      "access": "Reads the tables of `P_General`",
-      "step": 8
-    },
-    {
-      "procedure": "CORE_Params.LoadGirr",
-      "access": "Reads the tables of `P_GIRR`",
-      "step": 8
-    },
-    {
-      "procedure": "CORE_Params.LoadCsr",
-      "access": "Reads the tables of `P_CSR`",
-      "step": 8
-    },
-    {
-      "procedure": "CORE_Params.LoadEquity",
-      "access": "Reads the tables of `P_EQ`",
-      "step": 8
-    },
-    {
-      "procedure": "CORE_Params.LoadCommodity",
-      "access": "Reads the tables of `P_COM`",
-      "step": 8
-    },
-    {
-      "procedure": "CORE_Params.LoadFx",
-      "access": "Reads the tables of `P_FX`",
-      "step": 8
-    },
-    {
-      "procedure": "CORE_Params.LoadDrc",
-      "access": "Reads the tables of `P_DRC`",
-      "step": 8
-    },
-    {
-      "procedure": "CORE_Params.LoadRrao",
-      "access": "Reads `[RRAO_RW]` of `P_RRAO`",
-      "step": 8
-    },
     {
       "procedure": "CORE_Util.SheetExists",
       "access": "Looks a sheet up by its name",
@@ -141,21 +91,6 @@
       "procedure": "CORE_Util.ClearTableArea",
       "access": "Clears the table area of a sheet",
       "step": 9
-    },
-    {
-      "procedure": "CORE_Util.FindTagRow",
-      "access": "Finds the row of a tag on a parameter sheet",
-      "step": 8
-    },
-    {
-      "procedure": "CORE_Util.ReadTable",
-      "access": "Reads a tagged table into an array",
-      "step": 8
-    },
-    {
-      "procedure": "CORE_Util.ReadKeyValues",
-      "access": "Reads a `Code | Value` table into a collection and logs a repeated key",
-      "step": 8
     },
     {
       "procedure": "CORE_Util.WriteTableHeader",

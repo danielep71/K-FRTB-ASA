@@ -5049,7 +5049,7 @@
       "code": "PARAM-DUPLICATE-KEY",
       "level": "WARN",
       "source": "The parameter sheet",
-      "procedure": "CORE_Util.ReadKeyValues",
+      "procedure": "CORE_Util.ParameterKeyValues",
       "when": "A key repeats in the first column of a `Code | Value` table: the first value is used. `Reference` is the key and `Field` is `Code`",
       "messages": [
         "Duplicate key ignored in [{table}]: {key}"
@@ -5063,7 +5063,7 @@
   "parameters": {
     "stops": [
       {
-        "procedure": "CORE_Util.ReadTable",
+        "procedure": "CORE_Input.ReadTaggedTable",
         "when": "The sheet has no cell in column C, in its first 1,000 rows, whose text starts with the tag of the table in square brackets",
         "messages": [
           "Table [{table}] not found on sheet {sheet}"
@@ -5084,7 +5084,7 @@
         ]
       },
       {
-        "procedure": "CORE_Util.ReadTable",
+        "procedure": "CORE_Input.ReadTaggedTable",
         "when": "A row with a value in a column of the table has a blank first cell",
         "messages": [
           "Blank key in [{table}] data row {row} ({sheet})"
@@ -5129,7 +5129,7 @@
         ]
       },
       {
-        "procedure": "CORE_Util.ReadTable",
+        "procedure": "CORE_Input.ReadTaggedTable",
         "when": "A blank row is followed by a row with values before the next tag. Blank rows after the last row of a table are its end",
         "messages": [
           "Blank data row in [{table}] data row {row} ({sheet})"
@@ -8402,6 +8402,15 @@
         ],
         "cases": [],
         "guard": "Not run: the tests do not delete a sheet"
+      },
+      {
+        "procedure": "CORE_Util.ParameterTable",
+        "when": "A loader asks for a table that the input layer did not read",
+        "messages": [
+          "Table [{table}] of sheet {sheet} was not read"
+        ],
+        "cases": [],
+        "guard": "No example reaches it: the input layer reads the tables that `CORE_Params.ParameterTableNames` lists, and a check of the repository compares that list with the tables the loaders ask for"
       },
       {
         "procedure": "CORE_Util.SetProtection",
