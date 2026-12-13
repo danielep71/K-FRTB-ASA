@@ -40,7 +40,7 @@ Option Private Module
 '   host.
 '
 ' DEPENDENCIES
-'   CORE_Config, CORE_Util (the lines of the run and the sheet helpers), CORE_SBM and
+'   CORE_Config, CORE_Util (the lines of the run), CORE_Sheet (the sheet helpers), CORE_SBM and
 '   CORE_DRC (the rows of the last run), CORE_RRAO and CORE_Total (the figures of the
 '   last run).
 '
@@ -106,7 +106,7 @@ Public Sub WriteLog()
 '
 ' DEPENDENCIES
 '   LogLineCount, LogLineField, GetSheet, ClearTableArea, WriteTableHeader, TableCell,
-'   FormatDataRows (CORE_Util), RowReference, WriteBlock, SH_LOG, LOG_COLUMNS and the
+'   FormatDataRows (CORE_Sheet), RowReference, WriteBlock, SH_LOG, LOG_COLUMNS and the
 '   COLOR_* constants (CORE_Config)
 '
 ' NOTES
@@ -244,7 +244,7 @@ Public Sub WriteSbmBucketOutput()
 '
 ' DEPENDENCIES
 '   SbmBucketRows, SBM_BUCKET_COLUMNS (CORE_SBM); GetSheet, ClearTableArea,
-'   WriteTableHeader, TableCell, FormatDataRows (CORE_Util); WriteBlock.
+'   WriteTableHeader, TableCell, FormatDataRows (CORE_Sheet); WriteBlock.
 '
 ' NOTES
 '   The sheet shows what CORE_SBM wrote cell by cell before #475: the same cells,
@@ -333,7 +333,7 @@ Public Sub WriteSbmRiskClassOutput()
 '
 ' DEPENDENCIES
 '   SbmRiskClassRows, SBM_CLASS_COLUMNS (CORE_SBM); GetSheet, ClearTableArea,
-'   WriteTableHeader, TableCell, FormatDataRows (CORE_Util); WriteBlock.
+'   WriteTableHeader, TableCell, FormatDataRows (CORE_Sheet); WriteBlock.
 '
 ' NOTES
 '   The flag column is centered because of #206.
@@ -419,7 +419,7 @@ Public Sub WriteDrcOutput()
 '
 ' DEPENDENCIES
 '   DrcObligorRows, DrcBucketRows, DRC_OBLIGOR_COLUMNS, DRC_BUCKET_COLUMNS (CORE_DRC);
-'   GetSheet, ClearTableArea, WriteTableHeader, TableCell, FormatDataRows (CORE_Util);
+'   GetSheet, ClearTableArea, WriteTableHeader, TableCell, FormatDataRows (CORE_Sheet);
 '   WriteBlock, WriteBucketHeader, FormatBucketRows.
 '
 ' NOTES
@@ -520,8 +520,8 @@ Public Sub WriteSummaryOutput()
 '   SbmScenarioTotal (CORE_SBM), DrcTotal (CORE_DRC), RraoTotal,
 '   RraoBeforeMultiplier (CORE_RRAO), TotalScenario, TotalSbm,
 '   TotalSbmAfterMultiplier, TotalBeforeMultiplier, TotalRequirement
-'   (CORE_Total), LogErrorCount, LogWarningCount and the table helpers
-'   (CORE_Util), PutSummary.
+'   (CORE_Total), LogErrorCount, LogWarningCount (CORE_Util), the table helpers
+'   (CORE_Sheet), PutSummary.
 '
 ' NOTES
 '   RunTotal must have run: the figures are those of its last call.
@@ -607,7 +607,7 @@ Public Sub WriteResultsOutput()
 '   RraoBeforeMultiplier (CORE_RRAO), TotalScenario, TotalSbm,
 '   TotalSbmAfterMultiplier, TotalBeforeMultiplier, TotalRequirement
 '   (CORE_Total), RiskClassCode, ComponentName, ScenarioName (CORE_Config),
-'   LogErrorCount, LogWarningCount and the table helpers (CORE_Util),
+'   LogErrorCount, LogWarningCount (CORE_Util), the table helpers (CORE_Sheet),
 '   WriteKeyRow, WriteSectionHeading, StyleTotalRow, StyleNote.
 '
 ' NOTES
@@ -750,7 +750,7 @@ Private Sub WriteBucketHeader(ByVal ws As Object)
 '   Formatting errors are ignored (On Error Resume Next).
 '
 ' DEPENDENCIES
-'   TableCell, HeaderCaption, FormatBorders (CORE_Util).
+'   TableCell, FormatBorders (CORE_Sheet); HeaderCaption (CORE_Util).
 '
 ' NOTES
 '   None
@@ -1109,7 +1109,7 @@ Private Sub WriteBlock( _
 '   An error of the write cell by cell is raised.
 '
 ' DEPENDENCIES
-'   TableCell (CORE_Util)
+'   TableCell (CORE_Sheet)
 '
 ' NOTES
 '   None

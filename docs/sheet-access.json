@@ -11,6 +11,7 @@
   "other_modules": {
     "CORE_Input": "The input layer: reads the rows of the five input sheets and the tagged tables of `Control` and the `P_*` sheets into arrays for the calculation modules",
     "CORE_Output": "The output layer: writes what the calculation modules hold in memory to the output sheets: `Results`, `Out_Summary`, `Out_RiskClass`, `Out_Buckets`, `Out_DRC` and the `Log`",
+    "CORE_Sheet": "The sheet layer: looks a sheet up, formats its tables, writes the empty state of an output and opens the write windows that lift and restore the protection, for the two layers, the commands and the builder",
     "M_Dev": "Development macros, left out of the production build",
     "M_Main": "The run, **Validate inputs**, **Clear outputs**, the ribbon and the buttons",
     "M_Setup": "Builds the workbook: the sheets, the default parameters, the sample and the expected values"
@@ -66,111 +67,10 @@
     },
     {
       "id": 9,
-      "title": "The helpers of `CORE_Util`",
-      "what": "The procedures of `CORE_Util` that hold a sheet move to the sheet layer, and `CORE_Util` keeps the conversions and the lists. The tables are then empty; an Excel check and the run time of the large portfolio of #438 close the plan",
-      "done": false
+      "title": "The sheet helpers of `CORE_Util`",
+      "what": "The 20 procedures of `CORE_Util` that hold a sheet moved, unchanged, to `CORE_Sheet`, the sheet layer: the lookup of a sheet and of a table cell, the formatting of the tables, the empty state of an output and the write windows of the protection. `CORE_Util` keeps the parameter tables in memory, the conversions, the lists and the log. The tables below are empty. The Excel check and the run time of the large portfolio of #438 close the plan in #475, not on this page",
+      "done": true
     }
   ],
-  "pending": [
-    {
-      "procedure": "CORE_Util.SheetExists",
-      "access": "Looks a sheet up by its name",
-      "step": 9
-    },
-    {
-      "procedure": "CORE_Util.GetSheet",
-      "access": "Returns a sheet by its name",
-      "step": 9
-    },
-    {
-      "procedure": "CORE_Util.TableCell",
-      "access": "Returns the cell of a row and a table column",
-      "step": 9
-    },
-    {
-      "procedure": "CORE_Util.ClearTableArea",
-      "access": "Clears the table area of a sheet",
-      "step": 9
-    },
-    {
-      "procedure": "CORE_Util.WriteTableHeader",
-      "access": "Writes and formats a header row",
-      "step": 9
-    },
-    {
-      "procedure": "CORE_Util.WriteHeaderNotes",
-      "access": "Puts the notes on a header row",
-      "step": 9
-    },
-    {
-      "procedure": "CORE_Util.FormatDataRows",
-      "access": "Formats data rows",
-      "step": 9
-    },
-    {
-      "procedure": "CORE_Util.ExtendPrintArea",
-      "access": "Extends the print area of a sheet",
-      "step": 9
-    },
-    {
-      "procedure": "CORE_Util.FormatBorders",
-      "access": "Sets the borders of a range",
-      "step": 9
-    },
-    {
-      "procedure": "CORE_Util.WriteOutputPlaceholder",
-      "access": "Writes the empty state of an output sheet",
-      "step": 9
-    },
-    {
-      "procedure": "CORE_Util.BeginWrite",
-      "access": "Opens a write window: screen updating off and the sheets unprotected",
-      "step": 9
-    },
-    {
-      "procedure": "CORE_Util.EndWrite",
-      "access": "Closes a write window: the sheets protected and screen updating back",
-      "step": 9
-    },
-    {
-      "procedure": "CORE_Util.CloseWriteWindows",
-      "access": "Closes every open write window",
-      "step": 9
-    },
-    {
-      "procedure": "CORE_Util.SetProtection",
-      "access": "Protects or unprotects the sheets and the structure of the workbook",
-      "step": 9
-    },
-    {
-      "procedure": "CORE_Util.UnlockInputCells",
-      "access": "Unlocks the input cells of a sheet",
-      "step": 9
-    },
-    {
-      "procedure": "CORE_Util.LiftSheetProtection",
-      "access": "Unprotects a sheet for one change",
-      "step": 9
-    },
-    {
-      "procedure": "CORE_Util.RestoreSheetProtection",
-      "access": "Protects a sheet again after one change",
-      "step": 9
-    },
-    {
-      "procedure": "CORE_Util.AllowShapeChanges",
-      "access": "Protects a sheet for the interface only again",
-      "step": 9
-    },
-    {
-      "procedure": "CORE_Util.ProtectSheet",
-      "access": "Protects a sheet",
-      "step": 9
-    },
-    {
-      "procedure": "CORE_Util.KeepsInterfaceOnly",
-      "access": "Tells whether the host protects a sheet for the interface only",
-      "step": 9
-    }
-  ]
+  "pending": []
 }

@@ -35,8 +35,8 @@ Option Explicit
 '
 ' DEPENDENCIES
 '   M_Setup (LoadSampleData), M_Main (RunFRTB_Silent, LastRunStatus,
-'   OutSummaryValue, ClearOutputs), CORE_Util (GetSheet, BeginWrite, EndWrite,
-'   IsBlank), CORE_Config.
+'   OutSummaryValue, ClearOutputs), CORE_Sheet (GetSheet, BeginWrite, EndWrite),
+'   CORE_Util (IsBlank), CORE_Config.
 '
 ' NOTES
 '   Development build only: tools/Build-Workbook.ps1 -Production leaves this

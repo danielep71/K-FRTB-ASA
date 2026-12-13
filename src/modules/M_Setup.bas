@@ -32,8 +32,8 @@ Option Explicit
 '   skips the format. Content writes raise normally.
 '
 ' DEPENDENCIES
-'   CORE_Config for names, layout and palette; CORE_Util for sheet access and table
-'   formatting.
+'   CORE_Config for names, layout and palette; CORE_Sheet for sheet access, table
+'   formatting and the write windows; CORE_Util for the conversions.
 '
 ' NOTES
 '   Excel VBA; also runs in LibreOffice Calc with VBA support for the automated tests. No
@@ -51,7 +51,7 @@ Option Explicit
 '   ribbon's toggle.
 '   RemoveSheetShapes: delete every shape of every sheet, for the build script's template.
 '
-'   Every public macro opens a write window (BeginWrite, EndWrite of CORE_Util) around its
+'   Every public macro opens a write window (BeginWrite, EndWrite of CORE_Sheet) around its
 '   work, because the sheets and the workbook structure are protected without a password
 '   (#349); FinishWorkbook protects them last.
 '
@@ -119,7 +119,7 @@ Public Sub BuildWorkbook()
 '   source and description are raised again.
 '
 ' DEPENDENCIES
-'   BeginWrite, EndWrite (CORE_Util); BuildAllSheets.
+'   BeginWrite, EndWrite (CORE_Sheet); BuildAllSheets.
 '
 ' NOTES
 '   Overwrites the input sheets (In_*) and the parameter sheets (P_*) with the sample
@@ -281,7 +281,7 @@ Public Sub FinishWorkbook()
 '   description are raised again.
 '
 ' DEPENDENCIES
-'   BeginWrite, EndWrite (CORE_Util); FinishAllSheets.
+'   BeginWrite, EndWrite (CORE_Sheet); FinishAllSheets.
 '
 ' NOTES
 '   BuildAllSheets calls it last, and the build script calls it for a workbook opened from
@@ -401,7 +401,7 @@ Public Sub ResetParameters()
 '   same number, source and description are raised again.
 '
 ' DEPENDENCIES
-'   BeginWrite, EndWrite (CORE_Util); SetAlerts, WriteParameters.
+'   BeginWrite, EndWrite (CORE_Sheet); SetAlerts, WriteParameters.
 '
 ' NOTES
 '   None
@@ -474,7 +474,7 @@ Public Sub LoadSampleData()
 '   same number, source and description are raised again.
 '
 ' DEPENDENCIES
-'   BeginWrite, EndWrite (CORE_Util); SetAlerts, BuildInputSheets, WriteSampleData.
+'   BeginWrite, EndWrite (CORE_Sheet); SetAlerts, BuildInputSheets, WriteSampleData.
 '
 ' NOTES
 '   Clearing an input sheet keeps the data validation of its input cells (#348).
@@ -789,7 +789,7 @@ Private Sub ApplyFrame( _
 '
 ' DEPENDENCIES
 '   APP_NAME, layout and color constants (CORE_Config); SheetTitle, ApplyTabColor;
-'   ExtendPrintArea (CORE_Util).
+'   ExtendPrintArea (CORE_Sheet).
 '
 ' NOTES
 '   The title rows that repeat depend on the sheet: $1:$3 on README and Home, $1:$6 on
@@ -1343,7 +1343,7 @@ Private Sub MarkDuplicateKeys(ByVal ws As Object, ByVal r1 As Long, ByVal r2 As 
 '
 ' DEPENDENCIES
 '   LocalFormula; COLOR_FAIL_FILL, COLOR_FAIL_TEXT (CORE_Config); TableCell, LiftSheetProtection,
-'   RestoreSheetProtection (CORE_Util).
+'   RestoreSheetProtection (CORE_Sheet).
 '
 ' NOTES
 '   Excel reads a relative reference in a formula added by a macro from the active cell, so
@@ -1514,8 +1514,8 @@ Private Sub FormatParamRows( _
 '   The formatting is best effort (On Error Resume Next).
 '
 ' DEPENDENCIES
-'   FormatDataRows, TableCell, IsNumber (CORE_Util); MarkDuplicateKeys; COLOR_INPUT_CELL
-'   (CORE_Config).
+'   FormatDataRows, TableCell (CORE_Sheet); IsNumber (CORE_Util); MarkDuplicateKeys;
+'   COLOR_INPUT_CELL (CORE_Config).
 '
 ' NOTES
 '   The editable cells stay editable on a protected sheet (#349).
@@ -2221,7 +2221,7 @@ Private Function WriteGuideRows(ByVal ws As Object, ByVal r As Long, ByVal pairs
 '   The writes raise normally; the formatting ignores errors (On Error Resume Next).
 '
 ' DEPENDENCIES
-'   TableCell, FormatBorders, ExtendPrintArea (CORE_Util); COLOR_GRID (CORE_Config).
+'   TableCell, FormatBorders, ExtendPrintArea (CORE_Sheet); COLOR_GRID (CORE_Config).
 '
 ' NOTES
 '   None
@@ -2326,7 +2326,7 @@ Private Sub BuildHome()
 '
 ' DEPENDENCIES
 '   ApplyFrame, SetWidths, WriteSectionHeading, PutRow, NavEntry; WriteTableHeader,
-'   FormatDataRows (CORE_Util).
+'   FormatDataRows (CORE_Sheet).
 '
 ' NOTES
 '   None
@@ -2534,7 +2534,7 @@ Public Sub SetNavigationVisible(ByVal shown As Boolean)
 '   Errors are ignored (On Error Resume Next) while the shapes are set.
 '
 ' DEPENDENCIES
-'   BeginWrite, EndWrite, GetSheet, SheetExists (CORE_Util); ManagedSheets (CORE_Config);
+'   BeginWrite, EndWrite, GetSheet, SheetExists (CORE_Sheet); ManagedSheets (CORE_Config);
 '   NavigationShapeNames.
 '
 ' NOTES
@@ -2635,7 +2635,7 @@ Public Function NavigationVisible() As Boolean
 '   Errors are ignored (On Error Resume Next).
 '
 ' DEPENDENCIES
-'   GetSheet (CORE_Util).
+'   GetSheet (CORE_Sheet).
 '
 ' NOTES
 '   None
@@ -2765,7 +2765,7 @@ Public Sub RemoveSheetShapes()
 '   None: an error stops the build script, which closes the workbook.
 '
 ' DEPENDENCIES
-'   BeginWrite, EndWrite (CORE_Util).
+'   BeginWrite, EndWrite (CORE_Sheet).
 '
 ' NOTES
 '   Excel lists the box of each note among the shapes of its sheet, as msoComment (4);
@@ -2832,7 +2832,7 @@ Public Sub AddNavigationBars()
 '   window is closed.
 '
 ' DEPENDENCIES
-'   BeginWrite, EndWrite, GetSheet, SheetExists (CORE_Util); SetAlerts, AddNavigationBar.
+'   BeginWrite, EndWrite, GetSheet, SheetExists (CORE_Sheet); SetAlerts, AddNavigationBar.
 '
 ' NOTES
 '   Excel only. tools/Build-Workbook.ps1 runs it after FinishWorkbook.
@@ -3270,7 +3270,7 @@ Private Sub BuildOutputSheets()
 '   Formatting is best effort inside the helpers; the text writes raise normally.
 '
 ' DEPENDENCIES
-'   ApplyFrame, SetWidths; WriteOutputPlaceholder (CORE_Util).
+'   ApplyFrame, SetWidths; WriteOutputPlaceholder (CORE_Sheet).
 '
 ' NOTES
 '   None
@@ -3447,7 +3447,7 @@ Private Sub BuildInputSheet( _
 '
 ' DEPENDENCIES
 '   ClearCells, ApplyFrame, SetWidths, InputNotes; WriteTableHeader, WriteHeaderNotes,
-'   FormatDataRows, TableCell (CORE_Util).
+'   FormatDataRows, TableCell (CORE_Sheet).
 '
 ' NOTES
 '   None
@@ -3909,7 +3909,7 @@ Private Sub WriteParamGirr()
 '   Formatting is best effort inside the helpers; the cell writes raise normally.
 '
 ' DEPENDENCIES
-'   ParamSheet, SetWidths, PutTable, PutRow, FormatParamRows; TableCell (CORE_Util).
+'   ParamSheet, SetWidths, PutTable, PutRow, FormatParamRows; TableCell (CORE_Sheet).
 '
 ' NOTES
 '   The ERM II currencies are in GIRR_GAMMA_PAIRS here and in FX_RW_PAIRS on P_FX: on
@@ -4037,7 +4037,7 @@ Private Sub WriteParamCsr()
 '
 ' DEPENDENCIES
 '   ParamSheet, SetWidths, PutTable, PutRow, FormatParamRows, WrapColumn; TableCell
-'   (CORE_Util).
+'   (CORE_Sheet).
 '
 ' NOTES
 '   The bucket description column is wrapped, with the row height set for its lines.
@@ -4204,7 +4204,7 @@ Private Sub WriteParamEquity()
 '
 ' DEPENDENCIES
 '   ParamSheet, SetWidths, PutTable, PutRow, FormatParamRows, WrapColumn; TableCell
-'   (CORE_Util).
+'   (CORE_Sheet).
 '
 ' NOTES
 '   The bucket description column is wrapped, with the row height set for its lines.
@@ -4326,7 +4326,7 @@ Private Sub WriteParamCommodity()
 '   Formatting is best effort inside the helpers; the cell writes raise normally.
 '
 ' DEPENDENCIES
-'   ParamSheet, SetWidths, PutTable, PutRow, FormatParamRows; TableCell (CORE_Util).
+'   ParamSheet, SetWidths, PutTable, PutRow, FormatParamRows; TableCell (CORE_Sheet).
 '
 ' NOTES
 '   Decisions O5 and O6 of docs/crr3-differences.md: buckets 3A and 3B take the
@@ -4451,7 +4451,7 @@ Private Sub WriteParamFx()
 '   Formatting is best effort inside the helpers; the cell writes raise normally.
 '
 ' DEPENDENCIES
-'   ParamSheet, SetWidths, PutTable, PutRow, FormatParamRows; TableCell (CORE_Util).
+'   ParamSheet, SetWidths, PutTable, PutRow, FormatParamRows; TableCell (CORE_Sheet).
 '
 ' NOTES
 '   The pairs are held by first currency, in the order of the annex, so that the list can
@@ -4783,7 +4783,7 @@ Private Sub WriteSampleDelta()
 '   The writes raise normally.
 '
 ' DEPENDENCIES
-'   PutSample, GetSheet (CORE_Util).
+'   PutSample; GetSheet (CORE_Sheet).
 '
 ' NOTES
 '   The comment column of each record says what it represents, for example the record that
@@ -5063,7 +5063,7 @@ Private Sub WriteExpectedResults()
 '
 ' DEPENDENCIES
 '   ApplyFrame, SetWidths, PutTable, WriteExpectedRows; FormatDataRows, TableCell
-'   (CORE_Util).
+'   (CORE_Sheet).
 '
 ' NOTES
 '   The expected values are for the default parameters and settings.

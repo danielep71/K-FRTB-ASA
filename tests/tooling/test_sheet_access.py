@@ -227,6 +227,14 @@ class PlanTests(unittest.TestCase):
         self.assertIn("| `Load` | Reads `In_Delta` | Calls: `SHEET.ReadRows` | 2 |", text)
         self.assertIn("| `SHEET` | Reads the sheets |", text)
 
+    def test_the_document_of_an_empty_list_says_so(self) -> None:
+        source = modules(CALC=CALC.replace('Data = ReadRows("In_Delta")', "Data = Empty"))
+        done = plan(pending=[])
+        self.assertEqual(sheet_access.validate(done, source), [])
+        text = sheet_access.render(done, source)
+        self.assertIn("No procedure of the calculation modules reaches a worksheet.", text)
+        self.assertNotIn("0 procedures", text)
+
 
 class RepositoryTests(unittest.TestCase):
     def test_the_plan_of_the_repository_passes_and_the_document_matches(self) -> None:
@@ -343,6 +351,27 @@ class RepositoryTests(unittest.TestCase):
         order = [name for name in re.findall(r"^Private Sub (Load\w+)\(ByRef tables As Variant\)", source, re.MULTILINE)]
         self.assertEqual(loaders, order)
         self.assertEqual(len(loaders), 9)
+
+    def test_no_calculation_module_reaches_a_worksheet_and_the_sheet_layer_holds_the_helpers(self) -> None:
+        loaded = sheet_access.load(ROOT)
+        access = sheet_access.analyze(sheet_access.read_modules(ROOT))
+        self.assertTrue(all(step["done"] for step in loaded["steps"]))
+        self.assertEqual(loaded["pending"], [])
+        calculation = tuple(name + "." for name in loaded["calculation_modules"])
+        self.assertEqual([key for key in access.reaching if key.startswith(calculation)], [])
+        self.assertIn("CORE_Sheet", loaded["other_modules"])
+        # No calculation module calls the sheet layer, the input layer or the output layer
+        layers = ("CORE_Sheet.", "CORE_Input.", "CORE_Output.")
+        for key, called in access.calls.items():
+            if key.startswith(calculation):
+                self.assertEqual([name for name in called if name.startswith(layers)], [], key)
+        helpers = ("SheetExists", "GetSheet", "TableCell", "ClearTableArea", "WriteTableHeader", "WriteHeaderNotes",
+                   "FormatDataRows", "ExtendPrintArea", "FormatBorders", "WriteOutputPlaceholder", "BeginWrite",
+                   "EndWrite", "CloseWriteWindows", "SetProtection", "UnlockInputCells", "LiftSheetProtection",
+                   "RestoreSheetProtection", "AllowShapeChanges", "ProtectSheet", "KeepsInterfaceOnly")
+        for name in helpers:
+            self.assertIn(f"CORE_Sheet.{name}", access.reaching)
+            self.assertNotIn(f"CORE_Util.{name}", access.procedures)
 
     def test_a_sheet_read_added_to_the_engine_fails(self) -> None:
         source = sheet_access.read_modules(ROOT)

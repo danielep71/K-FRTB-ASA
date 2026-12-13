@@ -24,7 +24,7 @@ module can only get such a value from a procedure the check already counts, or f
 
 ## Plan
 
-20 procedures of the calculation modules reach a worksheet.
+No procedure of the calculation modules reaches a worksheet.
 
 | Step | What moves | State | Procedures to move |
 | --- | --- | --- | --- |
@@ -36,7 +36,7 @@ module can only get such a value from a procedure the check already counts, or f
 | 6. Sensitivity outputs | `RunSBM` keeps the bucket rows in memory; `CORE_Output.WriteSbmBucketOutput` and `CORE_Output.WriteSbmRiskClassOutput` write `Out_Buckets` and `Out_RiskClass` from the rows that `CORE_SBM` returns | Done | 0 |
 | 7. The total | `CORE_Total.RunTotal`, a new calculation module, finds the binding scenario and applies the multipliers, where `M_Main.WriteSummary` did; `CORE_Output.WriteSummaryOutput` and `CORE_Output.WriteResultsOutput` write `Out_Summary` and `Results`. `M_Main` is not a calculation module, so this step had no procedure in the tables | Done | 0 |
 | 8. Parameters | `CORE_Input.ReadParameterTables` reads the 29 tagged tables of `Control` and the `P_*` sheets, which `CORE_Params.ParameterTableNames` lists, into arrays; the loaders of `CORE_Params` take the tables as an argument (`CORE_Util.ParameterTable`, `CORE_Util.ParameterKeyValues`). A problem met while a table is read stays with the table and stops the run when a loader asks for it, so the first problem in load order is the one reported, as before | Done | 0 |
-| 9. The helpers of `CORE_Util` | The procedures of `CORE_Util` that hold a sheet move to the sheet layer, and `CORE_Util` keeps the conversions and the lists. The tables are then empty; an Excel check and the run time of the large portfolio of #438 close the plan | Open | 20 |
+| 9. The sheet helpers of `CORE_Util` | The 20 procedures of `CORE_Util` that hold a sheet moved, unchanged, to `CORE_Sheet`, the sheet layer: the lookup of a sheet and of a table cell, the formatting of the tables, the empty state of an output and the write windows of the protection. `CORE_Util` keeps the parameter tables in memory, the conversions, the lists and the log. The tables below are empty. The Excel check and the run time of the large portfolio of #438 close the plan in #475, not on this page | Done | 0 |
 
 ## Calculation modules
 
@@ -66,30 +66,7 @@ None of its 6 procedures reaches a worksheet.
 
 ### CORE_Util
 
-20 of its 57 procedures reach a worksheet.
-
-| Procedure | What it reads or writes | How it reaches a worksheet | Step |
-| --- | --- | --- | --- |
-| `SheetExists` | Looks a sheet up by its name | Its code: `As Object`, `ThisWorkbook`, `.Worksheets` | 9 |
-| `GetSheet` | Returns a sheet by its name | Its code: `As Object`, `ThisWorkbook`, `.Worksheets`. Calls: `SheetExists` | 9 |
-| `TableCell` | Returns the cell of a row and a table column | Its code: `As Object`, `.Cells` | 9 |
-| `ClearTableArea` | Clears the table area of a sheet | Its code: `As Object`, `.Range`, `.Cells`, `.Rows`, `.Clear`, `.Columns`, `.Font`, `.Name`, `.VerticalAlignment` | 9 |
-| `WriteTableHeader` | Writes and formats a header row | Its code: `As Object`, `.Value`, `.Range`, `.Font`, `.Bold`, `.Size`, `.Color`, `.Interior`, `.VerticalAlignment`, `.HorizontalAlignment`, `.WrapText`, `.Rows`, `.RowHeight`. Calls: `ExtendPrintArea`, `FormatBorders`, `TableCell` | 9 |
-| `WriteHeaderNotes` | Puts the notes on a header row | Its code: `As Object`, `.Comment`, `.Text`, `.ClearComments`, `.AddComment`, `.Shape`, `.Width`, `.Height`. Calls: `LiftSheetProtection`, `RestoreSheetProtection`, `TableCell` | 9 |
-| `FormatDataRows` | Formats data rows | Its code: `As Object`, `.Range`, `.Font`, `.Size`, `.RowHeight`, `.Interior`, `.Color`, `.Locked`, `.NumberFormat`. Calls: `ExtendPrintArea`, `FormatBorders`, `TableCell` | 9 |
-| `ExtendPrintArea` | Extends the print area of a sheet | Its code: `As Object`, `.Name`, `.PageSetup`, `.PrintArea`, `.Range`, `.Row`, `.Rows`, `.Column`, `.Columns`, `.Cells`, `.Address` | 9 |
-| `FormatBorders` | Sets the borders of a range | Its code: `As Object`, `.Borders`, `.Weight`, `.LineStyle`, `.Color` | 9 |
-| `WriteOutputPlaceholder` | Writes the empty state of an output sheet | Its code: `As Object`, `.Name`, `.Cells`, `.Value`, `.Range`, `.Font`, `.Bold`, `.Size`, `.Color`, `.Interior`, `.WrapText`, `.VerticalAlignment`, `.HorizontalAlignment`, `.Rows`, `.RowHeight`, `.Italic`. Calls: `FormatBorders`, `TableCell`, `WriteTableHeader` | 9 |
-| `BeginWrite` | Opens a write window: screen updating off and the sheets unprotected | Its code: `Application`, `.ScreenUpdating`. Calls: `SetProtection` | 9 |
-| `EndWrite` | Closes a write window: the sheets protected and screen updating back | Its code: `Application`, `.ScreenUpdating`. Calls: `SetProtection` | 9 |
-| `CloseWriteWindows` | Closes every open write window | Calls: `EndWrite` | 9 |
-| `SetProtection` | Protects or unprotects the sheets and the structure of the workbook | Its code: `As Object`, `.ProtectContents`, `.ProtectionMode`, `.Unprotect`, `.Name`, `ThisWorkbook`, `.ProtectStructure`, `.Protect`. Calls: `GetSheet`, `KeepsInterfaceOnly`, `ProtectSheet`, `SheetExists`, `UnlockInputCells` | 9 |
-| `UnlockInputCells` | Unlocks the input cells of a sheet | Its code: `As Object`, `.Name`, `.UsedRange`, `.Locked`, `.Row`, `.Rows`, `.Column`, `.Columns`, `.Range`, `.Cells`, `.Interior`, `.Color` | 9 |
-| `LiftSheetProtection` | Unprotects a sheet for one change | Its code: `As Object`, `.ProtectContents`, `.Unprotect` | 9 |
-| `RestoreSheetProtection` | Protects a sheet again after one change | Its code: `As Object`. Calls: `ProtectSheet` | 9 |
-| `AllowShapeChanges` | Protects a sheet for the interface only again | Its code: `As Object`, `.ProtectContents`, `.ProtectionMode`, `.Unprotect`. Calls: `KeepsInterfaceOnly`, `ProtectSheet` | 9 |
-| `ProtectSheet` | Protects a sheet | Its code: `As Object`, `.Name`, `.Protect`. Calls: `KeepsInterfaceOnly` | 9 |
-| `KeepsInterfaceOnly` | Tells whether the host protects a sheet for the interface only | Its code: `ThisWorkbook`, `.Worksheets`, `.ProtectionMode` | 9 |
+None of its 37 procedures reaches a worksheet.
 
 ## Other modules
 
@@ -99,6 +76,7 @@ These modules may reach a worksheet; the check does not limit them.
 | --- | --- |
 | `CORE_Input` | The input layer: reads the rows of the five input sheets and the tagged tables of `Control` and the `P_*` sheets into arrays for the calculation modules |
 | `CORE_Output` | The output layer: writes what the calculation modules hold in memory to the output sheets: `Results`, `Out_Summary`, `Out_RiskClass`, `Out_Buckets`, `Out_DRC` and the `Log` |
+| `CORE_Sheet` | The sheet layer: looks a sheet up, formats its tables, writes the empty state of an output and opens the write windows that lift and restore the protection, for the two layers, the commands and the builder |
 | `M_Dev` | Development macros, left out of the production build |
 | `M_Main` | The run, **Validate inputs**, **Clear outputs**, the ribbon and the buttons |
 | `M_Setup` | Builds the workbook: the sheets, the default parameters, the sample and the expected values |

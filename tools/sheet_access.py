@@ -376,7 +376,10 @@ def render(plan: dict[str, Any], modules: dict[str, list[Procedure]]) -> str:
     access = analyze(modules)
     pending = plan["pending"]
     lines = [PREFACE, "## Plan", ""]
-    lines.append(f"{len(pending)} procedures of the calculation modules reach a worksheet.")
+    if pending:
+        lines.append(f"{len(pending)} procedures of the calculation modules reach a worksheet.")
+    else:
+        lines.append("No procedure of the calculation modules reaches a worksheet.")
     lines += ["", "| Step | What moves | State | Procedures to move |", "| --- | --- | --- | --- |"]
     for step in plan["steps"]:
         count = sum(1 for entry in pending if entry["step"] == step["id"])

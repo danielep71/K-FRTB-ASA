@@ -51,7 +51,7 @@ Option Explicit
 '
 ' DEPENDENCIES
 '   CORE_Params, CORE_SBM, CORE_DRC, CORE_RRAO and CORE_Total for the
-'   calculation; CORE_Util and
+'   calculation; CORE_Sheet, CORE_Util and
 '   CORE_Config for sheets, layout, palette and the log, CORE_Input to read the
 '   input rows for a calculation module and CORE_Output to write the log and
 '   the output sheets; M_Setup for the
@@ -424,7 +424,7 @@ Private Sub ExecuteClear()
 '
 ' DEPENDENCIES
 '   BeginWrite, EndWrite, ClearTableArea, GetSheet, SheetExists,
-'   WriteOutputPlaceholder (CORE_Util).
+'   WriteOutputPlaceholder (CORE_Sheet).
 '
 ' NOTES
 '   None
@@ -506,7 +506,7 @@ Private Sub ClearResultSheets(ByVal resultsNote As String, ByVal isAlert As Bool
 '   None
 '
 ' DEPENDENCIES
-'   SheetExists, GetSheet, ClearTableArea, WriteOutputPlaceholder (CORE_Util).
+'   SheetExists, GetSheet, ClearTableArea, WriteOutputPlaceholder (CORE_Sheet).
 '
 ' NOTES
 '   None
@@ -1791,7 +1791,7 @@ Public Sub PressFeedback()
 '   Never stops the operation: an error releases the shape and returns.
 '
 ' DEPENDENCIES
-'   ClickedShape, PressShape, ReleaseShape, Hold; AllowShapeChanges (CORE_Util).
+'   ClickedShape, PressShape, ReleaseShape, Hold; AllowShapeChanges (CORE_Sheet).
 '
 ' NOTES
 '   The first statement of every button macro; the second is ButtonBlocked.
@@ -2617,7 +2617,7 @@ Private Function ExecuteRun() As Boolean
 '
 ' DEPENDENCIES
 '   CORE_Params, CORE_SBM, CORE_DRC, CORE_RRAO, CORE_Total, CORE_Util,
-'   CORE_Input and CORE_Output, and the helpers of this module for the Excel
+'   CORE_Sheet, CORE_Input and CORE_Output, and the helpers of this module for the Excel
 '   settings, the busy state and the clearing of the outputs.
 '
 ' NOTES
@@ -2842,7 +2842,7 @@ Public Function OutSummaryValue(ByVal item As String) As Variant
 '   None
 '
 ' DEPENDENCIES
-'   GetSheet, TableCell, IsBlank (CORE_Util).
+'   GetSheet, TableCell (CORE_Sheet); IsBlank (CORE_Util).
 '
 ' NOTES
 '   None

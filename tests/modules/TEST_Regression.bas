@@ -32,10 +32,10 @@ Option Explicit
 '   Test_Expected.
 '
 ' ERROR POLICY
-'   A missing output counts as FAIL; a missing sheet raises (CORE_Util).
+'   A missing output counts as FAIL; a missing sheet raises (CORE_Sheet).
 '
 ' DEPENDENCIES
-'   CORE_Config, CORE_Util; M_Main.OutSummaryValue.
+'   CORE_Config, CORE_Sheet, CORE_Util; M_Main.OutSummaryValue.
 '
 ' NOTES
 '   Development build only: tools/Build-Workbook.ps1 -Production leaves this
@@ -237,7 +237,7 @@ Private Function ExecuteRegressionTest(ByRef total As Long) As Long
 '   is closed.
 '
 ' DEPENDENCIES
-'   BeginWrite, EndWrite (CORE_Util), CompareExpected.
+'   BeginWrite, EndWrite (CORE_Sheet), CompareExpected.
 '
 ' NOTES
 '   None
@@ -319,10 +319,10 @@ Private Function CompareExpected(ByRef total As Long) As Long
 '   result line in the subtitle cell.
 '
 ' ERROR POLICY
-'   A missing output counts as FAIL; a missing sheet raises (CORE_Util).
+'   A missing output counts as FAIL; a missing sheet raises (CORE_Sheet).
 '
 ' DEPENDENCIES
-'   CORE_Util table helpers, ActualValue, MarkStatus, ABS_TOLERANCE,
+'   CORE_Sheet table helpers, ActualValue, MarkStatus, ABS_TOLERANCE,
 '   REL_TOLERANCE.
 '
 ' NOTES
@@ -483,7 +483,7 @@ Private Function ActualValue(ByVal item As String) As Variant
 '   None
 '
 ' DEPENDENCIES
-'   GetSheet, TableCell, IsBlank, IsNumber, ToDouble (CORE_Util);
+'   GetSheet, TableCell (CORE_Sheet); IsBlank, IsNumber, ToDouble (CORE_Util);
 '   OutSummaryValue (M_Main).
 '
 ' NOTES

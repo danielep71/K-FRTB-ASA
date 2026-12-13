@@ -905,11 +905,11 @@ They do not come from a table of settings or parameters. `RUN-FAILED` shows them
 
 | Raised by | When | Message |
 | --- | --- | --- |
-| `CORE_Util.GetSheet` | A sheet the run reads or writes is missing or was renamed. Not run: the tests do not delete a sheet | `Sheet not found: {sheet}` |
+| `CORE_Sheet.GetSheet` | A sheet the run reads or writes is missing or was renamed. Not run: the tests do not delete a sheet | `Sheet not found: {sheet}` |
 | `CORE_Util.ParameterTable` | A loader asks for a table that the input layer did not read. No example reaches it: the input layer reads the tables that `CORE_Params.ParameterTableNames` lists, and a check of the repository compares that list with the tables the loaders ask for | `Table [{table}] of sheet {sheet} was not read` |
-| `CORE_Util.SetProtection` | A sheet or the structure of the workbook is protected with a password of its own, so the run cannot lift the protection to write the outputs. Not run: no example protects a sheet with a password | `{what}Remove it (Review > Unprotect Sheet or Protect Workbook) and run again: the workbook itself needs no password.` |
+| `CORE_Sheet.SetProtection` | A sheet or the structure of the workbook is protected with a password of its own, so the run cannot lift the protection to write the outputs. Not run: no example protects a sheet with a password | `{what}Remove it (Review > Unprotect Sheet or Protect Workbook) and run again: the workbook itself needs no password.` |
 | `CORE_Util.ToDouble` | Text that is not a number reaches the conversion to a number. No example reaches it: the rules of the sheets and the tables check a value before they convert it | `Invalid numeric value; use a numeric cell or dot-decimal text` |
-| `CORE_Util.WriteOutputPlaceholder` | The empty state of a sheet that is not an output is asked for. No example reaches it: the callers name the six outputs | `Not an output sheet: {sheet}` |
+| `CORE_Sheet.WriteOutputPlaceholder` | The empty state of a sheet that is not an output is asked for. No example reaches it: the callers name the six outputs | `Not an output sheet: {sheet}` |
 
 ## Outputs
 

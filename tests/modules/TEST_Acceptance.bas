@@ -42,7 +42,7 @@ Option Explicit
 '   other checks still run. No dialog is shown.
 '
 ' DEPENDENCIES
-'   CORE_Config, CORE_Util, M_Main, M_Setup (ManagedSheets),
+'   CORE_Config, CORE_Sheet, CORE_Util, M_Main, M_Setup (ManagedSheets),
 '   TEST_AcceptanceData.
 '
 ' NOTES
@@ -298,7 +298,7 @@ Public Sub Test_TimeNavigationToggle()
 '   None. An error stops the macro.
 '
 ' DEPENDENCIES
-'   BeginWrite, EndWrite (CORE_Util); SetNavigationVisible (M_Setup).
+'   BeginWrite, EndWrite (CORE_Sheet); SetNavigationVisible (M_Setup).
 '
 ' NOTES
 '   Excel only; the shapes and the columns are the ones of Excel. Run it on a workbook just
@@ -495,7 +495,7 @@ Private Sub RunCheck(ByVal checkName As String)
 '   FAIL with the text "Error <number>: <description>". Nothing is raised.
 '
 ' DEPENDENCIES
-'   The twenty Check functions, CloseWriteWindows (CORE_Util), mReport.
+'   The twenty Check functions, CloseWriteWindows (CORE_Sheet), mReport.
 '
 ' NOTES
 '   CloseWriteWindows is called because a check may fail inside a write window.
@@ -695,7 +695,7 @@ Private Sub WriteReport()
 '   None. Errors are not handled here.
 '
 ' DEPENDENCIES
-'   BeginWrite, EndWrite, SheetExists, GetSheet (CORE_Util); mReport,
+'   BeginWrite, EndWrite, SheetExists, GetSheet (CORE_Sheet); mReport,
 '   SH_ACCEPTANCE, ThisWorkbook.
 '
 ' NOTES
