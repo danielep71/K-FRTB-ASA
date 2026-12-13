@@ -261,6 +261,17 @@ class RepositoryTests(unittest.TestCase):
         self.assertIn("CORE_Input.ReadInputRows", access.reaching)
         self.assertNotIn("CORE_Util.RowId", access.reaching)
 
+    def test_the_drc_works_on_arrays_and_the_output_layer_writes_out_drc(self) -> None:
+        loaded = sheet_access.load(ROOT)
+        access = sheet_access.analyze(sheet_access.read_modules(ROOT))
+        self.assertTrue(loaded["steps"][3]["done"])
+        self.assertEqual([key for key in access.reaching if key.startswith("CORE_DRC.")], [])
+        self.assertIn("CORE_Output.WriteDrcOutput", access.reaching)
+        self.assertLessEqual({"CORE_DRC.DrcObligorRows", "CORE_DRC.DrcBucketRows"},
+                             access.calls["CORE_Output.WriteDrcOutput"])
+        writers = {key for key, called in access.calls.items() if "CORE_Output.WriteDrcOutput" in called}
+        self.assertEqual(writers, {"M_Main.ExecuteRun"})
+
     def test_a_sheet_read_added_to_the_engine_fails(self) -> None:
         source = sheet_access.read_modules(ROOT)
         text = (ROOT / "src/modules/CORE_Config.bas").read_bytes().decode("ascii")
