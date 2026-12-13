@@ -9,8 +9,9 @@ Option Private Module
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes what the calculation modules hold in memory to the output sheets. It holds
-'   two of them today: the Log, from the lines of a run that CORE_Util keeps, and
-'   Out_DRC, from the obligor and bucket rows that CORE_DRC keeps.
+'   four of them today: the Log, from the lines of a run that CORE_Util keeps,
+'   Out_Buckets and Out_RiskClass, from the rows that CORE_SBM keeps, and Out_DRC,
+'   from the obligor and bucket rows that CORE_DRC keeps.
 '
 ' WHY THIS EXISTS
 '   The calculation modules do not reach a worksheet (#475): they work on arrays, and
@@ -25,27 +26,29 @@ Option Private Module
 '
 ' BEHAVIOR
 '   WriteLog clears the Log sheet, writes its header and the lines of the current run
-'   with their formats. WriteDrcOutput clears Out_DRC and writes the obligor table and
-'   the bucket table with their formats. The rows of a table are written in one pass.
+'   with their formats. WriteSbmBucketOutput and WriteSbmRiskClassOutput clear
+'   Out_Buckets and Out_RiskClass and write their tables with their formats.
+'   WriteDrcOutput clears Out_DRC and writes the obligor table and the bucket table
+'   with their formats. The rows of a table are written in one pass.
 '
 ' ERROR POLICY
 '   A missing sheet raises the error of GetSheet. Formatting ignores errors from the
 '   host.
 '
 ' DEPENDENCIES
-'   CORE_Config, CORE_Util (the lines of the run and the sheet helpers), CORE_DRC (the
-'   rows of the last run).
+'   CORE_Config, CORE_Util (the lines of the run and the sheet helpers), CORE_SBM and
+'   CORE_DRC (the rows of the last run).
 '
 ' NOTES
 '   The module also runs in LibreOffice Calc with VBA support for the automated
 '   tests. It needs no references beyond the defaults.
 '
 ' PUBLIC SURFACE
-'   WriteLog; WriteDrcOutput.
+'   WriteLog; WriteSbmBucketOutput; WriteSbmRiskClassOutput; WriteDrcOutput.
 '
 ' STATE OWNERSHIP
-'   Owns no state. Writes the Log sheet and Out_DRC; reads the first column of an
-'   input sheet for the ID of a row that a line names.
+'   Owns no state. Writes the Log sheet, Out_Buckets, Out_RiskClass and Out_DRC; reads
+'   the first column of an input sheet for the ID of a row that a line names.
 '
 ' UPDATED
 '   2026-12-13
@@ -197,6 +200,178 @@ Public Sub WriteLog()
                     'Other levels keep the default colors; nothing is done
             End Select
         Next LineIndex
+        On Error GoTo 0
+
+End Sub
+
+Public Sub WriteSbmBucketOutput()
+
+'
+'------------------------------------------------------------------------------
+'                        WRITE THE BUCKET OUTPUT SHEET
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Writes Out_Buckets from the rows CORE_SBM keeps: one row per risk class,
+'   component, scenario and bucket with Kb, Sb, the number of risk factors and a note.
+'
+' WHY THIS EXISTS
+'   RunSBM keeps its results in memory, so that the calculation does not reach a
+'   worksheet (#475). The run writes them here, after the calculation.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   In order:
+'     - clears the table area of Out_Buckets and writes the header
+'     - writes the bucket rows at once and formats them
+'     - centers the bucket column
+'
+' ERROR POLICY
+'   A missing sheet raises the error of GetSheet. Formatting errors are ignored (On
+'   Error Resume Next). A block the host refuses is written cell by cell, and an
+'   error of that write is raised.
+'
+' DEPENDENCIES
+'   SbmBucketRows, SBM_BUCKET_COLUMNS (CORE_SBM); GetSheet, ClearTableArea,
+'   WriteTableHeader, TableCell, FormatDataRows (CORE_Util); WriteBlock.
+'
+' NOTES
+'   The sheet shows what CORE_SBM wrote cell by cell before #475: the same cells,
+'   formats and order.
+'
+' UPDATED
+'   2026-12-13
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Output.WriteSbmBucketOutput"
+
+    Dim OutputSheet             As Object   'Out_Buckets sheet
+    Dim BucketRows              As Variant  'Bucket rows of the last run
+    Dim BucketCount             As Long     'Number of bucket rows
+
+'------------------------------------------------------------------------------
+' RESET OUTPUT SHEET
+'------------------------------------------------------------------------------
+    'Locate the output sheet
+        Set OutputSheet = GetSheet(SH_OUT_BUCKETS)
+    'Clear the table area
+        ClearTableArea OutputSheet
+    'Write the header
+        WriteTableHeader OutputSheet, LAYOUT_HEADER_ROW, _
+            Array("RiskClass", "Component", "Scenario", "Bucket", "Kb", "Sb", "RiskFactors", "Note"), COLOR_OUTPUT_HEADER
+
+'------------------------------------------------------------------------------
+' WRITE ROWS
+'------------------------------------------------------------------------------
+    'Write one row per risk class, component, scenario and bucket
+        BucketRows = SbmBucketRows(BucketCount)
+        If BucketCount > 0 Then
+            WriteBlock OutputSheet, LAYOUT_FIRST_DATA_ROW, 1, BucketRows, BucketCount, SBM_BUCKET_COLUMNS
+        End If
+
+'------------------------------------------------------------------------------
+' FORMAT
+'------------------------------------------------------------------------------
+    'Format the data rows
+        FormatDataRows OutputSheet, LAYOUT_FIRST_DATA_ROW, LAYOUT_HEADER_ROW + BucketCount, _
+            SBM_BUCKET_COLUMNS, 5, "#,##0", False
+    'Stop when no row was written
+        If BucketCount = 0 Then Exit Sub
+    'Center the bucket column; ignore formatting errors
+        On Error Resume Next
+        OutputSheet.Range(TableCell(OutputSheet, LAYOUT_FIRST_DATA_ROW, 4), _
+            TableCell(OutputSheet, LAYOUT_HEADER_ROW + BucketCount, 4)).HorizontalAlignment = -4108
+        On Error GoTo 0
+
+End Sub
+
+Public Sub WriteSbmRiskClassOutput()
+
+'
+'------------------------------------------------------------------------------
+'                      WRITE THE RISK CLASS OUTPUT SHEET
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Writes Out_RiskClass from the rows CORE_SBM keeps: the capital of every risk
+'   class, component and scenario, with the number of buckets and a Y or N flag for
+'   the alternative Sb.
+'
+' WHY THIS EXISTS
+'   RunSBM keeps its results in memory, so that the calculation does not reach a
+'   worksheet (#475). The run writes them here, after the calculation.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   In order:
+'     - clears the table area of Out_RiskClass and writes the header
+'     - writes the rows at once and formats them
+'     - centers the flag column
+'
+' ERROR POLICY
+'   A missing sheet raises the error of GetSheet. Formatting errors are ignored (On
+'   Error Resume Next). A block the host refuses is written cell by cell, and an
+'   error of that write is raised.
+'
+' DEPENDENCIES
+'   SbmRiskClassRows, SBM_CLASS_COLUMNS (CORE_SBM); GetSheet, ClearTableArea,
+'   WriteTableHeader, TableCell, FormatDataRows (CORE_Util); WriteBlock.
+'
+' NOTES
+'   The flag column is centered because of #206.
+'
+' UPDATED
+'   2026-12-13
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Output.WriteSbmRiskClassOutput"
+
+    Dim OutputSheet             As Object   'Out_RiskClass sheet
+    Dim ClassRows               As Variant  'Risk class rows of the last run
+    Dim ClassCount              As Long     'Number of those rows
+
+'------------------------------------------------------------------------------
+' RESET OUTPUT SHEET
+'------------------------------------------------------------------------------
+    'Locate the output sheet
+        Set OutputSheet = GetSheet(SH_OUT_CLASS)
+    'Clear the table area
+        ClearTableArea OutputSheet
+    'Write the header
+        WriteTableHeader OutputSheet, LAYOUT_HEADER_ROW, _
+            Array("RiskClass", "Component", "Scenario", "Capital", "Buckets", "AltSbUsed"), COLOR_OUTPUT_HEADER
+
+'------------------------------------------------------------------------------
+' WRITE ROWS
+'------------------------------------------------------------------------------
+    'Write one row per risk class, component and scenario
+        ClassRows = SbmRiskClassRows(ClassCount)
+        WriteBlock OutputSheet, LAYOUT_FIRST_DATA_ROW, 1, ClassRows, ClassCount, SBM_CLASS_COLUMNS
+
+'------------------------------------------------------------------------------
+' FORMAT
+'------------------------------------------------------------------------------
+    'Format the data rows
+        FormatDataRows OutputSheet, LAYOUT_FIRST_DATA_ROW, LAYOUT_HEADER_ROW + ClassCount, _
+            SBM_CLASS_COLUMNS, 4, "#,##0", False
+    'Center the flag column (#206); ignore formatting errors
+        On Error Resume Next
+        OutputSheet.Range(TableCell(OutputSheet, LAYOUT_FIRST_DATA_ROW, 6), _
+            TableCell(OutputSheet, LAYOUT_HEADER_ROW + ClassCount, 6)).HorizontalAlignment = -4108
         On Error GoTo 0
 
 End Sub

@@ -4638,7 +4638,7 @@
     {
       "sheet": "Out_RiskClass",
       "title": "Capital by risk class",
-      "procedure": "CORE_SBM.WriteRiskClassOutput",
+      "procedure": "CORE_Output.WriteSbmRiskClassOutput",
       "tables": [
         {
           "name": "Capital by risk class",
@@ -4701,7 +4701,7 @@
     {
       "sheet": "Out_Buckets",
       "title": "Bucket aggregation",
-      "procedure": "CORE_SBM.WriteBucketRow",
+      "procedure": "CORE_Output.WriteSbmBucketOutput",
       "tables": [
         {
           "name": "Buckets",

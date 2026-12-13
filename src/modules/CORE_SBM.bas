@@ -40,18 +40,20 @@ Option Private Module
 '   The module also runs in LibreOffice Calc with VBA support for the automated
 '   tests. It needs no references beyond the defaults.
 '
-'   The module does not read the input sheets (#475): the caller reads the rows of
+'   The module does not reach a worksheet (#475): the caller reads the rows of
 '   In_Delta, In_Vega and In_Curvature with CORE_Input.ReadInputRows and passes them
-'   to RunSBM or ValidateSBM.
+'   to RunSBM or ValidateSBM, and CORE_Output writes Out_Buckets and Out_RiskClass
+'   from the rows the module keeps.
 '
 ' PUBLIC SURFACE
 '   RunSBM; ValidateSBM, the rows without the calculation (#346); SbmCapital(risk class,
-'   component, scenario); SbmScenarioTotal(scenario); SBM_DELTA_COLUMNS,
-'   SBM_VEGA_COLUMNS, SBM_CURV_COLUMNS and SBM_CURV_FLAG_COLUMN.
+'   component, scenario); SbmScenarioTotal(scenario); SbmBucketRows; SbmRiskClassRows;
+'   SBM_DELTA_COLUMNS, SBM_VEGA_COLUMNS, SBM_CURV_COLUMNS, SBM_CURV_FLAG_COLUMN,
+'   SBM_BUCKET_COLUMNS and SBM_CLASS_COLUMNS.
 '
 ' STATE OWNERSHIP
-'   Owns the netted risk factors of the component being processed and the capital of
-'   the last run. Writes Out_Buckets and Out_RiskClass and logs rejected rows.
+'   Owns the netted risk factors of the component being processed, and the capital
+'   and the bucket rows of the last run. Logs rejected rows.
 '
 ' REFERENCE
 '   CRR (Regulation (EU) No 575/2013), Articles 325d-325h, 325l-325q and 325ae-325ay.
@@ -67,6 +69,13 @@ Option Private Module
     Public Const SBM_VEGA_COLUMNS       As Long = 8 'Columns of In_Vega the calculation reads, from the ID to the sensitivity
     Public Const SBM_CURV_COLUMNS       As Long = 8 'Columns of In_Curvature the calculation reads, from the ID to the flag
     Public Const SBM_CURV_FLAG_COLUMN   As Long = 8 'Column of In_Curvature with the reporting currency flag
+    Public Const SBM_BUCKET_COLUMNS     As Long = 8 'Bucket row: risk class, component, scenario, bucket, Kb, Sb, risk factors, note
+    Public Const SBM_CLASS_COLUMNS      As Long = 6 'Risk class row: risk class, component, scenario, capital, buckets, alternative Sb
+
+'------------------------------------------------------------------------------
+' PRIVATE CONSTANTS
+'------------------------------------------------------------------------------
+    Private Const BUCKET_FIRST_ROWS     As Long = 256   'Bucket rows the module makes room for at first
 
 '------------------------------------------------------------------------------
 ' PRIVATE STATE
@@ -89,7 +98,11 @@ Option Private Module
     Private mCapital(1 To 5, 1 To 3, 1 To 3)    As Double   'Capital of the last run
     Private mAltUsed(1 To 5, 1 To 3, 1 To 3)    As Boolean  'True when the alternative Sb was used
     Private mBucketCount(1 To 5, 1 To 3)        As Long     'Number of buckets by risk class and component
-    Private mOutRow                             As Long     'Last row written to the bucket output table
+
+    'Bucket rows of the last run, one column of the array per row so that the array can grow
+    Private mOutRows()      As Variant  'Bucket rows (1 To SBM_BUCKET_COLUMNS, 1 To mOutCapacity)
+    Private mOutCount       As Long     'Number of bucket rows
+    Private mOutCapacity    As Long     'Number of bucket rows mOutRows has room for
 
 
 '
@@ -114,8 +127,7 @@ Public Sub RunSBM( _
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Runs the sensitivities-based method on the delta, vega and curvature rows: computes
-'   the capital of each risk class, component and scenario and writes the bucket and risk
-'   class output tables.
+'   the capital of each risk class, component and scenario and keeps the bucket rows.
 '
 ' WHY THIS EXISTS
 '   Callers need one entry point that runs the whole method and leaves the capital
@@ -143,15 +155,15 @@ Public Sub RunSBM( _
 '     Number of rows of curvatureRows
 '
 ' RETURNS
-'   Nothing. The results are read with SbmCapital and SbmScenarioTotal.
+'   Nothing. The results are read with SbmCapital, SbmScenarioTotal, SbmBucketRows and
+'   SbmRiskClassRows.
 '
 ' BEHAVIOR
 '   In order:
-'     - clears the capital, the alternative-Sb flags and the bucket counts, and resets the
-'       bucket output table
+'     - clears the capital, the alternative-Sb flags, the bucket counts and the bucket
+'       rows of the last run
 '     - for delta, vega and curvature in turn: loads and validates the rows, then
-'       computes the component
-'     - formats the bucket output table and writes the risk class output table
+'       computes the component, which keeps one row per bucket and scenario
 '
 ' ERROR POLICY
 '   Does not handle errors. Invalid input rows are logged as ERROR and skipped by the
@@ -159,12 +171,14 @@ Public Sub RunSBM( _
 '   here.
 '
 ' DEPENDENCIES
-'   ResetBucketOutput, LoadDelta, LoadVega, LoadCurvature, ComputeComponent,
-'   FormatBucketOutput, WriteRiskClassOutput; RC_COUNT, COMP_COUNT, SCEN_COUNT,
-'   COMP_DELTA, COMP_VEGA, COMP_CURV (CORE_Config).
+'   LoadDelta, LoadVega, LoadCurvature, ComputeComponent; RC_COUNT, COMP_COUNT,
+'   SCEN_COUNT, COMP_DELTA, COMP_VEGA, COMP_CURV (CORE_Config).
 '
 ' NOTES
 '   The parameters must be loaded before the call.
+'
+'   The module writes no sheet (#475): after the call, CORE_Output writes Out_Buckets
+'   and Out_RiskClass from SbmBucketRows and SbmRiskClassRows.
 '
 ' UPDATED
 '   2026-12-13
@@ -192,8 +206,8 @@ Public Sub RunSBM( _
                 Next ScenarioIndex
             Next ComponentIndex
         Next ClassIndex
-    'Clear the bucket output table
-        ResetBucketOutput
+    'Forget the bucket rows of the last run
+        mOutCount = 0
 
 '------------------------------------------------------------------------------
 ' COMPUTE COMPONENTS
@@ -207,14 +221,6 @@ Public Sub RunSBM( _
     'Load the curvature rows and compute the curvature capital
         LoadCurvature curvatureRows, curvatureCount
         ComputeComponent COMP_CURV
-
-'------------------------------------------------------------------------------
-' WRITE OUTPUT
-'------------------------------------------------------------------------------
-    'Format the bucket output table
-        FormatBucketOutput
-    'Write the risk class output table
-        WriteRiskClassOutput
 
 End Sub
 
@@ -2165,7 +2171,7 @@ Private Sub ComputeRiskClass(ByVal comp As Long, ByVal rcIdx As Long)
 '
 ' RETURNS
 '   Nothing. The capital, the alternative-Sb flags and the bucket count are stored in the
-'   module results and the bucket rows are written to Out_Buckets.
+'   module results and the bucket rows are kept for Out_Buckets.
 '
 ' BEHAVIOR
 '   In order:
@@ -2184,8 +2190,8 @@ Private Sub ComputeRiskClass(ByVal comp As Long, ByVal rcIdx As Long)
 '     - stores the capital: the square root of the aggregate, floored at 0. The other
 '       buckets are inside it like every bucket, with the gamma of the tables (0%,
 '       CRR Articles 325aj and 325ar(b); #458)
-'     - writes one Out_Buckets row per bucket with Kb, Sb, the number of risk factors and
-'       a note (UP, DOWN, OTHER, ALT_SB)
+'     - keeps one row of Out_Buckets per bucket with Kb, Sb, the number of risk factors
+'       and a note (UP, DOWN, OTHER, ALT_SB)
 '
 ' ERROR POLICY
 '   Does not handle errors; errors from the callees (for example a missing parameter)
@@ -2193,7 +2199,7 @@ Private Sub ComputeRiskClass(ByVal comp As Long, ByVal rcIdx As Long)
 '
 ' DEPENDENCIES
 '   RiskClassCode (CORE_Config); SortLabels, MinD, MaxD, NearlyEqual (CORE_Util);
-'   IsOtherBucket (CORE_Params); PairCorrelation, AcrossBuckets, WriteBucketRow.
+'   IsOtherBucket (CORE_Params); PairCorrelation, AcrossBuckets, KeepBucketRow.
 '
 ' NOTES
 '   Kb and Sb follow the notation of CRR Articles 325f and 325g.
@@ -2413,11 +2419,11 @@ Private Sub ComputeRiskClass(ByVal comp As Long, ByVal rcIdx As Long)
             For BucketIndex = 1 To BucketCount
                 If AltUsed Then
                     AltSb = MaxD(MinD(BucketSb(BucketIndex), BucketKb(BucketIndex)), -BucketKb(BucketIndex))
-                    WriteBucketRow RiskClass, comp, ScenarioIndex, Labels(BucketIndex), BucketKb(BucketIndex), _
+                    KeepBucketRow RiskClass, comp, ScenarioIndex, Labels(BucketIndex), BucketKb(BucketIndex), _
                         AltSb, MemberCounts(BucketIndex), _
                         IIf(BucketNote(BucketIndex) = vbNullString, "ALT_SB", BucketNote(BucketIndex) & ";ALT_SB")
                 Else
-                    WriteBucketRow RiskClass, comp, ScenarioIndex, Labels(BucketIndex), BucketKb(BucketIndex), _
+                    KeepBucketRow RiskClass, comp, ScenarioIndex, Labels(BucketIndex), BucketKb(BucketIndex), _
                         BucketSb(BucketIndex), MemberCounts(BucketIndex), BucketNote(BucketIndex)
                 End If
             Next BucketIndex
@@ -2542,104 +2548,12 @@ End Function
 '
 '------------------------------------------------------------------------------
 '
-'                                    OUTPUT
+'                             ROWS OF THE LAST RUN
 '
 '------------------------------------------------------------------------------
 '
 
-Private Sub ResetBucketOutput()
-
-'
-'------------------------------------------------------------------------------
-'                           RESET THE BUCKET OUTPUT
-'------------------------------------------------------------------------------
-' PURPOSE
-'   Clears Out_Buckets and writes its header row.
-'
-' BEHAVIOR
-'   Clears the table area, writes the eight column captions and sets the last output row to
-'   the header row.
-'
-' DEPENDENCIES
-'   GetSheet, ClearTableArea, WriteTableHeader (CORE_Util).
-'
-' UPDATED
-'   2026-11-15
-'------------------------------------------------------------------------------
-
-'------------------------------------------------------------------------------
-' DECLARE
-'------------------------------------------------------------------------------
-    Const PROC_NAME             As String = "CORE_SBM.ResetBucketOutput"
-
-    Dim OutputSheet             As Object        'Out_Buckets sheet
-
-'------------------------------------------------------------------------------
-' RESET OUTPUT
-'------------------------------------------------------------------------------
-    'Locate the output sheet
-        Set OutputSheet = GetSheet(SH_OUT_BUCKETS)
-    'Clear the table area
-        ClearTableArea OutputSheet
-    'Write the header
-        WriteTableHeader OutputSheet, LAYOUT_HEADER_ROW, _
-            Array("RiskClass", "Component", "Scenario", "Bucket", "Kb", "Sb", "RiskFactors", "Note"), COLOR_OUTPUT_HEADER
-    'Start the output row at the header row
-        mOutRow = LAYOUT_HEADER_ROW
-
-End Sub
-
-Private Sub FormatBucketOutput()
-
-'
-'------------------------------------------------------------------------------
-'                           FORMAT THE BUCKET OUTPUT
-'------------------------------------------------------------------------------
-' PURPOSE
-'   Formats the rows written to Out_Buckets.
-'
-' BEHAVIOR
-'   Formats the data rows, then centers the bucket column. Does nothing more when no row
-'   was written.
-'
-' ERROR POLICY
-'   Errors while centering the bucket column are ignored (On Error Resume Next).
-'
-' DEPENDENCIES
-'   GetSheet, TableCell, FormatDataRows (CORE_Util).
-'
-' NOTES
-'   Bucket codes are text (EUR) or numbers (16): one alignment for the column (#206).
-'
-' UPDATED
-'   2026-11-15
-'------------------------------------------------------------------------------
-
-'------------------------------------------------------------------------------
-' DECLARE
-'------------------------------------------------------------------------------
-    Const PROC_NAME             As String = "CORE_SBM.FormatBucketOutput"
-
-    Dim OutputSheet             As Object        'Out_Buckets sheet
-
-'------------------------------------------------------------------------------
-' FORMAT
-'------------------------------------------------------------------------------
-    'Locate the output sheet
-        Set OutputSheet = GetSheet(SH_OUT_BUCKETS)
-    'Format the data rows
-        FormatDataRows OutputSheet, LAYOUT_FIRST_DATA_ROW, mOutRow, 8, 5, "#,##0", False
-    'Stop when no row was written
-        If mOutRow < LAYOUT_FIRST_DATA_ROW Then Exit Sub
-    'Center the bucket column; ignore formatting errors
-        On Error Resume Next
-        OutputSheet.Range(TableCell(OutputSheet, LAYOUT_FIRST_DATA_ROW, 4), _
-            TableCell(OutputSheet, mOutRow, 4)).HorizontalAlignment = -4108
-        On Error GoTo 0
-
-End Sub
-
-Private Sub WriteBucketRow( _
+Private Sub KeepBucketRow( _
     ByVal rc As String, _
     ByVal comp As Long, _
     ByVal scen As Long, _
@@ -2650,10 +2564,14 @@ Private Sub WriteBucketRow( _
     ByVal note As String)
 '
 '------------------------------------------------------------------------------
-'                              WRITE A BUCKET ROW
+'                               KEEP A BUCKET ROW
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Writes one row to Out_Buckets.
+'   Keeps one row of Out_Buckets in memory.
+'
+' WHY THIS EXISTS
+'   The calculation does not reach a worksheet (#475): it keeps its rows, and the
+'   output layer writes them after the run.
 '
 ' INPUTS
 '   rc
@@ -2681,132 +2599,192 @@ Private Sub WriteBucketRow( _
 '   Nothing
 '
 ' BEHAVIOR
-'   Advances the output row and writes the risk class, component name, scenario name,
-'   bucket, Kb, Sb, number of risk factors and note in columns 1 to 8.
+'   Makes room for the row, then keeps the risk class, component name, scenario name,
+'   bucket, Kb, Sb, number of risk factors and note. A blank note is kept as Empty, so
+'   that its cell stays empty.
+'
+' ERROR POLICY
+'   None
 '
 ' DEPENDENCIES
-'   GetSheet, TableCell (CORE_Util); ComponentName, ScenarioName (CORE_Config).
+'   ComponentName, ScenarioName (CORE_Config).
+'
+' NOTES
+'   The rows are the last dimension of mOutRows, the only one ReDim Preserve can grow;
+'   the capacity doubles, so a run does not copy the array at every row.
 '
 ' UPDATED
-'   2026-11-15
+'   2026-12-13
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' MAKE ROOM
+'------------------------------------------------------------------------------
+    'Make room for the row: the first block, then twice as many rows each time
+        If mOutCapacity = 0 Then
+            mOutCapacity = BUCKET_FIRST_ROWS
+            ReDim mOutRows(1 To SBM_BUCKET_COLUMNS, 1 To mOutCapacity)
+        ElseIf mOutCount = mOutCapacity Then
+            mOutCapacity = 2 * mOutCapacity
+            ReDim Preserve mOutRows(1 To SBM_BUCKET_COLUMNS, 1 To mOutCapacity)
+        End If
+
+'------------------------------------------------------------------------------
+' KEEP ROW
+'------------------------------------------------------------------------------
+    'Keep the eight columns of the row
+        mOutCount = mOutCount + 1
+        mOutRows(1, mOutCount) = rc
+        mOutRows(2, mOutCount) = ComponentName(comp)
+        mOutRows(3, mOutCount) = ScenarioName(scen)
+        mOutRows(4, mOutCount) = bucket
+        mOutRows(5, mOutCount) = kb
+        mOutRows(6, mOutCount) = sb
+        mOutRows(7, mOutCount) = nRF
+        If note = vbNullString Then
+            mOutRows(8, mOutCount) = Empty
+        Else
+            mOutRows(8, mOutCount) = note
+        End If
+
+End Sub
+
+Public Function SbmBucketRows(ByRef rowCount As Long) As Variant
+
+'
+'------------------------------------------------------------------------------
+'                         RETURN THE LAST BUCKET ROWS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the bucket rows of the last RunSBM call, for Out_Buckets.
+'
+' WHY THIS EXISTS
+'   RunSBM does not reach a worksheet (#475); the output layer reads the rows here
+'   and writes them.
+'
+' INPUTS
+'   rowCount
+'     Receives the number of bucket rows
+'
+' RETURNS
+'   An array (1 To rowCount, 1 To SBM_BUCKET_COLUMNS) of the risk class, the
+'   component, the scenario, the bucket, Kb, Sb, the number of risk factors and the
+'   note of each row, in the order the run calculated them. Empty when there is no
+'   row.
+'
+' BEHAVIOR
+'   Copies the rows the module keeps to an array with the rows first. There is none
+'   before the first run and when no sensitivity row is valid.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-13
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
-    Const PROC_NAME             As String = "CORE_SBM.WriteBucketRow"
+    Const PROC_NAME             As String = "CORE_SBM.SbmBucketRows"
 
-    Dim OutputSheet             As Object        'Out_Buckets sheet
+    Dim BucketRows()            As Variant       'Rows to return
+    Dim RowIndex                As Long          'Row being copied
+    Dim ColumnIndex             As Long          'Column being copied
 
 '------------------------------------------------------------------------------
-' WRITE ROW
+' RETURN VALUE
 '------------------------------------------------------------------------------
-    'Locate the output sheet
-        Set OutputSheet = GetSheet(SH_OUT_BUCKETS)
-    'Advance to the next output row
-        mOutRow = mOutRow + 1
-    'Write the eight columns of the row
-        TableCell(OutputSheet, mOutRow, 1).Value = rc
-        TableCell(OutputSheet, mOutRow, 2).Value = ComponentName(comp)
-        TableCell(OutputSheet, mOutRow, 3).Value = ScenarioName(scen)
-        TableCell(OutputSheet, mOutRow, 4).Value = bucket
-        TableCell(OutputSheet, mOutRow, 5).Value = kb
-        TableCell(OutputSheet, mOutRow, 6).Value = sb
-        TableCell(OutputSheet, mOutRow, 7).Value = nRF
-        TableCell(OutputSheet, mOutRow, 8).Value = note
+    'Return the count and, when there are rows, the rows
+        rowCount = mOutCount
+        If mOutCount = 0 Then Exit Function
+        ReDim BucketRows(1 To mOutCount, 1 To SBM_BUCKET_COLUMNS)
+        For RowIndex = 1 To mOutCount
+            For ColumnIndex = 1 To SBM_BUCKET_COLUMNS
+                BucketRows(RowIndex, ColumnIndex) = mOutRows(ColumnIndex, RowIndex)
+            Next ColumnIndex
+        Next RowIndex
+        SbmBucketRows = BucketRows
 
-End Sub
+End Function
 
-Private Sub WriteRiskClassOutput()
+Public Function SbmRiskClassRows(ByRef rowCount As Long) As Variant
 
 '
 '------------------------------------------------------------------------------
-'                         WRITE THE RISK CLASS OUTPUT
+'                       RETURN THE LAST RISK CLASS ROWS
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Writes the capital of every risk class, component and scenario to Out_RiskClass.
+'   Returns the capital of every risk class, component and scenario of the last
+'   RunSBM call, for Out_RiskClass.
 '
 ' WHY THIS EXISTS
 '   The risk class table shows the result of the last run by risk class, component and
 '   scenario, with the number of buckets and whether the alternative Sb was used.
+'   RunSBM does not reach a worksheet (#475); the output layer reads the rows here.
 '
 ' INPUTS
-'   None
+'   rowCount
+'     Receives the number of rows: one per risk class, component and scenario
 '
 ' RETURNS
-'   Nothing
+'   An array (1 To rowCount, 1 To SBM_CLASS_COLUMNS) of the risk class, the component,
+'   the scenario, the capital, the number of buckets and a Y or N flag for the
+'   alternative Sb.
 '
 ' BEHAVIOR
-'   Clears the table area, writes the header, then one row per risk class, component and
-'   scenario with the capital, the number of buckets and a Y or N flag for the alternative
-'   Sb. Formats the rows and centers the flag column.
+'   Builds one row per risk class, component and scenario, in this order, from the
+'   results the module keeps.
 '
 ' ERROR POLICY
-'   Errors while centering the flag column are ignored (On Error Resume Next).
+'   None
 '
 ' DEPENDENCIES
-'   GetSheet, ClearTableArea, WriteTableHeader, TableCell, FormatDataRows (CORE_Util);
-'   RiskClassCode, ComponentName, ScenarioName (CORE_Config).
+'   RiskClassCode, ComponentName, ScenarioName, RC_COUNT, COMP_COUNT, SCEN_COUNT
+'   (CORE_Config).
 '
 ' NOTES
-'   The flag column is centered because of #206.
+'   Before the first run every capital is 0.
 '
 ' UPDATED
-'   2026-11-15
+'   2026-12-13
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
-    Const PROC_NAME             As String = "CORE_SBM.WriteRiskClassOutput"
+    Const PROC_NAME             As String = "CORE_SBM.SbmRiskClassRows"
 
-    Dim OutputSheet             As Object        'Out_RiskClass sheet
-    Dim OutputRow               As Long          'Row being written
-    Dim ClassIndex              As Long          'Risk class being written
-    Dim ComponentIndex          As Long          'Component being written
-    Dim ScenarioIndex           As Long          'Scenario being written
-
-'------------------------------------------------------------------------------
-' INITIALIZE
-'------------------------------------------------------------------------------
-    'Locate the output sheet
-        Set OutputSheet = GetSheet(SH_OUT_CLASS)
-    'Clear the table area
-        ClearTableArea OutputSheet
-    'Write the header
-        WriteTableHeader OutputSheet, LAYOUT_HEADER_ROW, _
-            Array("RiskClass", "Component", "Scenario", "Capital", "Buckets", "AltSbUsed"), COLOR_OUTPUT_HEADER
-    'Start the output row at the header row
-        OutputRow = LAYOUT_HEADER_ROW
+    Dim ClassRows()             As Variant       'Rows to return
+    Dim ClassIndex              As Long          'Risk class of the row
+    Dim ComponentIndex          As Long          'Component of the row
+    Dim ScenarioIndex           As Long          'Scenario of the row
 
 '------------------------------------------------------------------------------
-' WRITE ROWS
+' RETURN VALUE
 '------------------------------------------------------------------------------
-    'Write one row per risk class, component and scenario
+    'Build one row per risk class, component and scenario
+        rowCount = 0
+        ReDim ClassRows(1 To RC_COUNT * COMP_COUNT * SCEN_COUNT, 1 To SBM_CLASS_COLUMNS)
         For ClassIndex = 1 To RC_COUNT
             For ComponentIndex = 1 To COMP_COUNT
                 For ScenarioIndex = 1 To SCEN_COUNT
-                    OutputRow = OutputRow + 1
-                    TableCell(OutputSheet, OutputRow, 1).Value = RiskClassCode(ClassIndex)
-                    TableCell(OutputSheet, OutputRow, 2).Value = ComponentName(ComponentIndex)
-                    TableCell(OutputSheet, OutputRow, 3).Value = ScenarioName(ScenarioIndex)
-                    TableCell(OutputSheet, OutputRow, 4).Value = mCapital(ClassIndex, ComponentIndex, ScenarioIndex)
-                    TableCell(OutputSheet, OutputRow, 5).Value = mBucketCount(ClassIndex, ComponentIndex)
-                    TableCell(OutputSheet, OutputRow, 6).Value = _
-                        IIf(mAltUsed(ClassIndex, ComponentIndex, ScenarioIndex), "Y", "N")
+                    rowCount = rowCount + 1
+                    ClassRows(rowCount, 1) = RiskClassCode(ClassIndex)
+                    ClassRows(rowCount, 2) = ComponentName(ComponentIndex)
+                    ClassRows(rowCount, 3) = ScenarioName(ScenarioIndex)
+                    ClassRows(rowCount, 4) = mCapital(ClassIndex, ComponentIndex, ScenarioIndex)
+                    ClassRows(rowCount, 5) = mBucketCount(ClassIndex, ComponentIndex)
+                    ClassRows(rowCount, 6) = IIf(mAltUsed(ClassIndex, ComponentIndex, ScenarioIndex), "Y", "N")
                 Next ScenarioIndex
             Next ComponentIndex
         Next ClassIndex
+        SbmRiskClassRows = ClassRows
 
-'------------------------------------------------------------------------------
-' FORMAT
-'------------------------------------------------------------------------------
-    'Format the data rows
-        FormatDataRows OutputSheet, LAYOUT_FIRST_DATA_ROW, OutputRow, 6, 4, "#,##0", False
-    'Center the flag column (#206); ignore formatting errors
-        On Error Resume Next
-        OutputSheet.Range(TableCell(OutputSheet, LAYOUT_FIRST_DATA_ROW, 6), _
-            TableCell(OutputSheet, OutputRow, 6)).HorizontalAlignment = -4108
-        On Error GoTo 0
-
-End Sub
+End Function

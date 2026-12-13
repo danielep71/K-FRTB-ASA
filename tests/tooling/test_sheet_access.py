@@ -283,10 +283,20 @@ class RepositoryTests(unittest.TestCase):
         self.assertNotIn("CORE_Util.ToBool", access.reaching)
         self.assertIn("CORE_Input.ShownFlag", access.calls["CORE_Input.ReadInputRows"])
         self.assertIn(".Text", access.names["CORE_Input.ShownFlag"])
-        # The writers of Out_Buckets and Out_RiskClass keep RunSBM on the list until step 6
-        self.assertIn("CORE_SBM.RunSBM", access.reaching)
         readers = {key for key, called in access.calls.items() if "CORE_Input.ReadInputRows" in called}
         self.assertEqual(readers, {"M_Main.ExecuteRun", "M_Main.ExecuteValidation"})
+
+    def test_the_sensitivities_keep_their_rows_and_the_output_layer_writes_them(self) -> None:
+        loaded = sheet_access.load(ROOT)
+        access = sheet_access.analyze(sheet_access.read_modules(ROOT))
+        self.assertTrue(loaded["steps"][5]["done"])
+        self.assertEqual([entry["procedure"] for entry in loaded["pending"] if entry["step"] == 6], [])
+        self.assertEqual([key for key in access.reaching if key.startswith("CORE_SBM.")], [])
+        for writer, rows in (("WriteSbmBucketOutput", "SbmBucketRows"), ("WriteSbmRiskClassOutput", "SbmRiskClassRows")):
+            self.assertIn(f"CORE_Output.{writer}", access.reaching)
+            self.assertIn(f"CORE_SBM.{rows}", access.calls[f"CORE_Output.{writer}"])
+            callers = {key for key, called in access.calls.items() if f"CORE_Output.{writer}" in called}
+            self.assertEqual(callers, {"M_Main.ExecuteRun"})
 
     def test_a_sheet_read_added_to_the_engine_fails(self) -> None:
         source = sheet_access.read_modules(ROOT)
