@@ -170,7 +170,7 @@
       "vba": [
         "CORE_SBM.SbmScenarioTotal",
         "CORE_SBM.ComputeRiskClass",
-        "M_Main.WriteSummary"
+        "CORE_Output.WriteSummaryOutput"
       ],
       "reference": [
         "run"
@@ -197,7 +197,7 @@
       "formula": "SBM = max(low, medium, high)",
       "parameters": [],
       "vba": [
-        "M_Main.WriteSummary"
+        "CORE_Total.RunTotal"
       ],
       "reference": [
         "run"
@@ -224,8 +224,8 @@
       "mar": "",
       "parameters": [],
       "vba": [
-        "M_Main.WriteSummary",
-        "M_Main.WriteResultsSheet"
+        "CORE_Total.RunTotal",
+        "CORE_Output.WriteResultsOutput"
       ],
       "reference": [
         "run"
@@ -252,7 +252,7 @@
       ],
       "vba": [
         "CORE_Params.SbmMultiplier",
-        "M_Main.WriteSummary"
+        "CORE_Total.RunTotal"
       ],
       "reference": [
         "run"
@@ -2074,7 +2074,7 @@
       "formula": "SBM after its multiplier + DRC + RRAO",
       "parameters": [],
       "vba": [
-        "M_Main.WriteSummary"
+        "CORE_Total.RunTotal"
       ],
       "reference": [
         "run"
@@ -2102,7 +2102,7 @@
       ],
       "vba": [
         "CORE_Params.MarketRiskMultiplier",
-        "M_Main.WriteSummary"
+        "CORE_Total.RunTotal"
       ],
       "reference": [
         "run"

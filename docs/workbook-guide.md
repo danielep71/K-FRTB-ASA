@@ -84,9 +84,10 @@ docs/          methodology, workbook guide, validation, assets
 | `src/modules/CORE_SBM` | Delta, vega and curvature: validation, netting, bucket and cross-bucket aggregation |
 | `src/modules/CORE_DRC` | Default risk charge for non-securitizations |
 | `src/modules/CORE_RRAO` | Residual risk add-on |
+| `src/modules/CORE_Total` | Total requirement: `RunTotal` finds the binding scenario and applies the multiplier of the sensitivities-based method and the multiplier of the total |
 | `src/modules/CORE_Input` | Input layer: `ReadInputRows` reads the rows of an input sheet into an array for a calculation module |
-| `src/modules/CORE_Output` | Output layer: `WriteLog` writes the lines of the run to `Log` when a run or a validation ends, `WriteSbmBucketOutput` and `WriteSbmRiskClassOutput` write `Out_Buckets` and `Out_RiskClass` after the sensitivities-based method is calculated, and `WriteDrcOutput` writes `Out_DRC` after the DRC is calculated |
-| `src/modules/M_Main` | `RunFRTB`, `RunFRTB_Silent`, `ClearOutputs`; Results and Out_Summary |
+| `src/modules/CORE_Output` | Output layer: `WriteLog` writes the lines of the run to `Log` when a run or a validation ends, `WriteSbmBucketOutput` and `WriteSbmRiskClassOutput` write `Out_Buckets` and `Out_RiskClass` after the sensitivities-based method is calculated, `WriteDrcOutput` writes `Out_DRC` after the DRC is calculated, and `WriteSummaryOutput` and `WriteResultsOutput` write `Out_Summary` and `Results` after the total is calculated |
+| `src/modules/M_Main` | `RunFRTB`, `RunFRTB_Silent`, `ClearOutputs`, `ValidateInputs`, the ribbon callbacks and the button macros |
 | `src/modules/M_Setup` | `BuildWorkbook`, `FinishWorkbook`, `AddNavigationBars`, `ResetParameters`, `LoadSampleData` |
 | `src/modules/M_Dev` | `Dev_ExportModules`: export the modules back to their folders |
 | `tests/modules/TEST_Regression` | `Test_RunRegression`, `Test_RunRegression_Silent` |

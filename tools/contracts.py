@@ -828,9 +828,9 @@ def output_errors(data: dict[str, Any], known: dict[str, Any]) -> list[str]:
     """The items of Out_Summary, the rows of Results and the notes of an empty output are those the VBA writes."""
     bodies = known["bodies"]
     written = {
-        ("Out_Summary", "Summary"): numbered_texts(bodies.get("M_Main.WriteSummary", []),
+        ("Out_Summary", "Summary"): numbered_texts(bodies.get("CORE_Output.WriteSummaryOutput", []),
                                                    r'PutSummary \w+, (\d+), "([^"]+)"'),
-        ("Results", "Capital requirement"): numbered_texts(bodies.get("M_Main.WriteResultsSheet", []),
+        ("Results", "Capital requirement"): numbered_texts(bodies.get("CORE_Output.WriteResultsOutput", []),
                                                            r'WriteKeyRow \w+, BlockRow \+ (\d+), "([^"]+)"'),
     }
     errors = []

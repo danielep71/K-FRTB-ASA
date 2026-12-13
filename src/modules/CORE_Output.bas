@@ -8,10 +8,11 @@ Option Private Module
 ' MODULE: CORE_Output
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Writes what the calculation modules hold in memory to the output sheets. It holds
-'   four of them today: the Log, from the lines of a run that CORE_Util keeps,
-'   Out_Buckets and Out_RiskClass, from the rows that CORE_SBM keeps, and Out_DRC,
-'   from the obligor and bucket rows that CORE_DRC keeps.
+'   Writes what the calculation modules hold in memory to the output sheets: the Log,
+'   from the lines of a run that CORE_Util keeps, Out_Buckets and Out_RiskClass, from
+'   the rows that CORE_SBM keeps, Out_DRC, from the obligor and bucket rows that
+'   CORE_DRC keeps, and Out_Summary and Results, from the figures of the three engines
+'   and of CORE_Total.
 '
 ' WHY THIS EXISTS
 '   The calculation modules do not reach a worksheet (#475): they work on arrays, and
@@ -29,7 +30,10 @@ Option Private Module
 '   with their formats. WriteSbmBucketOutput and WriteSbmRiskClassOutput clear
 '   Out_Buckets and Out_RiskClass and write their tables with their formats.
 '   WriteDrcOutput clears Out_DRC and writes the obligor table and the bucket table
-'   with their formats. The rows of a table are written in one pass.
+'   with their formats. The rows of these tables are written in one pass.
+'   WriteSummaryOutput writes the thirteen items of Out_Summary, and
+'   WriteResultsOutput the Results sheet: the capital table, the capital requirement
+'   block and the notes of the run.
 '
 ' ERROR POLICY
 '   A missing sheet raises the error of GetSheet. Formatting ignores errors from the
@@ -37,18 +41,21 @@ Option Private Module
 '
 ' DEPENDENCIES
 '   CORE_Config, CORE_Util (the lines of the run and the sheet helpers), CORE_SBM and
-'   CORE_DRC (the rows of the last run).
+'   CORE_DRC (the rows of the last run), CORE_RRAO and CORE_Total (the figures of the
+'   last run).
 '
 ' NOTES
 '   The module also runs in LibreOffice Calc with VBA support for the automated
 '   tests. It needs no references beyond the defaults.
 '
 ' PUBLIC SURFACE
-'   WriteLog; WriteSbmBucketOutput; WriteSbmRiskClassOutput; WriteDrcOutput.
+'   WriteLog; WriteSbmBucketOutput; WriteSbmRiskClassOutput; WriteDrcOutput;
+'   WriteSummaryOutput; WriteResultsOutput.
 '
 ' STATE OWNERSHIP
-'   Owns no state. Writes the Log sheet, Out_Buckets, Out_RiskClass and Out_DRC; reads
-'   the first column of an input sheet for the ID of a row that a line names.
+'   Owns no state. Writes the Log sheet, Out_Buckets, Out_RiskClass, Out_DRC,
+'   Out_Summary and Results; reads the first column of an input sheet for the ID of a
+'   row that a line names.
 '
 ' UPDATED
 '   2026-12-13
@@ -477,6 +484,244 @@ Public Sub WriteDrcOutput()
 
 End Sub
 
+Public Sub WriteSummaryOutput()
+
+'
+'------------------------------------------------------------------------------
+'                           WRITE THE SUMMARY SHEET
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Writes Out_Summary: the SBM total of each scenario, the binding scenario,
+'   the SBM capital before and after its multiplier, the DRC capital, the RRAO
+'   before and after the multipliers of its categories, the total before and
+'   after the multiplier of the total requirement, and the error and warning
+'   counts.
+'
+' WHY THIS EXISTS
+'   The summary is the table that OutSummaryValue and the tests read. The
+'   calculation modules keep its figures in memory, so that they do not reach a
+'   worksheet (#475); the run writes them here.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Clears the table area of Out_Summary, writes the header and the thirteen
+'   summary rows and formats them.
+'
+' ERROR POLICY
+'   A missing sheet raises the error of GetSheet. Formatting errors are ignored
+'   (On Error Resume Next).
+'
+' DEPENDENCIES
+'   SbmScenarioTotal (CORE_SBM), DrcTotal (CORE_DRC), RraoTotal,
+'   RraoBeforeMultiplier (CORE_RRAO), TotalScenario, TotalSbm,
+'   TotalSbmAfterMultiplier, TotalBeforeMultiplier, TotalRequirement
+'   (CORE_Total), LogErrorCount, LogWarningCount and the table helpers
+'   (CORE_Util), PutSummary.
+'
+' NOTES
+'   RunTotal must have run: the figures are those of its last call.
+'
+'   The sheet shows what M_Main wrote before #475: the same cells, formats and
+'   order.
+'
+' UPDATED
+'   2026-12-13
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Output.WriteSummaryOutput"
+
+    Dim SummarySheet            As Object        'Out_Summary sheet
+
+'------------------------------------------------------------------------------
+' WRITE THE TABLE
+'------------------------------------------------------------------------------
+    'Clear the sheet and write the header
+        Set SummarySheet = GetSheet(SH_OUT_SUMMARY)
+        ClearTableArea SummarySheet
+        WriteTableHeader SummarySheet, LAYOUT_HEADER_ROW, Array("Item", "Value"), COLOR_OUTPUT_HEADER
+    'Write the thirteen summary rows
+        PutSummary SummarySheet, 1, "SBM_LOW", SbmScenarioTotal(SCEN_LOW)
+        PutSummary SummarySheet, 2, "SBM_MEDIUM", SbmScenarioTotal(SCEN_MEDIUM)
+        PutSummary SummarySheet, 3, "SBM_HIGH", SbmScenarioTotal(SCEN_HIGH)
+        PutSummary SummarySheet, 4, "SBM_SCENARIO", ScenarioName(TotalScenario())
+        PutSummary SummarySheet, 5, "SBM", TotalSbm()
+        PutSummary SummarySheet, 6, "SBM_AFTER_MULTIPLIER", TotalSbmAfterMultiplier()
+        PutSummary SummarySheet, 7, "DRC_NONSEC", DrcTotal()
+        PutSummary SummarySheet, 8, "RRAO_BEFORE_MULTIPLIER", RraoBeforeMultiplier()
+        PutSummary SummarySheet, 9, "RRAO", RraoTotal()
+        PutSummary SummarySheet, 10, "TOTAL_BEFORE_MULTIPLIER", TotalBeforeMultiplier()
+        PutSummary SummarySheet, 11, "TOTAL", TotalRequirement()
+        PutSummary SummarySheet, 12, "ERRORS", LogErrorCount()
+        PutSummary SummarySheet, 13, "WARNINGS", LogWarningCount()
+    'Format the rows
+        FormatDataRows SummarySheet, LAYOUT_FIRST_DATA_ROW, LAYOUT_HEADER_ROW + 13, 2, 2, "#,##0", False
+    'Align the scenario name with the numbers (#206)
+        On Error Resume Next
+        TableCell(SummarySheet, LAYOUT_HEADER_ROW + 4, 2).HorizontalAlignment = -4152
+        On Error GoTo 0
+
+End Sub
+
+Public Sub WriteResultsOutput()
+
+'
+'------------------------------------------------------------------------------
+'                           WRITE THE RESULTS SHEET
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Writes Results: the capital by risk class, component and scenario, the
+'   capital requirement block, the run note and, on a scenario tie, the tie
+'   note.
+'
+' WHY THIS EXISTS
+'   The Results sheet is the page that a person reads after a run. The
+'   calculation modules keep its figures in memory, so that they do not reach a
+'   worksheet (#475); the run writes them here.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Writes one row per risk class and component, the SBM total of each
+'   scenario, the capital requirement block with its heading, the time of the
+'   run with the error and warning counts and, when scenarios tie, the tie
+'   note.
+'
+' ERROR POLICY
+'   A missing sheet raises the error of GetSheet. Formatting errors are ignored
+'   (On Error Resume Next).
+'
+' DEPENDENCIES
+'   SbmCapital, SbmScenarioTotal (CORE_SBM), DrcTotal (CORE_DRC), RraoTotal,
+'   RraoBeforeMultiplier (CORE_RRAO), TotalScenario, TotalSbm,
+'   TotalSbmAfterMultiplier, TotalBeforeMultiplier, TotalRequirement
+'   (CORE_Total), RiskClassCode, ComponentName, ScenarioName (CORE_Config),
+'   LogErrorCount, LogWarningCount and the table helpers (CORE_Util),
+'   WriteKeyRow, WriteSectionHeading, StyleTotalRow, StyleNote.
+'
+' NOTES
+'   RunTotal must have run: the figures are those of its last call.
+'
+'   The binding scenario's total is in navy, because red would read as an error
+'   (#206).
+'
+'   Ties resolve in the order low, medium, high: a reporting convention, not a
+'   reading of CRR Article 325h(4), since the capital is the same (#29, item 5).
+'
+' UPDATED
+'   2026-12-13
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Output.WriteResultsOutput"
+
+    Dim ResultsSheet            As Object        'Results sheet
+    Dim BestScenario            As Long          'Binding scenario
+    Dim RowIndex                As Long          'Row being written
+    Dim ClassIndex              As Long          'Risk class being written
+    Dim ComponentIndex          As Long          'Component being written
+    Dim ScenarioIndex           As Long          'Scenario being written
+    Dim BlockRow                As Long          'Heading row of the requirement block
+    Dim TiedNames               As String        'Names of the tied scenarios
+    Dim TiedCount               As Long          'Number of tied scenarios
+
+'------------------------------------------------------------------------------
+' PREPARE THE SHEET
+'------------------------------------------------------------------------------
+    'Read the binding scenario
+        BestScenario = TotalScenario()
+    'Clear the sheet and write the header
+        Set ResultsSheet = GetSheet(SH_RESULTS)
+        ClearTableArea ResultsSheet
+        WriteTableHeader ResultsSheet, LAYOUT_HEADER_ROW, Array("Risk class", "Component", "Low", "Medium", "High"), _
+            COLOR_OUTPUT_HEADER
+
+'------------------------------------------------------------------------------
+' WRITE THE CAPITAL TABLE
+'------------------------------------------------------------------------------
+    'Write one row per risk class and component
+        RowIndex = LAYOUT_HEADER_ROW
+        For ClassIndex = 1 To RC_COUNT
+            For ComponentIndex = 1 To COMP_COUNT
+                RowIndex = RowIndex + 1
+                TableCell(ResultsSheet, RowIndex, 1).Value = RiskClassCode(ClassIndex)
+                TableCell(ResultsSheet, RowIndex, 2).Value = ComponentName(ComponentIndex)
+                For ScenarioIndex = SCEN_LOW To SCEN_HIGH
+                    TableCell(ResultsSheet, RowIndex, 2 + ScenarioIndex).Value = SbmCapital(ClassIndex, _
+                        ComponentIndex, ScenarioIndex)
+                Next ScenarioIndex
+            Next ComponentIndex
+        Next ClassIndex
+    'Write the SBM total of each scenario
+        RowIndex = RowIndex + 1
+        TableCell(ResultsSheet, RowIndex, 1).Value = "SBM total"
+        For ScenarioIndex = SCEN_LOW To SCEN_HIGH
+            TableCell(ResultsSheet, RowIndex, 2 + ScenarioIndex).Value = SbmScenarioTotal(ScenarioIndex)
+        Next ScenarioIndex
+    'Format the table and its total row
+        FormatDataRows ResultsSheet, LAYOUT_FIRST_DATA_ROW, RowIndex, 5, 3, "#,##0", False
+        StyleTotalRow ResultsSheet, RowIndex, 5
+    'Show the binding scenario's total in navy (#206)
+        On Error Resume Next
+        TableCell(ResultsSheet, RowIndex, 2 + BestScenario).Font.Color = COLOR_INPUT_HEADER
+        On Error GoTo 0
+
+'------------------------------------------------------------------------------
+' WRITE THE REQUIREMENT BLOCK
+'------------------------------------------------------------------------------
+    'Write the capital requirement rows
+        BlockRow = RowIndex + 2
+        WriteKeyRow ResultsSheet, BlockRow + 1, "Binding correlation scenario", ScenarioName(BestScenario)
+        WriteKeyRow ResultsSheet, BlockRow + 2, "SBM capital (max over scenarios)", TotalSbm()
+        WriteKeyRow ResultsSheet, BlockRow + 3, "SBM capital after the multiplier", TotalSbmAfterMultiplier()
+        WriteKeyRow ResultsSheet, BlockRow + 4, "DRC (non-securitization)", DrcTotal()
+        WriteKeyRow ResultsSheet, BlockRow + 5, "Residual risk add-on before multipliers", RraoBeforeMultiplier()
+        WriteKeyRow ResultsSheet, BlockRow + 6, "Residual risk add-on", RraoTotal()
+        WriteKeyRow ResultsSheet, BlockRow + 7, "Total before the multiplier", TotalBeforeMultiplier()
+        WriteKeyRow ResultsSheet, BlockRow + 8, "Total capital requirement", TotalRequirement()
+    'Format the rows
+        FormatDataRows ResultsSheet, BlockRow + 1, BlockRow + 8, 3, 3, "#,##0", False
+        StyleTotalRow ResultsSheet, BlockRow + 8, 3
+    'Add the heading after the rows, so that their borders do not replace its rule (#206)
+        WriteSectionHeading ResultsSheet, BlockRow, "Capital requirement", 3
+
+'------------------------------------------------------------------------------
+' WRITE THE NOTES
+'------------------------------------------------------------------------------
+    'Write the run note
+        TableCell(ResultsSheet, BlockRow + 10, 1).Value = "Last run " & Format(Now, "yyyy-mm-dd hh:mm:ss") & _
+            " - " & LogErrorCount() & " error(s), " & LogWarningCount() & " warning(s) on Log"
+        StyleNote TableCell(ResultsSheet, BlockRow + 10, 1), (LogErrorCount() > 0)
+    'List the scenarios that share the binding total
+        For ScenarioIndex = SCEN_LOW To SCEN_HIGH
+            If SbmScenarioTotal(ScenarioIndex) = SbmScenarioTotal(BestScenario) Then
+                TiedCount = TiedCount + 1
+                If TiedCount > 1 Then TiedNames = TiedNames & ", "
+                TiedNames = TiedNames & ScenarioName(ScenarioIndex)
+            End If
+        Next ScenarioIndex
+    'Write the tie note when several scenarios tie
+        If TiedCount > 1 Then
+            TableCell(ResultsSheet, BlockRow + 11, 1).Value = "Scenario tie (" & TiedNames & "): same SBM total, " & _
+                ScenarioName(BestScenario) & " reported; ties resolve in the order low, medium, high"
+            StyleNote TableCell(ResultsSheet, BlockRow + 11, 1), False
+        End If
+
+End Sub
+
 Private Sub WriteBucketHeader(ByVal ws As Object)
 
 '
@@ -599,6 +844,219 @@ Private Sub FormatBucketRows(ByVal ws As Object, ByVal nB As Long)
             TableCell(ws, LAYOUT_HEADER_ROW + nB, DRC_BUCKET_COL + 3)).NumberFormat = "0.0000"
         ws.Range(TableCell(ws, LAYOUT_FIRST_DATA_ROW, DRC_BUCKET_COL), _
             TableCell(ws, LAYOUT_HEADER_ROW + nB, DRC_BUCKET_COL)).NumberFormat = "@"
+        On Error GoTo 0
+
+End Sub
+
+Private Sub PutSummary(ByVal ws As Object, ByVal i As Long, ByVal item As String, ByVal value As Variant)
+
+'
+'------------------------------------------------------------------------------
+'                             WRITE A SUMMARY ROW
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Writes one item name and its value to a row of Out_Summary.
+'
+' INPUTS
+'   ws
+'     Out_Summary sheet
+'
+'   i
+'     Row number below the header
+'
+'   item, value
+'     The item name and its value
+'
+' RETURNS
+'   Nothing
+'
+' UPDATED
+'   2026-11-20
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' WRITE
+'------------------------------------------------------------------------------
+    'Write the item and its value
+        TableCell(ws, LAYOUT_HEADER_ROW + i, 1).Value = item
+        TableCell(ws, LAYOUT_HEADER_ROW + i, 2).Value = value
+
+End Sub
+
+Private Sub WriteKeyRow(ByVal ws As Object, ByVal r As Long, ByVal label As String, ByVal value As Variant)
+
+'
+'------------------------------------------------------------------------------
+'                               WRITE A KEY ROW
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Writes a label and a value of the capital requirement block and merges the
+'   label cells.
+'
+' INPUTS
+'   ws, r
+'     Sheet and row
+'
+'   label, value
+'     The label and its value
+'
+' RETURNS
+'   Nothing
+'
+' ERROR POLICY
+'   Formatting errors are ignored (On Error Resume Next).
+'
+' NOTES
+'   A scenario name aligns with the amounts (#206).
+'
+' UPDATED
+'   2026-11-20
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' WRITE
+'------------------------------------------------------------------------------
+    'Write the label and the value
+        TableCell(ws, r, 1).Value = label
+        TableCell(ws, r, 3).Value = value
+    'Align, merge and embolden, ignoring errors
+        On Error Resume Next
+        TableCell(ws, r, 3).HorizontalAlignment = -4152
+        ws.Range(TableCell(ws, r, 1), TableCell(ws, r, 2)).Merge
+        TableCell(ws, r, 1).Font.Bold = True
+        On Error GoTo 0
+
+End Sub
+
+Private Sub WriteSectionHeading(ByVal ws As Object, ByVal r As Long, ByVal text As String, ByVal nCols As Long)
+
+'
+'------------------------------------------------------------------------------
+'                           WRITE A SECTION HEADING
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Writes a heading with a rule under it, across a number of columns.
+'
+' INPUTS
+'   ws, r
+'     Sheet and row
+'
+'   text
+'     The heading
+'
+'   nCols
+'     Number of columns the rule spans
+'
+' RETURNS
+'   Nothing
+'
+' ERROR POLICY
+'   Formatting errors are ignored (On Error Resume Next).
+'
+' UPDATED
+'   2026-11-20
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' WRITE
+'------------------------------------------------------------------------------
+    'Write the heading text
+        TableCell(ws, r, 1).Value = text
+    'Format the text and draw the rule, ignoring errors
+        On Error Resume Next
+        With TableCell(ws, r, 1).Font
+            .Bold = True
+            .Size = 14
+            .Color = COLOR_INPUT_HEADER
+        End With
+        With ws.Range(TableCell(ws, r, 1), TableCell(ws, r, nCols)).Borders(9)
+            .LineStyle = 1
+            .Weight = -4138
+            .Color = COLOR_INPUT_HEADER
+        End With
+        ws.Rows(r).RowHeight = 30
+        On Error GoTo 0
+
+End Sub
+
+Private Sub StyleTotalRow(ByVal ws As Object, ByVal r As Long, ByVal nCols As Long)
+
+'
+'------------------------------------------------------------------------------
+'                              STYLE A TOTAL ROW
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Makes a row bold on the total fill.
+'
+' INPUTS
+'   ws, r
+'     Sheet and row
+'
+'   nCols
+'     Number of columns to style
+'
+' RETURNS
+'   Nothing
+'
+' ERROR POLICY
+'   Formatting errors are ignored (On Error Resume Next).
+'
+' UPDATED
+'   2026-11-20
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' FORMAT
+'------------------------------------------------------------------------------
+    'Style the row, ignoring errors
+        On Error Resume Next
+        With ws.Range(TableCell(ws, r, 1), TableCell(ws, r, nCols))
+            .Font.Bold = True
+            .Interior.Color = COLOR_TOTAL_FILL
+        End With
+        On Error GoTo 0
+
+End Sub
+
+Private Sub StyleNote(ByVal cell As Object, ByVal isAlert As Boolean)
+
+'
+'------------------------------------------------------------------------------
+'                                 STYLE A NOTE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Formats a note cell in italics, as an alert or not.
+'
+' INPUTS
+'   cell
+'     The note cell
+'
+'   isAlert
+'     True for the alert colors
+'
+' RETURNS
+'   Nothing
+'
+' ERROR POLICY
+'   Formatting errors are ignored (On Error Resume Next).
+'
+' UPDATED
+'   2026-11-20
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' FORMAT
+'------------------------------------------------------------------------------
+    'Format the note, ignoring errors
+        On Error Resume Next
+        cell.Font.Italic = True
+        cell.Font.Size = 10
+        If isAlert Then
+            cell.Font.Color = COLOR_FAIL_TEXT
+            cell.Interior.Color = COLOR_FAIL_FILL
+        Else
+            cell.Font.Color = COLOR_NOTE
+        End If
         On Error GoTo 0
 
 End Sub

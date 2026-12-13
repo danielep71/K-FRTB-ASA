@@ -914,7 +914,7 @@ They do not come from a table of settings or parameters. `RUN-FAILED` shows them
 
 ### `Results`: Results
 
-Written by `M_Main.WriteResultsSheet`.
+Written by `CORE_Output.WriteResultsOutput`.
 
 **Capital by risk class**, from column C.
 
@@ -945,7 +945,7 @@ A heading two rows below `SBM total`, then eight rows with the label in column C
 
 ### `Out_Summary`: Calculation summary
 
-Written by `M_Main.WriteSummary`.
+Written by `CORE_Output.WriteSummaryOutput`.
 
 | Column | Caption | Key | Type | Unit | Meaning | Blank |
 | --- | --- | --- | --- | --- | --- | --- |

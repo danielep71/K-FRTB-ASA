@@ -298,6 +298,24 @@ class RepositoryTests(unittest.TestCase):
             callers = {key for key, called in access.calls.items() if f"CORE_Output.{writer}" in called}
             self.assertEqual(callers, {"M_Main.ExecuteRun"})
 
+    def test_the_total_has_a_calculation_module_and_the_output_layer_writes_it(self) -> None:
+        loaded = sheet_access.load(ROOT)
+        access = sheet_access.analyze(sheet_access.read_modules(ROOT))
+        self.assertTrue(loaded["steps"][6]["done"])
+        self.assertIn("CORE_Total", loaded["calculation_modules"])
+        self.assertEqual([key for key in access.reaching if key.startswith("CORE_Total.")], [])
+        for writer in ("WriteSummaryOutput", "WriteResultsOutput"):
+            self.assertIn(f"CORE_Output.{writer}", access.reaching)
+            self.assertIn("CORE_Total.TotalRequirement", access.calls[f"CORE_Output.{writer}"])
+            callers = {key for key, called in access.calls.items() if f"CORE_Output.{writer}" in called}
+            self.assertEqual(callers, {"M_Main.ExecuteRun"})
+        runners = {key for key, called in access.calls.items() if "CORE_Total.RunTotal" in called}
+        self.assertEqual(runners, {"M_Main.ExecuteRun"})
+        # The multipliers are applied in the calculation module alone
+        for name in ("CORE_Params.SbmMultiplier", "CORE_Params.MarketRiskMultiplier"):
+            users = {key for key, called in access.calls.items() if name in called}
+            self.assertEqual(users, {"CORE_Total.RunTotal"})
+
     def test_a_sheet_read_added_to_the_engine_fails(self) -> None:
         source = sheet_access.read_modules(ROOT)
         text = (ROOT / "src/modules/CORE_Config.bas").read_bytes().decode("ascii")

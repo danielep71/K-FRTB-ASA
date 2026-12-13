@@ -5,13 +5,14 @@
     "CORE_Params",
     "CORE_RRAO",
     "CORE_SBM",
+    "CORE_Total",
     "CORE_Util"
   ],
   "other_modules": {
     "CORE_Input": "The input layer: reads the rows of the five input sheets into arrays for the calculation modules",
-    "CORE_Output": "The output layer: writes what the calculation modules hold in memory to the output sheets; today the `Log`, `Out_Buckets`, `Out_RiskClass` and `Out_DRC`",
+    "CORE_Output": "The output layer: writes what the calculation modules hold in memory to the output sheets: `Results`, `Out_Summary`, `Out_RiskClass`, `Out_Buckets`, `Out_DRC` and the `Log`",
     "M_Dev": "Development macros, left out of the production build",
-    "M_Main": "The run, **Validate inputs**, **Clear outputs**, the ribbon and the buttons; it also holds the total and the writers of `Out_Summary` and `Results` until step 7",
+    "M_Main": "The run, **Validate inputs**, **Clear outputs**, the ribbon and the buttons",
     "M_Setup": "Builds the workbook: the sheets, the default parameters, the sample and the expected values"
   },
   "steps": [
@@ -54,8 +55,8 @@
     {
       "id": 7,
       "title": "The total",
-      "what": "The best scenario, the multipliers and the total move from `M_Main.WriteSummary` to a calculation module; the output layer writes `Out_Summary` and `Results`. `M_Main` is not a calculation module, so this step has no procedure in the tables",
-      "done": false
+      "what": "`CORE_Total.RunTotal`, a new calculation module, finds the binding scenario and applies the multipliers, where `M_Main.WriteSummary` did; `CORE_Output.WriteSummaryOutput` and `CORE_Output.WriteResultsOutput` write `Out_Summary` and `Results`. `M_Main` is not a calculation module, so this step had no procedure in the tables",
+      "done": true
     },
     {
       "id": 8,
