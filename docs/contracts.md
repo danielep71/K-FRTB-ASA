@@ -318,9 +318,9 @@ The procedures that read every table raise these.
 
 | Raised by | When | Message |
 | --- | --- | --- |
-| `CORE_Util.ReadTable` | The sheet has no cell in column C, in its first 1,000 rows, whose text starts with the tag of the table in square brackets | `Table [{table}] not found on sheet {sheet}` |
-| `CORE_Util.ReadTable` | A row with a value in a column of the table has a blank first cell | `Blank key in [{table}] data row {row} ({sheet})` |
-| `CORE_Util.ReadTable` | A blank row is followed by a row with values before the next tag. Blank rows after the last row of a table are its end | `Blank data row in [{table}] data row {row} ({sheet})` |
+| `CORE_Input.ReadTaggedTable` | The sheet has no cell in column C, in its first 1,000 rows, whose text starts with the tag of the table in square brackets | `Table [{table}] not found on sheet {sheet}` |
+| `CORE_Input.ReadTaggedTable` | A row with a value in a column of the table has a blank first cell | `Blank key in [{table}] data row {row} ({sheet})` |
+| `CORE_Input.ReadTaggedTable` | A blank row is followed by a row with values before the next tag. Blank rows after the last row of a table are its end | `Blank data row in [{table}] data row {row} ({sheet})` |
 | `CORE_Util.KVNumber` | A `Code \| Value` table has no row for a key that must be a number | `Missing parameter {key} ({sheet})` |
 | `CORE_Util.KVNumber` | The value of a key that must be a number is blank or not a number | `Invalid numeric parameter {key} ({sheet})` |
 | `CORE_Util.KVBool` | The value of a switch is neither blank nor a flag: a Boolean cell, or the text `TRUE`, `YES`, `Y`, `1`, `-1`, `FALSE`, `NO`, `N` or `0` in any case. A blank switch is `FALSE` | `Invalid flag parameter {key} ({sheet}): use TRUE or FALSE` |
@@ -906,6 +906,7 @@ They do not come from a table of settings or parameters. `RUN-FAILED` shows them
 | Raised by | When | Message |
 | --- | --- | --- |
 | `CORE_Util.GetSheet` | A sheet the run reads or writes is missing or was renamed. Not run: the tests do not delete a sheet | `Sheet not found: {sheet}` |
+| `CORE_Util.ParameterTable` | A loader asks for a table that the input layer did not read. No example reaches it: the input layer reads the tables that `CORE_Params.ParameterTableNames` lists, and a check of the repository compares that list with the tables the loaders ask for | `Table [{table}] of sheet {sheet} was not read` |
 | `CORE_Util.SetProtection` | A sheet or the structure of the workbook is protected with a password of its own, so the run cannot lift the protection to write the outputs. Not run: no example protects a sheet with a password | `{what}Remove it (Review > Unprotect Sheet or Protect Workbook) and run again: the workbook itself needs no password.` |
 | `CORE_Util.ToDouble` | Text that is not a number reaches the conversion to a number. No example reaches it: the rules of the sheets and the tables check a value before they convert it | `Invalid numeric value; use a numeric cell or dot-decimal text` |
 | `CORE_Util.WriteOutputPlaceholder` | The empty state of a sheet that is not an output is asked for. No example reaches it: the callers name the six outputs | `Not an output sheet: {sheet}` |

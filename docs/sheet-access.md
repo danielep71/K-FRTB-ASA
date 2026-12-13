@@ -24,7 +24,7 @@ module can only get such a value from a procedure the check already counts, or f
 
 ## Plan
 
-33 procedures of the calculation modules reach a worksheet.
+20 procedures of the calculation modules reach a worksheet.
 
 | Step | What moves | State | Procedures to move |
 | --- | --- | --- | --- |
@@ -35,7 +35,7 @@ module can only get such a value from a procedure the check already counts, or f
 | 5. Sensitivity inputs | `CORE_Input.ReadInputRows` reads `In_Delta`, `In_Vega` and `In_Curvature` into arrays, with a number that shows TRUE or FALSE in the flag column of `In_Curvature` read as that flag; the three loaders of `CORE_SBM` work on the arrays and name each finding by the ID of its row | Done | 0 |
 | 6. Sensitivity outputs | `RunSBM` keeps the bucket rows in memory; `CORE_Output.WriteSbmBucketOutput` and `CORE_Output.WriteSbmRiskClassOutput` write `Out_Buckets` and `Out_RiskClass` from the rows that `CORE_SBM` returns | Done | 0 |
 | 7. The total | `CORE_Total.RunTotal`, a new calculation module, finds the binding scenario and applies the multipliers, where `M_Main.WriteSummary` did; `CORE_Output.WriteSummaryOutput` and `CORE_Output.WriteResultsOutput` write `Out_Summary` and `Results`. `M_Main` is not a calculation module, so this step had no procedure in the tables | Done | 0 |
-| 8. Parameters | The input layer reads the tagged tables of `Control` and the `P_*` sheets into arrays; the loaders of `CORE_Params` work on the arrays | Open | 13 |
+| 8. Parameters | `CORE_Input.ReadParameterTables` reads the 29 tagged tables of `Control` and the `P_*` sheets, which `CORE_Params.ParameterTableNames` lists, into arrays; the loaders of `CORE_Params` take the tables as an argument (`CORE_Util.ParameterTable`, `CORE_Util.ParameterKeyValues`). A problem met while a table is read stays with the table and stops the run when a loader asks for it, so the first problem in load order is the one reported, as before | Done | 0 |
 | 9. The helpers of `CORE_Util` | The procedures of `CORE_Util` that hold a sheet move to the sheet layer, and `CORE_Util` keeps the conversions and the lists. The tables are then empty; an Excel check and the run time of the large portfolio of #438 close the plan | Open | 20 |
 
 ## Calculation modules
@@ -50,20 +50,7 @@ None of its 6 procedures reaches a worksheet.
 
 ### CORE_Params
 
-10 of its 65 procedures reach a worksheet.
-
-| Procedure | What it reads or writes | How it reaches a worksheet | Step |
-| --- | --- | --- | --- |
-| `LoadAllParameters` | Calls the nine loaders | Calls: `LoadCommodity`, `LoadCsr`, `LoadDrc`, `LoadEquity`, `LoadFx`, `LoadGeneral`, `LoadGirr`, `LoadRrao`, `LoadSettings` | 8 |
-| `LoadSettings` | Reads `[SETTINGS]` of `Control` | Calls: `CORE_Util.ReadKeyValues` | 8 |
-| `LoadGeneral` | Reads the tables of `P_General` | Calls: `CORE_Util.ReadKeyValues`, `CORE_Util.ReadTable` | 8 |
-| `LoadGirr` | Reads the tables of `P_GIRR` | Calls: `CORE_Util.ReadKeyValues`, `CORE_Util.ReadTable` | 8 |
-| `LoadCsr` | Reads the tables of `P_CSR` | Calls: `CORE_Util.ReadKeyValues`, `CORE_Util.ReadTable` | 8 |
-| `LoadEquity` | Reads the tables of `P_EQ` | Calls: `CORE_Util.ReadKeyValues`, `CORE_Util.ReadTable` | 8 |
-| `LoadCommodity` | Reads the tables of `P_COM` | Calls: `CORE_Util.ReadKeyValues`, `CORE_Util.ReadTable` | 8 |
-| `LoadFx` | Reads the tables of `P_FX` | Calls: `CORE_Util.ReadKeyValues`, `CORE_Util.ReadTable` | 8 |
-| `LoadDrc` | Reads the tables of `P_DRC` | Calls: `CORE_Util.ReadKeyValues`, `CORE_Util.ReadTable` | 8 |
-| `LoadRrao` | Reads `[RRAO_RW]` of `P_RRAO` | Calls: `CORE_Util.ReadTable` | 8 |
+None of its 67 procedures reaches a worksheet.
 
 ### CORE_RRAO
 
@@ -79,7 +66,7 @@ None of its 6 procedures reaches a worksheet.
 
 ### CORE_Util
 
-23 of its 58 procedures reach a worksheet.
+20 of its 57 procedures reach a worksheet.
 
 | Procedure | What it reads or writes | How it reaches a worksheet | Step |
 | --- | --- | --- | --- |
@@ -87,9 +74,6 @@ None of its 6 procedures reaches a worksheet.
 | `GetSheet` | Returns a sheet by its name | Its code: `As Object`, `ThisWorkbook`, `.Worksheets`. Calls: `SheetExists` | 9 |
 | `TableCell` | Returns the cell of a row and a table column | Its code: `As Object`, `.Cells` | 9 |
 | `ClearTableArea` | Clears the table area of a sheet | Its code: `As Object`, `.Range`, `.Cells`, `.Rows`, `.Clear`, `.Columns`, `.Font`, `.Name`, `.VerticalAlignment` | 9 |
-| `FindTagRow` | Finds the row of a tag on a parameter sheet | Its code: `As Object`, `.Cells`, `.Value` | 8 |
-| `ReadTable` | Reads a tagged table into an array | Its code: `As Object`, `.Value`, `.UsedRange`, `.Row`, `.Rows`. Calls: `FindTagRow`, `GetSheet`, `TableCell` | 8 |
-| `ReadKeyValues` | Reads a `Code \| Value` table into a collection and logs a repeated key | Calls: `ReadTable` | 8 |
 | `WriteTableHeader` | Writes and formats a header row | Its code: `As Object`, `.Value`, `.Range`, `.Font`, `.Bold`, `.Size`, `.Color`, `.Interior`, `.VerticalAlignment`, `.HorizontalAlignment`, `.WrapText`, `.Rows`, `.RowHeight`. Calls: `ExtendPrintArea`, `FormatBorders`, `TableCell` | 9 |
 | `WriteHeaderNotes` | Puts the notes on a header row | Its code: `As Object`, `.Comment`, `.Text`, `.ClearComments`, `.AddComment`, `.Shape`, `.Width`, `.Height`. Calls: `LiftSheetProtection`, `RestoreSheetProtection`, `TableCell` | 9 |
 | `FormatDataRows` | Formats data rows | Its code: `As Object`, `.Range`, `.Font`, `.Size`, `.RowHeight`, `.Interior`, `.Color`, `.Locked`, `.NumberFormat`. Calls: `ExtendPrintArea`, `FormatBorders`, `TableCell` | 9 |
@@ -113,7 +97,7 @@ These modules may reach a worksheet; the check does not limit them.
 
 | Module | Role |
 | --- | --- |
-| `CORE_Input` | The input layer: reads the rows of the five input sheets into arrays for the calculation modules |
+| `CORE_Input` | The input layer: reads the rows of the five input sheets and the tagged tables of `Control` and the `P_*` sheets into arrays for the calculation modules |
 | `CORE_Output` | The output layer: writes what the calculation modules hold in memory to the output sheets: `Results`, `Out_Summary`, `Out_RiskClass`, `Out_Buckets`, `Out_DRC` and the `Log` |
 | `M_Dev` | Development macros, left out of the production build |
 | `M_Main` | The run, **Validate inputs**, **Clear outputs**, the ribbon and the buttons |

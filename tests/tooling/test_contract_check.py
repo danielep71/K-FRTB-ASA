@@ -517,7 +517,8 @@ class ParameterTables(unittest.TestCase):
         self.assertIn("P_General [VEGA]: no VBA procedure CORE_Params.LoadVega", found)
 
     def test_a_table_read_in_another_way_fails(self) -> None:
-        source = replace_line('ReadTable(SH_P_GENERAL, "VEGA_RW"', 'ReadKeyValues(SH_P_GENERAL, "VEGA_RW"',
+        source = replace_line('ParameterTable(tables, SH_P_GENERAL, "VEGA_RW"',
+                              'ParameterKeyValues(tables, SH_P_GENERAL, "VEGA_RW"',
                               "CORE_Params.LoadGeneral")
         self.assertIn("P_General [VEGA_RW]: the VBA does not read the table as its kind says", errors(source=source))
 
@@ -554,13 +555,13 @@ class ParameterTables(unittest.TestCase):
 class Stops(unittest.TestCase):
     def test_every_error_the_source_raises_is_a_rule(self) -> None:
         written = contracts.raised(KNOWN["bodies"])
-        self.assertEqual(len(written), 69)
+        self.assertEqual(len(written), 70)
         self.assertTrue(all(item["message"] for item in written))
         parameters = DATA["parameters"]
         rules = parameters["stops"] + parameters["other_stops"] + [
             found for item in parameters["tables"] for found in item["rules"]]
         self.assertEqual({item["procedure"] for item in written}, {found["procedure"] for found in rules})
-        self.assertEqual(sum(len(found["messages"]) for found in rules), 69)
+        self.assertEqual(sum(len(found["messages"]) for found in rules), 70)
 
     def test_a_rule_the_source_does_not_raise_fails(self) -> None:
         def change(data: dict[str, Any]) -> None:
@@ -597,12 +598,12 @@ class Stops(unittest.TestCase):
         self.assertEqual(contracts.raised({"M.P": lines}), [{"procedure": "M.P", "message": "Blank key in [{}] data row {}"}])
 
     def test_the_keys_of_a_table_are_those_read_after_it(self) -> None:
-        bodies = {"M.Load": ['Set KeyValues = ReadKeyValues(SH_P_FX, "FX_PARAMS")',
+        bodies = {"M.Load": ['Set KeyValues = ParameterKeyValues(tables, SH_P_FX, "FX_PARAMS")',
                              'a = KVNumber(KeyValues, "RW", SH_P_FX)',
                              'If Not KeyExists(KeyValues, "ON") Then',
                              'b = KVBool(KeyValues, "ON", False)',
                              'n = ParseNumberList(KVText(KeyValues, "LIST", vbNullString), items)',
-                             'TableData = ReadTable(SH_P_FX, "FX_PAIRS", RowCount, ColumnCount)']}
+                             'TableData = ParameterTable(tables, SH_P_FX, "FX_PAIRS", RowCount, ColumnCount)']}
         reads = contracts.table_reads(bodies, {"SH_P_FX": "P_FX"})
         self.assertEqual(reads[("P_FX", "FX_PARAMS")], {
             "procedure": "M.Load", "key_value": True,

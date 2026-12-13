@@ -346,7 +346,7 @@ function Assert-TimeLeft {
 }
 
 function Find-TagRow {
-    # The row of a tagged table, as CORE_Util.FindTagRow finds it; that
+    # The row of a tagged table, as CORE_Input.FindTagRow finds it; that
     # module is private to the VBA project, so Application.Run cannot call it
     param($Sheet, [string]$Tag)
     for ($r = 1; $r -le 400; $r++) {
