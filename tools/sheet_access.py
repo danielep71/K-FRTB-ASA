@@ -97,13 +97,28 @@ def code_of(line: str) -> str:
     return STRING.sub('""', line).split("'", 1)[0]
 
 
+def logical_lines(text: str) -> list[str]:
+    """The code of a module, one statement per line: a line that ends with `` _`` continues on the next."""
+    lines: list[str] = []
+    held = ""
+    for line in text.replace("\r\n", "\n").split("\n"):
+        code = held + code_of(line).rstrip()
+        if code.endswith(" _") or code == "_":
+            held = code[:-1]
+            continue
+        held = ""
+        lines.append(code)
+    if held:
+        lines.append(held)
+    return lines
+
+
 def parse_module(name: str, text: str) -> list[Procedure]:
     """The declarations and the procedures of a module, with their code lines."""
     declarations = Procedure(name, DECLARATIONS, False)
     found = [declarations]
     current = declarations
-    for line in text.replace("\r\n", "\n").split("\n"):
-        code = code_of(line)
+    for code in logical_lines(text):
         start = PROCEDURE.match(code)
         if start:
             current = Procedure(name, start.group(2), (start.group(1) or "Public").lower() != "private")

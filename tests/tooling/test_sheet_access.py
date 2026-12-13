@@ -114,6 +114,18 @@ class SourceTests(unittest.TestCase):
         text = "Public Sub Paint(ByVal target As Variant)\n    With target\n        .Bold = True\n    End With\nEnd Sub\n"
         self.assertEqual(sheet_access.analyze(modules(CALC=text)).names["CALC.Paint"], [".Bold"])
 
+    def test_a_statement_continued_on_the_next_line_is_read_as_one(self) -> None:
+        text = (
+            "Public Function ReadCell(ByVal target As _\n    Object) As Variant\n    ReadCell = target\nEnd Function\n"
+            "Public Function Total(ByVal source As Variant) As Double\n    Total = source _\n        .Value\nEnd Function\n"
+            "Public Function Text() As String\n    Text = \"ends with _\"\n    Text = Text & \"x\" 'a comment _\nEnd Function\n"
+        )
+        access = sheet_access.analyze(modules(CALC=text))
+        self.assertEqual(access.names["CALC.ReadCell"], ["As Object"])
+        self.assertEqual(access.names["CALC.Total"], [".Value"])
+        self.assertEqual(access.names["CALC.Text"], [])
+        self.assertEqual(len(access.procedures), 3 + 1 + 4)
+
     def test_a_call_qualified_by_its_module_is_a_call_and_not_a_member(self) -> None:
         text = "Public Sub Run()\n    Dim Data As Variant\n    Data = SHEET.ReadRows(\"In_Delta\")\nEnd Sub\n"
         access = sheet_access.analyze(modules(CALC=text))
