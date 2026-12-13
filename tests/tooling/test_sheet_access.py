@@ -272,6 +272,22 @@ class RepositoryTests(unittest.TestCase):
         writers = {key for key, called in access.calls.items() if "CORE_Output.WriteDrcOutput" in called}
         self.assertEqual(writers, {"M_Main.ExecuteRun"})
 
+    def test_the_sensitivity_loaders_work_on_arrays_and_the_input_layer_reads_the_flag(self) -> None:
+        loaded = sheet_access.load(ROOT)
+        access = sheet_access.analyze(sheet_access.read_modules(ROOT))
+        self.assertTrue(loaded["steps"][4]["done"])
+        self.assertEqual([entry["procedure"] for entry in loaded["pending"] if entry["step"] == 5], [])
+        for name in ("ValidateSBM", "LoadDelta", "LoadVega", "LoadCurvature", "ValidateCommon", "IsNameSubType"):
+            self.assertNotIn(f"CORE_SBM.{name}", access.reaching)
+        self.assertNotIn("CORE_Util.IsBlankOrBool", access.reaching)
+        self.assertNotIn("CORE_Util.ToBool", access.reaching)
+        self.assertIn("CORE_Input.ShownFlag", access.calls["CORE_Input.ReadInputRows"])
+        self.assertIn(".Text", access.names["CORE_Input.ShownFlag"])
+        # The writers of Out_Buckets and Out_RiskClass keep RunSBM on the list until step 6
+        self.assertIn("CORE_SBM.RunSBM", access.reaching)
+        readers = {key for key, called in access.calls.items() if "CORE_Input.ReadInputRows" in called}
+        self.assertEqual(readers, {"M_Main.ExecuteRun", "M_Main.ExecuteValidation"})
+
     def test_a_sheet_read_added_to_the_engine_fails(self) -> None:
         source = sheet_access.read_modules(ROOT)
         text = (ROOT / "src/modules/CORE_Config.bas").read_bytes().decode("ascii")

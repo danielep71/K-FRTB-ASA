@@ -648,6 +648,56 @@ def test_drc_without_valid_rows_writes_the_headers_and_the_buckets(lo_default_pa
     assert summary["DRC_NONSEC"] == 0
 
 
+def test_sensitivity_rows_end_at_the_first_blank_row_and_name_their_id(lo_default_path, tmp_path):
+    # The input layer reads the rows of the three sensitivity sheets up to the first one whose first
+    # two cells are blank (#475): a row without an ID counts, a row below the blank one does not, and
+    # a finding names the sheet row and the ID of its row. In the flag column of In_Curvature a
+    # number that shows TRUE or FALSE is that flag, and a plain number is rejected (#144)
+    rows = {
+        "In_Delta": [["S1", "EQ", 8, "A", "SPOT", None, 1000],
+                     [None, "EQ", 8, "B", "SPOT", None, -500],
+                     [" 007 ", "EQ", 99, "A", "SPOT", None, 1000],
+                     [12345, "EQ", 8, "A", "SPOT", None, "abc"],
+                     [None] * 7,
+                     ["S6", "EQ", 8, "C", "SPOT", None, 9_000_000]],
+        "In_Vega": [["V1", "EQ", 8, "A", None, 1, None, 1000],
+                    [None, "EQ", 8, "A", "REPO", 1, None, 1000],
+                    [None] * 8,
+                    ["V4", "EQ", 8, "B", None, 1, None, 9_000_000]],
+        "In_Curvature": [["C1", "FX", "USD", "USD", None, 1000, 1000, " true "],
+                         ["C2", "FX", "JPY", "JPY", None, 9000, 6000, 2],
+                         ["C3", "FX", "GBP", "GBP", None, 3000, 2000, 0],
+                         ["C4", "FX", "GBP", "GBP", None, 1000, 1000, 1],
+                         ["C5", "FX", "GBP", "GBP", None, 1000, 1000, 5],
+                         [None] * 8,
+                         ["C7", "FX", "USD", "USD", None, 9_000_000, 9_000_000, None]],
+    }
+
+    def edit(wb):
+        for row in wb["Control"].iter_rows(min_row=1, min_col=FIRST_COL):
+            if row[0].value == "FX_CURVATURE_DIVISOR":
+                row[1].value = True
+        flags = wb["In_Curvature"]
+        flags.cell(FIRST_DATA_ROW + 1, FIRST_COL + 7).number_format = cases.BOOLEAN_FORMAT
+        flags.cell(FIRST_DATA_ROW + 2, FIRST_COL + 7).number_format = cases.BOOLEAN_FORMAT
+        flags.cell(FIRST_DATA_ROW + 4, FIRST_COL + 7).number_format = "0.00"
+
+    result = run_rows(lo_default_path, tmp_path, "sbm-rows", rows, edit)
+    assert reconcile(result) == []
+    found = [(r[1], r[3], r[4], r[5], r[6]) for r in log_rows(result, "ERROR")]
+    assert found == [("In_Delta row 8", 8, "007", "SBM-BUCKET-INVALID", "Bucket"),
+                     ("In_Delta row 9", 9, "12345", "SBM-DELTA-NOT-NUMERIC", "Sensitivity"),
+                     ("In_Vega row 7", 7, None, "SBM-EQ-SUBTYPE", "Sub-type"),
+                     ("In_Curvature row 9", 9, "C4", "SBM-REF-REPORTING-CCY", "References reporting ccy"),
+                     ("In_Curvature row 10", 10, "C5", "SBM-REF-REPORTING-CCY", "References reporting ccy")]
+    # The two delta rows of bucket 8 are both in: the one without an ID counts, the one below the blank row does not
+    delta = bucket_rows(result, "EQ", "DELTA")
+    assert set(delta) == {"8"}
+    # USD and JPY reference the reporting currency and keep their CVR; GBP shows FALSE and is divided by 1.5
+    curvature = {str(r[3]) for r in sheet_rows(result, "Out_Buckets") if r[:3] == ("FX", "CURVATURE", "MEDIUM")}
+    assert curvature == {"USD", "JPY", "GBP"}
+
+
 RRAO_ROWS: list[list[Any]] = [
     ["R1", "EXOTIC", 5_000_000], ["R2", "REALIZED_VOL", 1_000_000], ["R3", "BERMUDAN", 2_000_000],
     ["R4", "CMS_SPREAD", 3_000_000], ["R5", "EXOTIC_HEDGE", 4_000_000], ["R6", "OTHER_HEDGE", 6_000_000],

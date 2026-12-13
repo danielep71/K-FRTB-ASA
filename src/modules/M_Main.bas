@@ -1204,9 +1204,10 @@ Private Function ExecuteValidation() As Boolean
 '     - marks the workbook busy and captures the screen updating and calculation
 '       settings
 '     - opens a write window and empties the log kept in memory
-'     - loads the parameters and reads the rows of SBM, DRC and RRAO without
-'       calculating (ValidateSBM, RunDRC with validateOnly on the rows of In_DRC and
-'       RunRRAO on the rows of In_RRAO, both as ReadInputRows returns them)
+'     - loads the parameters and validates the rows of SBM, DRC and RRAO without
+'       calculating (ValidateSBM on the rows of In_Delta, In_Vega and In_Curvature,
+'       RunDRC with validateOnly on the rows of In_DRC and RunRRAO on the rows of
+'       In_RRAO, all as ReadInputRows returns them)
 '     - logs the counts, or the error that stopped it, and writes the lines of the
 '       log to the Log sheet (WriteLog), in both cases
 '     - closes the write window, restores the settings and marks the workbook idle
@@ -1240,8 +1241,14 @@ Private Function ExecuteValidation() As Boolean
     Dim Opened                  As Boolean       'True once the write window is open
     Dim ErrorNumber             As Long          'Primary error; 0 for none
     Dim ErrorDescription        As String        'Description of the primary error
-    Dim InputRows               As Variant       'Rows of an input sheet, read for a calculation module
+    Dim InputRows               As Variant       'Rows of In_DRC, then of In_RRAO, read for their calculation module
     Dim InputCount              As Long          'Number of those rows
+    Dim DeltaRows               As Variant       'Rows of In_Delta
+    Dim DeltaCount              As Long          'Number of those rows
+    Dim VegaRows                As Variant       'Rows of In_Vega
+    Dim VegaCount               As Long          'Number of those rows
+    Dim CurvatureRows           As Variant       'Rows of In_Curvature, with the flag of each row resolved
+    Dim CurvatureCount          As Long          'Number of those rows
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
@@ -1263,7 +1270,10 @@ Private Function ExecuteValidation() As Boolean
         LogMessage "INFO", "ValidateInputs", APP_NAME & " " & APP_VERSION & " input validation started", _
             findingCode:="RUN-VALIDATION-STARTED"
         LoadAllParameters
-        ValidateSBM
+        DeltaRows = ReadInputRows(SH_IN_DELTA, SBM_DELTA_COLUMNS, DeltaCount)
+        VegaRows = ReadInputRows(SH_IN_VEGA, SBM_VEGA_COLUMNS, VegaCount)
+        CurvatureRows = ReadInputRows(SH_IN_CURV, SBM_CURV_COLUMNS, CurvatureCount, SBM_CURV_FLAG_COLUMN)
+        ValidateSBM DeltaRows, DeltaCount, VegaRows, VegaCount, CurvatureRows, CurvatureCount
         InputRows = ReadInputRows(SH_IN_DRC, DRC_INPUT_COLUMNS, InputCount)
         RunDRC InputRows, InputCount, True
         InputRows = ReadInputRows(SH_IN_RRAO, RRAO_INPUT_COLUMNS, InputCount)
@@ -2590,10 +2600,10 @@ Private Function ExecuteRun() As Boolean
 '     settings
 '     - opens a write window, clears the outputs and empties the log kept in
 '     memory
-'     - loads the parameters, runs SBM, DRC and RRAO, the last two on the rows
-'     of In_DRC and In_RRAO that ReadInputRows returns, writes Out_DRC
-'     (WriteDrcOutput) after the DRC, writes the summary and writes the lines of
-'     the log to the Log sheet (WriteLog)
+'     - loads the parameters, runs SBM, DRC and RRAO, each on the rows of its
+'     input sheets that ReadInputRows returns, writes Out_DRC (WriteDrcOutput)
+'     after the DRC, writes the summary and writes the lines of the log to the
+'     Log sheet (WriteLog)
 '     - on an error, stores it in the status, logs it, writes the lines of the
 '     log and clears the result sheets again
 '     - closes the write window, restores the settings and marks the run idle
@@ -2629,8 +2639,14 @@ Private Function ExecuteRun() As Boolean
     Dim Opened                  As Boolean       'True once the write window is open
     Dim ErrorNumber             As Long          'Primary error; 0 for none
     Dim ErrorDescription        As String        'Description of the primary error
-    Dim InputRows               As Variant       'Rows of an input sheet, read for a calculation module
+    Dim InputRows               As Variant       'Rows of In_DRC, then of In_RRAO, read for their calculation module
     Dim InputCount              As Long          'Number of those rows
+    Dim DeltaRows               As Variant       'Rows of In_Delta
+    Dim DeltaCount              As Long          'Number of those rows
+    Dim VegaRows                As Variant       'Rows of In_Vega
+    Dim VegaCount               As Long          'Number of those rows
+    Dim CurvatureRows           As Variant       'Rows of In_Curvature, with the flag of each row resolved
+    Dim CurvatureCount          As Long          'Number of those rows
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
@@ -2653,7 +2669,10 @@ Private Function ExecuteRun() As Boolean
         ResetLog
         LogMessage "INFO", "RunFRTB", APP_NAME & " " & APP_VERSION & " started", findingCode:="RUN-STARTED"
         LoadAllParameters
-        RunSBM
+        DeltaRows = ReadInputRows(SH_IN_DELTA, SBM_DELTA_COLUMNS, DeltaCount)
+        VegaRows = ReadInputRows(SH_IN_VEGA, SBM_VEGA_COLUMNS, VegaCount)
+        CurvatureRows = ReadInputRows(SH_IN_CURV, SBM_CURV_COLUMNS, CurvatureCount, SBM_CURV_FLAG_COLUMN)
+        RunSBM DeltaRows, DeltaCount, VegaRows, VegaCount, CurvatureRows, CurvatureCount
         InputRows = ReadInputRows(SH_IN_DRC, DRC_INPUT_COLUMNS, InputCount)
         RunDRC InputRows, InputCount
         WriteDrcOutput

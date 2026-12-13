@@ -293,6 +293,16 @@ Unreleased describe integrated work, not a published version.
   one write and not cell by cell; `WriteBucketHeader` and `FormatBucketRows` moved to `CORE_Output`
   with it. A finding of a row names the sheet row and the ID of its row. The results, `Out_DRC` and
   the `Log` are the same. The four procedures leave the list of the map, which has 46 procedures.
+- The sensitivities-based method validates arrays, and `CORE_SBM` no longer reads an input sheet
+  (#475, step 5 of the [plan](docs/sheet-access.md)). `M_Main` reads `In_Delta`, `In_Vega` and
+  `In_Curvature` with `CORE_Input.ReadInputRows` and passes the rows to `RunSBM` and `ValidateSBM`,
+  which now take them as arguments. `ReadInputRows` takes the column of a flag: there a number that
+  its cell shows as TRUE or FALSE, as a workbook saved by LibreOffice stores a Boolean, becomes that
+  flag, and a plain 1 or 0 stays a number that the row check rejects (#144). `IsBlankOrBoolCell`
+  and `CellBool` of `CORE_Util`, which read the cell, are gone; `CORE_SBM` tells the flag from its
+  value. A finding of a row names the sheet row and the ID of its row. The results, the output
+  sheets and the `Log` are the same. Six procedures leave the list of the map, which has 40
+  procedures.
 
 ### Fixed
 
