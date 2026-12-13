@@ -1004,7 +1004,7 @@ One row per bucket that holds a risk factor, for each risk class, component and 
 
 ### `Out_DRC`: Default risk calculation
 
-Written by `CORE_DRC.RunDRC`.
+Written by `CORE_Output.WriteDrcOutput`.
 
 **Obligors**, from column C.
 

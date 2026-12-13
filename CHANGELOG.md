@@ -299,6 +299,14 @@ Unreleased describe integrated work, not a published version.
   `CORE_Util.RowId` gives as the text the `Log` showed before. The results and the `Log` are the
   same. `RunRRAO` leaves the list of the map, which has 50 procedures. A workbook needs the new
   module `CORE_Input` too.
+- The default risk charge is calculated on an array, and `CORE_DRC` no longer reaches a worksheet
+  (#475, step 4 of the [plan](docs/sheet-access.md)). `M_Main` reads `In_DRC` with
+  `CORE_Input.ReadInputRows` and passes the rows to `RunDRC`, which now takes them as arguments and
+  keeps the obligor rows and the bucket rows of the run in memory (`DrcObligorRows`,
+  `DrcBucketRows`). The new `CORE_Output.WriteDrcOutput` writes `Out_DRC` from them, each table in
+  one write and not cell by cell; `WriteBucketHeader` and `FormatBucketRows` moved to `CORE_Output`
+  with it. A finding of a row names the sheet row and the ID of its row. The results, `Out_DRC` and
+  the `Log` are the same. The four procedures leave the list of the map, which has 46 procedures.
 
 ### Fixed
 

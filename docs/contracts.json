@@ -4780,7 +4780,7 @@
     {
       "sheet": "Out_DRC",
       "title": "Default risk calculation",
-      "procedure": "CORE_DRC.RunDRC",
+      "procedure": "CORE_Output.WriteDrcOutput",
       "tables": [
         {
           "name": "Obligors",

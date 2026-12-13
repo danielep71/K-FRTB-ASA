@@ -24,14 +24,14 @@ module can only get such a value from a procedure the check already counts, or f
 
 ## Plan
 
-50 procedures of the calculation modules reach a worksheet.
+46 procedures of the calculation modules reach a worksheet.
 
 | Step | What moves | State | Procedures to move |
 | --- | --- | --- | --- |
 | 1. The map and the check | This page and `tools/sheet_access.py`: the list of what reaches a worksheet, which only shrinks from here | Done | 0 |
 | 2. The `Log` | The calculation modules keep their findings in memory (`CORE_Util.LogMessage`); `CORE_Output.WriteLog` writes the `Log`, with the ID of each input row, at the end of a run or of a validation and when one fails | Done | 0 |
 | 3. RRAO | `CORE_Input.ReadInputRows` reads `In_RRAO` into an array; `RunRRAO` works on the array and names each finding by the ID of its row | Done | 0 |
-| 4. DRC | The input layer reads `In_DRC` into an array; `RunDRC` works on the array and keeps its buckets in memory; the output layer writes `Out_DRC` | Open | 4 |
+| 4. DRC | `CORE_Input.ReadInputRows` reads `In_DRC` into an array; `RunDRC` works on the array and keeps the obligor rows and the bucket rows in memory; `CORE_Output.WriteDrcOutput` writes `Out_DRC` | Done | 0 |
 | 5. Sensitivity inputs | The input layer reads `In_Delta`, `In_Vega` and `In_Curvature` into arrays, with the Boolean of a cell resolved; the three loaders of `CORE_SBM` work on the arrays | Open | 6 |
 | 6. Sensitivity outputs | `CORE_SBM` keeps the bucket rows and the risk class rows in memory; the output layer writes `Out_Buckets` and `Out_RiskClass` | Open | 7 |
 | 7. The total | The best scenario, the multipliers and the total move from `M_Main.WriteSummary` to a calculation module; the output layer writes `Out_Summary` and `Results`. `M_Main` is not a calculation module, so this step has no procedure in the tables | Open | 0 |
@@ -46,14 +46,7 @@ None of its 6 procedures reaches a worksheet.
 
 ### CORE_DRC
 
-4 of its 7 procedures reach a worksheet.
-
-| Procedure | What it reads or writes | How it reaches a worksheet | Step |
-| --- | --- | --- | --- |
-| `RunDRC` | Reads `In_DRC` cell by cell, logs the rows it rejects and the findings of an obligor, and calls the writers of `Out_DRC` | Its code: `As Object`, `.Value`. Calls: `FormatBucketRows`, `WriteBucketHeader`, `WriteDrcOutput`, `CORE_Util.GetSheet`, `CORE_Util.TableCell` | 4 |
-| `WriteDrcOutput` | Writes the obligor rows of `Out_DRC` and formats them | Its code: `As Object`, `.Value`, `.Range`, `.NumberFormat`. Calls: `CORE_Util.ClearTableArea`, `CORE_Util.FormatDataRows`, `CORE_Util.GetSheet`, `CORE_Util.TableCell`, `CORE_Util.WriteTableHeader` | 4 |
-| `WriteBucketHeader` | Writes and formats the header of the bucket table of `Out_DRC` | Its code: `As Object`, `.Value`, `.Range`, `.Font`, `.Bold`, `.Size`, `.Color`, `.Interior`, `.VerticalAlignment`, `.HorizontalAlignment`, `.WrapText`. Calls: `CORE_Util.FormatBorders`, `CORE_Util.TableCell` | 4 |
-| `FormatBucketRows` | Formats the bucket rows of `Out_DRC` | Its code: `As Object`, `.Range`, `.Font`, `.Size`, `.RowHeight`, `.NumberFormat`. Calls: `CORE_Util.FormatBorders`, `CORE_Util.TableCell` | 4 |
+None of its 6 procedures reaches a worksheet.
 
 ### CORE_Params
 
@@ -132,8 +125,8 @@ These modules may reach a worksheet; the check does not limit them.
 
 | Module | Role |
 | --- | --- |
-| `CORE_Input` | The input layer: reads the rows of the input sheets into arrays for the calculation modules; today `In_RRAO` |
-| `CORE_Output` | The output layer: writes what the calculation modules hold in memory to the output sheets; today the `Log` |
+| `CORE_Input` | The input layer: reads the rows of the input sheets into arrays for the calculation modules; today `In_DRC` and `In_RRAO` |
+| `CORE_Output` | The output layer: writes what the calculation modules hold in memory to the output sheets; today the `Log` and `Out_DRC` |
 | `M_Dev` | Development macros, left out of the production build |
 | `M_Main` | The run, **Validate inputs**, **Clear outputs**, the ribbon and the buttons; it also holds the total and the writers of `Out_Summary` and `Results` until step 7 |
 | `M_Setup` | Builds the workbook: the sheets, the default parameters, the sample and the expected values |
