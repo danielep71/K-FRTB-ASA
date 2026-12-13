@@ -4952,8 +4952,13 @@ Private Sub WriteSampleDrc()
 ' ERROR POLICY
 '   The writes raise normally.
 '
+' NOTES
+'   The two sovereigns, J001 and J002, are central governments of Member States in their
+'   domestic currency: 0% under the standardized approach for credit risk (CRR Article
+'   114(4)), so their credit quality is ZERO_RW, the 0% of Article 325y(2) (#497).
+'
 ' UPDATED
-'   2026-12-12
+'   2026-12-13
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -4969,8 +4974,8 @@ Private Sub WriteSampleDrc()
     'Locate the sheet
         Set DrcSheet = GetSheet(SH_IN_DRC)
     'Write the DRC positions
-        PutSample DrcSheet, 1, Array("J001", "ITALY", "SOV", "CQS3", "SENIOR", 10000000, 9800000, 5, "", "BTP long")
-        PutSample DrcSheet, 2, Array("J002", "GERMANY", "SOV", "CQS1", "SENIOR", -5000000, -5100000, 10, "", "Bund short")
+        PutSample DrcSheet, 1, Array("J001", "ITALY", "SOV", "ZERO_RW", "SENIOR", 10000000, 9800000, 5, "", "BTP long")
+        PutSample DrcSheet, 2, Array("J002", "GERMANY", "SOV", "ZERO_RW", "SENIOR", -5000000, -5100000, 10, "", "Bund short")
         PutSample DrcSheet, 3, Array("J003", "BANK_A", "CORP", "CQS2", "SENIOR", 4000000, 4050000, 3, "", "Senior bond")
         PutSample DrcSheet, 4, Array("J004", "BANK_A", "CORP", "CQS2", "EQUITY", 2000000, 2000000, 1, "", "Shares")
         PutSample DrcSheet, 5, Array("J005", "BANK_A", "CORP", "CQS2", "SENIOR", -3000000, -3020000, 0.5, "", "Short senior bond")
@@ -5155,11 +5160,11 @@ Private Function WriteExpectedRows(ByVal ws As Object, ByVal r As Long) As Long
     PutRow ws, r + 2, Array("SBM_HIGH", 2725089.220596, Empty, Empty, Empty, "SBM", "Sum over risk classes of delta, vega and curvature, high scenario", "CRR Article 325h(3); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
     PutRow ws, r + 3, Array("SBM", 2937970.734435, Empty, Empty, Empty, "SBM", "The largest of the three scenario totals", "CRR Article 325h(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
     PutRow ws, r + 4, Array("SBM_AFTER_MULTIPLIER", 2644173.660991, Empty, Empty, Empty, "SBM", "SBM times the multiplier of the sensitivities-based method", "Delegated Regulation (EU) 2026/1221, Article 495s(1); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 5, Array("DRC_NONSEC", 613939.396433, Empty, Empty, Empty, "DRC", "Default risk capital of non-securitizations, sum of the buckets", "CRR Articles 325w-325y; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 5, Array("DRC_NONSEC", 188542.535446, Empty, Empty, Empty, "DRC", "Default risk capital of non-securitizations, sum of the buckets", "CRR Articles 325w-325y; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
     PutRow ws, r + 6, Array("RRAO_BEFORE_MULTIPLIER", 77500, Empty, Empty, Empty, "RRAO", "Gross notional times the risk weight of the category", "CRR Article 325u; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
     PutRow ws, r + 7, Array("RRAO", 77500, Empty, Empty, Empty, "RRAO", "Gross notional times the risk weight and the multiplier of the category", "CRR Article 325u; Delegated Regulation (EU) 2026/1221, Article 495p; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 8, Array("TOTAL_BEFORE_MULTIPLIER", 3335613.057424, Empty, Empty, Empty, "Total", "SBM after its multiplier plus DRC plus RRAO", "CRR Article 325c(2); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 9, Array("TOTAL", 3335613.057424, Empty, Empty, Empty, "Total", "The total times the multiplier of the total requirement", "CRR Article 325c(2); Delegated Regulation (EU) 2026/1221, Article 495v; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 8, Array("TOTAL_BEFORE_MULTIPLIER", 2910216.196437, Empty, Empty, Empty, "Total", "SBM after its multiplier plus DRC plus RRAO", "CRR Article 325c(2); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 9, Array("TOTAL", 2910216.196437, Empty, Empty, Empty, "Total", "The total times the multiplier of the total requirement", "CRR Article 325c(2); Delegated Regulation (EU) 2026/1221, Article 495v; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
     PutRow ws, r + 10, Array("GIRR|DELTA|LOW", 42725.869131, Empty, Empty, Empty, "SBM | GIRR | Delta", "Delta capital of GIRR, low scenario", "CRR Articles 325l, 325ae-325ag; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
     PutRow ws, r + 11, Array("GIRR|DELTA|MEDIUM", 40291.106982, Empty, Empty, Empty, "SBM | GIRR | Delta", "Delta capital of GIRR, medium scenario", "CRR Articles 325l, 325ae-325ag; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
     PutRow ws, r + 12, Array("GIRR|DELTA|HIGH", 37699.425867, Empty, Empty, Empty, "SBM | GIRR | Delta", "Delta capital of GIRR, high scenario", "CRR Articles 325l, 325ae-325ag; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
