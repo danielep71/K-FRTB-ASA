@@ -8,20 +8,33 @@ engine or replace the [methodology](../methodology.md).
 `FRTB_social_preview.png` (1280 x 640) is rendered from
 `FRTB_social_preview.html`.
 Its figures are the results of the synthetic sample portfolio with the
-default parameters and settings, as written by the reconciled VBA run:
-total 3,877,793, SBM 3,163,703 (low scenario), DRC 636,589, RRAO 77,500.
+default parameters and settings under the EU CRR3, as the independent
+reference gives them and the VBA run reproduces: total 2,910,216; SBM
+2,937,971 in the low scenario, the binding one, and 2,644,174 after the 0.9
+multiplier; DRC 188,543; RRAO 77,500. The three parts on the image are rounded
+to the unit, so they add up to the total within one unit.
 
-To render it again (Chromium, then crop to the 1280 x 640 frame):
+`python3 tools/social_preview.py`, which the repository check runs, fails when
+a figure of the HTML, the width of a scenario bar or the version is not the
+one of the expected values in `src/modules/M_Setup.bas` and of `APP_VERSION`,
+when the PNG is not 1280 x 640, and when the PNG was not rendered from the HTML
+as it is: the render stores the SHA-256 of the HTML in the PNG (#501).
+
+When the sample portfolio, the parameters, the engine or the version change
+the results, update the figures in the HTML until the check names no figure,
+then render the image again and look at it:
 
 ```sh
-chromium --headless=new --hide-scrollbars --window-size=1280,900 \
-  --virtual-time-budget=8000 --screenshot=preview.png \
-  file://$PWD/docs/assets/FRTB_social_preview.html
-convert preview.png -crop 1280x640+0+0 +repage docs/assets/FRTB_social_preview.png
+python3 tools/social_preview.py --render
 ```
 
-Update the figures when the sample portfolio, the parameters or the engine
-change the results.
+The render needs a Chromium browser, on the path or named with
+`--browser PATH` or in the variable `CHROME`, and the network, for the two
+fonts the HTML loads. Without the fonts the browser draws the image in its
+fallback fonts and the check still passes: it does not look at the image.
+
+The image set as the social preview in the repository settings is a copy that
+I upload by hand, so it changes only when I upload this file again.
 
 ## 🗺️ Market risk and CVA diagrams
 

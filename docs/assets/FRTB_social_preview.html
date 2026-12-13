@@ -7,7 +7,9 @@
 <style>body{margin:0}</style>
 </head>
 <body>
-<!-- Figures: synthetic sample portfolio of the workbook, default parameters, reporting currency EUR. -->
+<!-- Figures: synthetic sample portfolio of the workbook, default parameters, reporting currency EUR.
+     Each span with data-figure and each bar with data-bar is checked by tools/social_preview.py against the
+     expected values of the sample; the same tool renders FRTB_social_preview.png from this file. -->
 <div style="position: relative; width: 1280px; height: 640px; overflow: hidden; background-color: #060D1A; background-image: radial-gradient(ellipse 620px 420px at 900px 300px, rgba(45,227,167,0.16), transparent 70%), radial-gradient(ellipse 520px 380px at 1180px 80px, rgba(59,130,246,0.22), transparent 70%), linear-gradient(rgba(120,170,220,0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(120,170,220,0.06) 1px, transparent 1px); background-size: auto, auto, 40px 40px, 40px 40px; font-family: 'Barlow', sans-serif; color: #EAF2FF">
 
 <div style="position: absolute; left: 600px; top: 56px; width: 640px; height: 530px; transform: perspective(1400px) rotateY(-14deg) rotateX(4deg); transform-origin: left center; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto auto auto; gap: 14px">
@@ -15,17 +17,17 @@
 <div style="grid-row: span 2; display: flex; flex-direction: column; gap: 14px; padding: 20px 22px; background: rgba(13,27,48,0.92); border: 1px solid rgba(110,160,230,0.28); border-radius: 12px; box-shadow: 0 0 40px rgba(45,227,167,0.14)">
 <div style="display: flex; justify-content: space-between; align-items: center; font-size: 14px; color: #9DB1CF; letter-spacing: 0.06em">
 <span>SAMPLE PORTFOLIO</span>
-<span style="padding: 3px 9px; border: 1px solid #2DE3A7; border-radius: 999px; color: #2DE3A7; font-size: 12px">MAR21-23</span>
+<span style="padding: 3px 9px; border: 1px solid #2DE3A7; border-radius: 999px; color: #2DE3A7; font-size: 12px">EU CRR3</span>
 </div>
 <div style="display: flex; flex-direction: column; gap: 2px">
 <span style="font-size: 14px; color: #9DB1CF">Total capital requirement</span>
-<span style="font-family: 'JetBrains Mono', monospace; font-size: 46px; font-weight: 700; color: #2DE3A7; text-shadow: 0 0 22px rgba(45,227,167,0.45)">3,877,793</span>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 46px; font-weight: 700; color: #2DE3A7; text-shadow: 0 0 22px rgba(45,227,167,0.45)" data-figure="TOTAL">2,910,216</span>
 </div>
 <div style="display: flex; flex-direction: column; font-family: 'JetBrains Mono', monospace; font-size: 15px">
-<div style="display: flex; justify-content: space-between; padding: 7px 0; border-top: 1px solid rgba(110,160,230,0.18)"><span style="color: #9DB1CF">SBM</span><span>3,163,703</span></div>
-<div style="display: flex; justify-content: space-between; padding: 7px 0; border-top: 1px solid rgba(110,160,230,0.18)"><span style="color: #9DB1CF">DRC</span><span>636,589</span></div>
-<div style="display: flex; justify-content: space-between; padding: 7px 0; border-top: 1px solid rgba(110,160,230,0.18)"><span style="color: #9DB1CF">RRAO</span><span>77,500</span></div>
-<div style="display: flex; justify-content: space-between; padding: 7px 0; border-top: 1px solid rgba(110,160,230,0.18)"><span style="color: #9DB1CF">Scenario</span><span>LOW</span></div>
+<div style="display: flex; justify-content: space-between; padding: 7px 0; border-top: 1px solid rgba(110,160,230,0.18)"><span style="color: #9DB1CF">SBM × <span data-figure="SBM_MULTIPLIER">0.9</span></span><span data-figure="SBM_AFTER_MULTIPLIER">2,644,174</span></div>
+<div style="display: flex; justify-content: space-between; padding: 7px 0; border-top: 1px solid rgba(110,160,230,0.18)"><span style="color: #9DB1CF">DRC</span><span data-figure="DRC_NONSEC">188,543</span></div>
+<div style="display: flex; justify-content: space-between; padding: 7px 0; border-top: 1px solid rgba(110,160,230,0.18)"><span style="color: #9DB1CF">RRAO</span><span data-figure="RRAO">77,500</span></div>
+<div style="display: flex; justify-content: space-between; padding: 7px 0; border-top: 1px solid rgba(110,160,230,0.18)"><span style="color: #9DB1CF">Scenario</span><span data-figure="SCENARIO">LOW</span></div>
 <div style="display: flex; justify-content: space-between; padding: 7px 0; border-top: 1px solid rgba(110,160,230,0.18)"><span style="color: #9DB1CF">Log</span><span>0 errors</span></div>
 </div>
 <span style="font-size: 12px; color: #6F86A8">EUR · synthetic sample, default parameters</span>
@@ -33,8 +35,8 @@
 
 <div style="display: flex; flex-direction: column; gap: 12px; padding: 18px 20px; background: rgba(13,27,48,0.92); border: 1px solid rgba(110,160,230,0.28); border-radius: 12px">
 <span style="font-size: 14px; color: #9DB1CF; letter-spacing: 0.06em">SBM BY CORRELATION SCENARIO</span>
-<div style="display: flex; flex-direction: column; gap: 10px; font-family: 'JetBrains Mono', monospace"><div style="display: grid; grid-template-columns: 74px 1fr 92px; align-items: center; gap: 10px"><span style="font-size: 12px; color: #2DE3A7">LOW</span><div style="height: 12px; border-radius: 6px; background: #0A1424; overflow: hidden"><div style="width: 100.0%; height: 100%; border-radius: 6px; background: #2DE3A7"></div></div><span style="text-align: right; font-size: 13px">3,163,703</span></div><div style="display: grid; grid-template-columns: 74px 1fr 92px; align-items: center; gap: 10px"><span style="font-size: 12px; color: #9DB1CF">MEDIUM</span><div style="height: 12px; border-radius: 6px; background: #0A1424; overflow: hidden"><div style="width: 96.1%; height: 100%; border-radius: 6px; background: #3B82F6"></div></div><span style="text-align: right; font-size: 13px">3,039,394</span></div><div style="display: grid; grid-template-columns: 74px 1fr 92px; align-items: center; gap: 10px"><span style="font-size: 12px; color: #9DB1CF">HIGH</span><div style="height: 12px; border-radius: 6px; background: #0A1424; overflow: hidden"><div style="width: 92.7%; height: 100%; border-radius: 6px; background: #3B82F6"></div></div><span style="text-align: right; font-size: 13px">2,932,556</span></div></div>
-<div style="display: flex; justify-content: space-between; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #6F86A8"><span>max of 3</span><span>low · medium · high</span></div>
+<div style="display: flex; flex-direction: column; gap: 10px; font-family: 'JetBrains Mono', monospace"><div style="display: grid; grid-template-columns: 74px 1fr 92px; align-items: center; gap: 10px"><span style="font-size: 12px; color: #2DE3A7">LOW</span><div style="height: 12px; border-radius: 6px; background: #0A1424; overflow: hidden"><div data-bar="SBM_LOW" style="width: 100.0%; height: 100%; border-radius: 6px; background: #2DE3A7"></div></div><span style="text-align: right; font-size: 13px" data-figure="SBM_LOW">2,937,971</span></div><div style="display: grid; grid-template-columns: 74px 1fr 92px; align-items: center; gap: 10px"><span style="font-size: 12px; color: #9DB1CF">MEDIUM</span><div style="height: 12px; border-radius: 6px; background: #0A1424; overflow: hidden"><div data-bar="SBM_MEDIUM" style="width: 96.5%; height: 100%; border-radius: 6px; background: #3B82F6"></div></div><span style="text-align: right; font-size: 13px" data-figure="SBM_MEDIUM">2,835,874</span></div><div style="display: grid; grid-template-columns: 74px 1fr 92px; align-items: center; gap: 10px"><span style="font-size: 12px; color: #9DB1CF">HIGH</span><div style="height: 12px; border-radius: 6px; background: #0A1424; overflow: hidden"><div data-bar="SBM_HIGH" style="width: 92.8%; height: 100%; border-radius: 6px; background: #3B82F6"></div></div><span style="text-align: right; font-size: 13px" data-figure="SBM_HIGH">2,725,089</span></div></div>
+<div style="display: flex; justify-content: space-between; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #6F86A8"><span>max of 3</span><span>before the × <span data-figure="SBM_MULTIPLIER">0.9</span> multiplier</span></div>
 </div>
 
 <div style="display: flex; flex-direction: column; gap: 10px; padding: 18px 20px; background: rgba(13,27,48,0.92); border: 1px solid rgba(110,160,230,0.28); border-radius: 12px">
@@ -49,7 +51,7 @@
 
 <div style="grid-column: span 2; display: flex; flex-direction: column; gap: 8px; padding: 16px 20px; background: rgba(13,27,48,0.92); border: 1px solid rgba(110,160,230,0.28); border-radius: 12px">
 <span style="font-size: 14px; color: #9DB1CF; letter-spacing: 0.06em">SBM BY RISK CLASS · RECONCILED WITH THE REFERENCE</span>
-<div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; font-family: 'JetBrains Mono', monospace"><div style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 12px; color: #6F86A8">GIRR</span><span style="font-size: 15px; white-space: nowrap">417,055 <span style="color: #2DE3A7">&#10003;</span></span></div><div style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 12px; color: #6F86A8">CSR</span><span style="font-size: 15px; white-space: nowrap">127,844 <span style="color: #2DE3A7">&#10003;</span></span></div><div style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 12px; color: #6F86A8">EQ</span><span style="font-size: 15px; white-space: nowrap">1,570,589 <span style="color: #2DE3A7">&#10003;</span></span></div><div style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 12px; color: #6F86A8">COM</span><span style="font-size: 15px; white-space: nowrap">482,785 <span style="color: #2DE3A7">&#10003;</span></span></div><div style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 12px; color: #6F86A8">FX</span><span style="font-size: 15px; white-space: nowrap">565,431 <span style="color: #2DE3A7">&#10003;</span></span></div></div>
+<div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; font-family: 'JetBrains Mono', monospace"><div style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 12px; color: #6F86A8">GIRR</span><span style="font-size: 15px; white-space: nowrap"><span data-figure="GIRR">399,357</span> <span style="color: #2DE3A7">&#10003;</span></span></div><div style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 12px; color: #6F86A8">CSR</span><span style="font-size: 15px; white-space: nowrap"><span data-figure="CSR_NS">113,772</span> <span style="color: #2DE3A7">&#10003;</span></span></div><div style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 12px; color: #6F86A8">EQ</span><span style="font-size: 15px; white-space: nowrap"><span data-figure="EQ">1,502,832</span> <span style="color: #2DE3A7">&#10003;</span></span></div><div style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 12px; color: #6F86A8">COM</span><span style="font-size: 15px; white-space: nowrap"><span data-figure="COM">482,785</span> <span style="color: #2DE3A7">&#10003;</span></span></div><div style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 12px; color: #6F86A8">FX</span><span style="font-size: 15px; white-space: nowrap"><span data-figure="FX">439,225</span> <span style="color: #2DE3A7">&#10003;</span></span></div></div>
 </div>
 </div>
 
@@ -71,7 +73,7 @@
 <div style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 36px; line-height: 1.05; letter-spacing: 0.02em; color: #2DE3A7">MARKET RISK CAPITAL<br><span style="color: #FFFFFF">FRTB STANDARDIZED APPROACH</span></div>
 <div style="font-size: 21px; color: #B9C8DE">Visible sensitivities. Three scenarios. Reconciled results.</div>
 <div style="display: flex; align-items: center; gap: 18px; margin-top: 8px">
-<span style="padding: 10px 18px; border: 2px solid #2DE3A7; border-radius: 10px; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 20px; letter-spacing: 0.08em; color: #2DE3A7">PROTOTYPE 0.2.0</span>
+<span style="padding: 10px 18px; border: 2px solid #2DE3A7; border-radius: 10px; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 20px; letter-spacing: 0.08em; color: #2DE3A7">PROTOTYPE <span data-figure="VERSION">0.3.0</span></span>
 <span style="font-size: 18px; color: #9DB1CF">FRTB-SA · Excel / VBA workbook</span>
 </div>
 </div>

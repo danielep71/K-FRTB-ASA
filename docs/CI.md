@@ -92,6 +92,12 @@ after installation and all maintenance fixtures are offline.
   the list that no longer reaches a worksheet; on a module of `src/modules`
   that is in neither group; and on a `docs/sheet-access.md` that no longer
   matches. It reads the source as text and does not run it.
+- The [preview image](assets/README.md) shows the results of the sample
+  (#501): `tools/social_preview.py` fails on a figure, a scenario bar or a
+  version of `docs/assets/FRTB_social_preview.html` that is not the one of the
+  expected values in `M_Setup` and of `APP_VERSION`, on a PNG that is not
+  1280 x 640, and on a PNG that was not rendered from the HTML as it is. It
+  does not render the image and does not look at it.
 - Offline maintenance tests under `tests/tooling` cover malformed/duplicate
   configuration (including non-standard JSON numeric constants), binary policy,
   broken links, whitespace, unpinned actions, narrowed trigger
