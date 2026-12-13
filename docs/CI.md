@@ -83,6 +83,15 @@ after installation and all maintenance fixtures are offline.
   stops the run, or the other way round, and on a `docs/contracts.md` that no
   longer matches the JSON. It reads the source and the template: the examples
   are run by `tests/test_contracts.py` in the Prototype checks workflow.
+- The calculation modules reach a worksheet only where the
+  [map of worksheet access](sheet-access.md) says (#475):
+  `tools/sheet_access.py` fails on a procedure of a calculation module that
+  names an object of Excel, declares something `As Object`, reads a member
+  that is not one of a `Collection` or of `Err`, or calls a procedure that
+  does, and is not on the list of `docs/sheet-access.json`; on a procedure of
+  the list that no longer reaches a worksheet; on a module of `src/modules`
+  that is in neither group; and on a `docs/sheet-access.md` that no longer
+  matches. It reads the source as text and does not run it.
 - Offline maintenance tests under `tests/tooling` cover malformed/duplicate
   configuration (including non-standard JSON numeric constants), binary policy,
   broken links, whitespace, unpinned actions, narrowed trigger
