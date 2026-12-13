@@ -4417,7 +4417,7 @@
     {
       "sheet": "Results",
       "title": "Results",
-      "procedure": "M_Main.WriteResultsSheet",
+      "procedure": "CORE_Output.WriteResultsOutput",
       "tables": [
         {
           "name": "Capital by risk class",
@@ -4528,7 +4528,7 @@
     {
       "sheet": "Out_Summary",
       "title": "Calculation summary",
-      "procedure": "M_Main.WriteSummary",
+      "procedure": "CORE_Output.WriteSummaryOutput",
       "tables": [
         {
           "name": "Summary",

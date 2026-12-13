@@ -34,7 +34,7 @@ module can only get such a value from a procedure the check already counts, or f
 | 4. DRC | `CORE_Input.ReadInputRows` reads `In_DRC` into an array; `RunDRC` works on the array and keeps the obligor rows and the bucket rows in memory; `CORE_Output.WriteDrcOutput` writes `Out_DRC` | Done | 0 |
 | 5. Sensitivity inputs | `CORE_Input.ReadInputRows` reads `In_Delta`, `In_Vega` and `In_Curvature` into arrays, with a number that shows TRUE or FALSE in the flag column of `In_Curvature` read as that flag; the three loaders of `CORE_SBM` work on the arrays and name each finding by the ID of its row | Done | 0 |
 | 6. Sensitivity outputs | `RunSBM` keeps the bucket rows in memory; `CORE_Output.WriteSbmBucketOutput` and `CORE_Output.WriteSbmRiskClassOutput` write `Out_Buckets` and `Out_RiskClass` from the rows that `CORE_SBM` returns | Done | 0 |
-| 7. The total | The best scenario, the multipliers and the total move from `M_Main.WriteSummary` to a calculation module; the output layer writes `Out_Summary` and `Results`. `M_Main` is not a calculation module, so this step has no procedure in the tables | Open | 0 |
+| 7. The total | `CORE_Total.RunTotal`, a new calculation module, finds the binding scenario and applies the multipliers, where `M_Main.WriteSummary` did; `CORE_Output.WriteSummaryOutput` and `CORE_Output.WriteResultsOutput` write `Out_Summary` and `Results`. `M_Main` is not a calculation module, so this step had no procedure in the tables | Done | 0 |
 | 8. Parameters | The input layer reads the tagged tables of `Control` and the `P_*` sheets into arrays; the loaders of `CORE_Params` work on the arrays | Open | 13 |
 | 9. The helpers of `CORE_Util` | The procedures of `CORE_Util` that hold a sheet move to the sheet layer, and `CORE_Util` keeps the conversions and the lists. The tables are then empty; an Excel check and the run time of the large portfolio of #438 close the plan | Open | 20 |
 
@@ -73,6 +73,10 @@ None of its 3 procedures reaches a worksheet.
 
 None of its 31 procedures reaches a worksheet.
 
+### CORE_Total
+
+None of its 6 procedures reaches a worksheet.
+
 ### CORE_Util
 
 23 of its 58 procedures reach a worksheet.
@@ -110,7 +114,7 @@ These modules may reach a worksheet; the check does not limit them.
 | Module | Role |
 | --- | --- |
 | `CORE_Input` | The input layer: reads the rows of the five input sheets into arrays for the calculation modules |
-| `CORE_Output` | The output layer: writes what the calculation modules hold in memory to the output sheets; today the `Log`, `Out_Buckets`, `Out_RiskClass` and `Out_DRC` |
+| `CORE_Output` | The output layer: writes what the calculation modules hold in memory to the output sheets: `Results`, `Out_Summary`, `Out_RiskClass`, `Out_Buckets`, `Out_DRC` and the `Log` |
 | `M_Dev` | Development macros, left out of the production build |
-| `M_Main` | The run, **Validate inputs**, **Clear outputs**, the ribbon and the buttons; it also holds the total and the writers of `Out_Summary` and `Results` until step 7 |
+| `M_Main` | The run, **Validate inputs**, **Clear outputs**, the ribbon and the buttons |
 | `M_Setup` | Builds the workbook: the sheets, the default parameters, the sample and the expected values |

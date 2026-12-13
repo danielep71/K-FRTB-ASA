@@ -324,6 +324,16 @@ Unreleased describe integrated work, not a published version.
   calls after `RunSBM`, write `Out_Buckets` and `Out_RiskClass` in one pass each, where `CORE_SBM`
   wrote `Out_Buckets` cell by cell. The results, the output sheets and the `Log` are the same.
   The seven procedures of `CORE_SBM` leave the list of the map, which has 33 procedures.
+- The total has a calculation module, `CORE_Total`, and `M_Main` no longer calculates or writes a
+  result (#475, step 7 of the [plan](docs/sheet-access.md)). `CORE_Total.RunTotal` finds the
+  binding scenario, applies the multiplier of the sensitivities-based method, adds the three
+  components and applies the multiplier of the total, where `M_Main.WriteSummary` did;
+  `TotalScenario`, `TotalSbm`, `TotalSbmAfterMultiplier`, `TotalBeforeMultiplier` and
+  `TotalRequirement` return the figures. `CORE_Output.WriteSummaryOutput` and
+  `CORE_Output.WriteResultsOutput` write `Out_Summary` and `Results`, with the helpers that
+  `M_Main` held for them. The check of the map covers `CORE_Total`, which does not reach a
+  worksheet. The results, the output sheets and the `Log` are the same; the list of the map still
+  has 33 procedures.
 
 ### Fixed
 
