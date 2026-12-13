@@ -253,10 +253,16 @@ changes.
 - DRC: the sample enters credit quality steps, `CQS1` to `CQS6`, in place of
   the rating bands. The regional bond J008, AA before, is step 1 and moves
   from 2% to 0.5% (D1). The DRC falls from 636,589.40 to 613,939.40 and the
-  total from 3,652,060.13 to 3,629,410.13. No sample row uses `ZERO_RW` (D2).
+  total from 3,652,060.13 to 3,629,410.13.
 - RRAO: no sample row has a category with a multiplier of 0 (R1, R2), so the
   add-on stays 77,500.00, before and after the multipliers.
 - SBM: the result of the sensitivities-based method, 2,937,970.73 (low
   scenario), is multiplied by 0.9 (A1) and enters the total as 2,644,173.66.
   The total falls from 3,629,410.13 to 3,335,613.06. The multiplier of the
   total (Article 495v) is 1.
+- DRC, sovereigns: J001 (Italy) and J002 (Germany) are central governments
+  of Member States in their domestic currency, 0% under the standardized
+  approach for credit risk (Article 114(4)), so they enter as `ZERO_RW`
+  (D2, #497); they were steps 3 and 1 before. Their bucket, 425,396.86
+  before, is 0. The DRC falls from 613,939.40 to 188,542.54 and the total
+  from 3,335,613.06 to 2,910,216.20.
