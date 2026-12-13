@@ -4907,7 +4907,7 @@
     {
       "sheet": "Log",
       "title": "Log",
-      "procedure": "CORE_Util.LogMessage",
+      "procedure": "CORE_Output.WriteLog",
       "tables": [
         {
           "name": "Log",

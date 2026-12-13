@@ -240,6 +240,18 @@ class RepositoryTests(unittest.TestCase):
         self.assertTrue(all(name.startswith("CORE_") for name in loaded["calculation_modules"]))
         self.assertTrue(loaded["steps"][0]["done"])
 
+    def test_the_log_stays_in_memory_and_the_output_layer_writes_it(self) -> None:
+        loaded = sheet_access.load(ROOT)
+        access = sheet_access.analyze(sheet_access.read_modules(ROOT))
+        self.assertTrue(loaded["steps"][1]["done"])
+        self.assertIn("CORE_Output", loaded["other_modules"])
+        log = ("ResetLog", "LogMessage", "LogLineCount", "LogLineField", "LogErrorCount", "LogWarningCount")
+        self.assertEqual([name for name in log if f"CORE_Util.{name}" in access.reaching], [])
+        self.assertIn("CORE_Output.WriteLog", access.reaching)
+        self.assertLessEqual({"CORE_Util.LogLineCount", "CORE_Util.LogLineField"}, access.calls["CORE_Output.WriteLog"])
+        writers = {key for key, called in access.calls.items() if "CORE_Output.WriteLog" in called}
+        self.assertEqual(writers, {"M_Main.ExecuteRun", "M_Main.ExecuteValidation"})
+
     def test_a_sheet_read_added_to_the_engine_fails(self) -> None:
         source = sheet_access.read_modules(ROOT)
         text = (ROOT / "src/modules/CORE_Config.bas").read_bytes().decode("ascii")

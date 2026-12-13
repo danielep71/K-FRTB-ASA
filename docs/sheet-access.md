@@ -24,12 +24,12 @@ module can only get such a value from a procedure the check already counts, or f
 
 ## Plan
 
-56 procedures of the calculation modules reach a worksheet.
+51 procedures of the calculation modules reach a worksheet.
 
 | Step | What moves | State | Procedures to move |
 | --- | --- | --- | --- |
 | 1. The map and the check | This page and `tools/sheet_access.py`: the list of what reaches a worksheet, which only shrinks from here | Done | 0 |
-| 2. The `Log` | The calculation modules keep their findings in memory; the output layer writes the `Log`, with the ID of each input row, at the end of a run and when a run fails | Open | 5 |
+| 2. The `Log` | The calculation modules keep their findings in memory (`CORE_Util.LogMessage`); `CORE_Output.WriteLog` writes the `Log`, with the ID of each input row, at the end of a run or of a validation and when one fails | Done | 0 |
 | 3. RRAO | The input layer reads `In_RRAO` into an array; `RunRRAO` works on the array | Open | 1 |
 | 4. DRC | The input layer reads `In_DRC` into an array; `RunDRC` works on the array and keeps its buckets in memory; the output layer writes `Out_DRC` | Open | 4 |
 | 5. Sensitivity inputs | The input layer reads `In_Delta`, `In_Vega` and `In_Curvature` into arrays, with the Boolean of a cell resolved; the three loaders of `CORE_SBM` work on the arrays | Open | 6 |
@@ -50,7 +50,7 @@ None of its 6 procedures reaches a worksheet.
 
 | Procedure | What it reads or writes | How it reaches a worksheet | Step |
 | --- | --- | --- | --- |
-| `RunDRC` | Reads `In_DRC` cell by cell, logs the rows it rejects and the findings of an obligor, and calls the writers of `Out_DRC` | Its code: `As Object`, `.Value`. Calls: `FormatBucketRows`, `WriteBucketHeader`, `WriteDrcOutput`, `CORE_Util.GetSheet`, `CORE_Util.LogMessage`, `CORE_Util.TableCell` | 4 |
+| `RunDRC` | Reads `In_DRC` cell by cell, logs the rows it rejects and the findings of an obligor, and calls the writers of `Out_DRC` | Its code: `As Object`, `.Value`. Calls: `FormatBucketRows`, `WriteBucketHeader`, `WriteDrcOutput`, `CORE_Util.GetSheet`, `CORE_Util.TableCell` | 4 |
 | `WriteDrcOutput` | Writes the obligor rows of `Out_DRC` and formats them | Its code: `As Object`, `.Value`, `.Range`, `.NumberFormat`. Calls: `CORE_Util.ClearTableArea`, `CORE_Util.FormatDataRows`, `CORE_Util.GetSheet`, `CORE_Util.TableCell`, `CORE_Util.WriteTableHeader` | 4 |
 | `WriteBucketHeader` | Writes and formats the header of the bucket table of `Out_DRC` | Its code: `As Object`, `.Value`, `.Range`, `.Font`, `.Bold`, `.Size`, `.Color`, `.Interior`, `.VerticalAlignment`, `.HorizontalAlignment`, `.WrapText`. Calls: `CORE_Util.FormatBorders`, `CORE_Util.TableCell` | 4 |
 | `FormatBucketRows` | Formats the bucket rows of `Out_DRC` | Its code: `As Object`, `.Range`, `.Font`, `.Size`, `.RowHeight`, `.NumberFormat`. Calls: `CORE_Util.FormatBorders`, `CORE_Util.TableCell` | 4 |
@@ -78,21 +78,19 @@ None of its 6 procedures reaches a worksheet.
 
 | Procedure | What it reads or writes | How it reaches a worksheet | Step |
 | --- | --- | --- | --- |
-| `RunRRAO` | Reads `In_RRAO` cell by cell and logs the rows it rejects | Its code: `As Object`, `.Value`. Calls: `CORE_Util.GetSheet`, `CORE_Util.LogMessage`, `CORE_Util.TableCell` | 3 |
+| `RunRRAO` | Reads `In_RRAO` cell by cell and logs the rows it rejects | Its code: `As Object`, `.Value`. Calls: `CORE_Util.GetSheet`, `CORE_Util.TableCell` | 3 |
 
 ### CORE_SBM
 
-13 of its 32 procedures reach a worksheet.
+11 of its 32 procedures reach a worksheet.
 
 | Procedure | What it reads or writes | How it reaches a worksheet | Step |
 | --- | --- | --- | --- |
 | `RunSBM` | Calls the three loaders, the calculation and the writers of `Out_Buckets` and `Out_RiskClass` | Calls: `ComputeComponent`, `FormatBucketOutput`, `LoadCurvature`, `LoadDelta`, `LoadVega`, `ResetBucketOutput`, `WriteRiskClassOutput` | 6 |
 | `ValidateSBM` | Calls the three loaders for **Validate inputs** | Calls: `LoadCurvature`, `LoadDelta`, `LoadVega` | 5 |
-| `ValidateCommon` | Logs a row whose risk class, bucket or qualifier it rejects | Calls: `CORE_Util.LogMessage` | 2 |
-| `LoadDelta` | Reads `In_Delta` cell by cell and logs the rows it rejects | Its code: `As Object`, `.Value`. Calls: `ValidateCommon`, `CORE_Util.GetSheet`, `CORE_Util.LogMessage`, `CORE_Util.TableCell` | 5 |
-| `IsNameSubType` | Logs a row whose sub-type it rejects | Calls: `CORE_Util.LogMessage` | 2 |
-| `LoadVega` | Reads `In_Vega` cell by cell and logs the rows it rejects | Its code: `As Object`, `.Value`. Calls: `IsNameSubType`, `ValidateCommon`, `CORE_Util.GetSheet`, `CORE_Util.LogMessage`, `CORE_Util.TableCell` | 5 |
-| `LoadCurvature` | Reads `In_Curvature` cell by cell, with the Boolean of the cell in its eighth column, and logs the rows it rejects | Its code: `As Object`, `.Value`. Calls: `IsNameSubType`, `ValidateCommon`, `CORE_Util.CellBool`, `CORE_Util.GetSheet`, `CORE_Util.IsBlankOrBoolCell`, `CORE_Util.LogMessage`, `CORE_Util.TableCell` | 5 |
+| `LoadDelta` | Reads `In_Delta` cell by cell and logs the rows it rejects | Its code: `As Object`, `.Value`. Calls: `CORE_Util.GetSheet`, `CORE_Util.TableCell` | 5 |
+| `LoadVega` | Reads `In_Vega` cell by cell and logs the rows it rejects | Its code: `As Object`, `.Value`. Calls: `CORE_Util.GetSheet`, `CORE_Util.TableCell` | 5 |
+| `LoadCurvature` | Reads `In_Curvature` cell by cell, with the Boolean of the cell in its eighth column, and logs the rows it rejects | Its code: `As Object`, `.Value`. Calls: `CORE_Util.CellBool`, `CORE_Util.GetSheet`, `CORE_Util.IsBlankOrBoolCell`, `CORE_Util.TableCell` | 5 |
 | `ComputeComponent` | Calls the calculation of each risk class, which writes a row per bucket | Calls: `ComputeRiskClass` | 6 |
 | `ComputeRiskClass` | Calculates a risk class and writes a row of `Out_Buckets` per bucket and scenario | Calls: `WriteBucketRow` | 6 |
 | `ResetBucketOutput` | Clears `Out_Buckets` and writes its header | Its code: `As Object`. Calls: `CORE_Util.ClearTableArea`, `CORE_Util.GetSheet`, `CORE_Util.WriteTableHeader` | 6 |
@@ -102,7 +100,7 @@ None of its 6 procedures reaches a worksheet.
 
 ### CORE_Util
 
-28 of its 58 procedures reach a worksheet.
+25 of its 59 procedures reach a worksheet.
 
 | Procedure | What it reads or writes | How it reaches a worksheet | Step |
 | --- | --- | --- | --- |
@@ -112,7 +110,7 @@ None of its 6 procedures reaches a worksheet.
 | `ClearTableArea` | Clears the table area of a sheet | Its code: `As Object`, `.Range`, `.Cells`, `.Rows`, `.Clear`, `.Columns`, `.Font`, `.Name`, `.VerticalAlignment` | 9 |
 | `FindTagRow` | Finds the row of a tag on a parameter sheet | Its code: `As Object`, `.Cells`, `.Value` | 8 |
 | `ReadTable` | Reads a tagged table into an array | Its code: `As Object`, `.Value`, `.UsedRange`, `.Row`, `.Rows`. Calls: `FindTagRow`, `GetSheet`, `TableCell` | 8 |
-| `ReadKeyValues` | Reads a `Code \| Value` table into a collection and logs a repeated key | Calls: `LogMessage`, `ReadTable` | 8 |
+| `ReadKeyValues` | Reads a `Code \| Value` table into a collection and logs a repeated key | Calls: `ReadTable` | 8 |
 | `IsBlankOrBoolCell` | Reads the value and the text of a cell, to tell a Boolean on every host | Its code: `As Object`, `.Value`, `.Text` | 5 |
 | `CellBool` | Reads the value and the text of a cell as a Boolean | Its code: `As Object`, `.Value`, `.Text` | 5 |
 | `WriteTableHeader` | Writes and formats a header row | Its code: `As Object`, `.Value`, `.Range`, `.Font`, `.Bold`, `.Size`, `.Color`, `.Interior`, `.VerticalAlignment`, `.HorizontalAlignment`, `.WrapText`, `.Rows`, `.RowHeight`. Calls: `ExtendPrintArea`, `FormatBorders`, `TableCell` | 9 |
@@ -121,9 +119,6 @@ None of its 6 procedures reaches a worksheet.
 | `ExtendPrintArea` | Extends the print area of a sheet | Its code: `As Object`, `.Name`, `.PageSetup`, `.PrintArea`, `.Range`, `.Row`, `.Rows`, `.Column`, `.Columns`, `.Cells`, `.Address` | 9 |
 | `FormatBorders` | Sets the borders of a range | Its code: `As Object`, `.Borders`, `.Weight`, `.LineStyle`, `.Color` | 9 |
 | `WriteOutputPlaceholder` | Writes the empty state of an output sheet | Its code: `As Object`, `.Name`, `.Cells`, `.Value`, `.Range`, `.Font`, `.Bold`, `.Size`, `.Color`, `.Interior`, `.WrapText`, `.VerticalAlignment`, `.HorizontalAlignment`, `.Rows`, `.RowHeight`, `.Italic`. Calls: `FormatBorders`, `TableCell`, `WriteTableHeader` | 9 |
-| `ResetLog` | Clears the `Log` and writes its header | Its code: `As Object`. Calls: `ClearTableArea`, `GetSheet`, `WriteTableHeader` | 2 |
-| `LogMessage` | Writes a line of the `Log` and formats it | Its code: `As Object`, `.Value`, `.NumberFormat`, `.Interior`, `.Color`, `.Font`. Calls: `FormatDataRows`, `GetSheet`, `RowReference`, `TableCell` | 2 |
-| `RowReference` | Reads the ID of a row of an input sheet for the `Log` | Its code: `.Value`. Calls: `GetSheet`, `SheetExists`, `TableCell` | 2 |
 | `BeginWrite` | Opens a write window: screen updating off and the sheets unprotected | Its code: `Application`, `.ScreenUpdating`. Calls: `SetProtection` | 9 |
 | `EndWrite` | Closes a write window: the sheets protected and screen updating back | Its code: `Application`, `.ScreenUpdating`. Calls: `SetProtection` | 9 |
 | `CloseWriteWindows` | Closes every open write window | Calls: `EndWrite` | 9 |
@@ -141,6 +136,7 @@ These modules may reach a worksheet; the check does not limit them.
 
 | Module | Role |
 | --- | --- |
+| `CORE_Output` | The output layer: writes what the calculation modules hold in memory to the output sheets; today the `Log` |
 | `M_Dev` | Development macros, left out of the production build |
 | `M_Main` | The run, **Validate inputs**, **Clear outputs**, the ribbon and the buttons; it also holds the total and the writers of `Out_Summary` and `Results` until step 7 |
 | `M_Setup` | Builds the workbook: the sheets, the default parameters, the sample and the expected values |

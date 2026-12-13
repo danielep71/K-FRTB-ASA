@@ -257,6 +257,18 @@ Unreleased describe integrated work, not a published version.
   The reference is unchanged: it refuses no table, as for the earlier stops, and reads every table
   the run accepts as the run does. An error value in a parameter cell still has no example, because
   LibreOffice does not pass it to the VBA as Excel does.
+- The run keeps its log in memory and writes the `Log` sheet once, at the end (#475, step 2 of the
+  [plan](docs/sheet-access.md)). `CORE_Util.LogMessage` adds a line to the lines of the run and no
+  longer reaches a worksheet; the new module `CORE_Output` is the output layer, and its `WriteLog`
+  clears the `Log`, writes the header and the lines as one block, formats them and colors the level
+  of each error and warning. `M_Main` calls it when a run or **Validate inputs** ends, also when one
+  fails. The ID of a row that a line names without a reference is read from the input sheet when the
+  `Log` is written. The `Log` shows the same cells, formats and order as before; until it is written
+  the sheet stays as the start left it, cleared by a run and unchanged by **Validate inputs**. Five
+  procedures leave the list of the map, which has 51: `ResetLog`, `LogMessage` and `RowReference` of
+  `CORE_Util`, and `ValidateCommon` and `IsNameSubType` of `CORE_SBM`, which reached a worksheet
+  only through the log. A workbook needs the new module: build it from the source, or import
+  `src/modules/CORE_Output.bas` with the other modules.
 
 ### Fixed
 

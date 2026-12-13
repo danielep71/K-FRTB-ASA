@@ -1035,7 +1035,7 @@ One row per bucket of `DRC_BUCKETS`, in the order of the table, also for a bucke
 
 ### `Log`: Log
 
-Written by `CORE_Util.LogMessage`.
+Written by `CORE_Output.WriteLog`.
 
 | Column | Caption | Key | Type | Unit | Meaning | Blank |
 | --- | --- | --- | --- | --- | --- | --- |

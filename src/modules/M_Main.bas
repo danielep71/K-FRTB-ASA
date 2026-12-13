@@ -53,7 +53,8 @@ Option Explicit
 ' DEPENDENCIES
 '   CORE_Params, CORE_SBM, CORE_DRC and CORE_RRAO for the calculation;
 '   CORE_Util and
-'   CORE_Config for sheets, layout, palette and the log; M_Setup for the
+'   CORE_Config for sheets, layout, palette and the log, and CORE_Output to write
+'   the log to its sheet; M_Setup for the
 '   navigation toggle of
 '   the ribbon (SetNavigationVisible).
 '
@@ -103,7 +104,7 @@ Option Explicit
 '   sheets itself; there is no separate UI layer yet.
 '
 ' UPDATED
-'   2026-12-07
+'   2026-12-13
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1201,10 +1202,11 @@ Private Function ExecuteValidation() As Boolean
 '   In order:
 '     - marks the workbook busy and captures the screen updating and calculation
 '       settings
-'     - opens a write window and clears the log
+'     - opens a write window and empties the log kept in memory
 '     - loads the parameters and reads the rows of SBM, DRC and RRAO without
 '       calculating (ValidateSBM, RunDRC with validateOnly, RunRRAO)
-'     - logs the counts, or the error that stopped it
+'     - logs the counts, or the error that stopped it, and writes the lines of the
+'       log to the Log sheet (WriteLog), in both cases
 '     - closes the write window, restores the settings and marks the workbook idle
 '
 ' ERROR POLICY
@@ -1212,13 +1214,16 @@ Private Function ExecuteValidation() As Boolean
 '
 ' DEPENDENCIES
 '   SetBusy, CaptureSettings, RestoreSettings, BeginWrite, EndWrite, ResetLog,
-'   LogMessage, LoadAllParameters, ValidateSBM, RunDRC, RunRRAO.
+'   LogMessage, WriteLog, LoadAllParameters, ValidateSBM, RunDRC, RunRRAO.
 '
 ' NOTES
 '   RunRRAO only adds up its total, which the summary of the next run rewrites.
 '
+'   The findings stay in memory until WriteLog writes them (#475); an error of that
+'   write is an error of the validation.
+'
 ' UPDATED
-'   2026-12-04
+'   2026-12-13
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1259,6 +1264,8 @@ Private Function ExecuteValidation() As Boolean
     'Log the counts
         LogMessage "INFO", "ValidateInputs", "Validated with " & LogErrorCount() & " error(s) and " & _
             LogWarningCount() & " warning(s); nothing was calculated", findingCode:="RUN-VALIDATION-FINISHED"
+    'Write the lines of the log to the Log sheet
+        WriteLog
         mLastValidation = "OK"
 
 '------------------------------------------------------------------------------
@@ -1270,6 +1277,7 @@ CleanUp:
         If ErrorNumber <> 0 Then
             mLastValidation = "Error " & ErrorNumber & ": " & ErrorDescription
             LogMessage "ERROR", "ValidateInputs", mLastValidation, findingCode:="RUN-VALIDATION-FAILED"
+            WriteLog
         End If
         If Opened Then EndWrite
         If Captured Then RestoreSettings SavedScreen, SavedCalculation
@@ -2573,10 +2581,12 @@ Private Function ExecuteRun() As Boolean
 '   In order:
 '     - marks the run busy and captures the screen updating and calculation
 '     settings
-'     - opens a write window and clears the outputs and the log
-'     - loads the parameters, runs SBM, DRC and RRAO and writes the summary
-'     - on an error, stores it in the status, logs it and clears the result
-'     sheets again
+'     - opens a write window, clears the outputs and empties the log kept in
+'     memory
+'     - loads the parameters, runs SBM, DRC and RRAO, writes the summary and
+'     writes the lines of the log to the Log sheet (WriteLog)
+'     - on an error, stores it in the status, logs it, writes the lines of the
+'     log and clears the result sheets again
 '     - closes the write window, restores the settings and marks the run idle
 '
 ' ERROR POLICY
@@ -2584,16 +2594,19 @@ Private Function ExecuteRun() As Boolean
 '   ignores its own errors.
 '
 ' DEPENDENCIES
-'   CORE_Params, CORE_SBM, CORE_DRC, CORE_RRAO and CORE_Util, and the helpers
-'   of this module for the Excel
+'   CORE_Params, CORE_SBM, CORE_DRC, CORE_RRAO, CORE_Util and CORE_Output, and
+'   the helpers of this module for the Excel
 '   settings, the busy state, the clearing of the outputs and the summary.
 '
 ' NOTES
 '   The error handler resumes at CleanUp, the label that the success path falls
 '   into.
 '
+'   The findings stay in memory until WriteLog writes them (#475); an error of
+'   that write is an error of the run.
+'
 ' UPDATED
-'   2026-11-20
+'   2026-12-13
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -2636,6 +2649,8 @@ Private Function ExecuteRun() As Boolean
         WriteSummary
         LogMessage "INFO", "RunFRTB", "Finished with " & LogErrorCount() & " error(s) and " & LogWarningCount() & _
             " warning(s)", findingCode:="RUN-FINISHED"
+    'Write the lines of the log to the Log sheet
+        WriteLog
         mLastStatus = "OK"
 
 '------------------------------------------------------------------------------
@@ -2647,6 +2662,7 @@ CleanUp:
         If ErrorNumber <> 0 Then
             mLastStatus = "Error " & ErrorNumber & ": " & ErrorDescription
             LogMessage "ERROR", "RunFRTB", mLastStatus, findingCode:="RUN-FAILED"
+            WriteLog
             ClearResultSheets "Run failed (see the Log sheet): " & ErrorDescription, True
         End If
         If Opened Then EndWrite
