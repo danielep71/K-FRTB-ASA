@@ -257,6 +257,14 @@ Unreleased describe integrated work, not a published version.
   The reference is unchanged: it refuses no table, as for the earlier stops, and reads every table
   the run accepts as the run does. An error value in a parameter cell still has no example, because
   LibreOffice does not pass it to the VBA as Excel does.
+- The two sovereigns of the sample, J001 (Italy) and J002 (Germany) in `In_DRC`, enter with the
+  credit quality `ZERO_RW` (#497); they were steps 3 and 1. They are central governments of Member
+  States in their domestic currency, 0% under the standardized approach for credit risk (CRR
+  Article 114(4)), so they take the 0% of Article 325y(2). Only the sample changes, not the
+  calculation or the parameters: its sovereign bucket, 425,396.86 before, is 0, the DRC falls from
+  613,939.40 to 188,542.54 and the total from 3,335,613.06 to 2,910,216.20; on the invalid-row
+  variant the total falls from 3,519,025.02 to 3,093,628.16. The expected values, the acceptance
+  data and the template are regenerated from the reference.
 - The run keeps its log in memory and writes the `Log` sheet once, at the end (#475, step 2 of the
   [plan](docs/sheet-access.md)). `CORE_Util.LogMessage` adds a line to the lines of the run and no
   longer reaches a worksheet; the new module `CORE_Output` is the output layer, and its `WriteLog`

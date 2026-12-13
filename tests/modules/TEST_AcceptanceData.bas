@@ -416,11 +416,11 @@ Public Function AcceptanceSampleExpected() As Collection
         Items.Add Array("SBM_HIGH", 2725089.220596)
         Items.Add Array("SBM", 2937970.734435)
         Items.Add Array("SBM_AFTER_MULTIPLIER", 2644173.660991)
-        Items.Add Array("DRC_NONSEC", 613939.396433)
+        Items.Add Array("DRC_NONSEC", 188542.535446)
         Items.Add Array("RRAO_BEFORE_MULTIPLIER", 77500)
         Items.Add Array("RRAO", 77500)
-        Items.Add Array("TOTAL_BEFORE_MULTIPLIER", 3335613.057424)
-        Items.Add Array("TOTAL", 3335613.057424)
+        Items.Add Array("TOTAL_BEFORE_MULTIPLIER", 2910216.196437)
+        Items.Add Array("TOTAL", 2910216.196437)
         Items.Add Array("SBM_SCENARIO", "LOW")
 
 '------------------------------------------------------------------------------
@@ -481,11 +481,11 @@ Public Function AcceptanceVariantExpected() As Collection
         Items.Add Array("SBM_HIGH", 2725089.220596)
         Items.Add Array("SBM", 2937970.734435)
         Items.Add Array("SBM_AFTER_MULTIPLIER", 2644173.660991)
-        Items.Add Array("DRC_NONSEC", 797351.360987)
+        Items.Add Array("DRC_NONSEC", 371954.5)
         Items.Add Array("RRAO_BEFORE_MULTIPLIER", 77500)
         Items.Add Array("RRAO", 77500)
-        Items.Add Array("TOTAL_BEFORE_MULTIPLIER", 3519025.021978)
-        Items.Add Array("TOTAL", 3519025.021978)
+        Items.Add Array("TOTAL_BEFORE_MULTIPLIER", 3093628.160991)
+        Items.Add Array("TOTAL", 3093628.160991)
         Items.Add Array("SBM_SCENARIO", "LOW")
 
 '------------------------------------------------------------------------------
