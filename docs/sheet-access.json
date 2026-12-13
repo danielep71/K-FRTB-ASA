@@ -8,8 +8,8 @@
     "CORE_Util"
   ],
   "other_modules": {
-    "CORE_Input": "The input layer: reads the rows of the input sheets into arrays for the calculation modules; today `In_RRAO`",
-    "CORE_Output": "The output layer: writes what the calculation modules hold in memory to the output sheets; today the `Log`",
+    "CORE_Input": "The input layer: reads the rows of the input sheets into arrays for the calculation modules; today `In_DRC` and `In_RRAO`",
+    "CORE_Output": "The output layer: writes what the calculation modules hold in memory to the output sheets; today the `Log` and `Out_DRC`",
     "M_Dev": "Development macros, left out of the production build",
     "M_Main": "The run, **Validate inputs**, **Clear outputs**, the ribbon and the buttons; it also holds the total and the writers of `Out_Summary` and `Results` until step 7",
     "M_Setup": "Builds the workbook: the sheets, the default parameters, the sample and the expected values"
@@ -36,8 +36,8 @@
     {
       "id": 4,
       "title": "DRC",
-      "what": "The input layer reads `In_DRC` into an array; `RunDRC` works on the array and keeps its buckets in memory; the output layer writes `Out_DRC`",
-      "done": false
+      "what": "`CORE_Input.ReadInputRows` reads `In_DRC` into an array; `RunDRC` works on the array and keeps the obligor rows and the bucket rows in memory; `CORE_Output.WriteDrcOutput` writes `Out_DRC`",
+      "done": true
     },
     {
       "id": 5,
@@ -71,26 +71,6 @@
     }
   ],
   "pending": [
-    {
-      "procedure": "CORE_DRC.RunDRC",
-      "access": "Reads `In_DRC` cell by cell, logs the rows it rejects and the findings of an obligor, and calls the writers of `Out_DRC`",
-      "step": 4
-    },
-    {
-      "procedure": "CORE_DRC.WriteDrcOutput",
-      "access": "Writes the obligor rows of `Out_DRC` and formats them",
-      "step": 4
-    },
-    {
-      "procedure": "CORE_DRC.WriteBucketHeader",
-      "access": "Writes and formats the header of the bucket table of `Out_DRC`",
-      "step": 4
-    },
-    {
-      "procedure": "CORE_DRC.FormatBucketRows",
-      "access": "Formats the bucket rows of `Out_DRC`",
-      "step": 4
-    },
     {
       "procedure": "CORE_Params.LoadAllParameters",
       "access": "Calls the nine loaders",

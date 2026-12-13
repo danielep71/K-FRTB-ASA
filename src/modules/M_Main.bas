@@ -54,8 +54,8 @@ Option Explicit
 '   CORE_Params, CORE_SBM, CORE_DRC and CORE_RRAO for the calculation;
 '   CORE_Util and
 '   CORE_Config for sheets, layout, palette and the log, CORE_Input to read the
-'   input rows for a calculation module and CORE_Output to write the log to its
-'   sheet; M_Setup for the
+'   input rows for a calculation module and CORE_Output to write the log and
+'   Out_DRC; M_Setup for the
 '   navigation toggle of
 '   the ribbon (SetNavigationVisible).
 '
@@ -1205,8 +1205,8 @@ Private Function ExecuteValidation() As Boolean
 '       settings
 '     - opens a write window and empties the log kept in memory
 '     - loads the parameters and reads the rows of SBM, DRC and RRAO without
-'       calculating (ValidateSBM, RunDRC with validateOnly, RunRRAO on the rows of
-'       In_RRAO that ReadInputRows returns)
+'       calculating (ValidateSBM, RunDRC with validateOnly on the rows of In_DRC and
+'       RunRRAO on the rows of In_RRAO, both as ReadInputRows returns them)
 '     - logs the counts, or the error that stopped it, and writes the lines of the
 '       log to the Log sheet (WriteLog), in both cases
 '     - closes the write window, restores the settings and marks the workbook idle
@@ -1264,7 +1264,8 @@ Private Function ExecuteValidation() As Boolean
             findingCode:="RUN-VALIDATION-STARTED"
         LoadAllParameters
         ValidateSBM
-        RunDRC True
+        InputRows = ReadInputRows(SH_IN_DRC, DRC_INPUT_COLUMNS, InputCount)
+        RunDRC InputRows, InputCount, True
         InputRows = ReadInputRows(SH_IN_RRAO, RRAO_INPUT_COLUMNS, InputCount)
         RunRRAO InputRows, InputCount
     'Log the counts
@@ -2589,9 +2590,10 @@ Private Function ExecuteRun() As Boolean
 '     settings
 '     - opens a write window, clears the outputs and empties the log kept in
 '     memory
-'     - loads the parameters, runs SBM, DRC and RRAO, the last on the rows of
-'     In_RRAO that ReadInputRows returns, writes the summary and writes the
-'     lines of the log to the Log sheet (WriteLog)
+'     - loads the parameters, runs SBM, DRC and RRAO, the last two on the rows
+'     of In_DRC and In_RRAO that ReadInputRows returns, writes Out_DRC
+'     (WriteDrcOutput) after the DRC, writes the summary and writes the lines of
+'     the log to the Log sheet (WriteLog)
 '     - on an error, stores it in the status, logs it, writes the lines of the
 '     log and clears the result sheets again
 '     - closes the write window, restores the settings and marks the run idle
@@ -2652,7 +2654,9 @@ Private Function ExecuteRun() As Boolean
         LogMessage "INFO", "RunFRTB", APP_NAME & " " & APP_VERSION & " started", findingCode:="RUN-STARTED"
         LoadAllParameters
         RunSBM
-        RunDRC
+        InputRows = ReadInputRows(SH_IN_DRC, DRC_INPUT_COLUMNS, InputCount)
+        RunDRC InputRows, InputCount
+        WriteDrcOutput
         InputRows = ReadInputRows(SH_IN_RRAO, RRAO_INPUT_COLUMNS, InputCount)
         RunRRAO InputRows, InputCount
     'Summarize the capital and record the status

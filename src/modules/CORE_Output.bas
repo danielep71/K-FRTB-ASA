@@ -9,8 +9,8 @@ Option Private Module
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes what the calculation modules hold in memory to the output sheets. It holds
-'   the Log today: the lines of a run, which CORE_Util keeps in memory, are written to
-'   the Log sheet in one pass.
+'   two of them today: the Log, from the lines of a run that CORE_Util keeps, and
+'   Out_DRC, from the obligor and bucket rows that CORE_DRC keeps.
 '
 ' WHY THIS EXISTS
 '   The calculation modules do not reach a worksheet (#475): they work on arrays, and
@@ -25,29 +25,36 @@ Option Private Module
 '
 ' BEHAVIOR
 '   WriteLog clears the Log sheet, writes its header and the lines of the current run
-'   with their formats.
+'   with their formats. WriteDrcOutput clears Out_DRC and writes the obligor table and
+'   the bucket table with their formats. The rows of a table are written in one pass.
 '
 ' ERROR POLICY
 '   A missing sheet raises the error of GetSheet. Formatting ignores errors from the
 '   host.
 '
 ' DEPENDENCIES
-'   CORE_Config, CORE_Util (the lines of the run and the sheet helpers).
+'   CORE_Config, CORE_Util (the lines of the run and the sheet helpers), CORE_DRC (the
+'   rows of the last run).
 '
 ' NOTES
 '   The module also runs in LibreOffice Calc with VBA support for the automated
 '   tests. It needs no references beyond the defaults.
 '
 ' PUBLIC SURFACE
-'   WriteLog.
+'   WriteLog; WriteDrcOutput.
 '
 ' STATE OWNERSHIP
-'   Owns no state. Writes the Log sheet; reads the first column of an input sheet for
-'   the ID of a row that a line names.
+'   Owns no state. Writes the Log sheet and Out_DRC; reads the first column of an
+'   input sheet for the ID of a row that a line names.
 '
 ' UPDATED
 '   2026-12-13
 '------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' PRIVATE CONSTANTS
+'------------------------------------------------------------------------------
+    Private Const DRC_BUCKET_COL    As Long = 8 'Bucket table of Out_DRC: 8th table column (J)
 
 Public Sub WriteLog()
 
@@ -89,8 +96,8 @@ Public Sub WriteLog()
 '
 ' DEPENDENCIES
 '   LogLineCount, LogLineField, GetSheet, ClearTableArea, WriteTableHeader, TableCell,
-'   FormatDataRows (CORE_Util), RowReference, SH_LOG, LOG_COLUMNS and the COLOR_*
-'   constants (CORE_Config)
+'   FormatDataRows (CORE_Util), RowReference, WriteBlock, SH_LOG, LOG_COLUMNS and the
+'   COLOR_* constants (CORE_Config)
 '
 ' NOTES
 '   The sheet shows what LogMessage wrote line by line before #475: the same cells,
@@ -106,7 +113,6 @@ Public Sub WriteLog()
     Const PROC_NAME             As String = "CORE_Output.WriteLog"
 
     Dim LogSheet                As Object   'Log sheet
-    Dim Target                  As Object   'Cells of the lines
     Dim Block()                 As Variant  'Values of the lines, one row per line
     Dim LineCount               As Long     'Lines of the run
     Dim LineIndex               As Long     'Line being written
@@ -116,7 +122,6 @@ Public Sub WriteLog()
     Dim LevelText               As String   'Level of the line
     Dim ReferenceText           As String   'ID or key of the line
     Dim LookupSheet             As String   'Sheet that holds the ID of the line, blank for none
-    Dim BlockRefused            As Boolean  'True when the host refused the block
 
 '------------------------------------------------------------------------------
 ' RESET LOG SHEET
@@ -169,24 +174,8 @@ Public Sub WriteLog()
 '------------------------------------------------------------------------------
 ' WRITE BLOCK
 '------------------------------------------------------------------------------
-    'Write the block at once
-        Set Target = LogSheet.Range(TableCell(LogSheet, FirstRow, 1), _
-            TableCell(LogSheet, FirstRow + LineCount - 1, LOG_COLUMNS))
-        On Error Resume Next
-        Err.Clear
-        Target.Value = Block
-        BlockRefused = (Err.Number <> 0)
-        On Error GoTo 0
-    'Write cell by cell when the host refused the block, for example for a very long text
-        If BlockRefused Then
-            For LineIndex = 1 To LineCount
-                For ColumnIndex = 1 To LOG_COLUMNS
-                    If Not IsEmpty(Block(LineIndex, ColumnIndex)) Then
-                        TableCell(LogSheet, FirstRow + LineIndex - 1, ColumnIndex).Value = Block(LineIndex, ColumnIndex)
-                    End If
-                Next ColumnIndex
-            Next LineIndex
-        End If
+    'Write the block at once, or cell by cell when the host refuses it
+        WriteBlock LogSheet, FirstRow, 1, Block, LineCount, LOG_COLUMNS
 
 '------------------------------------------------------------------------------
 ' FORMAT LINES
@@ -209,6 +198,325 @@ Public Sub WriteLog()
             End Select
         Next LineIndex
         On Error GoTo 0
+
+End Sub
+
+Public Sub WriteDrcOutput()
+
+'
+'------------------------------------------------------------------------------
+'                          WRITE THE DRC OUTPUT SHEET
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Writes Out_DRC from the rows CORE_DRC keeps: the obligor table (obligor, bucket,
+'   credit quality, risk weight, net long and net short) and, to its right, the
+'   bucket table with the charge of each bucket.
+'
+' WHY THIS EXISTS
+'   RunDRC keeps its results in memory, so that the calculation does not reach a
+'   worksheet (#475). The run writes them here, after the calculation.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   In order:
+'     - clears the table area of Out_DRC and writes the header of the obligor table
+'     - writes the obligor rows at once, formats them and shows the risk weight as a
+'       percentage
+'     - writes the header of the bucket table, the bucket rows at once and their
+'       formats
+'
+' ERROR POLICY
+'   A missing sheet raises the error of GetSheet. Formatting errors are ignored (On
+'   Error Resume Next). A block the host refuses is written cell by cell, and an
+'   error of that write is raised.
+'
+' DEPENDENCIES
+'   DrcObligorRows, DrcBucketRows, DRC_OBLIGOR_COLUMNS, DRC_BUCKET_COLUMNS (CORE_DRC);
+'   GetSheet, ClearTableArea, WriteTableHeader, TableCell, FormatDataRows (CORE_Util);
+'   WriteBlock, WriteBucketHeader, FormatBucketRows.
+'
+' NOTES
+'   The sheet shows what RunDRC wrote cell by cell before #475: the same cells,
+'   formats and order.
+'
+' UPDATED
+'   2026-12-13
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Output.WriteDrcOutput"
+
+    Dim OutputSheet             As Object   'Out_DRC sheet
+    Dim ObligorRows             As Variant  'Obligor rows of the last run
+    Dim ObligorCount            As Long     'Number of obligor rows
+    Dim BucketRows              As Variant  'Bucket rows of the last run
+    Dim BucketCount             As Long     'Number of bucket rows
+
+'------------------------------------------------------------------------------
+' RESET OUTPUT SHEET
+'------------------------------------------------------------------------------
+    'Locate the output sheet
+        Set OutputSheet = GetSheet(SH_OUT_DRC)
+    'Clear the table area
+        ClearTableArea OutputSheet
+    'Write the header of the obligor table
+        WriteTableHeader OutputSheet, LAYOUT_HEADER_ROW, _
+            Array("Obligor", "Bucket", "CreditQuality", "RW", "NetLong", "NetShort"), COLOR_OUTPUT_HEADER
+
+'------------------------------------------------------------------------------
+' WRITE OBLIGOR TABLE
+'------------------------------------------------------------------------------
+    'Write one row per obligor
+        ObligorRows = DrcObligorRows(ObligorCount)
+        If ObligorCount > 0 Then
+            WriteBlock OutputSheet, LAYOUT_FIRST_DATA_ROW, 1, ObligorRows, ObligorCount, DRC_OBLIGOR_COLUMNS
+        End If
+    'Format the data rows
+        FormatDataRows OutputSheet, LAYOUT_FIRST_DATA_ROW, LAYOUT_HEADER_ROW + ObligorCount, _
+            DRC_OBLIGOR_COLUMNS, 5, "#,##0", False
+    'Show the risk weight as a percentage; ignore formatting errors
+        On Error Resume Next
+        If ObligorCount > 0 Then
+            OutputSheet.Range(TableCell(OutputSheet, LAYOUT_FIRST_DATA_ROW, 4), _
+                TableCell(OutputSheet, LAYOUT_HEADER_ROW + ObligorCount, 4)).NumberFormat = "0.0%"
+        End If
+        On Error GoTo 0
+
+'------------------------------------------------------------------------------
+' WRITE BUCKET TABLE
+'------------------------------------------------------------------------------
+    'Write the header, one row per bucket and the formats of the rows
+        WriteBucketHeader OutputSheet
+        BucketRows = DrcBucketRows(BucketCount)
+        If BucketCount > 0 Then
+            WriteBlock OutputSheet, LAYOUT_FIRST_DATA_ROW, DRC_BUCKET_COL, BucketRows, BucketCount, DRC_BUCKET_COLUMNS
+        End If
+        FormatBucketRows OutputSheet, BucketCount
+
+End Sub
+
+Private Sub WriteBucketHeader(ByVal ws As Object)
+
+'
+'------------------------------------------------------------------------------
+'                        WRITE THE BUCKET TABLE HEADER
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Writes and formats the header of the bucket table of Out_DRC.
+'
+' WHY THIS EXISTS
+'   The bucket table sits to the right of the obligor table, from column
+'   DRC_BUCKET_COL of the table area (column J), and needs its own header.
+'
+' INPUTS
+'   ws
+'     Out_DRC sheet
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Writes the seven column captions, then applies the header font, fill, alignment and
+'   borders.
+'
+' ERROR POLICY
+'   Formatting errors are ignored (On Error Resume Next).
+'
+' DEPENDENCIES
+'   TableCell, HeaderCaption, FormatBorders (CORE_Util).
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-13
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Output.WriteBucketHeader"
+
+    Dim Headers                 As Variant       'Column captions
+    Dim ColumnIndex             As Long          'Column being written
+
+'------------------------------------------------------------------------------
+' WRITE CAPTIONS
+'------------------------------------------------------------------------------
+    'Write the caption of each of the seven columns
+        Headers = Array("Bucket", "NetLong", "NetShort", "HBR", "WeightedLong", "WeightedShort", "DRC")
+        For ColumnIndex = 0 To 6
+            TableCell(ws, LAYOUT_HEADER_ROW, DRC_BUCKET_COL + ColumnIndex).Value = HeaderCaption(Headers(ColumnIndex))
+        Next ColumnIndex
+
+'------------------------------------------------------------------------------
+' FORMAT HEADER
+'------------------------------------------------------------------------------
+    'Format the header cells; ignore formatting errors, then draw the borders
+        On Error Resume Next
+        With ws.Range(TableCell(ws, LAYOUT_HEADER_ROW, DRC_BUCKET_COL), _
+            TableCell(ws, LAYOUT_HEADER_ROW, DRC_BUCKET_COL + 6))
+            .Font.Bold = True
+            .Font.Size = HEADER_FONT_SIZE
+            .Font.Color = COLOR_WHITE
+            .Interior.Color = COLOR_OUTPUT_HEADER
+            .VerticalAlignment = -4108
+            .HorizontalAlignment = -4108
+            .WrapText = True
+        End With
+        On Error GoTo 0
+        FormatBorders ws.Range(TableCell(ws, LAYOUT_HEADER_ROW, DRC_BUCKET_COL), _
+            TableCell(ws, LAYOUT_HEADER_ROW, DRC_BUCKET_COL + 6)), COLOR_GRID, 1
+
+End Sub
+
+Private Sub FormatBucketRows(ByVal ws As Object, ByVal nB As Long)
+
+'
+'------------------------------------------------------------------------------
+'                            FORMAT THE BUCKET ROWS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Formats the data rows of the bucket table of Out_DRC.
+'
+' WHY THIS EXISTS
+'   The bucket rows need their own number formats next to the obligor table.
+'
+' INPUTS
+'   ws
+'     Out_DRC sheet
+'
+'   nB
+'     Number of bucket rows
+'
+' RETURNS
+'   Nothing
+'
+' ERROR POLICY
+'   Formatting errors are ignored (On Error Resume Next).
+'
+' UPDATED
+'   2026-12-13
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' FORMAT
+'------------------------------------------------------------------------------
+    'Do nothing when there are no bucket rows; format the others and ignore formatting errors
+        If nB < 1 Then Exit Sub
+        On Error Resume Next
+        With ws.Range(TableCell(ws, LAYOUT_FIRST_DATA_ROW, DRC_BUCKET_COL), _
+            TableCell(ws, LAYOUT_HEADER_ROW + nB, DRC_BUCKET_COL + 6))
+            .Font.Size = 10
+            .RowHeight = 20.1
+            .NumberFormat = "#,##0"
+        End With
+        FormatBorders ws.Range(TableCell(ws, LAYOUT_FIRST_DATA_ROW, DRC_BUCKET_COL), _
+            TableCell(ws, LAYOUT_HEADER_ROW + nB, DRC_BUCKET_COL + 6)), COLOR_GRID, 1
+        ws.Range(TableCell(ws, LAYOUT_FIRST_DATA_ROW, DRC_BUCKET_COL + 3), _
+            TableCell(ws, LAYOUT_HEADER_ROW + nB, DRC_BUCKET_COL + 3)).NumberFormat = "0.0000"
+        ws.Range(TableCell(ws, LAYOUT_FIRST_DATA_ROW, DRC_BUCKET_COL), _
+            TableCell(ws, LAYOUT_HEADER_ROW + nB, DRC_BUCKET_COL)).NumberFormat = "@"
+        On Error GoTo 0
+
+End Sub
+
+Private Sub WriteBlock( _
+    ByVal targetSheet As Object, _
+    ByVal firstRow As Long, _
+    ByVal firstColumn As Long, _
+    ByRef block As Variant, _
+    ByVal rowCount As Long, _
+    ByVal columnCount As Long)
+'
+'------------------------------------------------------------------------------
+'                      WRITE A BLOCK OF VALUES TO A SHEET
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Writes the rows of a table to a sheet in one pass.
+'
+' WHY THIS EXISTS
+'   One write of a block is much faster than one write per cell, and every table of
+'   this module is written the same way.
+'
+' INPUTS
+'   targetSheet
+'     Sheet to write
+'
+'   firstRow
+'     Sheet row of the first row of the block
+'
+'   firstColumn
+'     Table column of the first column of the block
+'
+'   block
+'     Values to write, an array (1 To rowCount, 1 To columnCount)
+'
+'   rowCount
+'     Number of rows, at least 1
+'
+'   columnCount
+'     Number of columns, at least 1
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Writes the block at once. When the host refuses it, for example for a very long
+'   text, writes it cell by cell and leaves the cell of an Empty value untouched.
+'
+' ERROR POLICY
+'   An error of the write cell by cell is raised.
+'
+' DEPENDENCIES
+'   TableCell (CORE_Util)
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-13
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Output.WriteBlock"
+
+    Dim Target                  As Object   'Cells of the block
+    Dim RowIndex                As Long     'Row being written
+    Dim ColumnIndex             As Long     'Column being written
+    Dim BlockRefused            As Boolean  'True when the host refused the block
+
+'------------------------------------------------------------------------------
+' WRITE BLOCK
+'------------------------------------------------------------------------------
+    'Write the block at once
+        Set Target = targetSheet.Range(TableCell(targetSheet, firstRow, firstColumn), _
+            TableCell(targetSheet, firstRow + rowCount - 1, firstColumn + columnCount - 1))
+        On Error Resume Next
+        Err.Clear
+        Target.Value = block
+        BlockRefused = (Err.Number <> 0)
+        On Error GoTo 0
+    'Write cell by cell when the host refused the block, for example for a very long text
+        If BlockRefused Then
+            For RowIndex = 1 To rowCount
+                For ColumnIndex = 1 To columnCount
+                    If Not IsEmpty(block(RowIndex, ColumnIndex)) Then
+                        TableCell(targetSheet, firstRow + RowIndex - 1, firstColumn + ColumnIndex - 1).Value = _
+                            block(RowIndex, ColumnIndex)
+                    End If
+                Next ColumnIndex
+            Next RowIndex
+        End If
 
 End Sub
 

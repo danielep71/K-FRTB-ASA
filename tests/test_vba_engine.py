@@ -604,6 +604,50 @@ def test_drc_cash_equity_takes_any_maturity_with_the_parameter(lo_default_path, 
     assert drc["CORP_A"][3:5] == pytest.approx((0.30, 500_000))
 
 
+def test_drc_rows_end_at_the_first_blank_row_and_name_their_id(lo_default_path, tmp_path):
+    # The input layer reads the rows up to the first one whose first two cells are blank (#475):
+    # a row without an ID counts, a row below the blank one does not, a finding names the sheet
+    # row and the ID of its row, and the output layer writes the two tables of Out_DRC
+    rows = [["J1", "CORP_A", "CORP", "CQS3", "SENIOR", 1_000_000, 1_000_000, 1, None],
+            [None, "CORP_B", "CORP", "CQS3", "SENIOR", -1_000_000, -1_000_000, 1, None],
+            [" 007 ", "CORP_C", "NO_SUCH", "CQS3", "SENIOR", 1, 1, 1, None],
+            ["J4", "CORP_D", "CORP", "CQS3", "SENIOR", "abc", 1, 1, None],
+            [None] * 9,
+            ["J6", "CORP_E", "CORP", "CQS6", "SENIOR", 9_000_000, 9_000_000, 1, None]]
+    result = run_rows(lo_default_path, tmp_path, "drc-rows", {}, lambda wb: put_rows(wb, "In_DRC", rows))
+    assert reconcile(result) == []
+    found = [(r[1], r[3], r[4], r[5], r[6]) for r in log_rows(result, "ERROR")]
+    assert found == [("In_DRC row 8", 8, "007", "DRC-BUCKET-INVALID", "Bucket"),
+                     ("In_DRC row 9", 9, "J4", "DRC-AMOUNT-NOT-NUMERIC", "Notional")]
+    table = sheet_rows(result, "Out_DRC")
+    assert [r[:3] for r in table] == [("CORP_A", "CORP", "CQS3"), ("CORP_B", "CORP", "CQS3")]
+    assert [r[3:6] for r in table] == [pytest.approx((0.06, 750_000, 0)), pytest.approx((0.06, 0, 750_000))]
+    buckets = {r[7]: r[8:14] for r in result["Out_DRC"].iter_rows(min_row=FIRST_DATA_ROW, min_col=FIRST_COL,
+                                                                  values_only=True) if r[7] is not None}
+    assert buckets["CORP"] == pytest.approx((750_000, 750_000, 0.5, 45_000, 45_000, 22_500))
+    assert all(values == pytest.approx((0, 0, 0, 0, 0, 0)) for name, values in buckets.items() if name != "CORP")
+    summary = {r[0]: r[1] for r in sheet_rows(result, "Out_Summary")}
+    assert summary["DRC_NONSEC"] == pytest.approx(22_500)
+
+
+def test_drc_without_valid_rows_writes_the_headers_and_the_buckets(lo_default_path, tmp_path):
+    # No valid position: Out_DRC keeps its two headers and one row per bucket at zero, as before #475
+    rows = [["J1", None, "CORP", "CQS3", "SENIOR", 1, 1, 1, None]]
+    result = run_rows(lo_default_path, tmp_path, "drc-none", {}, lambda wb: put_rows(wb, "In_DRC", rows))
+    assert [(r[1], r[4], r[5]) for r in log_rows(result, "ERROR")] == [("In_DRC row 6", "J1", "DRC-OBLIGOR-REQUIRED")]
+    sheet = result["Out_DRC"]
+    header = [c.value for c in sheet[FIRST_DATA_ROW - 1][FIRST_COL - 1:FIRST_COL + 13]]
+    assert header == ["Obligor", "Bucket", "Credit quality", "RW", "Net long", "Net short", None,
+                      "Bucket", "Net long", "Net short", "HBR", "Weighted long", "Weighted short", "DRC"]
+    assert sheet_rows(result, "Out_DRC") == []
+    buckets = [r[7:14] for r in sheet.iter_rows(min_row=FIRST_DATA_ROW, min_col=FIRST_COL, values_only=True)
+               if r[7] is not None]
+    assert [b[0] for b in buckets] == ["CORP", "SOV", "LGM"]
+    assert all(b[1:] == pytest.approx((0, 0, 0, 0, 0, 0)) for b in buckets)
+    summary = {r[0]: r[1] for r in sheet_rows(result, "Out_Summary")}
+    assert summary["DRC_NONSEC"] == 0
+
+
 RRAO_ROWS: list[list[Any]] = [
     ["R1", "EXOTIC", 5_000_000], ["R2", "REALIZED_VOL", 1_000_000], ["R3", "BERMUDAN", 2_000_000],
     ["R4", "CMS_SPREAD", 3_000_000], ["R5", "EXOTIC_HEDGE", 4_000_000], ["R6", "OTHER_HEDGE", 6_000_000],
