@@ -68,7 +68,7 @@ Option Explicit
 '   them against the regulation that applies to you before relying on any result.
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-13
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -3159,10 +3159,12 @@ Private Sub BuildControl()
 '   ApplyFrame, SetWidths, PutTable, PutRow, FormatParamRows.
 '
 ' NOTES
-'   The flags default to FALSE and the reporting currency to EUR.
+'   The flags default to FALSE and the reporting currency to EUR. A description stays
+'   under about 170 characters: the Description column is 125 wide, and the acceptance
+'   check of Excel fails when a text does not fit (#495).
 '
 ' UPDATED
-'   2026-12-12
+'   2026-12-13
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -3189,11 +3191,11 @@ Private Sub BuildControl()
         RowIndex = PutTable(ControlSheet, LAYOUT_HEADER_ROW, "SETTINGS", "Run settings", Array("Code", "Value", "Description", "Reference"))
     'Write the six settings with their defaults and references
         PutRow ControlSheet, RowIndex, Array("REPORTING_CCY", "EUR", "Reporting currency; FX sensitivities are against this currency", "Article 325q(1)")
-        PutRow ControlSheet, RowIndex + 1, Array("GIRR_SPECIFIED_CCY_DISCRETION", True, "TRUE, as the CRR requires: GIRR delta risk weights (tenor, inflation and cross-currency basis) divided by sqrt(2) for the most liquid currencies of P_GIRR and the reporting currency", "Article 325ae(3)")
+        PutRow ControlSheet, RowIndex + 1, Array("GIRR_SPECIFIED_CCY_DISCRETION", True, "TRUE, as the CRR requires: GIRR delta risk weights (tenor, inflation, XCCY basis) divided by sqrt(2) for the most liquid currencies of P_GIRR and the reporting currency", "Article 325ae(3)")
         PutRow ControlSheet, RowIndex + 2, Array("FX_SPECIFIED_PAIR_DISCRETION", True, "TRUE, as the CRR requires: FX risk weight divided by sqrt(2) for the most liquid currency pairs of P_FX", "Article 325av(4)")
         PutRow ControlSheet, RowIndex + 3, Array("FX_CURVATURE_DIVISOR", False, "TRUE: FX curvature CVRs divided by 1.5 for options that do not reference the reporting currency (In_Curvature References reporting ccy not TRUE)", "Article 325q(5)")
         PutRow ControlSheet, RowIndex + 4, Array("FX_CURVATURE_DIVISOR_ALL", False, "TRUE: all FX curvature CVRs divided by 1.5; needs supervisory approval and curvature sensitivities for all currencies, including the reporting currency", "Article 325q(6)")
-        PutRow ControlSheet, RowIndex + 5, Array("MARKET_RISK_MULTIPLIER", 1, "Multiplier of the total requirement. 1, or the bank-specific multiplier of Delegated Regulation (EU) 2026/1221, which the institution calibrates every three months outside the workbook", "Article 495v")
+        PutRow ControlSheet, RowIndex + 5, Array("MARKET_RISK_MULTIPLIER", 1, "Multiplier of the total requirement: 1, or the bank-specific multiplier of Delegated Regulation (EU) 2026/1221, calibrated every three months outside the workbook", "Article 495v")
     'Format the rows: the Value column is editable and repeated keys are highlighted
         FormatParamRows ControlSheet, RowIndex, RowIndex + 5, 4, 2, 2, "", True
     'Center the Value column; ignore formatting errors

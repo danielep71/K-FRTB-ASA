@@ -249,6 +249,12 @@ Unreleased describe integrated work, not a published version.
 
 ### Fixed
 
+- The descriptions of `GIRR_SPECIFIED_CCY_DISCRETION` and `MARKET_RISK_MULTIPLIER` on `Control` fit
+  their column again (#495). They had grown to 181 and 184 characters with the CRR3 profile, and
+  the Excel check `ACCEPTANCE_CONTROL_DESCRIPTIONS` failed: the Description column is 125.25 wide
+  and the texts needed 129.50. Both are shorter now, 168 and 162 characters, and say the same; the
+  column keeps its width and the template is rebuilt. The check runs in Excel only: the Excel
+  smoke check of the release branch shows whether the texts fit.
 - The other-sector buckets (CSR non-securitization bucket 16, equity bucket 11) stay inside the
   square root of the aggregation across buckets, with a gamma of 0% to every other bucket
   (MAR21.4(5), MAR21.57 Table 5, MAR21.80(2)), instead of being added outside it (#458). Only bucket
