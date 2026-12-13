@@ -5059,5 +5059,2966 @@
   "empty": {
     "no_results": "No results yet: press Run FRTB-SA.",
     "failed": "Run failed (see the Log sheet): "
+  },
+  "parameters": {
+    "stops": [
+      {
+        "procedure": "CORE_Util.ReadTable",
+        "when": "The sheet has no cell in column C, in its first 1,000 rows, whose text starts with the tag of the table in square brackets",
+        "messages": [
+          "Table [{table}] not found on sheet {sheet}"
+        ],
+        "cases": [
+          {
+            "edits": [
+              {
+                "row": -1,
+                "column": 1,
+                "value": "[EQ_PARAM]  Correlations",
+                "sheet": "P_EQ",
+                "table": "EQ_PARAMS"
+              }
+            ],
+            "message": "Table [EQ_PARAMS] not found on sheet P_EQ"
+          }
+        ]
+      },
+      {
+        "procedure": "CORE_Util.ReadTable",
+        "when": "A row with a value in a column of the table has a blank first cell",
+        "messages": [
+          "Blank key in [{table}] data row {row} ({sheet})"
+        ],
+        "cases": [
+          {
+            "edits": [
+              {
+                "row": 7,
+                "column": 1,
+                "value": null,
+                "sheet": "P_EQ",
+                "table": "EQ_GAMMA"
+              }
+            ],
+            "message": "Blank key in [EQ_GAMMA] data row 7 (P_EQ)"
+          },
+          {
+            "edits": [
+              {
+                "row": 1,
+                "column": 1,
+                "value": null,
+                "sheet": "P_EQ",
+                "table": "EQ_GAMMA"
+              }
+            ],
+            "message": "Blank key in [EQ_GAMMA] data row 1 (P_EQ)"
+          },
+          {
+            "edits": [
+              {
+                "row": 13,
+                "column": 1,
+                "value": null,
+                "sheet": "P_EQ",
+                "table": "EQ_GAMMA"
+              }
+            ],
+            "message": "Blank key in [EQ_GAMMA] data row 13 (P_EQ)"
+          }
+        ]
+      },
+      {
+        "procedure": "CORE_Util.ReadTable",
+        "when": "A blank row is followed by a row with values before the next tag. Blank rows after the last row of a table are its end",
+        "messages": [
+          "Blank data row in [{table}] data row {row} ({sheet})"
+        ],
+        "cases": [
+          {
+            "edits": [
+              {
+                "clear": [
+                  7,
+                  7
+                ],
+                "sheet": "P_EQ",
+                "table": "EQ_GAMMA"
+              }
+            ],
+            "message": "Blank data row in [EQ_GAMMA] data row 7 (P_EQ)"
+          }
+        ]
+      },
+      {
+        "procedure": "CORE_Util.KVNumber",
+        "when": "A `Code | Value` table has no row for a key that must be a number",
+        "messages": [
+          "Missing parameter {key} ({sheet})"
+        ],
+        "cases": [
+          {
+            "edits": [
+              {
+                "row": 1,
+                "column": 1,
+                "value": "MULTIPLIER",
+                "sheet": "P_General",
+                "table": "AGGREGATION"
+              }
+            ],
+            "message": "Missing parameter SBM_MULTIPLIER (P_General)"
+          }
+        ]
+      },
+      {
+        "procedure": "CORE_Util.KVNumber",
+        "when": "The value of a key that must be a number is blank or not a number",
+        "messages": [
+          "Invalid numeric parameter {key} ({sheet})"
+        ],
+        "cases": [
+          {
+            "edits": [
+              {
+                "row": 1,
+                "column": 2,
+                "value": "abc",
+                "sheet": "P_FX",
+                "table": "FX_PARAMS"
+              }
+            ],
+            "message": "Invalid numeric parameter RW (P_FX)"
+          },
+          {
+            "edits": [
+              {
+                "row": 1,
+                "column": 2,
+                "value": null,
+                "sheet": "P_FX",
+                "table": "FX_PARAMS"
+              }
+            ],
+            "message": "Invalid numeric parameter RW (P_FX)"
+          },
+          {
+            "edits": [
+              {
+                "row": 1,
+                "column": 2,
+                "value": "0,5",
+                "sheet": "P_FX",
+                "table": "FX_PARAMS"
+              }
+            ],
+            "message": "Invalid numeric parameter RW (P_FX)"
+          },
+          {
+            "edits": [
+              {
+                "row": 1,
+                "column": 2,
+                "value": "0.5junk",
+                "sheet": "P_FX",
+                "table": "FX_PARAMS"
+              }
+            ],
+            "message": "Invalid numeric parameter RW (P_FX)"
+          },
+          {
+            "edits": [
+              {
+                "row": 1,
+                "column": 2,
+                "value": "1e309",
+                "sheet": "P_FX",
+                "table": "FX_PARAMS"
+              }
+            ],
+            "message": "Invalid numeric parameter RW (P_FX)"
+          },
+          {
+            "edits": [
+              {
+                "row": 6,
+                "column": 2,
+                "value": null,
+                "sheet": "Control",
+                "table": "SETTINGS"
+              }
+            ],
+            "message": "Invalid numeric parameter MARKET_RISK_MULTIPLIER (Control)"
+          },
+          {
+            "edits": [
+              {
+                "row": 1,
+                "column": 2,
+                "value": "big",
+                "sheet": "P_General",
+                "table": "CORR_SCENARIOS"
+              }
+            ],
+            "message": "Invalid numeric parameter HIGH_MULTIPLIER (P_General)"
+          }
+        ]
+      },
+      {
+        "procedure": "CORE_Util.TableNumber",
+        "when": "A cell that must hold a number, in a table that is not `Code | Value`, is blank or not a number. The column is counted from the first column of the table, and the message ends with `blank`, `error value` or the text of the cell in quotes",
+        "messages": [
+          "Invalid numeric parameter in [{table}] data row {row}, column {column} ({sheet}): {value}"
+        ],
+        "cases": [
+          {
+            "edits": [
+              {
+                "row": 1,
+                "column": 6,
+                "value": null,
+                "sheet": "P_CSR",
+                "table": "CSR_BUCKETS"
+              }
+            ],
+            "message": "Invalid numeric parameter in [CSR_BUCKETS] data row 1, column 6 (P_CSR): blank"
+          },
+          {
+            "edits": [
+              {
+                "row": 1,
+                "column": 6,
+                "value": "0,5",
+                "sheet": "P_CSR",
+                "table": "CSR_BUCKETS"
+              }
+            ],
+            "message": "Invalid numeric parameter in [CSR_BUCKETS] data row 1, column 6 (P_CSR): '0,5'"
+          },
+          {
+            "edits": [
+              {
+                "row": 1,
+                "column": 3,
+                "value": null,
+                "sheet": "P_EQ",
+                "table": "EQ_GAMMA"
+              }
+            ],
+            "message": "Invalid numeric parameter in [EQ_GAMMA] data row 1, column 3 (P_EQ): blank"
+          },
+          {
+            "edits": [
+              {
+                "row": 1,
+                "column": 3,
+                "value": "100pct",
+                "sheet": "P_General",
+                "table": "VEGA_RW"
+              }
+            ],
+            "message": "Invalid numeric parameter in [VEGA_RW] data row 1, column 3 (P_General): '100pct'"
+          },
+          {
+            "edits": [
+              {
+                "row": 1,
+                "column": 3,
+                "value": "80%",
+                "sheet": "P_GIRR",
+                "table": "GIRR_GAMMA_PAIRS"
+              }
+            ],
+            "message": "Invalid numeric parameter in [GIRR_GAMMA_PAIRS] data row 1, column 3 (P_GIRR): '80%'"
+          },
+          {
+            "edits": [
+              {
+                "row": 4,
+                "column": 3,
+                "value": "zero",
+                "sheet": "P_RRAO",
+                "table": "RRAO_RW"
+              }
+            ],
+            "message": "Invalid numeric parameter in [RRAO_RW] data row 4, column 3 (P_RRAO): 'zero'"
+          }
+        ]
+      },
+      {
+        "procedure": "CORE_Util.ParseNumberList",
+        "when": "A list of vertices is blank or its key is missing",
+        "messages": [
+          "Missing list {list} ({sheet})"
+        ],
+        "cases": [
+          {
+            "edits": [
+              {
+                "row": 4,
+                "column": 2,
+                "value": null,
+                "sheet": "P_General",
+                "table": "VERTICES"
+              }
+            ],
+            "message": "Missing list VEGA_MATURITIES (P_General)"
+          },
+          {
+            "edits": [
+              {
+                "row": 1,
+                "column": 1,
+                "value": "TENORS",
+                "sheet": "P_General",
+                "table": "VERTICES"
+              }
+            ],
+            "message": "Missing list GIRR_TENORS (P_General)"
+          }
+        ]
+      },
+      {
+        "procedure": "CORE_Util.ParseNumberList",
+        "when": "A list of vertices has nothing between two commas, or ends with a comma",
+        "messages": [
+          "Blank entry in {list} ({sheet})"
+        ],
+        "cases": [
+          {
+            "edits": [
+              {
+                "row": 2,
+                "column": 2,
+                "value": "0.5,1,,5,10",
+                "sheet": "P_General",
+                "table": "VERTICES"
+              }
+            ],
+            "message": "Blank entry in CSR_TENORS (P_General)"
+          },
+          {
+            "edits": [
+              {
+                "row": 3,
+                "column": 2,
+                "value": "0.25,0.5,1,2,3,5,10,15,20,30,",
+                "sheet": "P_General",
+                "table": "VERTICES"
+              }
+            ],
+            "message": "Blank entry in COM_TENORS (P_General)"
+          }
+        ]
+      },
+      {
+        "procedure": "CORE_Util.ParseNumberList",
+        "when": "An entry of a list of vertices is not a number",
+        "messages": [
+          "Invalid number '{entry}' in {list} ({sheet})"
+        ],
+        "cases": [
+          {
+            "edits": [
+              {
+                "row": 1,
+                "column": 2,
+                "value": "0.25,0.5,1,2,3,5,10,15,20,3O",
+                "sheet": "P_General",
+                "table": "VERTICES"
+              }
+            ],
+            "message": "Invalid number '3O' in GIRR_TENORS (P_General)"
+          }
+        ]
+      }
+    ],
+    "tables": [
+      {
+        "sheet": "Control",
+        "table": "SETTINGS",
+        "title": "Run settings",
+        "kind": "key-value",
+        "procedure": "CORE_Params.LoadSettings",
+        "rows": "One row per key. The run reads the keys below by name, in any order",
+        "columns": [
+          {
+            "caption": "Code",
+            "type": "code",
+            "unit": "—",
+            "accepts": "The key of the row",
+            "read": true
+          },
+          {
+            "caption": "Value",
+            "type": "value",
+            "unit": "—",
+            "accepts": "The value of the key, as the table of keys below says",
+            "read": true
+          },
+          {
+            "caption": "Description",
+            "type": "text",
+            "unit": "—",
+            "accepts": "What the row is; the run does not read it",
+            "read": false
+          },
+          {
+            "caption": "Reference",
+            "type": "text",
+            "unit": "—",
+            "accepts": "The article the value comes from; the run does not read it",
+            "read": false
+          }
+        ],
+        "keys": [
+          {
+            "key": "REPORTING_CCY",
+            "type": "code",
+            "unit": "—",
+            "required": false,
+            "default": "`EUR`, when the table has no row for the key",
+            "accepts": "The reporting currency, compared in upper case and without the spaces around it",
+            "validation": {
+              "kind": "custom",
+              "alert": "warning"
+            }
+          },
+          {
+            "key": "GIRR_SPECIFIED_CCY_DISCRETION",
+            "type": "flag",
+            "unit": "—",
+            "required": false,
+            "default": "`FALSE`",
+            "accepts": "`TRUE` or `FALSE`: a Boolean cell, or the text in any case; `YES`, `Y`, `1` and `-1` read as `TRUE`, `NO`, `N` and `0` as `FALSE`",
+            "validation": {
+              "kind": "list",
+              "alert": "stop"
+            }
+          },
+          {
+            "key": "FX_SPECIFIED_PAIR_DISCRETION",
+            "type": "flag",
+            "unit": "—",
+            "required": false,
+            "default": "`FALSE`",
+            "accepts": "`TRUE` or `FALSE`: a Boolean cell, or the text in any case; `YES`, `Y`, `1` and `-1` read as `TRUE`, `NO`, `N` and `0` as `FALSE`",
+            "validation": {
+              "kind": "list",
+              "alert": "stop"
+            }
+          },
+          {
+            "key": "FX_CURVATURE_DIVISOR",
+            "type": "flag",
+            "unit": "—",
+            "required": false,
+            "default": "`FALSE`",
+            "accepts": "`TRUE` or `FALSE`: a Boolean cell, or the text in any case; `YES`, `Y`, `1` and `-1` read as `TRUE`, `NO`, `N` and `0` as `FALSE`",
+            "validation": {
+              "kind": "list",
+              "alert": "stop"
+            }
+          },
+          {
+            "key": "FX_CURVATURE_DIVISOR_ALL",
+            "type": "flag",
+            "unit": "—",
+            "required": false,
+            "default": "`FALSE`",
+            "accepts": "`TRUE` or `FALSE`: a Boolean cell, or the text in any case; `YES`, `Y`, `1` and `-1` read as `TRUE`, `NO`, `N` and `0` as `FALSE`. `TRUE` overrides `FX_CURVATURE_DIVISOR`",
+            "validation": {
+              "kind": "list",
+              "alert": "stop"
+            }
+          },
+          {
+            "key": "MARKET_RISK_MULTIPLIER",
+            "type": "number",
+            "unit": "—",
+            "required": true,
+            "default": "—",
+            "accepts": "A number greater than zero",
+            "validation": {
+              "kind": "custom",
+              "alert": "stop"
+            }
+          }
+        ],
+        "rules": [
+          {
+            "procedure": "CORE_Params.LoadSettings",
+            "when": "`MARKET_RISK_MULTIPLIER` is zero or less",
+            "messages": [
+              "[SETTINGS] ({sheet}): MARKET_RISK_MULTIPLIER must be greater than zero"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "row": 6,
+                    "column": 2,
+                    "value": -1
+                  }
+                ],
+                "message": "[SETTINGS] (Control): MARKET_RISK_MULTIPLIER must be greater than zero"
+              },
+              {
+                "edits": [
+                  {
+                    "row": 6,
+                    "column": 2,
+                    "value": 0
+                  }
+                ],
+                "message": "[SETTINGS] (Control): MARKET_RISK_MULTIPLIER must be greater than zero"
+              }
+            ]
+          }
+        ],
+        "unguarded": [
+          {
+            "what": "A switch with any other text, such as `MAYBE`, reads as `FALSE` without a line on the `Log`, also for the two divisions the CRR requires",
+            "outcome": "finishes",
+            "edits": [
+              {
+                "row": 2,
+                "column": 2,
+                "value": "MAYBE"
+              }
+            ]
+          },
+          {
+            "what": "A blank `REPORTING_CCY` is not replaced by `EUR`: the run has no reporting currency, so no FX bucket is rejected as the reporting currency and no pair of `FX_RW_PAIRS` or `FX_SPECIFIED_PAIRS` matches",
+            "outcome": "finishes",
+            "edits": [
+              {
+                "row": 1,
+                "column": 2,
+                "value": null
+              }
+            ]
+          }
+        ],
+        "accepted": [
+          {
+            "what": "The reporting currency in lower case with spaces around it",
+            "edits": [
+              {
+                "row": 1,
+                "column": 2,
+                "value": " usd "
+              }
+            ],
+            "same_as": [
+              {
+                "row": 1,
+                "column": 2,
+                "value": "USD"
+              }
+            ]
+          },
+          {
+            "what": "A switch as the text `yes`",
+            "edits": [
+              {
+                "row": 4,
+                "column": 2,
+                "value": "yes"
+              }
+            ],
+            "same_as": [
+              {
+                "row": 4,
+                "column": 2,
+                "value": true
+              }
+            ]
+          },
+          {
+            "what": "A switch left blank is `FALSE`",
+            "edits": [
+              {
+                "row": 2,
+                "column": 2,
+                "value": null
+              }
+            ],
+            "same_as": [
+              {
+                "row": 2,
+                "column": 2,
+                "value": false
+              }
+            ]
+          },
+          {
+            "what": "A table without the row of `REPORTING_CCY`: `EUR`",
+            "edits": [
+              {
+                "row": 1,
+                "column": 1,
+                "value": "CURRENCY"
+              }
+            ],
+            "same_as": []
+          },
+          {
+            "what": "The multiplier typed as text with a decimal point",
+            "edits": [
+              {
+                "row": 6,
+                "column": 2,
+                "value": "1.0"
+              }
+            ],
+            "same_as": []
+          }
+        ]
+      },
+      {
+        "sheet": "P_General",
+        "table": "CORR_SCENARIOS",
+        "title": "Correlation scenarios",
+        "kind": "key-value",
+        "procedure": "CORE_Params.LoadGeneral",
+        "rows": "One row per key. The run reads the keys below by name, in any order",
+        "columns": [
+          {
+            "caption": "Code",
+            "type": "code",
+            "unit": "—",
+            "accepts": "The key of the row",
+            "read": true
+          },
+          {
+            "caption": "Value",
+            "type": "value",
+            "unit": "—",
+            "accepts": "The value of the key, as the table of keys below says",
+            "read": true
+          },
+          {
+            "caption": "Reference",
+            "type": "text",
+            "unit": "—",
+            "accepts": "The article the value comes from; the run does not read it",
+            "read": false
+          }
+        ],
+        "keys": [
+          {
+            "key": "HIGH_MULTIPLIER",
+            "type": "number",
+            "unit": "—",
+            "required": true,
+            "default": "—",
+            "accepts": "A number"
+          },
+          {
+            "key": "LOW_MULTIPLIER",
+            "type": "number",
+            "unit": "—",
+            "required": true,
+            "default": "—",
+            "accepts": "A number"
+          }
+        ],
+        "rules": [],
+        "unguarded": [],
+        "accepted": []
+      },
+      {
+        "sheet": "P_General",
+        "table": "VEGA",
+        "title": "Vega maturity correlation",
+        "kind": "key-value",
+        "procedure": "CORE_Params.LoadGeneral",
+        "rows": "One row per key. The run reads the keys below by name, in any order",
+        "columns": [
+          {
+            "caption": "Code",
+            "type": "code",
+            "unit": "—",
+            "accepts": "The key of the row",
+            "read": true
+          },
+          {
+            "caption": "Value",
+            "type": "value",
+            "unit": "—",
+            "accepts": "The value of the key, as the table of keys below says",
+            "read": true
+          },
+          {
+            "caption": "Reference",
+            "type": "text",
+            "unit": "—",
+            "accepts": "The article the value comes from; the run does not read it",
+            "read": false
+          }
+        ],
+        "keys": [
+          {
+            "key": "ALPHA",
+            "type": "number",
+            "unit": "—",
+            "required": true,
+            "default": "—",
+            "accepts": "A number"
+          }
+        ],
+        "rules": [],
+        "unguarded": [],
+        "accepted": []
+      },
+      {
+        "sheet": "P_General",
+        "table": "VEGA_RW",
+        "title": "Vega risk weights",
+        "kind": "table",
+        "procedure": "CORE_Params.LoadGeneral",
+        "rows": "One row per risk class and bucket. A vega row takes the first row of its risk class and bucket, and without one the first row of its risk class with the bucket `*`",
+        "columns": [
+          {
+            "caption": "Risk class",
+            "type": "code",
+            "unit": "—",
+            "accepts": "`GIRR`, `CSR_NS`, `EQ`, `COM` or `FX`",
+            "read": true
+          },
+          {
+            "caption": "Bucket",
+            "type": "label",
+            "unit": "—",
+            "accepts": "A bucket of the risk class, or `*` for every bucket without a row of its own",
+            "read": true
+          },
+          {
+            "caption": "RW",
+            "type": "number",
+            "unit": "Fraction",
+            "accepts": "A number, a risk weight as a fraction: 0.015 is 1.5%",
+            "read": true
+          },
+          {
+            "caption": "Reference",
+            "type": "text",
+            "unit": "—",
+            "accepts": "The article the value comes from; the run does not read it",
+            "read": false
+          }
+        ],
+        "keys": [],
+        "rules": [
+          {
+            "procedure": "CORE_Params.VegaRiskWeight",
+            "when": "A vega row whose risk class has neither a row for its bucket nor a `*` row. The run stops when it reaches the row, after the delta step",
+            "messages": [
+              "No vega risk weight for {class} bucket {bucket}"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "row": 1,
+                    "column": 1,
+                    "value": "XX"
+                  }
+                ],
+                "message": "No vega risk weight for GIRR bucket EUR"
+              },
+              {
+                "edits": [
+                  {
+                    "clear": [
+                      1,
+                      8
+                    ]
+                  }
+                ],
+                "message": "No vega risk weight for GIRR bucket EUR"
+              }
+            ]
+          }
+        ],
+        "unguarded": [
+          {
+            "what": "A risk class and bucket on two rows: the first row is used, without a line on the `Log`",
+            "outcome": "finishes",
+            "edits": [
+              {
+                "row": 5,
+                "column": 2,
+                "value": 9
+              }
+            ]
+          }
+        ],
+        "accepted": []
+      },
+      {
+        "sheet": "P_General",
+        "table": "VERTICES",
+        "title": "Regulatory vertices",
+        "kind": "key-value",
+        "procedure": "CORE_Params.LoadGeneral",
+        "rows": "One row per key. The run reads the keys below by name, in any order",
+        "columns": [
+          {
+            "caption": "Code",
+            "type": "code",
+            "unit": "—",
+            "accepts": "The key of the row",
+            "read": true
+          },
+          {
+            "caption": "Value",
+            "type": "value",
+            "unit": "—",
+            "accepts": "The value of the key, as the table of keys below says",
+            "read": true
+          },
+          {
+            "caption": "Reference",
+            "type": "text",
+            "unit": "—",
+            "accepts": "The article the value comes from; the run does not read it",
+            "read": false
+          }
+        ],
+        "keys": [
+          {
+            "key": "GIRR_TENORS",
+            "type": "list",
+            "unit": "Years",
+            "required": true,
+            "default": "—",
+            "accepts": "Numbers separated by commas, each with a decimal point, as text or as one number"
+          },
+          {
+            "key": "CSR_TENORS",
+            "type": "list",
+            "unit": "Years",
+            "required": true,
+            "default": "—",
+            "accepts": "Numbers separated by commas, each with a decimal point, as text or as one number"
+          },
+          {
+            "key": "COM_TENORS",
+            "type": "list",
+            "unit": "Years",
+            "required": true,
+            "default": "—",
+            "accepts": "Numbers separated by commas, each with a decimal point, as text or as one number"
+          },
+          {
+            "key": "VEGA_MATURITIES",
+            "type": "list",
+            "unit": "Years",
+            "required": true,
+            "default": "—",
+            "accepts": "Numbers separated by commas, each with a decimal point, as text or as one number"
+          }
+        ],
+        "rules": [],
+        "unguarded": [
+          {
+            "what": "A vertex of `GIRR_TENORS` without a row in `GIRR_RW` is accepted until a delta row uses it; the run then stops with `No GIRR risk weight`",
+            "outcome": "finishes",
+            "edits": [
+              {
+                "row": 1,
+                "column": 2,
+                "value": "0.25,0.5,1,2,3,5,10,15,20,30,40"
+              }
+            ]
+          }
+        ],
+        "accepted": []
+      },
+      {
+        "sheet": "P_General",
+        "table": "AGGREGATION",
+        "title": "Aggregation",
+        "kind": "key-value",
+        "procedure": "CORE_Params.LoadGeneral",
+        "rows": "One row per key. The run reads the keys below by name, in any order",
+        "columns": [
+          {
+            "caption": "Code",
+            "type": "code",
+            "unit": "—",
+            "accepts": "The key of the row",
+            "read": true
+          },
+          {
+            "caption": "Value",
+            "type": "value",
+            "unit": "—",
+            "accepts": "The value of the key, as the table of keys below says",
+            "read": true
+          },
+          {
+            "caption": "Reference",
+            "type": "text",
+            "unit": "—",
+            "accepts": "The article the value comes from; the run does not read it",
+            "read": false
+          }
+        ],
+        "keys": [
+          {
+            "key": "SBM_MULTIPLIER",
+            "type": "number",
+            "unit": "—",
+            "required": true,
+            "default": "—",
+            "accepts": "A number greater than zero"
+          }
+        ],
+        "rules": [
+          {
+            "procedure": "CORE_Params.LoadGeneral",
+            "when": "`SBM_MULTIPLIER` is zero or less",
+            "messages": [
+              "[AGGREGATION] ({sheet}): SBM_MULTIPLIER must be greater than zero"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "row": 1,
+                    "column": 2,
+                    "value": 0
+                  }
+                ],
+                "message": "[AGGREGATION] (P_General): SBM_MULTIPLIER must be greater than zero"
+              }
+            ]
+          }
+        ],
+        "unguarded": [],
+        "accepted": [
+          {
+            "what": "A number typed as text with a decimal point",
+            "edits": [
+              {
+                "row": 1,
+                "column": 2,
+                "value": "0.9"
+              }
+            ],
+            "same_as": []
+          },
+          {
+            "what": "A key in lower case with spaces around it",
+            "edits": [
+              {
+                "row": 1,
+                "column": 1,
+                "value": " sbm_multiplier "
+              }
+            ],
+            "same_as": []
+          }
+        ]
+      },
+      {
+        "sheet": "P_GIRR",
+        "table": "GIRR_RW",
+        "title": "Delta risk weights by tenor",
+        "kind": "table",
+        "procedure": "CORE_Params.LoadGirr",
+        "rows": "One row per tenor of `GIRR_TENORS`; at least one row. A delta row takes the first row of its tenor",
+        "columns": [
+          {
+            "caption": "Tenor",
+            "type": "number",
+            "unit": "Years",
+            "accepts": "A vertex of `GIRR_TENORS`",
+            "read": true
+          },
+          {
+            "caption": "RW",
+            "type": "number",
+            "unit": "Fraction",
+            "accepts": "A number, a risk weight as a fraction: 0.015 is 1.5%; zero or more",
+            "read": true
+          }
+        ],
+        "keys": [],
+        "rules": [
+          {
+            "procedure": "CORE_Params.GirrRiskWeight",
+            "when": "A `GIRR` `YIELD` delta row at a vertex that has no row here, or whose risk weight is below zero. The run stops when it reaches the row",
+            "messages": [
+              "No GIRR risk weight for tenor {tenor}"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "row": 6,
+                    "column": 1,
+                    "value": 4
+                  }
+                ],
+                "message": "No GIRR risk weight for tenor 5"
+              },
+              {
+                "edits": [
+                  {
+                    "row": 3,
+                    "column": 2,
+                    "value": -0.01
+                  }
+                ],
+                "message": "No GIRR risk weight for tenor 1"
+              }
+            ]
+          }
+        ],
+        "unguarded": [
+          {
+            "what": "A table without rows stops the run with the host's own error text, which names neither the table nor the sheet",
+            "outcome": "host-error",
+            "edits": [
+              {
+                "clear": [
+                  1,
+                  10
+                ]
+              }
+            ]
+          },
+          {
+            "what": "A tenor on two rows: the first row is used, without a line on the `Log`",
+            "outcome": "finishes",
+            "edits": [
+              {
+                "row": 2,
+                "column": 1,
+                "value": 0.25
+              }
+            ]
+          }
+        ],
+        "accepted": []
+      },
+      {
+        "sheet": "P_GIRR",
+        "table": "GIRR_PARAMS",
+        "title": "Correlations and other risk weights",
+        "kind": "key-value",
+        "procedure": "CORE_Params.LoadGirr",
+        "rows": "One row per key. The run reads the keys below by name, in any order",
+        "columns": [
+          {
+            "caption": "Code",
+            "type": "code",
+            "unit": "—",
+            "accepts": "The key of the row",
+            "read": true
+          },
+          {
+            "caption": "Value",
+            "type": "value",
+            "unit": "—",
+            "accepts": "The value of the key, as the table of keys below says",
+            "read": true
+          },
+          {
+            "caption": "Reference",
+            "type": "text",
+            "unit": "—",
+            "accepts": "The article the value comes from; the run does not read it",
+            "read": false
+          }
+        ],
+        "keys": [
+          {
+            "key": "THETA",
+            "type": "number",
+            "unit": "—",
+            "required": true,
+            "default": "—",
+            "accepts": "A number"
+          },
+          {
+            "key": "RHO_FLOOR",
+            "type": "number",
+            "unit": "—",
+            "required": true,
+            "default": "—",
+            "accepts": "A number, a correlation as a fraction: 0.35 is 35%"
+          },
+          {
+            "key": "RHO_DIFF_CURVE",
+            "type": "number",
+            "unit": "—",
+            "required": true,
+            "default": "—",
+            "accepts": "A number, a correlation as a fraction: 0.35 is 35%"
+          },
+          {
+            "key": "RHO_INFLATION",
+            "type": "number",
+            "unit": "—",
+            "required": true,
+            "default": "—",
+            "accepts": "A number, a correlation as a fraction: 0.35 is 35%"
+          },
+          {
+            "key": "RHO_XCCY",
+            "type": "number",
+            "unit": "—",
+            "required": true,
+            "default": "—",
+            "accepts": "A number, a correlation as a fraction: 0.35 is 35%"
+          },
+          {
+            "key": "RW_INFLATION",
+            "type": "number",
+            "unit": "Fraction",
+            "required": true,
+            "default": "—",
+            "accepts": "A number, a risk weight as a fraction: 0.015 is 1.5%"
+          },
+          {
+            "key": "RW_XCCY",
+            "type": "number",
+            "unit": "Fraction",
+            "required": true,
+            "default": "—",
+            "accepts": "A number, a risk weight as a fraction: 0.015 is 1.5%"
+          },
+          {
+            "key": "GAMMA",
+            "type": "number",
+            "unit": "—",
+            "required": true,
+            "default": "—",
+            "accepts": "A number, a correlation as a fraction: 0.35 is 35%"
+          },
+          {
+            "key": "SPECIFIED_DIVISOR",
+            "type": "number",
+            "unit": "—",
+            "required": true,
+            "default": "—",
+            "accepts": "A number; the risk weights of the most liquid currencies are divided by it, so it must not be zero"
+          },
+          {
+            "key": "INFLATION_RISK_FACTOR",
+            "type": "code",
+            "unit": "—",
+            "required": true,
+            "default": "—",
+            "accepts": "`CURRENCY` or `CURVE`, in any case"
+          }
+        ],
+        "rules": [
+          {
+            "procedure": "CORE_Params.LoadGirr",
+            "when": "`INFLATION_RISK_FACTOR` is missing, blank or any other text",
+            "messages": [
+              "[GIRR_PARAMS] ({sheet}): INFLATION_RISK_FACTOR must be CURRENCY or CURVE"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "row": 10,
+                    "column": 2,
+                    "value": "ISSUER"
+                  }
+                ],
+                "message": "[GIRR_PARAMS] (P_GIRR): INFLATION_RISK_FACTOR must be CURRENCY or CURVE"
+              },
+              {
+                "edits": [
+                  {
+                    "row": 10,
+                    "column": 2,
+                    "value": null
+                  }
+                ],
+                "message": "[GIRR_PARAMS] (P_GIRR): INFLATION_RISK_FACTOR must be CURRENCY or CURVE"
+              },
+              {
+                "edits": [
+                  {
+                    "row": 10,
+                    "column": 1,
+                    "value": "INFLATION"
+                  }
+                ],
+                "message": "[GIRR_PARAMS] (P_GIRR): INFLATION_RISK_FACTOR must be CURRENCY or CURVE"
+              }
+            ]
+          }
+        ],
+        "unguarded": [],
+        "accepted": [
+          {
+            "what": "`curve` in lower case",
+            "edits": [
+              {
+                "row": 10,
+                "column": 2,
+                "value": "curve"
+              }
+            ],
+            "same_as": [
+              {
+                "row": 10,
+                "column": 2,
+                "value": "CURVE"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "sheet": "P_GIRR",
+        "table": "GIRR_SPECIFIED_CCY",
+        "title": "Most liquid currencies",
+        "kind": "list",
+        "procedure": "CORE_Params.LoadGirr",
+        "rows": "One row per currency; a currency on two rows counts once. Without rows, only the reporting currency has its risk weights divided",
+        "columns": [
+          {
+            "caption": "Currency",
+            "type": "code",
+            "unit": "—",
+            "accepts": "A currency code",
+            "read": true
+          }
+        ],
+        "keys": [],
+        "rules": [],
+        "unguarded": [],
+        "accepted": [
+          {
+            "what": "A table without rows",
+            "edits": [
+              {
+                "clear": [
+                  1,
+                  7
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "sheet": "P_GIRR",
+        "table": "GIRR_XCCY_BASES",
+        "title": "Cross-currency basis: admitted bases",
+        "kind": "list",
+        "procedure": "CORE_Params.LoadGirr",
+        "rows": "One row per currency a cross-currency basis may be over; a currency on two rows counts once. Without rows, every qualifier of an `XCCY` row is accepted",
+        "columns": [
+          {
+            "caption": "Currency",
+            "type": "code",
+            "unit": "—",
+            "accepts": "A currency code",
+            "read": true
+          }
+        ],
+        "keys": [],
+        "rules": [],
+        "unguarded": [],
+        "accepted": [
+          {
+            "what": "A table without rows",
+            "edits": [
+              {
+                "clear": [
+                  1,
+                  2
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "sheet": "P_GIRR",
+        "table": "GIRR_GAMMA_PAIRS",
+        "title": "Gamma of specific currency pairs",
+        "kind": "table",
+        "procedure": "CORE_Params.LoadGirr",
+        "rows": "One row per pair of currencies whose correlation across buckets is not `GAMMA`, in either order. The table may have no rows",
+        "columns": [
+          {
+            "caption": "CurrencyA",
+            "type": "code",
+            "unit": "—",
+            "accepts": "A currency code",
+            "read": true
+          },
+          {
+            "caption": "CurrencyB",
+            "type": "code",
+            "unit": "—",
+            "accepts": "Another currency code",
+            "read": true
+          },
+          {
+            "caption": "Gamma",
+            "type": "number",
+            "unit": "—",
+            "accepts": "A number, a correlation as a fraction: 0.35 is 35%",
+            "read": true
+          },
+          {
+            "caption": "AsOf",
+            "type": "text",
+            "unit": "—",
+            "accepts": "The date the row was checked on; the run does not read it",
+            "read": false
+          },
+          {
+            "caption": "Reference",
+            "type": "text",
+            "unit": "—",
+            "accepts": "The article the value comes from; the run does not read it",
+            "read": false
+          }
+        ],
+        "keys": [],
+        "rules": [
+          {
+            "procedure": "CORE_Params.LoadGirr",
+            "when": "The second currency of a row is blank or is the first one",
+            "messages": [
+              "[GIRR_GAMMA_PAIRS] data row {row} ({sheet}): a row names two different currencies"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "row": 1,
+                    "column": 2,
+                    "value": "eur"
+                  }
+                ],
+                "message": "[GIRR_GAMMA_PAIRS] data row 1 (P_GIRR): a row names two different currencies"
+              },
+              {
+                "edits": [
+                  {
+                    "row": 1,
+                    "column": 2,
+                    "value": null
+                  }
+                ],
+                "message": "[GIRR_GAMMA_PAIRS] data row 1 (P_GIRR): a row names two different currencies"
+              }
+            ]
+          },
+          {
+            "procedure": "CORE_Params.LoadGirr",
+            "when": "A pair is on two rows, in the same or in the other order",
+            "messages": [
+              "[GIRR_GAMMA_PAIRS] data row {row} ({sheet}): the pair {first} and {second} repeats"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "row": 2,
+                    "column": 1,
+                    "value": "DKK"
+                  },
+                  {
+                    "row": 2,
+                    "column": 2,
+                    "value": "EUR"
+                  },
+                  {
+                    "row": 2,
+                    "column": 3,
+                    "value": 0.5
+                  }
+                ],
+                "message": "[GIRR_GAMMA_PAIRS] data row 2 (P_GIRR): the pair DKK and EUR repeats"
+              }
+            ]
+          }
+        ],
+        "unguarded": [],
+        "accepted": [
+          {
+            "what": "A table without rows: every pair takes `GAMMA`",
+            "edits": [
+              {
+                "clear": [
+                  1,
+                  1
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "sheet": "P_CSR",
+        "table": "CSR_BUCKETS",
+        "title": "Buckets and delta risk weights",
+        "kind": "table",
+        "procedure": "CORE_Params.LoadCsr",
+        "rows": "One row per bucket, or one row per sub-bucket of a bucket that has one risk weight per credit quality step; at least one row. The sub-buckets of a bucket share its rating group, sector group and type",
+        "columns": [
+          {
+            "caption": "Bucket",
+            "type": "label",
+            "unit": "—",
+            "accepts": "A bucket number of one to nine digits, or one followed by capital letters for a sub-bucket, such as `10A`. A whole number may be typed as a number or as text",
+            "read": true
+          },
+          {
+            "caption": "Description",
+            "type": "text",
+            "unit": "—",
+            "accepts": "What the row is; the run does not read it",
+            "read": false
+          },
+          {
+            "caption": "RatingGroup",
+            "type": "code",
+            "unit": "—",
+            "accepts": "A key of `CSR_GAMMA_RATING`",
+            "read": true
+          },
+          {
+            "caption": "SectorGroup",
+            "type": "label",
+            "unit": "—",
+            "accepts": "A key of `CSR_GAMMA_SECTOR`",
+            "read": true
+          },
+          {
+            "caption": "Type",
+            "type": "code",
+            "unit": "—",
+            "accepts": "`NAME`, `INDEX`, which takes `RHO_NAME_INDEX`, or `OTHER`, the other-sector bucket",
+            "read": true
+          },
+          {
+            "caption": "RW",
+            "type": "number",
+            "unit": "Fraction",
+            "accepts": "A number, a risk weight as a fraction: 0.015 is 1.5%",
+            "read": true
+          }
+        ],
+        "keys": [],
+        "rules": [
+          {
+            "procedure": "CORE_Params.LoadCsr",
+            "when": "A bucket is not a number of one to nine digits, alone or followed by capital letters only",
+            "messages": [
+              "[CSR_BUCKETS] data row {row} ({sheet}): bucket '{bucket}' is neither a bucket number nor a bucket number followed by letters"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "row": 1,
+                    "column": 1,
+                    "value": "A1"
+                  }
+                ],
+                "message": "[CSR_BUCKETS] data row 1 (P_CSR): bucket 'A1' is neither a bucket number nor a bucket number followed by letters"
+              },
+              {
+                "edits": [
+                  {
+                    "row": 10,
+                    "column": 1,
+                    "value": "10-A"
+                  }
+                ],
+                "message": "[CSR_BUCKETS] data row 10 (P_CSR): bucket '10-A' is neither a bucket number nor a bucket number followed by letters"
+              },
+              {
+                "edits": [
+                  {
+                    "row": 2,
+                    "column": 1,
+                    "value": 0
+                  }
+                ],
+                "message": "[CSR_BUCKETS] data row 2 (P_CSR): bucket '0' is neither a bucket number nor a bucket number followed by letters"
+              }
+            ]
+          },
+          {
+            "procedure": "CORE_Params.LoadCsr",
+            "when": "A bucket or a sub-bucket is on two rows",
+            "messages": [
+              "[CSR_BUCKETS] data row {row} ({sheet}): bucket '{bucket}' repeats"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "row": 2,
+                    "column": 1,
+                    "value": 1
+                  }
+                ],
+                "message": "[CSR_BUCKETS] data row 2 (P_CSR): bucket '1' repeats"
+              },
+              {
+                "edits": [
+                  {
+                    "row": 11,
+                    "column": 1,
+                    "value": "10a"
+                  }
+                ],
+                "message": "[CSR_BUCKETS] data row 11 (P_CSR): bucket '10A' repeats"
+              }
+            ]
+          },
+          {
+            "procedure": "CORE_Params.LoadCsr",
+            "when": "A bucket has a row with its number alone and rows of sub-buckets",
+            "messages": [
+              "[CSR_BUCKETS] data row {row} ({sheet}): bucket {number} has both a row of its own and sub-bucket rows"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "row": 12,
+                    "column": 1,
+                    "value": 10
+                  }
+                ],
+                "message": "[CSR_BUCKETS] data row 12 (P_CSR): bucket 10 has both a row of its own and sub-bucket rows"
+              },
+              {
+                "edits": [
+                  {
+                    "row": 10,
+                    "column": 1,
+                    "value": "9A"
+                  }
+                ],
+                "message": "[CSR_BUCKETS] data row 10 (P_CSR): bucket 9 has both a row of its own and sub-bucket rows"
+              }
+            ]
+          },
+          {
+            "procedure": "CORE_Params.LoadCsr",
+            "when": "The sub-buckets of a bucket do not share one rating group, sector group and type",
+            "messages": [
+              "[CSR_BUCKETS] data row {row} ({sheet}): the sub-buckets of bucket {number} differ in rating group, sector group or type"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "row": 11,
+                    "column": 3,
+                    "value": "CQS4_6"
+                  }
+                ],
+                "message": "[CSR_BUCKETS] data row 11 (P_CSR): the sub-buckets of bucket 10 differ in rating group, sector group or type"
+              },
+              {
+                "edits": [
+                  {
+                    "row": 11,
+                    "column": 5,
+                    "value": "INDEX"
+                  }
+                ],
+                "message": "[CSR_BUCKETS] data row 11 (P_CSR): the sub-buckets of bucket 10 differ in rating group, sector group or type"
+              }
+            ]
+          },
+          {
+            "procedure": "CORE_Params.LoadCsr",
+            "when": "The sector group of a bucket has no row in `CSR_GAMMA_SECTOR`",
+            "messages": [
+              "[CSR_BUCKETS] ({sheet}): bucket {number} has sector group '{group}', which has no row in CSR_GAMMA_SECTOR"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "row": 1,
+                    "column": 4,
+                    "value": 2
+                  }
+                ],
+                "message": "[CSR_BUCKETS] (P_CSR): bucket 1 has sector group '2', which has no row in CSR_GAMMA_SECTOR"
+              }
+            ]
+          },
+          {
+            "procedure": "CORE_Params.LoadCsr",
+            "when": "The rating group of a bucket has no row in `CSR_GAMMA_RATING`",
+            "messages": [
+              "[CSR_BUCKETS] ({sheet}): bucket {number} has rating group '{group}', which has no row in CSR_GAMMA_RATING"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "row": 1,
+                    "column": 3,
+                    "value": "AAA"
+                  }
+                ],
+                "message": "[CSR_BUCKETS] (P_CSR): bucket 1 has rating group 'AAA', which has no row in CSR_GAMMA_RATING"
+              },
+              {
+                "edits": [
+                  {
+                    "clear": [
+                      6,
+                      6
+                    ],
+                    "sheet": "P_CSR",
+                    "table": "CSR_GAMMA_RATING"
+                  }
+                ],
+                "message": "[CSR_BUCKETS] (P_CSR): bucket 20 has rating group 'IDX_HY', which has no row in CSR_GAMMA_RATING"
+              }
+            ]
+          },
+          {
+            "procedure": "CORE_Params.CsrRiskWeight",
+            "when": "A delta row in a bucket or sub-bucket without a row here",
+            "messages": [
+              "No CSR risk weight for bucket {bucket}"
+            ],
+            "cases": [],
+            "guard": "No row of `In_Delta` reaches it: a bucket without a row is rejected with `SBM-BUCKET-INVALID`, and the number of a bucket that has sub-buckets with `SBM-CSR-SUBBUCKET`"
+          }
+        ],
+        "unguarded": [
+          {
+            "what": "A table without rows stops the run with the host's own error text",
+            "outcome": "host-error",
+            "edits": [
+              {
+                "clear": [
+                  1,
+                  21
+                ]
+              }
+            ]
+          }
+        ],
+        "accepted": []
+      },
+      {
+        "sheet": "P_CSR",
+        "table": "CSR_PARAMS",
+        "title": "Correlations",
+        "kind": "key-value",
+        "procedure": "CORE_Params.LoadCsr",
+        "rows": "One row per key. The run reads the keys below by name, in any order",
+        "columns": [
+          {
+            "caption": "Code",
+            "type": "code",
+            "unit": "—",
+            "accepts": "The key of the row",
+            "read": true
+          },
+          {
+            "caption": "Value",
+            "type": "value",
+            "unit": "—",
+            "accepts": "The value of the key, as the table of keys below says",
+            "read": true
+          },
+          {
+            "caption": "Reference",
+            "type": "text",
+            "unit": "—",
+            "accepts": "The article the value comes from; the run does not read it",
+            "read": false
+          }
+        ],
+        "keys": [
+          {
+            "key": "RHO_NAME",
+            "type": "number",
+            "unit": "—",
+            "required": true,
+            "default": "—",
+            "accepts": "A number, a correlation as a fraction: 0.35 is 35%"
+          },
+          {
+            "key": "RHO_NAME_INDEX",
+            "type": "number",
+            "unit": "—",
+            "required": true,
+            "default": "—",
+            "accepts": "A number, a correlation as a fraction: 0.35 is 35%"
+          },
+          {
+            "key": "RHO_TENOR",
+            "type": "number",
+            "unit": "—",
+            "required": true,
+            "default": "—",
+            "accepts": "A number, a correlation as a fraction: 0.35 is 35%"
+          },
+          {
+            "key": "RHO_BASIS",
+            "type": "number",
+            "unit": "—",
+            "required": true,
+            "default": "—",
+            "accepts": "A number, a correlation as a fraction: 0.35 is 35%"
+          }
+        ],
+        "rules": [],
+        "unguarded": [],
+        "accepted": []
+      },
+      {
+        "sheet": "P_CSR",
+        "table": "CSR_GAMMA_SECTOR",
+        "title": "Cross-bucket sector correlation",
+        "kind": "matrix",
+        "procedure": "CORE_Params.LoadCsr",
+        "rows": "One row per sector group, and one column per sector group after the first column, in the order of the rows. The columns are read by position: the run does not read the labels of the header",
+        "columns": [
+          {
+            "caption": "Group",
+            "type": "label",
+            "unit": "—",
+            "accepts": "A sector group, the `SectorGroup` of a row of `CSR_BUCKETS`",
+            "read": true
+          },
+          {
+            "caption": "(one per group)",
+            "type": "number",
+            "unit": "—",
+            "accepts": "A number, a correlation as a fraction: 0.35 is 35%",
+            "read": true
+          }
+        ],
+        "keys": [],
+        "rules": [],
+        "unguarded": [
+          {
+            "what": "A header with fewer columns than the table has rows stops the run with the host's own error text",
+            "outcome": "host-error",
+            "edits": [
+              {
+                "row": 0,
+                "column": 12,
+                "value": null
+              }
+            ]
+          }
+        ],
+        "accepted": []
+      },
+      {
+        "sheet": "P_CSR",
+        "table": "CSR_GAMMA_RATING",
+        "title": "Cross-bucket rating factor",
+        "kind": "matrix",
+        "procedure": "CORE_Params.LoadCsr",
+        "rows": "One row per rating group, and one column per rating group after the first column, in the order of the rows, read by position",
+        "columns": [
+          {
+            "caption": "Group",
+            "type": "code",
+            "unit": "—",
+            "accepts": "A rating group, the `RatingGroup` of a row of `CSR_BUCKETS`",
+            "read": true
+          },
+          {
+            "caption": "(one per group)",
+            "type": "number",
+            "unit": "—",
+            "accepts": "A number, a correlation as a fraction: 0.35 is 35%",
+            "read": true
+          }
+        ],
+        "keys": [],
+        "rules": [],
+        "unguarded": [],
+        "accepted": []
+      },
+      {
+        "sheet": "P_EQ",
+        "table": "EQ_BUCKETS",
+        "title": "Buckets and delta risk weights",
+        "kind": "table",
+        "procedure": "CORE_Params.LoadEquity",
+        "rows": "One row per bucket; at least one row",
+        "columns": [
+          {
+            "caption": "Bucket",
+            "type": "number",
+            "unit": "—",
+            "accepts": "A whole number of 1 or more",
+            "read": true
+          },
+          {
+            "caption": "Description",
+            "type": "text",
+            "unit": "—",
+            "accepts": "What the row is; the run does not read it",
+            "read": false
+          },
+          {
+            "caption": "Type",
+            "type": "code",
+            "unit": "—",
+            "accepts": "`OTHER` for the other-sector bucket; any other text, such as `NAME` or `INDEX`, is a label. A bucket needs a type: without one its rows are rejected with `SBM-BUCKET-INVALID`",
+            "read": true
+          },
+          {
+            "caption": "RW_SPOT",
+            "type": "number",
+            "unit": "Fraction",
+            "accepts": "A number, a risk weight as a fraction: 0.015 is 1.5%",
+            "read": true
+          },
+          {
+            "caption": "RW_REPO",
+            "type": "number",
+            "unit": "Fraction",
+            "accepts": "A number, a risk weight as a fraction: 0.015 is 1.5%",
+            "read": true
+          },
+          {
+            "caption": "RHO_NAME",
+            "type": "number",
+            "unit": "—",
+            "accepts": "A number, a correlation as a fraction: 0.35 is 35%",
+            "read": true
+          }
+        ],
+        "keys": [],
+        "rules": [],
+        "unguarded": [
+          {
+            "what": "A table without rows, and a bucket number of zero, stop the run with the host's own error text",
+            "outcome": "host-error",
+            "edits": [
+              {
+                "row": 2,
+                "column": 1,
+                "value": 0
+              }
+            ]
+          },
+          {
+            "what": "A bucket number on two rows: the last row is used, without a line on the `Log`",
+            "outcome": "finishes",
+            "edits": [
+              {
+                "row": 2,
+                "column": 1,
+                "value": 1
+              }
+            ]
+          }
+        ],
+        "accepted": []
+      },
+      {
+        "sheet": "P_EQ",
+        "table": "EQ_PARAMS",
+        "title": "Correlations",
+        "kind": "key-value",
+        "procedure": "CORE_Params.LoadEquity",
+        "rows": "One row per key. The run reads the keys below by name, in any order",
+        "columns": [
+          {
+            "caption": "Code",
+            "type": "code",
+            "unit": "—",
+            "accepts": "The key of the row",
+            "read": true
+          },
+          {
+            "caption": "Value",
+            "type": "value",
+            "unit": "—",
+            "accepts": "The value of the key, as the table of keys below says",
+            "read": true
+          },
+          {
+            "caption": "Reference",
+            "type": "text",
+            "unit": "—",
+            "accepts": "The article the value comes from; the run does not read it",
+            "read": false
+          }
+        ],
+        "keys": [
+          {
+            "key": "RHO_SPOT_REPO",
+            "type": "number",
+            "unit": "—",
+            "required": true,
+            "default": "—",
+            "accepts": "A number, a correlation as a fraction: 0.35 is 35%"
+          }
+        ],
+        "rules": [],
+        "unguarded": [],
+        "accepted": [
+          {
+            "what": "A key on two rows: the first value is used, with a warning",
+            "edits": [
+              {
+                "row": 2,
+                "column": 1,
+                "value": "RHO_SPOT_REPO"
+              },
+              {
+                "row": 2,
+                "column": 2,
+                "value": 0.5
+              }
+            ],
+            "same_as": [],
+            "logged": {
+              "level": "WARN",
+              "source": "P_EQ",
+              "message": "Duplicate key ignored in [EQ_PARAMS]: RHO_SPOT_REPO",
+              "reference": "RHO_SPOT_REPO",
+              "code": "PARAM-DUPLICATE-KEY",
+              "field": "Code"
+            }
+          },
+          {
+            "what": "A key that no rule reads is ignored",
+            "edits": [
+              {
+                "row": 2,
+                "column": 1,
+                "value": "EXTRA"
+              },
+              {
+                "row": 2,
+                "column": 2,
+                "value": 0.5
+              }
+            ],
+            "same_as": []
+          }
+        ]
+      },
+      {
+        "sheet": "P_EQ",
+        "table": "EQ_GAMMA",
+        "title": "Cross-bucket correlation",
+        "kind": "matrix",
+        "procedure": "CORE_Params.LoadEquity",
+        "rows": "One row per bucket, and one column per bucket number after the first column: column n + 1 is bucket n, up to the largest bucket number of `EQ_BUCKETS`. The run does not read the labels of the header",
+        "columns": [
+          {
+            "caption": "Bucket",
+            "type": "number",
+            "unit": "—",
+            "accepts": "A bucket number of `EQ_BUCKETS`",
+            "read": true
+          },
+          {
+            "caption": "(one per bucket number)",
+            "type": "number",
+            "unit": "—",
+            "accepts": "A number, a correlation as a fraction: 0.35 is 35%",
+            "read": true
+          }
+        ],
+        "keys": [],
+        "rules": [],
+        "unguarded": [
+          {
+            "what": "A header with fewer columns than the largest bucket number, and a row whose bucket number is above it, stop the run with the host's own error text",
+            "outcome": "host-error",
+            "edits": [
+              {
+                "row": 0,
+                "column": 14,
+                "value": null
+              }
+            ]
+          },
+          {
+            "what": "A bucket without a row has a correlation of zero with every other bucket, without a line on the `Log`",
+            "outcome": "finishes",
+            "edits": [
+              {
+                "clear": [
+                  13,
+                  13
+                ]
+              }
+            ]
+          }
+        ],
+        "accepted": []
+      },
+      {
+        "sheet": "P_COM",
+        "table": "COM_BUCKETS",
+        "title": "Buckets, risk weights, commodity correlation and divisor of the tenor correlation",
+        "kind": "table",
+        "procedure": "CORE_Params.LoadCommodity",
+        "rows": "One row per bucket; at least one row. Every bucket needs a row in `COM_GAMMA`",
+        "columns": [
+          {
+            "caption": "Bucket",
+            "type": "label",
+            "unit": "—",
+            "accepts": "A bucket number of one to nine digits, alone or followed by capital letters, such as `3A`. A whole number may be typed as a number or as text",
+            "read": true
+          },
+          {
+            "caption": "Description",
+            "type": "text",
+            "unit": "—",
+            "accepts": "What the row is; the run does not read it",
+            "read": false
+          },
+          {
+            "caption": "RW",
+            "type": "number",
+            "unit": "Fraction",
+            "accepts": "A number, a risk weight as a fraction: 0.015 is 1.5%",
+            "read": true
+          },
+          {
+            "caption": "RHO_CTY",
+            "type": "number",
+            "unit": "—",
+            "accepts": "A number, a correlation as a fraction: 0.35 is 35%",
+            "read": true
+          },
+          {
+            "caption": "RHO_TENOR_DIVISOR",
+            "type": "number",
+            "unit": "—",
+            "accepts": "A number greater than zero; `RHO_TENOR` is divided by it",
+            "read": true
+          }
+        ],
+        "keys": [],
+        "rules": [
+          {
+            "procedure": "CORE_Params.LoadCommodity",
+            "when": "The table has no rows",
+            "messages": [
+              "[COM_BUCKETS] ({sheet}): the table has no rows"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "clear": [
+                      1,
+                      13
+                    ]
+                  }
+                ],
+                "message": "[COM_BUCKETS] (P_COM): the table has no rows"
+              }
+            ]
+          },
+          {
+            "procedure": "CORE_Params.LoadCommodity",
+            "when": "A bucket is not a number of one to nine digits, alone or followed by capital letters only, or is zero",
+            "messages": [
+              "[COM_BUCKETS] data row {row} ({sheet}): the bucket '{bucket}' is not a number or a number followed by letters"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "row": 4,
+                    "column": 1,
+                    "value": "A3"
+                  }
+                ],
+                "message": "[COM_BUCKETS] data row 4 (P_COM): the bucket 'A3' is not a number or a number followed by letters"
+              }
+            ]
+          },
+          {
+            "procedure": "CORE_Params.LoadCommodity",
+            "when": "A bucket is on two rows",
+            "messages": [
+              "[COM_BUCKETS] data row {row} ({sheet}): the bucket {bucket} repeats"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "row": 4,
+                    "column": 1,
+                    "value": 3
+                  }
+                ],
+                "message": "[COM_BUCKETS] data row 4 (P_COM): the bucket 3 repeats"
+              }
+            ]
+          },
+          {
+            "procedure": "CORE_Params.LoadCommodity",
+            "when": "`RHO_TENOR_DIVISOR` of a row is zero or less",
+            "messages": [
+              "[COM_BUCKETS] data row {row} ({sheet}): the divisor of the tenor correlation is not positive"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "row": 4,
+                    "column": 5,
+                    "value": 0
+                  }
+                ],
+                "message": "[COM_BUCKETS] data row 4 (P_COM): the divisor of the tenor correlation is not positive"
+              }
+            ]
+          },
+          {
+            "procedure": "CORE_Params.LoadCommodity",
+            "when": "A bucket has no row in `COM_GAMMA`",
+            "messages": [
+              "[COM_BUCKETS] ({sheet}): bucket {bucket} has no row in COM_GAMMA"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "row": 5,
+                    "column": 1,
+                    "value": "3C",
+                    "sheet": "P_COM",
+                    "table": "COM_GAMMA"
+                  }
+                ],
+                "message": "[COM_BUCKETS] (P_COM): bucket 3B has no row in COM_GAMMA"
+              }
+            ]
+          }
+        ],
+        "unguarded": [],
+        "accepted": [
+          {
+            "what": "A sub-bucket label in lower case",
+            "edits": [
+              {
+                "row": 4,
+                "column": 1,
+                "value": "3a"
+              }
+            ],
+            "same_as": []
+          }
+        ]
+      },
+      {
+        "sheet": "P_COM",
+        "table": "COM_PARAMS",
+        "title": "Correlations and the vertex of a spot sensitivity",
+        "kind": "key-value",
+        "procedure": "CORE_Params.LoadCommodity",
+        "rows": "One row per key. The run reads the keys below by name, in any order",
+        "columns": [
+          {
+            "caption": "Code",
+            "type": "code",
+            "unit": "—",
+            "accepts": "The key of the row",
+            "read": true
+          },
+          {
+            "caption": "Value",
+            "type": "value",
+            "unit": "—",
+            "accepts": "The value of the key, as the table of keys below says",
+            "read": true
+          },
+          {
+            "caption": "Reference",
+            "type": "text",
+            "unit": "—",
+            "accepts": "The article the value comes from; the run does not read it",
+            "read": false
+          }
+        ],
+        "keys": [
+          {
+            "key": "RHO_TENOR",
+            "type": "number",
+            "unit": "—",
+            "required": true,
+            "default": "—",
+            "accepts": "A number, a correlation as a fraction: 0.35 is 35%"
+          },
+          {
+            "key": "RHO_BASIS",
+            "type": "number",
+            "unit": "—",
+            "required": true,
+            "default": "—",
+            "accepts": "A number, a correlation as a fraction: 0.35 is 35%"
+          },
+          {
+            "key": "SPOT_VERTEX",
+            "type": "number",
+            "unit": "Years",
+            "required": true,
+            "default": "—",
+            "accepts": "0, or a vertex of `COM_TENORS`"
+          }
+        ],
+        "rules": [
+          {
+            "procedure": "CORE_Params.LoadCommodity",
+            "when": "`SPOT_VERTEX` is neither 0 nor a vertex of `COM_TENORS`",
+            "messages": [
+              "[COM_PARAMS] ({sheet}): SPOT_VERTEX must be 0 or a vertex of COM_TENORS"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "row": 3,
+                    "column": 2,
+                    "value": 0.3
+                  }
+                ],
+                "message": "[COM_PARAMS] (P_COM): SPOT_VERTEX must be 0 or a vertex of COM_TENORS"
+              }
+            ]
+          }
+        ],
+        "unguarded": [],
+        "accepted": []
+      },
+      {
+        "sheet": "P_COM",
+        "table": "COM_GAMMA",
+        "title": "Cross-bucket correlation",
+        "kind": "matrix",
+        "procedure": "CORE_Params.LoadCommodity",
+        "rows": "One row per bucket of `COM_BUCKETS`, in any order, and one column per row after the first column, in the order of the rows, read by position",
+        "columns": [
+          {
+            "caption": "Bucket",
+            "type": "label",
+            "unit": "—",
+            "accepts": "A bucket of `COM_BUCKETS`",
+            "read": true
+          },
+          {
+            "caption": "(one per bucket)",
+            "type": "number",
+            "unit": "—",
+            "accepts": "A number, a correlation as a fraction: 0.35 is 35%",
+            "read": true
+          }
+        ],
+        "keys": [],
+        "rules": [
+          {
+            "procedure": "CORE_Params.LoadCommodity",
+            "when": "The header has fewer columns than the table has rows, plus one",
+            "messages": [
+              "[COM_GAMMA] ({sheet}): the matrix has {rows} rows and fewer columns"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "row": 0,
+                    "column": 14,
+                    "value": null
+                  }
+                ],
+                "message": "[COM_GAMMA] (P_COM): the matrix has 13 rows and fewer columns"
+              }
+            ]
+          },
+          {
+            "procedure": "CORE_Params.LoadCommodity",
+            "when": "A bucket is on two rows",
+            "messages": [
+              "[COM_GAMMA] data row {row} ({sheet}): the bucket {bucket} repeats"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "row": 5,
+                    "column": 1,
+                    "value": "3A"
+                  }
+                ],
+                "message": "[COM_GAMMA] data row 5 (P_COM): the bucket 3A repeats"
+              }
+            ]
+          }
+        ],
+        "unguarded": [],
+        "accepted": []
+      },
+      {
+        "sheet": "P_FX",
+        "table": "FX_PARAMS",
+        "title": "Risk weight and correlation",
+        "kind": "key-value",
+        "procedure": "CORE_Params.LoadFx",
+        "rows": "One row per key. The run reads the keys below by name, in any order",
+        "columns": [
+          {
+            "caption": "Code",
+            "type": "code",
+            "unit": "—",
+            "accepts": "The key of the row",
+            "read": true
+          },
+          {
+            "caption": "Value",
+            "type": "value",
+            "unit": "—",
+            "accepts": "The value of the key, as the table of keys below says",
+            "read": true
+          },
+          {
+            "caption": "Reference",
+            "type": "text",
+            "unit": "—",
+            "accepts": "The article the value comes from; the run does not read it",
+            "read": false
+          }
+        ],
+        "keys": [
+          {
+            "key": "RW",
+            "type": "number",
+            "unit": "Fraction",
+            "required": true,
+            "default": "—",
+            "accepts": "A number, a risk weight as a fraction: 0.015 is 1.5%"
+          },
+          {
+            "key": "GAMMA",
+            "type": "number",
+            "unit": "—",
+            "required": true,
+            "default": "—",
+            "accepts": "A number, a correlation as a fraction: 0.35 is 35%"
+          },
+          {
+            "key": "SPECIFIED_DIVISOR",
+            "type": "number",
+            "unit": "—",
+            "required": true,
+            "default": "—",
+            "accepts": "A number; the risk weight of the most liquid pairs is divided by it, so it must not be zero"
+          },
+          {
+            "key": "CURVATURE_DIVISOR",
+            "type": "number",
+            "unit": "—",
+            "required": true,
+            "default": "—",
+            "accepts": "A number; the FX CVRs are divided by it when a setting of `Control` says so, so it must not be zero"
+          },
+          {
+            "key": "FIRST_ORDER_CROSSES",
+            "type": "flag",
+            "unit": "—",
+            "required": true,
+            "default": "—",
+            "accepts": "`TRUE` or `FALSE`: a Boolean cell, or the text in any case; `YES`, `Y`, `1` and `-1` read as `TRUE`, `NO`, `N` and `0` as `FALSE`; a blank value is `FALSE`. The row itself is required"
+          }
+        ],
+        "rules": [
+          {
+            "procedure": "CORE_Params.LoadFx",
+            "when": "The table has no row for `FIRST_ORDER_CROSSES`",
+            "messages": [
+              "[FX_PARAMS] ({sheet}): FIRST_ORDER_CROSSES is missing"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "row": 5,
+                    "column": 1,
+                    "value": "CROSSES"
+                  }
+                ],
+                "message": "[FX_PARAMS] (P_FX): FIRST_ORDER_CROSSES is missing"
+              }
+            ]
+          }
+        ],
+        "unguarded": [],
+        "accepted": []
+      },
+      {
+        "sheet": "P_FX",
+        "table": "FX_RW_PAIRS",
+        "title": "Risk weight of specific currency pairs",
+        "kind": "table",
+        "procedure": "CORE_Params.LoadFx",
+        "rows": "One row per pair, in either order. The table may have no rows. A currency takes the row of its pair with the reporting currency",
+        "columns": [
+          {
+            "caption": "Pair",
+            "type": "code",
+            "unit": "—",
+            "accepts": "Two different currency codes with a slash between them, such as `EUR/DKK`",
+            "read": true
+          },
+          {
+            "caption": "Method",
+            "type": "code",
+            "unit": "—",
+            "accepts": "`RW`: the value is the risk weight. `DIVISOR`: `RW` of `FX_PARAMS` is divided by the value",
+            "read": true
+          },
+          {
+            "caption": "Value",
+            "type": "number",
+            "unit": "—",
+            "accepts": "`RW`: zero or more. `DIVISOR`: greater than zero",
+            "read": true
+          },
+          {
+            "caption": "AsOf",
+            "type": "text",
+            "unit": "—",
+            "accepts": "The date the row was checked on; the run does not read it",
+            "read": false
+          },
+          {
+            "caption": "Reference",
+            "type": "text",
+            "unit": "—",
+            "accepts": "The article the value comes from; the run does not read it",
+            "read": false
+          }
+        ],
+        "keys": [],
+        "rules": [
+          {
+            "procedure": "CORE_Params.LoadFx",
+            "when": "A pair has no slash, a blank side, or the same currency on both sides",
+            "messages": [
+              "[FX_RW_PAIRS] data row {row} ({sheet}): the pair '{pair}' is not two different currencies written AAA/BBB"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "row": 1,
+                    "column": 1,
+                    "value": "EURDKK"
+                  }
+                ],
+                "message": "[FX_RW_PAIRS] data row 1 (P_FX): the pair 'EURDKK' is not two different currencies written AAA/BBB"
+              },
+              {
+                "edits": [
+                  {
+                    "row": 1,
+                    "column": 1,
+                    "value": "EUR/EUR"
+                  }
+                ],
+                "message": "[FX_RW_PAIRS] data row 1 (P_FX): the pair 'EUR/EUR' is not two different currencies written AAA/BBB"
+              }
+            ]
+          },
+          {
+            "procedure": "CORE_Params.LoadFx",
+            "when": "A pair is on two rows, in the same or in the other order",
+            "messages": [
+              "[FX_RW_PAIRS] data row {row} ({sheet}): the pair {pair} repeats"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "row": 2,
+                    "column": 1,
+                    "value": "DKK/EUR"
+                  },
+                  {
+                    "row": 2,
+                    "column": 2,
+                    "value": "RW"
+                  },
+                  {
+                    "row": 2,
+                    "column": 3,
+                    "value": 0.02
+                  }
+                ],
+                "message": "[FX_RW_PAIRS] data row 2 (P_FX): the pair DKK/EUR repeats"
+              }
+            ]
+          },
+          {
+            "procedure": "CORE_Params.LoadFx",
+            "when": "A row with the method `RW` has a value below zero",
+            "messages": [
+              "[FX_RW_PAIRS] data row {row} ({sheet}): the risk weight is negative"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "row": 1,
+                    "column": 3,
+                    "value": -0.0225
+                  }
+                ],
+                "message": "[FX_RW_PAIRS] data row 1 (P_FX): the risk weight is negative"
+              }
+            ]
+          },
+          {
+            "procedure": "CORE_Params.LoadFx",
+            "when": "A row with the method `DIVISOR` has a value of zero or less",
+            "messages": [
+              "[FX_RW_PAIRS] data row {row} ({sheet}): the divisor is not positive"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "row": 1,
+                    "column": 2,
+                    "value": "DIVISOR"
+                  },
+                  {
+                    "row": 1,
+                    "column": 3,
+                    "value": 0
+                  }
+                ],
+                "message": "[FX_RW_PAIRS] data row 1 (P_FX): the divisor is not positive"
+              }
+            ]
+          },
+          {
+            "procedure": "CORE_Params.LoadFx",
+            "when": "The method is blank or any other text",
+            "messages": [
+              "[FX_RW_PAIRS] data row {row} ({sheet}): the method must be RW or DIVISOR"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "row": 1,
+                    "column": 2,
+                    "value": "HALF"
+                  }
+                ],
+                "message": "[FX_RW_PAIRS] data row 1 (P_FX): the method must be RW or DIVISOR"
+              },
+              {
+                "edits": [
+                  {
+                    "row": 1,
+                    "column": 2,
+                    "value": null
+                  }
+                ],
+                "message": "[FX_RW_PAIRS] data row 1 (P_FX): the method must be RW or DIVISOR"
+              }
+            ]
+          }
+        ],
+        "unguarded": [],
+        "accepted": [
+          {
+            "what": "A table without rows: every currency takes `RW`",
+            "edits": [
+              {
+                "clear": [
+                  1,
+                  1
+                ]
+              }
+            ]
+          },
+          {
+            "what": "The method `DIVISOR`, in lower case",
+            "edits": [
+              {
+                "row": 1,
+                "column": 2,
+                "value": "divisor"
+              },
+              {
+                "row": 1,
+                "column": 3,
+                "value": 3
+              }
+            ],
+            "same_as": [
+              {
+                "row": 1,
+                "column": 2,
+                "value": "RW"
+              },
+              {
+                "row": 1,
+                "column": 3,
+                "value": 0.05
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "sheet": "P_FX",
+        "table": "FX_SPECIFIED_PAIRS",
+        "title": "Most liquid currency pairs",
+        "kind": "list",
+        "procedure": "CORE_Params.LoadFx",
+        "rows": "One row per pair; a pair on two rows counts once. The table may have no rows",
+        "columns": [
+          {
+            "caption": "Pair",
+            "type": "code",
+            "unit": "—",
+            "accepts": "Two currency codes with a slash between them, such as `EUR/USD`",
+            "read": true
+          }
+        ],
+        "keys": [],
+        "rules": [],
+        "unguarded": [],
+        "accepted": []
+      },
+      {
+        "sheet": "P_DRC",
+        "table": "DRC_RW",
+        "title": "Risk weights by credit quality",
+        "kind": "table",
+        "procedure": "CORE_Params.LoadDrc",
+        "rows": "One row per credit quality. A position whose credit quality has no row is rejected with `DRC-QUALITY-UNKNOWN`",
+        "columns": [
+          {
+            "caption": "Credit quality",
+            "type": "code",
+            "unit": "—",
+            "accepts": "The key `In_DRC` names in its column `Credit quality`",
+            "read": true
+          },
+          {
+            "caption": "RW",
+            "type": "number",
+            "unit": "Fraction",
+            "accepts": "A number, a risk weight as a fraction: 0.015 is 1.5%",
+            "read": true
+          },
+          {
+            "caption": "Reference",
+            "type": "text",
+            "unit": "—",
+            "accepts": "The article the value comes from; the run does not read it",
+            "read": false
+          }
+        ],
+        "keys": [],
+        "rules": [],
+        "unguarded": [
+          {
+            "what": "A credit quality on two rows stops the run with the host's own error text; the same holds for a key on two rows of `DRC_SENIORITY`, `DRC_BUCKETS`, `RRAO_RW`, `CSR_GAMMA_SECTOR` and `CSR_GAMMA_RATING`",
+            "outcome": "host-error",
+            "edits": [
+              {
+                "row": 2,
+                "column": 1,
+                "value": "CQS1"
+              }
+            ]
+          }
+        ],
+        "accepted": []
+      },
+      {
+        "sheet": "P_DRC",
+        "table": "DRC_SENIORITY",
+        "title": "Seniority rank and LGD",
+        "kind": "table",
+        "procedure": "CORE_Params.LoadDrc",
+        "rows": "One row per seniority. A position whose seniority has no row is rejected with `DRC-SENIORITY-UNKNOWN`",
+        "columns": [
+          {
+            "caption": "Seniority",
+            "type": "code",
+            "unit": "—",
+            "accepts": "The key `In_DRC` names in its column `Seniority`",
+            "read": true
+          },
+          {
+            "caption": "Rank",
+            "type": "number",
+            "unit": "—",
+            "accepts": "A whole number: a long position offsets a short one of the same or a higher rank",
+            "read": true
+          },
+          {
+            "caption": "LGD",
+            "type": "number",
+            "unit": "Fraction",
+            "accepts": "A number, the loss given default as a fraction",
+            "read": true
+          },
+          {
+            "caption": "Reference",
+            "type": "text",
+            "unit": "—",
+            "accepts": "The article the value comes from; the run does not read it",
+            "read": false
+          }
+        ],
+        "keys": [],
+        "rules": [],
+        "unguarded": [],
+        "accepted": []
+      },
+      {
+        "sheet": "P_DRC",
+        "table": "DRC_PARAMS",
+        "title": "Maturity scaling",
+        "kind": "key-value",
+        "procedure": "CORE_Params.LoadDrc",
+        "rows": "One row per key. The run reads the keys below by name, in any order",
+        "columns": [
+          {
+            "caption": "Code",
+            "type": "code",
+            "unit": "—",
+            "accepts": "The key of the row",
+            "read": true
+          },
+          {
+            "caption": "Value",
+            "type": "value",
+            "unit": "—",
+            "accepts": "The value of the key, as the table of keys below says",
+            "read": true
+          },
+          {
+            "caption": "Reference",
+            "type": "text",
+            "unit": "—",
+            "accepts": "The article the value comes from; the run does not read it",
+            "read": false
+          }
+        ],
+        "keys": [
+          {
+            "key": "MIN_MATURITY",
+            "type": "number",
+            "unit": "Years",
+            "required": true,
+            "default": "—",
+            "accepts": "A number"
+          },
+          {
+            "key": "MAX_MATURITY",
+            "type": "number",
+            "unit": "Years",
+            "required": true,
+            "default": "—",
+            "accepts": "A number"
+          },
+          {
+            "key": "EQUITY_ANY_MATURITY",
+            "type": "flag",
+            "unit": "—",
+            "required": true,
+            "default": "—",
+            "accepts": "`TRUE` or `FALSE`: a Boolean cell, or the text in any case; `YES`, `Y`, `1` and `-1` read as `TRUE`, `NO`, `N` and `0` as `FALSE`; a blank value is `FALSE`. The row itself is required"
+          }
+        ],
+        "rules": [
+          {
+            "procedure": "CORE_Params.LoadDrc",
+            "when": "The table has no row for `EQUITY_ANY_MATURITY`",
+            "messages": [
+              "[DRC_PARAMS] ({sheet}): EQUITY_ANY_MATURITY is missing"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "row": 3,
+                    "column": 1,
+                    "value": "ANY_MATURITY"
+                  }
+                ],
+                "message": "[DRC_PARAMS] (P_DRC): EQUITY_ANY_MATURITY is missing"
+              }
+            ]
+          }
+        ],
+        "unguarded": [
+          {
+            "what": "`MIN_MATURITY` above `MAX_MATURITY` is accepted",
+            "outcome": "finishes",
+            "edits": [
+              {
+                "row": 1,
+                "column": 2,
+                "value": 2
+              }
+            ]
+          }
+        ],
+        "accepted": []
+      },
+      {
+        "sheet": "P_DRC",
+        "table": "DRC_BUCKETS",
+        "title": "Buckets",
+        "kind": "list",
+        "procedure": "CORE_Params.LoadDrc",
+        "rows": "One row per bucket; at least one row. A position whose bucket has no row is rejected with `DRC-BUCKET-INVALID`",
+        "columns": [
+          {
+            "caption": "Bucket",
+            "type": "code",
+            "unit": "—",
+            "accepts": "The key `In_DRC` names in its column `Bucket`",
+            "read": true
+          },
+          {
+            "caption": "Description",
+            "type": "text",
+            "unit": "—",
+            "accepts": "What the row is; the run does not read it",
+            "read": false
+          }
+        ],
+        "keys": [],
+        "rules": [],
+        "unguarded": [
+          {
+            "what": "A table without rows stops the run with the host's own error text",
+            "outcome": "host-error",
+            "edits": [
+              {
+                "clear": [
+                  1,
+                  3
+                ]
+              }
+            ]
+          }
+        ],
+        "accepted": []
+      },
+      {
+        "sheet": "P_RRAO",
+        "table": "RRAO_RW",
+        "title": "Risk weights and multipliers",
+        "kind": "table",
+        "procedure": "CORE_Params.LoadRrao",
+        "rows": "One row per category. A position whose category has no row is rejected with `RRAO-CATEGORY-UNKNOWN`",
+        "columns": [
+          {
+            "caption": "Category",
+            "type": "code",
+            "unit": "—",
+            "accepts": "The key `In_RRAO` names in its column `Category`",
+            "read": true
+          },
+          {
+            "caption": "RW",
+            "type": "number",
+            "unit": "Fraction",
+            "accepts": "A number, a risk weight as a fraction: 0.015 is 1.5%",
+            "read": true
+          },
+          {
+            "caption": "Multiplier",
+            "type": "number",
+            "unit": "—",
+            "accepts": "A number: 1, or 0 for a category a transitional rule exempts",
+            "read": true
+          },
+          {
+            "caption": "Reference",
+            "type": "text",
+            "unit": "—",
+            "accepts": "The article the value comes from; the run does not read it",
+            "read": false
+          }
+        ],
+        "keys": [],
+        "rules": [],
+        "unguarded": [],
+        "accepted": []
+      }
+    ],
+    "other_stops": [
+      {
+        "procedure": "CORE_Util.GetSheet",
+        "when": "A sheet the run reads or writes is missing or was renamed",
+        "messages": [
+          "Sheet not found: {sheet}"
+        ],
+        "cases": [],
+        "guard": "Not run: the tests do not delete a sheet"
+      },
+      {
+        "procedure": "CORE_Util.SetProtection",
+        "when": "A sheet or the structure of the workbook is protected with a password of its own, so the run cannot lift the protection to write the outputs",
+        "messages": [
+          "{what}Remove it (Review > Unprotect Sheet or Protect Workbook) and run again: the workbook itself needs no password."
+        ],
+        "cases": [],
+        "guard": "Not run: no example protects a sheet with a password"
+      },
+      {
+        "procedure": "CORE_Util.ToDouble",
+        "when": "Text that is not a number reaches the conversion to a number",
+        "messages": [
+          "Invalid numeric value; use a numeric cell or dot-decimal text"
+        ],
+        "cases": [],
+        "guard": "No example reaches it: the rules of the sheets and the tables check a value before they convert it"
+      },
+      {
+        "procedure": "CORE_Util.WriteOutputPlaceholder",
+        "when": "The empty state of a sheet that is not an output is asked for",
+        "messages": [
+          "Not an output sheet: {sheet}"
+        ],
+        "cases": [],
+        "guard": "No example reaches it: the callers name the six outputs"
+      }
+    ]
   }
 }

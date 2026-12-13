@@ -51,21 +51,35 @@ Unreleased describe integrated work, not a published version.
   each seniority and of a row (decision O7), the JTD at its floor and cap, and a negative RRAO
   notional. `test_branches_outside_the_sample_reconcile` runs the VBA in LibreOffice on the branches
   the sample does not reach and reconciles them with the reference. No test found a difference.
-- The [input and output contracts](docs/contracts.md), first part (#474): every column of the five
-  input sheets with its type, unit, sign, accepted values, default and cell rule; the 55 rules that
-  reject or keep a row, each with its `Log` code, level, field, message and effect; every column of
-  `Results`, `Out_Summary`, `Out_RiskClass`, `Out_Buckets`, `Out_DRC` and `Log`, the 13 items of
-  `Out_Summary` and the rows of `Results`; the lines of the run and the state of an empty or failed
-  output. The contracts are in `docs/contracts.json`, with 109 example rows that break a rule and 18
-  that look unusual and are accepted; `tools/contracts.py` writes the document from them and fails
-  on a `LogMessage` call of the source that no contract names, or names with another level, field
-  or message, on a rule the source does not log, and on a column or a row the workbook does not
-  have. The repository check runs it, and `tests/tooling/test_contract_check.py` tests it with one
-  deliberate defect of each kind. `tests/test_contracts.py` runs every example row through the
-  reference and, in LibreOffice, through the VBA engine: the `Log` shows each row with its code,
-  field and message and nothing else, the engine agrees with the reference, and **Validate inputs**
-  logs the same lines. The workbook guide and the methodology point to the contracts for the
-  columns and the rules. The settings of `Control` and the parameter tables are the second part.
+- The [input and output contracts](docs/contracts.md) (#474): every column of the five input sheets
+  with its type, unit, sign, accepted values, default and cell rule; the 55 rules that reject or
+  keep a row, each with its `Log` code, level, field, message and effect; the 29 tables of settings
+  and parameters of `Control` and the `P_*` sheets, each with its columns, its keys and the 38 rules
+  that stop the run with their messages; every column of `Results`, `Out_Summary`, `Out_RiskClass`,
+  `Out_Buckets`, `Out_DRC` and `Log`, the 13 items of `Out_Summary` and the rows of `Results`; the
+  lines of the run and the state of an empty or failed output. The contracts are in
+  `docs/contracts.json`, with 109 example rows that break a rule, 18 that look unusual and are
+  accepted, 66 example edits of a table that stop the run and 16 that are accepted.
+  `tools/contracts.py` writes the document from them and fails on a `LogMessage` call of the source
+  that no contract names, or names with another level, field or message, on a rule the source does
+  not log, on a column or a row the workbook does not have, on a table, a header or a key that the
+  template does not show or a loader does not read as the contract says, and on an error the source
+  raises whose message is not a rule that stops the run, or the other way round. The repository
+  check runs it, and `tests/tooling/test_contract_check.py` tests it with one deliberate defect of
+  each kind. `tests/test_contracts.py` runs every example row through the reference and, in
+  LibreOffice, through the VBA engine: the `Log` shows each row with its code, field and message and
+  nothing else, the engine agrees with the reference, and **Validate inputs** logs the same lines.
+  It runs every example of a table in one LibreOffice session on the default workbook: a table that
+  breaks a rule stops the run and **Validate inputs** with the message of the rule and leaves the
+  outputs empty, and an accepted shape finishes and agrees with the reference. The contracts also
+  record 15 shapes of a table that the run neither rejects with a message of its own nor gives a
+  meaning, such as a switch with another text, which reads as `FALSE`, or `GIRR_RW` without rows,
+  which stops with the host's own error; the tests keep what happens today, and #491 is to guard
+  them. The reference now reads a table as the VBA does in two places where it differed: a table
+  ends at a blank first cell or at the next tag, and the first row of a repeated key is used. The
+  workbook guide and the methodology point to the contracts for the columns, the keys and the rules;
+  `tests/test_numeric_contract.py` keeps the numeric text and the look of the empty outputs, and the
+  stops it tested are examples of the contracts.
 
 ### Changed
 

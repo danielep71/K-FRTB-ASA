@@ -1,10 +1,11 @@
-"""The contracts of the input sheets, the outputs and the Log (#474).
+"""The contracts of the inputs, the settings, the parameters and the outputs (#474).
 
 docs/contracts.json holds one contract per input sheet (every column, the
-values it accepts and the rules that reject a row, each with example rows) and
-one per output sheet (every column and row). This tool checks the contracts
-against the VBA source and the committed template, and writes them as
-docs/contracts.md:
+values it accepts and the rules that reject a row, each with example rows), one
+per table of settings and parameters (every column and key, and the rules that
+stop the run, each with example edits) and one per output sheet (every column
+and row). This tool checks the contracts against the VBA source and the
+committed template, and writes them as docs/contracts.md:
 
 * every LogMessage call of src/modules has a code, and the codes, levels,
   fields and message texts of the calls an input sheet reaches are the rules of
@@ -12,11 +13,15 @@ docs/contracts.md:
 * the header arrays of M_Setup and of the output writers, the captions of
   HeaderCaption and row 5 of the template are the columns of the contracts;
 * the items of Out_Summary and the rows of Results are those the VBA writes;
+* the tagged tables of Control and the P_ sheets, their headers and their keys
+  are those the template shows and the loaders of CORE_Params read, and the
+  message of every error src/modules raises is a rule that stops the run, in
+  both directions;
 * every procedure and reference function a contract names exists.
 
-What a sheet accepts and rejects at run time is not read from the source: the
-example rows of the contract run through the engine and the reference in
-tests/test_contracts.py.
+What a sheet or a table accepts and rejects at run time is not read from the
+source: the examples of the contract run through the engine and the reference
+in tests/test_contracts.py.
 
 Usage:
     python3 tools/contracts.py            # check the contracts and docs/contracts.md
@@ -58,13 +63,23 @@ CELL_RULE = {
     ("list", "stop"): "A drop-down; another value is refused",
     ("custom", "stop"): "Checked as typed; another value is refused",
     ("range", "warning"): "A drop-down of the parameter table; another value warns",
+    ("custom", "warning"): "Checked as typed; another value warns",
 }
+PARAMETER_TYPE_TEXT = TYPE_TEXT | {"value": "Value", "list": "List"}
+KEY_TYPES = ("number", "flag", "code", "list")
+KIND_TEXT = {"key-value": "A `Code | Value` table", "table": "A table", "matrix": "A matrix", "list": "A list"}
+OUTCOMES = ("finishes", "host-error")
+GUARDS_ISSUE = "#491"
 ORIGINS = ("SBM", "DRC", "RRAO", "PARAM", "RUN")
 CODE = re.compile(r"[A-Z]+(-[A-Z0-9]+)+")
 PLACEHOLDER = re.compile(r"\{[^{}]*\}")
 STRING = re.compile(r'"((?:[^"]|"")*)"')
 ARRAY = re.compile(r"Array\(([^()]*)\)")
 CALL = re.compile(r"(?:^|\bThen\s+|\bElse\s+)LogMessage\s+(.*)$")
+RAISE = re.compile(r"Err\.Raise vbObjectError \+ ERR_APP,\s*(.*)$")
+READ = re.compile(r'\b(ReadTable|ReadKeyValues)\((SH_\w+), "(\w+)"')
+KEY_READ = re.compile(r'\b(KVNumber|KVText|KVBool|KeyExists)\(KeyValues, "(\w+)"')
+TAG = re.compile(r"\[([A-Z0-9_]+)\]")
 PROCEDURE = re.compile(r"(?:Public |Private |Friend )?(?:Sub|Function|Property (?:Get|Let|Set)) (\w+)")
 
 INPUT_KEYS = ("sheet", "title", "source", "procedure", "reference", "columns", "rules", "accepted")
@@ -76,6 +91,13 @@ TABLE_KEYS = ("name", "first_column", "columns", "rows", "items")
 OUT_COLUMN_KEYS = ("field", "caption", "type", "unit", "meaning", "blank")
 ITEM_KEYS = ("key", "type", "unit", "meaning")
 RUN_KEYS = ("code", "level", "source", "procedure", "when", "messages")
+PARAMETER_KEYS = ("stops", "tables", "other_stops")
+PARAMETER_TABLE_KEYS = ("sheet", "table", "title", "kind", "procedure", "rows", "columns", "keys", "rules",
+                        "unguarded", "accepted")
+PARAMETER_COLUMN_KEYS = ("caption", "type", "unit", "accepts", "read")
+PARAMETER_KEY_KEYS = ("key", "type", "unit", "required", "default", "accepts")
+STOP_KEYS = ("procedure", "when", "messages", "cases")
+LOGGED_KEYS = ("level", "source", "message", "reference", "code", "field")
 
 
 # --------------------------------------------------------------------------
@@ -254,6 +276,55 @@ def numbered_texts(lines: list[str], pattern: str) -> list[str]:
     """The texts of the calls that match pattern (number, text), in the order of their numbers."""
     found = [(int(match.group(1)), match.group(2)) for line in lines for match in [re.match(pattern, line)] if match]
     return [text for _, text in sorted(found)]
+
+
+def raised(bodies: dict[str, list[str]]) -> list[dict[str, str]]:
+    """Every error the source raises as its own: its procedure and its message template."""
+    found = []
+    for procedure, lines in bodies.items():
+        for line in lines:
+            match = RAISE.search(line)
+            if match:
+                arguments = split_top(match.group(1), ",")
+                found.append({"procedure": procedure, "message": template(arguments[1]) if len(arguments) > 1 else ""})
+    return found
+
+
+def table_reads(bodies: dict[str, list[str]], constants: dict[str, str]) -> dict[tuple[str, str], dict[str, Any]]:
+    """{(sheet, tag): the procedure that reads the table, how, and the keys it reads with their readers}."""
+    reads: dict[tuple[str, str], dict[str, Any]] = {}
+    for procedure, lines in bodies.items():
+        current: dict[str, Any] | None = None
+        for line in lines:
+            for match in READ.finditer(line):
+                current = {"procedure": procedure, "key_value": match.group(1) == "ReadKeyValues", "keys": {}}
+                reads[(constants.get(match.group(2), match.group(2)), match.group(3))] = current
+            if current is None:
+                continue
+            for match in KEY_READ.finditer(line):
+                reader = "ParseNumberList" if "ParseNumberList(" in line else match.group(1)
+                current["keys"].setdefault(match.group(2), set()).add(reader)
+    return reads
+
+
+def template_tables(cells: dict[str, dict[tuple[int, int], str]]) -> dict[tuple[str, str], dict[str, Any]]:
+    """{(sheet, tag): the caption after the tag, the header row and the first cell of each data row}."""
+    tables: dict[tuple[str, str], dict[str, Any]] = {}
+    for sheet in traceability.PARAMETER_SHEETS:
+        values = cells.get(sheet, {})
+        tags = sorted((row, text) for (row, column), text in values.items()
+                      if column == FIRST_COLUMN and text.startswith("["))
+        for position, (row, text) in enumerate(tags):
+            match = TAG.match(text)
+            if not match:
+                continue
+            end = tags[position + 1][0] if position + 1 < len(tags) else max(row for row, _ in values) + 1
+            header: list[str] = []
+            while (row + 1, FIRST_COLUMN + len(header)) in values:
+                header.append(values[(row + 1, FIRST_COLUMN + len(header))])
+            keys = [values[(line, FIRST_COLUMN)] for line in range(row + 2, end) if (line, FIRST_COLUMN) in values]
+            tables[(sheet, match.group(1))] = {"caption": text[match.end():].strip(), "header": header, "keys": keys}
+    return tables
 
 
 def known_facts(root: Path) -> dict[str, Any]:
@@ -459,6 +530,174 @@ def _run_shape_errors(data: dict[str, Any]) -> list[str]:
     return errors
 
 
+def _edit_errors(name: str, edits: Any, located: bool, may_be_empty: bool = False) -> list[str]:
+    """The edits of an example: cells of a table set to a value, or data rows of it cleared."""
+    if not isinstance(edits, list) or not (edits or may_be_empty) or not all(isinstance(edit, dict) for edit in edits):
+        return [f"{name}: the edits are not a list of edits"]
+    errors = []
+    for edit in edits:
+        place = [key for key in ("sheet", "table") if key in edit]
+        rest = {key: value for key, value in edit.items() if key not in place}
+        if len(place) == 1 or (located and not place):
+            errors.append(f"{name}: an edit does not name its sheet and its table")
+        if set(rest) == {"clear"}:
+            rows = rest["clear"]
+            if not (isinstance(rows, list) and len(rows) == 2 and all(type(row) is int for row in rows)
+                    and 1 <= rows[0] <= rows[1]):
+                errors.append(f"{name}: clear is not a first and a last data row")
+        elif set(rest) == {"row", "column", "value"}:
+            value = rest["value"]
+            if (type(rest["row"]) is not int or rest["row"] < -1 or type(rest["column"]) is not int
+                    or rest["column"] < 1 or not (value is None or isinstance(value, (str, int, float)))):
+                errors.append(f"{name}: an edit is not a row from -1, a column from 1 and a value")
+        else:
+            errors.append(f"{name}: an edit is neither a cell with its value nor rows to clear")
+    return errors
+
+
+def _stop_errors(name: str, rule: Any, located: bool) -> list[str]:
+    """A rule that stops the run: its messages, and example edits or the reason it has none."""
+    errors = _keys(rule, STOP_KEYS, name, optional=("guard",))
+    if errors:
+        return errors
+    errors = _texts(rule, ("procedure", "when"), name)
+    messages = rule["messages"]
+    if not isinstance(messages, list) or not messages or not all(isinstance(text, str) and text for text in messages):
+        return errors + [f"{name}: the messages are not a list of texts"]
+    if not isinstance(rule["cases"], list):
+        return errors + [f"{name}: the examples are not a list"]
+    if bool(rule["cases"]) == ("guard" in rule) or not str(rule.get("guard", "-")).strip():
+        errors.append(f"{name}: a rule has examples, or says why it has none")
+    for number, case in enumerate(rule["cases"], start=1):
+        label = f"{name} case {number}"
+        problems = _keys(case, ("edits", "message"), label)
+        if not problems:
+            problems = _edit_errors(label, case["edits"], located)
+            if not any(message_pattern(text).fullmatch(str(case["message"])) for text in messages):
+                problems.append(f"{label}: the message is not a message of the rule")
+        errors += problems
+    return errors
+
+
+def _parameter_field_errors(name: str, table: dict[str, Any]) -> list[str]:
+    """The columns and the keys of a table of settings or parameters."""
+    errors = []
+    for column in table["columns"]:
+        problems = _keys(column, PARAMETER_COLUMN_KEYS, name)
+        if not problems:
+            problems = _texts(column, ("caption", "accepts"), name)
+            if column["type"] not in PARAMETER_TYPE_TEXT:
+                problems.append(f"{name}: unknown type {column['type']!r}")
+            if not isinstance(column["read"], bool):
+                problems.append(f"{name}: read is not true or false")
+        errors += problems
+    if not table["columns"]:
+        errors.append(f"{name}: no column")
+    if bool(table["keys"]) != (table["kind"] == "key-value"):
+        errors.append(f"{name}: keys go with a Code | Value table, and only with one")
+    for key in table["keys"]:
+        label = f"{name} {key.get('key', '?')}" if isinstance(key, dict) else name
+        problems = _keys(key, PARAMETER_KEY_KEYS, label, optional=("validation",))
+        if not problems:
+            problems = _texts(key, ("key", "default", "accepts"), label)
+            if key["type"] not in KEY_TYPES:
+                problems.append(f"{label}: unknown type {key['type']!r}")
+            if not isinstance(key["required"], bool):
+                problems.append(f"{label}: required is not true or false")
+            validation = key.get("validation", {"kind": "none", "alert": ""})
+            rule = (validation.get("kind"), validation.get("alert")) if isinstance(validation, dict) else None
+            if rule not in CELL_RULE:
+                problems.append(f"{label}: unknown cell rule {validation!r}")
+        errors += problems
+    return errors
+
+
+def _parameter_example_errors(name: str, table: dict[str, Any], lines: dict[str, dict[str, Any]]) -> list[str]:
+    """The shapes of a table the run accepts and those it does not guard, each with its edits."""
+    errors = []
+    for number, item in enumerate(table["unguarded"], start=1):
+        label = f"{name} not guarded {number}"
+        problems = _keys(item, ("what", "outcome", "edits"), label)
+        if not problems:
+            problems = _texts(item, ("what",), label) + _edit_errors(label, item["edits"], False)
+            if item["outcome"] not in OUTCOMES:
+                problems.append(f"{label}: unknown outcome {item['outcome']!r}")
+        errors += problems
+    for number, item in enumerate(table["accepted"], start=1):
+        label = f"{name} accepted {number}"
+        problems = _keys(item, ("what", "edits"), label, optional=("same_as", "logged"))
+        if not problems:
+            problems = _texts(item, ("what",), label) + _edit_errors(label, item["edits"], False)
+            if "same_as" in item:
+                problems += _edit_errors(label, item["same_as"], False, may_be_empty=True)
+            if "logged" in item:
+                problems += _keys(item["logged"], LOGGED_KEYS, f"{label} logged") or _logged_errors(
+                    label, item["logged"], lines)
+        errors += problems
+    return errors
+
+
+def _logged_errors(name: str, logged: dict[str, Any], lines: dict[str, dict[str, Any]]) -> list[str]:
+    line = lines.get(logged["code"])
+    if line is None or line["level"] != logged["level"] or not any(
+            message_pattern(text).fullmatch(str(logged["message"])) for text in line["messages"]):
+        return [f"{name}: the logged line is not a line of the run with its level and its message"]
+    return []
+
+
+def _parameter_table_errors(table: Any, lines: dict[str, dict[str, Any]]) -> list[str]:
+    name = f"{table.get('sheet', '?')} [{table.get('table', '?')}]" if isinstance(table, dict) else "a parameter table"
+    errors = _keys(table, PARAMETER_TABLE_KEYS, name)
+    if errors:
+        return errors
+    errors = _texts(table, ("sheet", "table", "title", "procedure", "rows"), name)
+    if table["kind"] not in KIND_TEXT:
+        errors.append(f"{name}: unknown kind {table['kind']!r}")
+    errors += _parameter_field_errors(name, table)
+    if errors:
+        return errors
+    keys = [key["key"] for key in table["keys"]]
+    if len(set(keys)) != len(keys):
+        errors.append(f"{name}: a key is used twice")
+    for number, rule in enumerate(table["rules"], start=1):
+        label = f"{name} rule {number}"
+        problems = _stop_errors(label, rule, located=False)
+        if not any("messages" in problem or "field" in problem for problem in problems):
+            problems += [f"{label}: the message {text!r} names another table" for text in rule["messages"]
+                         if text.startswith("[") and not text.startswith(f"[{table['table']}]")]
+        errors += problems
+    return errors + _parameter_example_errors(name, table, lines)
+
+
+def _parameter_edits(parameters: dict[str, Any]) -> list[dict[str, Any]]:
+    """Every edit of every example of the settings and the parameters."""
+    groups = [case for rule in parameters["stops"] + parameters["other_stops"] for case in rule["cases"]]
+    for table in parameters["tables"]:
+        groups += [case for rule in table["rules"] for case in rule["cases"]] + table["unguarded"] + table["accepted"]
+    return [edit for group in groups for edit in group["edits"] + group.get("same_as", [])]
+
+
+def _parameter_shape_errors(data: dict[str, Any]) -> list[str]:
+    parameters = data["parameters"]
+    errors = _keys(parameters, PARAMETER_KEYS, "parameters")
+    if errors:
+        return errors
+    lines = {line["code"]: line for line in data["run_findings"] if isinstance(line, dict) and "code" in line}
+    for part in ("stops", "other_stops"):
+        for number, rule in enumerate(parameters[part], start=1):
+            errors += _stop_errors(f"parameters {part} {number}", rule, located=True)
+    for table in parameters["tables"]:
+        errors += _parameter_table_errors(table, lines)
+    if errors:
+        return errors
+    named = [(table["sheet"], table["table"]) for table in parameters["tables"]]
+    errors += [f"{sheet} [{tag}]: the table has two contracts" for sheet, tag in sorted(set(named))
+               if named.count((sheet, tag)) > 1]
+    errors += [f"parameters: an edit names {edit['sheet']} [{edit['table']}], which is not a table of the contracts"
+               for edit in _parameter_edits(parameters) if "table" in edit and (edit["sheet"], edit["table"]) not in named]
+    return errors
+
+
 def _identifier_errors(data: dict[str, Any]) -> list[str]:
     """The ID of every example row is its own, so that a Log line names one row."""
     seen: set[str] = set()
@@ -476,11 +715,12 @@ def _identifier_errors(data: dict[str, Any]) -> list[str]:
 
 
 def shape_errors(data: dict[str, Any]) -> list[str]:
-    errors = _keys(data, ("inputs", "outputs", "run_findings", "empty"), CONTRACTS)
+    errors = _keys(data, ("inputs", "parameters", "outputs", "run_findings", "empty"), CONTRACTS)
     if errors:
         return errors
     for sheet in data["inputs"]:
         errors += _input_errors(sheet)
+    errors += _parameter_shape_errors(data)
     for output in data["outputs"]:
         errors += _output_shape_errors(output)
     errors += _run_shape_errors(data)
@@ -622,10 +862,78 @@ def output_errors(data: dict[str, Any], known: dict[str, Any]) -> list[str]:
     return errors
 
 
+def _key_errors(name: str, table: dict[str, Any], shown: dict[str, Any], read: dict[str, Any]) -> list[str]:
+    """The keys of a Code | Value table are those the template has and the loader reads, each as it reads it."""
+    keys = [key["key"] for key in table["keys"]]
+    errors = []
+    if list(read["keys"]) != keys:
+        errors.append(f"{name}: {read['procedure']} reads the keys {list(read['keys'])}")
+    if table["kind"] == "key-value" and shown["keys"] != keys:
+        errors.append(f"{name}: the template has the keys {shown['keys']}")
+    for key in table["keys"]:
+        readers = read["keys"].get(key["key"], set())
+        kind = next((kind for reader, kind in (("KVNumber", "number"), ("ParseNumberList", "list"), ("KVBool", "flag"),
+                                               ("KVText", "code")) if reader in readers), None)
+        if kind is None:
+            continue
+        if key["type"] != kind:
+            errors.append(f"{name} {key['key']}: the VBA reads it as a {kind}")
+        required = kind in ("number", "list") or "KeyExists" in readers
+        if kind != "code" and key["required"] != required:
+            errors.append(f"{name} {key['key']}: the VBA {'needs' if required else 'does not need'} its row")
+    return errors
+
+
+def table_errors(data: dict[str, Any], known: dict[str, Any]) -> list[str]:
+    """The tables of settings and parameters are those the template shows and the loaders read."""
+    bodies = known["bodies"]
+    shown = template_tables(known["template"])
+    reads = table_reads(bodies, sheet_constants(bodies))
+    tables = {(table["sheet"], table["table"]): table for table in data["parameters"]["tables"]}
+    errors = [f"{sheet} [{tag}]: the template has no such table" for sheet, tag in tables if (sheet, tag) not in shown]
+    errors += [f"{sheet} [{tag}]: a table of the template without a contract" for sheet, tag in shown
+               if (sheet, tag) not in tables]
+    errors += [f"{sheet} [{tag}]: no procedure reads the table" for sheet, tag in tables if (sheet, tag) not in reads]
+    errors += [f"{sheet} [{tag}]: a table {reads[(sheet, tag)]['procedure']} reads without a contract"
+               for sheet, tag in reads if (sheet, tag) not in tables]
+    for place in sorted(set(tables) & set(shown) & set(reads)):
+        table, name = tables[place], f"{place[0]} [{place[1]}]"
+        captions_ = [column["caption"] for column in table["columns"]]
+        header = shown[place]["header"]
+        if not shown[place]["caption"].startswith(table["title"]):
+            errors.append(f"{name}: the template shows the caption {shown[place]['caption']!r}")
+        if (header[:1] != captions_[:1]) if table["kind"] == "matrix" else (header != captions_):
+            errors.append(f"{name}: the template shows the header {header}")
+        if reads[place]["procedure"] != table["procedure"]:
+            errors.append(f"{name}: {reads[place]['procedure']} reads the table")
+        if reads[place]["key_value"] != (table["kind"] == "key-value"):
+            errors.append(f"{name}: the VBA does not read the table as its kind says")
+        errors += _key_errors(name, table, shown[place], reads[place])
+    return errors
+
+
+def stop_errors(data: dict[str, Any], bodies: dict[str, list[str]]) -> list[str]:
+    """The messages of the errors the source raises are those of the rules that stop the run, by procedure."""
+    parameters = data["parameters"]
+    rules = parameters["stops"] + parameters["other_stops"] + [
+        rule for table in parameters["tables"] for rule in table["rules"]]
+    named: dict[str, list[str]] = {}
+    for rule in rules:
+        named.setdefault(rule["procedure"], []).extend(rule["messages"])
+    written: dict[str, set[str]] = {}
+    for item in raised(bodies):
+        written.setdefault(item["procedure"], set()).add(item["message"])
+    errors = []
+    for procedure in sorted(set(named) | set(written)):
+        errors += _same_messages(f"stops of {procedure}", named.get(procedure, []), sorted(written.get(procedure, ())))
+    return errors
+
+
 def name_errors(data: dict[str, Any], known: dict[str, Any]) -> list[str]:
     procedures = {name for name in known["bodies"] if not name.endswith(".")}
     named = [(sheet["sheet"], sheet["procedure"]) for sheet in data["inputs"] + data["outputs"]]
     named += [(line["code"], line["procedure"]) for line in data["run_findings"]]
+    named += [(f"{table['sheet']} [{table['table']}]", table["procedure"]) for table in data["parameters"]["tables"]]
     errors = [f"{name}: no VBA procedure {procedure}" for name, procedure in named if procedure not in procedures]
     errors += [f"{sheet['sheet']}: no reference function {sheet['reference']}" for sheet in data["inputs"]
                if sheet["reference"] not in known["reference"]]
@@ -638,7 +946,7 @@ def validate(data: dict[str, Any], known: dict[str, Any]) -> list[str]:
     if errors:
         return errors
     return (name_errors(data, known) + finding_errors(data, known["bodies"]) + header_errors(data, known)
-            + output_errors(data, known))
+            + table_errors(data, known) + stop_errors(data, known["bodies"]) + output_errors(data, known))
 
 
 # --------------------------------------------------------------------------
@@ -650,17 +958,20 @@ PREFACE = """\
 <!-- Generated by tools/contracts.py from docs/contracts.json. Edit the JSON, then run
      python tools/contracts.py --write. -->
 
-This document is authoritative for **what the run reads from each input sheet
-and what it writes to each output**: every column, its type, unit and sign, the
-values it accepts, its default, and what happens to a row that breaks a rule
-(#474). What is calculated from the inputs is owned by the
+This document is authoritative for **what the run reads from each input sheet,
+from the settings and from the parameter tables, and what it writes to each
+output**: every column and key, its type, unit and sign, the values it accepts,
+its default, and what happens to a row or a table that breaks a rule (#474).
+What is calculated from the inputs is owned by the
 [methodology](methodology.md); how the sheets are built and used, by the
 [workbook guide](workbook-guide.md).
 
 The contracts are kept in `docs/contracts.json`, in a form the tests read. Each
 rule there has example rows that break it, with the line the `Log` must show,
 and each input sheet has rows that look unusual and are accepted, with the
-plain rows they are equal to.
+plain rows they are equal to. A rule of a table of settings or parameters has
+example edits of the default workbook instead, with the message the run must
+stop with.
 
 ## Conventions
 
@@ -702,19 +1013,73 @@ plain rows they are equal to.
 `python tools/contracts.py` checks that the codes, levels, fields and message
 texts of the `LogMessage` calls in `src/modules` are those of the rules here,
 in both directions, that the columns are those `M_Setup` and the output
-writers build and the template shows, and that this document matches
-`docs/contracts.json`. The [repository check](CI.md) runs it.
+writers build and the template shows, that the tables of settings and
+parameters, their headers and their keys are those the template shows and the
+loaders of `CORE_Params` read, that the message of every error `src/modules`
+raises is a rule that stops the run, in both directions, and that this
+document matches `docs/contracts.json`. The [repository check](CI.md) runs it.
 `tests/test_contracts.py` runs every example row through the VBA engine in
-LibreOffice and through the reference, and compares the cell rules and the
-outputs of a run with the contracts.
+LibreOffice and through the reference, and every example of a table of
+settings or parameters through the VBA engine, the accepted ones through the
+reference as well. It compares the cell rules and the outputs of a run with
+the contracts.
 
 > [!IMPORTANT]
-> The example rows show each rule at work on the default parameters. They do
-> not prove that no other row breaks a rule in another way, and they run in
-> LibreOffice, not in Excel ([validation](validation.md#not-validated)). The
-> settings of `Control` and the parameter tables of the `P_*` sheets, whose
-> errors stop the run with `RUN-FAILED`, are not in this document yet: they
-> are the second part of #474.
+> The examples show each rule at work on the default parameters, and the
+> examples of the settings and the parameters change one table of the default
+> workbook at a time. They do not prove that no other row or table breaks a
+> rule in another way, and they run in LibreOffice, not in Excel
+> ([validation](validation.md#not-validated)).
+"""
+
+PARAMETERS = f"""\
+## Settings and parameters
+
+The run reads the settings of `Control` and the tables of the `P_*` sheets
+before it reads an input row. A table that breaks a rule is not skipped as an
+input row is: **the run stops**.
+
+- **Tables.** A table is found by its tag: the first cell of column C, in the
+  first 1,000 rows of its sheet, whose text starts with the tag in square
+  brackets. The rest of that cell is a caption the run does not read. The row
+  below the tag is the header: the table has one column for each header cell,
+  from column C to the first blank one, and the run reads the columns by
+  position, not by caption. The rows below the header are the data, down to
+  the next cell of column C that starts with `[` or to the last used row.
+- **Blank rows** after the last row of a table are its end. A blank row with a
+  row of values below it, before the next tag, stops the run.
+- **`Code | Value` tables** hold one key per row, in any order. Keys are
+  compared in upper case and without the spaces around them. A key on two rows
+  keeps its first value, with the warning `PARAM-DUPLICATE-KEY`; a key that no
+  rule reads is ignored.
+- **Text, numbers and blanks** are those of the inputs. A percentage typed as
+  text, `80%`, is not a number.
+- **A rule that stops the run.** The `Log` shows one `ERROR` line with the code
+  `RUN-FAILED`: its message is `Error -2147219456: ` followed by the message of
+  the rule. The run ends there, and the outputs are those of a
+  [run that stops](#empty-and-failed-states). **Validate inputs** stops on the
+  same rules, with `RUN-VALIDATION-FAILED`, and leaves the other outputs as
+  they are. In a message, `data row` counts from the first row below the
+  header and `column` from the first column of the table.
+- **Accepted as well** lists shapes that look unusual and are read as the
+  plain ones: the run finishes, and the reference gives the same result.
+- **Not guarded** lists shapes the run neither rejects with a message of its
+  own nor gives a meaning: it finishes with a result that depends on the
+  mistake, or it stops with the error text of the host, which names neither
+  the table nor the sheet. The tests record what happens today, so that a
+  change is seen; {GUARDS_ISSUE} is to guard them.
+- **Error values.** A cell that shows an error, such as `#DIV/0!`, is not a
+  number. It has no example: the examples run in LibreOffice, which does not
+  pass such a cell to the VBA as Excel does.
+- **Cell rule.** The settings have the cell rules of their table below. The
+  numeric cells of the `P_*` sheets accept numbers only, and a risk weight
+  below zero or a correlation outside -1 to 1 warns
+  ([workbook guide](workbook-guide.md#-data-validation)).
+- **Reference.** `tests/frtb_reference.py` reads the same tables and does not
+  check them: it is compared with the run where the run finishes.
+
+### Rules of every table
+
 """
 
 
@@ -753,6 +1118,66 @@ def _render_input(sheet: dict[str, Any]) -> list[str]:
     lines += [f"- {accepted['what']}." for accepted in sheet["accepted"]]
     lines.append("")
     return lines
+
+
+def _stop_rows(rules: list[dict[str, Any]], raised_by: bool) -> list[list[str]]:
+    rows = []
+    for rule in rules:
+        when = f"{rule['when']}. {rule['guard']}" if "guard" in rule else rule["when"]
+        rows.append(([_code(rule["procedure"])] if raised_by else [])
+                    + [_cell(when), "<br>".join(_code(text) for text in rule["messages"])])
+    return rows
+
+
+def _render_parameter_table(table: dict[str, Any]) -> list[str]:
+    lines = [f"### `{table['sheet']}` `[{table['table']}]`: {table['title']}\n",
+             f"{KIND_TEXT[table['kind']]}, read by `{table['procedure']}`. {table['rows']}.\n"]
+    rows = []
+    for position, column in enumerate(table["columns"]):
+        last = table["kind"] == "matrix" and position == len(table["columns"]) - 1
+        letter = _letter(FIRST_COLUMN + position)
+        rows.append([f"{letter} onward" if last else letter, _cell(column["caption"]),
+                     PARAMETER_TYPE_TEXT[column["type"]], _cell(column["unit"]), _cell(column["accepts"])])
+    lines += _table(["Column", "Caption", "Type", "Unit", "Accepts"], rows)
+    if table["keys"]:
+        ruled = any("validation" in key for key in table["keys"])
+        header = ["Key", "Type", "Unit", "Row", "Default", "Accepts"] + (["Cell rule"] if ruled else [])
+        rows = []
+        for key in table["keys"]:
+            validation = key.get("validation", {"kind": "none", "alert": ""})
+            rows.append([_code(key["key"]), PARAMETER_TYPE_TEXT[key["type"]], _cell(key["unit"]),
+                         "Required" if key["required"] else "Optional", _cell(key["default"]), _cell(key["accepts"])]
+                        + ([CELL_RULE[(validation["kind"], validation["alert"])]] if ruled else []))
+        lines += _table(header, rows)
+    if table["rules"]:
+        lines.append("Stops the run:\n")
+        lines += _table(["When", "Message"], _stop_rows(table["rules"], raised_by=False))
+    for title, items in (("Accepted as well:", table["accepted"]), (f"Not guarded ({GUARDS_ISSUE}):", table["unguarded"])):
+        if items:
+            lines += [f"{title}\n"] + [f"- {item['what']}." for item in items] + [""]
+    return lines
+
+
+def _render_parameters(data: dict[str, Any]) -> list[str]:
+    parameters = data["parameters"]
+    lines = [PARAMETERS + "The procedures that read every table raise these.\n"]
+    lines += _table(["Raised by", "When", "Message"], _stop_rows(parameters["stops"], raised_by=True))
+    for table in parameters["tables"]:
+        lines += _render_parameter_table(table)
+    lines += ["### Other messages that stop the run\n",
+              "They do not come from a table of settings or parameters. `RUN-FAILED` shows them in the same way.\n"]
+    lines += _table(["Raised by", "When", "Message"], _stop_rows(parameters["other_stops"], raised_by=True))
+    return lines
+
+
+def parameter_counts(data: dict[str, Any]) -> dict[str, int]:
+    """How many tables, rules that stop the run and examples of each kind the contracts have."""
+    parameters = data["parameters"]
+    rules = parameters["stops"] + [rule for table in parameters["tables"] for rule in table["rules"]]
+    return {"tables": len(parameters["tables"]), "rules": len(rules),
+            "cases": sum(len(rule["cases"]) for rule in rules),
+            "accepted": sum(len(table["accepted"]) for table in parameters["tables"]),
+            "unguarded": sum(len(table["unguarded"]) for table in parameters["tables"])}
 
 
 def _render_output(output: dict[str, Any]) -> list[str]:
@@ -813,13 +1238,17 @@ def render(data: dict[str, Any]) -> str:
     rules = sum(len(sheet["rules"]) for sheet in data["inputs"])
     cases = sum(len(rule["cases"]) for sheet in data["inputs"] for rule in sheet["rules"])
     accepted = sum(len(sheet["accepted"]) for sheet in data["inputs"])
+    counts = parameter_counts(data)
     lines = [PREFACE,
              f"The contracts cover {len(data['inputs'])} input sheets with {rules} rules, {cases} example rows "
-             f"that break them and {accepted} examples of accepted rows, and {len(data['outputs'])} output "
-             "sheets.\n",
+             f"that break them and {accepted} examples of accepted rows; {counts['tables']} tables of settings and "
+             f"parameters with {counts['rules']} rules that stop the run, {counts['cases']} examples that break "
+             f"them, {counts['accepted']} accepted shapes and {counts['unguarded']} shapes that are not guarded; "
+             f"and {len(data['outputs'])} output sheets.\n",
              "## Inputs\n"]
     for sheet in data["inputs"]:
         lines += _render_input(sheet)
+    lines += _render_parameters(data)
     lines.append("## Outputs\n")
     for output in data["outputs"]:
         lines += _render_output(output)
@@ -850,7 +1279,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"FAIL: {DOCUMENT} does not match {CONTRACTS}; run python tools/contracts.py --write", file=sys.stderr)
         return 1
     rules = sum(len(sheet["rules"]) for sheet in data["inputs"])
-    print(f"PASS: contracts ({len(data['inputs'])} input sheets, {rules} rules, {len(data['outputs'])} outputs)")
+    counts = parameter_counts(data)
+    print(f"PASS: contracts ({len(data['inputs'])} input sheets, {rules} rules, {counts['tables']} tables of settings "
+          f"and parameters, {counts['rules']} rules that stop the run, {len(data['outputs'])} outputs)")
     return 0
 
 

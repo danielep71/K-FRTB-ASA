@@ -13,7 +13,7 @@ procedures. Keep root entry documents linked rather than copying them here.
 | Where the EU CRR3 profile differs from the MAR prototype, and the open points | [CRR3 differences](crr3-differences.md) |
 | Prototype checks and what is not validated | [Validation](validation.md) |
 | Each requirement with its article, formula, parameters, VBA procedure, reference function and tests | [Traceability matrix](traceability.md) |
-| Every column of the input and output sheets, the rule and the `Log` code of every rejected row | [Input and output contracts](contracts.md) |
+| Every column of the input and output sheets, the rule and the `Log` code of every rejected row, every table of settings and parameters and what stops the run | [Input and output contracts](contracts.md) |
 | Benchmark case, comparison method and records against independent implementations | [Benchmark](benchmark.md) |
 | Recording and validating an Excel run | [Excel evidence](EXCEL_EVIDENCE.md) |
 | Documentation assets and sources | [Assets](assets/README.md) |
