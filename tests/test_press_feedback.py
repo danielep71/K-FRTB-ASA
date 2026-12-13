@@ -108,7 +108,7 @@ def test_a_second_click_during_the_press_does_nothing() -> None:
 
 def test_a_sheet_that_lost_its_interface_only_protection_gets_it_back_before_the_press() -> None:
     """The option is not saved in the file, so the first click after opening would find the shape locked."""
-    lines = statements(procedure("CORE_Util", "AllowShapeChanges"))
+    lines = statements(procedure("CORE_Sheet", "AllowShapeChanges"))
     assert lines == ["If KeepsInterfaceOnly() Then", "If ws.ProtectContents And Not ws.ProtectionMode Then",
                      "ws.Unprotect vbNullString", "ProtectSheet ws", "End If", "End If"]
 

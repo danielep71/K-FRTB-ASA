@@ -245,10 +245,10 @@ def captions(bodies: dict[str, list[str]]) -> dict[str, str]:
 
 
 def output_headers(bodies: dict[str, list[str]], constants: dict[str, str]) -> dict[str, list[list[str]]]:
-    """{sheet: the header arrays of its tables} from CORE_Util.WriteOutputPlaceholder."""
+    """{sheet: the header arrays of its tables} from CORE_Sheet.WriteOutputPlaceholder."""
     headers: dict[str, list[list[str]]] = {}
     sheet = None
-    for line in bodies.get("CORE_Util.WriteOutputPlaceholder", []):
+    for line in bodies.get("CORE_Sheet.WriteOutputPlaceholder", []):
         case = re.fullmatch(r"Case (SH_\w+)", line) or re.fullmatch(r"If ws\.Name = (SH_\w+) Then", line)
         if case:
             sheet = constants.get(case.group(1), case.group(1))
@@ -261,7 +261,7 @@ def written_headers(bodies: dict[str, list[str]]) -> list[list[str]]:
     """The header arrays the engine writes at run time (M_Setup and the placeholders apart)."""
     arrays = []
     for procedure, lines in bodies.items():
-        if procedure.startswith("M_Setup.") or procedure == "CORE_Util.WriteOutputPlaceholder":
+        if procedure.startswith("M_Setup.") or procedure == "CORE_Sheet.WriteOutputPlaceholder":
             continue
         for line in lines:
             if line.startswith(("WriteTableHeader ", "Headers = ")):

@@ -40,7 +40,8 @@ Option Private Module
 '   loader asks for the table.
 '
 ' DEPENDENCIES
-'   CORE_Config, CORE_Util (the sheet helpers).
+'   CORE_Config, CORE_Sheet (the sheet helpers), CORE_Util (the conversions and the
+'   fields of a parameter table).
 '
 ' NOTES
 '   A tagged table starts with a heading cell in column C whose text begins with
@@ -118,7 +119,7 @@ Public Function ReadInputRows( _
 '   A missing sheet raises the error of GetSheet.
 '
 ' DEPENDENCIES
-'   ShownFlag; GetSheet, TableCell, IsBlank (CORE_Util); LAYOUT_FIRST_DATA_ROW
+'   ShownFlag; GetSheet, TableCell (CORE_Sheet); IsBlank (CORE_Util); LAYOUT_FIRST_DATA_ROW
 '   (CORE_Config)
 '
 ' NOTES
@@ -492,7 +493,7 @@ Private Function ReadTaggedTable( _
 '   data. The messages name the table, the data row and the sheet.
 '
 ' DEPENDENCIES
-'   FindTagRow; GetSheet, TableCell, ToText, IsBlank, ERR_APP (CORE_Util)
+'   FindTagRow; GetSheet, TableCell (CORE_Sheet); ToText, IsBlank, ERR_APP (CORE_Util)
 '
 ' NOTES
 '   ReadParameterTables keeps an error of this function with the table, and

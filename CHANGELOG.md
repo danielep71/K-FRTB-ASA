@@ -346,6 +346,18 @@ Unreleased describe integrated work, not a published version.
   same message as before. `FindTagRow` moved to `CORE_Input`. The results, the output sheets and
   the `Log` are the same. Thirteen procedures leave the list of the map, which has 20 procedures,
   all of them sheet helpers of `CORE_Util`.
+- No calculation module reaches a worksheet (#475, step 9 of the [plan](docs/sheet-access.md)).
+  The sheet helpers of `CORE_Util` moved, unchanged, to a new module, `CORE_Sheet`: `SheetExists`,
+  `GetSheet`, `TableCell`, `ClearTableArea`, the formatting of the tables (`WriteTableHeader`,
+  `WriteHeaderNotes`, `FormatDataRows`, `FormatBorders`, `ExtendPrintArea`),
+  `WriteOutputPlaceholder` and the write windows of the protection (`BeginWrite`, `EndWrite`,
+  `CloseWriteWindows`, `LiftSheetProtection`, `RestoreSheetProtection`, `AllowShapeChanges`), with
+  the state of the windows. `CORE_Util` keeps the parameter tables in memory, the conversions, the
+  lists, `HeaderCaption` and the log. The list of the map is empty, so `tools/sheet_access.py`
+  fails when any procedure of `CORE_Config`, `CORE_Util`, `CORE_Params`, `CORE_SBM`, `CORE_DRC`,
+  `CORE_RRAO` or `CORE_Total` reaches a worksheet. The source of an error these procedures raise
+  names `CORE_Sheet`; no message and no `Log` line shows the source. The results, the output
+  sheets and the `Log` are the same.
 
 ### Fixed
 

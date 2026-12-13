@@ -79,7 +79,7 @@ docs/          methodology, workbook guide, validation, assets
 | Module | Responsibility |
 | --- | --- |
 | `src/modules/CORE_Config` | Product name, sheet names, layout, palette, risk class codes, components, scenarios |
-| `src/modules/CORE_Util` | Sheet access, lookup in the parameter tables held in memory, conversions, table formatting, output placeholders, run log kept in memory |
+| `src/modules/CORE_Util` | Lookup in the parameter tables held in memory, conversions, lists, run log kept in memory |
 | `src/modules/CORE_Params` | Control settings and `P_*` parameters, loaded from the tables the input layer read; risk weight and correlation accessors |
 | `src/modules/CORE_SBM` | Delta, vega and curvature: validation, netting, bucket and cross-bucket aggregation |
 | `src/modules/CORE_DRC` | Default risk charge for non-securitizations |
@@ -87,6 +87,7 @@ docs/          methodology, workbook guide, validation, assets
 | `src/modules/CORE_Total` | Total requirement: `RunTotal` finds the binding scenario and applies the multiplier of the sensitivities-based method and the multiplier of the total |
 | `src/modules/CORE_Input` | Input layer: `ReadInputRows` reads the rows of an input sheet into an array for a calculation module, and `ReadParameterTables` the tagged tables of `Control` and the `P_*` sheets |
 | `src/modules/CORE_Output` | Output layer: `WriteLog` writes the lines of the run to `Log` when a run or a validation ends, `WriteSbmBucketOutput` and `WriteSbmRiskClassOutput` write `Out_Buckets` and `Out_RiskClass` after the sensitivities-based method is calculated, `WriteDrcOutput` writes `Out_DRC` after the DRC is calculated, and `WriteSummaryOutput` and `WriteResultsOutput` write `Out_Summary` and `Results` after the total is calculated |
+| `src/modules/CORE_Sheet` | Sheet layer: sheet access, table formatting, output placeholders and the write windows that lift and restore the protection |
 | `src/modules/M_Main` | `RunFRTB`, `RunFRTB_Silent`, `ClearOutputs`, `ValidateInputs`, the ribbon callbacks and the button macros |
 | `src/modules/M_Setup` | `BuildWorkbook`, `FinishWorkbook`, `AddNavigationBars`, `ResetParameters`, `LoadSampleData` |
 | `src/modules/M_Dev` | `Dev_ExportModules`: export the modules back to their folders |
@@ -426,7 +427,7 @@ on `Control`, the input sheets and the `P_*` sheets and then protects it. If you
 password of your own, a command stops with a message that names the sheets:
 remove the password and run again.
 
-The committed template carries the protection: `M_Setup` and `CORE_Util`
+The committed template carries the protection: `M_Setup` and `CORE_Sheet`
 apply it, `tools/template_presentation.py` writes what the headless build
 cannot (the actions of the input sheets and the locked structure), and
 `tests/test_template.py` asserts the locked and unlocked cells. A workbook

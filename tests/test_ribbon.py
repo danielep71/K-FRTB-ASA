@@ -265,7 +265,7 @@ def test_the_sheet_buttons_are_rounded_rectangles_that_move_with_their_cells():
 
 
 def test_the_write_window_holds_screen_updating_off_and_gives_it_back_once():
-    util = (REPO_ROOT / "src" / "modules" / "CORE_Util.bas").read_text(encoding="cp1252")
+    util = (REPO_ROOT / "src" / "modules" / "CORE_Sheet.bas").read_text(encoding="cp1252")
     begin = util.split("Public Sub BeginWrite", 1)[1].split("End Sub", 1)[0]
     end = util.split("Public Sub EndWrite", 1)[1].split("End Sub", 1)[0]
     # Held before the protection is lifted, so that the unprotecting does not flicker either

@@ -583,9 +583,9 @@ class Stops(unittest.TestCase):
                       "'[RRAO_RW] ({}): no rows'", errors(source=source))
 
     def test_a_rule_of_another_procedure_fails(self) -> None:
-        found = errors(lambda data: data["parameters"]["other_stops"][0].update(procedure="CORE_Util.FindSheet"))
-        self.assertIn("stops of CORE_Util.FindSheet: the VBA writes no message 'Sheet not found: {sheet}'", found)
-        self.assertIn("stops of CORE_Util.GetSheet: no message of the contract is the VBA message "
+        found = errors(lambda data: data["parameters"]["other_stops"][0].update(procedure="CORE_Sheet.FindSheet"))
+        self.assertIn("stops of CORE_Sheet.FindSheet: the VBA writes no message 'Sheet not found: {sheet}'", found)
+        self.assertIn("stops of CORE_Sheet.GetSheet: no message of the contract is the VBA message "
                       "'Sheet not found: {}'", found)
 
     def test_an_error_raised_again_is_not_a_rule(self) -> None:

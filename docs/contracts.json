@@ -8395,7 +8395,7 @@
     ],
     "other_stops": [
       {
-        "procedure": "CORE_Util.GetSheet",
+        "procedure": "CORE_Sheet.GetSheet",
         "when": "A sheet the run reads or writes is missing or was renamed",
         "messages": [
           "Sheet not found: {sheet}"
@@ -8413,7 +8413,7 @@
         "guard": "No example reaches it: the input layer reads the tables that `CORE_Params.ParameterTableNames` lists, and a check of the repository compares that list with the tables the loaders ask for"
       },
       {
-        "procedure": "CORE_Util.SetProtection",
+        "procedure": "CORE_Sheet.SetProtection",
         "when": "A sheet or the structure of the workbook is protected with a password of its own, so the run cannot lift the protection to write the outputs",
         "messages": [
           "{what}Remove it (Review > Unprotect Sheet or Protect Workbook) and run again: the workbook itself needs no password."
@@ -8431,7 +8431,7 @@
         "guard": "No example reaches it: the rules of the sheets and the tables check a value before they convert it"
       },
       {
-        "procedure": "CORE_Util.WriteOutputPlaceholder",
+        "procedure": "CORE_Sheet.WriteOutputPlaceholder",
         "when": "The empty state of a sheet that is not an output is asked for",
         "messages": [
           "Not an output sheet: {sheet}"

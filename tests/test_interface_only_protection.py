@@ -9,7 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-UTIL = (ROOT / "src" / "modules" / "CORE_Util.bas").read_text(encoding="cp1252")
+SHEET = (ROOT / "src" / "modules" / "CORE_Sheet.bas").read_text(encoding="cp1252")
 ACCEPTANCE = (ROOT / "tests" / "modules" / "TEST_Acceptance.bas").read_text(encoding="cp1252")
 
 
@@ -18,14 +18,14 @@ def body(text: str, start: str, end: str) -> str:
 
 
 def test_a_sheet_is_protected_for_the_interface_only_in_excel_and_the_old_way_elsewhere() -> None:
-    sheet = body(UTIL, "Private Sub ProtectSheet", "End Sub")
+    sheet = body(SHEET, "Private Sub ProtectSheet", "End Sub")
     excel, other = sheet.split("ElseIf Left$(ws.Name, 3)", 1)
     assert excel.count("UserInterfaceOnly:=True") == 2 and "UserInterfaceOnly" not in other
     assert "If KeepsInterfaceOnly() Then" in excel
 
 
 def test_the_window_protects_each_sheet_once_and_leaves_it_alone_afterwards() -> None:
-    protection = body(UTIL, "Private Sub SetProtection", "End Sub")
+    protection = body(SHEET, "Private Sub SetProtection", "End Sub")
     # A sheet already protected for the interface only is skipped; the others are opened, unlocked and protected that way
     assert "If Not (TargetSheet.ProtectContents And TargetSheet.ProtectionMode) Then" in protection
     assert protection.index("ProtectSheet TargetSheet") < protection.index("TargetSheet.ProtectionMode Then")
@@ -36,9 +36,9 @@ def test_the_window_protects_each_sheet_once_and_leaves_it_alone_afterwards() ->
 
 
 def test_a_host_that_does_not_keep_the_option_falls_back_to_the_old_way() -> None:
-    protection = body(UTIL, "Private Sub SetProtection", "End Sub")
+    protection = body(SHEET, "Private Sub SetProtection", "End Sub")
     assert "TargetSheet.Unprotect \"\"\n                                mUiOnlyRefused = True" in protection
-    host = body(UTIL, "Private Function KeepsInterfaceOnly", "End Function")
+    host = body(SHEET, "Private Function KeepsInterfaceOnly", "End Function")
     assert "ThisWorkbook.Worksheets(1).ProtectionMode" in host and "KeepsInterfaceOnly = mHostKnowsMode And Not mUiOnlyRefused" in host
     # LibreOffice calls itself Excel, so the host is not told by its name
     assert "Application.Name" not in host.split("'------------------------------------------------------------------------------\n' DECLARE", 1)[1]
@@ -79,15 +79,15 @@ def test_the_rule_is_added_to_a_sheet_opened_for_it_and_protected_again() -> Non
     rule = body(setup, "Private Sub MarkDuplicateKeys", "End Sub")
     add = rule.index("Set FormatRule = KeyRange.FormatConditions.Add(")
     assert rule.index("WasLifted = LiftSheetProtection(ws)") < add < rule.index("If WasLifted Then RestoreSheetProtection ws")
-    lift = body(UTIL, "Public Function LiftSheetProtection", "End Function")
+    lift = body(SHEET, "Public Function LiftSheetProtection", "End Function")
     assert "ws.Unprotect vbNullString" in lift and "LiftSheetProtection = Not ws.ProtectContents" in lift
-    assert "ProtectSheet ws" in body(UTIL, "Public Sub RestoreSheetProtection", "End Sub")
+    assert "ProtectSheet ws" in body(SHEET, "Public Sub RestoreSheetProtection", "End Sub")
 
 
 def test_the_sheet_where_the_host_refuses_the_option_is_protected_the_old_way_when_turning_on() -> None:
     # LibreOffice takes the option and does not keep it; found on the first sheet of a closing window,
     # that sheet was left open while the sheets after it were protected (Home in the template)
-    protection = body(UTIL, "Private Sub SetProtection", "End Sub")
+    protection = body(SHEET, "Private Sub SetProtection", "End Sub")
     refused = protection.split("mUiOnlyRefused = True", 1)[1].split("End If", 1)[0]
     assert "If turnOn Then ProtectSheet TargetSheet" in refused
 
@@ -102,7 +102,7 @@ def test_the_template_build_keeps_the_boxes_of_the_notes() -> None:
 
 def test_a_note_already_in_place_is_left_as_it_is() -> None:
     # Load sample data rebuilds the input sheets, whose 40 notes are already there (#425)
-    notes = body(UTIL, "Public Sub WriteHeaderNotes", "End Sub")
+    notes = body(SHEET, "Public Sub WriteHeaderNotes", "End Sub")
     compare = "If HasNote <> (Len(NoteText) > 0) Or CurrentText <> NoteText Then"
     assert "If HasNote Then CurrentText = NoteCell.Comment.Text" in notes
     assert notes.index("If HasNote Then CurrentText = NoteCell.Comment.Text") < notes.index(compare)
@@ -116,7 +116,7 @@ def test_a_note_already_in_place_is_left_as_it_is() -> None:
 def test_a_note_that_cannot_be_read_is_written_again_or_removed() -> None:
     # An error on reading leaves HasNote True and no text: a header that needs a note gets it
     # again, and one that needs none loses whatever note it has (#427)
-    notes = body(UTIL, "Public Sub WriteHeaderNotes", "End Sub")
+    notes = body(SHEET, "Public Sub WriteHeaderNotes", "End Sub")
     read = notes.split("HasNote = Not (NoteCell.Comment Is Nothing)", 1)[0].rsplit("For NoteIndex", 1)[1]
     assert "HasNote = True" in read and "CurrentText = vbNullString" in read
     assert "HasNote = False" not in notes
