@@ -252,6 +252,15 @@ class RepositoryTests(unittest.TestCase):
         writers = {key for key, called in access.calls.items() if "CORE_Output.WriteLog" in called}
         self.assertEqual(writers, {"M_Main.ExecuteRun", "M_Main.ExecuteValidation"})
 
+    def test_the_rrao_works_on_the_rows_the_input_layer_reads(self) -> None:
+        loaded = sheet_access.load(ROOT)
+        access = sheet_access.analyze(sheet_access.read_modules(ROOT))
+        self.assertTrue(loaded["steps"][2]["done"])
+        self.assertIn("CORE_Input", loaded["other_modules"])
+        self.assertEqual([key for key in access.reaching if key.startswith("CORE_RRAO.")], [])
+        self.assertIn("CORE_Input.ReadInputRows", access.reaching)
+        self.assertNotIn("CORE_Util.RowId", access.reaching)
+
     def test_a_sheet_read_added_to_the_engine_fails(self) -> None:
         source = sheet_access.read_modules(ROOT)
         text = (ROOT / "src/modules/CORE_Config.bas").read_bytes().decode("ascii")

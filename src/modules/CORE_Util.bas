@@ -72,7 +72,8 @@ Option Private Module
 '   Formatting: WriteTableHeader, WriteHeaderNotes, FormatDataRows, HeaderCaption, FormatBorders,
 '   ExtendPrintArea.
 '   Output placeholders: WriteOutputPlaceholder.
-'   Log: ResetLog, LogMessage, LogLineCount, LogLineField, LogErrorCount, LogWarningCount.
+'   Log: ResetLog, LogMessage, LogLineCount, LogLineField, RowId, LogErrorCount,
+'   LogWarningCount.
 '   Protection: BeginWrite, EndWrite, CloseWriteWindows, LiftSheetProtection, RestoreSheetProtection,
 '   AllowShapeChanges.
 '
@@ -3481,6 +3482,56 @@ Public Function LogLineField(ByVal lineIndex As Long, ByVal fieldIndex As Long) 
         If lineIndex >= 1 And lineIndex <= mLogCount And fieldIndex >= 1 And fieldIndex <= LOG_FIELDS Then
             LogLineField = mLogLines(fieldIndex, lineIndex)
         End If
+
+End Function
+
+Public Function RowId(ByVal value As Variant) As String
+
+'
+'------------------------------------------------------------------------------
+'                          RETURN THE ID OF AN INPUT ROW
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the ID of an input row as the Log shows it: the value of the first cell of
+'   the row as trimmed text, blank when the cell is blank.
+'
+' WHY THIS EXISTS
+'   A calculation module that works on the rows as an array names each finding by
+'   the ID of its row (findingReference of LogMessage), with the text the Log showed
+'   when the ID was read from the sheet (#475).
+'
+' INPUTS
+'   value
+'     Value of the first cell of the row
+'
+' RETURNS
+'   The trimmed text of the value, or an empty string for a blank value or one that
+'   has no text.
+'
+' BEHAVIOR
+'   Returns Trim$(CStr(value)) when the value is not blank.
+'
+' ERROR POLICY
+'   Errors are ignored (On Error Resume Next): a value without a text gives an empty
+'   string.
+'
+' DEPENDENCIES
+'   IsBlank
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-13
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return the trimmed text of a value that is not blank, ignoring errors
+        On Error Resume Next
+        If Not IsBlank(value) Then RowId = Trim$(CStr(value))
+        On Error GoTo 0
 
 End Function
 

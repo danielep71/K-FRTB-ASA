@@ -24,13 +24,13 @@ module can only get such a value from a procedure the check already counts, or f
 
 ## Plan
 
-51 procedures of the calculation modules reach a worksheet.
+50 procedures of the calculation modules reach a worksheet.
 
 | Step | What moves | State | Procedures to move |
 | --- | --- | --- | --- |
 | 1. The map and the check | This page and `tools/sheet_access.py`: the list of what reaches a worksheet, which only shrinks from here | Done | 0 |
 | 2. The `Log` | The calculation modules keep their findings in memory (`CORE_Util.LogMessage`); `CORE_Output.WriteLog` writes the `Log`, with the ID of each input row, at the end of a run or of a validation and when one fails | Done | 0 |
-| 3. RRAO | The input layer reads `In_RRAO` into an array; `RunRRAO` works on the array | Open | 1 |
+| 3. RRAO | `CORE_Input.ReadInputRows` reads `In_RRAO` into an array; `RunRRAO` works on the array and names each finding by the ID of its row | Done | 0 |
 | 4. DRC | The input layer reads `In_DRC` into an array; `RunDRC` works on the array and keeps its buckets in memory; the output layer writes `Out_DRC` | Open | 4 |
 | 5. Sensitivity inputs | The input layer reads `In_Delta`, `In_Vega` and `In_Curvature` into arrays, with the Boolean of a cell resolved; the three loaders of `CORE_SBM` work on the arrays | Open | 6 |
 | 6. Sensitivity outputs | `CORE_SBM` keeps the bucket rows and the risk class rows in memory; the output layer writes `Out_Buckets` and `Out_RiskClass` | Open | 7 |
@@ -74,11 +74,7 @@ None of its 6 procedures reaches a worksheet.
 
 ### CORE_RRAO
 
-1 of its 3 procedures reach a worksheet.
-
-| Procedure | What it reads or writes | How it reaches a worksheet | Step |
-| --- | --- | --- | --- |
-| `RunRRAO` | Reads `In_RRAO` cell by cell and logs the rows it rejects | Its code: `As Object`, `.Value`. Calls: `CORE_Util.GetSheet`, `CORE_Util.TableCell` | 3 |
+None of its 3 procedures reaches a worksheet.
 
 ### CORE_SBM
 
@@ -100,7 +96,7 @@ None of its 6 procedures reaches a worksheet.
 
 ### CORE_Util
 
-25 of its 59 procedures reach a worksheet.
+25 of its 60 procedures reach a worksheet.
 
 | Procedure | What it reads or writes | How it reaches a worksheet | Step |
 | --- | --- | --- | --- |
@@ -136,6 +132,7 @@ These modules may reach a worksheet; the check does not limit them.
 
 | Module | Role |
 | --- | --- |
+| `CORE_Input` | The input layer: reads the rows of the input sheets into arrays for the calculation modules; today `In_RRAO` |
 | `CORE_Output` | The output layer: writes what the calculation modules hold in memory to the output sheets; today the `Log` |
 | `M_Dev` | Development macros, left out of the production build |
 | `M_Main` | The run, **Validate inputs**, **Clear outputs**, the ribbon and the buttons; it also holds the total and the writers of `Out_Summary` and `Results` until step 7 |

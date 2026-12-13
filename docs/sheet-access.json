@@ -8,6 +8,7 @@
     "CORE_Util"
   ],
   "other_modules": {
+    "CORE_Input": "The input layer: reads the rows of the input sheets into arrays for the calculation modules; today `In_RRAO`",
     "CORE_Output": "The output layer: writes what the calculation modules hold in memory to the output sheets; today the `Log`",
     "M_Dev": "Development macros, left out of the production build",
     "M_Main": "The run, **Validate inputs**, **Clear outputs**, the ribbon and the buttons; it also holds the total and the writers of `Out_Summary` and `Results` until step 7",
@@ -29,8 +30,8 @@
     {
       "id": 3,
       "title": "RRAO",
-      "what": "The input layer reads `In_RRAO` into an array; `RunRRAO` works on the array",
-      "done": false
+      "what": "`CORE_Input.ReadInputRows` reads `In_RRAO` into an array; `RunRRAO` works on the array and names each finding by the ID of its row",
+      "done": true
     },
     {
       "id": 4,
@@ -139,11 +140,6 @@
       "procedure": "CORE_Params.LoadRrao",
       "access": "Reads `[RRAO_RW]` of `P_RRAO`",
       "step": 8
-    },
-    {
-      "procedure": "CORE_RRAO.RunRRAO",
-      "access": "Reads `In_RRAO` cell by cell and logs the rows it rejects",
-      "step": 3
     },
     {
       "procedure": "CORE_SBM.RunSBM",

@@ -638,6 +638,20 @@ def test_rrao_multipliers_carry_other_values(lo_default_path, tmp_path):
     assert summary["RRAO_BEFORE_MULTIPLIER"] == pytest.approx(111_000)
 
 
+def test_rrao_rows_end_at_the_first_blank_row_and_name_their_id(lo_default_path, tmp_path):
+    # The input layer reads the rows up to the first one whose first two cells are blank (#475):
+    # a row without an ID counts, a row below the blank one does not, and a finding names the
+    # sheet row and the ID of its row, kept as text
+    rows = [["R1", "EXOTIC", 1_000_000], [None, "EXOTIC", 2_000_000], [" 007 ", "NO_SUCH", 1],
+            ["R4", "EXOTIC", "abc"], [None, None, 9_000_000], ["R6", "EXOTIC", 4_000_000]]
+    result = run_rows(lo_default_path, tmp_path, "rrao-rows", {}, lambda wb: put_rows(wb, "In_RRAO", rows))
+    summary = {r[0]: r[1] for r in sheet_rows(result, "Out_Summary")}
+    assert summary["RRAO_BEFORE_MULTIPLIER"] == pytest.approx(30_000)
+    found = [(r[1], r[3], r[4], r[5], r[6]) for r in log_rows(result, "ERROR")]
+    assert found == [("In_RRAO row 8", 8, "007", "RRAO-CATEGORY-UNKNOWN", "Category"),
+                     ("In_RRAO row 9", 9, "R4", "RRAO-NOTIONAL-NOT-NUMERIC", "Gross notional")]
+
+
 def test_aggregation_multipliers_on_the_sample(lo_default_run):
     # Delegated Regulation (EU) 2026/1221, Article 495s(1): 0.9 on the largest scenario total, which
     # stays on its own row; Article 495v: the multiplier of the total is 1 unless the institution sets it
