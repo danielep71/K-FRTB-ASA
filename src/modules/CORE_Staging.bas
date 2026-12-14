@@ -297,8 +297,9 @@ Public Function StageCsvRead(ByVal kind As String, ByVal path As String) As Stri
 '   of before could not be put back exactly.
 '
 ' DEPENDENCIES
-'   StagingSheetOf, BuildNewRows, ReadStagedRows, RowsHaveFormula, ReplaceStagedRows,
-'   RestoreStagedRows; BeginWrite, EndWrite (CORE_Sheet); CsvKind, CsvReadable,
+'   StagingSheetOf, BuildNewRows, ReadStagedRows, LastUsedRow, RowsHaveFormula,
+'   LastFormulaRow, ReplaceStagedRows, RestoreStagedRows; BeginWrite, EndWrite
+'   (CORE_Sheet); CsvKind, CsvReadable,
 '   CsvFindingCount (CORE_CsvReader).
 '
 ' NOTES
@@ -319,7 +320,9 @@ Public Function StageCsvRead(ByVal kind As String, ByVal path As String) As Stri
     Dim NewRows()               As Variant      'New rows: the line of the file, then the values as read
     Dim NewCount                As Long         'Number of new rows
     Dim OldRows                 As Variant      'Rows of the sheet before the write
-    Dim OldCount                As Long         'Their number
+    Dim OldCount                As Long         'Their number, down to the last row with a value
+    Dim UsedRows                As Long         'Rows of the table down to the last used row
+    Dim KeptCount               As Long         'Rows to put back: down to the last value or formula
     Dim OldFormulas             As Variant      'Their formulas, when a cell of them is a formula
     Dim OldHasFormula           As Boolean      'True when a cell of them is a formula
     Dim OldBlock(0 To 4)        As Variant      'The five values of the block above the table
@@ -345,10 +348,15 @@ Public Function StageCsvRead(ByVal kind As String, ByVal path As String) As Stri
 '------------------------------------------------------------------------------
 ' KEEP THE SHEET AS IT IS
 '------------------------------------------------------------------------------
-    'Keep the rows, their formulas and the block above the table
+    'Keep the rows, their formulas down to the last used row, and the block above the table
         OldCount = ReadStagedRows(TargetSheet, ColumnCount, OldRows)
-        If OldCount > 0 Then OldHasFormula = RowsHaveFormula(TargetSheet, ColumnCount, OldCount)
-        If OldHasFormula Then OldFormulas = RowsRange(TargetSheet, ColumnCount, OldCount).Formula
+        KeptCount = OldCount
+        UsedRows = LastUsedRow(TargetSheet) - STAGING_FIRST_DATA_ROW + 1
+        If UsedRows > 0 Then OldHasFormula = RowsHaveFormula(TargetSheet, ColumnCount, UsedRows)
+        If OldHasFormula Then
+            OldFormulas = RowsRange(TargetSheet, ColumnCount, UsedRows).Formula
+            KeptCount = LastFormulaRow(OldFormulas, OldRows, UsedRows, ColumnCount, OldCount)
+        End If
         ReadBlock TargetSheet, OldBlock
         ClearTo = LastUsedRow(TargetSheet)
 
@@ -367,8 +375,8 @@ Public Function StageCsvRead(ByVal kind As String, ByVal path As String) As Stri
     'On an error, put the rows and the block of before back
         If ErrorNumber <> 0 Then
             If ClearTo < STAGING_FIRST_DATA_ROW + NewCount - 1 Then ClearTo = STAGING_FIRST_DATA_ROW + NewCount - 1
-            RestoreProblem = RestoreStagedRows(TargetSheet, ColumnCount, OldRows, OldCount, OldFormulas, OldHasFormula, _
-                OldBlock, ClearTo)
+            RestoreProblem = RestoreStagedRows(TargetSheet, ColumnCount, OldRows, OldCount, KeptCount, OldFormulas, _
+                OldHasFormula, OldBlock, ClearTo)
         End If
     'Close the write window
         EndWrite
@@ -2442,6 +2450,7 @@ Private Function RestoreStagedRows( _
     ByVal columnCount As Long, _
     ByRef oldValues As Variant, _
     ByVal oldCount As Long, _
+    ByVal keptCount As Long, _
     ByRef oldFormulas As Variant, _
     ByVal oldHasFormula As Boolean, _
     ByRef oldBlock() As Variant, _
@@ -2466,7 +2475,10 @@ Private Function RestoreStagedRows( _
 '     Columns of the table
 '
 '   oldValues, oldCount
-'     Rows of before, as read, and their number
+'     Rows of before, as read, and their number down to the last row with a value
+'
+'   keptCount
+'     Rows to put back: oldCount, or more when a formula that shows nothing was below
 '
 '   oldFormulas, oldHasFormula
 '     Formulas of those rows, read only when a cell of them was a formula
@@ -2484,14 +2496,15 @@ Private Function RestoreStagedRows( _
 ' BEHAVIOR
 '   Takes the fingerprint of the rows of before, puts the rows back (PutBackRows) and
 '   writes the block of before, capturing the errors. Then reads the rows and compares
-'   their fingerprint. When they differ, or a step raised, it writes the status EDITED and
-'   returns the sentence.
+'   their fingerprint, and asks whether a cell is a formula again when one was. When they
+'   differ, or a step raised, it writes the status EDITED and returns the sentence.
 '
 ' ERROR POLICY
 '   Does not raise: its errors are captured and told in the returned text.
 '
 ' DEPENDENCIES
-'   RowsFingerprint, PutBackRows, WriteBlock, ReadStagedRows; TableCell (CORE_Sheet).
+'   RowsFingerprint, PutBackRows, WriteBlock, ReadStagedRows, RowsHaveFormula; TableCell
+'   (CORE_Sheet).
 '
 ' NOTES
 '   Rows a load wrote are texts and come back exactly. A cell that was not a text, which a
@@ -2519,7 +2532,7 @@ Private Function RestoreStagedRows( _
         MarkBefore = RowsFingerprint(oldValues, oldCount, columnCount)
     'Put the rows and the block back, keeping the first error
         On Error Resume Next
-        PutBackRows ws, columnCount, oldValues, oldCount, oldFormulas, oldHasFormula, clearTo
+        PutBackRows ws, columnCount, oldValues, keptCount, oldFormulas, oldHasFormula, clearTo
         If Err.Number <> 0 Then Problem = Err.Description
         Err.Clear
         WriteBlock ws, oldBlock(0), oldBlock(1), oldBlock(2), oldBlock(3), oldBlock(4)
@@ -2533,6 +2546,7 @@ Private Function RestoreStagedRows( _
         NowCount = ReadStagedRows(ws, columnCount, NowValues)
         IsBack = (Err.Number = 0 And NowCount = oldCount)
         If IsBack Then IsBack = (StrComp(RowsFingerprint(NowValues, NowCount, columnCount), MarkBefore, BINARY_COMPARE) = 0)
+        If IsBack And oldHasFormula Then IsBack = RowsHaveFormula(ws, columnCount, keptCount)
         Err.Clear
     'Rows that are not those of before are rows that changed
         If Len(Problem) > 0 Or Not IsBack Then
@@ -2572,7 +2586,7 @@ Private Sub PutBackRows( _
 '     Columns of the table
 '
 '   oldValues, oldCount
-'     Rows of before, as read, and their number, which can be 0
+'     Rows of before, as read, and the number to write back, which can be 0
 '
 '   oldFormulas, oldHasFormula
 '     Formulas of those rows, read only when a cell of them was a formula
@@ -2661,6 +2675,81 @@ Private Sub PutBackRows( _
         Next RowIndex
 
 End Sub
+
+Private Function LastFormulaRow( _
+    ByRef formulas As Variant, _
+    ByRef cellValues As Variant, _
+    ByVal usedRows As Long, _
+    ByVal columnCount As Long, _
+    ByVal valueCount As Long) As Long
+
+'
+'------------------------------------------------------------------------------
+'                FIND THE LAST ROW TO PUT BACK BEFORE A WRITE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the last row of the table that holds a value or a formula.
+'
+' WHY THIS EXISTS
+'   A formula that shows nothing (="") below the last value is cleared by a write, and a
+'   write that fails must put it back.
+'
+' INPUTS
+'   formulas, cellValues
+'     Formulas and values of the rows down to the last used row, as read
+'
+'   usedRows
+'     Their number
+'
+'   columnCount
+'     Columns of the table
+'
+'   valueCount
+'     The last row with a value
+'
+' RETURNS
+'   valueCount, or the last row below it with a formula.
+'
+' BEHAVIOR
+'   Looks from the last used row up to the row after valueCount for a cell that was a
+'   formula (WasFormula).
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   WasFormula.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Staging.LastFormulaRow"
+
+    Dim RowIndex                As Long         'Row being tested
+    Dim ColumnIndex             As Long         'Column being tested
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Look up from the last used row for a formula below the last value
+        LastFormulaRow = valueCount
+        For RowIndex = usedRows To valueCount + 1 Step -1
+            For ColumnIndex = 1 To columnCount
+                If WasFormula(formulas(RowIndex, ColumnIndex), cellValues(RowIndex, ColumnIndex)) Then
+                    LastFormulaRow = RowIndex
+                    Exit Function
+                End If
+            Next ColumnIndex
+        Next RowIndex
+
+End Function
 
 Private Function WasFormula(ByVal formulaText As Variant, ByVal cellValue As Variant) As Boolean
 

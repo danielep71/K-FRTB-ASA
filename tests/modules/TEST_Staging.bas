@@ -411,7 +411,8 @@ Private Sub CheckRollback()
 '
 ' BEHAVIOR
 '   Puts a formula that shows the loaded text and a number on the staged rows, which
-'   is an edit, then makes a load of one record fail. Then stages that file, with its
+'   is an edit, and a formula that shows nothing below them, then makes a load of one
+'   record fail. Then stages that file, with its
 '   columns in another order, and makes a load of four records fail over it.
 '
 ' ERROR POLICY
@@ -453,6 +454,10 @@ Private Sub CheckRollback()
             .NumberFormat = "General"
             .Value = 42
         End With
+        With TableCell(ws, FIRST_ROW + 5, 3)
+            .NumberFormat = "General"
+            .Formula = "="""""
+        End With
         EndWrite
         CheckSame "formula: shows the text", "R2", CStr(TableCell(ws, FIRST_ROW + 1, 2).Value)
         CheckTrue "formula: an edit", StagingHasEdits(KIND_RRAO)
@@ -468,6 +473,7 @@ Private Sub CheckRollback()
         CheckSame "rollback 1: formula text", SHOWN_FORMULA, CStr(TableCell(ws, FIRST_ROW + 1, 2).Formula)
         CheckTrue "rollback 1: number", VarType(TableCell(ws, FIRST_ROW + 2, 4).Value) <> vbString
         CheckSame "rollback 1: number value", "42", CStr(TableCell(ws, FIRST_ROW + 2, 4).Value)
+        CheckSame "rollback 1: formula below the rows", "=""""", CStr(TableCell(ws, FIRST_ROW + 5, 3).Formula)
         CheckSame "rollback 1: text", "1E5", CStr(TableCell(ws, FIRST_ROW, 4).Value)
         CheckSame "rollback 1: apostrophe", "'quoted", CStr(TableCell(ws, FIRST_ROW + 1, 5).Value)
         CheckSame "rollback 1: kept fingerprint", KeptBefore, CStr(TableCell(ws, STAGING_MARK_ROW, 2).Value)
@@ -487,6 +493,7 @@ Private Sub CheckRollback()
         CheckSame "one record: GrossNotional", "250", CStr(TableCell(ws, FIRST_ROW, 4).Value)
         CheckSame "one record: Comment", "note", CStr(TableCell(ws, FIRST_ROW, 5).Value)
         CheckTrue "one record: formula gone", Not TableCell(ws, FIRST_ROW + 1, 2).HasFormula
+        CheckTrue "one record: formula below gone", Not TableCell(ws, FIRST_ROW + 5, 3).HasFormula
         CheckTrue "one record: rows below cleared", IsEmpty(TableCell(ws, FIRST_ROW + 1, 2).Value)
         CheckSame "one record: row count", "1", CStr(StagedRowCount(KIND_RRAO))
     'Make a load of four records fail over it
