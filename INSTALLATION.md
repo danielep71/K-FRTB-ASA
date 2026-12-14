@@ -81,6 +81,8 @@ remaining methodology questions in [Scope](docs/SCOPE.md).
   `tools\Build-Workbook.ps1 -RunTests` (or double-click
   `tools\Build-Workbook.cmd`) as described in the
   [workbook guide](docs/workbook-guide.md#building-the-workbook-windows-excel).
+  `tools\Update-Workbook-ASA.cmd` updates the checkout to a branch first and
+  builds a development workbook.
   To update an existing workbook from the checkout or a downloads folder, use
   `tools\Sync-FRTB-VBA.cmd` or `tools\Sync-FRTB-VBA-Downloads.cmd`; see
   [updating an existing workbook](docs/workbook-guide.md#updating-an-existing-workbook).
