@@ -22,6 +22,7 @@ reconcile with the VBA engine on the same workbook.
 | `vega.csv` | `id`, `risk_class`, `bucket`, `qualifier`, `sub_type`, `option_maturity`, `underlying_maturity`, `sensitivity` |
 | `curvature.csv` | `id`, `risk_class`, `bucket`, `qualifier`, `sub_type`, `cvr_up`, `cvr_down`, `references_reporting_ccy` |
 | `drc.csv` | `id`, `obligor`, `bucket`, `credit_quality`, `seniority`, `notional`, `market_value`, `maturity`, `lgd` |
+| `drc_sec.csv` | `id`, `portfolio`, `pool`, `tranche`, `bucket`, `product`, `risk_weight`, `credit_quality`, `market_value`, `maturity`, `cash` (#540) |
 | `rrao.csv` | `id`, `category`, `gross_notional` |
 | `params.csv` | `table`, `key`, `value`: every parameter the run used, one value per row |
 | `results.csv` | `level`, `risk_class`, `component`, `scenario`, `bucket`, `name`, `measure`, `value`, `note` |
@@ -37,7 +38,8 @@ The input files follow the input sheets and the
 
 A row my run rejects is not in the input files. The manifest lists its ID, so
 every implementation gets only the rows my run accepts. This includes every
-row of an obligor entered in two DRC buckets (MAR22.22).
+row of an obligor entered in two DRC buckets (MAR22.22), and every row of a
+securitization tranche entered in two buckets (CRR Article 325aa(5)).
 
 `results.csv` holds four levels:
 

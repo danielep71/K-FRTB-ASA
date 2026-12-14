@@ -846,7 +846,7 @@ def test_rrao_multipliers_reconcile(lo_default_path, tmp_path):
     summary = {r[0]: r[1] for r in sheet_rows(result, "Out_Summary")}
     assert summary["RRAO"] == pytest.approx(50_000)
     assert summary["RRAO_BEFORE_MULTIPLIER"] == pytest.approx(111_000)
-    assert summary["TOTAL"] == pytest.approx(summary["SBM_AFTER_MULTIPLIER"] + summary["DRC_NONSEC"] + 50_000)
+    assert summary["TOTAL"] == pytest.approx(summary["SBM_AFTER_MULTIPLIER"] + summary["DRC"] + 50_000)
     labels = {row[0]: row[2] for row in sheet_rows(result, "Results") if isinstance(row[0], str)}
     assert labels["Residual risk add-on before multipliers"] == pytest.approx(111_000)
     assert labels["Residual risk add-on"] == pytest.approx(50_000)
@@ -885,11 +885,13 @@ def test_aggregation_multipliers_on_the_sample(lo_default_run):
     # stays on its own row; Article 495v: the multiplier of the total is 1 unless the institution sets it
     summary = {r[0]: r[1] for r in sheet_rows(lo_default_run, "Out_Summary")}
     assert list(summary) == ["SBM_LOW", "SBM_MEDIUM", "SBM_HIGH", "SBM_SCENARIO", "SBM", "SBM_AFTER_MULTIPLIER",
-                             "DRC_NONSEC", "RRAO_BEFORE_MULTIPLIER", "RRAO", "TOTAL_BEFORE_MULTIPLIER", "TOTAL",
-                             "ERRORS", "WARNINGS"]
+                             "DRC_NONSEC", "DRC_SEC_NCTP", "DRC_SEC_CTP", "DRC", "RRAO_BEFORE_MULTIPLIER", "RRAO",
+                             "TOTAL_BEFORE_MULTIPLIER", "TOTAL", "ERRORS", "WARNINGS"]
+    # CRR Articles 325v(2) and 325ab(1): the three DRC parts, added with no diversification
+    assert summary["DRC"] == pytest.approx(summary["DRC_NONSEC"] + summary["DRC_SEC_NCTP"] + summary["DRC_SEC_CTP"])
     assert summary["SBM"] == pytest.approx(max(summary[f"SBM_{name}"] for name in ("LOW", "MEDIUM", "HIGH")))
     assert summary["SBM_AFTER_MULTIPLIER"] == pytest.approx(0.9 * summary["SBM"])
-    total = summary["SBM_AFTER_MULTIPLIER"] + summary["DRC_NONSEC"] + summary["RRAO"]
+    total = summary["SBM_AFTER_MULTIPLIER"] + summary["DRC"] + summary["RRAO"]
     assert summary["TOTAL_BEFORE_MULTIPLIER"] == pytest.approx(total)
     assert summary["TOTAL"] == pytest.approx(total)
     labels = {row[0]: row[2] for row in sheet_rows(lo_default_run, "Results") if isinstance(row[0], str)}
@@ -910,7 +912,7 @@ def test_aggregation_multipliers_carry_other_values(lo_default_path, tmp_path):
     assert reconcile(result) == []
     summary = {r[0]: r[1] for r in sheet_rows(result, "Out_Summary")}
     assert summary["SBM"] > 0 and summary["SBM_AFTER_MULTIPLIER"] == pytest.approx(summary["SBM"])
-    total = summary["SBM"] + summary["DRC_NONSEC"] + summary["RRAO"]
+    total = summary["SBM"] + summary["DRC"] + summary["RRAO"]
     assert summary["TOTAL_BEFORE_MULTIPLIER"] == pytest.approx(total)
     assert summary["TOTAL"] == pytest.approx(0.8 * total)
 

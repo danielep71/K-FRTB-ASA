@@ -3550,7 +3550,7 @@ Private Sub BuildInputSheets()
             "risk weight of the tranche (CRR Articles 325z-325ad).", _
             Array("ID", "Portfolio", "Pool", "Tranche", "Bucket", "Product", "RiskWeight", "CreditQuality", "MarketValue", _
                 "Maturity", "Cash", "Comment"), _
-            Array(10, 11, 18, 12, 22, 16, 12, 16, 18, 12, 8, 30), _
+            Array(10, 14, 18, 12, 22, 16, 16, 18, 18, 12, 8, 30), _
             Array("", "", "", "", "", "", FMT_YEARS, "", FMT_AMOUNT, FMT_YEARS, "", "")
     'Build the RRAO input sheet
         BuildInputSheet SH_IN_RRAO, "Gross notional of instruments with residual risks, by category of P_RRAO (CRR Article 325u).", _
@@ -5236,7 +5236,7 @@ Private Sub WriteParamDrc()
         RowIndex = PutTable(DrcSheet, RowIndex + 4, "DRC_SEC_PARAMS", "Securitizations (Articles 325aa and 325ad)", Array("Code", "Value", "Reference"))
         PutRow DrcSheet, RowIndex, Array("RW_FACTOR", 0.08, "Article 325aa(1): 8% of the non-trading book risk weight of the tranche")
         PutRow DrcSheet, RowIndex + 1, Array("ACTP_NEGATIVE_FACTOR", 0.5, "Article 325ad(4): weight of a negative bucket requirement of the ACTP")
-        FormatParamRows DrcSheet, RowIndex, RowIndex + 1, 3, 2, 2, "2"
+        FormatParamRows DrcSheet, RowIndex, RowIndex + 1, 3, 2, 2, "2", True
 
 '------------------------------------------------------------------------------
 ' DRC_SEC_BUCKETS

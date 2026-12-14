@@ -7,7 +7,7 @@ tests/frtb_reference.py, so the inputs are the values the run reads and the
 results are the reference's (they reconcile with the VBA engine):
 
     delta.csv, vega.csv, curvature.csv  the sensitivity rows the run accepts
-    drc.csv, rrao.csv                   the positions the run accepts
+    drc.csv, drc_sec.csv, rrao.csv      the positions the run accepts
     params.csv                          every parameter value the run used
     results.csv                         capital per risk class, component and
                                         scenario; bucket values; DRC per
@@ -58,6 +58,8 @@ INPUT_COLUMNS = {
                   "references_reporting_ccy"],
     "drc": ["id", "obligor", "bucket", "credit_quality", "seniority", "notional", "market_value",
             "maturity", "lgd"],
+    "drc_sec": ["id", "portfolio", "pool", "tranche", "bucket", "product", "risk_weight", "credit_quality",
+                "market_value", "maturity", "cash"],
     "rrao": ["id", "category", "gross_notional"],
 }
 PARAMS_COLUMNS = ["table", "key", "value"]
@@ -98,6 +100,8 @@ def _accepted(p: ref.Params, sheet: str, row: list[Any]) -> bool:
         return bool(ref.curvature_risk_factors(p, [row]))
     if sheet == "drc":
         return bool(ref.drc(p, [row])[1])
+    if sheet == "drc_sec":
+        return bool(ref.drc_sec(p, [row])["groups"])
     category = ref._text(row[1])
     return category in p.rrao_rw and ref._is_num(row[2]) and ref._num(row[2]) >= 0
 
@@ -108,6 +112,19 @@ def _split_obligors(p: ref.Params, rows: Iterable[list[Any]]) -> set[str]:
     for row in rows:
         buckets.setdefault(ref._text(row[1]), set()).add(ref._text(row[2]))
     return {name for name, seen in buckets.items() if len(seen) > 1}
+
+
+def _split_tranches(rows: Iterable[list[Any]]) -> set[tuple[str, ...]]:
+    """Securitization groups entered in more than one bucket: the run drops all their rows (CRR Article 325aa(5))."""
+    buckets: dict[tuple[str, ...], set[str]] = {}
+    for row in rows:
+        buckets.setdefault(_tranche_key(row), set()).add(ref._text(row[4]))
+    return {key for key, seen in buckets.items() if len(seen) > 1}
+
+
+def _tranche_key(row: list[Any]) -> tuple[str, ...]:
+    """The portfolio, pool, tranche and product of a securitization row: the positions that net."""
+    return (ref._text(row[1]), ref._text(row[2]), ref._text(row[3]), ref._text(row[5]) or "TRANCHED")
 
 
 def _normalized(sheet: str, row: list[Any]) -> list[Any]:
@@ -127,6 +144,10 @@ def _normalized(sheet: str, row: list[Any]) -> list[Any]:
     if sheet == "drc":
         return [row[0], ref._text(row[1]), ref._text(row[2]), ref._text(row[3]), ref._text(row[4]),
                 ref._num(row[5]), ref._num(row[6]), _number(row[7]), _number(row[8])]
+    if sheet == "drc_sec":
+        return [row[0], ref._text(row[1]), ref._text(row[2]), ref._text(row[3]), ref._text(row[4]),
+                ref._text(row[5]) or "TRANCHED", _number(row[6]), ref._text(row[7]), ref._num(row[8]),
+                _number(row[9]), ref._text(row[10]) or "N"]
     return [row[0], ref._text(row[1]), ref._num(row[2])]
 
 
@@ -141,6 +162,9 @@ def split_inputs(p: ref.Params, inputs: dict[str, list[list[Any]]]
         if sheet == "drc":
             split = _split_obligors(p, kept)
             kept = [row for row in kept if ref._text(row[1]) not in split]
+        if sheet == "drc_sec":
+            tranches = _split_tranches(kept)
+            kept = [row for row in kept if _tranche_key(row) not in tranches]
         kept_ids = {id(row) for row in kept}
         accepted[sheet] = [_normalized(sheet, row) for row in kept]
         rejected[sheet] = [str(row[0]) for row in rows if id(row) not in kept_ids]
