@@ -361,6 +361,14 @@ Unreleased describe integrated work, not a published version.
 
 ### Fixed
 
+- The Excel check leaves no Excel open (#509). An instance that did not quit could stay on the
+  host, and the next job on the self-hosted runner then waited ten minutes for it and failed. At
+  the end of the run, also after a failure, `tools/Check-FRTB-Excel.ps1` gives the Excel instances
+  that automation started during the run ten seconds to go, forces the ones still there to close
+  and writes their number to the log (`EXCEL_LEFT_OPEN`); an Excel opened by hand stays open. On
+  the runner, `tools/ExcelRunnerLock.ps1 -Acquire` notes in the lock that the host was free of
+  Excel, and `-Release` then forces every Excel process to close before the lock goes: each one
+  was started while the job ran. A job that never got the host free of Excel closes none.
 - The descriptions of `GIRR_SPECIFIED_CCY_DISCRETION` and `MARKET_RISK_MULTIPLIER` on `Control` fit
   their column again (#495). They had grown to 181 and 184 characters with the CRR3 profile, and
   the Excel check `ACCEPTANCE_CONTROL_DESCRIPTIONS` failed: the Description column is 125.25 wide

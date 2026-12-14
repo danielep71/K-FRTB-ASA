@@ -182,6 +182,12 @@ waits up to 90 minutes while another holds it, takes over a lock whose job is go
 waits up to 10 minutes for an Excel that is already open and fails without closing it.
 An Excel I open by hand does not take the lock.
 
+Once the host is free of Excel, the lock says so, and the last step forces every Excel
+process to close before it releases the lock (#509): each one was started while the job
+ran, and one left open would fail the next job. So I do not open Excel on the host while
+a job runs: the job would close it without saving. A job that never got the host free of
+Excel closes none.
+
 I set the runner up once, on the host that has desktop Excel:
 1. In the repository, **Settings > Actions > Runners > New self-hosted runner**,
    Windows, and I follow the commands it shows. I give it the extra label
@@ -310,7 +316,9 @@ default printer is restored at the end, also when the run fails. Without
 Microsoft Print to PDF the default printer is not changed (#304).
 
 Each Excel it starts is its own instance. After 60 minutes, a watchdog
-closes the Excel instances started by automation during the run; an Excel
+closes the Excel instances started by automation during the run. When the run
+ends, also after a failure, it forces the instances it started that are still
+open to close, and the log line `EXCEL_LEFT_OPEN` counts them (#509). An Excel
 the operator opens is never closed. The zip and the evidence bundle hold local paths and the
 computer's name: send them privately, not to a public issue. The validator
 covers the recorded bundle only. The acceptance results are the operator's

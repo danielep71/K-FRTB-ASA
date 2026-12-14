@@ -3,12 +3,15 @@
 Two parts. The workflows: every job on the Excel runner takes the lock right
 after its checkout and releases it in a last step that always runs. The
 script tools/ExcelRunnerLock.ps1: taking, waiting, taking over an abandoned
-lock, refusing another job's lock, and the wait for an Excel that is already
-open.
+lock, refusing another job's lock, the wait for an Excel that is already
+open, and the forced close of every Excel at the end of a job that found the
+host free of it.
 
 The script cases need PowerShell (pwsh) but neither a runner nor Excel: the
 owner of a lock is a process the test starts, and "Excel" is the name of
 another one. GitHub's Ubuntu runners have pwsh; without it they are skipped.
+The cases that close "Excel" give a process of their own a name nothing else
+has, which they can do on Linux only.
 """
 
 from __future__ import annotations
@@ -20,8 +23,10 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
+import uuid
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -100,11 +105,17 @@ class WorkflowTests(unittest.TestCase):
                 self.assertNotEqual(problems(text), [])
 
 
-def run(directory: str, *arguments: str, timeout: int = 120) -> subprocess.CompletedProcess[str]:
+def run(directory: str, *arguments: str, timeout: int = 120,
+        excel: str = "no-such-process") -> subprocess.CompletedProcess[str]:
     environment = dict(os.environ, GITHUB_REPOSITORY="owner/repository", GITHUB_RUN_ID="42", GITHUB_JOB="job")
     return subprocess.run([str(PWSH), "-NoProfile", "-NonInteractive", "-File", str(SCRIPT), "-LockDirectory", directory,
-                           "-PollSeconds", "1", "-ExcelProcessName", "no-such-process", *arguments],
+                           "-PollSeconds", "1", "-ExcelProcessName", excel, *arguments],
                           capture_output=True, text=True, timeout=timeout, env=environment)
+
+
+# A process that takes the name given as its argument (prctl PR_SET_NAME) and sleeps.
+STAND_IN = ("import ctypes, sys, time; ctypes.CDLL(None).prctl(15, sys.argv[1].encode(), 0, 0, 0); "
+            "print('ready', flush=True); time.sleep(300)")
 
 
 @unittest.skipIf(PWSH is None, "pwsh is not on PATH; the lock script cases are skipped")
@@ -122,12 +133,30 @@ class ScriptTests(unittest.TestCase):
         self.addCleanup(process.kill)
         return process
 
+    def stand_in(self, name: str) -> subprocess.Popen[str]:
+        """A live process with that name, as an Excel the job left open."""
+        process = subprocess.Popen([sys.executable, "-c", STAND_IN, name], stdout=subprocess.PIPE, text=True)
+        self.addCleanup(process.kill)
+        assert process.stdout is not None
+        self.addCleanup(process.stdout.close)
+        self.assertEqual(process.stdout.readline().strip(), "ready")
+        # Reap it as soon as it ends: a process nobody waited for still has its name.
+        threading.Thread(target=process.wait, daemon=True).start()
+        return process
+
+    def gone(self, process: subprocess.Popen[str]) -> bool:
+        try:
+            process.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            return False
+        return True
+
     def test_takes_and_releases(self) -> None:
         taken = run(self.directory, "-Acquire", "-OwnerProcessId", self.me)
         self.assertEqual(taken.returncode, 0, taken.stdout + taken.stderr)
         holder = json.loads(self.lock.read_text(encoding="utf-8"))
-        self.assertEqual((holder["pid"], holder["repository"], holder["run_id"]),
-                         (os.getpid(), "owner/repository", "42"))
+        self.assertEqual((holder["pid"], holder["repository"], holder["run_id"], holder["excel_free"]),
+                         (os.getpid(), "owner/repository", "42", True))
         again = run(self.directory, "-Acquire", "-OwnerProcessId", self.me)
         self.assertEqual(again.returncode, 0, again.stdout)
         self.assertIn("already held by this job", again.stdout)
@@ -181,6 +210,40 @@ class ScriptTests(unittest.TestCase):
         self.assertEqual(failed.returncode, 1, failed.stdout + failed.stderr)
         self.assertIn("Excel is open on the runner", failed.stdout)
         self.assertFalse(self.lock.exists(), failed.stdout)
+
+    @unittest.skipUnless(sys.platform == "linux", "the stand-in for Excel takes its name with prctl")
+    def test_the_release_closes_every_excel_the_job_left_open(self) -> None:
+        name = "xl" + uuid.uuid4().hex[:10]
+        self.assertEqual(run(self.directory, "-Acquire", "-OwnerProcessId", self.me).returncode, 0)
+        left_open = [self.stand_in(name), self.stand_in(name)]
+        released = run(self.directory, "-Release", "-OwnerProcessId", self.me, excel=name)
+        self.assertEqual(released.returncode, 0, released.stdout + released.stderr)
+        self.assertIn("Excel processes left open at the end of the job: 2; forced to close.", released.stdout)
+        self.assertNotIn("still open", released.stdout)
+        self.assertTrue(all(self.gone(process) for process in left_open), released.stdout)
+        self.assertFalse(self.lock.exists(), released.stdout)
+
+    @unittest.skipUnless(sys.platform == "linux", "the stand-in for Excel takes its name with prctl")
+    def test_a_job_that_did_not_find_the_host_free_of_excel_closes_none(self) -> None:
+        name = "xl" + uuid.uuid4().hex[:10]
+        not_mine = self.stand_in(name)
+        # No lock: the job failed while it waited for the lock or for an open Excel.
+        self.assertIn("nothing to release", run(self.directory, "-Release", "-OwnerProcessId", self.me, excel=name).stdout)
+        # Another job's lock.
+        holder = self.other()
+        self.assertEqual(run(self.directory, "-Acquire", "-OwnerProcessId", str(holder.pid)).returncode, 0)
+        self.assertIn("not released", run(self.directory, "-Release", "-OwnerProcessId", self.me, excel=name).stdout)
+        self.assertEqual(run(self.directory, "-Release", "-OwnerProcessId", str(holder.pid)).returncode, 0)
+        # Its own lock, taken but cancelled before the open Excel closed: the lock does not say excel_free.
+        self.assertEqual(run(self.directory, "-Acquire", "-OwnerProcessId", self.me).returncode, 0)
+        record = json.loads(self.lock.read_text(encoding="utf-8"))
+        del record["excel_free"]
+        self.lock.write_text(json.dumps(record), encoding="utf-8")
+        released = run(self.directory, "-Release", "-OwnerProcessId", self.me, excel=name)
+        self.assertEqual(released.returncode, 0, released.stdout + released.stderr)
+        self.assertNotIn("forced to close", released.stdout)
+        self.assertFalse(self.lock.exists(), released.stdout)
+        self.assertIsNone(not_mine.poll(), "an Excel that is not the job's was closed")
 
     def test_one_mode_is_required(self) -> None:
         self.assertEqual(run(self.directory, "-OwnerProcessId", self.me).returncode, 2)

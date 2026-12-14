@@ -60,6 +60,7 @@ jobs:
         run: |
           powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools\Run-Excel-Check-CI.ps1
           exit /b %ERRORLEVEL%
+      # The last step also forces every Excel the job left open to close (#509).
       - name: Release the Excel runner lock
         if: always()
         shell: cmd

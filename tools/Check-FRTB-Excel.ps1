@@ -44,7 +44,9 @@
     Each Excel this script starts is its own instance: your open workbooks
     and add-ins are not touched. A watchdog closes the Excel instances started
     by automation during the run after -TimeoutMinutes, so a dialog nobody
-    answers cannot hang the run; an Excel you open yourself is never closed.
+    answers cannot hang the run. When the run ends, also after a failure, the
+    Excel instances it started that are still open are forced to close. An
+    Excel you open yourself is never closed.
     For the run, Microsoft Print to PDF is the default printer, so Excel does
     not wait on a slow printer when it sets page setup; your default printer
     is restored at the end, also when the run fails. Without Microsoft Print
@@ -335,6 +337,25 @@ function Stop-TimedOutLauncher {
     foreach ($id in $stray) { Stop-Process -Id $id -Force -ErrorAction SilentlyContinue }
     try { [void]$Process.WaitForExit(30000) } catch { }
     foreach ($id in $stray) { Wait-Process -Id $id -Timeout 30 -ErrorAction SilentlyContinue }
+}
+
+function Stop-ExcelLeftOpen {
+    # The end of the run: force the Excel instances started by automation
+    # since the run began to close, and wait for them to go (#509). The run
+    # has saved and closed its workbooks by then, so an instance that is
+    # still open is one that did not quit. An Excel opened by hand, or
+    # running before the run, is never touched. Returns how many it closed
+    param([int[]]$ExcelBefore)
+    # An instance that was just told to quit has ten seconds to go by itself
+    $patience = (Get-Date).AddSeconds(10)
+    do {
+        $left = @(Get-AutomationExcelIds | Where-Object { $ExcelBefore -notcontains $_ })
+        if ($left.Count -eq 0) { return 0 }
+        Start-Sleep -Milliseconds 500
+    } while ((Get-Date) -lt $patience)
+    foreach ($id in $left) { Stop-Process -Id $id -Force -ErrorAction SilentlyContinue }
+    foreach ($id in $left) { Wait-Process -Id $id -Timeout 30 -ErrorAction SilentlyContinue }
+    return $left.Count
 }
 
 function Assert-TimeLeft {
@@ -1022,6 +1043,13 @@ try {
     }
     Stop-Job $watchdog -ErrorAction SilentlyContinue
     Remove-Job $watchdog -Force -ErrorAction SilentlyContinue
+    # No Excel of the run outlives it (#509)
+    try {
+        $closedAtEnd = Stop-ExcelLeftOpen $excelBefore
+        if ($closedAtEnd -gt 0) { Write-Log "EXCEL_LEFT_OPEN=$closedAtEnd, closed at the end of the run" }
+    } catch {
+        Write-Log "EXCEL_LEFT_OPEN=not checked: $($_.Exception.Message)"
+    }
 }
 
 # --------------------------------------------------------------- summary
