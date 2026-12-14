@@ -179,7 +179,8 @@ index treatment for correlation trading positions (Article 495t), the
 derogation for small trading books (Article 495u) and a bank-specific
 multiplier (Article 495v). Class: Discretion. The engine offers Articles
 495q and 495v ([decision O9](#open-points)); Article 495t concerns
-securitizations, which v1.0 excludes.
+correlation trading positions, which #539 brings, and is not offered there
+either.
 
 ### Not applicable
 
@@ -197,8 +198,12 @@ securitizations, which v1.0 excludes.
   MAR21.19-MAR21.25 do, for example a 1% relative shift divided by 0.01 for
   equity spot and vega; the consolidated text shows the formulas of Articles
   325r and 325s as images, and I did not compare them one by one.
-- Securitizations (Articles 325n, 325z-325ad, 325ak-325ao), excluded from
-  v1.0 ([scope](SCOPE.md#v1-scope-decisions)).
+- Securitizations (Articles 325n, 325z-325ad, 325ak-325ao): in v1.0 since
+  #537 ([scope](SCOPE.md#v1-scope-decisions)) and not implemented yet. #538,
+  #539 and #540 implement them and add their rows to this register. The
+  default risk weight of Article 325aa(1) is an input per position, and the
+  residual risk of the ACTP (Article 325u(2)(b)(ii)) is entered on `In_RRAO`
+  under `OTHER`.
 
 <a id="open-points"></a>
 

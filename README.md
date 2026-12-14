@@ -90,7 +90,8 @@
 > [v0.4.0 — Calculation engine completion](https://github.com/danielep71/K-FRTB-ASA/milestone/5),
 > starting with the benchmarks against independent implementations.
 > v1.0 will certify the Excel/VBA workbook on the EU CRR3 profile, with
-> securitizations excluded ([scope](docs/SCOPE.md#v1-scope-decisions), #471);
+> securitizations included since #537 and not implemented yet
+> ([scope](docs/SCOPE.md#v1-scope-decisions));
 > the engine follows the CRR since #472, the Excel check of that engine is
 > recorded on `10734ba` (#487), and no result is validated for regulatory use
 > ([validation](docs/validation.md)).
@@ -292,9 +293,11 @@ what is **not** validated yet.
   `27eb55a`, `a7fa207`, `15bcf82`, `6777292`, `6b10581`, `425b49a`, `bc73dd9`, `92f6bc1` and `10734ba`, on one host. Changes after `10734ba`, other Excel
   versions and other regional settings
   are untested in Excel, and LibreOffice's VBA support is not Excel's.
-- CSR securitization (non-CTP and CTP) is not implemented, and its rows are
-  rejected. Securitization DRC is out of scope: `In_DRC` has no field that
-  identifies a securitization, so do not enter securitization positions.
+- CSR securitization (non-CTP and CTP) is not implemented yet, and its rows
+  are rejected. Securitization DRC is not implemented yet either: `In_DRC`
+  has no field that identifies a securitization, so do not enter
+  securitization positions. Both are in v1.0 since #537 and come with #538,
+  #539 and #540.
 - Sensitivities and CVRs are inputs: the workbook does not price instruments.
 - The six [interpretations](docs/methodology.md#interpretations-and-simplifications-to-review)
   listed in the methodology are my readings, decided on October 27, 2026

@@ -152,6 +152,12 @@ Unreleased describe integrated work, not a published version.
 
 ### Changed
 
+- Securitizations are in the v1.0 scope (#537), revising the decision of December 11, 2026 (#471):
+  CSR securitization not in and in the correlation trading portfolio (#538, #539) and their default
+  risk charge (#540) come in v0.4.0. The scope records two choices: the default risk weight of a
+  securitization (CRR Article 325aa(1)) is an input per position, not a parameter, and the residual
+  risk of the correlation trading portfolio (Article 325u(2)(b)(ii)) is entered on `In_RRAO` under
+  `OTHER`. The workbook does not change yet: securitization rows are still rejected.
 - The roadmap links the milestones after v0.4.0, created on GitHub on December 14, 2026 (v0.5.0,
   v0.6.0, v0.7.0, v0.9.0 and v1.0.0, with their due dates), and records that the CSV import of
   v0.5.0 (#524 to #529) is integrated through `release/v0.4.0` (#523).

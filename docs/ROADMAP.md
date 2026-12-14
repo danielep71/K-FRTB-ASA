@@ -169,9 +169,11 @@ the plan above.
 integration branch `release/v0.4.0` (#451), due January 15, 2027.
 
 On December 11, 2026 I fixed the scope its exit condition refers to
-([scope decisions](SCOPE.md#v1-scope-decisions), #471): securitizations are
-excluded from v1.0, the regulatory profile is the EU CRR3 only, and the
-certified engine is the Excel/VBA workbook. The traceability matrix, one of
+([scope decisions](SCOPE.md#v1-scope-decisions), #471): securitizations
+excluded from v1.0, the regulatory profile the EU CRR3 only, and the
+certified engine the Excel/VBA workbook. On December 14, 2026 I revised the
+first: securitizations enter v1.0 (#537), in three steps of this milestone
+(#538, #539, #540), ahead of the rest of the CSV import (#527 to #529). The traceability matrix, one of
 the parts of the v0.3.0 exit condition not reached, moves here as #473.
 
 | Issue | Deliverable |
@@ -186,6 +188,10 @@ the parts of the v0.3.0 exit condition not reached, moves here as #473.
 | [#474](https://github.com/danielep71/K-FRTB-ASA/issues/474) | [Input and output contracts](contracts.md) of the workbook, defined and tested: the input sheets, the settings, the parameter tables, the outputs and the `Log` codes |
 | [#475](https://github.com/danielep71/K-FRTB-ASA/issues/475) | VBA calculation separated from worksheet access |
 | [#491](https://github.com/danielep71/K-FRTB-ASA/issues/491) | Guards for the shapes of the parameter tables that the run did not check: each stops the run with a message of its own |
+| [#537](https://github.com/danielep71/K-FRTB-ASA/issues/537) | Securitizations brought into the v1.0 scope, with the two choices that go with them |
+| [#538](https://github.com/danielep71/K-FRTB-ASA/issues/538) | CSR securitization not in the correlation trading portfolio: delta, vega, curvature |
+| [#539](https://github.com/danielep71/K-FRTB-ASA/issues/539) | CSR securitization in the correlation trading portfolio: delta, vega, curvature |
+| [#540](https://github.com/danielep71/K-FRTB-ASA/issues/540) | Default risk charge for securitizations, not in and in the correlation trading portfolio |
 
 The live milestone is authoritative for states.
 
