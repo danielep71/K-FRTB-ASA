@@ -2357,6 +2357,222 @@
       "note": ""
     },
     {
+      "id": "DRC-SEC-JTD",
+      "area": "Default risk charge, securitizations",
+      "requirement": "Gross and net jump-to-default of a securitization",
+      "source": "CRR Articles 325z(1), (2) and (5), 325ac(2) and (4)",
+      "mar": "",
+      "formula": "gross JTD = market value; net per portfolio, pool, tranche and product; each position scaled by min(max(M, 0.25), 1)",
+      "parameters": [
+        "P_DRC.DRC_PARAMS.MIN_MATURITY",
+        "P_DRC.DRC_PARAMS.MAX_MATURITY"
+      ],
+      "vba": [
+        "CORE_DRC.RunDrcSec"
+      ],
+      "reference": [
+        "drc_sec"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_drc_sec_jtd_is_the_market_value_netted_per_tranche_and_scaled_by_maturity",
+        "tests/test_vba_engine.py::test_drc_securitizations_reconcile_and_log_every_rejected_row",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": "Replication and decomposition (Articles 325z(3) and (4), 325ac(4)) are left to the bank: it enters the positions that result."
+    },
+    {
+      "id": "DRC-SEC-RW",
+      "area": "Default risk charge, securitizations",
+      "requirement": "Default risk weight of a securitization",
+      "source": "CRR Articles 325aa(1), 325ad(1)",
+      "mar": "",
+      "formula": "tranched: RW_FACTOR (8%) x the risk weight of the tranche in the non-trading book, an input; non-tranched hedge of the ACTP: the weight of its credit quality",
+      "parameters": [
+        "P_DRC.DRC_SEC_PARAMS.RW_FACTOR",
+        "P_DRC.DRC_RW"
+      ],
+      "vba": [
+        "CORE_Params.DrcSecRwFactor",
+        "CORE_Params.DrcRiskWeight",
+        "CORE_DRC.RunDrcSec"
+      ],
+      "reference": [
+        "drc_sec"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_drc_sec_actp_ratio_spans_the_portfolio_and_halves_a_negative_bucket",
+        "tests/test_vba_engine.py::test_parameter_sheets_match_regulatory_defaults",
+        "tests/test_vba_engine.py::test_drc_securitizations_reconcile_and_log_every_rejected_row",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": "The bank calculates the risk weight of the tranche under the hierarchy of the non-trading book (#537)."
+    },
+    {
+      "id": "DRC-SEC-GROUP",
+      "area": "Default risk charge, securitizations",
+      "requirement": "A tranche entered with several risk weights or buckets",
+      "source": "CRR Articles 325aa(5), 325z(2); my reading (interpretation 9)",
+      "mar": "",
+      "formula": "several risk weights: the highest, with a warning; several buckets: the tranche is rejected with an error",
+      "parameters": [],
+      "vba": [
+        "CORE_DRC.RunDrcSec"
+      ],
+      "reference": [
+        "drc_sec"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_drc_sec_group_takes_its_highest_weight_and_a_split_group_is_rejected",
+        "tests/test_vba_engine.py::test_drc_securitizations_reconcile_and_log_every_rejected_row"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": ""
+    },
+    {
+      "id": "DRC-SEC-CAP",
+      "area": "Default risk charge, securitizations",
+      "requirement": "Cap of a cash securitization at its fair value",
+      "source": "CRR Article 325aa(3); my reading (interpretation 9)",
+      "mar": "",
+      "formula": "outside the ACTP, a netted tranche whose positions are all cash: weighted amount <= |sum of market values|",
+      "parameters": [],
+      "vba": [
+        "CORE_DRC.RunDrcSec"
+      ],
+      "reference": [
+        "drc_sec"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_drc_sec_cash_cap_applies_outside_the_actp_only",
+        "tests/test_vba_engine.py::test_drc_securitizations_reconcile_and_log_every_rejected_row"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": ""
+    },
+    {
+      "id": "DRC-SEC-BUCKETS",
+      "area": "Default risk charge, securitizations",
+      "requirement": "Buckets of the securitizations not in the ACTP",
+      "source": "CRR Article 325aa(4) and (5)",
+      "mar": "",
+      "formula": "one bucket for corporates and one per region for each of the 11 asset classes",
+      "parameters": [
+        "P_DRC.DRC_SEC_BUCKETS"
+      ],
+      "vba": [
+        "CORE_Params.DrcSecBucketIndex",
+        "CORE_Params.DrcSecBucketCount",
+        "CORE_Params.DrcSecBucketName",
+        "CORE_DRC.RunDrcSec"
+      ],
+      "reference": [
+        "drc_sec"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_drc_sec_buckets_outside_the_actp_are_floored_and_added",
+        "tests/test_vba_engine.py::test_parameter_sheets_match_regulatory_defaults",
+        "tests/test_vba_engine.py::test_drc_securitizations_reconcile_and_log_every_rejected_row"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": ""
+    },
+    {
+      "id": "DRC-SEC-NCTP-CHARGE",
+      "area": "Default risk charge, securitizations",
+      "requirement": "Requirement of a bucket and total, securitizations not in the ACTP",
+      "source": "CRR Article 325aa(6) and (7)",
+      "mar": "",
+      "formula": "DRC_b = max(sum_long RW x net JTD - WtS_b x sum_short RW x |net JTD|, 0); total = sum_b DRC_b",
+      "parameters": [],
+      "vba": [
+        "CORE_DRC.RunDrcSec",
+        "CORE_DRC.DrcSecTotal"
+      ],
+      "reference": [
+        "drc_sec"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_drc_sec_buckets_outside_the_actp_are_floored_and_added",
+        "tests/test_vba_engine.py::test_drc_securitizations_reconcile_and_log_every_rejected_row",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [
+        "DRC_SEC_NCTP"
+      ],
+      "status": "covered",
+      "issue": null,
+      "note": ""
+    },
+    {
+      "id": "DRC-SEC-ACTP-CHARGE",
+      "area": "Default risk charge, securitizations",
+      "requirement": "Requirement of the ACTP",
+      "source": "CRR Articles 325ab(1), 325ad(2)-(4)",
+      "mar": "",
+      "formula": "one bucket per index; DRC_b = sum_long RW x net JTD - WtS_ACTP x sum_short RW x |net JTD|, WtS over the whole ACTP; DRC = max(sum_b (max(DRC_b, 0) + ACTP_NEGATIVE_FACTOR x min(DRC_b, 0)), 0)",
+      "parameters": [
+        "P_DRC.DRC_SEC_PARAMS.ACTP_NEGATIVE_FACTOR"
+      ],
+      "vba": [
+        "CORE_Params.DrcSecNegativeFactor",
+        "CORE_DRC.RunDrcSec",
+        "CORE_DRC.DrcSecTotal"
+      ],
+      "reference": [
+        "drc_sec"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_drc_sec_actp_ratio_spans_the_portfolio_and_halves_a_negative_bucket",
+        "tests/test_vba_engine.py::test_parameter_sheets_match_regulatory_defaults",
+        "tests/test_vba_engine.py::test_drc_securitizations_reconcile_and_log_every_rejected_row",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [
+        "DRC_SEC_CTP"
+      ],
+      "status": "covered",
+      "issue": null,
+      "note": ""
+    },
+    {
+      "id": "DRC-SEC-TOTAL",
+      "area": "Default risk charge, securitizations",
+      "requirement": "The three default risk charges",
+      "source": "CRR Articles 325v(2), 325ab(1)",
+      "mar": "",
+      "formula": "DRC = non-securitizations + securitizations not in the ACTP + ACTP, with no diversification",
+      "parameters": [],
+      "vba": [
+        "CORE_Total.RunTotal",
+        "CORE_Total.TotalDrc"
+      ],
+      "reference": [
+        "run"
+      ],
+      "tests": [
+        "tests/test_vba_engine.py::test_drc_securitizations_reconcile_and_log_every_rejected_row",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [
+        "DRC"
+      ],
+      "status": "covered",
+      "issue": null,
+      "note": ""
+    },
+    {
       "id": "RRAO-CHARGE",
       "area": "Residual risk add-on",
       "requirement": "Residual risk add-on",
@@ -2426,7 +2642,7 @@
       "requirement": "Own funds requirement under the alternative standardized approach",
       "source": "CRR Article 325c(2)",
       "mar": "MAR20.4",
-      "formula": "SBM after its multiplier + DRC + RRAO",
+      "formula": "SBM after its multiplier + DRC (its three charges) + RRAO",
       "parameters": [],
       "vba": [
         "CORE_Total.RunTotal"

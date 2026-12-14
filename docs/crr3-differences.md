@@ -5,7 +5,8 @@ differs from Basel MAR21-MAR23, on my v1.0 scope: GIRR, CSR
 non-securitization, equity, commodity and FX; delta, vega and curvature; the
 non-securitization DRC; and the RRAO (#472, steps 1 and 2). The securitizations
 joined the scope in #537, and each step adds its area: CSR securitization not
-in the ACTP (#538) and in the ACTP (#539). Before #472 the
+in the ACTP (#538) and in the ACTP (#539), and the default risk of
+securitizations (#540). Before #472 the
 engine followed Basel MAR21-MAR23 (the parameter sheets `P_*`, the settings
 on `Control` and the methodology of the tag `basel-mar-final`), and the
 column "Engine before #472" describes that engine. Every difference is now
@@ -55,6 +56,7 @@ behavior; a MAR paragraph stays where a reading comes from a Basel FAQ.
 | --- | --- | --- |
 | CSR securitization not in the ACTP | S1-S2 | Implemented in #538, all as parameters and inputs on `P_CSR_SEC`: `CSR_SEC_NCTP_BUCKETS` holds the 25 buckets and risk weights of Table 7, `CSR_SEC_NCTP_PARAMS` the correlations and `OTHER_ADDED`, which adds bucket 25 outside the square root. S1 stays an input. |
 | CSR securitization in the ACTP | T1-T3 | Implemented in #539, all as parameters and inputs on `P_CSR_SEC`: `CSR_SEC_CTP_BUCKETS` holds the 18 buckets and risk weights of Table 6 with a rating group and a sector group each, `CSR_SEC_CTP_PARAMS` the correlations within a bucket and `CSR_SEC_CTP_GAMMA_RATING` the rating factor; the sector factor is `CSR_GAMMA_SECTOR` on `P_CSR`. The bucket stays an input. |
+| Default risk, securitization | E1-E3 | Implemented in #540, as parameters and inputs: `DRC_SEC_PARAMS` on `P_DRC` holds `RW_FACTOR` (8%) and `ACTP_NEGATIVE_FACTOR` (0.5), `DRC_SEC_BUCKETS` the 45 buckets of Article 325aa(4). E1 stays an input: the risk weight of the tranche in the non-trading book, per position on `In_DRC_SEC`. E2 is interpretation 9. |
 | CSR non-securitization | C1-C6 | Implemented: 20 buckets, the sub-buckets `10A` and `10B` for the two risk weights of bucket 10, γ(rating) of Article 325aj with decision O3 as a parameter matrix by rating group (`CSR_GAMMA_RATING`), so no CRR3 rule is written in the engine code, bucket 18 as the other sector. C3 and C4 stay inputs. |
 | GIRR and FX | G1-G4, F1-F3 | Implemented, all as parameters. G1 and F1: the two sqrt(2) settings are on by default, `GIRR_SPECIFIED_CCY` holds Annex I and `FX_SPECIFIED_PAIRS` the 202 pairs of Annex II; the first-order crosses are a key, `FIRST_ORDER_CROSSES`, off. G2: `GIRR_GAMMA_PAIRS`, a correlation per pair of currencies. G3: `INFLATION_RISK_FACTOR` = `CURRENCY`. G4: `GIRR_XCCY_BASES` (EUR, USD); a row with another basis is rejected and logged. F2 and F3: `FX_RW_PAIRS`, a weight or a divisor per pair; no pair with the permission of F3 is entered. |
 | Commodity | M1-M4 | Implemented, all as parameters on `P_COM` and `P_General`. M1 and M2: `COM_BUCKETS` and `COM_GAMMA` hold the buckets by label, with `3A` and `3B`, and decision O5. M3: `COM_TENORS` starts at 0.25 years, and `SPOT_VERTEX` = 0.25 names the vertex of a sensitivity with a tenor of 0 (decision O6); the log records each such row as a warning. M4: the column `RHO_TENOR_DIVISOR` of `COM_BUCKETS`, 99.1% for `3A` and 100% elsewhere. |
@@ -197,6 +199,32 @@ net JTD of a hedge closed out at the first expiry (Article 325x(5), MAR22.18
 FAQ1), the three buckets, the hedge benefit ratio and the sum across
 buckets (Article 325y(3)-(5)).
 
+### Default risk, securitization
+
+The engine had no securitization DRC before #540: `In_DRC` could not
+identify one. The column "Engine before #472" holds the Basel text instead.
+
+| ID | Provision | CRR3 | Engine before #472 | Class |
+| --- | --- | --- | --- | --- |
+| E1 | Risk weight of a tranche | 8% of the risk weight in the non-trading book, STS securitizations included, by the hierarchy of approaches of Part Three, Title II, Chapter 5, Section 3 (Article 325aa(1)); a maturity of one year where the SEC-IRBA or the SEC-ERBA gives the weight (Article 325aa(2)). The ACTP takes the same weight for a tranched product (Article 325ad(1)(b)). | The banking book weights of CRE40 to CRE44 with the maturity component set to zero, a one-year maturity (MAR22.34, MAR22.42). | Input |
+| E2 | Cap of a cash position | The risk-weighted JTD of an individual cash securitization exposure **shall** be capped at the fair value of the position (Article 325aa(3)). | The requirement of an individual cash position under the standardized approach **can** be capped at the fair value of the transaction (MAR22.34). | Rule |
+| E3 | Buckets | One bucket for all corporates, regardless of the region, and 44 buckets of 11 asset classes and four regions; an exposure the institution cannot assign goes to the asset class other retail or other wholesale, or to the region rest of the world (Article 325aa(4) and (5)). | Corporates, excluding small and medium-sized enterprises, and the same 44 buckets; an exposure that cannot be assigned goes to the "other bucket" (MAR22.31, MAR22.32). | Parameter and Input |
+
+Unchanged: the gross JTD at market value (Articles 325z(1) and 325ac(2),
+MAR22.27 and MAR22.36-22.37), the offsetting within one pool and tranche,
+or one index, series and tranche in the ACTP, with the maturity scaling of
+the non-securitizations (Articles 325z(2) and (5) and 325ac(4), MAR22.29,
+MAR22.30 and MAR22.39), the hedge benefit ratio and the formula per bucket
+(Article 325aa(6), MAR22.33), the simple sum across buckets (Article
+325aa(7), MAR22.35), the index buckets of the ACTP (Article 325ad(2),
+MAR22.40), the weights of a non-tranched product (Article 325ad(1)(a),
+MAR22.43), the ratio across the whole ACTP, the bucket requirement not
+floored and the 0.5 of a negative bucket (Article 325ad(3) and (4),
+MAR22.44-22.45). The decomposition and the replication of Articles 325z(3)
+and (4) and 325ac(4), and the attachment and detachment points of an
+nth-to-default product (Article 325ac(3)), are input steps: the bank enters
+the positions they give.
+
 ### Residual risk add-on
 
 | ID | Provision | CRR3 | Engine before #472 | Class |
@@ -236,12 +264,8 @@ them either.
   MAR21.19-MAR21.25 do, for example a 1% relative shift divided by 0.01 for
   equity spot and vega; the consolidated text shows the formulas of Articles
   325r and 325s as images, and I did not compare them one by one.
-- The default risk of securitizations (Articles 325z-325ad): in v1.0 since
-  #537 ([scope](SCOPE.md#v1-scope-decisions)) and not implemented yet. #540
-  implements it and adds its rows to this register, as #538 and #539 did for
-  the credit spread risk of securitizations. The default risk weight of
-  Article 325aa(1) is an input per position, and the residual risk of the
-  ACTP (Article 325u(2)(b)(ii)) is entered on `In_RRAO` under `OTHER`.
+- The residual risk of the ACTP (Article 325u(2)(b)(ii)): it is entered on
+  `In_RRAO` under `OTHER`.
 
 <a id="open-points"></a>
 

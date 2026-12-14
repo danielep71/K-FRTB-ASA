@@ -7,8 +7,8 @@ them as plain Python structures in unit tests.
 
 Scope: SBM delta/vega/curvature for GIRR, CSR non-securitization, CSR
 securitization not included and included in the ACTP, equity, commodity and FX
-under three correlation scenarios; DRC non-securitization;
-residual risk add-on. References are to the CRR, Articles 325c to 325ay; a MAR
+under three correlation scenarios; DRC non-securitization and securitization
+(outside and in the ACTP); residual risk add-on. References are to the CRR, Articles 325c to 325ay; a MAR
 paragraph is cited where a reading comes from the Basel text or its FAQs.
 """
 
@@ -109,6 +109,8 @@ class Params:
     drc: dict[str, float] = field(default_factory=dict)
     drc_equity_any_maturity: bool = False  # DRC_PARAMS, EQUITY_ANY_MATURITY
     drc_buckets: list[str] = field(default_factory=list)
+    drc_sec: dict[str, float] = field(default_factory=dict)  # DRC_SEC_PARAMS: RW_FACTOR, ACTP_NEGATIVE_FACTOR
+    drc_sec_buckets: list[str] = field(default_factory=list)  # DRC_SEC_BUCKETS, in table order
     rrao_rw: dict[str, float] = field(default_factory=dict)
     rrao_multiplier: dict[str, float] = field(default_factory=dict)
 
@@ -302,6 +304,8 @@ def params_from_workbook(wb) -> Params:
     p.drc_equity_any_maturity = _bool(kv.pop("EQUITY_ANY_MATURITY"))
     p.drc = {k: float(v) for k, v in kv.items()}
     p.drc_buckets = [_text(r[0]) for r in t["DRC_BUCKETS"][1]]
+    p.drc_sec = {k: float(v) for k, v in _kv(t, "DRC_SEC_PARAMS").items()}
+    p.drc_sec_buckets = [_text(r[0]) for r in t["DRC_SEC_BUCKETS"][1]]
 
     t = _tables(wb["P_RRAO"])
     p.rrao_rw = {_text(r[0]): float(r[1]) for r in t["RRAO_RW"][1]}
@@ -343,6 +347,7 @@ def inputs_from_workbook(wb) -> dict[str, list[list[Any]]]:
         "vega": _input_rows(wb["In_Vega"], 8),
         "curvature": _input_rows(wb["In_Curvature"], 8),
         "drc": _input_rows(wb["In_DRC"], 9),
+        "drc_sec": _input_rows(wb["In_DRC_SEC"], 11),
         "rrao": _input_rows(wb["In_RRAO"], 3),
     }
 
@@ -1028,6 +1033,97 @@ def rrao(p: Params, rows, multipliers: bool = True) -> float:
 # ---------------------------------------------------------------------------
 # Full run
 # ---------------------------------------------------------------------------
+def drc_sec(p: Params, rows):
+    """The default risk charge for securitizations (CRR Articles 325z to 325ad).
+
+    Returns {"NCTP": total, "CTP": total, "groups": {key: (...)}, "buckets": {(portfolio, b): (...)}}.
+    A row is (ID, portfolio, pool, tranche, bucket, product, risk weight, credit quality, market
+    value, maturity, cash). A group is a portfolio, pool, tranche and product: the exposures that
+    net (Articles 325z(2) and 325ac(4)).
+    """
+    positions = []
+    for r in rows:
+        portfolio, pool, tranche, bucket = _text(r[1]), _text(r[2]), _text(r[3]), _text(r[4])
+        product = _text(r[5]) or "TRANCHED"
+        quality, cash = _text(r[7]), (_text(r[10]) or "N")
+        if portfolio not in ("NCTP", "CTP") or not pool:
+            continue
+        if product not in ("TRANCHED", "NON_TRANCHED") or (portfolio == "NCTP" and product != "TRANCHED"):
+            continue
+        if product == "TRANCHED" and not tranche:
+            continue
+        # Article 325aa(4): the buckets outside the ACTP; Article 325ad(2): a bucket per index
+        if (portfolio == "NCTP" and bucket not in p.drc_sec_buckets) or not bucket:
+            continue
+        if cash not in ("Y", "N") or not _is_num(r[8]) or not _blank_or_num(r[9]):
+            continue
+        if product == "TRANCHED":
+            if not _is_num(r[6]) or _num(r[6]) < 0:
+                continue
+            weight = p.drc_sec["RW_FACTOR"] * _num(r[6])
+        else:
+            if quality not in p.drc_rw:
+                continue
+            weight = p.drc_rw[quality]
+        mv = _num(r[8])
+        maturity = _num(r[9], p.drc["MAX_MATURITY"])
+        # Article 325x(2) and (3), which Articles 325z(5) and 325ac(4)(a) apply with the maturity
+        # of the tranche
+        w = min(max(maturity, p.drc["MIN_MATURITY"]), p.drc["MAX_MATURITY"]) / p.drc["MAX_MATURITY"]
+        positions.append(((portfolio, pool, tranche, product), bucket, weight, mv * w, mv, cash == "Y"))
+
+    groups: OrderedDict[tuple[str, str, str, str], dict[str, Any]] = OrderedDict()
+    for key, bucket, weight, jtd, mv, is_cash in positions:
+        g = groups.setdefault(key, {"buckets": set(), "weight": weight, "jtd": 0.0, "mv": 0.0, "cash": True})
+        g["buckets"].add(bucket)
+        # The highest weight when the rows of a group differ, as the worst quality of an obligor
+        g["weight"] = max(g["weight"], weight)
+        g["jtd"] += jtd
+        g["mv"] += mv
+        g["cash"] = g["cash"] and is_cash
+    # A group in several buckets is an input error, as an obligor split across buckets
+    groups = OrderedDict((k, v) for k, v in groups.items() if len(v["buckets"]) == 1)
+
+    result = OrderedDict()
+    for key, g in groups.items():
+        long, short = max(g["jtd"], 0.0), max(-g["jtd"], 0.0)
+        weighted = g["weight"] * (long + short)
+        # Article 325aa(3), outside the ACTP: a cash exposure is capped at its fair value, the market
+        # value of the group; Article 325ad(1)(b) takes only the weight of Article 325aa(1)
+        capped = key[0] == "NCTP" and g["cash"] and weighted > abs(g["mv"])
+        if capped:
+            weighted = abs(g["mv"])
+        result[key] = (next(iter(g["buckets"])), g["weight"], long, short,
+                       weighted if long > 0 else 0.0, weighted if short > 0 else 0.0, capped)
+
+    def bucket_rows(portfolio, names, wts):
+        rows_out = OrderedDict()
+        for b in names:
+            members = [v for k, v in result.items() if k[0] == portfolio and v[0] == b]
+            lg, sh = sum(v[2] for v in members), sum(v[3] for v in members)
+            wl, wsh = sum(v[4] for v in members), sum(v[5] for v in members)
+            ratio = wts if wts is not None else (lg / (lg + sh) if lg + sh > 0 else 0.0)
+            charge = wl - ratio * wsh
+            rows_out[(portfolio, b)] = (lg, sh, ratio, wl, wsh, charge if wts is not None else max(charge, 0.0))
+        return rows_out
+
+    # The buckets of NCTP groups, in the order of DRC_SEC_BUCKETS
+    used = {v[0] for k, v in result.items() if k[0] == "NCTP"}
+    buckets = bucket_rows("NCTP", [b for b in p.drc_sec_buckets if b in used], None)
+    nctp = sum(v[5] for v in buckets.values())
+    # Article 325ad(3): one ratio over the whole ACTP; (2): a bucket per index, in order of appearance
+    ctp_names = list(OrderedDict.fromkeys(v[0] for k, v in result.items() if k[0] == "CTP"))
+    lg = sum(v[2] for k, v in result.items() if k[0] == "CTP")
+    sh = sum(v[3] for k, v in result.items() if k[0] == "CTP")
+    wts = lg / (lg + sh) if lg + sh > 0 else 0.0
+    ctp_buckets = bucket_rows("CTP", ctp_names, wts)
+    buckets.update(ctp_buckets)
+    # Article 325ad(4)
+    neg = p.drc_sec["ACTP_NEGATIVE_FACTOR"]
+    ctp = max(sum(max(v[5], 0.0) + neg * min(v[5], 0.0) for v in ctp_buckets.values()), 0.0)
+    return {"NCTP": nctp, "CTP": ctp, "groups": result, "buckets": buckets}
+
+
 def run(p: Params, inputs: dict[str, Any]) -> dict[str, Any]:
     loaders = {
         "DELTA": delta_risk_factors(p, inputs["delta"]),
@@ -1049,11 +1145,14 @@ def run(p: Params, inputs: dict[str, Any]) -> dict[str, Any]:
         if sbm_by_scen[s] > sbm_by_scen[best]:
             best = s
     drc_total, drc_obl, drc_buckets = drc(p, inputs["drc"])
+    sec = drc_sec(p, inputs.get("drc_sec", []))
+    # Article 325ab(1): no diversification between the three default risk charges
+    drc_all = drc_total + sec["NCTP"] + sec["CTP"]
     rrao_total = rrao(p, inputs["rrao"])
     # Article 495s(1): the multiplier applies to the result of Article 325h(4), the largest
     # scenario total; Article 495v: the optional multiplier applies to the sum of Article 325c(2)
     sbm_after = sbm_by_scen[best] * p.sbm_multiplier
-    total_before = sbm_after + drc_total + rrao_total
+    total_before = sbm_after + drc_all + rrao_total
     summary = {
         "SBM_LOW": sbm_by_scen["LOW"],
         "SBM_MEDIUM": sbm_by_scen["MEDIUM"],
@@ -1062,6 +1161,9 @@ def run(p: Params, inputs: dict[str, Any]) -> dict[str, Any]:
         "SBM": sbm_by_scen[best],
         "SBM_AFTER_MULTIPLIER": sbm_after,
         "DRC_NONSEC": drc_total,
+        "DRC_SEC_NCTP": sec["NCTP"],
+        "DRC_SEC_CTP": sec["CTP"],
+        "DRC": drc_all,
         "RRAO_BEFORE_MULTIPLIER": rrao(p, inputs["rrao"], multipliers=False),
         "RRAO": rrao_total,
         "TOTAL_BEFORE_MULTIPLIER": total_before,
@@ -1074,4 +1176,6 @@ def run(p: Params, inputs: dict[str, Any]) -> dict[str, Any]:
         "summary": summary,
         "drc_obligors": drc_obl,
         "drc_buckets": drc_buckets,
+        "drc_sec_groups": sec["groups"],
+        "drc_sec_buckets": sec["buckets"],
     }

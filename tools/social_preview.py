@@ -82,7 +82,7 @@ def expected_figures(values: dict[str, float], version: str) -> tuple[dict[str, 
     try:
         scenario = max(SCENARIOS, key=lambda name: values[f"SBM_{name}"])
         largest = values[f"SBM_{scenario}"]
-        figures = {name: f"{values[name]:,.0f}" for name in ("TOTAL", "SBM_AFTER_MULTIPLIER", "DRC_NONSEC", "RRAO")}
+        figures = {name: f"{values[name]:,.0f}" for name in ("TOTAL", "SBM_AFTER_MULTIPLIER", "DRC", "RRAO")}
         figures["SBM_MULTIPLIER"] = f"{round(values['SBM_AFTER_MULTIPLIER'] / values['SBM'], 4):g}"
         figures["SCENARIO"] = scenario
         figures["VERSION"] = version

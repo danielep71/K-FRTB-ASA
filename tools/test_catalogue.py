@@ -1,4 +1,4 @@
-"""The catalogue of the 73 regression items on Test_Expected (#352).
+"""The catalogue of the 76 regression items on Test_Expected (#352).
 
 update_expected.py writes one row per expected value with the columns Area,
 Description, Source and Source status, so a new item cannot lack a row: an item
@@ -18,10 +18,15 @@ SUMMARY: dict[str, tuple[str, str, str]] = {
     "SBM_AFTER_MULTIPLIER": ("SBM", "SBM times the multiplier of the sensitivities-based method",
                              "Delegated Regulation (EU) 2026/1221, Article 495s(1)"),
     "DRC_NONSEC": ("DRC", "Default risk capital of non-securitizations, sum of the buckets", "CRR Articles 325w-325y"),
+    "DRC_SEC_NCTP": ("DRC", "Default risk capital of securitizations not in the ACTP, sum of the buckets",
+                     "CRR Articles 325z, 325aa"),
+    "DRC_SEC_CTP": ("DRC", "Default risk capital of the ACTP, with half of a negative bucket",
+                    "CRR Articles 325ab-325ad"),
+    "DRC": ("DRC", "The three default risk charges added, with no diversification", "CRR Articles 325v(2), 325ab(1)"),
     "RRAO_BEFORE_MULTIPLIER": ("RRAO", "Gross notional times the risk weight of the category", "CRR Article 325u"),
     "RRAO": ("RRAO", "Gross notional times the risk weight and the multiplier of the category",
              "CRR Article 325u; Delegated Regulation (EU) 2026/1221, Article 495p"),
-    "TOTAL_BEFORE_MULTIPLIER": ("Total", "SBM after its multiplier plus DRC plus RRAO", "CRR Article 325c(2)"),
+    "TOTAL_BEFORE_MULTIPLIER": ("Total", "SBM after its multiplier plus the three DRC charges plus RRAO", "CRR Article 325c(2)"),
     "TOTAL": ("Total", "The total times the multiplier of the total requirement",
               "CRR Article 325c(2); Delegated Regulation (EU) 2026/1221, Article 495v"),
 }

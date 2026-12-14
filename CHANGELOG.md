@@ -34,6 +34,24 @@ Unreleased describe integrated work, not a published version.
   the class, and the in-workbook regression test has 73 items. The readings are the eighth
   [interpretation](docs/methodology.md#interpretations-and-simplifications-to-review); the index
   treatment of Article 495t is not implemented.
+- The default risk charge of securitizations, outside and inside the alternative correlation
+  trading portfolio (#540; CRR Articles 325z to 325ad). The new input sheet `In_DRC_SEC` takes one
+  row per position: the portfolio (`NCTP` or `CTP`), the pool, the tranche, the bucket, the product
+  (`TRANCHED` or `NON_TRANCHED`), the risk weight of the tranche in the non-trading book, the credit
+  quality of a non-tranched product, the market value, the maturity and a cash flag. The gross
+  jump-to-default is the market value, scaled by maturity as for the non-securitizations, and
+  positions net within one portfolio, pool, tranche and product. A tranche weighs `RW_FACTOR` (8%)
+  times its risk weight, a non-tranched product of the ACTP the weight of its credit quality in
+  `DRC_RW`; outside the ACTP, a tranche whose positions are all cash is capped at its fair value.
+  Outside the ACTP the buckets are the 45 of `DRC_SEC_BUCKETS` on `P_DRC`, each floored at zero and
+  added; in the ACTP each index is a bucket, the hedge benefit ratio spans the whole portfolio and
+  a negative bucket counts at `ACTP_NEGATIVE_FACTOR` (0.5). The new output sheet `Out_DRC_SEC`
+  shows the groups and the buckets; `Out_Summary` and `Results` show `DRC_SEC_NCTP`, `DRC_SEC_CTP`
+  and `DRC`, the sum of the three parts with no diversification, which enters the total. Twelve
+  `DRC-SEC-*` rules log every rejected row and group. The sample has ten rows, which add 298,543 to
+  the DRC, and the in-workbook regression test has 76 items. The readings are the ninth
+  [interpretation](docs/methodology.md#interpretations-and-simplifications-to-review). The CSV
+  import of `In_DRC_SEC` comes with the second part of #540.
 - Five staging sheets, `Import_Delta`, `Import_Vega`, `Import_Curvature`, `Import_DRC` and
   `Import_RRAO`, and the staging step of the CSV import (#526). `CORE_Staging` writes the records the
   reader holds on the sheet of their kind, every value as text in cells set to the text format first,

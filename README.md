@@ -91,8 +91,8 @@
 > starting with the benchmarks against independent implementations.
 > v1.0 will certify the Excel/VBA workbook on the EU CRR3 profile, with
 > securitizations included since #537: those not in the correlation trading
-> portfolio since #538, those in it since #539, their default risk not
-> implemented yet
+> portfolio since #538, those in it since #539, their default risk since
+> #540
 > ([scope](docs/SCOPE.md#v1-scope-decisions));
 > the engine follows the CRR since #472, the Excel check of that engine is
 > recorded on `10734ba` (#487), and no result is validated for regulatory use
@@ -133,7 +133,7 @@ need to **check** an FRTB-SA number:
 - each bucket's `Kb` and `Sb`, the curvature scenario chosen and every use of
   the alternative `Sb` are visible on `Out_Buckets`;
 - each obligor's net jump-to-default and each bucket's hedge benefit ratio are
-  visible on `Out_DRC`;
+  visible on `Out_DRC`, and each securitization tranche's on `Out_DRC_SEC`;
 - every rejected input row is listed on `Log` with the reason, never counted
   as zero;
 - every parameter sits on an editable `P_*` sheet next to its CRR article.
@@ -144,7 +144,7 @@ need to **check** an FRTB-SA number:
 | Repository protection and security baseline | Configured and verified (#2) |
 | Universal integrity gate | Implemented and required on main and release branches (#7, #2) |
 | Sensitivities-based method (SBM) | Prototype: GIRR, CSR non-securitization, CSR securitization not in and in the ACTP, equity, commodity, FX; delta, vega, curvature |
-| Default risk charge (DRC) | Prototype: non-securitizations |
+| Default risk charge (DRC) | Prototype: non-securitizations; securitizations not in and in the ACTP |
 | Residual risk add-on (RRAO) | Prototype |
 | Independent benchmarks and runtime evidence | Python reference reconciled with the VBA run in LibreOffice; desktop Excel runs recorded on `323260b` ([evidence](docs/evidence/2026-10-31-excel-run-323260b.md)) `1badef1` ([evidence](docs/evidence/2026-11-12-excel-check-1badef1.md)) `308cbc6` ([evidence](docs/evidence/2026-11-15-excel-check-308cbc6.md)), `27eb55a` ([evidence](docs/evidence/2026-11-20-excel-check-27eb55a.md)) `a7fa207` ([evidence](docs/evidence/2026-11-20-excel-check-a7fa207.md)) `15bcf82` ([evidence](docs/evidence/2026-11-20-excel-check-15bcf82.md)), `6777292` ([evidence](docs/evidence/2026-11-26-excel-check-6777292.md)) `6b10581` ([evidence](docs/evidence/2026-11-28-excel-check-6b10581.md)), `425b49a` ([evidence](docs/evidence/2026-12-04-excel-check-425b49a.md)) `bc73dd9` ([evidence](docs/evidence/2026-12-06-excel-check-bc73dd9.md)), `92f6bc1` ([evidence](docs/evidence/2026-12-11-excel-check-92f6bc1.md)) and `10734ba` ([evidence](docs/evidence/2026-12-14-excel-check-10734ba.md)) |
 | Excel round trip and evidence tooling | One-step recorder, read-only VBA export, source comparison and evidence validator; both round trips passed in Excel on `323260b`, `1badef1`, `308cbc6`, `27eb55a`, `a7fa207`, `15bcf82`, `6777292`, `6b10581`, `425b49a`, `bc73dd9`, `92f6bc1` and `10734ba` (#28, #30). The unattended check (#274) passed in Excel on `1badef1`, `308cbc6`, `27eb55a`, `a7fa207`, `6777292`, `6b10581`, `425b49a`, `bc73dd9`, `92f6bc1` and `10734ba` |
@@ -161,7 +161,7 @@ need to **check** an FRTB-SA number:
 | SBM measures | Delta, vega and curvature; netting per risk factor; other-sector buckets as a simple sum within the bucket, with a gamma of 0% across buckets; securitization bucket 25 added outside the square root |
 | Correlation scenarios | Low, medium and high for every `rho` and `gamma` (squared for curvature); SBM = max of the three totals |
 | Settings | sqrt(2) for the most liquid GIRR currencies and FX pairs, on by default (CRR Articles 325ae(3) and 325av(4)); FX curvature divisor 1.5 for options not referencing the reporting currency, or for all FX with supervisory approval |
-| DRC | Non-securitization JTD, maturity scaling, obligor netting by seniority, hedge benefit ratio per bucket |
+| DRC | Non-securitization JTD, maturity scaling, obligor netting by seniority, hedge benefit ratio per bucket; securitization JTD netted per tranche, with the risk weight of the tranche as an input, outside the ACTP per bucket and in the ACTP per index |
 | RRAO | Exotic (1.0%) and other (0.1%) residual risks, with a multiplier per category |
 | Input validation | Unknown risk classes, buckets, tenors and sub-types (including a vega or curvature sub-type the risk class does not define), ratings and seniorities, non-numeric amounts and the reporting currency as an FX bucket are rejected and logged |
 | Parameters | Nine `P_*` sheets with CRR article references, checked against the CRR text on 2026-12-12 ([sources](docs/crr3-differences.md#sources-and-version)) |
@@ -237,8 +237,9 @@ In_Delta       ──►  validate, net per risk factor ──► WS = RW x s �
 In_Vega        ──►  validate, net per risk factor ──► WS = RW x s ──► Kb, Sb ──► across buckets ─┼─► SBM per scenario
 In_Curvature   ──►  validate, net per risk factor ──► CVR up/down ──► Kb, Sb ──► across buckets ─┘
 In_DRC         ──►  JTD, maturity scaling, seniority netting ──► HBR ──► DRC per bucket
+In_DRC_SEC     ──►  JTD, maturity scaling, tranche netting ──► HBR ──► DRC per bucket or index
 In_RRAO        ──►  gross notional x RW
-                    ──►  Results, Out_Summary, Out_RiskClass, Out_Buckets, Out_DRC, Log
+                    ──►  Results, Out_Summary, Out_RiskClass, Out_Buckets, Out_DRC, Out_DRC_SEC, Log
 ```
 
 <a id="workbook"></a>
@@ -252,9 +253,9 @@ role.
 | Tab | Sheets | Content |
 | --- | --- | --- |
 | 🟦 Navy | `README` | In-workbook guide |
-| 🟨 Gold | `Control`, `In_Delta`, `In_Vega`, `In_Curvature`, `In_DRC`, `In_RRAO`, `P_*` | Settings, inputs and parameters; cream cells are meant to be edited |
+| 🟨 Gold | `Control`, `In_Delta`, `In_Vega`, `In_Curvature`, `In_DRC`, `In_DRC_SEC`, `In_RRAO`, `P_*` | Settings, inputs and parameters; cream cells are meant to be edited |
 | 🟪 Purple | `Import_Delta`, `Import_Vega`, `Import_Curvature`, `Import_DRC`, `Import_RRAO` | Staging sheets of the CSV import: the records of a file as text, before they reach an input sheet |
-| 🔷 Blue | `Results`, `Out_Summary`, `Out_RiskClass`, `Out_Buckets`, `Out_DRC`, `Log` | Outputs, rewritten on every run |
+| 🔷 Blue | `Results`, `Out_Summary`, `Out_RiskClass`, `Out_Buckets`, `Out_DRC`, `Out_DRC_SEC`, `Log` | Outputs, rewritten on every run |
 | 🟩 Green | `Test_Expected` | Regression test of the sample portfolio |
 
 In desktop Excel, after a run of the sample portfolio, with the navigation bar
@@ -279,7 +280,7 @@ links a screenshot of every one of the 23 sheets.
 | Hand-calculated tests | The reference reproduces small examples worked from the CRR articles, including the points where the profile differs from Basel MAR |
 | Parameter spot check | The `P_*` sheets equal an independently typed list of the regulatory values |
 | VBA reconciliation | The VBA, run headless in LibreOffice, reproduces every output of the Python reference, with and without the settings, and logs every invalid row |
-| In-workbook regression | 73 items PASS |
+| In-workbook regression | 76 items PASS |
 | Acceptance checks | `TEST_Acceptance` passes in LibreOffice; with its Excel-only checks, it passed in desktop Excel on `1badef1`, `308cbc6`, `27eb55a`, `a7fa207`, `6777292`, `6b10581`, `425b49a`, `bc73dd9`, `92f6bc1` and `10734ba` through `tools\Check-FRTB-Excel.cmd` |
 
 Static checks, runtime execution, independent numerical comparison and
@@ -295,15 +296,14 @@ what is **not** validated yet.
   `27eb55a`, `a7fa207`, `15bcf82`, `6777292`, `6b10581`, `425b49a`, `bc73dd9`, `92f6bc1` and `10734ba`, on one host. Changes after `10734ba`, other Excel
   versions and other regional settings
   are untested in Excel, and LibreOffice's VBA support is not Excel's.
-- Securitization DRC is not implemented yet: `In_DRC` has no field that
-  identifies a securitization, so do not enter securitization positions. It
-  is in v1.0 since #537 and comes with #540; #538 and #539 brought the CSR
-  of securitizations not in and in the ACTP (`CSR_SEC_NCTP`,
-  `CSR_SEC_CTP`).
+- Securitization DRC positions go on `In_DRC_SEC`, never on `In_DRC`, and
+  the bank enters the risk weight of each tranche in the non-trading book:
+  the workbook does not run the SEC-SA, the SEC-IRBA or the SEC-ERBA. The
+  CSV import of `In_DRC_SEC` comes with the second part of #540.
 - Sensitivities and CVRs are inputs: the workbook does not price instruments.
-- The eight [interpretations](docs/methodology.md#interpretations-and-simplifications-to-review)
+- The nine [interpretations](docs/methodology.md#interpretations-and-simplifications-to-review)
   listed in the methodology are my readings, implemented: six decided on
-  October 27, 2026 (#29), the seventh and the eighth on December 14, 2026 (#538, #539). They are not independently reviewed; v0.3.0
+  October 27, 2026 (#29), the seventh, the eighth and the ninth on December 14, 2026 (#538, #539, #540). They are not independently reviewed; v0.3.0
   reviews them for the certified scope.
 - No regulatory compliance, verified capital calculation or production
   readiness is claimed. Keep examples and datasets synthetic: never submit

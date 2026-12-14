@@ -537,7 +537,7 @@ Private Sub ClearResultSheets(ByVal resultsNote As String, ByVal isAlert As Bool
 ' CLEAR
 '------------------------------------------------------------------------------
     'Clear each output sheet that exists and write its placeholder
-        SheetNames = Array(SH_OUT_CLASS, SH_OUT_BUCKETS, SH_OUT_DRC, SH_OUT_SUMMARY, SH_RESULTS)
+        SheetNames = Array(SH_OUT_CLASS, SH_OUT_BUCKETS, SH_OUT_DRC, SH_OUT_DRC_SEC, SH_OUT_SUMMARY, SH_RESULTS)
         For SheetIndex = LBound(SheetNames) To UBound(SheetNames)
             If SheetExists(CStr(SheetNames(SheetIndex))) Then
                 Set TargetSheet = GetSheet(CStr(SheetNames(SheetIndex)))
@@ -1257,8 +1257,9 @@ Private Function ExecuteValidation() As Boolean
 '     - opens a write window and empties the log kept in memory
 '     - loads the parameters and validates the rows of SBM, DRC and RRAO without
 '       calculating (ValidateSBM on the rows of In_Delta, In_Vega and In_Curvature,
-'       RunDRC with validateOnly on the rows of In_DRC and RunRRAO on the rows of
-'       In_RRAO, all as ReadInputRows returns them)
+'       RunDRC with validateOnly on the rows of In_DRC, RunDrcSec with validateOnly
+'       on the rows of In_DRC_SEC and RunRRAO on the rows of In_RRAO, all as
+'       ReadInputRows returns them)
 '     - logs the counts, or the error that stopped it, and writes the lines of the
 '       log to the Log sheet (WriteLog), in both cases
 '     - closes the write window, restores the settings and marks the workbook idle
@@ -1268,8 +1269,8 @@ Private Function ExecuteValidation() As Boolean
 '
 ' DEPENDENCIES
 '   SetBusy, CaptureSettings, RestoreSettings, BeginWrite, EndWrite, ResetLog,
-'   LogMessage, WriteLog, LoadAllParameters, ValidateSBM, RunDRC, ReadInputRows,
-'   RunRRAO.
+'   LogMessage, WriteLog, LoadAllParameters, ValidateSBM, RunDRC, RunDrcSec,
+'   ReadInputRows, RunRRAO.
 '
 ' NOTES
 '   RunRRAO only adds up its total, which the summary of the next run rewrites.
@@ -1293,7 +1294,7 @@ Private Function ExecuteValidation() As Boolean
     Dim ErrorNumber             As Long          'Primary error; 0 for none
     Dim ErrorDescription        As String        'Description of the primary error
     Dim ParameterTables         As Variant       'Tables of Control and the P_* sheets
-    Dim InputRows               As Variant       'Rows of In_DRC, then of In_RRAO, read for their calculation module
+    Dim InputRows               As Variant       'Rows of In_DRC, In_DRC_SEC and In_RRAO, read for their calculation module
     Dim InputCount              As Long          'Number of those rows
     Dim DeltaRows               As Variant       'Rows of In_Delta
     Dim DeltaCount              As Long          'Number of those rows
@@ -1329,6 +1330,8 @@ Private Function ExecuteValidation() As Boolean
         ValidateSBM DeltaRows, DeltaCount, VegaRows, VegaCount, CurvatureRows, CurvatureCount
         InputRows = ReadInputRows(SH_IN_DRC, DRC_INPUT_COLUMNS, InputCount)
         RunDRC InputRows, InputCount, True
+        InputRows = ReadInputRows(SH_IN_DRC_SEC, DRC_SEC_INPUT_COLUMNS, InputCount)
+        RunDrcSec InputRows, InputCount, True
         InputRows = ReadInputRows(SH_IN_RRAO, RRAO_INPUT_COLUMNS, InputCount)
         RunRRAO InputRows, InputCount
     'Log the counts
@@ -1416,7 +1419,7 @@ Public Sub LoadSampleDataAsked()
 ' ASK AND RUN
 '------------------------------------------------------------------------------
     'Ask first: vbOKCancel + vbExclamation, and 1 is vbOK
-        If MsgBox("Load sample data replaces the rows of the five input sheets with the sample portfolio. Continue?", 49, APP_NAME) = 1 Then LoadSampleData
+        If MsgBox("Load sample data replaces the rows of the six input sheets with the sample portfolio. Continue?", 49, APP_NAME) = 1 Then LoadSampleData
 
 End Sub
 
@@ -1427,7 +1430,7 @@ Public Sub ClearInputs()
 '                     EMPTY THE INPUT SHEETS AND THE OUTPUTS
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Empties the data rows of the five input sheets and then the outputs, without a
+'   Empties the data rows of the six input sheets and then the outputs, without a
 '   dialog.
 '
 ' WHY THIS EXISTS
@@ -1466,7 +1469,7 @@ Public Sub ClearInputs()
 '------------------------------------------------------------------------------
 ' CLEAR
 '------------------------------------------------------------------------------
-    'Empty the data rows of the five input sheets
+    'Empty the data rows of the six input sheets
         ClearInputData
     'Empty the output sheets and the Log
         ExecuteClear
@@ -1480,7 +1483,7 @@ Public Sub ClearInputsAsked()
 '                  EMPTY THE INPUT SHEETS AFTER A CONFIRMATION
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Empties the five input sheets and the outputs after the person confirms.
+'   Empties the six input sheets and the outputs after the person confirms.
 '
 ' WHY THIS EXISTS
 '   The command deletes what a person may have typed, so the ribbon asks first, as
@@ -1517,7 +1520,7 @@ Public Sub ClearInputsAsked()
 ' ASK AND RUN
 '------------------------------------------------------------------------------
     'Ask first: vbOKCancel + vbExclamation, and 1 is vbOK
-        If MsgBox("Clear inputs deletes every row of the five input sheets and empties the outputs. Continue?", 49, APP_NAME) = 1 Then ClearInputs
+        If MsgBox("Clear inputs deletes every row of the six input sheets and empties the outputs. Continue?", 49, APP_NAME) = 1 Then ClearInputs
 
 End Sub
 
@@ -1656,7 +1659,8 @@ Public Function ExportResultsTo(ByVal path As String) As String
 '   Does not raise: an error closes the new workbook unsaved and returns an empty text.
 '
 ' DEPENDENCIES
-'   GetSheet, SH_RESULTS, SH_OUT_SUMMARY, SH_OUT_CLASS, SH_OUT_BUCKETS, SH_OUT_DRC, SH_LOG.
+'   GetSheet, SH_RESULTS, SH_OUT_SUMMARY, SH_OUT_CLASS, SH_OUT_BUCKETS, SH_OUT_DRC,
+'   SH_OUT_DRC_SEC, SH_LOG.
 '
 ' NOTES
 '   Excel only. -4122 is xlPasteFormats and 8 xlPasteColumnWidths.
@@ -1695,7 +1699,7 @@ Public Function ExportResultsTo(ByVal path As String) As String
         Set NewBook = Application.Workbooks.Add
         FirstSheets = NewBook.Worksheets.Count
     'Copy each sheet: formats and column widths first, then values, without shapes
-        For Each SheetName In Array(SH_RESULTS, SH_OUT_SUMMARY, SH_OUT_CLASS, SH_OUT_BUCKETS, SH_OUT_DRC, SH_LOG)
+        For Each SheetName In Array(SH_RESULTS, SH_OUT_SUMMARY, SH_OUT_CLASS, SH_OUT_BUCKETS, SH_OUT_DRC, SH_OUT_DRC_SEC, SH_LOG)
             Set SourceSheet = GetSheet(CStr(SheetName))
             LastRow = SourceSheet.UsedRange.Row + SourceSheet.UsedRange.Rows.Count - 1
             LastColumn = SourceSheet.UsedRange.Column + SourceSheet.UsedRange.Columns.Count - 1
@@ -3247,7 +3251,8 @@ Private Function ExecuteRun() As Boolean
 '     - loads the parameters, runs SBM, DRC and RRAO, each on the rows of its
 '     input sheets that ReadInputRows returns, writes Out_Buckets and
 '     Out_RiskClass (WriteSbmBucketOutput, WriteSbmRiskClassOutput) after the
-'     SBM and Out_DRC (WriteDrcOutput) after the DRC, calculates the total
+'     SBM, Out_DRC (WriteDrcOutput) after the DRC and Out_DRC_SEC
+'     (WriteDrcSecOutput) after the securitization DRC, calculates the total
 '     (RunTotal), writes Out_Summary and Results (WriteSummaryOutput,
 '     WriteResultsOutput) and writes the lines of the log to the Log sheet
 '     (WriteLog)
@@ -3287,7 +3292,7 @@ Private Function ExecuteRun() As Boolean
     Dim ErrorNumber             As Long          'Primary error; 0 for none
     Dim ErrorDescription        As String        'Description of the primary error
     Dim ParameterTables         As Variant       'Tables of Control and the P_* sheets
-    Dim InputRows               As Variant       'Rows of In_DRC, then of In_RRAO, read for their calculation module
+    Dim InputRows               As Variant       'Rows of In_DRC, In_DRC_SEC and In_RRAO, read for their calculation module
     Dim InputCount              As Long          'Number of those rows
     Dim DeltaRows               As Variant       'Rows of In_Delta
     Dim DeltaCount              As Long          'Number of those rows
@@ -3327,6 +3332,9 @@ Private Function ExecuteRun() As Boolean
         InputRows = ReadInputRows(SH_IN_DRC, DRC_INPUT_COLUMNS, InputCount)
         RunDRC InputRows, InputCount
         WriteDrcOutput
+        InputRows = ReadInputRows(SH_IN_DRC_SEC, DRC_SEC_INPUT_COLUMNS, InputCount)
+        RunDrcSec InputRows, InputCount
+        WriteDrcSecOutput
         InputRows = ReadInputRows(SH_IN_RRAO, RRAO_INPUT_COLUMNS, InputCount)
         RunRRAO InputRows, InputCount
     'Calculate the total, write the summary and the results and record the status

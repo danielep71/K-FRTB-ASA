@@ -36,9 +36,11 @@ output, which rule rejects a row and which rule stops the run (#474).
 > the regulation that applies to you before relying on any figure.
 
 ```text
-Total = (SBM x SBM_MULTIPLIER + DRC (non-securitization) + RRAO) x MARKET_RISK_MULTIPLIER
+Total = (SBM x SBM_MULTIPLIER + DRC + RRAO) x MARKET_RISK_MULTIPLIER
 SBM   = max over {low, medium, high} correlation scenarios of
         sum over risk classes of (delta + vega + curvature)      (CRR Article 325h(3) and (4))
+DRC   = DRC non-securitizations + DRC securitizations not in the ACTP
+        + DRC of the ACTP                                         (CRR Articles 325v(2) and 325ab(1))
 ```
 
 The total is the sum of the three components (CRR Article 325c(2)), with two
@@ -55,6 +57,7 @@ multipliers of Delegated Regulation (EU) 2026/1221, both parameters:
 
 `Out_Summary` and `Results` keep each step: `SBM` is the largest scenario
 total, `SBM_AFTER_MULTIPLIER` that figure times `SBM_MULTIPLIER`,
+`DRC` the sum of its three parts, `DRC_NONSEC`, `DRC_SEC_NCTP` and `DRC_SEC_CTP`,
 `TOTAL_BEFORE_MULTIPLIER` the sum of the three components, and `TOTAL` that sum
 times `MARKET_RISK_MULTIPLIER`. A run stops when a multiplier is missing, not
 a number, zero or negative.
@@ -67,7 +70,7 @@ a number, zero or negative.
 | --- | --- | --- |
 | SBM risk classes | GIRR, CSR non-securitization, CSR securitization not in and in the ACTP, equity, commodity, FX | — |
 | SBM measures | Delta, vega, curvature | Computation of sensitivities and CVRs from pricing models |
-| DRC | Non-securitizations | Securitizations (non-CTP), CTP |
+| DRC | Non-securitizations; securitizations not in the ACTP; the ACTP | — |
 | RRAO | Exotic and other residual risks | Automatic identification of RRAO instruments |
 
 Rows for unsupported risk classes are rejected and logged as errors, so a
@@ -75,10 +78,9 @@ missing component is never silently counted as zero. The securitization
 components are in the v1.0 scope since #537. #538 brought the credit spread
 risk of securitizations not in the alternative correlation trading portfolio
 (ACTP), the risk class `CSR_SEC_NCTP`; #539 the ACTP, the risk class
-`CSR_SEC_CTP`; #540 brings the default risk charge of securitizations, which
-will be added to the DRC of non-securitizations with no diversification
-(CRR Article 325ab(1)). Until then the total above has no securitization
-DRC part.
+`CSR_SEC_CTP`; #540 the default risk charge of securitizations, outside
+and inside the ACTP, added to the DRC of non-securitizations with no
+diversification (CRR Article 325ab(1)).
 
 ## 📥 Inputs
 
@@ -410,6 +412,53 @@ table below says what a setting does to the calculation.
    The rating bands of the Basel text (`AAA` to `CCC`) are not keys of the
    table, and a row that names one is rejected.
 
+<a id="drc-securitizations"></a>
+
+## 🧱 Default risk capital, securitizations (CRR Articles 325z to 325ad)
+
+The positions go on `In_DRC_SEC`, one row per position, with the portfolio:
+`NCTP` for a securitization not in the alternative correlation trading
+portfolio, `CTP` for a position of the ACTP. The three parts of the DRC are
+calculated separately (Article 325v(2)) and added with no diversification
+(Article 325ab(1)); `Out_DRC_SEC` shows the groups and the buckets of the
+two securitization parts.
+
+1. Gross jump-to-default per position: its market value, signed
+   (Articles 325z(1) and 325ac(2)), times the maturity scaling of the
+   non-securitizations, `min(max(M, 0.25), 1)` with a blank maturity of one
+   year (Articles 325x and 325z(5)).
+2. Netting: positions net when they are of the same pool, tranche and
+   product (Articles 325z(2) and 325ac(4)). The workbook nets the rows with
+   the same portfolio, pool, tranche and product; the test of
+   Article 325z(2), the same underlying exposures and the same tranche, is
+   yours when you fill the pool and the tranche.
+3. Risk weight: for a tranche, `RW_FACTOR` (8%) times the risk weight of the
+   tranche in the non-trading book (Articles 325aa(1) and 325ad(1)(b)),
+   which the bank enters per position: the workbook does not run the SEC-SA,
+   the SEC-IRBA or the SEC-ERBA. Article 325aa(2) gives that risk weight a
+   maturity of one year for the SEC-IRBA and the SEC-ERBA; the bank applies
+   it when it fills the column. A non-tranched product of the ACTP takes
+   the weight of its credit quality in `DRC_RW`, as a non-securitization
+   (Article 325ad(1)(a)).
+4. Cap (Article 325aa(3)): outside the ACTP, a tranche whose positions are
+   all cash weighs at most its fair value, the absolute value of its net
+   market value; `Out_DRC_SEC` marks it `Capped`.
+5. Outside the ACTP, the buckets are those of `DRC_SEC_BUCKETS` on `P_DRC`:
+   one for corporates and one per asset class and region, 45 in all
+   (Article 325aa(4)); a tranche belongs to one bucket, and one the bank
+   cannot assign goes to other retail, other wholesale or the rest of the
+   world (Article 325aa(5)): that choice is yours.
+   Per bucket, `WtS = sum net long / (sum net long + sum |net short|)` and
+   `DRC_b = max(sum RW x net long - WtS x sum RW x |net short|, 0)`, as for
+   the non-securitizations (Article 325aa(6) and 325y(4)); `DRC_SEC_NCTP` is
+   the sum of the buckets (Article 325aa(7)).
+6. In the ACTP, each index is a bucket (Article 325ad(2)); a position names
+   its index in the column `Bucket`. `WtS` is that of the whole ACTP, not
+   of the bucket (Article 325ad(3)), and `DRC_b` is not floored. The total
+   is `DRC_SEC_CTP = max(sum over buckets of (max(DRC_b, 0) +
+   ACTP_NEGATIVE_FACTOR x min(DRC_b, 0)), 0)`, with `ACTP_NEGATIVE_FACTOR`
+   0.5 (Article 325ad(4)).
+
 ## 🧩 Residual risk add-on (CRR Article 325u)
 
 `RRAO = sum gross notional x RW x multiplier`, with the risk weight and the
@@ -568,3 +617,22 @@ workbook takes as inputs. The review led to:
      the name correlation;
    * the index treatment of the transitional Article 495t (Delegated
      Regulation (EU) 2026/1221) is not implemented.
+9. **Default risk of securitizations.** Decided on December 14, 2026
+   (#540), with the readings of CRR Articles 325z to 325ad below. The
+   factors and the buckets are parameters (`DRC_SEC_PARAMS`,
+   `DRC_SEC_BUCKETS`) and the risk weight of the tranche is an input:
+   * a group is a portfolio, a pool, a tranche and a product. Its positions
+     name one bucket; a group whose positions name more than one is an input
+     error, and its positions are skipped (`DRC-SEC-GROUP-SPLIT`), as for an
+     obligor split across buckets;
+   * the positions of a group with different risk weights take the highest,
+     with a warning (`DRC-SEC-GROUP-WEIGHTS`), as for an obligor with
+     different credit qualities;
+   * the cap of Article 325aa(3) applies to a group outside the ACTP whose
+     positions are all cash, at the absolute value of its net market value.
+     A group with a derivative is not capped: the article caps cash
+     positions, and a mixed group has no single fair value to cap at. The
+     ACTP has no such cap: Article 325ad(1)(b) takes the weights of
+     Article 325aa(1), not its cap;
+   * the buckets of the ACTP follow the order of their first group on
+     `In_DRC_SEC`; the order does not change the total.

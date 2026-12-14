@@ -59,6 +59,7 @@
             <button id="goInVega" label="In_Vega" tag="In_Vega" onAction="Ribbon_GoTo"/>
             <button id="goInCurvature" label="In_Curvature" tag="In_Curvature" onAction="Ribbon_GoTo"/>
             <button id="goInDRC" label="In_DRC" tag="In_DRC" onAction="Ribbon_GoTo"/>
+            <button id="goInDRCSEC" label="In_DRC_SEC" tag="In_DRC_SEC" onAction="Ribbon_GoTo"/>
             <button id="goInRRAO" label="In_RRAO" tag="In_RRAO" onAction="Ribbon_GoTo"/>
             <menuSeparator id="sepGoImport" title="CSV import"/>
             <button id="goImportDelta" label="Import_Delta" tag="Import_Delta" onAction="Ribbon_GoTo"/>
@@ -82,6 +83,7 @@
             <button id="goOutRiskClass" label="Out_RiskClass" tag="Out_RiskClass" onAction="Ribbon_GoTo"/>
             <button id="goOutBuckets" label="Out_Buckets" tag="Out_Buckets" onAction="Ribbon_GoTo"/>
             <button id="goOutDRC" label="Out_DRC" tag="Out_DRC" onAction="Ribbon_GoTo"/>
+            <button id="goOutDRCSEC" label="Out_DRC_SEC" tag="Out_DRC_SEC" onAction="Ribbon_GoTo"/>
             <button id="goLog" label="Log" tag="Log" onAction="Ribbon_GoTo"/>
             <menuSeparator id="sepGo5" title="Tests and reference"/>
             <button id="goTestExpected" label="Test_Expected" tag="Test_Expected" onAction="Ribbon_GoTo"/>

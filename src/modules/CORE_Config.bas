@@ -68,6 +68,7 @@ Option Private Module
     Public Const SH_IN_VEGA     As String = "In_Vega"       'Vega input sheet
     Public Const SH_IN_CURV     As String = "In_Curvature"  'Curvature input sheet
     Public Const SH_IN_DRC      As String = "In_DRC"        'DRC input sheet
+    Public Const SH_IN_DRC_SEC  As String = "In_DRC_SEC"    'DRC input sheet of the securitizations
     Public Const SH_IN_RRAO     As String = "In_RRAO"       'RRAO input sheet
     Public Const SH_IMP_DELTA   As String = "Import_Delta"      'Staging sheet of the Delta CSV file
     Public Const SH_IMP_VEGA    As String = "Import_Vega"       'Staging sheet of the Vega CSV file
@@ -86,6 +87,7 @@ Option Private Module
     Public Const SH_OUT_CLASS   As String = "Out_RiskClass" 'Risk class output sheet
     Public Const SH_OUT_BUCKETS As String = "Out_Buckets"   'Bucket output sheet
     Public Const SH_OUT_DRC     As String = "Out_DRC"       'DRC output sheet
+    Public Const SH_OUT_DRC_SEC As String = "Out_DRC_SEC"   'DRC output sheet of the securitizations
     Public Const SH_OUT_SUMMARY As String = "Out_Summary"   'Summary output sheet
     Public Const SH_LOG         As String = "Log"           'Log sheet
     Public Const SH_TEST        As String = "Test_Expected" 'Expected values and tests sheet
@@ -203,7 +205,7 @@ Public Function ManagedSheets() As Variant
 '   None
 '
 ' RETURNS
-'   An array of 29 sheet names, starting with Home and ending with README.
+'   An array of 31 sheet names, starting with Home and ending with README.
 '
 ' BEHAVIOR
 '   Builds the array from the SH_* constants.
@@ -226,9 +228,9 @@ Public Function ManagedSheets() As Variant
 '------------------------------------------------------------------------------
     'Build the sheet list in workbook order
         ManagedSheets = Array(SH_HOME, SH_CONTROL, SH_RESULTS, _
-            SH_IN_DELTA, SH_IN_VEGA, SH_IN_CURV, SH_IN_DRC, SH_IN_RRAO, _
+            SH_IN_DELTA, SH_IN_VEGA, SH_IN_CURV, SH_IN_DRC, SH_IN_DRC_SEC, SH_IN_RRAO, _
             SH_IMP_DELTA, SH_IMP_VEGA, SH_IMP_CURV, SH_IMP_DRC, SH_IMP_RRAO, _
-            SH_OUT_SUMMARY, SH_OUT_CLASS, SH_OUT_BUCKETS, SH_OUT_DRC, SH_LOG, _
+            SH_OUT_SUMMARY, SH_OUT_CLASS, SH_OUT_BUCKETS, SH_OUT_DRC, SH_OUT_DRC_SEC, SH_LOG, _
             SH_P_GENERAL, SH_P_GIRR, SH_P_CSR, SH_P_CSR_SEC, SH_P_EQ, SH_P_COM, SH_P_FX, _
             SH_P_DRC, SH_P_RRAO, SH_TEST, SH_README)
 

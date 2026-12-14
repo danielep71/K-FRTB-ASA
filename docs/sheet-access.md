@@ -46,11 +46,11 @@ None of its 6 procedures reaches a worksheet.
 
 ### CORE_DRC
 
-None of its 6 procedures reaches a worksheet.
+None of its 10 procedures reaches a worksheet.
 
 ### CORE_Params
 
-None of its 78 procedures reaches a worksheet.
+None of its 84 procedures reaches a worksheet.
 
 ### CORE_RRAO
 
@@ -62,7 +62,7 @@ None of its 31 procedures reaches a worksheet.
 
 ### CORE_Total
 
-None of its 6 procedures reaches a worksheet.
+None of its 7 procedures reaches a worksheet.
 
 ### CORE_Util
 

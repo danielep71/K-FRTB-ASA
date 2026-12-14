@@ -82,11 +82,11 @@ docs/          methodology, workbook guide, validation, assets
 | `src/modules/CORE_Util` | Lookup in the parameter tables held in memory, conversions, lists, run log kept in memory |
 | `src/modules/CORE_Params` | Control settings and `P_*` parameters, loaded from the tables the input layer read; risk weight and correlation accessors |
 | `src/modules/CORE_SBM` | Delta, vega and curvature: validation, netting, bucket and cross-bucket aggregation |
-| `src/modules/CORE_DRC` | Default risk charge for non-securitizations |
+| `src/modules/CORE_DRC` | Default risk charge for non-securitizations and for securitizations, outside and inside the ACTP |
 | `src/modules/CORE_RRAO` | Residual risk add-on |
 | `src/modules/CORE_Total` | Total requirement: `RunTotal` finds the binding scenario and applies the multiplier of the sensitivities-based method and the multiplier of the total |
 | `src/modules/CORE_Input` | Input layer: `ReadInputRows` reads the rows of an input sheet into an array for a calculation module, and `ReadParameterTables` the tagged tables of `Control` and the `P_*` sheets |
-| `src/modules/CORE_Output` | Output layer: `WriteLog` writes the lines of the run to `Log` when a run or a validation ends, `WriteSbmBucketOutput` and `WriteSbmRiskClassOutput` write `Out_Buckets` and `Out_RiskClass` after the sensitivities-based method is calculated, `WriteDrcOutput` writes `Out_DRC` after the DRC is calculated, and `WriteSummaryOutput` and `WriteResultsOutput` write `Out_Summary` and `Results` after the total is calculated |
+| `src/modules/CORE_Output` | Output layer: `WriteLog` writes the lines of the run to `Log` when a run or a validation ends, `WriteSbmBucketOutput` and `WriteSbmRiskClassOutput` write `Out_Buckets` and `Out_RiskClass` after the sensitivities-based method is calculated, `WriteDrcOutput` writes `Out_DRC` after the DRC is calculated, `WriteDrcSecOutput` writes `Out_DRC_SEC` after the securitization DRC is calculated, and `WriteSummaryOutput` and `WriteResultsOutput` write `Out_Summary` and `Results` after the total is calculated |
 | `src/modules/CORE_Sheet` | Sheet layer: sheet access, table formatting, output placeholders and the write windows that lift and restore the protection |
 | `src/modules/CORE_CsvReader` | `ReadCsvFile`, `ReadCsvBytes`: read a CSV file of an input sheet as bytes and keep its records as text, with their lines and the findings of the [CSV import format](csv/CSV_CONTRACT.md); `CsvValue`, `CsvRecordLine`, `CsvFindingText` and the other `Csv*` functions return what was read |
 | `src/modules/CORE_Staging` | `ImportCsvFile`, `StageCsvRead`: write the records `CORE_CsvReader` holds, as text, on the staging sheet of their kind, check them and put the sheet back on an error; `RefreshStagingStatus`, `StagingHasEdits`, `StagingFingerprint`, `StagedRowCount`, `ClearStaging`: the rows of a staging sheet against their last load (#526) |
@@ -246,6 +246,7 @@ empty template's extent.
 | Gold | `Control` | Run settings (`[SETTINGS]`, [contract](contracts.md#control-settings-run-settings)) and the buttons Run FRTB-ASA, Clear outputs and Run regression test (development builds only: `-Production` leaves out `TEST_Regression`) |
 | Gold | `In_Delta`, `In_Vega`, `In_Curvature` | Sensitivity inputs: the [contracts](contracts.md#inputs) have the columns and the rules, the [methodology](methodology.md#-inputs) the risk factors |
 | Gold | `In_DRC` | Default risk positions, one row per position of an obligor ([contract](contracts.md#in_drc-default-risk-positions)) |
+| Gold | `In_DRC_SEC` | Securitization default risk positions, one row per position of a tranche or, in the ACTP, of an index, with the risk weight of the tranche ([contract](contracts.md#in_drc_sec-securitization-default-risk-positions)) |
 | Gold | `In_RRAO` | Residual risk positions: a category of `RRAO_RW` on `P_RRAO` and a gross notional ([contract](contracts.md#in_rrao-residual-risk-positions)) |
 | Purple | `Import_Delta`, `Import_Vega`, `Import_Curvature`, `Import_DRC`, `Import_RRAO` | Staging sheets of the CSV import: the records of the file loaded last, as text, under a block with the file, the time, the count, the status and the fingerprint of the load; a run does not read them ([format](csv/CSV_CONTRACT.md#staging)) |
 | Gold | `P_General`, `P_GIRR`, `P_CSR`, `P_CSR_SEC`, `P_EQ`, `P_COM`, `P_FX`, `P_DRC`, `P_RRAO` | Regulatory parameters in tagged tables (`[TAG]` heading, header row, data rows), with CRR article references; the [contracts](contracts.md#settings-and-parameters) have the columns, the keys and the rules of each table |
@@ -254,6 +255,7 @@ empty template's extent.
 | Blue | `Out_RiskClass` | Capital per risk class, component and scenario |
 | Blue | `Out_Buckets` | The aggregation of each bucket |
 | Blue | `Out_DRC` | Net long and short per obligor; hedge benefit ratio and requirement per bucket |
+| Blue | `Out_DRC_SEC` | Net long and short per securitization tranche, its weight and its cap; hedge benefit ratio and requirement per bucket outside the ACTP and per index in it |
 | Blue | `Log` | Every rejected input row with the reason, warnings and run status |
 | Green | `Test_Expected` | Expected sample results, actual values and PASS/FAIL per item, with the area, description, source and source status of each |
 
@@ -292,7 +294,7 @@ checks that it turns red.
 
 ### 📝 Header notes
 
-Each column header of the five input sheets carries a note, shown when the
+Each column header of the six input sheets carries a note, shown when the
 pointer rests on the header, that says what the column holds and which values
 the run accepts: the risk classes, buckets, qualifiers, sub-types and vertices,
 the definition of each amount and the CRR article it follows
@@ -335,7 +337,7 @@ blue with navy text for the others. It moves with its cells, so it follows the
 navigation bar when you hide it. They are **Run FRTB-ASA**, **Clear outputs** and **Run
 regression test** on `Control`; **Run FRTB-ASA** and **Clear outputs** on
 `Results`; **Clear outputs** on `Out_Summary`, `Out_RiskClass`, `Out_Buckets`,
-`Out_DRC` and `Log`; **Run regression test** on `Test_Expected`. `Load sample
+`Out_DRC`, `Out_DRC_SEC` and `Log`; **Run regression test** on `Test_Expected`. `Load sample
 data`, `Clear inputs` and `Reset parameters` have no button, because each
 overwrites or deletes what you typed; run them from the ribbon tab or the macro list. `NAVIGATION` also counts the buttons of
 every sheet and toggles the bar to read where they sit.
@@ -359,7 +361,7 @@ Every workbook has an **FRTB-ASA** tab: the template carries it and
 `tools\Build-Workbook.ps1` adds it to every file it saves (#346). Its groups:
 **Run** (**Run FRTB-ASA**, **Validate inputs**, which lists the findings on
 `Log` without calculating, and **Clear outputs**); **Data** (**Load sample
-data**, **Clear inputs**, which deletes every row of the five input sheets and
+data**, **Clear inputs**, which deletes every row of the six input sheets and
 empties the outputs, and **Reset parameters**, each after a confirmation); **Results**
 (**Export results**, a new macro-free workbook with `Results`, the `Out_*`
 sheets and `Log` next to this one); **Test** (**Run regression test**); and
@@ -391,9 +393,11 @@ A cell rule is narrower or wider than the run in these places:
   number that is not a bucket of the class passes the rule, and the run
   rejects the row. A bucket number must be typed as a number, not as text.
 - Text lists are case-sensitive in Excel while the run ignores case.
-- A value of the `In_DRC` bucket, credit quality and seniority and of the
-  `In_RRAO` category that is not yet a key of its table on `P_DRC` or
-  `P_RRAO` only warns, so you can add the key to the table afterwards.
+- A value of the `In_DRC` bucket, credit quality and seniority, of the
+  `In_DRC_SEC` bucket and credit quality and of the `In_RRAO` category that
+  is not yet a key of its table on `P_DRC` or `P_RRAO` only warns, so you
+  can add the key to the table afterwards. An `In_DRC_SEC` bucket of the
+  ACTP names its index, so the rule accepts any text on a `CTP` row.
 - The `ID`, `Qualifier`, `Obligor` and `Comment` columns have no rule: the
   run does not read the ID and the comment, and it reports a blank qualifier
   or obligor itself, as well as a GIRR cross-currency basis whose qualifier
@@ -422,7 +426,7 @@ or changed by accident. It is not a security control: anyone can remove it.
 
 | What | Protection |
 | --- | --- |
-| Cells in the input fill (cream) | Unlocked on every sheet: the `Control` settings, the five input sheets and the values of the `P_*` sheets |
+| Cells in the input fill (cream) | Unlocked on every sheet: the `Control` settings, the six input sheets and the values of the `P_*` sheets |
 | Input sheets below the input fill | Unlocked in the table columns down to the last row of the sheet, so a portfolio longer than the 200 pre-formatted rows can be typed or pasted; those rows have no fill and no data validation, and the run reads them all (#517) |
 | Headers, tags, outputs, `Log`, `Test_Expected`, `Home` and `README` | Locked |
 | `In_*` sheets | Also allow inserted rows, sorting and the autofilter |

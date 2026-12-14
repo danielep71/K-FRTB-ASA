@@ -15,11 +15,11 @@ the module layout, build and sheet conventions.
 | `modules/CORE_Util.bas` | Lookup in the parameter tables held in memory, conversions, lists and the run log, kept in memory |
 | `modules/CORE_Params.bas` | Loading of the Control settings and `P_*` parameters from the tables the input layer read; risk weight and correlation accessors |
 | `modules/CORE_SBM.bas` | Sensitivities-based method (delta, vega, curvature) under the three correlation scenarios |
-| `modules/CORE_DRC.bas` | Default risk charge for non-securitizations |
+| `modules/CORE_DRC.bas` | Default risk charge for non-securitizations and for securitizations, outside and inside the ACTP |
 | `modules/CORE_RRAO.bas` | Residual risk add-on |
 | `modules/CORE_Total.bas` | Total requirement: the binding scenario, the multiplier of the sensitivities-based method, the sum of the three components and the multiplier of the total |
-| `modules/CORE_Input.bas` | Input layer: reads the rows of the five input sheets and the tagged tables of `Control` and the `P_*` sheets into arrays for the calculation modules |
-| `modules/CORE_Output.bas` | Output layer: writes what the calculation modules hold in memory to the output sheets: `Results`, `Out_Summary`, `Out_RiskClass`, `Out_Buckets`, `Out_DRC` and the `Log` |
+| `modules/CORE_Input.bas` | Input layer: reads the rows of the six input sheets and the tagged tables of `Control` and the `P_*` sheets into arrays for the calculation modules |
+| `modules/CORE_Output.bas` | Output layer: writes what the calculation modules hold in memory to the output sheets: `Results`, `Out_Summary`, `Out_RiskClass`, `Out_Buckets`, `Out_DRC`, `Out_DRC_SEC` and the `Log` |
 | `modules/CORE_Sheet.bas` | Sheet layer: lookup of a sheet and of a table cell, table formatting, the empty state of an output sheet and the write windows of the protection |
 | `modules/CORE_Staging.bas` | Staging step of the CSV import: writes the records the reader holds, as text, on the staging sheet of their kind, keeps a fingerprint of the staged rows and puts the sheet back when a write fails |
 | `modules/CORE_CsvReader.bas` | Reader of the CSV files of the five input sheets: reads a file as bytes and keeps its records as text, with their lines and the findings of the [CSV import format](../docs/csv/CSV_CONTRACT.md) |
@@ -32,7 +32,7 @@ the module layout, build and sheet conventions.
 `CORE_` modules declare `Option Private Module`. The calculation modules
 (`CORE_Config`, `CORE_Util`, `CORE_Params`, `CORE_SBM`, `CORE_DRC`, `CORE_RRAO`
 and `CORE_Total`) do not reach a worksheet: they work on arrays and keep their
-results in memory. `CORE_Input` reads the rows of the five input sheets and the
+results in memory. `CORE_Input` reads the rows of the six input sheets and the
 tables of settings and parameters, `CORE_Output` writes the `Log` and the
 output sheets, and `CORE_Sheet` holds the helpers that look a sheet up, format
 it and protect it. The [map of worksheet access](../docs/sheet-access.md) has

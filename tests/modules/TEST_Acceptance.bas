@@ -913,6 +913,7 @@ Private Function CheckFailedRun(ByRef detail As String) As String
         Problems = Problems & PlaceholderProblems(SH_OUT_CLASS, CLEARED_NOTE, False)
         Problems = Problems & PlaceholderProblems(SH_OUT_BUCKETS, CLEARED_NOTE, False)
         Problems = Problems & PlaceholderProblems(SH_OUT_DRC, CLEARED_NOTE, False)
+        Problems = Problems & PlaceholderProblems(SH_OUT_DRC_SEC, CLEARED_NOTE, False)
     'Require an ERROR row in the Log that names GIRR_RW
         If Not LogHas("ERROR", "", "GIRR_RW") Then
             Problems = Problems & "the Log has no GIRR_RW error; "
@@ -1024,13 +1025,14 @@ Private Function CheckClearOutputs(ByRef detail As String) As String
         Problems = Problems & PlaceholderProblems(SH_OUT_CLASS, CLEARED_NOTE, False)
         Problems = Problems & PlaceholderProblems(SH_OUT_BUCKETS, CLEARED_NOTE, False)
         Problems = Problems & PlaceholderProblems(SH_OUT_DRC, CLEARED_NOTE, False)
+        Problems = Problems & PlaceholderProblems(SH_OUT_DRC_SEC, CLEARED_NOTE, False)
         Problems = Problems & PlaceholderProblems(SH_LOG, CLEARED_NOTE, False)
 
 '------------------------------------------------------------------------------
 ' CHECK COLUMN A
 '------------------------------------------------------------------------------
     'Require column A to keep the black of the brand bar below the banner on each of them
-        For Each SheetName In Array(SH_RESULTS, SH_OUT_SUMMARY, SH_OUT_CLASS, SH_OUT_BUCKETS, SH_OUT_DRC, SH_LOG)
+        For Each SheetName In Array(SH_RESULTS, SH_OUT_SUMMARY, SH_OUT_CLASS, SH_OUT_BUCKETS, SH_OUT_DRC, SH_OUT_DRC_SEC, SH_LOG)
             If GetSheet(CStr(SheetName)).Cells(LAYOUT_FIRST_DATA_ROW + 1, 1).Interior.Color <> COLOR_BRAND_BAR Then
                 Problems = Problems & CStr(SheetName) & " lost the black of column A; "
             End If
@@ -4151,6 +4153,8 @@ Private Function PlaceholderProblems( _
                 HeaderCodes = Array("RiskClass", "Component", "Scenario", "Bucket", "Kb", "Sb", "RiskFactors", "Note")
             Case SH_OUT_DRC
                 HeaderCodes = Array("Obligor", "Bucket", "CreditQuality", "RW", "NetLong", "NetShort")
+            Case SH_OUT_DRC_SEC
+                HeaderCodes = Array("Portfolio", "Pool", "Tranche", "Product", "Bucket", "RW", "NetLong", "NetShort", "Weighted", "Capped")
             Case SH_LOG
                 HeaderCodes = Array("Level", "Source", "Message", "Row", "Reference", "Code", "Field", "Origin")
             Case Else
@@ -4173,6 +4177,13 @@ Private Function PlaceholderProblems( _
             If CStr(OutputSheet.Range("J5").Value) <> CStr(HeaderCaption("Bucket")) Or _
                 CStr(OutputSheet.Range("P5").Value) <> CStr(HeaderCaption("DRC")) Then
                 Problems = Problems & "Out_DRC bucket table headers missing in J5:P5; "
+            End If
+        End If
+    'Out_DRC_SEC also keeps the bucket table headers in N5 and U5
+        If sheetName = SH_OUT_DRC_SEC Then
+            If CStr(OutputSheet.Range("N5").Value) <> CStr(HeaderCaption("Portfolio")) Or _
+                CStr(OutputSheet.Range("U5").Value) <> CStr(HeaderCaption("DRC")) Then
+                Problems = Problems & "Out_DRC_SEC bucket table headers missing in N5:U5; "
             End If
         End If
 
