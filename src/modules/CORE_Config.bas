@@ -74,6 +74,7 @@ Option Private Module
     Public Const SH_IMP_VEGA    As String = "Import_Vega"       'Staging sheet of the Vega CSV file
     Public Const SH_IMP_CURV    As String = "Import_Curvature"  'Staging sheet of the Curvature CSV file
     Public Const SH_IMP_DRC     As String = "Import_DRC"        'Staging sheet of the DRC CSV file
+    Public Const SH_IMP_DRC_SEC As String = "Import_DRC_SEC"    'Staging sheet of the DRC_SEC CSV file
     Public Const SH_IMP_RRAO    As String = "Import_RRAO"       'Staging sheet of the RRAO CSV file
     Public Const SH_P_GENERAL   As String = "P_General"     'General parameters sheet
     Public Const SH_P_GIRR      As String = "P_GIRR"        'GIRR parameters sheet
@@ -229,7 +230,7 @@ Public Function ManagedSheets() As Variant
     'Build the sheet list in workbook order
         ManagedSheets = Array(SH_HOME, SH_CONTROL, SH_RESULTS, _
             SH_IN_DELTA, SH_IN_VEGA, SH_IN_CURV, SH_IN_DRC, SH_IN_DRC_SEC, SH_IN_RRAO, _
-            SH_IMP_DELTA, SH_IMP_VEGA, SH_IMP_CURV, SH_IMP_DRC, SH_IMP_RRAO, _
+            SH_IMP_DELTA, SH_IMP_VEGA, SH_IMP_CURV, SH_IMP_DRC, SH_IMP_DRC_SEC, SH_IMP_RRAO, _
             SH_OUT_SUMMARY, SH_OUT_CLASS, SH_OUT_BUCKETS, SH_OUT_DRC, SH_OUT_DRC_SEC, SH_LOG, _
             SH_P_GENERAL, SH_P_GIRR, SH_P_CSR, SH_P_CSR_SEC, SH_P_EQ, SH_P_COM, SH_P_FX, _
             SH_P_DRC, SH_P_RRAO, SH_TEST, SH_README)

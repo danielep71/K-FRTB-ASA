@@ -554,6 +554,7 @@ Public Function AcceptancePanes() As Collection
         Items.Add Array("Import_Vega", 11, 2)
         Items.Add Array("Import_Curvature", 11, 2)
         Items.Add Array("Import_DRC", 11, 2)
+        Items.Add Array("Import_DRC_SEC", 11, 2)
         Items.Add Array("Import_RRAO", 11, 2)
         Items.Add Array("Out_Summary", 5, 2)
         Items.Add Array("Out_RiskClass", 5, 2)
@@ -636,6 +637,7 @@ Public Function AcceptanceFilters() As Collection
         Items.Add Array("Import_Vega", "C11:L11")
         Items.Add Array("Import_Curvature", "C11:L11")
         Items.Add Array("Import_DRC", "C11:M11")
+        Items.Add Array("Import_DRC_SEC", "C11:O11")
         Items.Add Array("Import_RRAO", "C11:G11")
 
 '------------------------------------------------------------------------------

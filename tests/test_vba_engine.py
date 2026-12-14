@@ -323,7 +323,7 @@ def test_in_workbook_regression_test_passes(lo_default_run):
 def test_workbook_layout(lo_default_run):
     expected = [
         "Home", "Control", "Results", "In_Delta", "In_Vega", "In_Curvature", "In_DRC", "In_DRC_SEC", "In_RRAO",
-        "Import_Delta", "Import_Vega", "Import_Curvature", "Import_DRC", "Import_RRAO", "Out_Summary", "Out_RiskClass", "Out_Buckets", "Out_DRC", "Out_DRC_SEC", "Log", "P_General", "P_GIRR", "P_CSR", "P_CSR_SEC",
+        "Import_Delta", "Import_Vega", "Import_Curvature", "Import_DRC", "Import_DRC_SEC", "Import_RRAO", "Out_Summary", "Out_RiskClass", "Out_Buckets", "Out_DRC", "Out_DRC_SEC", "Log", "P_General", "P_GIRR", "P_CSR", "P_CSR_SEC",
         "P_EQ", "P_COM", "P_FX", "P_DRC", "P_RRAO", "Test_Expected", "README",
     ]
     assert lo_default_run.sheetnames == expected
@@ -700,12 +700,16 @@ SEC_ROWS: list[list[Any]] = [
     # A "|" in a pool or a tranche does not join two different tranches
     ["S23", "NCTP", "Q|A", "B", "CORPORATE", None, 0.2, None, 1_000_000, 1, None],
     ["S24", "NCTP", "Q", "A|B", "CORPORATE", None, 0.2, None, -1_000_000, 1, None],
+    # The residual buckets of Article 325aa(5): a long one counts, a short one is floored at zero
+    ["S25", "NCTP", "P5", "A", "OTHER_RETAIL_REST_OF_WORLD", None, 0.5, None, 400_000, 1, None],
+    ["S26", "NCTP", "P6", "A", "OTHER_WHOLESALE_ASIA", None, 1, None, -200_000, 1, None],
 ]
 
 
 def test_drc_securitizations_reconcile_and_log_every_rejected_row(lo_default_path, tmp_path):
     # CRR Articles 325z-325ad (#540): netting per tranche, the cash cap outside the ACTP, the
-    # buckets outside the ACTP and one ratio over the ACTP, with every rejected row logged
+    # buckets outside the ACTP, the residual ones included, and one ratio over the ACTP, with every
+    # rejected row logged
     result = run_rows(lo_default_path, tmp_path, "drc-sec", {},
                       lambda wb: put_rows(wb, "In_DRC_SEC", SEC_ROWS))
     assert reconcile(result) == []
@@ -725,6 +729,12 @@ def test_drc_securitizations_reconcile_and_log_every_rejected_row(lo_default_pat
     assert groups[("IDX_A", "3-6%")][9] == "N"
     assert groups[("Q|A", "B")][6:8] == (pytest.approx(1_000_000), 0)
     assert groups[("Q", "A|B")][6:8] == (0, pytest.approx(1_000_000))
+    buckets = {(r[11], r[12]): r[13:19] for r in result["Out_DRC_SEC"].iter_rows(
+        min_row=FIRST_DATA_ROW, min_col=FIRST_COL, max_col=FIRST_COL + 18, values_only=True) if r[11] not in (None, "")}
+    assert buckets[("NCTP", "OTHER_RETAIL_REST_OF_WORLD")][0] == pytest.approx(400_000)
+    assert buckets[("NCTP", "OTHER_RETAIL_REST_OF_WORLD")][5] == pytest.approx(0.08 * 0.5 * 400_000)
+    assert buckets[("NCTP", "OTHER_WHOLESALE_ASIA")][1] == pytest.approx(200_000)
+    assert buckets[("NCTP", "OTHER_WHOLESALE_ASIA")][5] == 0
     summary = {r[0]: r[1] for r in sheet_rows(result, "Out_Summary")}
     assert summary["DRC"] == pytest.approx(summary["DRC_NONSEC"] + summary["DRC_SEC_NCTP"] + summary["DRC_SEC_CTP"])
 

@@ -76,7 +76,7 @@ Option Explicit
 '------------------------------------------------------------------------------
 ' PRIVATE CONSTANTS
 '------------------------------------------------------------------------------
-    Private Const NAV_COUNT     As Long = 31            'Entries of NavEntry: every managed sheet once (#347)
+    Private Const NAV_COUNT     As Long = 32            'Entries of NavEntry: every managed sheet once (#347)
 
     'Input number formats. A format such as #,##0.#### ends a whole number with the decimal
     'separator in Excel ("5.000.000,"), so amounts show two decimals and years one to three (#206).
@@ -1040,6 +1040,8 @@ Private Function SheetTitle(ByVal sheetName As String) As String
                 SheetTitle = "Curvature CSV import"
             Case SH_IMP_DRC
                 SheetTitle = "DRC CSV import"
+            Case SH_IMP_DRC_SEC
+                SheetTitle = "DRC_SEC CSV import"
             Case SH_IMP_RRAO
                 SheetTitle = "RRAO CSV import"
             Case SH_OUT_SUMMARY
@@ -2594,40 +2596,42 @@ Private Function NavEntry(ByVal i As Long) As Variant
             Case 12
                 NavEntry = Array("CSV IMPORT", SH_IMP_DRC, "Staging", "Records of an imported DRC CSV file, as text, before they reach In_DRC.")
             Case 13
-                NavEntry = Array("CSV IMPORT", SH_IMP_RRAO, "Staging", "Records of an imported RRAO CSV file, as text, before they reach In_RRAO.")
+                NavEntry = Array("CSV IMPORT", SH_IMP_DRC_SEC, "Staging", "Records of an imported DRC_SEC CSV file, as text, before they reach In_DRC_SEC.")
             Case 14
-                NavEntry = Array("PARAMETERS", SH_P_GENERAL, "Parameters", "Correlation scenarios, vega parameters and regulatory vertices.")
+                NavEntry = Array("CSV IMPORT", SH_IMP_RRAO, "Staging", "Records of an imported RRAO CSV file, as text, before they reach In_RRAO.")
             Case 15
-                NavEntry = Array("PARAMETERS", SH_P_GIRR, "Parameters", "General interest rate risk: delta risk weights and correlations.")
+                NavEntry = Array("PARAMETERS", SH_P_GENERAL, "Parameters", "Correlation scenarios, vega parameters and regulatory vertices.")
             Case 16
-                NavEntry = Array("PARAMETERS", SH_P_CSR, "Parameters", "Credit spread risk, non-securitization: buckets, risk weights and correlations.")
+                NavEntry = Array("PARAMETERS", SH_P_GIRR, "Parameters", "General interest rate risk: delta risk weights and correlations.")
             Case 17
-                NavEntry = Array("PARAMETERS", SH_P_CSR_SEC, "Parameters", "Credit spread risk, securitization: buckets, risk weights and correlations.")
+                NavEntry = Array("PARAMETERS", SH_P_CSR, "Parameters", "Credit spread risk, non-securitization: buckets, risk weights and correlations.")
             Case 18
-                NavEntry = Array("PARAMETERS", SH_P_EQ, "Parameters", "Equity risk: buckets, risk weights and correlations.")
+                NavEntry = Array("PARAMETERS", SH_P_CSR_SEC, "Parameters", "Credit spread risk, securitization: buckets, risk weights and correlations.")
             Case 19
-                NavEntry = Array("PARAMETERS", SH_P_COM, "Parameters", "Commodity risk: buckets, risk weights and correlations.")
+                NavEntry = Array("PARAMETERS", SH_P_EQ, "Parameters", "Equity risk: buckets, risk weights and correlations.")
             Case 20
-                NavEntry = Array("PARAMETERS", SH_P_FX, "Parameters", "Foreign exchange risk: risk weights and specified pairs.")
+                NavEntry = Array("PARAMETERS", SH_P_COM, "Parameters", "Commodity risk: buckets, risk weights and correlations.")
             Case 21
-                NavEntry = Array("PARAMETERS", SH_P_DRC, "Parameters", "Default risk charge: risk weights, LGD, maturity scaling and buckets; the securitization factors and buckets.")
+                NavEntry = Array("PARAMETERS", SH_P_FX, "Parameters", "Foreign exchange risk: risk weights and specified pairs.")
             Case 22
-                NavEntry = Array("PARAMETERS", SH_P_RRAO, "Parameters", "Residual risk add-on risk weights.")
+                NavEntry = Array("PARAMETERS", SH_P_DRC, "Parameters", "Default risk charge: risk weights, LGD, maturity scaling and buckets; the securitization factors and buckets.")
             Case 23
-                NavEntry = Array("OUTPUTS", SH_RESULTS, "Outputs", "Capital by risk class, component and correlation scenario, with the total.")
+                NavEntry = Array("PARAMETERS", SH_P_RRAO, "Parameters", "Residual risk add-on risk weights.")
             Case 24
-                NavEntry = Array("OUTPUTS", SH_OUT_SUMMARY, "Outputs", "Key results of the last run, read by the regression test and automation.")
+                NavEntry = Array("OUTPUTS", SH_RESULTS, "Outputs", "Capital by risk class, component and correlation scenario, with the total.")
             Case 25
-                NavEntry = Array("OUTPUTS", SH_OUT_CLASS, "Outputs", "Capital per risk class, component and scenario.")
+                NavEntry = Array("OUTPUTS", SH_OUT_SUMMARY, "Outputs", "Key results of the last run, read by the regression test and automation.")
             Case 26
-                NavEntry = Array("OUTPUTS", SH_OUT_BUCKETS, "Outputs", "Kb and Sb per bucket.")
+                NavEntry = Array("OUTPUTS", SH_OUT_CLASS, "Outputs", "Capital per risk class, component and scenario.")
             Case 27
-                NavEntry = Array("OUTPUTS", SH_OUT_DRC, "Outputs", "Net jump-to-default per obligor, and the charge per bucket.")
+                NavEntry = Array("OUTPUTS", SH_OUT_BUCKETS, "Outputs", "Kb and Sb per bucket.")
             Case 28
-                NavEntry = Array("OUTPUTS", SH_OUT_DRC_SEC, "Outputs", "Net jump-to-default per securitization tranche, and the charge per bucket.")
+                NavEntry = Array("OUTPUTS", SH_OUT_DRC, "Outputs", "Net jump-to-default per obligor, and the charge per bucket.")
             Case 29
-                NavEntry = Array("OUTPUTS", SH_LOG, "Outputs", "Every rejected input row with the reason, warnings and the run status.")
+                NavEntry = Array("OUTPUTS", SH_OUT_DRC_SEC, "Outputs", "Net jump-to-default per securitization tranche, and the charge per bucket.")
             Case 30
+                NavEntry = Array("OUTPUTS", SH_LOG, "Outputs", "Every rejected input row with the reason, warnings and the run status.")
+            Case 31
                 NavEntry = Array("TESTS & REFERENCE", SH_TEST, "Tests", "Expected values of the sample portfolio, actual values and PASS or FAIL per item, with the area and source of each.")
             Case Else
                 NavEntry = Array("TESTS & REFERENCE", SH_README, "Reference", "How to use the workbook, and the input conventions.")
@@ -3879,8 +3883,8 @@ Private Sub BuildStagingSheets()
 '                           BUILD THE STAGING SHEETS
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Builds the five staging sheets of the CSV import, one per input sheet: Import_Delta,
-'   Import_Vega, Import_Curvature, Import_DRC and Import_RRAO.
+'   Builds the six staging sheets of the CSV import, one per input sheet: Import_Delta,
+'   Import_Vega, Import_Curvature, Import_DRC, Import_DRC_SEC and Import_RRAO.
 '
 ' WHY THIS EXISTS
 '   An imported file is shown and corrected on its staging sheet before any of its rows
@@ -3938,7 +3942,7 @@ Private Sub BuildStagingSheet(ByVal kind As String)
 '   which file is staged, and the header of the table.
 '
 ' WHY THIS EXISTS
-'   The five staging sheets share one layout and differ only in the columns of their file.
+'   The six staging sheets share one layout and differ only in the columns of their file.
 '
 ' INPUTS
 '   kind

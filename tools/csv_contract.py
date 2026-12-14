@@ -1,4 +1,4 @@
-"""CSV format of the five input files, and a reference reader (#524).
+"""CSV format of the six input files, and a reference reader (#524).
 
 The import of a portfolio from CSV files runs in three steps: a file is read
 and staged as text, the staged rows are validated, and only validated rows are
@@ -34,7 +34,7 @@ OUTPUT = ROOT / "docs" / "csv" / "contract.json"
 
 # One file per input sheet, in the order of the workbook
 FILES = (("Delta", "In_Delta"), ("Vega", "In_Vega"), ("Curvature", "In_Curvature"),
-         ("DRC", "In_DRC"), ("RRAO", "In_RRAO"))
+         ("DRC", "In_DRC"), ("DRC_SEC", "In_DRC_SEC"), ("RRAO", "In_RRAO"))
 
 FORMAT: dict[str, Any] = {
     "encoding": "UTF-8, with or without a byte order mark",

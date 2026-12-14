@@ -8,7 +8,7 @@ Option Private Module
 ' MODULE: CORE_CsvSchema
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Holds the format of the five CSV input files for the reader of the workbook: the limits,
+'   Holds the format of the six CSV input files for the reader of the workbook: the limits,
 '   the files with their columns, and the findings with their messages.
 '
 ' WHY THIS EXISTS
@@ -63,7 +63,7 @@ Option Private Module
     Public Const CSV_QUOTE              As String = """"      'Around a quoted field
     Public Const CSV_FORMULA_PREFIXES   As String = "=+-@"    'First characters a text cannot have
     Public Const CSV_LIST_SEPARATOR     As String = "|"       'Between the items of a list of this module
-    Public Const CSV_KINDS              As String = "Delta|Vega|Curvature|DRC|RRAO"    'Kinds of file, in the order of the workbook
+    Public Const CSV_KINDS              As String = "Delta|Vega|Curvature|DRC|DRC_SEC|RRAO"    'Kinds of file, in the order of the workbook
 
 '
 '------------------------------------------------------------------------------
@@ -122,6 +122,8 @@ Public Function CsvSheetName(ByVal kind As String) As String
                 CsvSheetName = "In_Curvature"
             Case "DRC"
                 CsvSheetName = "In_DRC"
+            Case "DRC_SEC"
+                CsvSheetName = "In_DRC_SEC"
             Case "RRAO"
                 CsvSheetName = "In_RRAO"
             Case Else
@@ -179,6 +181,8 @@ Public Function CsvColumnNames(ByVal kind As String) As String
                 CsvColumnNames = "ID|RiskClass|Bucket|Qualifier|SubType|CVR_Up|CVR_Down|RefReportingCcy|Comment"
             Case "DRC"
                 CsvColumnNames = "ID|Obligor|Bucket|CreditQuality|Seniority|Notional|MarketValue|Maturity|LGD|Comment"
+            Case "DRC_SEC"
+                CsvColumnNames = "ID|Portfolio|Pool|Tranche|Bucket|Product|RiskWeight|CreditQuality|MarketValue|Maturity|Cash|Comment"
             Case "RRAO"
                 CsvColumnNames = "ID|Category|GrossNotional|Comment"
             Case Else
@@ -237,6 +241,8 @@ Public Function CsvColumnTypes(ByVal kind As String) As String
                 CsvColumnTypes = "TCTTTNNCT"
             Case "DRC"
                 CsvColumnTypes = "TTTTTNNNNT"
+            Case "DRC_SEC"
+                CsvColumnTypes = "TCTTTCNTNNCT"
             Case "RRAO"
                 CsvColumnTypes = "TTNT"
             Case Else
@@ -294,6 +300,8 @@ Public Function CsvColumnRequired(ByVal kind As String) As String
                 CsvColumnRequired = "NYYNNYYNN"
             Case "DRC"
                 CsvColumnRequired = "NYYYYYYNNN"
+            Case "DRC_SEC"
+                CsvColumnRequired = "NYYNYNNNYNNN"
             Case "RRAO"
                 CsvColumnRequired = "NYYN"
             Case Else
@@ -354,6 +362,12 @@ Public Function CsvAllowedValues(ByVal kind As String, ByVal columnName As Strin
                 CsvAllowedValues = "GIRR|CSR_NS|CSR_SEC_NCTP|CSR_SEC_CTP|EQ|COM|FX"
             Case "Curvature|RefReportingCcy"
                 CsvAllowedValues = "TRUE|FALSE"
+            Case "DRC_SEC|Portfolio"
+                CsvAllowedValues = "NCTP|CTP"
+            Case "DRC_SEC|Product"
+                CsvAllowedValues = "TRANCHED|NON_TRANCHED"
+            Case "DRC_SEC|Cash"
+                CsvAllowedValues = "Y|N"
             Case Else
                 CsvAllowedValues = vbNullString
         End Select

@@ -1,6 +1,6 @@
 # 📥 CSV import format
 
-The five input sheets can be loaded from CSV files, one file per sheet. The
+The six input sheets can be loaded from CSV files, one file per sheet. The
 import has three steps:
 
 1. **Read**: a file is read and its records are written as text to a
@@ -120,7 +120,7 @@ A read fails, without a finding, in these cases; the messages are under
 
 | When | Message |
 | --- | --- |
-| The kind is not one of the five files, written as in the table above | `Unknown kind of CSV file '{kind}': the kinds are {kinds}` |
+| The kind is not one of the six files, written as in the table above | `Unknown kind of CSV file '{kind}': the kinds are {kinds}` |
 | The file cannot be opened or read | `Cannot read the file '{path}': {reason}` |
 
 The reason is the message of the system, or
@@ -147,6 +147,7 @@ the staging sheet of its kind, without a dialog:
 | Vega | `Import_Vega` |
 | Curvature | `Import_Curvature` |
 | DRC | `Import_DRC` |
+| DRC_SEC | `Import_DRC_SEC` |
 | RRAO | `Import_RRAO` |
 
 A staging sheet has the frame of the other sheets, a block of five rows above
@@ -187,8 +188,8 @@ the fingerprint of the staged rows is compared with the one kept at their load,
 and a staged cell that holds a formula counts as an edit even when it shows the
 loaded text. `CORE_Staging.RefreshStagingStatus` writes `EDITED`, or `LOADED`
 again when the edit was undone. The silent entry point never replaces edited
-rows. The five commands `ImportDeltaCsv`, `ImportVegaCsv`, `ImportCurvatureCsv`,
-`ImportDrcCsv` and `ImportRraoCsv` ask for a file, ask before they replace
+rows. The six commands `ImportDeltaCsv`, `ImportVegaCsv`, `ImportCurvatureCsv`,
+`ImportDrcCsv`, `ImportDrcSecCsv` and `ImportRraoCsv` ask for a file, ask before they replace
 edited rows, with **No** as the default answer, and show the first ten findings;
 their buttons and ribbon entries are #529.
 

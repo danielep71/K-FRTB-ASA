@@ -62,7 +62,7 @@ Option Explicit
 '------------------------------------------------------------------------------
 ' PUBLIC CONSTANTS
 '------------------------------------------------------------------------------
-    Public Const CSV_CASE_CHECKS    As Long = 162       'Files of the cases, counting each variant
+    Public Const CSV_CASE_CHECKS    As Long = 171       'Files of the cases, counting each variant
     Public Const CSV_HASH_START     As Long = 7         'Checksum before the first item
     Public Const CSV_HASH_FACTOR    As Long = 31        'Factor of the checksum
     Public Const CSV_HASH_MODULUS   As Long = 1000003   'Modulus of the checksum
@@ -100,7 +100,7 @@ Public Function CsvCases() As Collection
 '   None
 '
 ' DEPENDENCIES
-'   AddCsvCases1, AddCsvCases2, AddCsvCases3, AddCsvCases4, AddCsvCases5
+'   AddCsvCases1, AddCsvCases2, AddCsvCases3, AddCsvCases4, AddCsvCases5, AddCsvCases6
 '
 ' NOTES
 '   Generated: do not edit by hand.
@@ -125,6 +125,7 @@ Public Function CsvCases() As Collection
         AddCsvCases3 Items
         AddCsvCases4 Items
         AddCsvCases5 Items
+        AddCsvCases6 Items
 
 '------------------------------------------------------------------------------
 ' RETURN VALUE
@@ -1137,6 +1138,97 @@ Private Sub AddCsvCases5(ByVal Items As Collection)
         Variant3 = Array(2, Expected, False, True, 1, 929717, 976443)
         FirstRecord = ""
         Items.Add Array("drc_required_obligor", "DRC", -1, -1, FileBytes, FirstRecord, Array(Variant1, Variant2, Variant3))
+    'Case valid_drc_sec
+        FileBytes = "49443B506F7274666F6C696F3B506F6F6C3B5472616E6368653B4275636B65743B50726F647563743B5269736B5765696768743B4372656469745175616C6974793B4D61726B657456616C75653B4D61"
+        FileBytes = FileBytes & "7475726974793B436173683B436F6D6D656E740A53313B4E4354503B504F4F4C20413B4D455A5A20352D31303B524D42535F4555524F50453B5452414E434845443B302E323B3B313030303030303B32"
+        FileBytes = FileBytes & "2E353B593B0A53323B4354503B494E444558205334303B3B494E444558205334303B4E4F4E5F5452414E434845443B3B435153333B2D3530303030303B3B3B68656467650A"
+        Expected = vbNullString
+        Variant1 = Array(0, Expected, True, True, 2, 407909, 7)
+        Expected = vbNullString
+        Variant2 = Array(1, Expected, True, True, 2, 407909, 7)
+        Expected = vbNullString
+        Variant3 = Array(2, Expected, True, True, 2, 407909, 7)
+        FirstRecord = "00530031,004E004300540050,0050004F004F004C00200041,004D0045005A005A00200035002D00310030,0052004D00420053005F004500550052004F00500045,005400520041004E00430048004"
+        FirstRecord = FirstRecord & "50044,0030002E0032,,0031003000300030003000300030,0032002E0035,0059,"
+        Items.Add Array("valid_drc_sec", "DRC_SEC", -1, -1, FileBytes, FirstRecord, Array(Variant1, Variant2, Variant3))
+    'Case drc_sec_codes_of_a_fixed_list
+        FileBytes = "49443B506F7274666F6C696F3B506F6F6C3B5472616E6368653B4275636B65743B50726F647563743B5269736B5765696768743B4372656469745175616C6974793B4D61726B657456616C75653B4D61"
+        FileBytes = FileBytes & "7475726974793B436173683B436F6D6D656E740A53313B6E6374703B504F4F4C20413B413B434F52504F524154453B3B302E323B3B313030303B3B5945533B0A"
+        Expected = "CSV-CODE|2|1|Portfolio"
+        Expected = Expected & vbLf & "CSV-CODE|2|1|Cash"
+        Variant1 = Array(0, Expected, False, True, 1, 251875, 947853)
+        Expected = "CSV-CODE|2|1|Portfolio"
+        Expected = Expected & vbLf & "CSV-CODE|2|1|Cash"
+        Variant2 = Array(1, Expected, False, True, 1, 251875, 947853)
+        Expected = "CSV-CODE|2|1|Portfolio"
+        Expected = Expected & vbLf & "CSV-CODE|2|1|Cash"
+        Variant3 = Array(2, Expected, False, True, 1, 251875, 947853)
+        FirstRecord = ""
+        Items.Add Array("drc_sec_codes_of_a_fixed_list", "DRC_SEC", -1, -1, FileBytes, FirstRecord, Array(Variant1, Variant2, Variant3))
+
+End Sub
+
+Private Sub AddCsvCases6(ByVal Items As Collection)
+
+'
+'------------------------------------------------------------------------------
+'                            ADD THE CASES, PART 6
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Adds part 6 of the cases to the collection.
+'
+' WHY THIS EXISTS
+'   Excel limits the size of a procedure, so the cases are split into parts.
+'
+' INPUTS
+'   Items
+'     Receives one Array per case, in the form CsvCases describes
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Builds the data from literals written by the generator.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   Generated: do not edit by hand.
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "TEST_CsvData.AddCsvCases6"
+
+    Dim FileBytes               As String   'Bytes of the file, two hexadecimal digits each
+    Dim Expected                As String   'Findings of a variant, one per line
+    Dim FirstRecord             As String   'Values of the first record, or an empty text
+    Dim Variant1                As Variant  'The file as written
+    Dim Variant2                As Variant  'The file with a byte order mark
+    Dim Variant3                As Variant  'The file with CRLF line ends
+
+'------------------------------------------------------------------------------
+' BUILD THE DATA
+'------------------------------------------------------------------------------
+    'Case drc_sec_required_market_value
+        FileBytes = "49443B506F7274666F6C696F3B506F6F6C3B5472616E6368653B4275636B65743B50726F647563743B5269736B5765696768743B4372656469745175616C6974793B4D61726B657456616C75653B4D61"
+        FileBytes = FileBytes & "7475726974793B436173683B436F6D6D656E740A53313B4E4354503B504F4F4C20413B413B434F52504F524154453B3B302E323B3B3B3B3B0A"
+        Expected = "CSV-REQUIRED|2|1|MarketValue"
+        Variant1 = Array(0, Expected, False, True, 1, 782223, 976443)
+        Expected = "CSV-REQUIRED|2|1|MarketValue"
+        Variant2 = Array(1, Expected, False, True, 1, 782223, 976443)
+        Expected = "CSV-REQUIRED|2|1|MarketValue"
+        Variant3 = Array(2, Expected, False, True, 1, 782223, 976443)
+        FirstRecord = ""
+        Items.Add Array("drc_sec_required_market_value", "DRC_SEC", -1, -1, FileBytes, FirstRecord, Array(Variant1, Variant2, Variant3))
     'Case valid_rrao
         FileBytes = "49443B43617465676F72793B47726F73734E6F74696F6E616C3B436F6D6D656E740A52313B45584F5449433B313030303030303B0A52323B4F544845523B303B6E6F6E650A"
         Expected = vbNullString

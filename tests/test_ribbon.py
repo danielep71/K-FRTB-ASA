@@ -183,7 +183,7 @@ def test_the_go_to_menu_lists_every_sheet_of_the_bar_in_its_order_and_sections()
             assert entry.tag == f"{NS}button" and entry.get("onAction") == "Ribbon_GoTo", entry.get("id")
             assert entry.get("tag") == entry.get("label"), entry.get("id")
             found.append(("sheet", str(entry.get("tag"))))
-    assert found == expected and len(bar) == 31
+    assert found == expected and len(bar) == 32
     body = procedure_bodies(MAIN)["Ribbon_GoTo"]
     assert body == ["GoToSheet control.Tag"]
 
