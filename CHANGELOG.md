@@ -123,6 +123,9 @@ Unreleased describe integrated work, not a published version.
 
 ### Changed
 
+- The roadmap links the milestones after v0.4.0, created on GitHub on December 14, 2026 (v0.5.0,
+  v0.6.0, v0.7.0, v0.9.0 and v1.0.0, with their due dates), and records that the CSV import of
+  v0.5.0 (#524 to #529) is integrated through `release/v0.4.0` (#523).
 - The main command is **Run FRTB-ASA**, the name of the workbook, instead of **Run FRTB-SA** (#519):
   the ribbon button and its screentip, the buttons on `Control` and `Results`, the note the output
   sheets show before a run (`No results yet: press Run FRTB-ASA.`), the steps on `Home`, `README` and
