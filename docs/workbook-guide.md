@@ -6,7 +6,9 @@
 
 This document is authoritative for **how the workbook is built, laid out and
 used**. What it calculates is owned by the [methodology](methodology.md);
-what is checked by the [validation record](validation.md).
+what the run reads from each input sheet and writes to each output, column
+by column, by the [input and output contracts](contracts.md); what is
+checked by the [validation record](validation.md).
 
 ## Numeric cells and numeric text
 
@@ -17,16 +19,20 @@ have a locale-independent contract: optional sign, decimal point and optional
 must match and fit a VBA Double. Commas, grouping, currency/type suffixes,
 embedded whitespace, trailing junk and overflow are rejected rather than
 partly converted. Thus text `0,5` is rejected on every host; a numeric cell
-containing one half is supported on every host. Required key/value numeric
-parameters reject blank, error and nonnumeric values with key/sheet context.
-Every numeric value in a `P_*` table (risk weights, correlation matrices,
-liquidity horizons, DRC and RRAO weights, bucket numbers) and every entry of
-a `P_General` vertex list is required as well: a blank or nonnumeric value,
-an empty list or a blank list entry (`0.25,,1`, a trailing comma) stops the
-run and the `Log` names the sheet, table, data row and column, or the list.
-Tagged parameter tables reject blank keys in populated rows and completely
-blank rows followed by more data before the next tag; blank separator rows
-between tables remain valid (#48).
+containing one half is supported on every host. A setting or a parameter
+that is blank, not a number or otherwise against the rules of its table stops
+the run, and the `Log` names the sheet, the table and the row, the key or the
+list: the [contracts](contracts.md#settings-and-parameters) list every table
+of `Control` and the `P_*` sheets with its columns, its keys and the rules
+that stop the run (#48, #474). The run also stops on a table it cannot read
+in one way only (#491): a switch that is neither blank nor a flag such as
+`TRUE` or `FALSE`, a blank `REPORTING_CCY`, a key on two rows of a table of
+risk weights, buckets or correlations, a `GIRR_RW`, a table of buckets or a
+correlation matrix without rows, a vertex of `GIRR_TENORS` without a row in
+`GIRR_RW`, a correlation matrix with fewer columns than it needs, an equity
+bucket without a row in `EQ_GAMMA`, and `MIN_MATURITY` above `MAX_MATURITY`.
+Before, such a table gave a result from a value it does not state, or stopped
+the run with an error text that names no table.
 Every run clears the output sheets first and again when it fails, so a
 failed run shows "Run failed" on `Results` and leaves neither earlier nor
 partial capital behind (#45). **Clear outputs** and a failed run keep the
@@ -73,12 +79,16 @@ docs/          methodology, workbook guide, validation, assets
 | Module | Responsibility |
 | --- | --- |
 | `src/modules/CORE_Config` | Product name, sheet names, layout, palette, risk class codes, components, scenarios |
-| `src/modules/CORE_Util` | Sheet access, tagged parameter tables, conversions, table formatting, output placeholders, run log |
-| `src/modules/CORE_Params` | Control settings and `P_*` parameters; risk weight and correlation accessors |
+| `src/modules/CORE_Util` | Lookup in the parameter tables held in memory, conversions, lists, run log kept in memory |
+| `src/modules/CORE_Params` | Control settings and `P_*` parameters, loaded from the tables the input layer read; risk weight and correlation accessors |
 | `src/modules/CORE_SBM` | Delta, vega and curvature: validation, netting, bucket and cross-bucket aggregation |
 | `src/modules/CORE_DRC` | Default risk charge for non-securitizations |
 | `src/modules/CORE_RRAO` | Residual risk add-on |
-| `src/modules/M_Main` | `RunFRTB`, `RunFRTB_Silent`, `ClearOutputs`; Results and Out_Summary |
+| `src/modules/CORE_Total` | Total requirement: `RunTotal` finds the binding scenario and applies the multiplier of the sensitivities-based method and the multiplier of the total |
+| `src/modules/CORE_Input` | Input layer: `ReadInputRows` reads the rows of an input sheet into an array for a calculation module, and `ReadParameterTables` the tagged tables of `Control` and the `P_*` sheets |
+| `src/modules/CORE_Output` | Output layer: `WriteLog` writes the lines of the run to `Log` when a run or a validation ends, `WriteSbmBucketOutput` and `WriteSbmRiskClassOutput` write `Out_Buckets` and `Out_RiskClass` after the sensitivities-based method is calculated, `WriteDrcOutput` writes `Out_DRC` after the DRC is calculated, and `WriteSummaryOutput` and `WriteResultsOutput` write `Out_Summary` and `Results` after the total is calculated |
+| `src/modules/CORE_Sheet` | Sheet layer: sheet access, table formatting, output placeholders and the write windows that lift and restore the protection |
+| `src/modules/M_Main` | `RunFRTB`, `RunFRTB_Silent`, `ClearOutputs`, `ValidateInputs`, the ribbon callbacks and the button macros |
 | `src/modules/M_Setup` | `BuildWorkbook`, `FinishWorkbook`, `AddNavigationBars`, `ResetParameters`, `LoadSampleData` |
 | `src/modules/M_Dev` | `Dev_ExportModules`: export the modules back to their folders |
 | `tests/modules/TEST_Regression` | `Test_RunRegression`, `Test_RunRegression_Silent` |
@@ -219,35 +229,33 @@ empty template's extent.
 | --- | --- | --- |
 | Navy | `Home` | The start sheet, where the workbook opens: what it does, the steps of a run and every sheet with its role and a link |
 | Navy | `README` | How to use and the input conventions; the last sheet |
-| Gold | `Control` | Run settings (`[SETTINGS]`) and the buttons Run FRTB-SA, Clear outputs and Run regression test (development builds only: `-Production` leaves out `TEST_Regression`) |
-| Gold | `In_Delta`, `In_Vega`, `In_Curvature` | Sensitivity inputs (see [methodology](methodology.md#-inputs)) |
-| Gold | `In_DRC` | Positions: obligor, bucket (`CORP`, `SOV`, `LGM`), credit quality, seniority, notional, market value, maturity, optional LGD |
-| Gold | `In_RRAO` | Category (`EXOTIC`, `OTHER`) and gross notional |
-| Gold | `P_General`, `P_GIRR`, `P_CSR`, `P_EQ`, `P_COM`, `P_FX`, `P_DRC`, `P_RRAO` | Regulatory parameters in tagged tables (`[TAG]` heading, header row, data rows), with MAR references |
-| Blue | `Results` | Capital by risk class, component and scenario; the binding correlation scenario, SBM, DRC, RRAO and total; the run note, and a note when scenarios tie (#138) |
+| Gold | `Control` | Run settings (`[SETTINGS]`, [contract](contracts.md#control-settings-run-settings)) and the buttons Run FRTB-SA, Clear outputs and Run regression test (development builds only: `-Production` leaves out `TEST_Regression`) |
+| Gold | `In_Delta`, `In_Vega`, `In_Curvature` | Sensitivity inputs: the [contracts](contracts.md#inputs) have the columns and the rules, the [methodology](methodology.md#-inputs) the risk factors |
+| Gold | `In_DRC` | Default risk positions, one row per position of an obligor ([contract](contracts.md#in_drc-default-risk-positions)) |
+| Gold | `In_RRAO` | Residual risk positions: a category of `RRAO_RW` on `P_RRAO` and a gross notional ([contract](contracts.md#in_rrao-residual-risk-positions)) |
+| Gold | `P_General`, `P_GIRR`, `P_CSR`, `P_EQ`, `P_COM`, `P_FX`, `P_DRC`, `P_RRAO` | Regulatory parameters in tagged tables (`[TAG]` heading, header row, data rows), with CRR article references; the [contracts](contracts.md#settings-and-parameters) have the columns, the keys and the rules of each table |
+| Blue | `Results` | Capital by risk class, component and scenario; the binding correlation scenario, SBM, DRC, the RRAO before and after the multipliers of its categories, and the total; the run note, and a note when scenarios tie (#138) |
 | Blue | `Out_Summary` | Key/value results used by tests |
-| Blue | `Out_RiskClass` | Capital per risk class, component and scenario; `Alternative Sb used` flag |
-| Blue | `Out_Buckets` | `Kb`, `Sb`, risk factor count and notes (`ALT_SB`, `UP`/`DOWN`, `OTHER`) per bucket |
-| Blue | `Out_DRC` | Net long/short per obligor; HBR and charge per bucket |
-| Blue | `Log` | Every rejected input row with the reason, warnings and run status; `Row` and `Reference` name the sheet row and its ID, `Code`, `Field` and `Origin` the rule, the input column and the part of the run |
+| Blue | `Out_RiskClass` | Capital per risk class, component and scenario |
+| Blue | `Out_Buckets` | The aggregation of each bucket |
+| Blue | `Out_DRC` | Net long and short per obligor; hedge benefit ratio and requirement per bucket |
+| Blue | `Log` | Every rejected input row with the reason, warnings and run status |
 | Green | `Test_Expected` | Expected sample results, actual values and PASS/FAIL per item, with the area, description, source and source status of each |
 
-Input sheets are read from row 6 down to the first row whose `ID` and
-`Risk class` (second) columns are both blank. Invalid rows are skipped and
-logged on `Log`; check the error count on `Results` after every run.
+The [input and output contracts](contracts.md) name every column of the
+input and output sheets, the rows of `Results` and `Out_Summary`, which rows
+of an input sheet the run reads, and the rule, the code and the message of
+every row it rejects. Invalid rows are skipped and logged on `Log`; check the
+error count on `Results` after every run.
 
-`Log` has eight columns: `Level`, `Source`, `Message`, `Row`, `Reference`,
-`Code`, `Field` and `Origin`, as the findings of the reference template (#346).
-`ERROR` is red and `WARN` amber in the `Level` column. For a rejected input row,
-`Row` is its sheet row and `Reference` its `ID`, left blank when the row has
-none; for a finding about an obligor, `Reference` is the obligor; for a key
-that a parameter table repeats, it is the key. `Code` names the rule that the
-row broke, stable across versions, for example `SBM-GIRR-TENOR` or
-`DRC-SENIORITY-UNKNOWN`; `Field` is the caption of the input column the
-finding is about; `Origin` is the part of the run that found it, the part of
-the code before its first hyphen: `SBM`, `DRC`, `RRAO`, `PARAM` for a
-parameter table, or `RUN` for the lines of the run itself. The messages and
-the `Source` text are the same as before, so a filter on them keeps working. `Results` does
+`Log` has eight columns, `Level`, `Source`, `Message`, `Row`, `Reference`,
+`Code`, `Field` and `Origin`, as the findings of the reference template
+(#346). Its [contract](contracts.md#log-log) says what each column holds and
+when it is blank, and the [list of codes](contracts.md#log-codes) names every
+rule. `ERROR` is red and `WARN` amber in the `Level` column. A code is stable
+across versions, for example `SBM-GIRR-TENOR` or `DRC-SENIORITY-UNKNOWN`, and
+the messages and the `Source` text are the same as before the codes, so a
+filter on them keeps working. `Results` does
 not say whether its figures still match the inputs: edit an input, then run
 again. A line that said so would need a worksheet event or a fingerprint of
 every input cell, which a changed value of the same sum would defeat, and I
@@ -256,8 +264,8 @@ decided against both (#350).
 A key that repeats in the first column of a `Key | Value` table, which the run
 ignores with a warning, is highlighted in red where it is typed or pasted, also in
 the row directly below the table, which the run reads too. The
-rule is conditional formatting on the ten tables that `CORE_Params` reads that
-way (`SETTINGS`, `CORR_SCENARIOS`, `VEGA`, `VERTICES`, `GIRR_PARAMS`,
+rule is conditional formatting on the eleven tables that `CORE_Params` reads that
+way (`SETTINGS`, `CORR_SCENARIOS`, `VEGA`, `VERTICES`, `AGGREGATION`, `GIRR_PARAMS`,
 `CSR_PARAMS`, `EQ_PARAMS`, `COM_PARAMS`, `FX_PARAMS` and `DRC_PARAMS`). The keys
 are locked on a protected sheet, so a repeat appears only after the sheet is
 unprotected or a block is pasted over it. `tools/key_highlights.py` writes the
@@ -272,7 +280,7 @@ checks that it turns red.
 Each column header of the five input sheets carries a note, shown when the
 pointer rests on the header, that says what the column holds and which values
 the run accepts: the risk classes, buckets, qualifiers, sub-types and vertices,
-the definition of each amount and the paragraph of MAR21 to MAR23 it follows
+the definition of each amount and the CRR article it follows
 (#346). `M_Setup.InputNotes` holds the texts and `BuildInputSheet` writes them,
 so **Load sample data** writes them again; a protected sheet is opened for the
 notes and protected again. LibreOffice saves notes without their boxes, so
@@ -353,25 +361,34 @@ whatever the rules say.
 
 | Cells | Rule |
 | --- | --- |
-| `Control` switches | A drop-down of `TRUE` and `FALSE`; blank is accepted |
-| `Control` reporting currency | A warning unless the text has three letters |
-| `In_*` risk class | A drop-down of `GIRR`, `CSR_NS`, `EQ`, `COM` and `FX` |
-| `In_Delta`, `In_Vega`, `In_Curvature` bucket | `GIRR` and `FX`: a three-letter currency. `CSR_NS`, `EQ` and `COM`: a number of 1 or more |
-| `In_Delta`, `In_Vega`, `In_Curvature` sub-type | The sub-types the run accepts for the risk class: delta `GIRR` `YIELD`, `INFLATION` or `XCCY`, `CSR_NS` `BOND` or `CDS`, `EQ` `SPOT` or `REPO`; vega the same without `REPO`; curvature `GIRR` `YIELD` only. `COM` takes free text, `FX` none, and a blank takes the default |
-| Tenors, maturities, amounts, CVRs, LGD, notionals | Numbers only; tenors, maturities and the RRAO gross notional also zero or more |
-| `In_Curvature` references reporting ccy | A drop-down of `TRUE` and `FALSE` |
-| `In_DRC` bucket, credit quality, seniority and `In_RRAO` category | A drop-down of the keys in the tables of `P_DRC` and `P_RRAO`. A value that is not there yet only warns, so you can add the key to the table afterwards |
-| `P_*` numeric cells | Numbers only. A risk weight below zero and a correlation outside -1 to 1 only warn |
+| `Control` settings | The [contract of `[SETTINGS]`](contracts.md#control-settings-run-settings) says, in its column `Cell rule`, whether the cell of a setting refuses another value or only warns, and, in `Accepts`, what the run reads. The switches have a drop-down of `TRUE` and `FALSE` and accept a blank; the reporting currency warns unless the text has three letters; the multiplier of the total must be a number greater than zero |
+| `In_*` columns | The [contract](contracts.md#inputs) of each input sheet says, in its column `Cell rule`, which columns have a rule and whether it refuses another value or only warns, and, in `Accepts`, the values. The rules differ from the run only as described below |
+| `P_*` numeric cells | Numbers only. A risk weight below zero and a correlation outside -1 to 1 only warn in the cell. What the run does with each table is in the [contracts](contracts.md#settings-and-parameters) |
 
-The `ID`, `Qualifier`, `Obligor` and `Comment` columns have no rule: the run
-does not read the ID and the comment, and it reports a blank qualifier or
-obligor itself. Text lists are case-sensitive in Excel while the run ignores
-case, and a bucket number must be typed as a number, not as text.
+A cell rule is narrower or wider than the run in these places:
+
+- The bucket rule of `In_Delta`, `In_Vega` and `In_Curvature` takes any
+  three-letter text for `GIRR` and `FX`, and for `CSR_NS`, `EQ` and `COM` any
+  number of 1 or more or a text label of the class on its parameter sheet. A
+  number that is not a bucket of the class passes the rule, and the run
+  rejects the row. A bucket number must be typed as a number, not as text.
+- Text lists are case-sensitive in Excel while the run ignores case.
+- A value of the `In_DRC` bucket, credit quality and seniority and of the
+  `In_RRAO` category that is not yet a key of its table on `P_DRC` or
+  `P_RRAO` only warns, so you can add the key to the table afterwards.
+- The `ID`, `Qualifier`, `Obligor` and `Comment` columns have no rule: the
+  run does not read the ID and the comment, and it reports a blank qualifier
+  or obligor itself, as well as a GIRR cross-currency basis whose qualifier
+  is not a currency of `GIRR_XCCY_BASES` on `P_GIRR`.
+- A commodity tenor of 0 passes the rule: the run moves it to the vertex
+  `SPOT_VERTEX` names and logs a warning.
 
 `tools/input_validation.py` defines the rules once. `tools/build_template.py`
 writes them into the template after the headless build, and
 `tests/test_input_validation.py` pins them, evaluates their formulas in
-LibreOffice and compares their vocabularies with what the run accepts. The
+LibreOffice and compares their vocabularies with what the run accepts;
+`tests/test_contracts.py` compares the rule of every input column with its
+contract. The
 unattended Excel check `DATA_VALIDATION` reads every rule back in Excel. A
 workbook built with `-FromSource` has no rules, because it is not made from
 the template: build from the template for the workbook you use. **Load sample
@@ -410,7 +427,7 @@ on `Control`, the input sheets and the `P_*` sheets and then protects it. If you
 password of your own, a command stops with a message that names the sheets:
 remove the password and run again.
 
-The committed template carries the protection: `M_Setup` and `CORE_Util`
+The committed template carries the protection: `M_Setup` and `CORE_Sheet`
 apply it, `tools/template_presentation.py` writes what the headless build
 cannot (the actions of the input sheets and the locked structure), and
 `tests/test_template.py` asserts the locked and unlocked cells. A workbook

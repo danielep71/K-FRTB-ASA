@@ -3,7 +3,7 @@
   "description": "What an Excel evidence record of K-FRTB-ASA must contain; read by tools/check_excel_evidence.py (docs/EXCEL_EVIDENCE.md).",
   "repository": "danielep71/K-FRTB-ASA",
   "former_repositories": ["danielep71/K-FRTB-SA"],
-  "regression_items": 52,
+  "regression_items": 55,
   "required_references": [
     "Visual Basic For Applications",
     "Microsoft Excel 16.0 Object Library",

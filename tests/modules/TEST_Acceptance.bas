@@ -11,7 +11,7 @@ Option Explicit
 '   (#274): the sample run, the state after a failed run and after Clear
 '   outputs (#85), the place and macro of every button, a click on each and
 '   its pressed look (#436), numeric text with a comma and with a point, the rejection
-'   of sub-types MAR21 does not define (#245, #276), the frozen panes, the
+'   of sub-types the CRR does not define (#245, #276), the frozen panes, the
 '   autofilters, the width of the Control descriptions (#203), the values
 '   Excel displays, the absence of dates and the view of every sheet (#206,
 '   #316), the data validation of the input and parameter sheets (#348), the
@@ -42,7 +42,7 @@ Option Explicit
 '   other checks still run. No dialog is shown.
 '
 ' DEPENDENCIES
-'   CORE_Config, CORE_Util, M_Main, M_Setup (ManagedSheets),
+'   CORE_Config, CORE_Sheet, CORE_Util, M_Main, M_Setup (ManagedSheets),
 '   TEST_AcceptanceData.
 '
 ' NOTES
@@ -298,7 +298,7 @@ Public Sub Test_TimeNavigationToggle()
 '   None. An error stops the macro.
 '
 ' DEPENDENCIES
-'   BeginWrite, EndWrite (CORE_Util); SetNavigationVisible (M_Setup).
+'   BeginWrite, EndWrite (CORE_Sheet); SetNavigationVisible (M_Setup).
 '
 ' NOTES
 '   Excel only; the shapes and the columns are the ones of Excel. Run it on a workbook just
@@ -495,7 +495,7 @@ Private Sub RunCheck(ByVal checkName As String)
 '   FAIL with the text "Error <number>: <description>". Nothing is raised.
 '
 ' DEPENDENCIES
-'   The twenty Check functions, CloseWriteWindows (CORE_Util), mReport.
+'   The twenty Check functions, CloseWriteWindows (CORE_Sheet), mReport.
 '
 ' NOTES
 '   CloseWriteWindows is called because a check may fail inside a write window.
@@ -695,7 +695,7 @@ Private Sub WriteReport()
 '   None. Errors are not handled here.
 '
 ' DEPENDENCIES
-'   BeginWrite, EndWrite, SheetExists, GetSheet (CORE_Util); mReport,
+'   BeginWrite, EndWrite, SheetExists, GetSheet (CORE_Sheet); mReport,
 '   SH_ACCEPTANCE, ThisWorkbook.
 '
 ' NOTES
@@ -2161,7 +2161,7 @@ Private Function CheckSubTypes(ByRef detail As String) As String
 '                        CHECK THE UNDEFINED SUB-TYPES
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Adds rows whose sub-type MAR21 does not define, runs, and checks that each is
+'   Adds rows whose sub-type the CRR does not define, runs, and checks that each is
 '   rejected with its message while the results stay those of the sample
 '   (#245).
 '

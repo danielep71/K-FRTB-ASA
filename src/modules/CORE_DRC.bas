@@ -23,8 +23,8 @@ Option Private Module
 '   Nothing at module level
 '
 ' BEHAVIOR
-'   Reads the positions of In_DRC, writes the obligor and bucket tables to Out_DRC,
-'   logs the rows it rejects and keeps the total of the last run.
+'   Works on the rows of In_DRC that the caller passes, logs the rows it rejects and
+'   keeps the total, the obligor rows and the bucket rows of the last run.
 '
 ' ERROR POLICY
 '   Invalid rows are logged as ERROR and skipped. An obligor split across buckets is
@@ -35,31 +35,43 @@ Option Private Module
 '   CORE_Config, CORE_Util, CORE_Params (the parameters must be loaded).
 '
 ' NOTES
-'   Reference: Basel Framework MAR22.10-MAR22.26.
+'   Reference: CRR Articles 325w-325y.
 '
 '   The module also runs in LibreOffice Calc with VBA support for the automated
 '   tests. It needs no references beyond the defaults.
 '
+'   The module does not reach a worksheet (#475): the caller reads the rows with
+'   CORE_Input.ReadInputRows and passes them to RunDRC, and
+'   CORE_Output.WriteDrcOutput writes Out_DRC from the rows the module keeps.
+'
 ' PUBLIC SURFACE
-'   RunDRC, which with validateOnly stops after the validation (#346); DrcTotal.
+'   RunDRC, which with validateOnly stops after the validation (#346); DrcTotal;
+'   DrcObligorRows; DrcBucketRows; DRC_INPUT_COLUMNS, DRC_OBLIGOR_COLUMNS and
+'   DRC_BUCKET_COLUMNS.
 '
 ' STATE OWNERSHIP
-'   Owns the total of the last run. Reads In_DRC; writes Out_DRC and logs rejected
-'   rows.
+'   Owns the total, the obligor rows and the bucket rows of the last run. Logs
+'   rejected rows.
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-13
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
-' PRIVATE CONSTANTS
+' PUBLIC CONSTANTS
 '------------------------------------------------------------------------------
-    Private Const DRC_BUCKET_COL    As Long = 8 'Bucket table: 8th table column (J)
+    Public Const DRC_INPUT_COLUMNS      As Long = 9 'Columns of In_DRC the calculation reads, from the ID to the LGD
+    Public Const DRC_OBLIGOR_COLUMNS    As Long = 6 'Obligor row: obligor, bucket, credit quality, RW, net long, net short
+    Public Const DRC_BUCKET_COLUMNS     As Long = 7 'Bucket row: bucket, net long and short, HBR, weighted long and short, DRC
 
 '------------------------------------------------------------------------------
 ' PRIVATE STATE
 '------------------------------------------------------------------------------
-    Private mTotal  As Double   'DRC of the last run
+    Private mTotal          As Double   'DRC of the last run
+    Private mObligorRows()  As Variant  'Obligor rows of the last run (1 To mObligorCount, 1 To DRC_OBLIGOR_COLUMNS)
+    Private mObligorCount   As Long     'Number of obligor rows
+    Private mBucketRows()   As Variant  'Bucket rows of the last run (1 To mBucketCount, 1 To DRC_BUCKET_COLUMNS)
+    Private mBucketCount    As Long     'Number of bucket rows
 
 Public Function DrcTotal() As Double
 
@@ -103,56 +115,170 @@ Public Function DrcTotal() As Double
 
 End Function
 
-Public Sub RunDRC(Optional ByVal validateOnly As Variant)
+Public Function DrcObligorRows(ByRef rowCount As Long) As Variant
+
+'
+'------------------------------------------------------------------------------
+'                        RETURN THE LAST OBLIGOR ROWS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the obligor rows of the last RunDRC call, for the obligor table of
+'   Out_DRC.
+'
+' WHY THIS EXISTS
+'   RunDRC does not reach a worksheet (#475); the output layer reads the rows here
+'   and writes them.
+'
+' INPUTS
+'   rowCount
+'     Receives the number of obligor rows
+'
+' RETURNS
+'   An array (1 To rowCount, 1 To DRC_OBLIGOR_COLUMNS) of the obligor, its bucket,
+'   its credit quality, its risk weight, its net long and its net short. Empty when
+'   there is no row.
+'
+' BEHAVIOR
+'   Returns the rows the module keeps. There is none before the first run, after a
+'   call with validateOnly and when no position is valid.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-13
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return the count and, when there are rows, the rows
+        rowCount = mObligorCount
+        If mObligorCount > 0 Then DrcObligorRows = mObligorRows
+
+End Function
+
+Public Function DrcBucketRows(ByRef rowCount As Long) As Variant
+
+'
+'------------------------------------------------------------------------------
+'                         RETURN THE LAST BUCKET ROWS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the bucket rows of the last RunDRC call, for the bucket table of
+'   Out_DRC.
+'
+' WHY THIS EXISTS
+'   RunDRC does not reach a worksheet (#475); the output layer reads the rows here
+'   and writes them.
+'
+' INPUTS
+'   rowCount
+'     Receives the number of bucket rows
+'
+' RETURNS
+'   An array (1 To rowCount, 1 To DRC_BUCKET_COLUMNS) of the bucket, its net long,
+'   its net short, its hedge benefit ratio, its risk-weighted long, its
+'   risk-weighted short and its charge. Empty when there is no row.
+'
+' BEHAVIOR
+'   Returns the rows the module keeps, one per bucket of the parameters. There is
+'   none before the first run and after a call with validateOnly.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-13
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return the count and, when there are rows, the rows
+        rowCount = mBucketCount
+        If mBucketCount > 0 Then DrcBucketRows = mBucketRows
+
+End Function
+
+Public Sub RunDRC( _
+    ByRef inputRows As Variant, _
+    ByVal rowCount As Long, _
+    Optional ByVal validateOnly As Variant)
 
 '
 '------------------------------------------------------------------------------
 '                              CALCULATE THE DRC
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Calculates the DRC of the positions of In_DRC, writes the obligor and bucket tables
-'   to Out_DRC and stores the total.
+'   Calculates the DRC of the positions of In_DRC, keeps the obligor and bucket rows
+'   that Out_DRC shows and stores the total.
 '
 ' WHY THIS EXISTS
 '   The run needs the charge for the capital total, and a position that cannot be
 '   used must show in the Log and not stop the run.
 '
 ' INPUTS
+'   inputRows
+'     Rows of In_DRC as CORE_Input.ReadInputRows returns them: an array (1 To
+'     rowCount, 1 To DRC_INPUT_COLUMNS) of the ID, the obligor, the bucket, the credit
+'     quality, the seniority, the notional, the market value, the maturity and the
+'     LGD of each row; it is not read when rowCount is 0
+'
+'   rowCount
+'     Number of rows
+'
 '   validateOnly
 '     Optional; True stops after the positions are validated and grouped by obligor, so
-'     that every finding is on Log and nothing is calculated or written (#346). A
+'     that every finding is logged and nothing is calculated or kept (#346). A
 '     Variant, because LibreOffice does not give an omitted typed argument its default.
 '
 ' RETURNS
-'   Nothing. The total is read with DrcTotal.
+'   Nothing. The total is read with DrcTotal, the rows with DrcObligorRows and
+'   DrcBucketRows.
 '
 ' BEHAVIOR
 '   In order:
-'     - counts the rows of In_DRC
 '     - validates each position and computes its gross jump-to-default scaled by
-'       maturity (MAR22.11-MAR22.18)
-'     - groups the positions by obligor: one bucket each (MAR22.22), the worst credit
-'       quality when positions differ (MAR22.24)
-'     - nets long and short per obligor by seniority (MAR22.19-MAR22.21)
+'       maturity (CRR Articles 325w and 325x(2)-(4))
+'     - groups the positions by obligor: one bucket each (CRR Article 325y(3)), the
+'       worst credit quality when positions differ (a reading of Article 325y(1); #142)
+'     - nets long and short per obligor by seniority (CRR Article 325x(1))
 '     - sums the obligors into buckets, applies the hedge benefit ratio and adds the
-'       bucket charges (MAR22.22-MAR22.26)
+'       bucket charges (CRR Article 325y(3)-(5))
+'     - keeps one row per obligor and one row per bucket, with its charge, for the
+'       output layer
+'   A finding of a row names the sheet row, the first data row for row 1, and the ID
+'   of the row.
 '
 ' ERROR POLICY
-'   Does not raise for a bad row. Errors from the callees (for example a missing
-'   sheet) are not handled here.
+'   Does not raise for a bad row. Errors from the callees are not handled here.
 '
 ' DEPENDENCIES
-'   CORE_Util (GetSheet, TableCell, LogMessage and the other helpers), CORE_Params (the
-'   Drc* accessors), WriteDrcOutput, WriteBucketHeader, FormatBucketRows, MaxL.
+'   CORE_Util (LogMessage, RowId and the conversions), CORE_Params (the Drc*
+'   accessors), MaxL.
 '
 ' NOTES
-'   The parameters must be loaded before the call.
+'   The parameters must be loaded before the call. The procedure does not reach a
+'   worksheet (#475).
 '
 '   Ranks run from the most junior (1) to the most senior; unused shorts carry
 '   upward.
 '
 ' UPDATED
-'   2026-12-04
+'   2026-12-13
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -161,13 +287,13 @@ Public Sub RunDRC(Optional ByVal validateOnly As Variant)
     Const PROC_NAME             As String = "CORE_DRC.RunDRC"
 
     'Input rows
-    Dim InputSheet              As Object        'In_DRC sheet
-    Dim RowIndex                As Long          'Row being read
+    Dim RowIndex                As Long          'Sheet row of the row being read
     Dim Source                  As String        'Row reference for the Log
+    Dim Reference               As String        'ID of the row for the Log
     Dim RowIsValid              As Boolean       'True while the row is usable
     Dim Found                   As Boolean       'True when a lookup found its key
     Dim PositionCount           As Long          'Rows, then valid positions
-    Dim Index                   As Long          'Loop counter
+    Dim Index                   As Long          'Loop counter; in the validation, row of inputRows being read
     Dim KeptCount               As Long          'Positions or obligors kept
     Dim ObligorIndex            As Long          'Obligor being read
     Dim ObligorCount            As Long          'Number of obligors
@@ -214,29 +340,22 @@ Public Sub RunDRC(Optional ByVal validateOnly As Variant)
     Dim BucketWeightedShort()   As Double        'Risk-weighted short of each bucket
     Dim Hbr                     As Double        'Hedge benefit ratio
     Dim BucketCharge            As Double        'Charge of one bucket
-    Dim BucketSheet             As Object        'Out_DRC sheet
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
 '------------------------------------------------------------------------------
-    'Start the total at zero
+    'Start the total at zero and drop the rows of an earlier run
         mTotal = 0#
-    'Locate the input sheet
-        Set InputSheet = GetSheet(SH_IN_DRC)
+        mObligorCount = 0
+        mBucketCount = 0
     'Read the highest seniority rank
         MaxRank = DrcMaxRank()
 
 '------------------------------------------------------------------------------
-' COUNT ROWS
+' SIZE THE POSITIONS
 '------------------------------------------------------------------------------
-    'Count the rows up to the first row whose first two columns are blank
-        PositionCount = 0
-        RowIndex = LAYOUT_FIRST_DATA_ROW
-        Do While Not (IsBlank(TableCell(InputSheet, RowIndex, 1).Value) And _
-            IsBlank(TableCell(InputSheet, RowIndex, 2).Value))
-            PositionCount = PositionCount + 1
-            RowIndex = RowIndex + 1
-        Loop
+    'Size the position arrays for every row
+        PositionCount = rowCount
         ReDim PosObligor(1 To MaxL(PositionCount, 1))
         ReDim PosBucket(1 To MaxL(PositionCount, 1))
         ReDim PosQuality(1 To MaxL(PositionCount, 1))
@@ -246,60 +365,63 @@ Public Sub RunDRC(Optional ByVal validateOnly As Variant)
 '------------------------------------------------------------------------------
 ' VALIDATE POSITIONS
 '------------------------------------------------------------------------------
-    'Gross JTD per position (MAR22.11-MAR22.13) and maturity scaling (MAR22.15-MAR22.18)
+    'Gross JTD per position (CRR Article 325w) and maturity scaling (CRR Article 325x(2)-(4))
         KeptCount = 0
-        For RowIndex = LAYOUT_FIRST_DATA_ROW To LAYOUT_FIRST_DATA_ROW + PositionCount - 1
+        For Index = 1 To rowCount
+            RowIndex = LAYOUT_FIRST_DATA_ROW + Index - 1
             Source = SH_IN_DRC & " row " & RowIndex
-            Obligor = ToText(TableCell(InputSheet, RowIndex, 2).Value)
-            Bucket = ToText(TableCell(InputSheet, RowIndex, 3).Value)
-            Quality = ToText(TableCell(InputSheet, RowIndex, 4).Value)
-            Seniority = ToText(TableCell(InputSheet, RowIndex, 5).Value)
+            Reference = RowId(inputRows(Index, 1))
+            Obligor = ToText(inputRows(Index, 2))
+            Bucket = ToText(inputRows(Index, 3))
+            Quality = ToText(inputRows(Index, 4))
+            Seniority = ToText(inputRows(Index, 5))
             RowIsValid = True
             If Obligor = vbNullString Then
-                LogMessage "ERROR", Source, "Obligor is required; row skipped", findingCode:="DRC-OBLIGOR-REQUIRED", findingField:="Obligor"
+                LogMessage "ERROR", Source, "Obligor is required; row skipped", _
+                    findingReference:=Reference, findingCode:="DRC-OBLIGOR-REQUIRED", findingField:="Obligor"
                 RowIsValid = False
             ElseIf Not IsValidDrcBucket(Bucket) Then
                 LogMessage "ERROR", Source, "Invalid DRC bucket '" & Bucket & "'; row skipped", _
-                    findingCode:="DRC-BUCKET-INVALID", findingField:="Bucket"
+                    findingReference:=Reference, findingCode:="DRC-BUCKET-INVALID", findingField:="Bucket"
                 RowIsValid = False
             ElseIf DrcSeniorityRank(Seniority) = 0 Then
                 LogMessage "ERROR", Source, "Unknown seniority '" & Seniority & "'; row skipped", _
-                    findingCode:="DRC-SENIORITY-UNKNOWN", findingField:="Seniority"
+                    findingReference:=Reference, findingCode:="DRC-SENIORITY-UNKNOWN", findingField:="Seniority"
                 RowIsValid = False
-            ElseIf Not IsNumber(TableCell(InputSheet, RowIndex, 6).Value) Or _
-                Not IsNumber(TableCell(InputSheet, RowIndex, 7).Value) Then
+            ElseIf Not IsNumber(inputRows(Index, 6)) Or _
+                Not IsNumber(inputRows(Index, 7)) Then
                 LogMessage "ERROR", Source, "Notional and market value must be numeric; row skipped", _
-                    findingCode:="DRC-AMOUNT-NOT-NUMERIC", _
-                    findingField:=IIf(IsNumber(TableCell(InputSheet, RowIndex, 6).Value), "MarketValue", "Notional")
+                    findingReference:=Reference, findingCode:="DRC-AMOUNT-NOT-NUMERIC", _
+                    findingField:=IIf(IsNumber(inputRows(Index, 6)), "MarketValue", "Notional")
                 RowIsValid = False
-            ElseIf Not IsBlankOrNumber(TableCell(InputSheet, RowIndex, 8).Value) Then
+            ElseIf Not IsBlankOrNumber(inputRows(Index, 8)) Then
                 ' Blank means one year; text must not be read as zero and floored to three months
                 LogMessage "ERROR", Source, "Maturity is not numeric; row skipped", _
-                    findingCode:="DRC-MATURITY-NOT-NUMERIC", findingField:="Maturity"
+                    findingReference:=Reference, findingCode:="DRC-MATURITY-NOT-NUMERIC", findingField:="Maturity"
                 RowIsValid = False
-            ElseIf Not IsBlankOrNumber(TableCell(InputSheet, RowIndex, 9).Value) Then
+            ElseIf Not IsBlankOrNumber(inputRows(Index, 9)) Then
                 LogMessage "ERROR", Source, "LGD override is not numeric; row skipped", _
-                    findingCode:="DRC-LGD-NOT-NUMERIC", findingField:="LGD"
+                    findingReference:=Reference, findingCode:="DRC-LGD-NOT-NUMERIC", findingField:="LGD"
                 RowIsValid = False
-            ElseIf Seniority = "EQUITY" And Not IsAllowedEquityMaturity(TableCell(InputSheet, RowIndex, 8).Value) Then
-                ' MAR22.16 and its FAQ: cash equity is three months or at least one year
-                LogMessage "ERROR", Source, "Cash equity maturity must be three months or at least one year (MAR22.16); row skipped", _
-                    findingCode:="DRC-EQUITY-MATURITY", findingField:="Maturity"
+            ElseIf Seniority = "EQUITY" And Not IsAllowedEquityMaturity(inputRows(Index, 8)) Then
+                ' CRR Article 325x(4): cash equity is three months or one year, unless EQUITY_ANY_MATURITY is on
+                LogMessage "ERROR", Source, "Cash equity maturity must be three months or at least one year (CRR Article 325x(4)); row skipped", _
+                    findingReference:=Reference, findingCode:="DRC-EQUITY-MATURITY", findingField:="Maturity"
                 RowIsValid = False
             Else
                 DrcRiskWeight Quality, Found
                 If Not Found Then
                     LogMessage "ERROR", Source, "Unknown credit quality '" & Quality & "'; row skipped", _
-                        findingCode:="DRC-QUALITY-UNKNOWN", findingField:="CreditQuality"
+                        findingReference:=Reference, findingCode:="DRC-QUALITY-UNKNOWN", findingField:="CreditQuality"
                     RowIsValid = False
                 End If
             End If
             If RowIsValid Then
-                Notional = ToDouble(TableCell(InputSheet, RowIndex, 6).Value, 0#)
-                MarketValue = ToDouble(TableCell(InputSheet, RowIndex, 7).Value, 0#)
-                Maturity = ToDouble(TableCell(InputSheet, RowIndex, 8).Value, DrcMaxMaturity())
-                If IsNumber(TableCell(InputSheet, RowIndex, 9).Value) Then
-                    Lgd = ToDouble(TableCell(InputSheet, RowIndex, 9).Value, 0#)
+                Notional = ToDouble(inputRows(Index, 6), 0#)
+                MarketValue = ToDouble(inputRows(Index, 7), 0#)
+                Maturity = ToDouble(inputRows(Index, 8), DrcMaxMaturity())
+                If IsNumber(inputRows(Index, 9)) Then
+                    Lgd = ToDouble(inputRows(Index, 9), 0#)
                 Else
                     Lgd = DrcLGD(Seniority, Found)
                 End If
@@ -318,14 +440,14 @@ Public Sub RunDRC(Optional ByVal validateOnly As Variant)
                 PosRank(KeptCount) = DrcSeniorityRank(Seniority)
                 PosJtd(KeptCount) = Jtd * MaturityWeight
             End If
-        Next RowIndex
+        Next Index
         PositionCount = KeptCount
 
 '------------------------------------------------------------------------------
 ' GROUP BY OBLIGOR
 '------------------------------------------------------------------------------
-    'One bucket per obligor (MAR22.22), and the worst credit quality, the one with the
-    'highest risk weight, when positions differ (MAR22.24)
+    'One bucket per obligor (CRR Article 325y(3)), and the worst credit quality, the one with
+    'the highest risk weight, when positions differ (a reading of Article 325y(1); #142)
         Set ObligorKeys = New Collection
         ObligorCount = 0
         ReDim ObligorName(1 To MaxL(PositionCount, 1))
@@ -357,7 +479,7 @@ Public Sub RunDRC(Optional ByVal validateOnly As Variant)
         For ObligorIndex = 1 To ObligorCount
             If ObligorSplit(ObligorIndex) Then
                 LogMessage "ERROR", SH_IN_DRC, "Obligor " & ObligorName(ObligorIndex) & _
-                    " has positions in several buckets (MAR22.22); its positions are skipped", , _
+                    " has positions in several buckets (CRR Article 325y(3)); its positions are skipped", , _
                     ObligorName(ObligorIndex), findingCode:="DRC-OBLIGOR-SPLIT", findingField:="Bucket"
             Else
                 If ObligorMixed(ObligorIndex) Then
@@ -380,7 +502,7 @@ Public Sub RunDRC(Optional ByVal validateOnly As Variant)
 '------------------------------------------------------------------------------
 ' NET LONG AND SHORT
 '------------------------------------------------------------------------------
-    'Net long/short per obligor (MAR22.19-22.21): a short offsets a long only when it ranks
+    'Net long/short per obligor (CRR Article 325x(1)): a short offsets a long only when it ranks
     'the same as, or junior to, the long. Ranks run from the most junior (1) to the most
     'senior; unused shorts carry upward.
         ReDim ObligorRW(1 To MaxL(ObligorCount, 1))
@@ -412,7 +534,7 @@ Public Sub RunDRC(Optional ByVal validateOnly As Variant)
 '------------------------------------------------------------------------------
 ' AGGREGATE THE BUCKETS
 '------------------------------------------------------------------------------
-    'Sum the obligors into buckets (MAR22.22-22.26)
+    'Sum the obligors into buckets (CRR Article 325y(3)-(5))
         BucketCount = DrcBucketCount()
         ReDim BucketLong(1 To BucketCount)
         ReDim BucketShort(1 To BucketCount)
@@ -429,12 +551,23 @@ Public Sub RunDRC(Optional ByVal validateOnly As Variant)
         Next ObligorIndex
 
 '------------------------------------------------------------------------------
-' WRITE THE OUTPUT
+' KEEP THE RESULTS
 '------------------------------------------------------------------------------
-    'Write the obligor table, then the bucket table with its charge
-        WriteDrcOutput ObligorCount, ObligorName, ObligorBucket, ObligorQuality, ObligorRW, ObligorLong, ObligorShort
-        Set BucketSheet = GetSheet(SH_OUT_DRC)
-        WriteBucketHeader BucketSheet
+    'Keep one row per obligor for the output layer
+        If ObligorCount > 0 Then
+            ReDim mObligorRows(1 To ObligorCount, 1 To DRC_OBLIGOR_COLUMNS)
+            For ObligorIndex = 1 To ObligorCount
+                mObligorRows(ObligorIndex, 1) = ObligorName(ObligorIndex)
+                mObligorRows(ObligorIndex, 2) = ObligorBucket(ObligorIndex)
+                mObligorRows(ObligorIndex, 3) = ObligorQuality(ObligorIndex)
+                mObligorRows(ObligorIndex, 4) = ObligorRW(ObligorIndex)
+                mObligorRows(ObligorIndex, 5) = ObligorLong(ObligorIndex)
+                mObligorRows(ObligorIndex, 6) = ObligorShort(ObligorIndex)
+            Next ObligorIndex
+        End If
+        mObligorCount = ObligorCount
+    'Charge each bucket with its hedge benefit ratio, add the charges and keep one row per bucket
+        ReDim mBucketRows(1 To BucketCount, 1 To DRC_BUCKET_COLUMNS)
         For Index = 1 To BucketCount
             If BucketLong(Index) + BucketShort(Index) > 0# Then
                 Hbr = BucketLong(Index) / (BucketLong(Index) + BucketShort(Index))
@@ -443,229 +576,15 @@ Public Sub RunDRC(Optional ByVal validateOnly As Variant)
             End If
             BucketCharge = MaxD(BucketWeightedLong(Index) - Hbr * BucketWeightedShort(Index), 0#)
             mTotal = mTotal + BucketCharge
-            TableCell(BucketSheet, LAYOUT_HEADER_ROW + Index, DRC_BUCKET_COL + 0).Value = DrcBucketName(Index)
-            TableCell(BucketSheet, LAYOUT_HEADER_ROW + Index, DRC_BUCKET_COL + 1).Value = BucketLong(Index)
-            TableCell(BucketSheet, LAYOUT_HEADER_ROW + Index, DRC_BUCKET_COL + 2).Value = BucketShort(Index)
-            TableCell(BucketSheet, LAYOUT_HEADER_ROW + Index, DRC_BUCKET_COL + 3).Value = Hbr
-            TableCell(BucketSheet, LAYOUT_HEADER_ROW + Index, DRC_BUCKET_COL + 4).Value = BucketWeightedLong(Index)
-            TableCell(BucketSheet, LAYOUT_HEADER_ROW + Index, DRC_BUCKET_COL + 5).Value = BucketWeightedShort(Index)
-            TableCell(BucketSheet, LAYOUT_HEADER_ROW + Index, DRC_BUCKET_COL + 6).Value = BucketCharge
+            mBucketRows(Index, 1) = DrcBucketName(Index)
+            mBucketRows(Index, 2) = BucketLong(Index)
+            mBucketRows(Index, 3) = BucketShort(Index)
+            mBucketRows(Index, 4) = Hbr
+            mBucketRows(Index, 5) = BucketWeightedLong(Index)
+            mBucketRows(Index, 6) = BucketWeightedShort(Index)
+            mBucketRows(Index, 7) = BucketCharge
         Next Index
-        FormatBucketRows BucketSheet, BucketCount
-
-End Sub
-
-Private Sub WriteDrcOutput(ByVal nObl As Long, ByRef oName() As String, ByRef oBucket() As String, _
-                           ByRef oQuality() As String, ByRef oRW() As Double, _
-                           ByRef oLong() As Double, ByRef oShort() As Double)
-'
-'------------------------------------------------------------------------------
-'                           WRITE THE OBLIGOR TABLE
-'------------------------------------------------------------------------------
-' PURPOSE
-'   Writes the obligor table of Out_DRC: obligor, bucket, credit quality, risk weight, net
-'   long and net short.
-'
-' WHY THIS EXISTS
-'   The obligor table shows how the positions net before the buckets add them.
-'
-' INPUTS
-'   nObl
-'     Number of obligors to write
-'
-'   oName, oBucket, oQuality, oRW, oLong, oShort
-'     The obligor arrays, indexed 1 to nObl
-'
-' RETURNS
-'   Nothing
-'
-' BEHAVIOR
-'   Clears the table area of Out_DRC, writes the header and one row per obligor, then
-'   formats the rows and shows the risk weight as a percentage.
-'
-' ERROR POLICY
-'   Formatting errors are ignored (On Error Resume Next).
-'
-' DEPENDENCIES
-'   GetSheet, ClearTableArea, WriteTableHeader, TableCell, FormatDataRows (CORE_Util).
-'
-' NOTES
-'   None
-'
-' UPDATED
-'   2026-11-20
-'------------------------------------------------------------------------------
-
-'------------------------------------------------------------------------------
-' DECLARE
-'------------------------------------------------------------------------------
-    Const PROC_NAME             As String = "CORE_DRC.WriteDrcOutput"
-
-    Dim OutputSheet             As Object        'Out_DRC sheet
-    Dim ObligorIndex            As Long          'Obligor being written
-
-'------------------------------------------------------------------------------
-' INITIALIZE
-'------------------------------------------------------------------------------
-    'Locate the output sheet
-        Set OutputSheet = GetSheet(SH_OUT_DRC)
-    'Clear the table area
-        ClearTableArea OutputSheet
-    'Write the header
-        WriteTableHeader OutputSheet, LAYOUT_HEADER_ROW, _
-            Array("Obligor", "Bucket", "CreditQuality", "RW", "NetLong", "NetShort"), COLOR_OUTPUT_HEADER
-
-'------------------------------------------------------------------------------
-' WRITE ROWS
-'------------------------------------------------------------------------------
-    'Write one row per obligor
-        For ObligorIndex = 1 To nObl
-            TableCell(OutputSheet, LAYOUT_HEADER_ROW + ObligorIndex, 1).Value = oName(ObligorIndex)
-            TableCell(OutputSheet, LAYOUT_HEADER_ROW + ObligorIndex, 2).Value = oBucket(ObligorIndex)
-            TableCell(OutputSheet, LAYOUT_HEADER_ROW + ObligorIndex, 3).Value = oQuality(ObligorIndex)
-            TableCell(OutputSheet, LAYOUT_HEADER_ROW + ObligorIndex, 4).Value = oRW(ObligorIndex)
-            TableCell(OutputSheet, LAYOUT_HEADER_ROW + ObligorIndex, 5).Value = oLong(ObligorIndex)
-            TableCell(OutputSheet, LAYOUT_HEADER_ROW + ObligorIndex, 6).Value = oShort(ObligorIndex)
-        Next ObligorIndex
-
-'------------------------------------------------------------------------------
-' FORMAT
-'------------------------------------------------------------------------------
-    'Format the data rows
-        FormatDataRows OutputSheet, LAYOUT_FIRST_DATA_ROW, LAYOUT_HEADER_ROW + nObl, 6, 5, "#,##0", False
-    'Show the risk weight as a percentage; ignore formatting errors
-        On Error Resume Next
-        If nObl > 0 Then
-            OutputSheet.Range(TableCell(OutputSheet, LAYOUT_FIRST_DATA_ROW, 4), _
-                TableCell(OutputSheet, LAYOUT_HEADER_ROW + nObl, 4)).NumberFormat = "0.0%"
-        End If
-        On Error GoTo 0
-
-End Sub
-
-Private Sub WriteBucketHeader(ByVal ws As Object)
-
-'
-'------------------------------------------------------------------------------
-'                        WRITE THE BUCKET TABLE HEADER
-'------------------------------------------------------------------------------
-' PURPOSE
-'   Writes and formats the header of the bucket table of Out_DRC.
-'
-' WHY THIS EXISTS
-'   The bucket table sits to the right of the obligor table, from column
-'   DRC_BUCKET_COL of the table area (column J), and needs its own header.
-'
-' INPUTS
-'   ws
-'     Out_DRC sheet
-'
-' RETURNS
-'   Nothing
-'
-' BEHAVIOR
-'   Writes the seven column captions, then applies the header font, fill, alignment and
-'   borders.
-'
-' ERROR POLICY
-'   Formatting errors are ignored (On Error Resume Next).
-'
-' DEPENDENCIES
-'   TableCell, HeaderCaption, FormatBorders (CORE_Util).
-'
-' NOTES
-'   None
-'
-' UPDATED
-'   2026-11-20
-'------------------------------------------------------------------------------
-
-'------------------------------------------------------------------------------
-' DECLARE
-'------------------------------------------------------------------------------
-    Const PROC_NAME             As String = "CORE_DRC.WriteBucketHeader"
-
-    Dim Headers                 As Variant       'Column captions
-    Dim ColumnIndex             As Long          'Column being written
-
-'------------------------------------------------------------------------------
-' WRITE CAPTIONS
-'------------------------------------------------------------------------------
-    'Write the caption of each of the seven columns
-        Headers = Array("Bucket", "NetLong", "NetShort", "HBR", "WeightedLong", "WeightedShort", "DRC")
-        For ColumnIndex = 0 To 6
-            TableCell(ws, LAYOUT_HEADER_ROW, DRC_BUCKET_COL + ColumnIndex).Value = HeaderCaption(Headers(ColumnIndex))
-        Next ColumnIndex
-
-'------------------------------------------------------------------------------
-' FORMAT HEADER
-'------------------------------------------------------------------------------
-    'Format the header cells; ignore formatting errors, then draw the borders
-        On Error Resume Next
-        With ws.Range(TableCell(ws, LAYOUT_HEADER_ROW, DRC_BUCKET_COL), _
-            TableCell(ws, LAYOUT_HEADER_ROW, DRC_BUCKET_COL + 6))
-            .Font.Bold = True
-            .Font.Size = HEADER_FONT_SIZE
-            .Font.Color = COLOR_WHITE
-            .Interior.Color = COLOR_OUTPUT_HEADER
-            .VerticalAlignment = -4108
-            .HorizontalAlignment = -4108
-            .WrapText = True
-        End With
-        On Error GoTo 0
-        FormatBorders ws.Range(TableCell(ws, LAYOUT_HEADER_ROW, DRC_BUCKET_COL), _
-            TableCell(ws, LAYOUT_HEADER_ROW, DRC_BUCKET_COL + 6)), COLOR_GRID, 1
-
-End Sub
-
-Private Sub FormatBucketRows(ByVal ws As Object, ByVal nB As Long)
-
-'
-'------------------------------------------------------------------------------
-'                            FORMAT THE BUCKET ROWS
-'------------------------------------------------------------------------------
-' PURPOSE
-'   Formats the data rows of the bucket table of Out_DRC.
-'
-' WHY THIS EXISTS
-'   The bucket rows need their own number formats next to the obligor table.
-'
-' INPUTS
-'   ws
-'     Out_DRC sheet
-'
-'   nB
-'     Number of bucket rows
-'
-' RETURNS
-'   Nothing
-'
-' ERROR POLICY
-'   Formatting errors are ignored (On Error Resume Next).
-'
-' UPDATED
-'   2026-11-20
-'------------------------------------------------------------------------------
-
-'------------------------------------------------------------------------------
-' FORMAT
-'------------------------------------------------------------------------------
-    'Do nothing when there are no bucket rows; format the others and ignore formatting errors
-        If nB < 1 Then Exit Sub
-        On Error Resume Next
-        With ws.Range(TableCell(ws, LAYOUT_FIRST_DATA_ROW, DRC_BUCKET_COL), _
-            TableCell(ws, LAYOUT_HEADER_ROW + nB, DRC_BUCKET_COL + 6))
-            .Font.Size = 10
-            .RowHeight = 20.1
-            .NumberFormat = "#,##0"
-        End With
-        FormatBorders ws.Range(TableCell(ws, LAYOUT_FIRST_DATA_ROW, DRC_BUCKET_COL), _
-            TableCell(ws, LAYOUT_HEADER_ROW + nB, DRC_BUCKET_COL + 6)), COLOR_GRID, 1
-        ws.Range(TableCell(ws, LAYOUT_FIRST_DATA_ROW, DRC_BUCKET_COL + 3), _
-            TableCell(ws, LAYOUT_HEADER_ROW + nB, DRC_BUCKET_COL + 3)).NumberFormat = "0.0000"
-        ws.Range(TableCell(ws, LAYOUT_FIRST_DATA_ROW, DRC_BUCKET_COL), _
-            TableCell(ws, LAYOUT_HEADER_ROW + nB, DRC_BUCKET_COL)).NumberFormat = "@"
-        On Error GoTo 0
+        mBucketCount = BucketCount
 
 End Sub
 
@@ -709,7 +628,8 @@ Private Function IsAllowedEquityMaturity(ByVal v As Variant) As Boolean
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns True when the maturity of a cash equity position is allowed: blank (one
-'   year), the three-month floor or at least one year; nothing in between (MAR22.16).
+'   year), the three-month floor or at least one year; nothing in between (CRR Article
+'   325x(4)). With EQUITY_ANY_MATURITY on, every maturity is allowed.
 '
 ' INPUTS
 '   v
@@ -722,7 +642,7 @@ Private Function IsAllowedEquityMaturity(ByVal v As Variant) As Boolean
 '   The three-month floor is compared with a tolerance of 0.000001.
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -735,8 +655,9 @@ Private Function IsAllowedEquityMaturity(ByVal v As Variant) As Boolean
 '------------------------------------------------------------------------------
 ' TEST
 '------------------------------------------------------------------------------
-    'A blank maturity means one year, which is allowed
-        If IsBlank(v) Then
+    'A blank maturity means one year, which is allowed, and so is any maturity when the
+    'parameter EQUITY_ANY_MATURITY is on (Delegated Regulation (EU) 2026/1221, Article 495q(a))
+        If IsBlank(v) Or DrcEquityAnyMaturity() Then
             IsAllowedEquityMaturity = True
             Exit Function
         End If

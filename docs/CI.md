@@ -63,6 +63,41 @@ after installation and all maintenance fixtures are offline.
   fixtures run once through their authoritative scripts. The path-filtered
   label workflows remain responsible for their own live evidence and trusted
   reconciliation; this runner does not duplicate their implementations.
+- The [traceability matrix](traceability.md) names only what exists (#473):
+  `tools/traceability.py` fails on a VBA procedure, parameter, reference
+  function, test or expected value of `docs/traceability.json` that is not in
+  the repository, on a row that is not covered and names no issue, on a
+  parameter table, `Code | Value` parameter or item of `Test_Expected` that no
+  row names, and on a `docs/traceability.md` that no longer matches the JSON.
+  It reads names: it does not prove that a procedure implements its formula
+  or that a test exercises its row.
+- The [input and output contracts](contracts.md) name what the source logs
+  and builds (#474): `tools/contracts.py` fails on a `LogMessage` call of
+  `src/modules` without a code, on a code, level, field or message that is
+  not the one of a rule or a line of the run in `docs/contracts.json`, on a
+  rule the source does not log, on a column, a summary item or a row of
+  `Results` that `M_Setup`, the output writers or the template do not have,
+  on a table of settings or parameters, a header or a key that the template
+  does not show or a loader of `CORE_Params` does not read as the contract
+  says, on an error `src/modules` raises whose message is not a rule that
+  stops the run, or the other way round, and on a `docs/contracts.md` that no
+  longer matches the JSON. It reads the source and the template: the examples
+  are run by `tests/test_contracts.py` in the Prototype checks workflow.
+- The calculation modules reach a worksheet only where the
+  [map of worksheet access](sheet-access.md) says (#475):
+  `tools/sheet_access.py` fails on a procedure of a calculation module that
+  names an object of Excel, declares something `As Object`, reads a member
+  that is not one of a `Collection` or of `Err`, or calls a procedure that
+  does, and is not on the list of `docs/sheet-access.json`; on a procedure of
+  the list that no longer reaches a worksheet; on a module of `src/modules`
+  that is in neither group; and on a `docs/sheet-access.md` that no longer
+  matches. It reads the source as text and does not run it.
+- The [preview image](assets/README.md) shows the results of the sample
+  (#501): `tools/social_preview.py` fails on a figure, a scenario bar or a
+  version of `docs/assets/FRTB_social_preview.html` that is not the one of the
+  expected values in `M_Setup` and of `APP_VERSION`, on a PNG that is not
+  1280 x 640, and on a PNG that was not rendered from the HTML as it is. It
+  does not render the image and does not look at it.
 - Offline maintenance tests under `tests/tooling` cover malformed/duplicate
   configuration (including non-standard JSON numeric constants), binary policy,
   broken links, whitespace, unpinned actions, narrowed trigger
@@ -174,8 +209,8 @@ tests, with the configuration of [`pyproject.toml`](../pyproject.toml):
 
 - **Exceptions:** a function above the complexity limit carries a
   `# noqa: C901` with its reason. Six do: the independent FRTB reference's
-  `delta_risk_factors` and `sbm_component`, which follow the MAR21 steps in
-  order, the engine reconciliation, the evidence validator, the LibreOffice
+  `delta_risk_factors` and `sbm_component`, which follow the steps of CRR Articles 325f
+  to 325h in order, the engine reconciliation, the evidence validator, the LibreOffice
   runner and the VBA lint parser. No stubs exist for the LibreOffice UNO
   bridge or CairoSVG, so mypy does not follow those imports.
 - **Versions:** Ruff, mypy and the PyYAML and openpyxl stubs are pinned with

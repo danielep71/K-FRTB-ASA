@@ -1,0 +1,76 @@
+{
+  "calculation_modules": [
+    "CORE_Config",
+    "CORE_DRC",
+    "CORE_Params",
+    "CORE_RRAO",
+    "CORE_SBM",
+    "CORE_Total",
+    "CORE_Util"
+  ],
+  "other_modules": {
+    "CORE_Input": "The input layer: reads the rows of the five input sheets and the tagged tables of `Control` and the `P_*` sheets into arrays for the calculation modules",
+    "CORE_Output": "The output layer: writes what the calculation modules hold in memory to the output sheets: `Results`, `Out_Summary`, `Out_RiskClass`, `Out_Buckets`, `Out_DRC` and the `Log`",
+    "CORE_Sheet": "The sheet layer: looks a sheet up, formats its tables, writes the empty state of an output and opens the write windows that lift and restore the protection, for the two layers, the commands and the builder",
+    "M_Dev": "Development macros, left out of the production build",
+    "M_Main": "The run, **Validate inputs**, **Clear outputs**, the ribbon and the buttons",
+    "M_Setup": "Builds the workbook: the sheets, the default parameters, the sample and the expected values"
+  },
+  "steps": [
+    {
+      "id": 1,
+      "title": "The map and the check",
+      "what": "This page and `tools/sheet_access.py`: the list of what reaches a worksheet, which only shrinks from here",
+      "done": true
+    },
+    {
+      "id": 2,
+      "title": "The `Log`",
+      "what": "The calculation modules keep their findings in memory (`CORE_Util.LogMessage`); `CORE_Output.WriteLog` writes the `Log`, with the ID of each input row, at the end of a run or of a validation and when one fails",
+      "done": true
+    },
+    {
+      "id": 3,
+      "title": "RRAO",
+      "what": "`CORE_Input.ReadInputRows` reads `In_RRAO` into an array; `RunRRAO` works on the array and names each finding by the ID of its row",
+      "done": true
+    },
+    {
+      "id": 4,
+      "title": "DRC",
+      "what": "`CORE_Input.ReadInputRows` reads `In_DRC` into an array; `RunDRC` works on the array and keeps the obligor rows and the bucket rows in memory; `CORE_Output.WriteDrcOutput` writes `Out_DRC`",
+      "done": true
+    },
+    {
+      "id": 5,
+      "title": "Sensitivity inputs",
+      "what": "`CORE_Input.ReadInputRows` reads `In_Delta`, `In_Vega` and `In_Curvature` into arrays, with a number that shows TRUE or FALSE in the flag column of `In_Curvature` read as that flag; the three loaders of `CORE_SBM` work on the arrays and name each finding by the ID of its row",
+      "done": true
+    },
+    {
+      "id": 6,
+      "title": "Sensitivity outputs",
+      "what": "`RunSBM` keeps the bucket rows in memory; `CORE_Output.WriteSbmBucketOutput` and `CORE_Output.WriteSbmRiskClassOutput` write `Out_Buckets` and `Out_RiskClass` from the rows that `CORE_SBM` returns",
+      "done": true
+    },
+    {
+      "id": 7,
+      "title": "The total",
+      "what": "`CORE_Total.RunTotal`, a new calculation module, finds the binding scenario and applies the multipliers, where `M_Main.WriteSummary` did; `CORE_Output.WriteSummaryOutput` and `CORE_Output.WriteResultsOutput` write `Out_Summary` and `Results`. `M_Main` is not a calculation module, so this step had no procedure in the tables",
+      "done": true
+    },
+    {
+      "id": 8,
+      "title": "Parameters",
+      "what": "`CORE_Input.ReadParameterTables` reads the 29 tagged tables of `Control` and the `P_*` sheets, which `CORE_Params.ParameterTableNames` lists, into arrays; the loaders of `CORE_Params` take the tables as an argument (`CORE_Util.ParameterTable`, `CORE_Util.ParameterKeyValues`). A problem met while a table is read stays with the table and stops the run when a loader asks for it, so the first problem in load order is the one reported, as before",
+      "done": true
+    },
+    {
+      "id": 9,
+      "title": "The sheet helpers of `CORE_Util`",
+      "what": "The 20 procedures of `CORE_Util` that hold a sheet moved, unchanged, to `CORE_Sheet`, the sheet layer: the lookup of a sheet and of a table cell, the formatting of the tables, the empty state of an output and the write windows of the protection. `CORE_Util` keeps the parameter tables in memory, the conversions, the lists and the log. The tables below are empty. The Excel check and the run time of the large portfolio of #438 close the plan in #475, not on this page",
+      "done": true
+    }
+  ],
+  "pending": []
+}

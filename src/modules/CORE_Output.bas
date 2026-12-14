@@ -1,0 +1,1196 @@
+Attribute VB_Name = "CORE_Output"
+
+Option Explicit
+Option Private Module
+
+'
+'------------------------------------------------------------------------------
+' MODULE: CORE_Output
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Writes what the calculation modules hold in memory to the output sheets: the Log,
+'   from the lines of a run that CORE_Util keeps, Out_Buckets and Out_RiskClass, from
+'   the rows that CORE_SBM keeps, Out_DRC, from the obligor and bucket rows that
+'   CORE_DRC keeps, and Out_Summary and Results, from the figures of the three engines
+'   and of CORE_Total.
+'
+' WHY THIS EXISTS
+'   The calculation modules do not reach a worksheet (#475): they work on arrays, and
+'   this module is the only one that writes their results. The check of
+'   tools/sheet_access.py lists it among the modules that may hold a sheet.
+'
+' INPUTS
+'   None at module level
+'
+' RETURNS
+'   Nothing at module level
+'
+' BEHAVIOR
+'   WriteLog clears the Log sheet, writes its header and the lines of the current run
+'   with their formats. WriteSbmBucketOutput and WriteSbmRiskClassOutput clear
+'   Out_Buckets and Out_RiskClass and write their tables with their formats.
+'   WriteDrcOutput clears Out_DRC and writes the obligor table and the bucket table
+'   with their formats. The rows of these tables are written in one pass.
+'   WriteSummaryOutput writes the thirteen items of Out_Summary, and
+'   WriteResultsOutput the Results sheet: the capital table, the capital requirement
+'   block and the notes of the run.
+'
+' ERROR POLICY
+'   A missing sheet raises the error of GetSheet. Formatting ignores errors from the
+'   host.
+'
+' DEPENDENCIES
+'   CORE_Config, CORE_Util (the lines of the run), CORE_Sheet (the sheet helpers), CORE_SBM and
+'   CORE_DRC (the rows of the last run), CORE_RRAO and CORE_Total (the figures of the
+'   last run).
+'
+' NOTES
+'   The module also runs in LibreOffice Calc with VBA support for the automated
+'   tests. It needs no references beyond the defaults.
+'
+' PUBLIC SURFACE
+'   WriteLog; WriteSbmBucketOutput; WriteSbmRiskClassOutput; WriteDrcOutput;
+'   WriteSummaryOutput; WriteResultsOutput.
+'
+' STATE OWNERSHIP
+'   Owns no state. Writes the Log sheet, Out_Buckets, Out_RiskClass, Out_DRC,
+'   Out_Summary and Results; reads the first column of an input sheet for the ID of a
+'   row that a line names.
+'
+' UPDATED
+'   2026-12-13
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' PRIVATE CONSTANTS
+'------------------------------------------------------------------------------
+    Private Const DRC_BUCKET_COL    As Long = 8 'Bucket table of Out_DRC: 8th table column (J)
+
+Public Sub WriteLog()
+
+'
+'------------------------------------------------------------------------------
+'                               WRITE THE RUN LOG
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Writes the lines of the current run to the Log sheet.
+'
+' WHY THIS EXISTS
+'   The run keeps its lines in memory (CORE_Util.LogMessage), so that the calculation
+'   modules do not reach a worksheet (#475). The caller writes them when the run or
+'   the validation ends, also when it fails.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   In order:
+'     - clears the table area of the Log sheet and writes the header (Level, Source,
+'       Message, Row, Reference, Code, Field, Origin)
+'     - builds the block of the lines: level, source, message, row, reference, code,
+'       field and origin; a line that names a row of a sheet and has no reference
+'       takes the ID in the first column of that row
+'     - formats the cell of each reference as text, so that an ID such as 00123
+'       stays text
+'     - writes the block at once; when the host refuses it, writes it cell by cell
+'     - formats the lines, with the fail colors for the level of an ERROR and the
+'       warn colors for the level of a WARN
+'
+' ERROR POLICY
+'   A missing Log sheet raises the error of GetSheet. Formatting ignores errors from
+'   the host (On Error Resume Next). A block the host refuses is written cell by
+'   cell, and an error of that write is raised.
+'
+' DEPENDENCIES
+'   LogLineCount, LogLineField, GetSheet, ClearTableArea, WriteTableHeader, TableCell,
+'   FormatDataRows (CORE_Sheet), RowReference, WriteBlock, SH_LOG, LOG_COLUMNS and the
+'   COLOR_* constants (CORE_Config)
+'
+' NOTES
+'   The sheet shows what LogMessage wrote line by line before #475: the same cells,
+'   formats and order.
+'
+' UPDATED
+'   2026-12-13
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Output.WriteLog"
+
+    Dim LogSheet                As Object   'Log sheet
+    Dim Block()                 As Variant  'Values of the lines, one row per line
+    Dim LineCount               As Long     'Lines of the run
+    Dim LineIndex               As Long     'Line being written
+    Dim ColumnIndex             As Long     'Column being written
+    Dim FirstRow                As Long     'Sheet row of the first line
+    Dim SheetRow                As Long     'Sheet row a line names, 0 when none
+    Dim LevelText               As String   'Level of the line
+    Dim ReferenceText           As String   'ID or key of the line
+    Dim LookupSheet             As String   'Sheet that holds the ID of the line, blank for none
+
+'------------------------------------------------------------------------------
+' RESET LOG SHEET
+'------------------------------------------------------------------------------
+    'Get the Log sheet, clear it and write the header
+        Set LogSheet = GetSheet(SH_LOG)
+        ClearTableArea LogSheet
+        WriteTableHeader LogSheet, LAYOUT_HEADER_ROW, _
+            Array("Level", "Source", "Message", "Row", "Reference", "Code", "Field", "Origin"), COLOR_OUTPUT_HEADER
+    'Do nothing more for a run without lines
+        LineCount = LogLineCount()
+        If LineCount = 0 Then Exit Sub
+
+'------------------------------------------------------------------------------
+' BUILD BLOCK
+'------------------------------------------------------------------------------
+    'Size the block: one row per line, one column per column of the Log
+        FirstRow = LAYOUT_HEADER_ROW + 1
+        ReDim Block(1 To LineCount, 1 To LOG_COLUMNS)
+    'Fill the block line by line
+        For LineIndex = 1 To LineCount
+            'Level, source and message
+                Block(LineIndex, 1) = LogLineField(LineIndex, 1)
+                Block(LineIndex, 2) = LogLineField(LineIndex, 2)
+                Block(LineIndex, 3) = LogLineField(LineIndex, 3)
+            'Row, when there is one
+                SheetRow = CLng(LogLineField(LineIndex, 4))
+                If SheetRow > 0 Then Block(LineIndex, 4) = SheetRow
+            'Reference; without one, the ID of the row the line names
+                ReferenceText = CStr(LogLineField(LineIndex, 5))
+                LookupSheet = CStr(LogLineField(LineIndex, 9))
+                If ReferenceText = vbNullString And LookupSheet <> vbNullString Then
+                    ReferenceText = RowReference(LookupSheet, SheetRow)
+                End If
+            'Keep the reference as text, so that an ID such as 00123 stays text
+                If ReferenceText <> vbNullString Then
+                    On Error Resume Next
+                    TableCell(LogSheet, FirstRow + LineIndex - 1, 5).NumberFormat = "@"
+                    On Error GoTo 0
+                    Block(LineIndex, 5) = ReferenceText
+                End If
+            'Code, field and origin, when the line has them
+                For ColumnIndex = 6 To 8
+                    If CStr(LogLineField(LineIndex, ColumnIndex)) <> vbNullString Then
+                        Block(LineIndex, ColumnIndex) = LogLineField(LineIndex, ColumnIndex)
+                    End If
+                Next ColumnIndex
+        Next LineIndex
+
+'------------------------------------------------------------------------------
+' WRITE BLOCK
+'------------------------------------------------------------------------------
+    'Write the block at once, or cell by cell when the host refuses it
+        WriteBlock LogSheet, FirstRow, 1, Block, LineCount, LOG_COLUMNS
+
+'------------------------------------------------------------------------------
+' FORMAT LINES
+'------------------------------------------------------------------------------
+    'Format the lines
+        FormatDataRows LogSheet, FirstRow, FirstRow + LineCount - 1, LOG_COLUMNS, 0, vbNullString, False
+    'Color the level cell of each error and warning, ignoring host errors
+        On Error Resume Next
+        For LineIndex = 1 To LineCount
+            LevelText = CStr(Block(LineIndex, 1))
+            Select Case LevelText
+                Case "ERROR"
+                    TableCell(LogSheet, FirstRow + LineIndex - 1, 1).Interior.Color = COLOR_FAIL_FILL
+                    TableCell(LogSheet, FirstRow + LineIndex - 1, 1).Font.Color = COLOR_FAIL_TEXT
+                Case "WARN"
+                    TableCell(LogSheet, FirstRow + LineIndex - 1, 1).Interior.Color = COLOR_WARN_FILL
+                    TableCell(LogSheet, FirstRow + LineIndex - 1, 1).Font.Color = COLOR_WARN_TEXT
+                Case Else
+                    'Other levels keep the default colors; nothing is done
+            End Select
+        Next LineIndex
+        On Error GoTo 0
+
+End Sub
+
+Public Sub WriteSbmBucketOutput()
+
+'
+'------------------------------------------------------------------------------
+'                        WRITE THE BUCKET OUTPUT SHEET
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Writes Out_Buckets from the rows CORE_SBM keeps: one row per risk class,
+'   component, scenario and bucket with Kb, Sb, the number of risk factors and a note.
+'
+' WHY THIS EXISTS
+'   RunSBM keeps its results in memory, so that the calculation does not reach a
+'   worksheet (#475). The run writes them here, after the calculation.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   In order:
+'     - clears the table area of Out_Buckets and writes the header
+'     - writes the bucket rows at once and formats them
+'     - centers the bucket column
+'
+' ERROR POLICY
+'   A missing sheet raises the error of GetSheet. Formatting errors are ignored (On
+'   Error Resume Next). A block the host refuses is written cell by cell, and an
+'   error of that write is raised.
+'
+' DEPENDENCIES
+'   SbmBucketRows, SBM_BUCKET_COLUMNS (CORE_SBM); GetSheet, ClearTableArea,
+'   WriteTableHeader, TableCell, FormatDataRows (CORE_Sheet); WriteBlock.
+'
+' NOTES
+'   The sheet shows what CORE_SBM wrote cell by cell before #475: the same cells,
+'   formats and order.
+'
+' UPDATED
+'   2026-12-13
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Output.WriteSbmBucketOutput"
+
+    Dim OutputSheet             As Object   'Out_Buckets sheet
+    Dim BucketRows              As Variant  'Bucket rows of the last run
+    Dim BucketCount             As Long     'Number of bucket rows
+
+'------------------------------------------------------------------------------
+' RESET OUTPUT SHEET
+'------------------------------------------------------------------------------
+    'Locate the output sheet
+        Set OutputSheet = GetSheet(SH_OUT_BUCKETS)
+    'Clear the table area
+        ClearTableArea OutputSheet
+    'Write the header
+        WriteTableHeader OutputSheet, LAYOUT_HEADER_ROW, _
+            Array("RiskClass", "Component", "Scenario", "Bucket", "Kb", "Sb", "RiskFactors", "Note"), COLOR_OUTPUT_HEADER
+
+'------------------------------------------------------------------------------
+' WRITE ROWS
+'------------------------------------------------------------------------------
+    'Write one row per risk class, component, scenario and bucket
+        BucketRows = SbmBucketRows(BucketCount)
+        If BucketCount > 0 Then
+            WriteBlock OutputSheet, LAYOUT_FIRST_DATA_ROW, 1, BucketRows, BucketCount, SBM_BUCKET_COLUMNS
+        End If
+
+'------------------------------------------------------------------------------
+' FORMAT
+'------------------------------------------------------------------------------
+    'Format the data rows
+        FormatDataRows OutputSheet, LAYOUT_FIRST_DATA_ROW, LAYOUT_HEADER_ROW + BucketCount, _
+            SBM_BUCKET_COLUMNS, 5, "#,##0", False
+    'Stop when no row was written
+        If BucketCount = 0 Then Exit Sub
+    'Center the bucket column; ignore formatting errors
+        On Error Resume Next
+        OutputSheet.Range(TableCell(OutputSheet, LAYOUT_FIRST_DATA_ROW, 4), _
+            TableCell(OutputSheet, LAYOUT_HEADER_ROW + BucketCount, 4)).HorizontalAlignment = -4108
+        On Error GoTo 0
+
+End Sub
+
+Public Sub WriteSbmRiskClassOutput()
+
+'
+'------------------------------------------------------------------------------
+'                      WRITE THE RISK CLASS OUTPUT SHEET
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Writes Out_RiskClass from the rows CORE_SBM keeps: the capital of every risk
+'   class, component and scenario, with the number of buckets and a Y or N flag for
+'   the alternative Sb.
+'
+' WHY THIS EXISTS
+'   RunSBM keeps its results in memory, so that the calculation does not reach a
+'   worksheet (#475). The run writes them here, after the calculation.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   In order:
+'     - clears the table area of Out_RiskClass and writes the header
+'     - writes the rows at once and formats them
+'     - centers the flag column
+'
+' ERROR POLICY
+'   A missing sheet raises the error of GetSheet. Formatting errors are ignored (On
+'   Error Resume Next). A block the host refuses is written cell by cell, and an
+'   error of that write is raised.
+'
+' DEPENDENCIES
+'   SbmRiskClassRows, SBM_CLASS_COLUMNS (CORE_SBM); GetSheet, ClearTableArea,
+'   WriteTableHeader, TableCell, FormatDataRows (CORE_Sheet); WriteBlock.
+'
+' NOTES
+'   The flag column is centered because of #206.
+'
+' UPDATED
+'   2026-12-13
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Output.WriteSbmRiskClassOutput"
+
+    Dim OutputSheet             As Object   'Out_RiskClass sheet
+    Dim ClassRows               As Variant  'Risk class rows of the last run
+    Dim ClassCount              As Long     'Number of those rows
+
+'------------------------------------------------------------------------------
+' RESET OUTPUT SHEET
+'------------------------------------------------------------------------------
+    'Locate the output sheet
+        Set OutputSheet = GetSheet(SH_OUT_CLASS)
+    'Clear the table area
+        ClearTableArea OutputSheet
+    'Write the header
+        WriteTableHeader OutputSheet, LAYOUT_HEADER_ROW, _
+            Array("RiskClass", "Component", "Scenario", "Capital", "Buckets", "AltSbUsed"), COLOR_OUTPUT_HEADER
+
+'------------------------------------------------------------------------------
+' WRITE ROWS
+'------------------------------------------------------------------------------
+    'Write one row per risk class, component and scenario
+        ClassRows = SbmRiskClassRows(ClassCount)
+        WriteBlock OutputSheet, LAYOUT_FIRST_DATA_ROW, 1, ClassRows, ClassCount, SBM_CLASS_COLUMNS
+
+'------------------------------------------------------------------------------
+' FORMAT
+'------------------------------------------------------------------------------
+    'Format the data rows
+        FormatDataRows OutputSheet, LAYOUT_FIRST_DATA_ROW, LAYOUT_HEADER_ROW + ClassCount, _
+            SBM_CLASS_COLUMNS, 4, "#,##0", False
+    'Center the flag column (#206); ignore formatting errors
+        On Error Resume Next
+        OutputSheet.Range(TableCell(OutputSheet, LAYOUT_FIRST_DATA_ROW, 6), _
+            TableCell(OutputSheet, LAYOUT_HEADER_ROW + ClassCount, 6)).HorizontalAlignment = -4108
+        On Error GoTo 0
+
+End Sub
+
+Public Sub WriteDrcOutput()
+
+'
+'------------------------------------------------------------------------------
+'                          WRITE THE DRC OUTPUT SHEET
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Writes Out_DRC from the rows CORE_DRC keeps: the obligor table (obligor, bucket,
+'   credit quality, risk weight, net long and net short) and, to its right, the
+'   bucket table with the charge of each bucket.
+'
+' WHY THIS EXISTS
+'   RunDRC keeps its results in memory, so that the calculation does not reach a
+'   worksheet (#475). The run writes them here, after the calculation.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   In order:
+'     - clears the table area of Out_DRC and writes the header of the obligor table
+'     - writes the obligor rows at once, formats them and shows the risk weight as a
+'       percentage
+'     - writes the header of the bucket table, the bucket rows at once and their
+'       formats
+'
+' ERROR POLICY
+'   A missing sheet raises the error of GetSheet. Formatting errors are ignored (On
+'   Error Resume Next). A block the host refuses is written cell by cell, and an
+'   error of that write is raised.
+'
+' DEPENDENCIES
+'   DrcObligorRows, DrcBucketRows, DRC_OBLIGOR_COLUMNS, DRC_BUCKET_COLUMNS (CORE_DRC);
+'   GetSheet, ClearTableArea, WriteTableHeader, TableCell, FormatDataRows (CORE_Sheet);
+'   WriteBlock, WriteBucketHeader, FormatBucketRows.
+'
+' NOTES
+'   The sheet shows what RunDRC wrote cell by cell before #475: the same cells,
+'   formats and order.
+'
+' UPDATED
+'   2026-12-13
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Output.WriteDrcOutput"
+
+    Dim OutputSheet             As Object   'Out_DRC sheet
+    Dim ObligorRows             As Variant  'Obligor rows of the last run
+    Dim ObligorCount            As Long     'Number of obligor rows
+    Dim BucketRows              As Variant  'Bucket rows of the last run
+    Dim BucketCount             As Long     'Number of bucket rows
+
+'------------------------------------------------------------------------------
+' RESET OUTPUT SHEET
+'------------------------------------------------------------------------------
+    'Locate the output sheet
+        Set OutputSheet = GetSheet(SH_OUT_DRC)
+    'Clear the table area
+        ClearTableArea OutputSheet
+    'Write the header of the obligor table
+        WriteTableHeader OutputSheet, LAYOUT_HEADER_ROW, _
+            Array("Obligor", "Bucket", "CreditQuality", "RW", "NetLong", "NetShort"), COLOR_OUTPUT_HEADER
+
+'------------------------------------------------------------------------------
+' WRITE OBLIGOR TABLE
+'------------------------------------------------------------------------------
+    'Write one row per obligor
+        ObligorRows = DrcObligorRows(ObligorCount)
+        If ObligorCount > 0 Then
+            WriteBlock OutputSheet, LAYOUT_FIRST_DATA_ROW, 1, ObligorRows, ObligorCount, DRC_OBLIGOR_COLUMNS
+        End If
+    'Format the data rows
+        FormatDataRows OutputSheet, LAYOUT_FIRST_DATA_ROW, LAYOUT_HEADER_ROW + ObligorCount, _
+            DRC_OBLIGOR_COLUMNS, 5, "#,##0", False
+    'Show the risk weight as a percentage; ignore formatting errors
+        On Error Resume Next
+        If ObligorCount > 0 Then
+            OutputSheet.Range(TableCell(OutputSheet, LAYOUT_FIRST_DATA_ROW, 4), _
+                TableCell(OutputSheet, LAYOUT_HEADER_ROW + ObligorCount, 4)).NumberFormat = "0.0%"
+        End If
+        On Error GoTo 0
+
+'------------------------------------------------------------------------------
+' WRITE BUCKET TABLE
+'------------------------------------------------------------------------------
+    'Write the header, one row per bucket and the formats of the rows
+        WriteBucketHeader OutputSheet
+        BucketRows = DrcBucketRows(BucketCount)
+        If BucketCount > 0 Then
+            WriteBlock OutputSheet, LAYOUT_FIRST_DATA_ROW, DRC_BUCKET_COL, BucketRows, BucketCount, DRC_BUCKET_COLUMNS
+        End If
+        FormatBucketRows OutputSheet, BucketCount
+
+End Sub
+
+Public Sub WriteSummaryOutput()
+
+'
+'------------------------------------------------------------------------------
+'                           WRITE THE SUMMARY SHEET
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Writes Out_Summary: the SBM total of each scenario, the binding scenario,
+'   the SBM capital before and after its multiplier, the DRC capital, the RRAO
+'   before and after the multipliers of its categories, the total before and
+'   after the multiplier of the total requirement, and the error and warning
+'   counts.
+'
+' WHY THIS EXISTS
+'   The summary is the table that OutSummaryValue and the tests read. The
+'   calculation modules keep its figures in memory, so that they do not reach a
+'   worksheet (#475); the run writes them here.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Clears the table area of Out_Summary, writes the header and the thirteen
+'   summary rows and formats them.
+'
+' ERROR POLICY
+'   A missing sheet raises the error of GetSheet. Formatting errors are ignored
+'   (On Error Resume Next).
+'
+' DEPENDENCIES
+'   SbmScenarioTotal (CORE_SBM), DrcTotal (CORE_DRC), RraoTotal,
+'   RraoBeforeMultiplier (CORE_RRAO), TotalScenario, TotalSbm,
+'   TotalSbmAfterMultiplier, TotalBeforeMultiplier, TotalRequirement
+'   (CORE_Total), LogErrorCount, LogWarningCount (CORE_Util), the table helpers
+'   (CORE_Sheet), PutSummary.
+'
+' NOTES
+'   RunTotal must have run: the figures are those of its last call.
+'
+'   The sheet shows what M_Main wrote before #475: the same cells, formats and
+'   order.
+'
+' UPDATED
+'   2026-12-13
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Output.WriteSummaryOutput"
+
+    Dim SummarySheet            As Object        'Out_Summary sheet
+
+'------------------------------------------------------------------------------
+' WRITE THE TABLE
+'------------------------------------------------------------------------------
+    'Clear the sheet and write the header
+        Set SummarySheet = GetSheet(SH_OUT_SUMMARY)
+        ClearTableArea SummarySheet
+        WriteTableHeader SummarySheet, LAYOUT_HEADER_ROW, Array("Item", "Value"), COLOR_OUTPUT_HEADER
+    'Write the thirteen summary rows
+        PutSummary SummarySheet, 1, "SBM_LOW", SbmScenarioTotal(SCEN_LOW)
+        PutSummary SummarySheet, 2, "SBM_MEDIUM", SbmScenarioTotal(SCEN_MEDIUM)
+        PutSummary SummarySheet, 3, "SBM_HIGH", SbmScenarioTotal(SCEN_HIGH)
+        PutSummary SummarySheet, 4, "SBM_SCENARIO", ScenarioName(TotalScenario())
+        PutSummary SummarySheet, 5, "SBM", TotalSbm()
+        PutSummary SummarySheet, 6, "SBM_AFTER_MULTIPLIER", TotalSbmAfterMultiplier()
+        PutSummary SummarySheet, 7, "DRC_NONSEC", DrcTotal()
+        PutSummary SummarySheet, 8, "RRAO_BEFORE_MULTIPLIER", RraoBeforeMultiplier()
+        PutSummary SummarySheet, 9, "RRAO", RraoTotal()
+        PutSummary SummarySheet, 10, "TOTAL_BEFORE_MULTIPLIER", TotalBeforeMultiplier()
+        PutSummary SummarySheet, 11, "TOTAL", TotalRequirement()
+        PutSummary SummarySheet, 12, "ERRORS", LogErrorCount()
+        PutSummary SummarySheet, 13, "WARNINGS", LogWarningCount()
+    'Format the rows
+        FormatDataRows SummarySheet, LAYOUT_FIRST_DATA_ROW, LAYOUT_HEADER_ROW + 13, 2, 2, "#,##0", False
+    'Align the scenario name with the numbers (#206)
+        On Error Resume Next
+        TableCell(SummarySheet, LAYOUT_HEADER_ROW + 4, 2).HorizontalAlignment = -4152
+        On Error GoTo 0
+
+End Sub
+
+Public Sub WriteResultsOutput()
+
+'
+'------------------------------------------------------------------------------
+'                           WRITE THE RESULTS SHEET
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Writes Results: the capital by risk class, component and scenario, the
+'   capital requirement block, the run note and, on a scenario tie, the tie
+'   note.
+'
+' WHY THIS EXISTS
+'   The Results sheet is the page that a person reads after a run. The
+'   calculation modules keep its figures in memory, so that they do not reach a
+'   worksheet (#475); the run writes them here.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Writes one row per risk class and component, the SBM total of each
+'   scenario, the capital requirement block with its heading, the time of the
+'   run with the error and warning counts and, when scenarios tie, the tie
+'   note.
+'
+' ERROR POLICY
+'   A missing sheet raises the error of GetSheet. Formatting errors are ignored
+'   (On Error Resume Next).
+'
+' DEPENDENCIES
+'   SbmCapital, SbmScenarioTotal (CORE_SBM), DrcTotal (CORE_DRC), RraoTotal,
+'   RraoBeforeMultiplier (CORE_RRAO), TotalScenario, TotalSbm,
+'   TotalSbmAfterMultiplier, TotalBeforeMultiplier, TotalRequirement
+'   (CORE_Total), RiskClassCode, ComponentName, ScenarioName (CORE_Config),
+'   LogErrorCount, LogWarningCount (CORE_Util), the table helpers (CORE_Sheet),
+'   WriteKeyRow, WriteSectionHeading, StyleTotalRow, StyleNote.
+'
+' NOTES
+'   RunTotal must have run: the figures are those of its last call.
+'
+'   The binding scenario's total is in navy, because red would read as an error
+'   (#206).
+'
+'   Ties resolve in the order low, medium, high: a reporting convention, not a
+'   reading of CRR Article 325h(4), since the capital is the same (#29, item 5).
+'
+' UPDATED
+'   2026-12-13
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Output.WriteResultsOutput"
+
+    Dim ResultsSheet            As Object        'Results sheet
+    Dim BestScenario            As Long          'Binding scenario
+    Dim RowIndex                As Long          'Row being written
+    Dim ClassIndex              As Long          'Risk class being written
+    Dim ComponentIndex          As Long          'Component being written
+    Dim ScenarioIndex           As Long          'Scenario being written
+    Dim BlockRow                As Long          'Heading row of the requirement block
+    Dim TiedNames               As String        'Names of the tied scenarios
+    Dim TiedCount               As Long          'Number of tied scenarios
+
+'------------------------------------------------------------------------------
+' PREPARE THE SHEET
+'------------------------------------------------------------------------------
+    'Read the binding scenario
+        BestScenario = TotalScenario()
+    'Clear the sheet and write the header
+        Set ResultsSheet = GetSheet(SH_RESULTS)
+        ClearTableArea ResultsSheet
+        WriteTableHeader ResultsSheet, LAYOUT_HEADER_ROW, Array("Risk class", "Component", "Low", "Medium", "High"), _
+            COLOR_OUTPUT_HEADER
+
+'------------------------------------------------------------------------------
+' WRITE THE CAPITAL TABLE
+'------------------------------------------------------------------------------
+    'Write one row per risk class and component
+        RowIndex = LAYOUT_HEADER_ROW
+        For ClassIndex = 1 To RC_COUNT
+            For ComponentIndex = 1 To COMP_COUNT
+                RowIndex = RowIndex + 1
+                TableCell(ResultsSheet, RowIndex, 1).Value = RiskClassCode(ClassIndex)
+                TableCell(ResultsSheet, RowIndex, 2).Value = ComponentName(ComponentIndex)
+                For ScenarioIndex = SCEN_LOW To SCEN_HIGH
+                    TableCell(ResultsSheet, RowIndex, 2 + ScenarioIndex).Value = SbmCapital(ClassIndex, _
+                        ComponentIndex, ScenarioIndex)
+                Next ScenarioIndex
+            Next ComponentIndex
+        Next ClassIndex
+    'Write the SBM total of each scenario
+        RowIndex = RowIndex + 1
+        TableCell(ResultsSheet, RowIndex, 1).Value = "SBM total"
+        For ScenarioIndex = SCEN_LOW To SCEN_HIGH
+            TableCell(ResultsSheet, RowIndex, 2 + ScenarioIndex).Value = SbmScenarioTotal(ScenarioIndex)
+        Next ScenarioIndex
+    'Format the table and its total row
+        FormatDataRows ResultsSheet, LAYOUT_FIRST_DATA_ROW, RowIndex, 5, 3, "#,##0", False
+        StyleTotalRow ResultsSheet, RowIndex, 5
+    'Show the binding scenario's total in navy (#206)
+        On Error Resume Next
+        TableCell(ResultsSheet, RowIndex, 2 + BestScenario).Font.Color = COLOR_INPUT_HEADER
+        On Error GoTo 0
+
+'------------------------------------------------------------------------------
+' WRITE THE REQUIREMENT BLOCK
+'------------------------------------------------------------------------------
+    'Write the capital requirement rows
+        BlockRow = RowIndex + 2
+        WriteKeyRow ResultsSheet, BlockRow + 1, "Binding correlation scenario", ScenarioName(BestScenario)
+        WriteKeyRow ResultsSheet, BlockRow + 2, "SBM capital (max over scenarios)", TotalSbm()
+        WriteKeyRow ResultsSheet, BlockRow + 3, "SBM capital after the multiplier", TotalSbmAfterMultiplier()
+        WriteKeyRow ResultsSheet, BlockRow + 4, "DRC (non-securitization)", DrcTotal()
+        WriteKeyRow ResultsSheet, BlockRow + 5, "Residual risk add-on before multipliers", RraoBeforeMultiplier()
+        WriteKeyRow ResultsSheet, BlockRow + 6, "Residual risk add-on", RraoTotal()
+        WriteKeyRow ResultsSheet, BlockRow + 7, "Total before the multiplier", TotalBeforeMultiplier()
+        WriteKeyRow ResultsSheet, BlockRow + 8, "Total capital requirement", TotalRequirement()
+    'Format the rows
+        FormatDataRows ResultsSheet, BlockRow + 1, BlockRow + 8, 3, 3, "#,##0", False
+        StyleTotalRow ResultsSheet, BlockRow + 8, 3
+    'Add the heading after the rows, so that their borders do not replace its rule (#206)
+        WriteSectionHeading ResultsSheet, BlockRow, "Capital requirement", 3
+
+'------------------------------------------------------------------------------
+' WRITE THE NOTES
+'------------------------------------------------------------------------------
+    'Write the run note
+        TableCell(ResultsSheet, BlockRow + 10, 1).Value = "Last run " & Format(Now, "yyyy-mm-dd hh:mm:ss") & _
+            " - " & LogErrorCount() & " error(s), " & LogWarningCount() & " warning(s) on Log"
+        StyleNote TableCell(ResultsSheet, BlockRow + 10, 1), (LogErrorCount() > 0)
+    'List the scenarios that share the binding total
+        For ScenarioIndex = SCEN_LOW To SCEN_HIGH
+            If SbmScenarioTotal(ScenarioIndex) = SbmScenarioTotal(BestScenario) Then
+                TiedCount = TiedCount + 1
+                If TiedCount > 1 Then TiedNames = TiedNames & ", "
+                TiedNames = TiedNames & ScenarioName(ScenarioIndex)
+            End If
+        Next ScenarioIndex
+    'Write the tie note when several scenarios tie
+        If TiedCount > 1 Then
+            TableCell(ResultsSheet, BlockRow + 11, 1).Value = "Scenario tie (" & TiedNames & "): same SBM total, " & _
+                ScenarioName(BestScenario) & " reported; ties resolve in the order low, medium, high"
+            StyleNote TableCell(ResultsSheet, BlockRow + 11, 1), False
+        End If
+
+End Sub
+
+Private Sub WriteBucketHeader(ByVal ws As Object)
+
+'
+'------------------------------------------------------------------------------
+'                        WRITE THE BUCKET TABLE HEADER
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Writes and formats the header of the bucket table of Out_DRC.
+'
+' WHY THIS EXISTS
+'   The bucket table sits to the right of the obligor table, from column
+'   DRC_BUCKET_COL of the table area (column J), and needs its own header.
+'
+' INPUTS
+'   ws
+'     Out_DRC sheet
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Writes the seven column captions, then applies the header font, fill, alignment and
+'   borders.
+'
+' ERROR POLICY
+'   Formatting errors are ignored (On Error Resume Next).
+'
+' DEPENDENCIES
+'   TableCell, FormatBorders (CORE_Sheet); HeaderCaption (CORE_Util).
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-13
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Output.WriteBucketHeader"
+
+    Dim Headers                 As Variant       'Column captions
+    Dim ColumnIndex             As Long          'Column being written
+
+'------------------------------------------------------------------------------
+' WRITE CAPTIONS
+'------------------------------------------------------------------------------
+    'Write the caption of each of the seven columns
+        Headers = Array("Bucket", "NetLong", "NetShort", "HBR", "WeightedLong", "WeightedShort", "DRC")
+        For ColumnIndex = 0 To 6
+            TableCell(ws, LAYOUT_HEADER_ROW, DRC_BUCKET_COL + ColumnIndex).Value = HeaderCaption(Headers(ColumnIndex))
+        Next ColumnIndex
+
+'------------------------------------------------------------------------------
+' FORMAT HEADER
+'------------------------------------------------------------------------------
+    'Format the header cells; ignore formatting errors, then draw the borders
+        On Error Resume Next
+        With ws.Range(TableCell(ws, LAYOUT_HEADER_ROW, DRC_BUCKET_COL), _
+            TableCell(ws, LAYOUT_HEADER_ROW, DRC_BUCKET_COL + 6))
+            .Font.Bold = True
+            .Font.Size = HEADER_FONT_SIZE
+            .Font.Color = COLOR_WHITE
+            .Interior.Color = COLOR_OUTPUT_HEADER
+            .VerticalAlignment = -4108
+            .HorizontalAlignment = -4108
+            .WrapText = True
+        End With
+        On Error GoTo 0
+        FormatBorders ws.Range(TableCell(ws, LAYOUT_HEADER_ROW, DRC_BUCKET_COL), _
+            TableCell(ws, LAYOUT_HEADER_ROW, DRC_BUCKET_COL + 6)), COLOR_GRID, 1
+
+End Sub
+
+Private Sub FormatBucketRows(ByVal ws As Object, ByVal nB As Long)
+
+'
+'------------------------------------------------------------------------------
+'                            FORMAT THE BUCKET ROWS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Formats the data rows of the bucket table of Out_DRC.
+'
+' WHY THIS EXISTS
+'   The bucket rows need their own number formats next to the obligor table.
+'
+' INPUTS
+'   ws
+'     Out_DRC sheet
+'
+'   nB
+'     Number of bucket rows
+'
+' RETURNS
+'   Nothing
+'
+' ERROR POLICY
+'   Formatting errors are ignored (On Error Resume Next).
+'
+' UPDATED
+'   2026-12-13
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' FORMAT
+'------------------------------------------------------------------------------
+    'Do nothing when there are no bucket rows; format the others and ignore formatting errors
+        If nB < 1 Then Exit Sub
+        On Error Resume Next
+        With ws.Range(TableCell(ws, LAYOUT_FIRST_DATA_ROW, DRC_BUCKET_COL), _
+            TableCell(ws, LAYOUT_HEADER_ROW + nB, DRC_BUCKET_COL + 6))
+            .Font.Size = 10
+            .RowHeight = 20.1
+            .NumberFormat = "#,##0"
+        End With
+        FormatBorders ws.Range(TableCell(ws, LAYOUT_FIRST_DATA_ROW, DRC_BUCKET_COL), _
+            TableCell(ws, LAYOUT_HEADER_ROW + nB, DRC_BUCKET_COL + 6)), COLOR_GRID, 1
+        ws.Range(TableCell(ws, LAYOUT_FIRST_DATA_ROW, DRC_BUCKET_COL + 3), _
+            TableCell(ws, LAYOUT_HEADER_ROW + nB, DRC_BUCKET_COL + 3)).NumberFormat = "0.0000"
+        ws.Range(TableCell(ws, LAYOUT_FIRST_DATA_ROW, DRC_BUCKET_COL), _
+            TableCell(ws, LAYOUT_HEADER_ROW + nB, DRC_BUCKET_COL)).NumberFormat = "@"
+        On Error GoTo 0
+
+End Sub
+
+Private Sub PutSummary(ByVal ws As Object, ByVal i As Long, ByVal item As String, ByVal value As Variant)
+
+'
+'------------------------------------------------------------------------------
+'                             WRITE A SUMMARY ROW
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Writes one item name and its value to a row of Out_Summary.
+'
+' INPUTS
+'   ws
+'     Out_Summary sheet
+'
+'   i
+'     Row number below the header
+'
+'   item, value
+'     The item name and its value
+'
+' RETURNS
+'   Nothing
+'
+' UPDATED
+'   2026-11-20
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' WRITE
+'------------------------------------------------------------------------------
+    'Write the item and its value
+        TableCell(ws, LAYOUT_HEADER_ROW + i, 1).Value = item
+        TableCell(ws, LAYOUT_HEADER_ROW + i, 2).Value = value
+
+End Sub
+
+Private Sub WriteKeyRow(ByVal ws As Object, ByVal r As Long, ByVal label As String, ByVal value As Variant)
+
+'
+'------------------------------------------------------------------------------
+'                               WRITE A KEY ROW
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Writes a label and a value of the capital requirement block and merges the
+'   label cells.
+'
+' INPUTS
+'   ws, r
+'     Sheet and row
+'
+'   label, value
+'     The label and its value
+'
+' RETURNS
+'   Nothing
+'
+' ERROR POLICY
+'   Formatting errors are ignored (On Error Resume Next).
+'
+' NOTES
+'   A scenario name aligns with the amounts (#206).
+'
+' UPDATED
+'   2026-11-20
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' WRITE
+'------------------------------------------------------------------------------
+    'Write the label and the value
+        TableCell(ws, r, 1).Value = label
+        TableCell(ws, r, 3).Value = value
+    'Align, merge and embolden, ignoring errors
+        On Error Resume Next
+        TableCell(ws, r, 3).HorizontalAlignment = -4152
+        ws.Range(TableCell(ws, r, 1), TableCell(ws, r, 2)).Merge
+        TableCell(ws, r, 1).Font.Bold = True
+        On Error GoTo 0
+
+End Sub
+
+Private Sub WriteSectionHeading(ByVal ws As Object, ByVal r As Long, ByVal text As String, ByVal nCols As Long)
+
+'
+'------------------------------------------------------------------------------
+'                           WRITE A SECTION HEADING
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Writes a heading with a rule under it, across a number of columns.
+'
+' INPUTS
+'   ws, r
+'     Sheet and row
+'
+'   text
+'     The heading
+'
+'   nCols
+'     Number of columns the rule spans
+'
+' RETURNS
+'   Nothing
+'
+' ERROR POLICY
+'   Formatting errors are ignored (On Error Resume Next).
+'
+' UPDATED
+'   2026-11-20
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' WRITE
+'------------------------------------------------------------------------------
+    'Write the heading text
+        TableCell(ws, r, 1).Value = text
+    'Format the text and draw the rule, ignoring errors
+        On Error Resume Next
+        With TableCell(ws, r, 1).Font
+            .Bold = True
+            .Size = 14
+            .Color = COLOR_INPUT_HEADER
+        End With
+        With ws.Range(TableCell(ws, r, 1), TableCell(ws, r, nCols)).Borders(9)
+            .LineStyle = 1
+            .Weight = -4138
+            .Color = COLOR_INPUT_HEADER
+        End With
+        ws.Rows(r).RowHeight = 30
+        On Error GoTo 0
+
+End Sub
+
+Private Sub StyleTotalRow(ByVal ws As Object, ByVal r As Long, ByVal nCols As Long)
+
+'
+'------------------------------------------------------------------------------
+'                              STYLE A TOTAL ROW
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Makes a row bold on the total fill.
+'
+' INPUTS
+'   ws, r
+'     Sheet and row
+'
+'   nCols
+'     Number of columns to style
+'
+' RETURNS
+'   Nothing
+'
+' ERROR POLICY
+'   Formatting errors are ignored (On Error Resume Next).
+'
+' UPDATED
+'   2026-11-20
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' FORMAT
+'------------------------------------------------------------------------------
+    'Style the row, ignoring errors
+        On Error Resume Next
+        With ws.Range(TableCell(ws, r, 1), TableCell(ws, r, nCols))
+            .Font.Bold = True
+            .Interior.Color = COLOR_TOTAL_FILL
+        End With
+        On Error GoTo 0
+
+End Sub
+
+Private Sub StyleNote(ByVal cell As Object, ByVal isAlert As Boolean)
+
+'
+'------------------------------------------------------------------------------
+'                                 STYLE A NOTE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Formats a note cell in italics, as an alert or not.
+'
+' INPUTS
+'   cell
+'     The note cell
+'
+'   isAlert
+'     True for the alert colors
+'
+' RETURNS
+'   Nothing
+'
+' ERROR POLICY
+'   Formatting errors are ignored (On Error Resume Next).
+'
+' UPDATED
+'   2026-11-20
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' FORMAT
+'------------------------------------------------------------------------------
+    'Format the note, ignoring errors
+        On Error Resume Next
+        cell.Font.Italic = True
+        cell.Font.Size = 10
+        If isAlert Then
+            cell.Font.Color = COLOR_FAIL_TEXT
+            cell.Interior.Color = COLOR_FAIL_FILL
+        Else
+            cell.Font.Color = COLOR_NOTE
+        End If
+        On Error GoTo 0
+
+End Sub
+
+Private Sub WriteBlock( _
+    ByVal targetSheet As Object, _
+    ByVal firstRow As Long, _
+    ByVal firstColumn As Long, _
+    ByRef block As Variant, _
+    ByVal rowCount As Long, _
+    ByVal columnCount As Long)
+'
+'------------------------------------------------------------------------------
+'                      WRITE A BLOCK OF VALUES TO A SHEET
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Writes the rows of a table to a sheet in one pass.
+'
+' WHY THIS EXISTS
+'   One write of a block is much faster than one write per cell, and every table of
+'   this module is written the same way.
+'
+' INPUTS
+'   targetSheet
+'     Sheet to write
+'
+'   firstRow
+'     Sheet row of the first row of the block
+'
+'   firstColumn
+'     Table column of the first column of the block
+'
+'   block
+'     Values to write, an array (1 To rowCount, 1 To columnCount)
+'
+'   rowCount
+'     Number of rows, at least 1
+'
+'   columnCount
+'     Number of columns, at least 1
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Writes the block at once. When the host refuses it, for example for a very long
+'   text, writes it cell by cell and leaves the cell of an Empty value untouched.
+'
+' ERROR POLICY
+'   An error of the write cell by cell is raised.
+'
+' DEPENDENCIES
+'   TableCell (CORE_Sheet)
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-13
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Output.WriteBlock"
+
+    Dim Target                  As Object   'Cells of the block
+    Dim RowIndex                As Long     'Row being written
+    Dim ColumnIndex             As Long     'Column being written
+    Dim BlockRefused            As Boolean  'True when the host refused the block
+
+'------------------------------------------------------------------------------
+' WRITE BLOCK
+'------------------------------------------------------------------------------
+    'Write the block at once
+        Set Target = targetSheet.Range(TableCell(targetSheet, firstRow, firstColumn), _
+            TableCell(targetSheet, firstRow + rowCount - 1, firstColumn + columnCount - 1))
+        On Error Resume Next
+        Err.Clear
+        Target.Value = block
+        BlockRefused = (Err.Number <> 0)
+        On Error GoTo 0
+    'Write cell by cell when the host refused the block, for example for a very long text
+        If BlockRefused Then
+            For RowIndex = 1 To rowCount
+                For ColumnIndex = 1 To columnCount
+                    If Not IsEmpty(block(RowIndex, ColumnIndex)) Then
+                        TableCell(targetSheet, firstRow + RowIndex - 1, firstColumn + ColumnIndex - 1).Value = _
+                            block(RowIndex, ColumnIndex)
+                    End If
+                Next ColumnIndex
+            Next RowIndex
+        End If
+
+End Sub
+
+Private Function RowReference(ByVal sheetName As String, ByVal sheetRow As Long) As String
+
+'
+'------------------------------------------------------------------------------
+'                             READ THE ID OF A ROW
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the ID in the first column of a row of an input sheet, trimmed; blank when
+'   there is none.
+'
+' INPUTS
+'   sheetName
+'     Name of the sheet
+'
+'   sheetRow
+'     Row to read
+'
+' RETURNS
+'   The trimmed text of the first table cell of the row, or an empty string when the
+'   sheet does not exist or the cell is blank.
+'
+' ERROR POLICY
+'   Errors are ignored (On Error Resume Next).
+'
+' UPDATED
+'   2026-12-13
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' READ REFERENCE
+'------------------------------------------------------------------------------
+    'Read the first table cell of the row when the sheet exists, ignoring errors
+        On Error Resume Next
+        If SheetExists(sheetName) Then
+            If Not IsBlank(TableCell(GetSheet(sheetName), sheetRow, 1).Value) Then
+                RowReference = Trim$(CStr(TableCell(GetSheet(sheetName), sheetRow, 1).Value))
+            End If
+        End If
+        On Error GoTo 0
+
+End Function

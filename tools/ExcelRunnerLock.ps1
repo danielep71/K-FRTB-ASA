@@ -13,9 +13,11 @@ param(
 # this lock after its checkout and releases it in a last step that always runs.
 #
 #   -Acquire   Take the lock, waiting up to WaitMinutes while another job holds it. Then wait up to
-#              ExcelWaitMinutes for any Excel that is already open to close. Exit 1 on either timeout; the
-#              lock is not held after a failure.
-#   -Release   Remove the lock if this job holds it. Always exit 0.
+#              ExcelWaitMinutes for any Excel that is already open to close, and note in the lock that
+#              the host is free of Excel. Exit 1 on either timeout; the lock is not held after a failure.
+#   -Release   If this job holds the lock and found the host free of Excel, force every Excel process to
+#              close: each one was started while the job ran, and one left open fails the next job.
+#              Then remove the lock if this job holds it. Always exit 0.
 #
 # The lock is the file excel.lock in LockDirectory. It names its holder: the repository, the run, and the
 # process id and start time of the Runner.Worker of the job, which lives exactly as long as the job. A lock
@@ -112,6 +114,29 @@ function Remove-OwnLock([System.Diagnostics.Process]$Owner) {
     }
 }
 
+function Close-ExcelOfJob([System.Diagnostics.Process]$Owner) {
+    # The end of a job that holds the lock and found the host free of Excel: every Excel process that is
+    # open now was started while the job ran. Force each one to close and wait for it to go, before the
+    # lock goes. A job that never got the host free of Excel closes none: that Excel is not its own.
+    $free = Invoke-Guarded {
+        $holder = Read-Holder
+        return ((Test-HolderIsOwner $holder $Owner) -and ($holder.excel_free -eq $true))
+    }
+    if (-not $free) { return }
+    # An Excel that was just told to quit has ten seconds to go by itself.
+    $patience = (Get-Date).AddSeconds(10)
+    do {
+        $open = @(Get-Process -Name $ExcelProcessName -ErrorAction SilentlyContinue)
+        if ($open.Count -eq 0) { return }
+        Start-Sleep -Seconds 1
+    } while ((Get-Date) -lt $patience)
+    foreach ($process in $open) { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue }
+    foreach ($process in $open) { Wait-Process -Id $process.Id -Timeout 30 -ErrorAction SilentlyContinue }
+    $left = @(Get-Process -Name $ExcelProcessName -ErrorAction SilentlyContinue).Count
+    Write-Output ("Excel processes left open at the end of the job: $($open.Count); forced to close.")
+    if ($left -gt 0) { Write-Output ("Excel processes that are still open: $left.") }
+}
+
 if ($Acquire -eq $Release) {
     Write-Output 'Give exactly one of -Acquire and -Release.'
     exit 2
@@ -119,7 +144,9 @@ if ($Acquire -eq $Release) {
 
 if ($Release) {
     try {
-        $state = Remove-OwnLock (Get-Owner)
+        $owner = Get-Owner
+        try { Close-ExcelOfJob $owner } catch { Write-Output ('Excel not closed: ' + $_.Exception.Message) }
+        $state = Remove-OwnLock $owner
         if ($state -eq 'released') { Write-Output 'Excel runner lock released.' }
         elseif ($state -eq 'absent') { Write-Output 'Excel runner lock: nothing to release.' }
         else { Write-Output ('Excel runner lock not released: it is ' + $state + '.') }
@@ -196,6 +223,15 @@ try {
             $reported = $true
         }
         Start-Sleep -Seconds $PollSeconds
+    }
+
+    # The job holds the lock and no Excel is open: from here on, an Excel on the host was started while
+    # the job ran. The lock says so, and -Release reads it.
+    $record['excel_free'] = $true
+    Invoke-Guarded {
+        if (Test-HolderIsOwner (Read-Holder) $owner) {
+            [System.IO.File]::WriteAllText($LockPath, ($record | ConvertTo-Json))
+        }
     }
     exit 0
 } catch {

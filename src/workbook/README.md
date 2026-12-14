@@ -10,7 +10,7 @@ and macro-enabled variants remain ignored.
 | --- | --- |
 | Sheets | README, Control, Results, In_Delta, In_Vega, In_Curvature, In_DRC, In_RRAO, Out_Summary, Out_RiskClass, Out_Buckets, Out_DRC, Log, P_General, P_GIRR, P_CSR, P_EQ, P_COM, P_FX, P_DRC, P_RRAO, Test_Expected |
 | Formulas and names | No calculation formulas or engine names: values are written by `M_Setup`; built-in print-area/title names store printing settings |
-| Data | Default Basel MAR21-MAR23 parameters, the synthetic sample portfolio and the expected regression results; no real portfolio data |
+| Data | Default EU CRR3 parameters, the synthetic sample portfolio and the expected regression results; no real portfolio data |
 | Presentation | Hidden gridlines, role-colored tabs, frozen headers and identifiers, readable titles, bordered input cells, output headers, landscape printing and Aptos footers are saved in the XLSX |
 | Not included | VBA, calculation results and macro buttons; `M_Setup.FinishWorkbook` adds the buttons and reapplies view settings at build time |
 

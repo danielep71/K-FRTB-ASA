@@ -20,7 +20,7 @@ def expected_names() -> list[str]:
 
 def test_the_catalogue_describes_every_item_and_a_missing_one_raises():
     names = expected_names()
-    assert len(names) == 52
+    assert len(names) == 55
     for name in names:
         area, description, source, status = test_catalogue.describe(name)
         assert all(text.strip() for text in (area, description, source, status)), name

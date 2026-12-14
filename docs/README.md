@@ -10,7 +10,11 @@ procedures. Keep root entry documents linked rather than copying them here.
 | Prototype formulas, parameters and decided interpretations | [Methodology](methodology.md) |
 | The theory step by step, with worked numbers from the sample portfolio | [Methodology guide, 78 slides (PDF)](FRTB-SA_methodology_guide.pdf) |
 | Prototype source, template, build, sheets and inputs | [Workbook guide](workbook-guide.md) |
+| Where the EU CRR3 profile differs from the MAR prototype, and the open points | [CRR3 differences](crr3-differences.md) |
 | Prototype checks and what is not validated | [Validation](validation.md) |
+| Each requirement with its article, formula, parameters, VBA procedure, reference function and tests | [Traceability matrix](traceability.md) |
+| Every column of the input and output sheets, the rule and the `Log` code of every rejected row, every table of settings and parameters and what stops the run | [Input and output contracts](contracts.md) |
+| Where the calculation modules still read or write a worksheet, and the plan that separates them from the sheets | [Worksheet access](sheet-access.md) |
 | Benchmark case, comparison method and records against independent implementations | [Benchmark](benchmark.md) |
 | Recording and validating an Excel run | [Excel evidence](EXCEL_EVIDENCE.md) |
 | Documentation assets and sources | [Assets](assets/README.md) |
@@ -40,6 +44,7 @@ procedures. Keep root entry documents linked rather than copying them here.
 | Unattended Excel check with the header notes, the codes of the findings and the ribbon tab in every build, on `425b49a` | [Excel check](evidence/2026-12-04-excel-check-425b49a.md) |
 | Unattended Excel check with the faster notes and bars, the build that makes a new workbook from the template and the synchronization that refuses a workbook open elsewhere, on `bc73dd9` | [Excel check](evidence/2026-12-06-excel-check-bc73dd9.md) |
 | Unattended Excel check through the self-hosted runner with the other-sector buckets inside the square root and the pressed sheet buttons, on `92f6bc1` | [Excel check](evidence/2026-12-11-excel-check-92f6bc1.md) |
+| Unattended Excel check through the self-hosted runner of the EU CRR3 engine, with the calculation modules that no longer reach a worksheet, on `10734ba` | [Excel check](evidence/2026-12-14-excel-check-10734ba.md) |
 | Prototype closeout, with the issue reconciliation | [Closeout record](evidence/2026-11-16-prototype-closeout.md) |
 | v0.3.0 closeout, the first tagged version, with the issue reconciliation | [Closeout record](evidence/2026-12-11-v0.3.0-closeout.md) |
 | Recorded changes | [Changelog](../CHANGELOG.md) |

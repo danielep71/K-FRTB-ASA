@@ -28,21 +28,359 @@ Unreleased describe integrated work, not a published version.
   the floored and capped maturity (`--diagnostic`), the sample matches at every level but that
   `S_b`. On the invalid-row variant, the engine divides only the GIRR tenor weights by sqrt(2)
   (MAR21.44) and takes the first credit quality of BANK_A (#142): two interpretations I keep.
+- The full Excel check of `10734ba` through the self-hosted runner, the first of the EU CRR3
+  engine ([record](docs/evidence/2026-12-14-excel-check-10734ba.md), #487): 37 of 37 PASS, with
+  `RIBBON_TAB_SHOWN` not run by design and the Trust Center error path not requested. Excel
+  reproduces the sample total 2,910,216.20 and the variant's 3,093,628.16 of the reference, the
+  regression test passes its 55 items, and both round trips find the 18 and 13 modules of the
+  commit, with the four that #475 added.
 - The full Excel check of `92f6bc1` through the self-hosted runner
   ([record](docs/evidence/2026-12-11-excel-check-92f6bc1.md)): 37 of 37 PASS, with
   `RIBBON_TAB_SHOWN` not run by design and the Trust Center error path not requested. Excel
   reproduces the sample total 3,794,088.06 and the variant's 3,833,596.34 after #458, and the
   regression test passes its 52 items.
+- The [traceability matrix](docs/traceability.md) (#473): 73 requirements of the scope, each with
+  its CRR article or delegated act, the MAR paragraph it corresponds to, its formula, its
+  parameters, the VBA procedure, the reference function, the tests and the items of `Test_Expected`.
+  The rows are in `docs/traceability.json`; `tools/traceability.py` writes the document from them
+  and fails on a name that does not exist, on a row that is not covered and names no issue, on a
+  parameter table, `Code | Value` parameter or item of `Test_Expected` that no row names, and on a
+  document that no longer matches. The repository check runs it, and
+  `tests/tooling/test_traceability.py` tests it with one deliberate defect of each kind. All 73 rows
+  are covered. The check reads names: it does not prove that a procedure implements its formula or
+  that a test exercises its row. Writing and reviewing the matrix showed requirements without a
+  hand-calculated test, which `tests/test_reference.py` now has: the sum of the absolute values in
+  the other-sector buckets for equity delta and for vega, the vega aggregation across buckets, the
+  scenario total over the risk classes and components, the largest scenario and the reported one on
+  a tie, the curvature aggregation across buckets with the squared correlation in each scenario and
+  with psi, two repo rates of an index bucket (decision O4), the tenors off the vertices, the LGD of
+  each seniority and of a row (decision O7), the JTD at its floor and cap, and a negative RRAO
+  notional. `test_branches_outside_the_sample_reconcile` runs the VBA in LibreOffice on the branches
+  the sample does not reach and reconciles them with the reference. No test found a difference.
+- The [input and output contracts](docs/contracts.md) (#474): every column of the five input sheets
+  with its type, unit, sign, accepted values, default and cell rule; the 55 rules that reject or
+  keep a row, each with its `Log` code, level, field, message and effect; the 29 tables of settings
+  and parameters of `Control` and the `P_*` sheets, each with its columns, its keys and the 65 rules
+  that stop the run with their messages (38 before the guards of #491); every column of `Results`, `Out_Summary`, `Out_RiskClass`,
+  `Out_Buckets`, `Out_DRC` and `Log`, the 13 items of `Out_Summary` and the rows of `Results`; the
+  lines of the run and the state of an empty or failed output. The contracts are in
+  `docs/contracts.json`, with 109 example rows that break a rule, 18 that look unusual and are
+  accepted, 101 example edits of a table that stop the run (66 before #491) and 16 that are
+  accepted.
+  `tools/contracts.py` writes the document from them and fails on a `LogMessage` call of the source
+  that no contract names, or names with another level, field or message, on a rule the source does
+  not log, on a column or a row the workbook does not have, on a table, a header or a key that the
+  template does not show or a loader does not read as the contract says, and on an error the source
+  raises whose message is not a rule that stops the run, or the other way round. The repository
+  check runs it, and `tests/tooling/test_contract_check.py` tests it with one deliberate defect of
+  each kind. `tests/test_contracts.py` runs every example row through the reference and, in
+  LibreOffice, through the VBA engine: the `Log` shows each row with its code, field and message and
+  nothing else, the engine agrees with the reference, and **Validate inputs** logs the same lines.
+  It runs every example of a table in one LibreOffice session on the default workbook: a table that
+  breaks a rule stops the run and **Validate inputs** with the message of the rule and leaves the
+  outputs empty, and an accepted shape finishes and agrees with the reference. No example has a
+  third outcome: the 15 shapes of a table that the run neither rejected with a message of its own
+  nor gave a meaning now stop it (#491, under Changed). The reference now reads a table as the VBA does in two places where it differed: a table
+  ends at a blank first cell or at the next tag, and the first row of a repeated key is used. The
+  workbook guide and the methodology point to the contracts for the columns, the keys and the rules;
+  `tests/test_numeric_contract.py` keeps the numeric text and the look of the empty outputs, and the
+  stops it tested are examples of the contracts.
+- The [map of worksheet access](docs/sheet-access.md) of the calculation modules, the first step of
+  the separation of the calculation from the sheets (#475). `tools/sheet_access.py` reads
+  `src/modules` and finds the procedures that reach a worksheet: their code names an object of
+  Excel, declares something `As Object` or reads a member that is not one of a `Collection` or of
+  `Err`, or they call a procedure that does. `docs/sheet-access.json` lists the 56 procedures of
+  `CORE_DRC`, `CORE_Params`, `CORE_RRAO`, `CORE_SBM` and `CORE_Util` that do today, each with what
+  it reads or writes and the step of the plan that moves it to the input layer, the output layer
+  or the sheet layer; `CORE_Config` has none. The repository check fails on a new access in a
+  calculation module and on a procedure of the list that no longer reaches a worksheet, so the list
+  only shrinks; `tests/tooling/test_sheet_access.py` tests it with one deliberate defect of each
+  kind. No VBA changes: the plan has nine steps, and this is the first.
+- A check of the preview image (#501). `tools/social_preview.py` compares every figure and scenario
+  bar of `docs/assets/FRTB_social_preview.html` with the expected values of the sample in
+  `M_Setup` and its version with `APP_VERSION`, and checks that `FRTB_social_preview.png` is
+  1280 x 640 and was rendered from the HTML as it is: the render, `--render`, stores the SHA-256 of
+  the HTML in the PNG. The repository check runs it, and `tests/tooling/test_social_preview.py`
+  tests it with one deliberate defect of each kind.
 
 ### Changed
+
+- The preview image and the website page show the CRR3 engine (#501). The image had the figures of
+  the Basel MAR engine, total 3,877,793; it now shows the sample under the EU CRR3: total
+  2,910,216, the SBM of the three scenarios, the SBM after the 0.9 multiplier, DRC 188,543, RRAO
+  77,500 and the five risk classes of the low scenario, with the label EU CRR3 and the version of
+  the workbook. On `index.html` the formula names the 0.9 multiplier of the SBM, the note names
+  the EU CRR3 and the tag `basel-mar-final`, and the parameter sheets are described with their CRR
+  article references.
 
 - `release/v0.4.0` is the active integration branch, for v0.4.0 — Calculation engine completion and
   repository maintenance (#451). It starts at the commit tagged `v0.3.0`. Dependabot, the integrity
   check, the Excel check launchers, the branch verifier, the PR template and the current documents
   name it; `release/v0.3.0` is obsolete and is deleted under the release-branch lifecycle.
+- The scope v1.0 will certify is decided ([scope](docs/SCOPE.md#v1-scope-decisions), #471):
+  securitizations are excluded, the regulatory profile is the EU CRR3 only, and the certified
+  engine is the Excel/VBA workbook, with the Python reference kept as an independent source of
+  expected values. The CRR3 legal sources are listed in the scope. The engine, its parameters and
+  every recorded result still follow Basel MAR21-MAR23 until #472.
+- The [CRR3 differences](docs/crr3-differences.md) register where the CRR3 profile differs from the
+  engine, provision by provision, with the article for each and its class (#472). The main ones:
+  20 CSR buckets instead of 18, a split carbon bucket and no 0-year tenor in commodity, the
+  202 currency pairs of Delegated Regulation (EU) 2022/2058 in place of the first-order crosses,
+  DRC risk weights by credit quality step (an AA exposure moves from 2% to 0.5%), the √2 divisors
+  for specified currencies and pairs required instead of optional, and the mandatory transitional
+  rules of Delegated Regulation (EU) 2026/1221, such as the 0.9 multiplier on the SBM. The engine
+  does not change yet. I decided its nine open points on December 12, 2026: among them, a spot
+  commodity sensitivity moves to the 0.25-year vertex, the Danish krone keeps its ±2.25% ERM II
+  band, the mandatory transitional rules are always on, and the engine offers the optional reliefs
+  of Articles 495q and 495v.
+- The archive tag `basel-mar-final` keeps the last Basel MAR21-MAR23 state of the engine, `c8131e7`
+  on main, before #472 moves it to the EU CRR3 ([releasing](RELEASING.md#-version-convention)).
+  Archive tags `basel-*` are annotated, sit on a main commit and are protected like the version tags
+  ([settings](docs/REPOSITORY_SETTINGS.md)). The [benchmark](docs/benchmark.md#after-the-move-to-crr3)
+  records of #445 and #446 compare that state; from the first engine change of #472 they are no
+  longer directly comparable, and the CRR3 profile gets a benchmark of its own before v1.0.
+- CSR non-securitization follows CRR Articles 325ah-325aj (#472, first area). `P_CSR` holds the 20
+  buckets of Table 4 with their rating group (steps 1 to 3, steps 4 to 6, any step for bucket 1, the
+  other sector, investment-grade and high-yield indices), the sector groups of Table 5 and bucket 18
+  as the other sector. Bucket 10 has a risk weight per credit quality step, so its delta rows name
+  the sub-bucket `10A` (step 1, 1.5%) or `10B` (steps 2 to 3, 2.5%); both are aggregated in bucket
+  10, and a delta row in bucket 10 without the step is rejected (`SBM-CSR-SUBBUCKET`). γ(rating) is
+  a parameter matrix by rating group, `CSR_GAMMA_RATING`, in place of the scalar `GAMMA_RATING`: it
+  follows Article 325aj with decision O3, 50% between the index buckets 19 and 20, and between
+  bucket 1 and either index bucket. The sample moves to the CRR buckets (2 to 3, 3 to 4, 11 to 13,
+  16 to 18, 17 to 19): the CSR delta charge rises from 42,464.09 to 45,205.07 (medium scenario) and
+  the total from 3,794,088.06 to 3,795,972.08. The reference, the independent defaults, the expected
+  values, the acceptance data, the input validation (which reads the sub-buckets from `P_CSR`) and
+  the template are updated; the other areas still follow MAR.
+- GIRR and FX delta follow CRR Articles 325l, 325ae-325ag, 325q and 325av-325aw (#472, second area),
+  all as parameters. The two sqrt(2) settings on `Control` are on by default, since the CRR makes
+  the divisions mandatory: `GIRR_SPECIFIED_CCY` holds the most liquid currencies of Delegated
+  Regulation (EU) 2022/2058, Annex I, and `FX_SPECIFIED_PAIRS` the 202 most liquid pairs of its
+  Annex II; the first-order crosses of MAR21.88 count only with `FIRST_ORDER_CROSSES` on `P_FX`, off
+  by default. GIRR inflation is one risk factor per currency (`INFLATION_RISK_FACTOR` = `CURRENCY`
+  on `P_GIRR`; `CURVE` keeps one per curve), for delta and vega. A GIRR cross-currency basis row
+  names the currency its basis is over, from `GIRR_XCCY_BASES` (EUR, USD): the sample row D010
+  now names EUR, and a row with another qualifier is rejected (`SBM-GIRR-XCCY-BASE`). The ERM II
+  treatment is two tables with a date and a source on each row: `GIRR_GAMMA_PAIRS` (a correlation
+  per pair of currencies; the euro and the Danish krone at 80%) and `FX_RW_PAIRS` (a weight or a
+  divisor per pair; EUR/DKK at 2.25%), whose pairs are not divided by sqrt(2) as well. On the
+  sample the GIRR delta charge falls from 56,980.23 to 40,291.11 and the FX delta charge from
+  396,465.64 to 280,343.54 (medium scenario), both by sqrt(2), and the total from 3,795,972.08 to
+  3,652,068.39. The reference, the independent defaults, the expected values, the acceptance data
+  and the template are updated; commodity, vega, curvature, DRC and RRAO still follow MAR.
+- Commodity delta follows CRR Articles 325p and 325as-325au (#472, third area), all as parameters.
+  `COM_BUCKETS` and `COM_GAMMA` on `P_COM` hold the buckets by label: bucket 3 is electricity (60%),
+  `3A` EU ETS carbon trading (40%) and `3B` other carbon trading (60%); the three share the 40%
+  commodity correlation and count among buckets 1 to 10 (decision O5). The new column
+  `RHO_TENOR_DIVISOR` divides the tenor correlation of a bucket: 99.1% for `3A` until December 31,
+  2029 (Delegated Regulation (EU) 2026/1221, Article 495r), 100% elsewhere. `COM_TENORS` starts at
+  0.25 years (Article 325p(2)); a delta row with a tenor of 0 goes to the vertex `SPOT_VERTEX`
+  names, 0.25 years, with a warning in the log (`SBM-COM-SPOT-VERTEX`, decision O6). The input
+  validation accepts the text labels it reads from `P_COM`, and its bucket rule now matches the
+  listed labels in one text to stay within 255 characters. Bucket labels sort by their number and
+  then by text (3, 3A, 3B, 4). The sample row D031, spot gold, is entered at 0.25 years; no sample
+  result changes. The reference, the independent defaults, the acceptance data and the template are
+  updated; vega, curvature, DRC and RRAO still follow MAR.
+- Vega risk weights follow CRR Article 325ax(2) (#472, fourth area), as a parameter table. `VEGA_RW`
+  on `P_General` holds the weight of each risk class and bucket: 100%, and 77.78% for equity large
+  cap and indices; a row with the bucket `*` covers every bucket without a row of its own. It
+  replaces the key `RW_SIGMA` and the liquidity horizons of `VEGA_LH`, which the CRR does not have;
+  a run without a row for a risk class stops with "No vega risk weight". The sample's equity vega
+  falls from 348,369.33 to 348,361.51 (medium scenario), the SBM from 2,937,978.99 to 2,937,970.73
+  and the total from 3,652,068.39 to 3,652,060.13. The vega, curvature and equity parameters, the
+  same in value, cite their CRR articles (325g, 325o, 325ap-325ar, 325ax, 325ay), and the FX
+  curvature divisors Article 325q(5) and (6). The workbook's guide sheet now gives the commodity
+  tenors as 0.25 to 30 years. The reference, the independent defaults, the expected values, the
+  acceptance data and the template are updated; DRC and RRAO still follow MAR.
+- The default risk charge and the residual risk add-on follow CRR Articles 325u and 325w-325y (#472,
+  fifth area), all as parameters. `DRC_RW` on `P_DRC` holds the credit quality steps `CQS1` to
+  `CQS6` of Article 325y(1) with `UNRATED` and `DEFAULTED`, in place of the rating bands `AAA` to
+  `CCC`, and `ZERO_RW`, the 0% of Article 325y(2); a row of `In_DRC` that names a rating band is
+  rejected. The new key `EQUITY_ANY_MATURITY` of `DRC_PARAMS`, FALSE by default, lets a cash equity
+  take any maturity (Delegated Regulation (EU) 2026/1221, Article 495q(a)); a run without the key
+  stops. `RRAO_RW` on `P_RRAO` has a new column, `Multiplier`: 1 for `EXOTIC` and `OTHER`, 0 for
+  the new categories `REALIZED_VOL`, `BERMUDAN` and `CMS_SPREAD` (Article 495p, until December 31,
+  2029) and `EXOTIC_HEDGE` and `OTHER_HEDGE` (CRR Article 325u(4a), with permission, until December
+  31, 2032). `Out_Summary` has a new row, `RRAO_BEFORE_MULTIPLIER`, before `RRAO`, and `Results`
+  the row "Residual risk add-on before multipliers"; the rows below them move down by one. The
+  sample enters credit quality steps: the regional bond J008 moves from 2% to 0.5%, the DRC falls
+  from 636,589.40 to 613,939.40 and the total from 3,652,060.13 to 3,629,410.13. The DRC and RRAO
+  sheets, notes, messages and code comments cite the CRR. The reference, the independent defaults,
+  the expected values, the acceptance data and the template are updated; the regression test still
+  has 52 items. The adapter of the first benchmark sends each credit quality step as the rating
+  band with the same weight, and `ZERO_RW` with its zero-weight flag; no benchmark run covers this
+  yet. The adapter of the second benchmark still passes the credit quality through as it is.
+- The aggregation follows CRR Articles 325c(2) and 325h with the two multipliers of Delegated
+  Regulation (EU) 2026/1221 (#472, sixth area), both as parameters. The new table `AGGREGATION` on
+  `P_General` holds `SBM_MULTIPLIER`, 0.9: the multiplier of the result of the sensitivities-based
+  method until December 31, 2029 (Article 495s(1)). The new setting `MARKET_RISK_MULTIPLIER` on
+  `Control`, 1 by default, holds the optional bank-specific multiplier of Article 495v, which the
+  institution calibrates outside the workbook; the cell takes a number greater than zero. A run
+  stops when either is missing, not a number, zero or negative, so a workbook built before this
+  change needs both. `Out_Summary` has two new rows: `SBM_AFTER_MULTIPLIER` after `SBM`, which
+  stays the largest scenario total, and `TOTAL_BEFORE_MULTIPLIER` before `TOTAL`; `TOTAL` is now
+  (`SBM` x `SBM_MULTIPLIER` + `DRC_NONSEC` + `RRAO`) x `MARKET_RISK_MULTIPLIER`. `Results` has the
+  rows "SBM capital after the multiplier" and "Total before the multiplier", and the rows below
+  them move down. On the sample the SBM enters the total as 2,644,173.66 instead of 2,937,970.73,
+  and the total falls from 3,629,410.13 to 3,335,613.06. The regression test has 55 items, from
+  52: `SBM_AFTER_MULTIPLIER`, `RRAO_BEFORE_MULTIPLIER` and `TOTAL_BEFORE_MULTIPLIER` are new, and
+  `regression_items` of the Excel evidence policy follows. The correlation scenarios and the
+  summary items cite CRR Article 325h. The reference, the independent defaults, the expected
+  values, the acceptance data and the template are updated. The benchmark adapters still report
+  the other implementations' totals without the multipliers.
+- The code, the workbook and the documents cite the CRR articles in place of the MAR paragraphs
+  (#472), with no change of behavior or of any result. In the VBA modules and the reference, the
+  comments on the aggregation, the risk factors, the curvature and the other-sector buckets cite
+  Articles 325f to 325h, 325l to 325q, 325ai to 325ar and 325ax to 325ay. In the workbook, the
+  `ReadMe` and `Home` texts, the subtitles of the input and output sheets, the header notes and the
+  references of `VERTICES` cite the articles, so the template is rebuilt. The README, the
+  methodology, the validation document, the scope, the workbook guide, the issue forms and
+  `AGENTS.md` name the EU CRR3 as the framework; the README badge and the validation badge follow. A
+  MAR paragraph stays where a reading comes from a Basel FAQ (the inflation and cross-currency basis
+  vega of MAR21.8 FAQ4, the curvature shocks of MAR21.99, the vega correlations of MAR21.94 and
+  MAR21.100, the tie of the curvature scenarios of MAR21.5(3)), for the first-order crosses of
+  MAR21.88, in the BIS check of the methodology, which is the record of the Basel prototype, and in
+  the benchmark records. The column "Engine today" of the [CRR3
+  differences](docs/crr3-differences.md) is now "Engine before #472". The sensitivity shifts in the
+  input notes are described as before: the consolidated text shows the formulas of Articles 325r and
+  325s as images, and I did not compare them one by one.
+- The run stops on the shapes of a table of settings or parameters that it did not check, each with
+  a message that names the table and its sheet (#491). Before, such a shape finished with a value
+  the table does not state, or stopped with an error text of the host that names neither the table
+  nor the sheet. A workbook with one of these shapes ran before and stops now; the parameters the
+  workbook ships with have none, and their results are the same. The guards are in the loaders of
+  `CORE_Params` and in `CORE_Util.KVBool`:
+  - A switch whose value is neither blank nor `TRUE`, `YES`, `Y`, `1`, `-1`, `FALSE`, `NO`, `N` or
+    `0` stops the run with `Invalid flag parameter`; it read as `FALSE`, also for the two divisions
+    the CRR requires. The switches are the four of `[SETTINGS]`, `FIRST_ORDER_CROSSES` of
+    `FX_PARAMS` and `EQUITY_ANY_MATURITY` of `DRC_PARAMS`. A blank switch is still `FALSE`.
+  - A blank `REPORTING_CCY` stops the run; the run went on without a reporting currency.
+  - A key on two rows stops the run: the risk class and bucket of `VEGA_RW` and the tenor of
+    `GIRR_RW` (the first row was used), the bucket of `EQ_BUCKETS` (the last row was used) and of
+    `EQ_GAMMA`, and the key of `DRC_RW`, `DRC_SENIORITY`, `DRC_BUCKETS`, `RRAO_RW`,
+    `CSR_GAMMA_SECTOR` and `CSR_GAMMA_RATING` (the host's error).
+  - A table without rows stops the run with its own message: `GIRR_RW`, `CSR_BUCKETS`,
+    `CSR_GAMMA_SECTOR`, `CSR_GAMMA_RATING`, `EQ_BUCKETS` and `DRC_BUCKETS`.
+  - `GIRR_RW` needs a row for every vertex of `GIRR_TENORS` and no risk weight below zero; a vertex
+    without a row stopped the run only when a delta row used it.
+  - A correlation matrix needs a column for each of its rows (`CSR_GAMMA_SECTOR`,
+    `CSR_GAMMA_RATING`) or for each bucket number (`EQ_GAMMA`). A bucket of `EQ_BUCKETS` is a whole
+    number from 1 to 999999999 and has a row in `EQ_GAMMA`, and a row of `EQ_GAMMA` is a bucket of
+    `EQ_BUCKETS`; a bucket without a row had a correlation of zero with every other bucket.
+  - `MIN_MATURITY` above `MAX_MATURITY` in `DRC_PARAMS` stops the run.
+
+  The [contracts](docs/contracts.md#settings-and-parameters) have each rule with its message and an
+  example, and no shape is left without a rule: `tools/contracts.py` no longer reads a list of
+  shapes that are not guarded and fails on a table that has one. `tests/test_contracts.py` runs the
+  101 example edits in LibreOffice: each stops the run and **Validate inputs** with the message of
+  its rule and leaves the outputs empty, and the default workbook gives the same results afterwards.
+  The reference is unchanged: it refuses no table, as for the earlier stops, and reads every table
+  the run accepts as the run does. An error value in a parameter cell still has no example, because
+  LibreOffice does not pass it to the VBA as Excel does.
+- The two sovereigns of the sample, J001 (Italy) and J002 (Germany) in `In_DRC`, enter with the
+  credit quality `ZERO_RW` (#497); they were steps 3 and 1. They are central governments of Member
+  States in their domestic currency, 0% under the standardized approach for credit risk (CRR
+  Article 114(4)), so they take the 0% of Article 325y(2). Only the sample changes, not the
+  calculation or the parameters: its sovereign bucket, 425,396.86 before, is 0, the DRC falls from
+  613,939.40 to 188,542.54 and the total from 3,335,613.06 to 2,910,216.20; on the invalid-row
+  variant the total falls from 3,519,025.02 to 3,093,628.16. The expected values, the acceptance
+  data and the template are regenerated from the reference.
+- The run keeps its log in memory and writes the `Log` sheet once, at the end (#475, step 2 of the
+  [plan](docs/sheet-access.md)). `CORE_Util.LogMessage` adds a line to the lines of the run and no
+  longer reaches a worksheet; the new module `CORE_Output` is the output layer, and its `WriteLog`
+  clears the `Log`, writes the header and the lines as one block, formats them and colors the level
+  of each error and warning. `M_Main` calls it when a run or **Validate inputs** ends, also when one
+  fails. The ID of a row that a line names without a reference is read from the input sheet when the
+  `Log` is written. The `Log` shows the same cells, formats and order as before; until it is written
+  the sheet stays as the start left it, cleared by a run and unchanged by **Validate inputs**. Five
+  procedures leave the list of the map, which has 51: `ResetLog`, `LogMessage` and `RowReference` of
+  `CORE_Util`, and `ValidateCommon` and `IsNameSubType` of `CORE_SBM`, which reached a worksheet
+  only through the log. A workbook needs the new module: build it from the source, or import
+  `src/modules/CORE_Output.bas` with the other modules.
+- The residual risk add-on is calculated on an array, and `CORE_RRAO` no longer reaches a worksheet
+  (#475, step 3 of the [plan](docs/sheet-access.md)). The new module `CORE_Input` is the input
+  layer: `ReadInputRows` reads the rows of an input sheet at once, up to the first row whose first
+  two cells are blank, as before. `M_Main` reads `In_RRAO` with it and passes the rows to `RunRRAO`,
+  which now takes them as arguments; a finding names the sheet row and the ID of its row, which
+  `CORE_Util.RowId` gives as the text the `Log` showed before. The results and the `Log` are the
+  same. `RunRRAO` leaves the list of the map, which has 50 procedures. A workbook needs the new
+  module `CORE_Input` too.
+- The default risk charge is calculated on an array, and `CORE_DRC` no longer reaches a worksheet
+  (#475, step 4 of the [plan](docs/sheet-access.md)). `M_Main` reads `In_DRC` with
+  `CORE_Input.ReadInputRows` and passes the rows to `RunDRC`, which now takes them as arguments and
+  keeps the obligor rows and the bucket rows of the run in memory (`DrcObligorRows`,
+  `DrcBucketRows`). The new `CORE_Output.WriteDrcOutput` writes `Out_DRC` from them, each table in
+  one write and not cell by cell; `WriteBucketHeader` and `FormatBucketRows` moved to `CORE_Output`
+  with it. A finding of a row names the sheet row and the ID of its row. The results, `Out_DRC` and
+  the `Log` are the same. The four procedures leave the list of the map, which has 46 procedures.
+- The sensitivities-based method validates arrays, and `CORE_SBM` no longer reads an input sheet
+  (#475, step 5 of the [plan](docs/sheet-access.md)). `M_Main` reads `In_Delta`, `In_Vega` and
+  `In_Curvature` with `CORE_Input.ReadInputRows` and passes the rows to `RunSBM` and `ValidateSBM`,
+  which now take them as arguments. `ReadInputRows` takes the column of a flag: there a number that
+  its cell shows as TRUE or FALSE, as a workbook saved by LibreOffice stores a Boolean, becomes that
+  flag, and a plain 1 or 0 stays a number that the row check rejects (#144). `IsBlankOrBoolCell`
+  and `CellBool` of `CORE_Util`, which read the cell, are gone; `CORE_SBM` tells the flag from its
+  value. A finding of a row names the sheet row and the ID of its row. The results, the output
+  sheets and the `Log` are the same. Six procedures leave the list of the map, which has 40
+  procedures.
+- The sensitivities-based method keeps its bucket rows in memory, and `CORE_SBM` no longer reaches
+  a worksheet (#475, step 6 of the [plan](docs/sheet-access.md)). `RunSBM` writes no sheet:
+  `CORE_SBM.SbmBucketRows` and `CORE_SBM.SbmRiskClassRows` return the rows of the last run, and
+  `CORE_Output.WriteSbmBucketOutput` and `CORE_Output.WriteSbmRiskClassOutput`, which `M_Main`
+  calls after `RunSBM`, write `Out_Buckets` and `Out_RiskClass` in one pass each, where `CORE_SBM`
+  wrote `Out_Buckets` cell by cell. The results, the output sheets and the `Log` are the same.
+  The seven procedures of `CORE_SBM` leave the list of the map, which has 33 procedures.
+- The total has a calculation module, `CORE_Total`, and `M_Main` no longer calculates or writes a
+  result (#475, step 7 of the [plan](docs/sheet-access.md)). `CORE_Total.RunTotal` finds the
+  binding scenario, applies the multiplier of the sensitivities-based method, adds the three
+  components and applies the multiplier of the total, where `M_Main.WriteSummary` did;
+  `TotalScenario`, `TotalSbm`, `TotalSbmAfterMultiplier`, `TotalBeforeMultiplier` and
+  `TotalRequirement` return the figures. `CORE_Output.WriteSummaryOutput` and
+  `CORE_Output.WriteResultsOutput` write `Out_Summary` and `Results`, with the helpers that
+  `M_Main` held for them. The check of the map covers `CORE_Total`, which does not reach a
+  worksheet. The results, the output sheets and the `Log` are the same; the list of the map still
+  has 33 procedures.
+- The input layer reads the tables of settings and parameters, and `CORE_Params` no longer reaches
+  a worksheet (#475, step 8 of the [plan](docs/sheet-access.md)). `CORE_Input.ReadParameterTables`
+  reads the 29 tagged tables of `Control` and the `P_*` sheets that
+  `CORE_Params.ParameterTableNames` lists, before a run or a validation loads them;
+  `LoadAllParameters` and the nine loaders take the tables as an argument and read them with
+  `CORE_Util.ParameterTable` and `CORE_Util.ParameterKeyValues`, where they called
+  `CORE_Util.ReadTable` and `CORE_Util.ReadKeyValues`. A problem met while a table is read (a
+  missing sheet or tag, a blank key, a blank row inside a table) stays with the table and stops
+  the run when a loader asks for it, so the problem reported is the first in load order, with the
+  same message as before. `FindTagRow` moved to `CORE_Input`. The results, the output sheets and
+  the `Log` are the same. Thirteen procedures leave the list of the map, which has 20 procedures,
+  all of them sheet helpers of `CORE_Util`.
+- No calculation module reaches a worksheet (#475, step 9 of the [plan](docs/sheet-access.md)).
+  The sheet helpers of `CORE_Util` moved, unchanged, to a new module, `CORE_Sheet`: `SheetExists`,
+  `GetSheet`, `TableCell`, `ClearTableArea`, the formatting of the tables (`WriteTableHeader`,
+  `WriteHeaderNotes`, `FormatDataRows`, `FormatBorders`, `ExtendPrintArea`),
+  `WriteOutputPlaceholder` and the write windows of the protection (`BeginWrite`, `EndWrite`,
+  `CloseWriteWindows`, `LiftSheetProtection`, `RestoreSheetProtection`, `AllowShapeChanges`), with
+  the state of the windows. `CORE_Util` keeps the parameter tables in memory, the conversions, the
+  lists, `HeaderCaption` and the log. The list of the map is empty, so `tools/sheet_access.py`
+  fails when any procedure of `CORE_Config`, `CORE_Util`, `CORE_Params`, `CORE_SBM`, `CORE_DRC`,
+  `CORE_RRAO` or `CORE_Total` reaches a worksheet. The source of an error these procedures raise
+  names `CORE_Sheet`; no message and no `Log` line shows the source. The results, the output
+  sheets and the `Log` are the same.
 
 ### Fixed
 
+- The Excel check leaves no Excel open (#509). An instance that did not quit could stay on the
+  host, and the next job on the self-hosted runner then waited ten minutes for it and failed. At
+  the end of the run, also after a failure, `tools/Check-FRTB-Excel.ps1` gives the Excel instances
+  that automation started during the run ten seconds to go, forces the ones still there to close
+  and writes their number to the log (`EXCEL_LEFT_OPEN`); an Excel opened by hand stays open. On
+  the runner, `tools/ExcelRunnerLock.ps1 -Acquire` notes in the lock that the host was free of
+  Excel, and `-Release` then forces every Excel process to close before the lock goes: each one
+  was started while the job ran. A job that never got the host free of Excel closes none.
+- The descriptions of `GIRR_SPECIFIED_CCY_DISCRETION` and `MARKET_RISK_MULTIPLIER` on `Control` fit
+  their column again (#495). They had grown to 181 and 184 characters with the CRR3 profile, and
+  the Excel check `ACCEPTANCE_CONTROL_DESCRIPTIONS` failed: the Description column is 125.25 wide
+  and the texts needed 129.50. Both are shorter now, 168 and 162 characters, and say the same; the
+  column keeps its width and the template is rebuilt. The check runs in Excel only: the Excel
+  smoke check of the release branch shows whether the texts fit.
 - The other-sector buckets (CSR non-securitization bucket 16, equity bucket 11) stay inside the
   square root of the aggregation across buckets, with a gamma of 0% to every other bucket
   (MAR21.4(5), MAR21.57 Table 5, MAR21.80(2)), instead of being added outside it (#458). Only bucket

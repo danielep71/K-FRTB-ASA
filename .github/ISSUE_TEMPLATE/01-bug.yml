@@ -69,7 +69,7 @@ body:
     id: expected
     attributes:
       label: "✅ Expected behavior"
-      description: The expected result, error or state, with its source (the MAR paragraph, a published example, or a derivation independent of this repository's code).
+      description: The expected result, error or state, with its source (the CRR article, a published example, or a derivation independent of this repository's code).
     validations:
       required: true
 

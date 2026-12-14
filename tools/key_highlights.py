@@ -1,7 +1,7 @@
 """Highlight a repeated key in the parameter tables the run reads as Key | Value (#350).
 
 The run ignores the second of two equal keys in a table it reads with
-ReadKeyValues and logs "Duplicate key ignored in [TAG]". A conditional format
+ParameterKeyValues and logs "Duplicate key ignored in [TAG]". A conditional format
 makes the repeat visible where it is typed or pasted. The tables are the ones
 CORE_Params reads that way, so the list follows the engine. build_template.build
 writes the rules into the template's sheet XML after the headless build, because
@@ -51,7 +51,7 @@ def key_tables() -> list[tuple[str, str]]:
     config = (REPO_ROOT / "src/modules/CORE_Config.bas").read_text(encoding="cp1252")
     params = (REPO_ROOT / "src/modules/CORE_Params.bas").read_text(encoding="cp1252")
     names = dict(re.findall(r'Const (SH_\w+)\s+As String\s+=\s+"(\w+)"', config))
-    return [(names[sheet], tag) for sheet, tag in re.findall(r'ReadKeyValues\((SH_\w+), "(\w+)"\)', params)]
+    return [(names[sheet], tag) for sheet, tag in re.findall(r'ParameterKeyValues\(tables, (SH_\w+), "(\w+)"\)', params)]
 
 
 def expected_highlights(path: Path) -> list[Highlight]:

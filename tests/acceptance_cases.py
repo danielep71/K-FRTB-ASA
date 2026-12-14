@@ -1,7 +1,7 @@
 """The invalid-row variant shared by the LibreOffice tests and the Excel checks.
 
 The variant switches the three discretions on and adds invalid rows to every
-input sheet (#28). The undefined sub-types are rows that MAR21 gives no
+input sheet (#28). The undefined sub-types are rows that the CRR gives no
 meaning to (#245). ``tests/test_vba_engine.py`` runs both in LibreOffice, and
 ``tools/build_acceptance_data.py`` writes the same rows, their reference
 results and the expected messages into
@@ -41,13 +41,13 @@ INVALID_ROWS: dict[str, list[list[Any]]] = {
     ],
     "In_DRC": [
         ["K1", "A", "CORP", "ZZZ", "SENIOR", 1, 1, 1, None],
-        ["K2", "A", "XXX", "A", "SENIOR", 1, 1, 1, None],
-        ["K3", "A", "CORP", "A", "JUNK", 1, 1, 1, None],
-        ["K4", "BANK_A", "CORP", "BBB", "SENIOR", 100, 100, 1, None],
-        ["K5", "BANK_C", "CORP", "A", "SENIOR", 1000, 1000, "abc", None],
-        ["K6", "BANK_C", "CORP", "A", "SENIOR", 1000, 1000, 1, "x"],
-        ["K7", "BANK_D", "CORP", "A", "EQUITY", 1000, 1000, 0.5, None],
-        ["K8", "BANK_B", "SOV", "BBB", "SENIOR", 100, 100, 1, None],
+        ["K2", "A", "XXX", "CQS2", "SENIOR", 1, 1, 1, None],
+        ["K3", "A", "CORP", "CQS2", "JUNK", 1, 1, 1, None],
+        ["K4", "BANK_A", "CORP", "CQS3", "SENIOR", 100, 100, 1, None],
+        ["K5", "BANK_C", "CORP", "CQS2", "SENIOR", 1000, 1000, "abc", None],
+        ["K6", "BANK_C", "CORP", "CQS2", "SENIOR", 1000, 1000, 1, "x"],
+        ["K7", "BANK_D", "CORP", "CQS2", "EQUITY", 1000, 1000, 0.5, None],
+        ["K8", "BANK_B", "SOV", "CQS3", "SENIOR", 100, 100, 1, None],
     ],
     "In_RRAO": [["Q1", "FOO", 1000], ["Q2", "OTHER", -5]],
 }
@@ -60,7 +60,7 @@ BOOLEAN_ROW = ["Z6", "FX", "JPY", "JPY", None, 9000, 6000, 2]
 BOOLEAN_COLUMN = 8  # References reporting ccy, the eighth column of In_Curvature
 BOOLEAN_FORMAT = '"TRUE";"TRUE";"FALSE"'
 
-# Sub-types MAR21 does not define for these risk factors: each row is rejected
+# Sub-types the CRR does not define for these risk factors: each row is rejected
 # with its message, and the results stay those of the sample (#245)
 UNDEFINED_SUB_TYPE_ROWS: dict[str, list[list[Any]]] = {
     "In_Delta": [["D_FX", "FX", "USD", "", "SPOT", None, 1_000]],

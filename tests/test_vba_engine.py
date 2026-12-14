@@ -8,6 +8,7 @@ show that the engine logic is right, not that Excel compiles or runs it.
 
 from __future__ import annotations
 
+import itertools
 import math
 from typing import Any
 
@@ -97,6 +98,47 @@ def log_rows(wb, level=None):
 # --------------------------------------------------------------------------
 # Default sample portfolio
 # --------------------------------------------------------------------------
+def set_table_value(wb, sheet, tag, key, column, value):
+    """Set column (1 = first table column) of the row whose first cell is key in table [tag]."""
+    in_table = False
+    for row in wb[sheet].iter_rows(min_col=FIRST_COL):
+        first = row[0].value
+        if isinstance(first, str) and first.startswith("["):
+            in_table = first.startswith(f"[{tag}]")
+            continue
+        if in_table and first is not None and str(first).strip().upper() == str(key).upper():
+            row[column - 1].value = value
+            return
+    raise KeyError((sheet, tag, key))
+
+
+def run_rows(lo_default_path, tmp_path, name, rows, edit=None):
+    """Run the engine on the given sensitivity rows alone, after edit(wb) has changed the parameters."""
+    wb = openpyxl.load_workbook(lo_default_path)
+    for sheet in ("In_Delta", "In_Vega", "In_Curvature"):
+        ws = wb[sheet]
+        ws.delete_rows(FIRST_DATA_ROW, ws.max_row)
+        for r, line in enumerate(rows.get(sheet, []), start=FIRST_DATA_ROW):
+            for c, v in enumerate(line, start=FIRST_COL):
+                ws.cell(r, c).value = v
+    if edit is not None:
+        edit(wb)
+    source = tmp_path / f"{name}-in.xlsx"
+    wb.save(source)
+    out = tmp_path / f"{name}-out.xlsx"
+    assert lo_runner.run(out, ["M_Main.RunFRTB_Silent"], input_book=source) == []
+    return openpyxl.load_workbook(out, data_only=True)
+
+
+def bucket_rows(wb, rc, comp, scenario="MEDIUM"):
+    """{bucket: (Kb, Sb)} of a risk class and component in a scenario."""
+    return {str(r[3]): r[4:6] for r in sheet_rows(wb, "Out_Buckets") if r[:3] == (rc, comp, scenario)}
+
+
+def capital(wb, rc, comp, scenario="MEDIUM"):
+    return {(r[0], r[1], r[2]): r[3] for r in sheet_rows(wb, "Out_RiskClass")}[(rc, comp, scenario)]
+
+
 def test_default_run_reconciles_with_reference(lo_default_run):
     assert reconcile(lo_default_run) == []
 
@@ -115,18 +157,18 @@ def test_default_run_has_clean_log(lo_default_run):
     assert log_rows(lo_default_run, "WARN") == []
 
 
-# CSR delta rows of tests/test_reference.py: buckets 1 and 2 give a negative radicand, so the
-# alternative Sb is used (MAR21.4(5)(b)); bucket 16 inside the square root makes it positive (#458).
+# CSR delta rows of tests/test_reference.py: buckets 1 and 3 give a negative radicand, so the
+# alternative Sb is used (CRR Article 325f(8)); bucket 18 inside the square root makes it positive (#458).
 # Since #458 the sample no longer triggers the alternative Sb, so these runs cover it in the VBA.
 CSR_ALT_ROWS = [
     ["A1", "CSR_NS", 1, "ITALY", "BOND", 5, 3_000_000],
     ["A2", "CSR_NS", 1, "SPAIN", "BOND", 5, 3_000_000],
-    ["A3", "CSR_NS", 2, "REGION_X", "BOND", 3, -2_000_000],
-    ["A4", "CSR_NS", 2, "REGION_Y", "BOND", 5, -1_800_000],
+    ["A3", "CSR_NS", 3, "REGION_X", "BOND", 3, -2_000_000],
+    ["A4", "CSR_NS", 3, "REGION_Y", "BOND", 5, -1_800_000],
 ]
 CSR_OTHER_ROWS = [
-    ["A5", "CSR_NS", 16, "MISC_CO", "BOND", 5, 200_000],
-    ["A6", "CSR_NS", 16, "MISC_CO2", "BOND", 5, -150_000],
+    ["A5", "CSR_NS", 18, "MISC_CO", "BOND", 5, 200_000],
+    ["A6", "CSR_NS", 18, "MISC_CO2", "BOND", 5, -150_000],
 ]
 
 
@@ -157,11 +199,45 @@ def test_alternative_sb_and_other_bucket_reconcile(lo_default_path, tmp_path, ro
         assert csr["MEDIUM"][3] == pytest.approx(math.sqrt(radicand))
 
 
+def test_csr_sub_buckets_reconcile(lo_default_path, tmp_path):
+    # CRR Article 325ah, Table 4: bucket 10 weighs 1.5% (10A) or 2.5% (10B), aggregated in bucket
+    # 10; a delta row in bucket 10 without the step is rejected, vega and curvature take bucket 10.
+    wb = openpyxl.load_workbook(lo_default_path)
+    rows: dict[str, list[list[Any]]] = {
+        "In_Delta": [["S1", "CSR_NS", "10A", "COVERED_A", "BOND", 5, 1_000_000],
+                     ["S2", "CSR_NS", "10b", "COVERED_B", "CDS", 3, -600_000],
+                     ["S3", "CSR_NS", 10, "COVERED_C", "BOND", 5, 1_000_000]],
+        "In_Vega": [["S4", "CSR_NS", "10A", "COVERED_A", "BOND", 1, None, 40_000],
+                    ["S5", "CSR_NS", 10, "COVERED_C", "BOND", 1, None, 20_000]],
+        "In_Curvature": [["S6", "CSR_NS", "10B", "COVERED_B", "BOND", -3_000, 2_000, None]],
+    }
+    for sheet, values in rows.items():
+        ws = wb[sheet]
+        ws.delete_rows(FIRST_DATA_ROW, ws.max_row)
+        for r, line in enumerate(values, start=FIRST_DATA_ROW):
+            for c, v in enumerate(line, start=FIRST_COL):
+                ws.cell(r, c).value = v
+    source = tmp_path / "sub-in.xlsx"
+    wb.save(source)
+    out = tmp_path / "sub-out.xlsx"
+    assert lo_runner.run(out, ["M_Main.RunFRTB_Silent"], input_book=source) == []
+    result = openpyxl.load_workbook(out, data_only=True)
+    assert reconcile(result) == []
+    errors = log_rows(result, "ERROR")
+    assert len(errors) == 1 and "SBM-CSR-SUBBUCKET" in errors[0] and "10A, 10B" in str(errors[0][2]), errors
+    buckets = {(r[0], r[1], str(r[3])) for r in sheet_rows(result, "Out_Buckets") if r[0] == "CSR_NS"}
+    assert {b for _, _, b in buckets} == {"10"}
+    csr = {r[2]: r for r in sheet_rows(result, "Out_RiskClass") if r[:2] == ("CSR_NS", "DELTA")}
+    a, b = 15_000.0, -15_000.0  # 1.5% x 1,000,000 and 2.5% x -600,000
+    rho = 0.35 * 0.65 * 0.999
+    assert csr["MEDIUM"][3] == pytest.approx(math.sqrt(a * a + b * b + 2 * rho * a * b))
+
+
 def test_in_workbook_regression_test_passes(lo_default_run):
     ws = lo_default_run["Test_Expected"]
     assert str(ws["C3"].value).startswith("Result: PASS")
     statuses = [r[4] for r in ws.iter_rows(min_row=7, min_col=FIRST_COL, values_only=True) if r[0]]
-    assert len(statuses) == 52 and set(statuses) == {"PASS"}
+    assert len(statuses) == 55 and set(statuses) == {"PASS"}
 
 
 def test_workbook_layout(lo_default_run):
@@ -196,12 +272,20 @@ def test_rewritten_outputs_keep_the_workbook_style(lo_default_run):
 def test_parameter_sheets_match_regulatory_defaults(lo_default_run):
     got = ref.params_from_workbook(lo_default_run)
     exp = reg.build_params()
+    assert (got.reporting_ccy, got.girr_specified_on, got.fx_specified_on) == ("EUR", True, True)
+    assert (got.girr_specified_on, got.fx_specified_on) == (exp.girr_specified_on, exp.fx_specified_on)
+    assert (got.sbm_multiplier, got.market_risk_multiplier) == (0.9, 1.0)
+    assert (got.sbm_multiplier, got.market_risk_multiplier) == (exp.sbm_multiplier, exp.market_risk_multiplier)
     assert got.girr_rw == pytest.approx(exp.girr_rw)
     assert got.girr == pytest.approx(exp.girr)
     assert got.girr_specified == exp.girr_specified
+    assert got.girr_inflation_factor == exp.girr_inflation_factor == "CURRENCY"
+    assert got.girr_xccy_bases == exp.girr_xccy_bases
+    assert got.girr_gamma_pairs == pytest.approx(exp.girr_gamma_pairs)
     assert got.csr_buckets == exp.csr_buckets
     assert got.csr == pytest.approx(exp.csr)
     assert got.csr_sector == pytest.approx(exp.csr_sector)
+    assert got.csr_rating == pytest.approx(exp.csr_rating)
     assert set(got.eq_buckets) == set(exp.eq_buckets)
     for b in exp.eq_buckets:
         assert got.eq_buckets[b]["type"] == exp.eq_buckets[b]["type"]
@@ -213,17 +297,23 @@ def test_parameter_sheets_match_regulatory_defaults(lo_default_run):
     for b, v in exp.com_buckets.items():
         assert got.com_buckets[b]["rw"] == pytest.approx(v["rw"])
         assert got.com_buckets[b]["rho"] == pytest.approx(v["rho"])
+        assert got.com_buckets[b]["div"] == pytest.approx(v["div"])
+    assert got.com == pytest.approx(exp.com)
     assert got.com_gamma == pytest.approx(exp.com_gamma)
     assert got.fx == pytest.approx(exp.fx)
-    assert got.fx_pairs == exp.fx_pairs
+    assert got.fx_pairs == exp.fx_pairs and len(got.fx_pairs) == 202
+    assert got.fx_first_order_crosses is exp.fx_first_order_crosses is False
+    assert got.fx_rw_pairs == exp.fx_rw_pairs
     assert got.drc_rw == pytest.approx(exp.drc_rw)
     assert got.drc_seniority == exp.drc_seniority
     assert got.drc == pytest.approx(exp.drc)
+    assert got.drc_equity_any_maturity is exp.drc_equity_any_maturity is False
     assert got.drc_buckets == exp.drc_buckets
-    assert got.rrao_rw == pytest.approx(exp.rrao_rw)
+    assert got.rrao_rw == pytest.approx(exp.rrao_rw) and len(got.rrao_rw) == 7
+    assert got.rrao_multiplier == pytest.approx(exp.rrao_multiplier)
     assert got.vertices == exp.vertices
-    assert sorted(got.vega_lh) == sorted(exp.vega_lh)
-    assert (got.high_mult, got.low_mult, got.vega_rw_sigma, got.vega_alpha) == (1.25, 0.75, 0.55, 0.01)
+    assert sorted(got.vega_weights) == sorted(exp.vega_weights)
+    assert (got.high_mult, got.low_mult, got.vega_alpha) == (1.25, 0.75, 0.01)
 
 
 # --------------------------------------------------------------------------
@@ -258,21 +348,16 @@ def test_variant_run_logs_every_invalid_row(lo_variant_run):
     # BANK_B, split across CORP and SOV, is skipped; BANK_A takes its worst quality (#142)
     assert any("BANK_B has positions in several buckets" in r[2] for r in errors)
     warnings = log_rows(lo_variant_run, "WARN")
-    assert len(warnings) == cases.EXPECTED_WARNINGS and "the worst, BBB, is used" in warnings[0][2]
+    assert len(warnings) == cases.EXPECTED_WARNINGS and "the worst, CQS3, is used" in warnings[0][2]
     drc = {r[0]: r for r in sheet_rows(lo_variant_run, "Out_DRC")}
-    assert "BANK_B" not in drc and drc["BANK_A"][2] == "BBB"
+    assert "BANK_B" not in drc and drc["BANK_A"][2] == "CQS3"
 
 
 def test_variant_run_applies_discretions(lo_variant_run, lo_default_run):
-    def cap(wb, rc, comp):
-        return {(r[0], r[1], r[2]): r[3] for r in sheet_rows(wb, "Out_RiskClass")}[(rc, comp, "MEDIUM")]
-
-    # Specified currency and pair discretions divide the GIRR and FX delta charges by
-    # sqrt(2): the sample GIRR is EUR and USD only, inflation and cross-currency basis
-    # included (#136), and all sample FX currencies are specified against EUR,
-    # directly or as crosses
-    assert cap(lo_variant_run, "GIRR", "DELTA") == pytest.approx(cap(lo_default_run, "GIRR", "DELTA") / math.sqrt(2))
-    assert cap(lo_variant_run, "FX", "DELTA") == pytest.approx(cap(lo_default_run, "FX", "DELTA") / math.sqrt(2))
+    # The two sqrt(2) switches are on in the template, as the CRR requires, so the variant
+    # leaves the GIRR and FX delta charges as they are
+    assert capital(lo_variant_run, "GIRR", "DELTA") == pytest.approx(capital(lo_default_run, "GIRR", "DELTA"))
+    assert capital(lo_variant_run, "FX", "DELTA") == pytest.approx(capital(lo_default_run, "FX", "DELTA"))
     # The FX curvature divisor skips the USD row, flagged as referencing EUR (#144)
     fx = fx_curvature_buckets(lo_variant_run)
     assert fx["GBP"][0] == pytest.approx(15_000 / 1.5) and fx["USD"][1] == pytest.approx(-35_000)
@@ -285,8 +370,420 @@ def fx_curvature_buckets(wb):
     return {r[3]: r[4:6] for r in sheet_rows(wb, "Out_Buckets") if r[:3] == ("FX", "CURVATURE", "MEDIUM")}
 
 
+def test_sqrt2_switches_off_multiply_the_girr_and_fx_delta(lo_default_run, lo_default_path, tmp_path):
+    # The switches stay on Control. Off, the weights are not divided: the sample GIRR is EUR
+    # and USD only, inflation and cross-currency basis included (#136), and every sample FX
+    # currency is in a most liquid pair with EUR
+    wb = openpyxl.load_workbook(lo_default_path)
+    for code in ("GIRR_SPECIFIED_CCY_DISCRETION", "FX_SPECIFIED_PAIR_DISCRETION"):
+        set_table_value(wb, "Control", "SETTINGS", code, 2, False)
+    source = tmp_path / "switches-off-in.xlsx"
+    wb.save(source)
+    out = tmp_path / "switches-off-out.xlsx"
+    assert lo_runner.run(out, ["M_Main.RunFRTB_Silent"], input_book=source) == []
+    result = openpyxl.load_workbook(out, data_only=True)
+    assert reconcile(result) == []
+    for rc in ("GIRR", "FX"):
+        assert capital(result, rc, "DELTA") == pytest.approx(capital(lo_default_run, rc, "DELTA") * math.sqrt(2))
+
+
+# --------------------------------------------------------------------------
+# GIRR and FX parameters of the CRR (docs/crr3-differences.md, G1-G4 and F1-F3)
+# --------------------------------------------------------------------------
+GIRR_FX_ROWS: dict[str, list[list[Any]]] = {
+    "In_Delta": [["G1", "GIRR", "EUR", "HICP", "INFLATION", None, 1_000_000],
+                 ["G2", "GIRR", "EUR", "FR_CPI", "INFLATION", None, -400_000],
+                 ["G3", "GIRR", "GBP", "EUR", "XCCY", None, 500_000],
+                 ["G4", "GIRR", "GBP", "JPY", "XCCY", None, 9_000_000],
+                 ["G5", "GIRR", "DKK", "CIBOR", "YIELD", 10, -1_000_000],
+                 ["G6", "GIRR", "EUR", "ESTR", "YIELD", 10, 1_000_000],
+                 ["F1", "FX", "DKK", "DKK", None, None, 2_000_000],
+                 ["F2", "FX", "PLN", "PLN", None, None, 1_000_000]],
+    "In_Vega": [["V1", "GIRR", "EUR", "HICP", "INFLATION", 1, None, 300_000],
+                ["V2", "GIRR", "EUR", "FR_CPI", "INFLATION", 1, None, -100_000],
+                ["V3", "GIRR", "EUR", "GBP", "XCCY", 1, None, 50_000]],
+}
+
+
+def test_girr_and_fx_crr_parameters_reconcile(lo_default_path, tmp_path):
+    result = run_rows(lo_default_path, tmp_path, "girr-fx", GIRR_FX_ROWS)
+    assert reconcile(result) == []
+    # Article 325l(6): a basis over JPY or GBP is not a risk factor; the log names the admitted bases
+    errors = log_rows(result, "ERROR")
+    assert sorted(r[1].split(" ")[0] for r in errors) == ["In_Delta", "In_Vega"], errors
+    assert all("SBM-GIRR-XCCY-BASE" in r and "(EUR, USD)" in str(r[2]) for r in errors), errors
+    s2 = math.sqrt(2)
+    # Article 325l(5): the two inflation curves of the euro net into one risk factor
+    i, y = 0.016 / s2 * 600_000, 11_000.0 / s2
+    k_eur, s_eur = math.sqrt(i * i + y * y + 2 * 0.40 * i * y), i + y
+    x = 0.016 / s2 * 500_000         # the pound is a most liquid currency
+    d = -11_000.0                    # the krone is not
+    buckets = bucket_rows(result, "GIRR", "DELTA")
+    assert buckets["EUR"] == pytest.approx((k_eur, s_eur))
+    assert buckets["GBP"] == pytest.approx((x, x)) and buckets["DKK"] == pytest.approx((-d, d))
+    # Article 325ag(2): 80% between the euro and the krone, 50% elsewhere
+    cross = 0.80 * s_eur * d + 0.50 * s_eur * x + 0.50 * x * d
+    assert capital(result, "GIRR", "DELTA") == pytest.approx(math.sqrt(k_eur**2 + x * x + d * d + 2 * cross))
+    assert capital(result, "GIRR", "VEGA") == pytest.approx(200_000.0)  # one inflation risk factor, weight 100%
+    # Article 325av(3): the krone weighs its band against the euro; the zloty is in no list
+    a, b = 0.0225 * 2_000_000, 0.15 * 1_000_000
+    assert bucket_rows(result, "FX", "DELTA") == {"DKK": pytest.approx((a, a)), "PLN": pytest.approx((b, b))}
+    assert capital(result, "FX", "DELTA") == pytest.approx(math.sqrt(a * a + b * b + 2 * 0.60 * a * b))
+
+
+def test_girr_and_fx_parameters_carry_other_values(lo_default_path, tmp_path):
+    # The same tables hold another regime: one inflation risk factor per curve, any
+    # cross-currency basis, first-order crosses, and a pair weight given as a divisor
+    def edit(wb):
+        set_table_value(wb, "Control", "SETTINGS", "REPORTING_CCY", 2, "DKK")
+        set_table_value(wb, "P_GIRR", "GIRR_PARAMS", "INFLATION_RISK_FACTOR", 2, "curve")
+        for base in ("EUR", "USD"):
+            set_table_value(wb, "P_GIRR", "GIRR_XCCY_BASES", base, 1, None)
+        set_table_value(wb, "P_FX", "FX_PARAMS", "FIRST_ORDER_CROSSES", 2, True)
+        set_table_value(wb, "P_FX", "FX_RW_PAIRS", "EUR/DKK", 3, 3)
+        set_table_value(wb, "P_FX", "FX_RW_PAIRS", "EUR/DKK", 2, "divisor")
+
+    rows = dict(GIRR_FX_ROWS)
+    rows["In_Delta"] = GIRR_FX_ROWS["In_Delta"][:6] + [["F1", "FX", "EUR", "EUR", None, None, 2_000_000],
+                                                      ["F2", "FX", "AUD", "AUD", None, None, 1_000_000],
+                                                      ["F3", "FX", "PLN", "PLN", None, None, 1_000_000]]
+    result = run_rows(lo_default_path, tmp_path, "girr-fx-other", rows, edit)
+    assert reconcile(result) == []
+    assert log_rows(result, "ERROR") == []
+    s2 = math.sqrt(2)
+    i1, i2, y = 0.016 / s2 * 1_000_000, 0.016 / s2 * -400_000, 11_000.0 / s2
+    k_eur = math.sqrt(i1 * i1 + i2 * i2 + y * y + 2 * (0.999 * i1 * i2 + 0.40 * i1 * y + 0.40 * i2 * y))
+    buckets = bucket_rows(result, "GIRR", "DELTA")
+    assert buckets["EUR"] == pytest.approx((k_eur, i1 + i2 + y))
+    x1, x2 = 0.016 / s2 * 500_000, 0.016 / s2 * 9_000_000
+    assert buckets["GBP"] == pytest.approx((math.sqrt(x1 * x1 + x2 * x2), x1 + x2))  # two bases, 0% between them
+    assert buckets["DKK"] == pytest.approx((11_000.0 / s2, -11_000.0 / s2))         # the domestic currency
+    # EUR/DKK: 15% / 3; AUD/DKK: a cross of USD/AUD and USD/DKK; the zloty is in no list
+    fx = bucket_rows(result, "FX", "DELTA")
+    assert fx["EUR"][0] == pytest.approx(0.05 * 2_000_000)
+    assert fx["AUD"][0] == pytest.approx(0.15 / s2 * 1_000_000) and fx["PLN"][0] == pytest.approx(0.15 * 1_000_000)
+
+
+# --------------------------------------------------------------------------
+# Commodity parameters of the CRR (docs/crr3-differences.md, M1-M4, O5 and O6)
+# --------------------------------------------------------------------------
+COM_ROWS: dict[str, list[list[Any]]] = {
+    "In_Delta": [["M1", "COM", 3, "POWER_DE", "EEX", 1, 100_000],
+                 ["M2", "COM", "3A", "EUA", "ICE", 1, 1_000_000],
+                 ["M3", "COM", "3a", "EUA", "ICE", 2, -1_000_000],
+                 ["M4", "COM", "3B", "CCA", "ICE", 1, 100_000],
+                 ["M5", "COM", 7, "GOLD", "LONDON", 0, 1_000_000],
+                 ["M6", "COM", 7, "GOLD", "LONDON", 0.25, -400_000],
+                 ["M7", "COM", "3C", "X", "Y", 1, 5],
+                 ["M8", "COM", 11, "OTHER", "X", 1, 100_000]],
+    "In_Vega": [["V1", "COM", "3A", "EUA", None, 1, None, 50_000]],
+    "In_Curvature": [["C1", "COM", "3B", "CCA", None, 2_000, 1_000, None]],
+}
+
+
+def test_commodity_crr_parameters_reconcile(lo_default_path, tmp_path):
+    result = run_rows(lo_default_path, tmp_path, "commodity", COM_ROWS)
+    assert reconcile(result) == []
+    # 3C is no row of COM_BUCKETS
+    errors = log_rows(result, "ERROR")
+    assert len(errors) == 1 and errors[0][1] == f"In_Delta row {FIRST_DATA_ROW + 6}", errors
+    # Article 325p(2) has no 0-year vertex: the spot row goes to 0.25 years (O6), with a warning
+    warnings = log_rows(result, "WARN")
+    assert len(warnings) == 1 and warnings[0][1] == f"In_Delta row {FIRST_DATA_ROW + 4}", warnings
+    assert "SBM-COM-SPOT-VERTEX" in warnings[0] and "0.25-year vertex" in str(warnings[0][2]), warnings
+    buckets = bucket_rows(result, "COM", "DELTA")
+    assert list(buckets) == ["3", "3A", "3B", "7", "11"]     # a label with letters follows its number
+    # Article 325as, Table 9: 60%, 40% and 60%; Article 495r: 99% / 99.1% between two tenors in 3A
+    k3a = math.sqrt(2 * 400_000.0**2 * (1 - 0.99 / 0.991))
+    assert buckets["3"] == pytest.approx((60_000, 60_000)) and buckets["3B"] == pytest.approx((60_000, 60_000))
+    assert buckets["3A"][0] == pytest.approx(k3a) and buckets["3A"][1] == pytest.approx(0, abs=1e-6)
+    assert buckets["7"] == pytest.approx((120_000, 120_000))    # the spot row nets with the 0.25-year row
+    assert buckets["11"] == pytest.approx((50_000, 50_000))
+    # Article 325au: 20% within buckets 1 to 10, 3A and 3B included (O5); 0% with bucket 11
+    cross = 0.20 * (60_000 * 60_000 + 2 * 60_000 * 120_000)
+    k2 = 2 * 60_000**2 + k3a**2 + 120_000**2 + 50_000**2
+    assert capital(result, "COM", "DELTA") == pytest.approx(math.sqrt(k2 + 2 * cross))
+    assert capital(result, "COM", "VEGA") == pytest.approx(50_000.0)
+    assert list(bucket_rows(result, "COM", "CURVATURE")) == ["3B"]
+
+
+def test_commodity_parameters_carry_other_values(lo_default_path, tmp_path):
+    # The same tables hold another regime: a 0-year vertex, so a spot sensitivity stays there, and
+    # no divisor of the tenor correlation
+    def edit(wb):
+        set_table_value(wb, "P_General", "VERTICES", "COM_TENORS", 2, "0,0.25,0.5,1,2,3,5,10,15,20,30")
+        set_table_value(wb, "P_COM", "COM_PARAMS", "SPOT_VERTEX", 2, 0)
+        set_table_value(wb, "P_COM", "COM_BUCKETS", "3A", 5, 1)
+
+    result = run_rows(lo_default_path, tmp_path, "commodity-other", COM_ROWS, edit)
+    assert reconcile(result) == []
+    assert len(log_rows(result, "ERROR")) == 1 and log_rows(result, "WARN") == []
+    buckets = bucket_rows(result, "COM", "DELTA")
+    assert buckets["3A"][0] == pytest.approx(math.sqrt(2 * 400_000.0**2 * (1 - 0.99)))
+    a, b = 200_000.0, -80_000.0
+    assert buckets["7"] == pytest.approx((math.sqrt(a * a + b * b + 2 * 0.99 * a * b), a + b))
+
+
+VEGA_ROWS: dict[str, list[list[Any]]] = {
+    "In_Vega": [["V1", "EQ", 1, "A", None, 1, None, 100_000],
+                ["V2", "EQ", 9, "B", None, 1, None, 100_000],
+                ["V3", "EQ", 12, "IDX", None, 1, None, 100_000],
+                ["V4", "GIRR", "EUR", "EUR-OIS", "YIELD", 1, 5, 100_000]],
+}
+
+
+def test_vega_risk_weights_reconcile(lo_default_path, tmp_path):
+    # CRR Article 325ax(2), Table 1: 77.78% for equity large cap and indices, 100% elsewhere
+    result = run_rows(lo_default_path, tmp_path, "vega", VEGA_ROWS)
+    assert reconcile(result) == [] and log_rows(result, "ERROR") == []
+    buckets = bucket_rows(result, "EQ", "VEGA")
+    assert buckets["1"] == pytest.approx((77_780, 77_780)) and buckets["12"] == pytest.approx((77_780, 77_780))
+    assert buckets["9"] == pytest.approx((100_000, 100_000))
+    assert capital(result, "GIRR", "VEGA") == pytest.approx(100_000)
+
+
+def test_vega_risk_weights_carry_other_values(lo_default_path, tmp_path):
+    # The table holds the weights themselves; a bucket with its own row does not take the * row
+    def edit(wb):
+        set_table_value(wb, "P_General", "VEGA_RW", "EQ", 3, 0.5)       # the first EQ row is the * row
+        set_table_value(wb, "P_General", "VEGA_RW", "GIRR", 3, 0.8)
+
+    result = run_rows(lo_default_path, tmp_path, "vega-other", VEGA_ROWS, edit)
+    assert reconcile(result) == []
+    buckets = bucket_rows(result, "EQ", "VEGA")
+    assert buckets["1"] == pytest.approx((50_000, 50_000)) and buckets["12"] == pytest.approx((50_000, 50_000))
+    assert buckets["9"] == pytest.approx((100_000, 100_000))
+    assert capital(result, "GIRR", "VEGA") == pytest.approx(80_000)
+
+
+def put_rows(wb, sheet, rows):
+    """Replace the data rows of an input sheet."""
+    ws = wb[sheet]
+    ws.delete_rows(FIRST_DATA_ROW, ws.max_row)
+    for r, line in enumerate(rows, start=FIRST_DATA_ROW):
+        for c, v in enumerate(line, start=FIRST_COL):
+            ws.cell(r, c).value = v
+
+
+DRC_ROWS: list[list[Any]] = [
+    ["J1", "STATE_A", "SOV", "ZERO_RW", "SENIOR", 1_000_000, 1_000_000, 1, None],    # Article 325y(2)
+    ["J2", "STATE_B", "SOV", "CQS3", "SENIOR", 1_000_000, 1_000_000, 1, None],
+    ["J3", "STATE_C", "SOV", "CQS3", "SENIOR", -1_000_000, -1_000_000, 1, None],
+    ["J4", "REGION_A", "LGM", "CQS1", "SENIOR", 2_000_000, 2_000_000, 1, None],      # 0.5%, not the 2% of AA
+    ["J5", "CORP_A", "CORP", "CQS5", "EQUITY", 1_000_000, 1_000_000, 0.5, None],     # a cash equity at six months
+    ["J6", "CORP_B", "CORP", "AA", "SENIOR", 1_000_000, 1_000_000, 1, None],         # not a credit quality of Table 2
+]
+
+
+def test_drc_crr_parameters_reconcile(lo_default_path, tmp_path):
+    # CRR Article 325y(1) and (2): weights by credit quality step, 0% for ZERO_RW; a cash equity
+    # between three months and one year is rejected (Article 325x(4))
+    result = run_rows(lo_default_path, tmp_path, "drc", {}, lambda wb: put_rows(wb, "In_DRC", DRC_ROWS))
+    assert reconcile(result) == []
+    errors = sorted((r[1], r[2]) for r in log_rows(result, "ERROR"))
+    assert [source for source, _ in errors] == ["In_DRC row 10", "In_DRC row 11"]
+    assert "Cash equity maturity must be three months or at least one year (CRR Article 325x(4))" in errors[0][1]
+    assert "Unknown credit quality 'AA'" in errors[1][1]
+    drc = {r[0]: r for r in sheet_rows(result, "Out_DRC")}
+    assert [drc[name][3] for name in ("STATE_A", "STATE_B", "REGION_A")] == pytest.approx([0, 0.06, 0.005])
+    summary = {r[0]: r[1] for r in sheet_rows(result, "Out_Summary")}
+    hbr = 1_500_000 / 2_250_000
+    assert summary["DRC_NONSEC"] == pytest.approx(0.06 * 750_000 * (1 - hbr) + 0.005 * 1_500_000)
+
+
+def test_drc_cash_equity_takes_any_maturity_with_the_parameter(lo_default_path, tmp_path):
+    # Delegated Regulation (EU) 2026/1221, Article 495q(a): with EQUITY_ANY_MATURITY the six-month
+    # cash equity is accepted and scaled by its maturity
+    def edit(wb):
+        put_rows(wb, "In_DRC", DRC_ROWS)
+        set_table_value(wb, "P_DRC", "DRC_PARAMS", "EQUITY_ANY_MATURITY", 2, True)
+
+    result = run_rows(lo_default_path, tmp_path, "drc-equity", {}, edit)
+    assert reconcile(result) == []
+    assert [r[1] for r in log_rows(result, "ERROR")] == ["In_DRC row 11"]
+    drc = {r[0]: r for r in sheet_rows(result, "Out_DRC")}
+    assert drc["CORP_A"][3:5] == pytest.approx((0.30, 500_000))
+
+
+def test_drc_rows_end_at_the_first_blank_row_and_name_their_id(lo_default_path, tmp_path):
+    # The input layer reads the rows up to the first one whose first two cells are blank (#475):
+    # a row without an ID counts, a row below the blank one does not, a finding names the sheet
+    # row and the ID of its row, and the output layer writes the two tables of Out_DRC
+    rows = [["J1", "CORP_A", "CORP", "CQS3", "SENIOR", 1_000_000, 1_000_000, 1, None],
+            [None, "CORP_B", "CORP", "CQS3", "SENIOR", -1_000_000, -1_000_000, 1, None],
+            [" 007 ", "CORP_C", "NO_SUCH", "CQS3", "SENIOR", 1, 1, 1, None],
+            ["J4", "CORP_D", "CORP", "CQS3", "SENIOR", "abc", 1, 1, None],
+            [None] * 9,
+            ["J6", "CORP_E", "CORP", "CQS6", "SENIOR", 9_000_000, 9_000_000, 1, None]]
+    result = run_rows(lo_default_path, tmp_path, "drc-rows", {}, lambda wb: put_rows(wb, "In_DRC", rows))
+    assert reconcile(result) == []
+    found = [(r[1], r[3], r[4], r[5], r[6]) for r in log_rows(result, "ERROR")]
+    assert found == [("In_DRC row 8", 8, "007", "DRC-BUCKET-INVALID", "Bucket"),
+                     ("In_DRC row 9", 9, "J4", "DRC-AMOUNT-NOT-NUMERIC", "Notional")]
+    table = sheet_rows(result, "Out_DRC")
+    assert [r[:3] for r in table] == [("CORP_A", "CORP", "CQS3"), ("CORP_B", "CORP", "CQS3")]
+    assert [r[3:6] for r in table] == [pytest.approx((0.06, 750_000, 0)), pytest.approx((0.06, 0, 750_000))]
+    buckets = {r[7]: r[8:14] for r in result["Out_DRC"].iter_rows(min_row=FIRST_DATA_ROW, min_col=FIRST_COL,
+                                                                  values_only=True) if r[7] is not None}
+    assert buckets["CORP"] == pytest.approx((750_000, 750_000, 0.5, 45_000, 45_000, 22_500))
+    assert all(values == pytest.approx((0, 0, 0, 0, 0, 0)) for name, values in buckets.items() if name != "CORP")
+    summary = {r[0]: r[1] for r in sheet_rows(result, "Out_Summary")}
+    assert summary["DRC_NONSEC"] == pytest.approx(22_500)
+
+
+def test_drc_without_valid_rows_writes_the_headers_and_the_buckets(lo_default_path, tmp_path):
+    # No valid position: Out_DRC keeps its two headers and one row per bucket at zero, as before #475
+    rows = [["J1", None, "CORP", "CQS3", "SENIOR", 1, 1, 1, None]]
+    result = run_rows(lo_default_path, tmp_path, "drc-none", {}, lambda wb: put_rows(wb, "In_DRC", rows))
+    assert [(r[1], r[4], r[5]) for r in log_rows(result, "ERROR")] == [("In_DRC row 6", "J1", "DRC-OBLIGOR-REQUIRED")]
+    sheet = result["Out_DRC"]
+    header = [c.value for c in sheet[FIRST_DATA_ROW - 1][FIRST_COL - 1:FIRST_COL + 13]]
+    assert header == ["Obligor", "Bucket", "Credit quality", "RW", "Net long", "Net short", None,
+                      "Bucket", "Net long", "Net short", "HBR", "Weighted long", "Weighted short", "DRC"]
+    assert sheet_rows(result, "Out_DRC") == []
+    buckets = [r[7:14] for r in sheet.iter_rows(min_row=FIRST_DATA_ROW, min_col=FIRST_COL, values_only=True)
+               if r[7] is not None]
+    assert [b[0] for b in buckets] == ["CORP", "SOV", "LGM"]
+    assert all(b[1:] == pytest.approx((0, 0, 0, 0, 0, 0)) for b in buckets)
+    summary = {r[0]: r[1] for r in sheet_rows(result, "Out_Summary")}
+    assert summary["DRC_NONSEC"] == 0
+
+
+def test_sensitivity_rows_end_at_the_first_blank_row_and_name_their_id(lo_default_path, tmp_path):
+    # The input layer reads the rows of the three sensitivity sheets up to the first one whose first
+    # two cells are blank (#475): a row without an ID counts, a row below the blank one does not, and
+    # a finding names the sheet row and the ID of its row. In the flag column of In_Curvature a
+    # number that shows TRUE or FALSE is that flag, and a plain number is rejected (#144)
+    rows = {
+        "In_Delta": [["S1", "EQ", 8, "A", "SPOT", None, 1000],
+                     [None, "EQ", 8, "B", "SPOT", None, -500],
+                     [" 007 ", "EQ", 99, "A", "SPOT", None, 1000],
+                     [12345, "EQ", 8, "A", "SPOT", None, "abc"],
+                     [None] * 7,
+                     ["S6", "EQ", 8, "C", "SPOT", None, 9_000_000]],
+        "In_Vega": [["V1", "EQ", 8, "A", None, 1, None, 1000],
+                    [None, "EQ", 8, "A", "REPO", 1, None, 1000],
+                    [None] * 8,
+                    ["V4", "EQ", 8, "B", None, 1, None, 9_000_000]],
+        "In_Curvature": [["C1", "FX", "USD", "USD", None, 1000, 1000, " true "],
+                         ["C2", "FX", "JPY", "JPY", None, 9000, 6000, 2],
+                         ["C3", "FX", "GBP", "GBP", None, 3000, 2000, 0],
+                         ["C4", "FX", "GBP", "GBP", None, 1000, 1000, 1],
+                         ["C5", "FX", "GBP", "GBP", None, 1000, 1000, 5],
+                         [None] * 8,
+                         ["C7", "FX", "USD", "USD", None, 9_000_000, 9_000_000, None]],
+    }
+
+    def edit(wb):
+        for row in wb["Control"].iter_rows(min_row=1, min_col=FIRST_COL):
+            if row[0].value == "FX_CURVATURE_DIVISOR":
+                row[1].value = True
+        flags = wb["In_Curvature"]
+        flags.cell(FIRST_DATA_ROW + 1, FIRST_COL + 7).number_format = cases.BOOLEAN_FORMAT
+        flags.cell(FIRST_DATA_ROW + 2, FIRST_COL + 7).number_format = cases.BOOLEAN_FORMAT
+        flags.cell(FIRST_DATA_ROW + 4, FIRST_COL + 7).number_format = "0.00"
+
+    result = run_rows(lo_default_path, tmp_path, "sbm-rows", rows, edit)
+    assert reconcile(result) == []
+    found = [(r[1], r[3], r[4], r[5], r[6]) for r in log_rows(result, "ERROR")]
+    assert found == [("In_Delta row 8", 8, "007", "SBM-BUCKET-INVALID", "Bucket"),
+                     ("In_Delta row 9", 9, "12345", "SBM-DELTA-NOT-NUMERIC", "Sensitivity"),
+                     ("In_Vega row 7", 7, None, "SBM-EQ-SUBTYPE", "Sub-type"),
+                     ("In_Curvature row 9", 9, "C4", "SBM-REF-REPORTING-CCY", "References reporting ccy"),
+                     ("In_Curvature row 10", 10, "C5", "SBM-REF-REPORTING-CCY", "References reporting ccy")]
+    # The two delta rows of bucket 8 are both in: the one without an ID counts, the one below the blank row does not
+    delta = bucket_rows(result, "EQ", "DELTA")
+    assert set(delta) == {"8"}
+    # USD and JPY reference the reporting currency and keep their CVR; GBP shows FALSE and is divided by 1.5
+    curvature = {str(r[3]) for r in sheet_rows(result, "Out_Buckets") if r[:3] == ("FX", "CURVATURE", "MEDIUM")}
+    assert curvature == {"USD", "JPY", "GBP"}
+
+
+RRAO_ROWS: list[list[Any]] = [
+    ["R1", "EXOTIC", 5_000_000], ["R2", "REALIZED_VOL", 1_000_000], ["R3", "BERMUDAN", 2_000_000],
+    ["R4", "CMS_SPREAD", 3_000_000], ["R5", "EXOTIC_HEDGE", 4_000_000], ["R6", "OTHER_HEDGE", 6_000_000],
+]
+
+
+def test_rrao_multipliers_reconcile(lo_default_path, tmp_path):
+    # Delegated Regulation (EU) 2026/1221, Article 495p, and CRR Article 325u(4a): a multiplier of
+    # 0, with the requirement before the multipliers on its own row
+    result = run_rows(lo_default_path, tmp_path, "rrao", {}, lambda wb: put_rows(wb, "In_RRAO", RRAO_ROWS))
+    assert reconcile(result) == [] and log_rows(result, "ERROR") == []
+    summary = {r[0]: r[1] for r in sheet_rows(result, "Out_Summary")}
+    assert summary["RRAO"] == pytest.approx(50_000)
+    assert summary["RRAO_BEFORE_MULTIPLIER"] == pytest.approx(111_000)
+    assert summary["TOTAL"] == pytest.approx(summary["SBM_AFTER_MULTIPLIER"] + summary["DRC_NONSEC"] + 50_000)
+    labels = {row[0]: row[2] for row in sheet_rows(result, "Results") if isinstance(row[0], str)}
+    assert labels["Residual risk add-on before multipliers"] == pytest.approx(111_000)
+    assert labels["Residual risk add-on"] == pytest.approx(50_000)
+
+
+def test_rrao_multipliers_carry_other_values(lo_default_path, tmp_path):
+    # The multiplier is a parameter: 1 after the transitional period, or any other value
+    def edit(wb):
+        put_rows(wb, "In_RRAO", RRAO_ROWS)
+        set_table_value(wb, "P_RRAO", "RRAO_RW", "BERMUDAN", 3, 1)
+        set_table_value(wb, "P_RRAO", "RRAO_RW", "EXOTIC", 3, 0.5)
+
+    result = run_rows(lo_default_path, tmp_path, "rrao-other", {}, edit)
+    assert reconcile(result) == []
+    summary = {r[0]: r[1] for r in sheet_rows(result, "Out_Summary")}
+    assert summary["RRAO"] == pytest.approx(25_000 + 2_000)
+    assert summary["RRAO_BEFORE_MULTIPLIER"] == pytest.approx(111_000)
+
+
+def test_rrao_rows_end_at_the_first_blank_row_and_name_their_id(lo_default_path, tmp_path):
+    # The input layer reads the rows up to the first one whose first two cells are blank (#475):
+    # a row without an ID counts, a row below the blank one does not, and a finding names the
+    # sheet row and the ID of its row, kept as text
+    rows = [["R1", "EXOTIC", 1_000_000], [None, "EXOTIC", 2_000_000], [" 007 ", "NO_SUCH", 1],
+            ["R4", "EXOTIC", "abc"], [None, None, 9_000_000], ["R6", "EXOTIC", 4_000_000]]
+    result = run_rows(lo_default_path, tmp_path, "rrao-rows", {}, lambda wb: put_rows(wb, "In_RRAO", rows))
+    summary = {r[0]: r[1] for r in sheet_rows(result, "Out_Summary")}
+    assert summary["RRAO_BEFORE_MULTIPLIER"] == pytest.approx(30_000)
+    found = [(r[1], r[3], r[4], r[5], r[6]) for r in log_rows(result, "ERROR")]
+    assert found == [("In_RRAO row 8", 8, "007", "RRAO-CATEGORY-UNKNOWN", "Category"),
+                     ("In_RRAO row 9", 9, "R4", "RRAO-NOTIONAL-NOT-NUMERIC", "Gross notional")]
+
+
+def test_aggregation_multipliers_on_the_sample(lo_default_run):
+    # Delegated Regulation (EU) 2026/1221, Article 495s(1): 0.9 on the largest scenario total, which
+    # stays on its own row; Article 495v: the multiplier of the total is 1 unless the institution sets it
+    summary = {r[0]: r[1] for r in sheet_rows(lo_default_run, "Out_Summary")}
+    assert list(summary) == ["SBM_LOW", "SBM_MEDIUM", "SBM_HIGH", "SBM_SCENARIO", "SBM", "SBM_AFTER_MULTIPLIER",
+                             "DRC_NONSEC", "RRAO_BEFORE_MULTIPLIER", "RRAO", "TOTAL_BEFORE_MULTIPLIER", "TOTAL",
+                             "ERRORS", "WARNINGS"]
+    assert summary["SBM"] == pytest.approx(max(summary[f"SBM_{name}"] for name in ("LOW", "MEDIUM", "HIGH")))
+    assert summary["SBM_AFTER_MULTIPLIER"] == pytest.approx(0.9 * summary["SBM"])
+    total = summary["SBM_AFTER_MULTIPLIER"] + summary["DRC_NONSEC"] + summary["RRAO"]
+    assert summary["TOTAL_BEFORE_MULTIPLIER"] == pytest.approx(total)
+    assert summary["TOTAL"] == pytest.approx(total)
+    labels = {row[0]: row[2] for row in sheet_rows(lo_default_run, "Results") if isinstance(row[0], str)}
+    assert labels["SBM capital (max over scenarios)"] == pytest.approx(summary["SBM"])
+    assert labels["SBM capital after the multiplier"] == pytest.approx(summary["SBM_AFTER_MULTIPLIER"])
+    assert labels["Total before the multiplier"] == pytest.approx(total)
+    assert labels["Total capital requirement"] == pytest.approx(summary["TOTAL"])
+
+
+def test_aggregation_multipliers_carry_other_values(lo_default_path, tmp_path):
+    # Both multipliers are parameters: 1 for the SBM after the transitional period, and the
+    # multiplier that the institution calibrates for the total
+    def edit(wb):
+        set_table_value(wb, "P_General", "AGGREGATION", "SBM_MULTIPLIER", 2, 1)
+        set_table_value(wb, "Control", "SETTINGS", "MARKET_RISK_MULTIPLIER", 2, 0.8)
+
+    result = run_rows(lo_default_path, tmp_path, "aggregation-other", GIRR_FX_ROWS, edit)
+    assert reconcile(result) == []
+    summary = {r[0]: r[1] for r in sheet_rows(result, "Out_Summary")}
+    assert summary["SBM"] > 0 and summary["SBM_AFTER_MULTIPLIER"] == pytest.approx(summary["SBM"])
+    total = summary["SBM"] + summary["DRC_NONSEC"] + summary["RRAO"]
+    assert summary["TOTAL_BEFORE_MULTIPLIER"] == pytest.approx(total)
+    assert summary["TOTAL"] == pytest.approx(0.8 * total)
+
+
 def test_fx_curvature_divisor_all(lo_default_path, tmp_path):
-    # The approved alternative of MAR21.98 divides every FX row, flagged or not (#144)
+    # The approved alternative of CRR Article 325q(6) divides every FX row, flagged or not (#144)
     wb = openpyxl.load_workbook(lo_default_path)
     for row in wb["Control"].iter_rows(min_row=1, min_col=FIRST_COL):
         if row[0].value == "FX_CURVATURE_DIVISOR_ALL":
@@ -306,10 +803,11 @@ GIRR_VEGA_ROWS: list[list[Any]] = [
     # MAR21.8 FAQ4: inflation and cross-currency basis vega along the option maturity only (#209)
     ["V1", "GIRR", "EUR", "HICP", "INFLATION", 1, None, 300_000],
     ["V2", "GIRR", "EUR", "FR_CPI", "INFLATION", 5, None, -100_000],
-    ["V3", "GIRR", "EUR", "EURUSD", "XCCY", 1, None, 200_000],
+    ["V3", "GIRR", "EUR", "USD", "XCCY", 1, None, 200_000],        # the basis of EUR over USD
     ["V4", "GIRR", "USD", "CPI", "INFLATION", 3, None, 150_000],
     ["V5", "GIRR", "EUR", "HICP", "INFLATION", 1, 5, 1_000],       # an underlying maturity: rejected
     ["V6", "GIRR", "EUR", "", "BASIS", 1, 5, 1_000],              # unknown sub-type: rejected
+    ["V7", "GIRR", "EUR", "EURUSD", "XCCY", 1, None, 1_000],       # not an admitted basis: rejected
 ]
 
 
@@ -331,6 +829,8 @@ def test_girr_vega_inflation_and_xccy_reconcile(lo_default_run, lo_default_path,
     assert reconcile(result) == []
     errors = sorted(r[2] for r in log_rows(result, "ERROR"))
     assert errors == ["GIRR INFLATION vega takes no underlying maturity; row skipped",
+                      "GIRR cross-currency basis takes the currency its basis is over as qualifier (EUR, USD); "
+                      "row skipped",
                       "GIRR sub-type must be YIELD, INFLATION or XCCY; row skipped"], errors
     # the valid rows are read as new risk factors: GIRR vega changes in every scenario
     def girr_vega(book):
@@ -363,12 +863,95 @@ def test_undefined_vega_and_curvature_sub_types_are_rejected(lo_default_run, lo_
         return {r[0]: r[1] for r in sheet_rows(book, "Out_Summary")}
     after, before = summary(result), summary(lo_default_run)
     assert after.pop("ERRORS") == 9 and before.pop("ERRORS") == 0
-    assert after == before
+    # The first run computed sqrt(2) and this one reads it from the saved book, which holds 15
+    # digits: with the divisor on by default, the totals can differ in the last digit
+    assert after.keys() == before.keys()
+    for item, value in before.items():
+        assert after[item] == (value if isinstance(value, str) else pytest.approx(value, rel=1e-12)), item
 
 
 # --------------------------------------------------------------------------
 # Empty inputs
 # --------------------------------------------------------------------------
+OUTSIDE_SAMPLE_ROWS: dict[str, list[list[Any]]] = {
+    "In_Delta": [["T1", "EQ", 11, "OTHER_A", "SPOT", None, 100_000], ["T2", "EQ", 11, "OTHER_B", "SPOT", None, -60_000],
+                 ["T3", "EQ", 12, "SX5E", "REPO", None, 1_000_000], ["T4", "EQ", 12, "SPX", "REPO", None, -500_000]],
+    "In_Vega": [["T5", "EQ", 11, "OTHER_A", None, 1, None, 100_000], ["T6", "EQ", 11, "OTHER_B", None, 1, None, -60_000],
+                ["T7", "EQ", 8, "BANK_A", None, 1, None, 100_000]],
+    "In_Curvature": [["T8", "EQ", 11, "OTHER_A", None, 10_000, -5_000, None], ["T9", "EQ", 11, "OTHER_B", None, 4_000, 7_000, None],
+                     ["T10", "EQ", 8, "BANK_A", None, 30_000, -10_000, None],
+                     ["T11", "FX", "USD", "USD", None, -40_000, -35_000, None],
+                     ["T12", "FX", "GBP", "GBP", None, -15_000, -12_000, None],
+                     ["T13", "CSR_NS", 18, "MISC_CO", None, 5_000, 2_000, None],
+                     ["T14", "CSR_NS", 18, "MISC_CO2", None, 3_000, -1_000, None]],
+}
+OUTSIDE_SAMPLE_DRC: list[list[Any]] = [
+    ["T15", "BANK_C", "CORP", "CQS3", "COVERED", 100_000, 100_000, 1, None],
+    ["T16", "BANK_D", "CORP", "CQS3", "NON_SENIOR", 100_000, 100_000, None, None],     # blank maturity: one year
+    ["T17", "CORP_E", "CORP", "CQS3", "SENIOR", 100_000, 100_000, 1, 0.4],             # LGD of the row
+    ["T18", "CORP_F", "CORP", "CQS3", "SENIOR", 100_000, 10_000, 1, None],             # 75,000 - 90,000: floored at 0
+    ["T19", "CORP_G", "CORP", "CQS3", "SENIOR", -100_000, -10_000, 1, None],           # -75,000 + 90,000: capped at 0
+]
+OUTSIDE_SAMPLE_RRAO: list[list[Any]] = [["T20", "EXOTIC", -5_000_000], ["T21", "OTHER", 1_000_000]]
+
+
+def test_branches_outside_the_sample_reconcile(lo_default_path, tmp_path):
+    # The sample has one name in equity bucket 11, no vega or curvature row in an other-sector
+    # bucket, no repo rate in an index bucket, no curvature bucket pair with both Sb negative, no
+    # LGD of its own and no JTD at the floor: this run covers those branches of the VBA (#473)
+    def edit(wb):
+        put_rows(wb, "In_DRC", OUTSIDE_SAMPLE_DRC)
+        put_rows(wb, "In_RRAO", OUTSIDE_SAMPLE_RRAO)
+
+    result = run_rows(lo_default_path, tmp_path, "outside-sample", OUTSIDE_SAMPLE_ROWS, edit)
+    assert reconcile(result) == []
+    assert [r[1] for r in log_rows(result, "ERROR")] == ["In_RRAO row 6"]
+    # CRR Article 325aq(5): Kb of bucket 11 is the sum of |WS|, for delta and for vega
+    assert bucket_rows(result, "EQ", "DELTA")["11"] == pytest.approx((0.70 * 160_000, 0.70 * 40_000))
+    assert bucket_rows(result, "EQ", "VEGA")["11"] == pytest.approx((160_000, 40_000))
+    assert capital(result, "EQ", "VEGA") == pytest.approx(math.sqrt(77_780**2 + 160_000**2))
+    # Decision O4: two repo rates of an index bucket correlate at 80%
+    a, b = 1_500.0, -750.0
+    assert bucket_rows(result, "EQ", "DELTA")["12"][0] == pytest.approx(math.sqrt(a * a + b * b + 2 * 0.80 * a * b))
+    # CRR Article 325g(5) and (6): the sum of max(CVR, 0) in an other-sector bucket; psi = 0 for two negative Sb
+    assert capital(result, "EQ", "CURVATURE") == pytest.approx(math.sqrt(30_000**2 + 14_000**2))
+    assert capital(result, "CSR_NS", "CURVATURE") == pytest.approx(8_000)
+    assert capital(result, "FX", "CURVATURE") == pytest.approx(0, abs=1e-6)
+    # CRR Article 325w: LGD by seniority or of the row, and the JTD floored or capped at zero
+    drc = {r[0]: r for r in sheet_rows(result, "Out_DRC")}
+    longs = [drc[name][4] for name in ("BANK_C", "BANK_D", "CORP_E", "CORP_F")]
+    assert longs == pytest.approx([25_000, 100_000, 40_000, 0])
+    assert drc["CORP_G"][4:6] == pytest.approx((0, 0))
+    summary = {r[0]: r[1] for r in sheet_rows(result, "Out_Summary")}
+    assert summary["DRC_NONSEC"] == pytest.approx(0.06 * 165_000)
+    assert summary["RRAO"] == pytest.approx(1_000)
+
+
+def test_more_bucket_rows_than_the_first_block_are_all_written(lo_default_path, tmp_path):
+    # CORE_SBM keeps the bucket rows of a run in memory and the output layer writes them in one pass
+    # (#475). The module makes room for 256 rows at first and doubles the room when it is full: 100
+    # FX buckets give 300 delta rows and 300 curvature rows, which cross that limit twice
+    codes = ["".join(parts) for parts in itertools.product("QXZ", "ABCDEFGHIJ", "KLMN")][:100]
+    rows = {
+        "In_Delta": [[f"M{i}", "FX", code, code, None, None, (-1) ** i * 1000 * (i + 1)]
+                     for i, code in enumerate(codes)],
+        "In_Curvature": [[f"K{i}", "FX", code, code, None, 500 * (i + 1), 200 * (i + 1), None]
+                         for i, code in enumerate(codes)],
+    }
+    result = run_rows(lo_default_path, tmp_path, "sbm-many", rows)
+    assert reconcile(result) == []
+    assert log_rows(result, "ERROR") == []
+    written = sheet_rows(result, "Out_Buckets")
+    assert len(written) == 600
+    # The rows come in the order of the calculation: component, then scenario, then bucket
+    assert [r[:3] for r in written[::100]] == [("FX", component, scenario) for component in ("DELTA", "CURVATURE")
+                                              for scenario in ("LOW", "MEDIUM", "HIGH")]
+    assert all(isinstance(r[4], (int, float)) and isinstance(r[6], int) for r in written)
+    assert {(r[0], r[1], r[2]): r[4] for r in sheet_rows(result, "Out_RiskClass") if r[0] == "FX"} == {
+        ("FX", component, scenario): (0 if component == "VEGA" else 100)
+        for component in ("DELTA", "VEGA", "CURVATURE") for scenario in ("LOW", "MEDIUM", "HIGH")}
+
+
 def test_empty_inputs_give_zero_capital(lo_default_path, tmp_path):
     wb = openpyxl.load_workbook(lo_default_path)
     for sheet in ("In_Delta", "In_Vega", "In_Curvature", "In_DRC", "In_RRAO"):

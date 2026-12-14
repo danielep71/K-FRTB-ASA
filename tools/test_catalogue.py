@@ -1,4 +1,4 @@
-"""The catalogue of the 52 regression items on Test_Expected (#352).
+"""The catalogue of the 55 regression items on Test_Expected (#352).
 
 update_expected.py writes one row per expected value with the columns Area,
 Description, Source and Source status, so a new item cannot lack a row: an item
@@ -11,31 +11,39 @@ reading, which the status says.
 from __future__ import annotations
 
 SUMMARY: dict[str, tuple[str, str, str]] = {
-    "SBM_LOW": ("SBM", "Sum over risk classes of delta, vega and curvature, low scenario", "MAR21.7"),
-    "SBM_MEDIUM": ("SBM", "Sum over risk classes of delta, vega and curvature, medium scenario", "MAR21.7"),
-    "SBM_HIGH": ("SBM", "Sum over risk classes of delta, vega and curvature, high scenario", "MAR21.7"),
-    "SBM": ("SBM", "The largest of the three scenario totals", "MAR21.7"),
-    "DRC_NONSEC": ("DRC", "Default risk capital of non-securitizations, sum of the buckets", "MAR22.22-MAR22.26"),
-    "RRAO": ("RRAO", "Gross notional times 1.0% (exotic) and 0.1% (other)", "MAR23.8"),
-    "TOTAL": ("Total", "SBM plus DRC plus RRAO", "docs/methodology.md"),
+    "SBM_LOW": ("SBM", "Sum over risk classes of delta, vega and curvature, low scenario", "CRR Article 325h(3)"),
+    "SBM_MEDIUM": ("SBM", "Sum over risk classes of delta, vega and curvature, medium scenario", "CRR Article 325h(3)"),
+    "SBM_HIGH": ("SBM", "Sum over risk classes of delta, vega and curvature, high scenario", "CRR Article 325h(3)"),
+    "SBM": ("SBM", "The largest of the three scenario totals", "CRR Article 325h(4)"),
+    "SBM_AFTER_MULTIPLIER": ("SBM", "SBM times the multiplier of the sensitivities-based method",
+                             "Delegated Regulation (EU) 2026/1221, Article 495s(1)"),
+    "DRC_NONSEC": ("DRC", "Default risk capital of non-securitizations, sum of the buckets", "CRR Articles 325w-325y"),
+    "RRAO_BEFORE_MULTIPLIER": ("RRAO", "Gross notional times the risk weight of the category", "CRR Article 325u"),
+    "RRAO": ("RRAO", "Gross notional times the risk weight and the multiplier of the category",
+             "CRR Article 325u; Delegated Regulation (EU) 2026/1221, Article 495p"),
+    "TOTAL_BEFORE_MULTIPLIER": ("Total", "SBM after its multiplier plus DRC plus RRAO", "CRR Article 325c(2)"),
+    "TOTAL": ("Total", "The total times the multiplier of the total requirement",
+              "CRR Article 325c(2); Delegated Regulation (EU) 2026/1221, Article 495v"),
 }
 
 #: Paragraphs of the delta risk weights and correlations per risk class.
 DELTA = {
-    "GIRR": "MAR21.42-MAR21.50",
-    "CSR_NS": "MAR21.51-MAR21.57",
-    "EQ": "MAR21.72-MAR21.80",
-    "COM": "MAR21.82-MAR21.85",
-    "FX": "MAR21.87-MAR21.89",
+    "GIRR": "CRR Articles 325l, 325ae-325ag",
+    "CSR_NS": "CRR Articles 325ah-325aj",
+    "EQ": "CRR Articles 325o, 325ap-325ar",
+    "COM": "CRR Articles 325p, 325as-325au",
+    "FX": "CRR Articles 325q, 325av-325aw",
 }
-VEGA = "MAR21.25, MAR21.92, MAR21.94"
-CURVATURE = "MAR21.5, MAR21.98-MAR21.101"
+#: Vega risk weights and correlations; curvature aggregation, risk weights and correlations.
+VEGA = "CRR Articles 325f, 325ax(2), 325ay(1)-(4)"
+CURVATURE = "CRR Articles 325g, 325ax(4)-(6), 325ay(5)"
 COMPONENT = {"DELTA": "Delta", "VEGA": "Vega", "CURVATURE": "Curvature"}
 SCENARIO = {"LOW": "low", "MEDIUM": "medium", "HIGH": "high"}
 RISK_CLASS = {"GIRR": "GIRR", "CSR_NS": "CSR non-securitization", "EQ": "equity", "COM": "commodity", "FX": "FX"}
 
-#: What agreement with the independent reference does and does not show.
-STATUS = "Parameters checked against the BIS text; reading not independently reviewed (#29)"
+#: What agreement with the independent reference does and does not show. Every item follows the
+#: CRR (docs/crr3-differences.md).
+STATUS = "Parameters checked against the CRR text; reading not independently reviewed (#29)"
 
 
 def describe(item: str) -> tuple[str, str, str, str]:

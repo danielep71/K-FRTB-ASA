@@ -52,7 +52,7 @@ def run(tmp_path, repo):  # noqa: F811
     logs = {
         "session.log": session(sha),
         "build-development.log": (f"CANDIDATE={sha}\nImported CORE_Config.bas\n"
-                                  "Regression test: Result: PASS (52 items)\n"
+                                  "Regression test: Result: PASS (55 items)\n"
                                   "Saved C:\\FRTB\\dist\\K-FRTB-ASA-development.xlsm\n"),
         "build-production.log": f"CANDIDATE={sha}\nImported CORE_Config.bas\nSaved C:\\FRTB\\dist\\prod.xlsm\n",
         "round-trip-development.log": compare_log(sha, "development", template, WORKBOOK_DEV),
@@ -85,7 +85,7 @@ def test_a_complete_run_is_recorded_and_passes(run, capsys):
     assert host["candidate_sha"] == run["sha"]
     assert host["environment"]["references"] == REFERENCES.split("|")
     assert host["environment"]["trust_changes"] is False
-    assert host["stages"]["regression"]["items"] == {"total": 52, "failures": 0}
+    assert host["stages"]["regression"]["items"] == {"total": 55, "failures": 0}
     assert host["stages"]["round_trip_development"]["workbook_sha256"] == WORKBOOK_DEV
     reports = run["bundle"].parent / "excel-run-test-validation"
     assert json.loads((reports / "excel-evidence.json").read_text(encoding="utf-8"))["outcomes"] == ["PASS"]
@@ -121,13 +121,13 @@ def test_a_failed_compile_blocks_the_regression(run):
 
 def test_a_failed_regression_is_recorded_with_its_counts(run):
     run["logs"]["build-development.log"] = run["logs"]["build-development.log"].replace(
-        "Result: PASS (52 items)", "Result: FAIL (2 of 52 items)")
+        "Result: PASS (55 items)", "Result: FAIL (2 of 55 items)")
     # Build-Workbook.ps1 exits 1 after a failed regression, and saves the workbook
     code, host = run["record"](BUILD_DEVELOPMENT_EXIT="1")
     assert code == 1
     assert statuses(host)["build_development"] == "PASS"
     assert host["stages"]["regression"]["status"] == "FAIL"
-    assert host["stages"]["regression"]["items"] == {"total": 52, "failures": 2}
+    assert host["stages"]["regression"]["items"] == {"total": 55, "failures": 2}
     report = json.loads((run["bundle"].parent / "excel-run-test-validation/excel-evidence.json").read_text())
     assert report["outcomes"] == ["TEST_FAILED"]
 

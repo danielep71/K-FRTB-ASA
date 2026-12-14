@@ -36,7 +36,8 @@ import key_highlights  # noqa: E402
 
 TEMPLATE = REPO_ROOT / "src" / "workbook" / "FRTB_Template.xlsx"
 MODULE = REPO_ROOT / "tests" / "modules" / "TEST_AcceptanceData.bas"
-SUMMARY_ITEMS = ("SBM_LOW", "SBM_MEDIUM", "SBM_HIGH", "SBM", "DRC_NONSEC", "RRAO", "TOTAL")
+SUMMARY_ITEMS = ("SBM_LOW", "SBM_MEDIUM", "SBM_HIGH", "SBM", "SBM_AFTER_MULTIPLIER", "DRC_NONSEC",
+                 "RRAO_BEFORE_MULTIPLIER", "RRAO", "TOTAL_BEFORE_MULTIPLIER", "TOTAL")
 
 UPDATED = "2026-11-22"  # the date of the last change to the layout of the module
 RULE = "'" + "-" * 78
@@ -82,7 +83,7 @@ HEADER_FIELDS = [
         "AcceptanceRows: one Array per row: sheet, column to give the Boolean format (0 for none), then the",
         "  cell values from column C.",
         "AcceptanceBooleanFormat: that number format.",
-        "AcceptanceSubTypeRows: the rows with sub-types MAR21 does not define, in the same form;",
+        "AcceptanceSubTypeRows: the rows with sub-types the CRR does not define, in the same form;",
         "  AcceptanceSubTypeErrors: their expected Log messages, sorted.",
         "AcceptanceSampleExpected, AcceptanceVariantExpected: Out_Summary items and their reference values,",
         "  as Array(item, value) pairs.",
@@ -245,7 +246,7 @@ def render() -> str:
         _procedure("AcceptanceRows", "RETURN THE INVALID ROWS", "Collection", "Returns the rows of the invalid-row variant.",
                    "One Array per row: sheet, column to give the Boolean format (0 for none), then the cell values from column C.",
                    rows, True),
-        _procedure("AcceptanceSubTypeRows", "RETURN THE SUB-TYPE ROWS", "Collection", "Returns the rows with sub-types that MAR21 does not define.",
+        _procedure("AcceptanceSubTypeRows", "RETURN THE SUB-TYPE ROWS", "Collection", "Returns the rows with sub-types that the CRR does not define.",
                    "One Array per row, in the form of AcceptanceRows.", sub_type_rows, True),
         _procedure("AcceptanceSubTypeErrors", "RETURN THE SUB-TYPE ERRORS", "Collection", "Returns the Log messages that the undefined sub-type rows must produce.",
                    "The expected messages, sorted.", sub_type_errors, True),

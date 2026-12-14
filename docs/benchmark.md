@@ -46,7 +46,7 @@ row of an obligor entered in two DRC buckets (MAR22.22).
 | `risk_class` | `capital` per risk class, component (`DELTA`, `VEGA`, `CURVATURE`) and scenario (`LOW`, `MEDIUM`, `HIGH`). The note `ALT_SB` marks the alternative S<sub>b</sub> of MAR21.4(5)(b) |
 | `bucket` | `K_b`, `S_b` and `risk_factors` per risk class, component, scenario and bucket. The note gives the curvature side (`UP`, `DOWN`), `OTHER` and `ALT_SB` |
 | `drc_obligor`, `drc_bucket` | Net long and short JTD and risk weight per obligor (the note is its credit quality); net JTDs, HBR, weighted sums and charge per bucket |
-| `summary` | `SBM_LOW`, `SBM_MEDIUM`, `SBM_HIGH`, `SBM_SCENARIO`, `SBM`, `DRC_NONSEC`, `RRAO`, `TOTAL` |
+| `summary` | `SBM_LOW`, `SBM_MEDIUM`, `SBM_HIGH`, `SBM_SCENARIO`, `SBM`, `SBM_AFTER_MULTIPLIER`, `DRC_NONSEC`, `RRAO_BEFORE_MULTIPLIER`, `RRAO`, `TOTAL_BEFORE_MULTIPLIER`, `TOTAL` |
 
 `tests/test_benchmark_case.py` checks every file and column, that the results
 equal the reference run, and that the reference run on the exported inputs
@@ -101,3 +101,18 @@ gives:
 | --- | --- | --- |
 | Independent Python implementation, MIT license | #445 | [December 11, 2026](evidence/2026-12-11-benchmark-python-mit.md): one bug on my side, fixed in #458, after which the sample matches at every level; one interpretation |
 | Independent Rust/Python engine, GPL v3 | #446 | [December 11, 2026](evidence/2026-12-11-benchmark-rust-gpl.md): no bug on my side; three departures on the other side (the CSR γ table, the other-sector `S_b`, the DRC maturity floor and cap) and two interpretations; with my CSR γ and the floored and capped maturity, the sample matches at every level but one reported `S_b` |
+
+### After the move to CRR3
+
+Both records compare the engine as it followed Basel MAR21-MAR23, and both
+other implementations ran with BCBS parameters. The archive tag
+`basel-mar-final` (`c8131e7`) is the last benchmarked state: its `src/` is
+the engine of both runs after #458. #472 moves the engine to the EU CRR3 one
+area at a time ([CRR3 differences](crr3-differences.md)), so from its first
+engine change these results are no longer directly comparable with the
+engine. A later run on the BCBS parameters compares only the areas that still
+follow MAR, and the record says which.
+
+The CRR3 profile gets a benchmark of its own before v1.0, against an
+implementation run with CRR3 parameters; an issue tracks it once #472 is
+done.

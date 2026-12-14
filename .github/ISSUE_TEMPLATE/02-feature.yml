@@ -16,7 +16,7 @@ body:
 
         **Outcome first · Cited rule · Checkable acceptance · Explicit boundaries**
 
-        Describe the result you need and how it will be proved, before any implementation. A calculation change cites its MAR paragraph and states units and valid input domains. I set the milestone and confirm the priority (`P3` by default).
+        Describe the result you need and how it will be proved, before any implementation. A calculation change cites its CRR article and states units and valid input domains. I set the milestone and confirm the priority (`P3` by default).
 
         > [!NOTE]
         > Synthetic data only: no real positions, counterparties, credentials or private links.
@@ -48,7 +48,7 @@ body:
     id: requested
     attributes:
       label: "🧩 Requested behavior"
-      description: The observable result. For a calculation change, cite the MAR paragraph and state units and valid input domains.
+      description: The observable result. For a calculation change, cite the CRR article and state units and valid input domains.
     validations:
       required: true
 

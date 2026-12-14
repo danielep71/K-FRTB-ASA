@@ -16,7 +16,7 @@ body:
 
         **Accurate · Current · Traceable to its source**
 
-        Documentation must match the code, the recorded decisions and the cited Basel texts. I set the milestone and confirm the priority (`P3` by default).
+        Documentation must match the code, the recorded decisions and the cited CRR texts. I set the milestone and confirm the priority (`P3` by default).
 
   - type: input
     id: location
@@ -61,7 +61,7 @@ body:
     id: source
     attributes:
       label: "📚 Authoritative source"
-      description: The code, contract, MAR paragraph or decision the corrected text must match.
+      description: The code, contract, CRR article or decision the corrected text must match.
     validations:
       required: true
 

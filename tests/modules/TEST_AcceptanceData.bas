@@ -44,7 +44,7 @@ Option Explicit
 '   AcceptanceRows: one Array per row: sheet, column to give the Boolean format (0 for none), then the
 '     cell values from column C.
 '   AcceptanceBooleanFormat: that number format.
-'   AcceptanceSubTypeRows: the rows with sub-types MAR21 does not define, in the same form;
+'   AcceptanceSubTypeRows: the rows with sub-types the CRR does not define, in the same form;
 '     AcceptanceSubTypeErrors: their expected Log messages, sorted.
 '   AcceptanceSampleExpected, AcceptanceVariantExpected: Out_Summary items and their reference values,
 '     as Array(item, value) pairs.
@@ -222,13 +222,13 @@ Public Function AcceptanceRows() As Collection
         Items.Add Array("In_Curvature", 0, "Z5", "FX", "GBP", "GBP", Empty, 1000, 1000, 1)
         Items.Add Array("In_Curvature", 8, "Z6", "FX", "JPY", "JPY", Empty, 9000, 6000, 2)
         Items.Add Array("In_DRC", 0, "K1", "A", "CORP", "ZZZ", "SENIOR", 1, 1, 1, Empty)
-        Items.Add Array("In_DRC", 0, "K2", "A", "XXX", "A", "SENIOR", 1, 1, 1, Empty)
-        Items.Add Array("In_DRC", 0, "K3", "A", "CORP", "A", "JUNK", 1, 1, 1, Empty)
-        Items.Add Array("In_DRC", 0, "K4", "BANK_A", "CORP", "BBB", "SENIOR", 100, 100, 1, Empty)
-        Items.Add Array("In_DRC", 0, "K5", "BANK_C", "CORP", "A", "SENIOR", 1000, 1000, "abc", Empty)
-        Items.Add Array("In_DRC", 0, "K6", "BANK_C", "CORP", "A", "SENIOR", 1000, 1000, 1, "x")
-        Items.Add Array("In_DRC", 0, "K7", "BANK_D", "CORP", "A", "EQUITY", 1000, 1000, 0.5, Empty)
-        Items.Add Array("In_DRC", 0, "K8", "BANK_B", "SOV", "BBB", "SENIOR", 100, 100, 1, Empty)
+        Items.Add Array("In_DRC", 0, "K2", "A", "XXX", "CQS2", "SENIOR", 1, 1, 1, Empty)
+        Items.Add Array("In_DRC", 0, "K3", "A", "CORP", "CQS2", "JUNK", 1, 1, 1, Empty)
+        Items.Add Array("In_DRC", 0, "K4", "BANK_A", "CORP", "CQS3", "SENIOR", 100, 100, 1, Empty)
+        Items.Add Array("In_DRC", 0, "K5", "BANK_C", "CORP", "CQS2", "SENIOR", 1000, 1000, "abc", Empty)
+        Items.Add Array("In_DRC", 0, "K6", "BANK_C", "CORP", "CQS2", "SENIOR", 1000, 1000, 1, "x")
+        Items.Add Array("In_DRC", 0, "K7", "BANK_D", "CORP", "CQS2", "EQUITY", 1000, 1000, 0.5, Empty)
+        Items.Add Array("In_DRC", 0, "K8", "BANK_B", "SOV", "CQS3", "SENIOR", 100, 100, 1, Empty)
         Items.Add Array("In_RRAO", 0, "Q1", "FOO", 1000)
         Items.Add Array("In_RRAO", 0, "Q2", "OTHER", -5)
 
@@ -247,7 +247,7 @@ Public Function AcceptanceSubTypeRows() As Collection
 '                           RETURN THE SUB-TYPE ROWS
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Returns the rows with sub-types that MAR21 does not define.
+'   Returns the rows with sub-types that the CRR does not define.
 '
 ' WHY THIS EXISTS
 '   The Excel check compares the workbook with this data, which the reference computes.
@@ -411,13 +411,16 @@ Public Function AcceptanceSampleExpected() As Collection
 ' BUILD THE DATA
 '------------------------------------------------------------------------------
     'Add one entry per row of data
-        Items.Add Array("SBM_LOW", 3079998.667151)
-        Items.Add Array("SBM_MEDIUM", 2965951.724896)
-        Items.Add Array("SBM_HIGH", 2841977.709989)
-        Items.Add Array("SBM", 3079998.667151)
-        Items.Add Array("DRC_NONSEC", 636589.396433)
+        Items.Add Array("SBM_LOW", 2937970.734435)
+        Items.Add Array("SBM_MEDIUM", 2835873.672791)
+        Items.Add Array("SBM_HIGH", 2725089.220596)
+        Items.Add Array("SBM", 2937970.734435)
+        Items.Add Array("SBM_AFTER_MULTIPLIER", 2644173.660991)
+        Items.Add Array("DRC_NONSEC", 188542.535446)
+        Items.Add Array("RRAO_BEFORE_MULTIPLIER", 77500)
         Items.Add Array("RRAO", 77500)
-        Items.Add Array("TOTAL", 3794088.063584)
+        Items.Add Array("TOTAL_BEFORE_MULTIPLIER", 2910216.196437)
+        Items.Add Array("TOTAL", 2910216.196437)
         Items.Add Array("SBM_SCENARIO", "LOW")
 
 '------------------------------------------------------------------------------
@@ -473,13 +476,16 @@ Public Function AcceptanceVariantExpected() As Collection
 ' BUILD THE DATA
 '------------------------------------------------------------------------------
     'Add one entry per row of data
-        Items.Add Array("SBM_LOW", 2936094.979454)
-        Items.Add Array("SBM_MEDIUM", 2833140.50586)
-        Items.Add Array("SBM_HIGH", 2721287.292088)
-        Items.Add Array("SBM", 2936094.979454)
-        Items.Add Array("DRC_NONSEC", 820001.360987)
+        Items.Add Array("SBM_LOW", 2937970.734435)
+        Items.Add Array("SBM_MEDIUM", 2835873.672791)
+        Items.Add Array("SBM_HIGH", 2725089.220596)
+        Items.Add Array("SBM", 2937970.734435)
+        Items.Add Array("SBM_AFTER_MULTIPLIER", 2644173.660991)
+        Items.Add Array("DRC_NONSEC", 371954.5)
+        Items.Add Array("RRAO_BEFORE_MULTIPLIER", 77500)
         Items.Add Array("RRAO", 77500)
-        Items.Add Array("TOTAL", 3833596.34044)
+        Items.Add Array("TOTAL_BEFORE_MULTIPLIER", 3093628.160991)
+        Items.Add Array("TOTAL", 3093628.160991)
         Items.Add Array("SBM_SCENARIO", "LOW")
 
 '------------------------------------------------------------------------------
@@ -673,6 +679,7 @@ Public Function AcceptanceValidation() As Collection
     'Add one entry per row of data
         Items.Add Array("Control", "D7", 7, 2, "Check the currency")
         Items.Add Array("Control", "D8", 3, 1, "Invalid flag")
+        Items.Add Array("Control", "D12", 7, 1, "Invalid multiplier")
         Items.Add Array("In_Delta", "D6", 3, 1, "Invalid risk class")
         Items.Add Array("In_Delta", "E6", 7, 1, "Invalid bucket")
         Items.Add Array("In_Delta", "G6", 7, 1, "Invalid sub-type")
@@ -701,27 +708,36 @@ Public Function AcceptanceValidation() As Collection
         Items.Add Array("In_RRAO", "E6", 7, 1, "Invalid gross notional")
         Items.Add Array("P_General", "D7", 7, 1, "Invalid parameter")
         Items.Add Array("P_General", "D12", 7, 1, "Invalid parameter")
-        Items.Add Array("P_General", "D20", 7, 1, "Invalid parameter")
-        Items.Add Array("P_General", "E17", 7, 1, "Invalid parameter")
+        Items.Add Array("P_General", "D19", 7, 1, "Invalid parameter")
+        Items.Add Array("P_General", "D34", 7, 1, "Invalid parameter")
+        Items.Add Array("P_General", "E16", 7, 2, "Check the risk weight")
         Items.Add Array("P_GIRR", "C7", 7, 1, "Invalid parameter")
         Items.Add Array("P_GIRR", "D7", 7, 2, "Check the risk weight")
         Items.Add Array("P_GIRR", "D20", 7, 1, "Invalid parameter")
+        Items.Add Array("P_GIRR", "E48", 7, 2, "Check the correlation")
         Items.Add Array("P_CSR", "C7", 7, 1, "Invalid parameter")
-        Items.Add Array("P_CSR", "C36", 7, 2, "Check the correlation")
-        Items.Add Array("P_CSR", "D28", 7, 1, "Invalid parameter")
-        Items.Add Array("P_CSR", "D36", 7, 2, "Check the correlation")
-        Items.Add Array("P_CSR", "E36", 7, 2, "Check the correlation")
+        Items.Add Array("P_CSR", "C18", 7, 1, "Invalid parameter")
+        Items.Add Array("P_CSR", "C38", 7, 2, "Check the correlation")
+        Items.Add Array("P_CSR", "D31", 7, 1, "Invalid parameter")
+        Items.Add Array("P_CSR", "D38", 7, 2, "Check the correlation")
+        Items.Add Array("P_CSR", "D52", 7, 2, "Check the correlation")
+        Items.Add Array("P_CSR", "E38", 7, 2, "Check the correlation")
+        Items.Add Array("P_CSR", "E52", 7, 2, "Check the correlation")
         Items.Add Array("P_CSR", "F7", 7, 1, "Invalid parameter")
-        Items.Add Array("P_CSR", "F36", 7, 2, "Check the correlation")
-        Items.Add Array("P_CSR", "G36", 7, 2, "Check the correlation")
+        Items.Add Array("P_CSR", "F38", 7, 2, "Check the correlation")
+        Items.Add Array("P_CSR", "F52", 7, 2, "Check the correlation")
+        Items.Add Array("P_CSR", "G38", 7, 2, "Check the correlation")
+        Items.Add Array("P_CSR", "G52", 7, 2, "Check the correlation")
         Items.Add Array("P_CSR", "H7", 7, 2, "Check the risk weight")
-        Items.Add Array("P_CSR", "H36", 7, 2, "Check the correlation")
-        Items.Add Array("P_CSR", "I36", 7, 2, "Check the correlation")
-        Items.Add Array("P_CSR", "J36", 7, 2, "Check the correlation")
-        Items.Add Array("P_CSR", "K36", 7, 2, "Check the correlation")
-        Items.Add Array("P_CSR", "L36", 7, 2, "Check the correlation")
-        Items.Add Array("P_CSR", "M36", 7, 2, "Check the correlation")
-        Items.Add Array("P_CSR", "N36", 7, 2, "Check the correlation")
+        Items.Add Array("P_CSR", "H38", 7, 2, "Check the correlation")
+        Items.Add Array("P_CSR", "H52", 7, 2, "Check the correlation")
+        Items.Add Array("P_CSR", "I38", 7, 2, "Check the correlation")
+        Items.Add Array("P_CSR", "I52", 7, 2, "Check the correlation")
+        Items.Add Array("P_CSR", "J38", 7, 2, "Check the correlation")
+        Items.Add Array("P_CSR", "K38", 7, 2, "Check the correlation")
+        Items.Add Array("P_CSR", "L38", 7, 2, "Check the correlation")
+        Items.Add Array("P_CSR", "M38", 7, 2, "Check the correlation")
+        Items.Add Array("P_CSR", "N38", 7, 2, "Check the correlation")
         Items.Add Array("P_EQ", "C7", 7, 1, "Invalid parameter")
         Items.Add Array("P_EQ", "C27", 7, 2, "Check the correlation")
         Items.Add Array("P_EQ", "D23", 7, 1, "Invalid parameter")
@@ -742,27 +758,34 @@ Public Function AcceptanceValidation() As Collection
         Items.Add Array("P_EQ", "O27", 7, 2, "Check the correlation")
         Items.Add Array("P_EQ", "P27", 7, 2, "Check the correlation")
         Items.Add Array("P_COM", "C7", 7, 1, "Invalid parameter")
-        Items.Add Array("P_COM", "C26", 7, 2, "Check the correlation")
-        Items.Add Array("P_COM", "D21", 7, 1, "Invalid parameter")
-        Items.Add Array("P_COM", "D26", 7, 2, "Check the correlation")
+        Items.Add Array("P_COM", "C12", 7, 1, "Invalid parameter")
+        Items.Add Array("P_COM", "C29", 7, 2, "Check the correlation")
+        Items.Add Array("P_COM", "C34", 7, 2, "Check the correlation")
+        Items.Add Array("P_COM", "D23", 7, 1, "Invalid parameter")
+        Items.Add Array("P_COM", "D29", 7, 2, "Check the correlation")
         Items.Add Array("P_COM", "E7", 7, 2, "Check the risk weight")
-        Items.Add Array("P_COM", "E26", 7, 2, "Check the correlation")
+        Items.Add Array("P_COM", "E29", 7, 2, "Check the correlation")
         Items.Add Array("P_COM", "F7", 7, 2, "Check the correlation")
-        Items.Add Array("P_COM", "F26", 7, 2, "Check the correlation")
-        Items.Add Array("P_COM", "G26", 7, 2, "Check the correlation")
-        Items.Add Array("P_COM", "H26", 7, 2, "Check the correlation")
-        Items.Add Array("P_COM", "I26", 7, 2, "Check the correlation")
-        Items.Add Array("P_COM", "J26", 7, 2, "Check the correlation")
-        Items.Add Array("P_COM", "K26", 7, 2, "Check the correlation")
-        Items.Add Array("P_COM", "L26", 7, 2, "Check the correlation")
-        Items.Add Array("P_COM", "M26", 7, 2, "Check the correlation")
-        Items.Add Array("P_COM", "N26", 7, 2, "Check the correlation")
+        Items.Add Array("P_COM", "F29", 7, 2, "Check the correlation")
+        Items.Add Array("P_COM", "G7", 7, 2, "Check the correlation")
+        Items.Add Array("P_COM", "G29", 7, 2, "Check the correlation")
+        Items.Add Array("P_COM", "H29", 7, 2, "Check the correlation")
+        Items.Add Array("P_COM", "I29", 7, 2, "Check the correlation")
+        Items.Add Array("P_COM", "J29", 7, 2, "Check the correlation")
+        Items.Add Array("P_COM", "K29", 7, 2, "Check the correlation")
+        Items.Add Array("P_COM", "L29", 7, 2, "Check the correlation")
+        Items.Add Array("P_COM", "M29", 7, 2, "Check the correlation")
+        Items.Add Array("P_COM", "N29", 7, 2, "Check the correlation")
+        Items.Add Array("P_COM", "O29", 7, 2, "Check the correlation")
+        Items.Add Array("P_COM", "P29", 7, 2, "Check the correlation")
         Items.Add Array("P_FX", "D7", 7, 1, "Invalid parameter")
+        Items.Add Array("P_FX", "E15", 7, 1, "Invalid parameter")
         Items.Add Array("P_DRC", "D7", 7, 2, "Check the risk weight")
         Items.Add Array("P_DRC", "D19", 7, 1, "Invalid parameter")
         Items.Add Array("P_DRC", "D26", 7, 1, "Invalid parameter")
         Items.Add Array("P_DRC", "E19", 7, 1, "Invalid parameter")
         Items.Add Array("P_RRAO", "D7", 7, 2, "Check the risk weight")
+        Items.Add Array("P_RRAO", "E7", 7, 1, "Invalid parameter")
 
 '------------------------------------------------------------------------------
 ' RETURN VALUE
@@ -817,16 +840,17 @@ Public Function AcceptanceKeyTables() As Collection
 ' BUILD THE DATA
 '------------------------------------------------------------------------------
     'Add one entry per row of data
-        Items.Add Array("Control", 7, 12)
+        Items.Add Array("Control", 7, 13)
         Items.Add Array("P_General", 7, 9)
-        Items.Add Array("P_General", 12, 14)
-        Items.Add Array("P_General", 28, 32)
-        Items.Add Array("P_GIRR", 20, 29)
-        Items.Add Array("P_CSR", 28, 33)
+        Items.Add Array("P_General", 12, 13)
+        Items.Add Array("P_General", 27, 31)
+        Items.Add Array("P_General", 34, 35)
+        Items.Add Array("P_GIRR", 20, 30)
+        Items.Add Array("P_CSR", 31, 35)
         Items.Add Array("P_EQ", 23, 24)
-        Items.Add Array("P_COM", 21, 23)
-        Items.Add Array("P_FX", 7, 11)
-        Items.Add Array("P_DRC", 26, 28)
+        Items.Add Array("P_COM", 23, 26)
+        Items.Add Array("P_FX", 7, 12)
+        Items.Add Array("P_DRC", 26, 29)
 
 '------------------------------------------------------------------------------
 ' RETURN VALUE

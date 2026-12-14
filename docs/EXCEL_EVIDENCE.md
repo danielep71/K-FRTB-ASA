@@ -24,8 +24,10 @@ on `1badef1` ([record](evidence/2026-11-12-excel-check-1badef1.md)), on
 `6777292` ([record](evidence/2026-11-26-excel-check-6777292.md)), on
 `6b10581` ([record](evidence/2026-11-28-excel-check-6b10581.md)), on
 `425b49a` ([record](evidence/2026-12-04-excel-check-425b49a.md)), on
-`bc73dd9` ([record](evidence/2026-12-06-excel-check-bc73dd9.md)) and on
-`92f6bc1` ([record](evidence/2026-12-11-excel-check-92f6bc1.md)).
+`bc73dd9` ([record](evidence/2026-12-06-excel-check-bc73dd9.md)), on
+`92f6bc1` ([record](evidence/2026-12-11-excel-check-92f6bc1.md)) and on
+`10734ba` ([record](evidence/2026-12-14-excel-check-10734ba.md)), the first of
+the EU CRR3 engine.
 
 > [!IMPORTANT]
 > The validator never runs Excel. It checks three things:
@@ -77,7 +79,7 @@ pull request. `python tools/check_excel_evidence.py --check-policy`, run by
 | --- | --- | --- | --- | --- |
 | `build_development` | build | none | `build-development.log` | one `CANDIDATE=` line and the `Saved ...` line of `Build-Workbook.ps1` |
 | `compile_development` | manual | `build_development` | `session.log` | one `CANDIDATE=` line; **Debug → Compile VBAProject** with no error |
-| `regression` | regression | `compile_development` | `build-development.log` | one `Regression test: Result: PASS (52 items)` line; `items` equal to it; 52 is `regression_items` in the policy |
+| `regression` | regression | `compile_development` | `build-development.log` | one `Regression test: Result: PASS (55 items)` line; `items` equal to it; 55 is `regression_items` in the policy |
 | `round_trip_development` | compare | `build_development` | `round-trip-development.log` | the output of `compare_vba_export.py`: the candidate, `development` mode, the template digest of the inventory, `RESULT=PASS` and `binding=VERIFIED`; `workbook_sha256` equal to its workbook line |
 | `build_production` | build | none | `build-production.log` | as for the development build |
 | `compile_production` | manual | `build_production` | `session.log` | as for the development compile |
@@ -154,7 +156,8 @@ first argument (#274). It passed 21 of 21 on `1badef1`
 ribbon stage, on `6b10581` ([record](evidence/2026-11-28-excel-check-6b10581.md)), 35 of 35
 on `425b49a` ([record](evidence/2026-12-04-excel-check-425b49a.md)), 35 of 35 on `bc73dd9`
 ([record](evidence/2026-12-06-excel-check-bc73dd9.md)) and 37 of 37, through the self-hosted
-runner, on `92f6bc1` ([record](evidence/2026-12-11-excel-check-92f6bc1.md)). It needs what the
+runner, on `92f6bc1` ([record](evidence/2026-12-11-excel-check-92f6bc1.md)) and on `10734ba`
+([record](evidence/2026-12-14-excel-check-10734ba.md)). It needs what the
 recorded run needs. It asks at most two questions, at the start:
 * whether to turn on the VBA project access, when it is off; if you agree,
   it stays on after the run, and the evidence records the change;
@@ -181,6 +184,12 @@ after its checkout and releases it in a last step that always runs
 waits up to 90 minutes while another holds it, takes over a lock whose job is gone, then
 waits up to 10 minutes for an Excel that is already open and fails without closing it.
 An Excel I open by hand does not take the lock.
+
+Once the host is free of Excel, the lock says so, and the last step forces every Excel
+process to close before it releases the lock (#509): each one was started while the job
+ran, and one left open would fail the next job. So I do not open Excel on the host while
+a job runs: the job would close it without saving. A job that never got the host free of
+Excel closes none.
 
 I set the runner up once, on the host that has desktop Excel:
 1. In the repository, **Settings > Actions > Runners > New self-hosted runner**,
@@ -269,7 +278,7 @@ The full profile runs unattended:
    * the sample run;
    * the state after a failed run and after **Clear outputs** (#85);
    * numeric text with a comma and with a point;
-   * the rejection of sub-types MAR21 does not define, each with its message
+   * the rejection of sub-types the CRR does not define, each with its message
      (#245);
    * the frozen panes and autofilters of the committed template;
    * the width of the Control descriptions (#203);
@@ -310,7 +319,9 @@ default printer is restored at the end, also when the run fails. Without
 Microsoft Print to PDF the default printer is not changed (#304).
 
 Each Excel it starts is its own instance. After 60 minutes, a watchdog
-closes the Excel instances started by automation during the run; an Excel
+closes the Excel instances started by automation during the run. When the run
+ends, also after a failure, it forces the instances it started that are still
+open to close, and the log line `EXCEL_LEFT_OPEN` counts them (#509). An Excel
 the operator opens is never closed. The zip and the evidence bundle hold local paths and the
 computer's name: send them privately, not to a public issue. The validator
 covers the recorded bundle only. The acceptance results are the operator's
@@ -434,7 +445,7 @@ Replace every value with what was observed. This shape is not evidence.
   "stages": {
     "build_development": {"status": "PASS", "detail": "Build-Workbook.ps1 -RunTests -Force", "log": {"path": "build-development.log", "sha256": "DIGEST"}},
     "compile_development": {"status": "PASS", "detail": "Debug > Compile VBAProject: no error", "log": {"path": "session.log", "sha256": "DIGEST"}},
-    "regression": {"status": "PASS", "detail": "Test_RunRegression_Silent through -RunTests", "log": {"path": "build-development.log", "sha256": "DIGEST"}, "items": {"total": 52, "failures": 0}},
+    "regression": {"status": "PASS", "detail": "Test_RunRegression_Silent through -RunTests", "log": {"path": "build-development.log", "sha256": "DIGEST"}, "items": {"total": 55, "failures": 0}},
     "round_trip_development": {"status": "PASS", "detail": "Export and comparison", "log": {"path": "round-trip-development.log", "sha256": "DIGEST"}, "workbook_sha256": "WORKBOOK_DIGEST_FROM_THE_LOG"},
     "build_production": {"status": "PASS", "detail": "Build-Workbook.ps1 -Production", "log": {"path": "build-production.log", "sha256": "DIGEST"}},
     "compile_production": {"status": "PASS", "detail": "Debug > Compile VBAProject: no error", "log": {"path": "session.log", "sha256": "DIGEST"}},
