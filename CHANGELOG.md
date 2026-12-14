@@ -7,6 +7,11 @@ Unreleased describe integrated work, not a published version.
 
 ### Added
 
+- `tools/Update-Workbook-ASA.cmd`, a double-click launcher that updates the checkout to a branch of
+  origin (`main` by default) with a fast-forward pull, stops on local changes to tracked files,
+  copies an existing `dist\K-FRTB-ASA.xlsm` with a timestamp in its name, and builds a development
+  workbook with `Build-Workbook.ps1 -RunTests -Force` (#520). It runs from a copy in the temporary
+  folder, because switching the branch can rewrite the launcher while it runs.
 - The first benchmark against an independent implementation, a Python project under the MIT
   license ([record](docs/evidence/2026-12-11-benchmark-python-mit.md), #445).
   `tools/benchmark_python_mit.py` translates the benchmark case into its inputs, runs it at a pinned
