@@ -61,8 +61,8 @@ What the new commands do:
 ### The Go to menu
 
 The menu `mnuGoTo` (image `goto`) lists every sheet in the order and the
-sections of the navigation bar: Start, Inputs, Parameters, Outputs, Tests and
-reference. Each entry is a button whose `tag` is the sheet name and whose
+sections of the navigation bar: Start, Inputs, CSV import, Parameters, Outputs,
+Tests and reference. Each entry is a button whose `tag` is the sheet name and whose
 callback, `Ribbon_GoTo`, calls `GoToSheet` with that tag. `tests/test_ribbon.py`
 fails when the menu and the sheets of the bar differ.
 
@@ -115,7 +115,7 @@ screen. To change an icon, edit the `.svg` and render it again at 64 px.
   `Saved` flag of the workbook back, so that it is not a change that asks to be
   saved. The acceptance check
   `NAVIGATION` toggles the bar and reads column A, the shapes and the first
-  button of all 23 sheets after each call.
+  button of every sheet after each call.
 - **Production build:** `-Production` leaves out `TEST_Regression`, so **Run
   regression test** has no macro there, as the sheet button has none.
 

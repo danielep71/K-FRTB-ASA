@@ -57,7 +57,8 @@ Option Explicit
 '   the output sheets; M_Setup for the
 '   navigation toggle of
 '   the ribbon (SetNavigationVisible) and for the commands on the input sheets
-'   (LoadSampleData, ClearInputData); CORE_CsvReader to read a CSV input file.
+'   (LoadSampleData, ClearInputData); CORE_CsvReader to read a CSV input file;
+'   CORE_Staging to stage it.
 '
 ' NOTES
 '   The module also runs in LibreOffice Calc with VBA support for the automated
@@ -73,6 +74,10 @@ Option Explicit
 '   new workbook. GoToSheet: activate a sheet.
 '   ReadCsv_Silent: reads a CSV input file with CORE_CsvReader and returns the
 '   outcome as one text, without a dialog.
+'   ImportCsv_Silent: reads a CSV input file and stages it on the staging sheet of
+'   its kind, without a dialog. ImportDeltaCsv, ImportVegaCsv, ImportCurvatureCsv,
+'   ImportDrcCsv, ImportRraoCsv: the same after a file dialog, with a confirmation
+'   before rows that changed are replaced.
 '   Ribbon_OnLoad, Ribbon_Run, Ribbon_Validate, Ribbon_Clear, Ribbon_LoadSample,
 '   Ribbon_ClearInputs, Ribbon_ResetParams, Ribbon_Export, Ribbon_Test, Ribbon_IsIdle, Ribbon_ToggleNav,
 '   Ribbon_GoTo,
@@ -1870,6 +1875,417 @@ Failed:
         ReadCsv_Silent = "RESULT=FAILED; error=" & Err.Description
 
 End Function
+
+Public Function ImportCsv_Silent(ByVal kind As String, ByVal path As String) As String
+
+'
+'------------------------------------------------------------------------------
+'                  STAGE A CSV FILE WITHOUT DIALOGS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Reads one CSV input file and writes its records on the staging sheet of its kind,
+'   without any dialog.
+'
+' WHY THIS EXISTS
+'   Automation and the tests stage a file and take the outcome as one text (#526).
+'
+' INPUTS
+'   kind
+'     Kind of file: Delta, Vega, Curvature, DRC or RRAO
+'
+'   path
+'     Full path of the file
+'
+' RETURNS
+'   RESULT=LOADED; records=N; findings=K when the records are staged, with the value
+'   findings of the file;
+'   RESULT=REJECTED; findings=N; first=CODE|line|record|column for a file with a
+'   structural finding, which is not staged;
+'   RESULT=REFUSED; reason=... when the staging sheet has changes since its last load;
+'   RESULT=FAILED; error=... for an unknown kind, a file that cannot be read and an
+'   error of the write.
+'
+' BEHAVIOR
+'   Calls ImportCsvFile without the permission to replace rows that changed: nobody is
+'   there to confirm it. Empties the result of the reader on every path.
+'
+' ERROR POLICY
+'   Does not raise and shows no dialog: an error is returned as RESULT=FAILED. The
+'   staging sheet is then as it was before the call.
+'
+' DEPENDENCIES
+'   ImportCsvFile (CORE_Staging); ClearCsvResult (CORE_CsvReader).
+'
+' NOTES
+'   The staging step is docs/csv/CSV_CONTRACT.md.
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.ImportCsv_Silent"
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Route errors to the handler
+        On Error GoTo Failed
+
+'------------------------------------------------------------------------------
+' STAGE THE FILE
+'------------------------------------------------------------------------------
+    'Read the file and stage it; rows that changed are never replaced here
+        ImportCsv_Silent = ImportCsvFile(kind, path, False)
+    'Free the records of the file
+        ClearCsvResult
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Return the outcome
+        Exit Function
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+Failed:
+    'Return the error as the outcome and free the records of the file
+        ImportCsv_Silent = "RESULT=FAILED; error=" & Err.Description
+        ClearCsvResult
+
+End Function
+
+Public Sub ImportDeltaCsv()
+
+'
+'------------------------------------------------------------------------------
+'                         IMPORT THE DELTA CSV FILE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Asks for a Delta CSV file and stages it on Import_Delta.
+'
+' WHY THIS EXISTS
+'   Each kind of file has its own command, which takes no argument.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Calls ImportCsvAsked with the kind.
+'
+' ERROR POLICY
+'   None of its own: ImportCsvAsked shows an error as a message.
+'
+' DEPENDENCIES
+'   ImportCsvAsked.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RUN
+'------------------------------------------------------------------------------
+    'Import a file of the kind
+        ImportCsvAsked "Delta"
+
+End Sub
+
+Public Sub ImportVegaCsv()
+
+'
+'------------------------------------------------------------------------------
+'                          IMPORT THE VEGA CSV FILE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Asks for a Vega CSV file and stages it on Import_Vega.
+'
+' WHY THIS EXISTS
+'   Each kind of file has its own command, which takes no argument.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Calls ImportCsvAsked with the kind.
+'
+' ERROR POLICY
+'   None of its own: ImportCsvAsked shows an error as a message.
+'
+' DEPENDENCIES
+'   ImportCsvAsked.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RUN
+'------------------------------------------------------------------------------
+    'Import a file of the kind
+        ImportCsvAsked "Vega"
+
+End Sub
+
+Public Sub ImportCurvatureCsv()
+
+'
+'------------------------------------------------------------------------------
+'                       IMPORT THE CURVATURE CSV FILE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Asks for a Curvature CSV file and stages it on Import_Curvature.
+'
+' WHY THIS EXISTS
+'   Each kind of file has its own command, which takes no argument.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Calls ImportCsvAsked with the kind.
+'
+' ERROR POLICY
+'   None of its own: ImportCsvAsked shows an error as a message.
+'
+' DEPENDENCIES
+'   ImportCsvAsked.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RUN
+'------------------------------------------------------------------------------
+    'Import a file of the kind
+        ImportCsvAsked "Curvature"
+
+End Sub
+
+Public Sub ImportDrcCsv()
+
+'
+'------------------------------------------------------------------------------
+'                          IMPORT THE DRC CSV FILE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Asks for a DRC CSV file and stages it on Import_DRC.
+'
+' WHY THIS EXISTS
+'   Each kind of file has its own command, which takes no argument.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Calls ImportCsvAsked with the kind.
+'
+' ERROR POLICY
+'   None of its own: ImportCsvAsked shows an error as a message.
+'
+' DEPENDENCIES
+'   ImportCsvAsked.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RUN
+'------------------------------------------------------------------------------
+    'Import a file of the kind
+        ImportCsvAsked "DRC"
+
+End Sub
+
+Public Sub ImportRraoCsv()
+
+'
+'------------------------------------------------------------------------------
+'                          IMPORT THE RRAO CSV FILE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Asks for a RRAO CSV file and stages it on Import_RRAO.
+'
+' WHY THIS EXISTS
+'   Each kind of file has its own command, which takes no argument.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Calls ImportCsvAsked with the kind.
+'
+' ERROR POLICY
+'   None of its own: ImportCsvAsked shows an error as a message.
+'
+' DEPENDENCIES
+'   ImportCsvAsked.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RUN
+'------------------------------------------------------------------------------
+    'Import a file of the kind
+        ImportCsvAsked "RRAO"
+
+End Sub
+
+Private Sub ImportCsvAsked(ByVal kind As String)
+
+'
+'------------------------------------------------------------------------------
+'                 ASK FOR A CSV FILE AND STAGE IT
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Asks for a CSV file of a kind, stages it and says what happened.
+'
+' WHY THIS EXISTS
+'   The five import commands differ by the kind only. A person confirms here, and
+'   nowhere else, that rows changed since their last load are replaced (#526).
+'
+' INPUTS
+'   kind
+'     Kind of file: Delta, Vega, Curvature, DRC or RRAO
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Does nothing in silent mode. Asks for the file; a cancelled dialog ends the
+'   command. Reads the file and stages it. When the staging sheet has changes since
+'   its last load, asks whether to replace them, with No as the default answer: on
+'   Yes it stages the file already read, on No the rows stay. Shows the staging
+'   sheet and one message: the records staged, the first ten findings of the file,
+'   or why nothing was loaded.
+'
+' ERROR POLICY
+'   Does not raise: an error is shown as a message. The staging sheet is then as it
+'   was before the command.
+'
+' DEPENDENCIES
+'   ImportCsvFile, StageCsvRead, StagingSheetName, ImportFindingsText (CORE_Staging);
+'   ClearCsvResult (CORE_CsvReader); GoToSheet; APP_NAME.
+'
+' NOTES
+'   The message boxes use numbers for their buttons and icons: 308 is vbYesNo +
+'   vbExclamation + the second button as the default, and 6 is vbYes.
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.ImportCsvAsked"
+    Const RESULT_LOADED         As String = "RESULT=LOADED"     'Start of the outcome of a staged file
+    Const RESULT_REFUSED        As String = "RESULT=REFUSED"    'Start of the outcome when the rows changed
+    Const MAX_FINDINGS          As Long = 10                    'Findings listed in the message
+
+    Dim Picked                  As Variant      'Path of the file, or False when the dialog is cancelled
+    Dim Outcome                 As String       'Outcome of the import, as one text
+    Dim Findings                As String       'First findings of the file, one per line
+    Dim SheetName               As String       'Staging sheet of the kind
+
+'------------------------------------------------------------------------------
+' ASK FOR THE FILE
+'------------------------------------------------------------------------------
+    'A silent run opens no dialog
+        If mSilent Then Exit Sub
+    'Ask for the file; a cancelled dialog ends the command
+        Picked = Application.GetOpenFilename("CSV files (*.csv), *.csv", , "Import the " & kind & " CSV file")
+        If VarType(Picked) = vbBoolean Then Exit Sub
+
+'------------------------------------------------------------------------------
+' STAGE THE FILE
+'------------------------------------------------------------------------------
+    'Route errors to the handler
+        On Error GoTo Failed
+    'Read the file and stage it, unless the rows of the sheet changed
+        SheetName = StagingSheetName(kind)
+        Outcome = ImportCsvFile(kind, CStr(Picked), False)
+    'Rows that changed are replaced only when the person says so
+        If Left$(Outcome, Len(RESULT_REFUSED)) = RESULT_REFUSED Then
+            GoToSheet SheetName
+            If MsgBox(SheetName & " has changes since its last load. Replace its rows with the rows of the file?", _
+                308, APP_NAME) <> 6 Then
+                ClearCsvResult
+                Exit Sub
+            End If
+            Outcome = StageCsvRead(kind, CStr(Picked))
+        End If
+
+'------------------------------------------------------------------------------
+' SAY WHAT HAPPENED
+'------------------------------------------------------------------------------
+    'Take the first findings, then free the records of the file
+        Findings = ImportFindingsText(MAX_FINDINGS)
+        ClearCsvResult
+    'Show the staging sheet and the outcome
+        GoToSheet SheetName
+        If Left$(Outcome, Len(RESULT_LOADED)) <> RESULT_LOADED Then
+            MsgBox "The file was not loaded: its structure is not the one of a " & kind & " CSV file." & _
+                vbCrLf & vbCrLf & Findings, vbCritical, APP_NAME
+        ElseIf Len(Findings) > 0 Then
+            MsgBox "The file is on " & SheetName & ". It has findings to correct:" & _
+                vbCrLf & vbCrLf & Findings, vbExclamation, APP_NAME
+        Else
+            MsgBox "The file is on " & SheetName & ".", vbInformation, APP_NAME
+        End If
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Leave before the handler
+        Exit Sub
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+Failed:
+    'Say why the import failed and free the records of the file
+        MsgBox "Import failed: " & Err.Description, vbCritical, APP_NAME
+        ClearCsvResult
+
+End Sub
 
 Public Sub GoToSheet(ByVal sheetName As String)
 

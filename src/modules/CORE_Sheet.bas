@@ -1512,9 +1512,10 @@ Private Sub ProtectSheet(ByVal ws As Object)
 '                               PROTECT A SHEET
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Protects a sheet without a password: the input sheets accept inserted rows, sorting
-'   and the autofilter on their unlocked cells; every other sheet is protected
-'   completely. In Excel the protection is for the interface only: a macro can still write.
+'   Protects a sheet without a password: the input sheets and the staging sheets accept
+'   inserted rows, sorting and the autofilter on their unlocked cells; every other sheet
+'   is protected completely. In Excel the protection is for the interface only: a macro
+'   can still write.
 '
 ' INPUTS
 '   ws
@@ -1524,27 +1525,34 @@ Private Sub ProtectSheet(ByVal ws As Object)
 '   Not handled here; the caller (SetProtection) runs it with errors suppressed.
 '
 ' DEPENDENCIES
-'   KeepsInterfaceOnly
+'   KeepsInterfaceOnly; STAGING_PREFIX (CORE_Config)
 '
 ' NOTES
 '   UserInterfaceOnly is set in Excel only: the other hosts do not take it.
 '
 ' UPDATED
-'   2026-11-27
+'   2026-12-14
 '------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Dim TakesRows               As Boolean      'True for a sheet whose rows a person fills: In_* and Import_*
 
 '------------------------------------------------------------------------------
 ' PROTECT
 '------------------------------------------------------------------------------
-    'Protect the sheet, allowing rows, sorting and filtering on the In_ sheets, for the interface only in Excel
+    'Tell the sheets whose rows a person fills
+        TakesRows = (Left$(ws.Name, 3) = "In_" Or Left$(ws.Name, Len(STAGING_PREFIX)) = STAGING_PREFIX)
+    'Protect the sheet, allowing rows, sorting and filtering on those sheets, for the interface only in Excel
         If KeepsInterfaceOnly() Then
-            If Left$(ws.Name, 3) = "In_" Then
+            If TakesRows Then
                 ws.Protect DrawingObjects:=True, Contents:=True, Scenarios:=True, UserInterfaceOnly:=True, _
                     AllowInsertingRows:=True, AllowSorting:=True, AllowFiltering:=True
             Else
                 ws.Protect DrawingObjects:=True, Contents:=True, Scenarios:=True, UserInterfaceOnly:=True
             End If
-        ElseIf Left$(ws.Name, 3) = "In_" Then
+        ElseIf TakesRows Then
             ws.Protect DrawingObjects:=True, Contents:=True, Scenarios:=True, _
                 AllowInsertingRows:=True, AllowSorting:=True, AllowFiltering:=True
         Else

@@ -445,6 +445,22 @@
     {
       "when": "The read does not end at the size taken before it; it is a reason of the message above",
       "message": "the file does not end where its size says: it has 4 GiB or more, or it changed while it was read"
+    },
+    {
+      "when": "The staging step is asked for a kind that is not the kind of the file read last, or for a file with a structural finding",
+      "message": "No file of the kind {kind} is read: nothing can be staged"
+    },
+    {
+      "when": "A value to stage is longer than a cell holds; nothing is written",
+      "message": "The value of CSV line {line}, column {column}, has {length} characters: a cell holds at most {limit}"
+    },
+    {
+      "when": "A staged cell does not read back as the text of the file; the rows of before are put back",
+      "message": "{sheet} did not keep the value of CSV line {line}, column {column}, as the text of the file"
+    },
+    {
+      "when": "A test asked the next write of a staging sheet to fail; the rows of before are put back",
+      "message": "A test asked this write of a staging sheet to fail"
     }
   ]
 }

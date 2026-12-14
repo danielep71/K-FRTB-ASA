@@ -2412,7 +2412,7 @@ Private Function CheckAutofilters(ByRef detail As String) As String
 '   filter is not run here.
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-14
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -2422,6 +2422,7 @@ Private Function CheckAutofilters(ByRef detail As String) As String
 
     Dim FilterSpec              As Variant      'Array(sheet name, expected address of the first row)
     Dim FilterSheet             As Object       'Sheet being checked
+    Dim FilterCount             As Long         'Sheets whose autofilter was checked
     Dim Problems                As String       'Problems found, each ending with a semicolon
     Dim RowIndex                As Long         'Row being read
     Dim LastRow                 As Long         'Last data row of In_Delta
@@ -2452,6 +2453,7 @@ Private Function CheckAutofilters(ByRef detail As String) As String
                     FilterSheet.AutoFilter.Range.Rows(1).Address(False, False) & _
                     ", not " & FilterSpec(1) & "; "
             End If
+            FilterCount = FilterCount + 1
         Next FilterSpec
 
 '------------------------------------------------------------------------------
@@ -2500,7 +2502,7 @@ Private Function CheckAutofilters(ByRef detail As String) As String
 '------------------------------------------------------------------------------
     'Return the problems, or the description of the filtered view on a pass
         detail = IIf(Problems = vbNullString, _
-            "5 input sheets filtered as in the template; In_Delta filtered on GIRR shows its " & _
+            FilterCount & " input and staging sheets filtered as in the template; In_Delta filtered on GIRR shows its " & _
             GirrRowCount & " GIRR rows only", Problems)
         CheckAutofilters = IIf(Problems = vbNullString, "PASS", "FAIL")
 
@@ -3545,7 +3547,7 @@ Private Function CheckProtection(ByRef detail As String) As String
 '   For each sheet of ManagedSheets records a problem when:
 '     - the sheet contents are not protected
 '     - inserting rows, sorting and filtering are not allowed exactly on the
-'       sheets whose name starts with In_
+'       sheets whose name starts with In_ or with STAGING_PREFIX (#526)
 '   For each cell of the used range, down to the last pre-formatted row on an
 '   input sheet, counts the cells whose locked state equals
 '   whether they have the input fill (COLOR_INPUT_CELL), names the first ones up
@@ -3585,6 +3587,7 @@ Private Function CheckProtection(ByRef detail As String) As String
     Dim UnlockedCount           As Long         'Cells that are not locked
     Dim ListedCells             As String       'Addresses of the first wrong cells found
     Dim IsInputSheet            As Boolean      'True when the sheet name starts with In_
+    Dim TakesRows               As Boolean      'True for an input or a staging sheet: rows can be inserted, sorted, filtered
     Dim CheckedCells            As Object       'Cells whose locked state is compared with their fill
     Dim LastFilledRow           As Long         'Last pre-formatted row of an input sheet
 
@@ -3606,12 +3609,13 @@ Private Function CheckProtection(ByRef detail As String) As String
         For SheetIndex = LBound(SheetNames) To UBound(SheetNames)
             Set ManagedSheet = GetSheet(CStr(SheetNames(SheetIndex)))
             IsInputSheet = (Left$(ManagedSheet.Name, 3) = "In_")
+            TakesRows = IsInputSheet Or (Left$(ManagedSheet.Name, Len(STAGING_PREFIX)) = STAGING_PREFIX)
             If Not ManagedSheet.ProtectContents Then
                 Problems = Problems & ManagedSheet.Name & " is not protected; "
             End If
-            If ManagedSheet.Protection.AllowInsertingRows <> IsInputSheet Or _
-                ManagedSheet.Protection.AllowSorting <> IsInputSheet Or _
-                ManagedSheet.Protection.AllowFiltering <> IsInputSheet Then
+            If ManagedSheet.Protection.AllowInsertingRows <> TakesRows Or _
+                ManagedSheet.Protection.AllowSorting <> TakesRows Or _
+                ManagedSheet.Protection.AllowFiltering <> TakesRows Then
                 Problems = Problems & ManagedSheet.Name & " allows the wrong actions; "
             End If
             Set CheckedCells = ManagedSheet.UsedRange
@@ -4570,7 +4574,7 @@ Private Function ExpectedTabColor(ByVal sheetName As String) As Long
 '   for every other sheet.
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-14
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -4584,6 +4588,8 @@ Private Function ExpectedTabColor(ByVal sheetName As String) As Long
                 ExpectedTabColor = TAB_TEST
             Case sheetName = SH_RESULTS, sheetName = SH_LOG, Left$(sheetName, 4) = "Out_"
                 ExpectedTabColor = TAB_OUTPUT
+            Case Left$(sheetName, Len(STAGING_PREFIX)) = STAGING_PREFIX
+                ExpectedTabColor = TAB_STAGING
             Case Else
                 ExpectedTabColor = TAB_INPUT
         End Select

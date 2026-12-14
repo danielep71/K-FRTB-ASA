@@ -46,6 +46,9 @@ Option Explicit
 '
 ' PUBLIC SURFACE
 '   Test_CsvReader_Silent, Test_CsvReader_Report.
+'   TextBytes, TestFilePath, WriteBytes, DeleteFile: the bytes of a test file, its
+'   path in the folder of temporary files, its write and its delete, which TEST_Staging
+'   uses too.
 '
 ' STATE OWNERSHIP
 '   None: no sheet or workbook state is read or changed. The result of the reader is
@@ -840,7 +843,7 @@ Private Function CaseBytes(ByVal hexText As String, ByVal form As Long, ByRef fi
 
 End Function
 
-Private Function TextBytes(ByVal asciiText As String, ByVal moreHex As String, ByRef fileBytes() As Byte) As Long
+Public Function TextBytes(ByVal asciiText As String, ByVal moreHex As String, ByRef fileBytes() As Byte) As Long
 
 '
 '------------------------------------------------------------------------------
@@ -1075,7 +1078,7 @@ Private Function FeedText(ByVal checksum As Long, ByVal value As String) As Long
 
 End Function
 
-Private Function TestFilePath() As String
+Public Function TestFilePath() As String
 
 '
 '------------------------------------------------------------------------------
@@ -1134,7 +1137,7 @@ Private Function TestFilePath() As String
 
 End Function
 
-Private Sub WriteBytes(ByVal filePath As String, ByRef fileBytes() As Byte, ByVal byteCount As Long)
+Public Sub WriteBytes(ByVal filePath As String, ByRef fileBytes() As Byte, ByVal byteCount As Long)
 
 '
 '------------------------------------------------------------------------------
@@ -1232,7 +1235,7 @@ Failed:
 
 End Sub
 
-Private Sub DeleteFile(ByVal filePath As String)
+Public Sub DeleteFile(ByVal filePath As String)
 
 '
 '------------------------------------------------------------------------------

@@ -549,6 +549,11 @@ Public Function AcceptancePanes() As Collection
         Items.Add Array("In_Curvature", 5, 2)
         Items.Add Array("In_DRC", 5, 2)
         Items.Add Array("In_RRAO", 5, 2)
+        Items.Add Array("Import_Delta", 11, 2)
+        Items.Add Array("Import_Vega", 11, 2)
+        Items.Add Array("Import_Curvature", 11, 2)
+        Items.Add Array("Import_DRC", 11, 2)
+        Items.Add Array("Import_RRAO", 11, 2)
         Items.Add Array("Out_Summary", 5, 2)
         Items.Add Array("Out_RiskClass", 5, 2)
         Items.Add Array("Out_Buckets", 5, 2)
@@ -623,6 +628,11 @@ Public Function AcceptanceFilters() As Collection
         Items.Add Array("In_Curvature", "C5:K5")
         Items.Add Array("In_DRC", "C5:L5")
         Items.Add Array("In_RRAO", "C5:F5")
+        Items.Add Array("Import_Delta", "C11:K11")
+        Items.Add Array("Import_Vega", "C11:L11")
+        Items.Add Array("Import_Curvature", "C11:L11")
+        Items.Add Array("Import_DRC", "C11:M11")
+        Items.Add Array("Import_RRAO", "C11:G11")
 
 '------------------------------------------------------------------------------
 ' RETURN VALUE

@@ -60,6 +60,12 @@
             <button id="goInCurvature" label="In_Curvature" tag="In_Curvature" onAction="Ribbon_GoTo"/>
             <button id="goInDRC" label="In_DRC" tag="In_DRC" onAction="Ribbon_GoTo"/>
             <button id="goInRRAO" label="In_RRAO" tag="In_RRAO" onAction="Ribbon_GoTo"/>
+            <menuSeparator id="sepGoImport" title="CSV import"/>
+            <button id="goImportDelta" label="Import_Delta" tag="Import_Delta" onAction="Ribbon_GoTo"/>
+            <button id="goImportVega" label="Import_Vega" tag="Import_Vega" onAction="Ribbon_GoTo"/>
+            <button id="goImportCurvature" label="Import_Curvature" tag="Import_Curvature" onAction="Ribbon_GoTo"/>
+            <button id="goImportDRC" label="Import_DRC" tag="Import_DRC" onAction="Ribbon_GoTo"/>
+            <button id="goImportRRAO" label="Import_RRAO" tag="Import_RRAO" onAction="Ribbon_GoTo"/>
             <menuSeparator id="sepGo3" title="Parameters"/>
             <button id="goPGeneral" label="P_General" tag="P_General" onAction="Ribbon_GoTo"/>
             <button id="goPGIRR" label="P_GIRR" tag="P_GIRR" onAction="Ribbon_GoTo"/>

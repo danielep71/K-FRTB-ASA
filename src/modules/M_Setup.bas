@@ -9,8 +9,8 @@ Option Explicit
 ' PURPOSE
 '   Builds the workbook from an empty one: every sheet with the K-FRTB-ASA frame (brand bar,
 '   title bar, subtitle, tab color), the default regulatory parameters (CRR, EU profile),
-'   a synthetic sample portfolio, the buttons and the expected results of the regression
-'   test.
+'   a synthetic sample portfolio, the empty staging sheets of the CSV import, the buttons
+'   and the expected results of the regression test.
 '
 ' WHY THIS EXISTS
 '   The macro-free template src/workbook/FRTB_Template.xlsx is this build saved without VBA;
@@ -33,7 +33,8 @@ Option Explicit
 '
 ' DEPENDENCIES
 '   CORE_Config for names, layout and palette; CORE_Sheet for sheet access, table
-'   formatting and the write windows; CORE_Util for the conversions.
+'   formatting and the write windows; CORE_Util for the conversions; CORE_CsvSchema and
+'   CORE_Staging for the files and the sheets of the CSV import.
 '
 ' NOTES
 '   Excel VBA; also runs in LibreOffice Calc with VBA support for the automated tests. No
@@ -69,13 +70,13 @@ Option Explicit
 '   them against the regulation that applies to you before relying on any result.
 '
 ' UPDATED
-'   2026-12-13
+'   2026-12-14
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' PRIVATE CONSTANTS
 '------------------------------------------------------------------------------
-    Private Const NAV_COUNT     As Long = 23            'Entries of NavEntry: every managed sheet once (#347)
+    Private Const NAV_COUNT     As Long = 28            'Entries of NavEntry: every managed sheet once (#347)
 
     'Input number formats. A format such as #,##0.#### ends a whole number with the decimal
     'separator in Excel ("5.000.000,"), so amounts show two decimals and years one to three (#206).
@@ -186,7 +187,8 @@ Private Sub BuildAllSheets()
 '     - turns alerts and screen updating off
 '     - adds each managed sheet that is missing and clears the others
 '     - deletes the blank sheets that are not managed
-'     - builds Home, the ReadMe sheet, Control, the output sheets and the input sheets
+'     - builds Home, the ReadMe sheet, Control, the output sheets, the input sheets and
+'       the staging sheets
 '     - writes the parameters, the sample data and the expected results
 '     - turns alerts back on and runs FinishWorkbook
 '
@@ -201,7 +203,7 @@ Private Sub BuildAllSheets()
 '   None
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-14
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -228,12 +230,13 @@ Private Sub BuildAllSheets()
 '------------------------------------------------------------------------------
 ' BUILD THE SHEETS
 '------------------------------------------------------------------------------
-    'Build the start, ReadMe, Control, output and input sheets
+    'Build the start, ReadMe, Control, output, input and staging sheets
         BuildHome
         BuildReadme
         BuildControl
         BuildOutputSheets
         BuildInputSheets
+        BuildStagingSheets
 
 '------------------------------------------------------------------------------
 ' WRITE THE CONTENT
@@ -882,10 +885,11 @@ Private Sub ApplyFrame( _
 '
 ' NOTES
 '   The title rows that repeat depend on the sheet: $1:$3 on README and Home, $1:$6 on
-'   Control, Test_Expected and the P_* sheets, $1:$5 on the others.
+'   Control, Test_Expected and the P_* sheets, the rows down to the table header on the
+'   Import_* sheets, $1:$5 on the others.
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-14
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -956,6 +960,8 @@ Private Sub ApplyFrame( _
                 .PrintTitleRows = "$1:$3"
             ElseIf ws.Name = SH_CONTROL Or ws.Name = SH_TEST Or Left$(ws.Name, 2) = "P_" Then
                 .PrintTitleRows = "$1:$6"
+            ElseIf Left$(ws.Name, Len(STAGING_PREFIX)) = STAGING_PREFIX Then
+                .PrintTitleRows = "$1:$" & CStr(STAGING_HEADER_ROW)
             Else
                 .PrintTitleRows = "$1:$5"
             End If
@@ -1006,7 +1012,7 @@ Private Function SheetTitle(ByVal sheetName As String) As String
 '   None
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-14
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1024,6 +1030,16 @@ Private Function SheetTitle(ByVal sheetName As String) As String
                 SheetTitle = "Default risk positions"
             Case SH_IN_RRAO
                 SheetTitle = "Residual risk positions"
+            Case SH_IMP_DELTA
+                SheetTitle = "Delta CSV import"
+            Case SH_IMP_VEGA
+                SheetTitle = "Vega CSV import"
+            Case SH_IMP_CURV
+                SheetTitle = "Curvature CSV import"
+            Case SH_IMP_DRC
+                SheetTitle = "DRC CSV import"
+            Case SH_IMP_RRAO
+                SheetTitle = "RRAO CSV import"
             Case SH_OUT_SUMMARY
                 SheetTitle = "Calculation summary"
             Case SH_OUT_CLASS
@@ -1074,14 +1090,14 @@ Private Sub ApplyTabColor(ByVal ws As Object)
 '     Sheet to color
 '
 ' BEHAVIOR
-'   Roles: navy for README and Home, green for tests, blue for outputs, gold for inputs and
-'   parameters.
+'   Roles: navy for README and Home, green for tests, blue for outputs, purple for the
+'   staging sheets, gold for inputs and parameters.
 '
 ' ERROR POLICY
 '   A host that rejects the property is ignored (On Error Resume Next).
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-14
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1109,10 +1125,11 @@ Private Function RoleColor(ByVal sheetName As String) As Long
 '
 ' RETURNS
 '   TAB_REFERENCE for README and Home, TAB_TEST for the test sheet, TAB_OUTPUT for Results,
-'   Log and the Out_* sheets, TAB_INPUT for every other sheet.
+'   Log and the Out_* sheets, TAB_STAGING for the Import_* sheets, TAB_INPUT for every other
+'   sheet.
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-14
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1126,6 +1143,8 @@ Private Function RoleColor(ByVal sheetName As String) As Long
                 RoleColor = TAB_TEST
             Case sheetName = SH_RESULTS, sheetName = SH_LOG, Left$(sheetName, 4) = "Out_"
                 RoleColor = TAB_OUTPUT
+            Case Left$(sheetName, Len(STAGING_PREFIX)) = STAGING_PREFIX
+                RoleColor = TAB_STAGING
             Case Else
                 RoleColor = TAB_INPUT
         End Select
@@ -2109,6 +2128,7 @@ Private Sub ApplyWindowSettings()
 '   new ones:
 '     - In_*, Out_* and Log: the rows above the first data row and columns A and B
 '     - Results: the rows above the first data row and columns A and B
+'     - the Import_* sheets: the rows above the first staged row and columns A and B
 '     - Control, the test sheet and the P_* sheets: rows 1 to 6, the header row and the row
 '       below it, and columns A and B
 '     - any other sheet: rows 1 to 3 and columns A and B
@@ -2124,7 +2144,7 @@ Private Sub ApplyWindowSettings()
 '   None
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-14
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -2158,6 +2178,9 @@ Private Sub ApplyWindowSettings()
                 Application.ActiveWindow.FreezePanes = True
             ElseIf CurrentSheet.Name = SH_RESULTS Then
                 CurrentSheet.Cells(LAYOUT_FIRST_DATA_ROW, LAYOUT_FIRST_COL).Select
+                Application.ActiveWindow.FreezePanes = True
+            ElseIf Left$(CurrentSheet.Name, Len(STAGING_PREFIX)) = STAGING_PREFIX Then
+                CurrentSheet.Cells(STAGING_FIRST_DATA_ROW, LAYOUT_FIRST_COL).Select
                 Application.ActiveWindow.FreezePanes = True
             ElseIf CurrentSheet.Name = SH_CONTROL Or CurrentSheet.Name = SH_TEST Or _
                 Left$(CurrentSheet.Name, 2) = "P_" Then
@@ -2515,7 +2538,7 @@ Private Function NavEntry(ByVal i As Long) As Variant
 '     Position of the entry, from 1 to NAV_COUNT
 '
 ' RETURNS
-'   Array(section heading, sheet name, role, contents). Any value other than 1 to 22 returns
+'   Array(section heading, sheet name, role, contents). Any value other than 1 to 27 returns
 '   the entry of the README sheet.
 '
 ' BEHAVIOR
@@ -2531,7 +2554,7 @@ Private Function NavEntry(ByVal i As Long) As Variant
 '   NAV_COUNT must equal the number of entries.
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-14
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -2554,34 +2577,44 @@ Private Function NavEntry(ByVal i As Long) As Variant
             Case 7
                 NavEntry = Array("INPUTS", SH_IN_RRAO, "Inputs", "Gross notional of instruments with residual risks, by category.")
             Case 8
-                NavEntry = Array("PARAMETERS", SH_P_GENERAL, "Parameters", "Correlation scenarios, vega parameters and regulatory vertices.")
+                NavEntry = Array("CSV IMPORT", SH_IMP_DELTA, "Staging", "Records of an imported Delta CSV file, as text, before they reach In_Delta.")
             Case 9
-                NavEntry = Array("PARAMETERS", SH_P_GIRR, "Parameters", "General interest rate risk: delta risk weights and correlations.")
+                NavEntry = Array("CSV IMPORT", SH_IMP_VEGA, "Staging", "Records of an imported Vega CSV file, as text, before they reach In_Vega.")
             Case 10
-                NavEntry = Array("PARAMETERS", SH_P_CSR, "Parameters", "Credit spread risk, non-securitization: buckets, risk weights and correlations.")
+                NavEntry = Array("CSV IMPORT", SH_IMP_CURV, "Staging", "Records of an imported Curvature CSV file, as text, before they reach In_Curvature.")
             Case 11
-                NavEntry = Array("PARAMETERS", SH_P_EQ, "Parameters", "Equity risk: buckets, risk weights and correlations.")
+                NavEntry = Array("CSV IMPORT", SH_IMP_DRC, "Staging", "Records of an imported DRC CSV file, as text, before they reach In_DRC.")
             Case 12
-                NavEntry = Array("PARAMETERS", SH_P_COM, "Parameters", "Commodity risk: buckets, risk weights and correlations.")
+                NavEntry = Array("CSV IMPORT", SH_IMP_RRAO, "Staging", "Records of an imported RRAO CSV file, as text, before they reach In_RRAO.")
             Case 13
-                NavEntry = Array("PARAMETERS", SH_P_FX, "Parameters", "Foreign exchange risk: risk weights and specified pairs.")
+                NavEntry = Array("PARAMETERS", SH_P_GENERAL, "Parameters", "Correlation scenarios, vega parameters and regulatory vertices.")
             Case 14
-                NavEntry = Array("PARAMETERS", SH_P_DRC, "Parameters", "Default risk charge: risk weights, LGD, maturity scaling and buckets.")
+                NavEntry = Array("PARAMETERS", SH_P_GIRR, "Parameters", "General interest rate risk: delta risk weights and correlations.")
             Case 15
-                NavEntry = Array("PARAMETERS", SH_P_RRAO, "Parameters", "Residual risk add-on risk weights.")
+                NavEntry = Array("PARAMETERS", SH_P_CSR, "Parameters", "Credit spread risk, non-securitization: buckets, risk weights and correlations.")
             Case 16
-                NavEntry = Array("OUTPUTS", SH_RESULTS, "Outputs", "Capital by risk class, component and correlation scenario, with the total.")
+                NavEntry = Array("PARAMETERS", SH_P_EQ, "Parameters", "Equity risk: buckets, risk weights and correlations.")
             Case 17
-                NavEntry = Array("OUTPUTS", SH_OUT_SUMMARY, "Outputs", "Key results of the last run, read by the regression test and automation.")
+                NavEntry = Array("PARAMETERS", SH_P_COM, "Parameters", "Commodity risk: buckets, risk weights and correlations.")
             Case 18
-                NavEntry = Array("OUTPUTS", SH_OUT_CLASS, "Outputs", "Capital per risk class, component and scenario.")
+                NavEntry = Array("PARAMETERS", SH_P_FX, "Parameters", "Foreign exchange risk: risk weights and specified pairs.")
             Case 19
-                NavEntry = Array("OUTPUTS", SH_OUT_BUCKETS, "Outputs", "Kb and Sb per bucket.")
+                NavEntry = Array("PARAMETERS", SH_P_DRC, "Parameters", "Default risk charge: risk weights, LGD, maturity scaling and buckets.")
             Case 20
-                NavEntry = Array("OUTPUTS", SH_OUT_DRC, "Outputs", "Net jump-to-default per obligor, and the charge per bucket.")
+                NavEntry = Array("PARAMETERS", SH_P_RRAO, "Parameters", "Residual risk add-on risk weights.")
             Case 21
-                NavEntry = Array("OUTPUTS", SH_LOG, "Outputs", "Every rejected input row with the reason, warnings and the run status.")
+                NavEntry = Array("OUTPUTS", SH_RESULTS, "Outputs", "Capital by risk class, component and correlation scenario, with the total.")
             Case 22
+                NavEntry = Array("OUTPUTS", SH_OUT_SUMMARY, "Outputs", "Key results of the last run, read by the regression test and automation.")
+            Case 23
+                NavEntry = Array("OUTPUTS", SH_OUT_CLASS, "Outputs", "Capital per risk class, component and scenario.")
+            Case 24
+                NavEntry = Array("OUTPUTS", SH_OUT_BUCKETS, "Outputs", "Kb and Sb per bucket.")
+            Case 25
+                NavEntry = Array("OUTPUTS", SH_OUT_DRC, "Outputs", "Net jump-to-default per obligor, and the charge per bucket.")
+            Case 26
+                NavEntry = Array("OUTPUTS", SH_LOG, "Outputs", "Every rejected input row with the reason, warnings and the run status.")
+            Case 27
                 NavEntry = Array("TESTS & REFERENCE", SH_TEST, "Tests", "Expected values of the sample portfolio, actual values and PASS or FAIL per item, with the area and source of each.")
             Case Else
                 NavEntry = Array("TESTS & REFERENCE", SH_README, "Reference", "How to use the workbook, and the input conventions.")
@@ -2993,8 +3026,8 @@ Private Sub AddNavigationBar(ByVal ws As Object)
 '
 ' BEHAVIOR
 '   Removes the bar the sheet already has. Puts START and Home at the top of column A, in
-'   the rows that stay in view, then the other sections from below every frozen row, in the
-'   order of NavEntry. For each entry: adds a section heading when the section changes, adds
+'   the rows that stay in view, then the other sections from below every frozen row (lower
+'   on a staging sheet, which freezes more rows), in the order of NavEntry. For each entry: adds a section heading when the section changes, adds
 '   the entry as a rectangle with its caption and, unless it is the current sheet, a hyperlink
 '   to cell A1 of that sheet, then adds the strip in its color. Then formats the headings,
 '   the entries and the lines of all of them through one ShapeRange each. The current sheet
@@ -3017,7 +3050,7 @@ Private Sub AddNavigationBar(ByVal ws As Object)
 '   calls down (#425). Shapes.Range takes the names as an array of String.
 '
 ' UPDATED
-'   2026-12-05
+'   2026-12-14
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -3068,7 +3101,13 @@ Private Sub AddNavigationBar(ByVal ws As Object)
         For Position = 1 To NAV_COUNT
             EntryNumber = Position
             'The other sections start below every frozen row
-            If Position = 2 Then BarTop = ws.Cells(LAYOUT_FIRST_DATA_ROW + 1, 1).Top
+            If Position = 2 Then
+                If Left$(ws.Name, Len(STAGING_PREFIX)) = STAGING_PREFIX Then
+                    BarTop = ws.Cells(STAGING_FIRST_DATA_ROW + 1, 1).Top
+                Else
+                    BarTop = ws.Cells(LAYOUT_FIRST_DATA_ROW + 1, 1).Top
+                End If
+            End If
             Entry = NavEntry(EntryNumber)
             If CStr(Entry(0)) <> SectionName Then
                 SectionName = CStr(Entry(0))
@@ -3759,6 +3798,201 @@ Private Function InputNotes(ByVal sheetName As String) As Variant
         InputNotes = Notes
 
 End Function
+
+'
+'------------------------------------------------------------------------------
+'
+'                                STAGING SHEETS
+'
+'------------------------------------------------------------------------------
+'
+
+Private Sub BuildStagingSheets()
+
+'
+'------------------------------------------------------------------------------
+'                           BUILD THE STAGING SHEETS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Builds the five staging sheets of the CSV import, one per input sheet: Import_Delta,
+'   Import_Vega, Import_Curvature, Import_DRC and Import_RRAO.
+'
+' WHY THIS EXISTS
+'   An imported file is shown and corrected on its staging sheet before any of its rows
+'   reaches an input sheet (#526).
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Calls BuildStagingSheet once per kind of file of the CSV format, in its order.
+'
+' ERROR POLICY
+'   Raises what BuildStagingSheet raises.
+'
+' DEPENDENCIES
+'   BuildStagingSheet; CSV_KINDS, CSV_LIST_SEPARATOR (CORE_CsvSchema).
+'
+' NOTES
+'   The input sheets are built first: a staging sheet takes its column widths from them.
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Setup.BuildStagingSheets"
+
+    Dim Kinds                   As Variant      'Kinds of file, in the order of the workbook
+    Dim Index                   As Long         'Loop counter
+
+'------------------------------------------------------------------------------
+' BUILD THE SHEETS
+'------------------------------------------------------------------------------
+    'Build the staging sheet of each kind of file
+        Kinds = Split(CSV_KINDS, CSV_LIST_SEPARATOR)
+        For Index = LBound(Kinds) To UBound(Kinds)
+            BuildStagingSheet CStr(Kinds(Index))
+        Next Index
+
+End Sub
+
+Private Sub BuildStagingSheet(ByVal kind As String)
+
+'
+'------------------------------------------------------------------------------
+'                            BUILD A STAGING SHEET
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Builds the staging sheet of one kind of file, empty: the frame, the block that tells
+'   which file is staged, and the header of the table.
+'
+' WHY THIS EXISTS
+'   The five staging sheets share one layout and differ only in the columns of their file.
+'
+' INPUTS
+'   kind
+'     Kind of file, as in CSV_KINDS
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Clears the contents and the formats of the sheet. Sets the columns of the values to
+'   text and unlocks them down to the last row of the sheet, so that a staged value is never
+'   converted and can be corrected on the protected sheet; the rows above the first staged
+'   row and the column of the line numbers stay locked. Writes the frame, takes the column
+'   widths from the input sheet, writes the labels of the block above the table with the
+'   status EMPTY, and writes the header: CSV line, then the columns of the file, which are
+'   those of the input sheet. Adds the autofilter.
+'
+' ERROR POLICY
+'   Formatting is best effort (On Error Resume Next); the writes raise normally.
+'
+' DEPENDENCIES
+'   ClearCells, ApplyFrame; GetSheet, TableCell, WriteTableHeader (CORE_Sheet);
+'   StagingSheetName (CORE_Staging); CsvSheetName, CsvColumnNames (CORE_CsvSchema); the
+'   STAGING_* constants (CORE_Config).
+'
+' NOTES
+'   No row is formatted here: a load formats the rows it writes.
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Setup.BuildStagingSheet"
+    Const LINE_COLUMN_WIDTH     As Double = 13  'Width of the column of the line numbers; it also holds the labels
+
+    Dim StagingSheet            As Object       'Staging sheet being built
+    Dim InputSheet              As Object       'Input sheet the file fills
+    Dim ColumnNames             As Variant      'Columns of the file
+    Dim Headers()               As Variant      'Captions of the table: the line, then the columns
+    Dim ColumnCount             As Long         'Columns of the table
+    Dim ColumnIndex             As Long         'Column being set
+    Dim Labels                  As Variant      'Labels of the block above the table
+    Dim LabelIndex              As Long         'Label being written
+
+'------------------------------------------------------------------------------
+' WRITE THE FRAME
+'------------------------------------------------------------------------------
+    'Locate the staging sheet and the input sheet of the kind
+        Set StagingSheet = GetSheet(StagingSheetName(kind))
+        Set InputSheet = GetSheet(CsvSheetName(kind))
+    'Clear the contents and formats
+        ClearCells StagingSheet
+    'List the captions: the line of the file, then the columns of the file
+        ColumnNames = Split(CsvColumnNames(kind), CSV_LIST_SEPARATOR)
+        ColumnCount = UBound(ColumnNames) - LBound(ColumnNames) + 2
+        ReDim Headers(0 To ColumnCount - 1)
+        Headers(0) = "CSV line"
+        For ColumnIndex = 2 To ColumnCount
+            Headers(ColumnIndex - 1) = CStr(ColumnNames(LBound(ColumnNames) + ColumnIndex - 2))
+        Next ColumnIndex
+    'Keep the columns of the values as text and unlock them down to the last row of the sheet, then
+    'lock the frame, the block and the header above the first staged row again
+        With StagingSheet.Range(TableCell(StagingSheet, 1, 2), TableCell(StagingSheet, 1, ColumnCount)).EntireColumn
+            .NumberFormat = "@"
+            .Locked = False
+        End With
+        StagingSheet.Range(TableCell(StagingSheet, 1, 2), _
+            TableCell(StagingSheet, STAGING_FIRST_DATA_ROW - 1, ColumnCount)).Locked = True
+    'Write the frame
+        ApplyFrame StagingSheet, StagingSheet.Name, "Records of the " & kind & " CSV file loaded last, kept as text. " & _
+            "A run does not read this sheet: its rows reach " & InputSheet.Name & " only through the import.", _
+            LAYOUT_FIRST_COL + ColumnCount - 1
+
+'------------------------------------------------------------------------------
+' WRITE THE BLOCK AND THE HEADER
+'------------------------------------------------------------------------------
+    'Write the labels of the block above the table and the status of a sheet with no row
+        Labels = Array("File", "Loaded", "Records", "Status", "Fingerprint")
+        For LabelIndex = 0 To 4
+            TableCell(StagingSheet, STAGING_FILE_ROW + LabelIndex, 1).Value = CStr(Labels(LabelIndex))
+        Next LabelIndex
+        TableCell(StagingSheet, STAGING_STATUS_ROW, 2).Value = STAGING_EMPTY
+    'Write the header row
+        WriteTableHeader StagingSheet, STAGING_HEADER_ROW, Headers, COLOR_INPUT_HEADER
+
+'------------------------------------------------------------------------------
+' FORMAT
+'------------------------------------------------------------------------------
+    'Ignore formatting errors
+        On Error Resume Next
+    'Set the widths: the column of the line numbers, then the widths of the input sheet
+        StagingSheet.Columns(LAYOUT_FIRST_COL).ColumnWidth = LINE_COLUMN_WIDTH
+        For ColumnIndex = 2 To ColumnCount
+            StagingSheet.Columns(LAYOUT_FIRST_COL + ColumnIndex - 1).ColumnWidth = _
+                InputSheet.Columns(LAYOUT_FIRST_COL + ColumnIndex - 2).ColumnWidth
+        Next ColumnIndex
+    'Show the labels in bold navy and the values at the left of their cells
+        With StagingSheet.Range(TableCell(StagingSheet, STAGING_FILE_ROW, 1), TableCell(StagingSheet, STAGING_MARK_ROW, 1))
+            .Font.Bold = True
+            .Font.Color = COLOR_INPUT_HEADER
+        End With
+        StagingSheet.Range(TableCell(StagingSheet, STAGING_FILE_ROW, 2), _
+            TableCell(StagingSheet, STAGING_MARK_ROW, 2)).HorizontalAlignment = -4131  'xlLeft
+    'The count of records is a number
+        TableCell(StagingSheet, STAGING_RECORDS_ROW, 2).NumberFormat = "0"
+    'Give the row between the block and the header the height of the spacer of the frame
+        StagingSheet.Rows(STAGING_HEADER_ROW - 1).RowHeight = 9.95
+    'Add the autofilter to the header row
+        StagingSheet.Range(TableCell(StagingSheet, STAGING_HEADER_ROW, 1), _
+            TableCell(StagingSheet, STAGING_HEADER_ROW, ColumnCount)).AutoFilter
+    'Extend the print area to the header
+        ExtendPrintArea StagingSheet, STAGING_HEADER_ROW, LAYOUT_FIRST_COL + ColumnCount - 1
+    'Restore normal error handling
+        On Error GoTo 0
+
+End Sub
 
 '
 '------------------------------------------------------------------------------

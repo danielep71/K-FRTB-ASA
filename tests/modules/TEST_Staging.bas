@@ -1,0 +1,1195 @@
+Attribute VB_Name = "TEST_Staging"
+
+Option Explicit
+
+'
+'==============================================================================
+' MODULE: TEST_Staging
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Stages small CSV files on the staging sheets and checks the rows, the block above
+'   the table, the status and the rollback of a write that fails.
+'
+' WHY THIS EXISTS
+'   A staged cell must read back exactly as in the file, an edit must never be lost
+'   without a confirmation, and a failed write must leave the sheet as it was (#526).
+'
+' INPUTS
+'   None at module level
+'
+' RETURNS
+'   Nothing at module level
+'
+' BEHAVIOR
+'   Test_Staging_Silent writes each file to the folder of temporary files, stages it
+'   through ImportCsv_Silent or ImportCsvFile and compares the sheet with what the file
+'   holds. It returns the number of checks and raises on the first difference.
+'   Test_Staging_Report runs it and returns the outcome as one text.
+'
+' ERROR POLICY
+'   A failed check raises vbObjectError + ERR_APP; no dialogs are shown.
+'
+' DEPENDENCIES
+'   CORE_Staging, CORE_CsvReader, M_Main (ImportCsv_Silent), CORE_Sheet (TableCell,
+'   GetSheet, BeginWrite, EndWrite), TEST_Csv (TextBytes, TestFilePath, WriteBytes,
+'   DeleteFile), CORE_Util (ERR_APP).
+'
+' NOTES
+'   Development build only: tools/Build-Workbook.ps1 -Production leaves this
+'   module out.
+'
+'   The module also runs in LibreOffice Calc with VBA support for the automated
+'   tests. It needs no references beyond the defaults.
+'
+'   The test leaves Import_RRAO and Import_Delta empty and deletes its file.
+'
+' PUBLIC SURFACE
+'   Test_Staging_Silent, Test_Staging_Report.
+'
+' STATE OWNERSHIP
+'   Owns the count of the checks of a run (mChecks).
+'
+' UPDATED
+'   2026-12-14
+'==============================================================================
+
+'------------------------------------------------------------------------------
+' PRIVATE CONSTANTS
+'------------------------------------------------------------------------------
+    Private Const BINARY_COMPARE    As Long = 0             'vbBinaryCompare
+    Private Const KIND_RRAO         As String = "RRAO"      'Kind of most files of the test
+    Private Const HEADER_RRAO       As String = "ID;Category;GrossNotional;Comment"   'Header of an RRAO file
+    Private Const FIRST_ROW         As Long = 12            'First staged row, STAGING_FIRST_DATA_ROW
+
+'------------------------------------------------------------------------------
+' PRIVATE STATE
+'------------------------------------------------------------------------------
+    Private mChecks                 As Long         'Checks passed in the current run
+
+
+'
+'------------------------------------------------------------------------------
+'
+'                                PUBLIC MACROS
+'
+'------------------------------------------------------------------------------
+'
+
+Public Function Test_Staging_Silent() As Long
+
+'
+'------------------------------------------------------------------------------
+'                     CHECK THE STAGING OF CSV FILES
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Stages small CSV files and checks the staging sheets after each step.
+'
+' WHY THIS EXISTS
+'   The staging step is the first write of the import; its promises are checked here.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   The number of checks passed.
+'
+' BEHAVIOR
+'   Starts from empty staging sheets, then: stages a file with values a sheet would
+'   convert; edits a cell and sees the import refused; undoes the edit; replaces the
+'   edit when asked; makes two writes fail over a formula, a number and rows of another
+'   length and sees the sheet put back; stages a file with its columns in another
+'   order, a file with a header only and a Delta file; and checks the outcomes of a
+'   structural finding, a value too long for a cell, a missing file and an unknown
+'   kind. Empties the sheets and deletes the file at the end.
+'
+' ERROR POLICY
+'   Raises vbObjectError + ERR_APP at the first difference; the sheets and the file
+'   are then left as they are.
+'
+' DEPENDENCIES
+'   The private steps of this module.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "TEST_Staging.Test_Staging_Silent"
+
+'------------------------------------------------------------------------------
+' RUN THE STEPS
+'------------------------------------------------------------------------------
+    'Start from empty sheets and no result of the reader
+        mChecks = 0
+        ClearCsvResult
+        ClearStaging KIND_RRAO
+        ClearStaging "Delta"
+        CheckEmptySheet "start"
+    'Stage, edit, refuse, replace and roll back
+        CheckFirstLoad
+        CheckEdits
+        CheckRollback
+        CheckOtherFiles
+        CheckFailures
+        CheckFindingsText
+    'Leave empty sheets and no file
+        ClearStaging KIND_RRAO
+        ClearStaging "Delta"
+        CheckEmptySheet "end"
+        DeleteFile TestFilePath()
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return the number of checks
+        Test_Staging_Silent = mChecks
+
+End Function
+
+Public Function Test_Staging_Report() As String
+
+'
+'------------------------------------------------------------------------------
+'                    REPORT THE CHECK OF THE STAGING
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Runs Test_Staging_Silent and returns the outcome as one text.
+'
+' WHY THIS EXISTS
+'   The automated tests and a person at the Immediate window read one line.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   "PASS: N checks", or "FAIL: " and the first difference.
+'
+' BEHAVIOR
+'   Calls Test_Staging_Silent under an error handler.
+'
+' ERROR POLICY
+'   Does not raise.
+'
+' DEPENDENCIES
+'   Test_Staging_Silent.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "TEST_Staging.Test_Staging_Report"
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Route errors to the handler
+        On Error GoTo Failed
+
+'------------------------------------------------------------------------------
+' RUN THE CHECK
+'------------------------------------------------------------------------------
+    'Run the check and report the checks passed
+        Test_Staging_Report = "PASS: " & CStr(Test_Staging_Silent()) & " checks"
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Return the outcome
+        Exit Function
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+Failed:
+    'Return the first difference
+        Test_Staging_Report = "FAIL: " & Err.Description
+
+End Function
+
+
+'
+'------------------------------------------------------------------------------
+'
+'                                  THE STEPS
+'
+'------------------------------------------------------------------------------
+'
+
+Private Sub CheckFirstLoad()
+
+'
+'------------------------------------------------------------------------------
+'                  STAGE A FILE WITH VALUES TO KEEP AS TEXT
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Stages a file whose values a sheet would convert and checks every cell and the
+'   block above the table.
+'
+' WHY THIS EXISTS
+'   A leading zero, an exponent, a formula, a fraction, a logical value, a leading
+'   apostrophe, a quoted delimiter and a character outside ASCII must read back as in
+'   the file.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   The file has five records, one of them blank, and three value findings. The blank
+'   record is not staged.
+'
+' ERROR POLICY
+'   Raises at the first difference.
+'
+' DEPENDENCIES
+'   WriteMainFile, CheckMainRows, CheckSame, CheckTrue; ImportCsv_Silent (M_Main).
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "TEST_Staging.CheckFirstLoad"
+
+    Dim ws                      As Object       'Import_RRAO
+
+'------------------------------------------------------------------------------
+' STAGE AND CHECK
+'------------------------------------------------------------------------------
+    'Stage the file
+        WriteMainFile
+        CheckSame "first load", "RESULT=LOADED; records=4; findings=3", ImportCsv_Silent(KIND_RRAO, TestFilePath())
+        Set ws = GetSheet(SH_IMP_RRAO)
+    'The rows, the block and the status
+        CheckMainRows ws, "first load"
+        CheckSame "first load: file name", "frtb-asa-csv-test.csv", CStr(TableCell(ws, STAGING_FILE_ROW, 2).Value)
+        CheckSame "first load: records", "4", CStr(TableCell(ws, STAGING_RECORDS_ROW, 2).Value)
+        CheckTrue "first load: loaded at", Len(CStr(TableCell(ws, STAGING_LOADED_ROW, 2).Value)) = 19
+        CheckSame "first load: status", STAGING_LOADED, StagingStatus(KIND_RRAO)
+        CheckSame "first load: fingerprint", StagingFingerprint(KIND_RRAO), CStr(TableCell(ws, STAGING_MARK_ROW, 2).Value)
+        CheckTrue "first load: fingerprint length", Len(StagingFingerprint(KIND_RRAO)) = 16
+        CheckSame "first load: row count", "4", CStr(StagedRowCount(KIND_RRAO))
+        CheckTrue "first load: no edit", Not StagingHasEdits(KIND_RRAO)
+        CheckSame "first load: refreshed status", STAGING_LOADED, RefreshStagingStatus(KIND_RRAO)
+        CheckSame "first load: text format", "@", CStr(TableCell(ws, FIRST_ROW, 2).NumberFormat)
+        CheckTrue "first load: below the rows", IsEmpty(TableCell(ws, FIRST_ROW + 4, 2).Value)
+
+End Sub
+
+Private Sub CheckEdits()
+
+'
+'------------------------------------------------------------------------------
+'                  EDIT STAGED ROWS, REFUSE AND REPLACE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Checks that an edit is found without events, that the silent import refuses to
+'   replace it, that undoing it clears the status and that a load asked to replace
+'   it does.
+'
+' WHY THIS EXISTS
+'   Rows a person corrected are never lost without a confirmation.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Writes a cell meant to be edited, imports again, writes the value back, puts a
+'   formula that shows nothing below the rows and on a sheet never loaded, edits again
+'   and stages with replaceEdits.
+'
+' ERROR POLICY
+'   Raises at the first difference.
+'
+' DEPENDENCIES
+'   CheckMainRows, CheckSame, CheckTrue; ImportCsv_Silent (M_Main); ImportCsvFile
+'   (CORE_Staging).
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "TEST_Staging.CheckEdits"
+
+    Dim ws                      As Object       'Import_RRAO
+
+'------------------------------------------------------------------------------
+' EDIT AND REFUSE
+'------------------------------------------------------------------------------
+    'Edit a cell meant to be edited: no event runs, the rows tell
+        Set ws = GetSheet(SH_IMP_RRAO)
+        TableCell(ws, FIRST_ROW + 1, 2).Value = "changed"
+        CheckTrue "edit: found", StagingHasEdits(KIND_RRAO)
+        CheckSame "edit: status not yet refreshed", STAGING_LOADED, StagingStatus(KIND_RRAO)
+    'The silent import refuses and marks the sheet
+        CheckSame "edit: refused", "RESULT=REFUSED; reason=" & SH_IMP_RRAO & " has changes since its last load", _
+            ImportCsv_Silent(KIND_RRAO, TestFilePath())
+        CheckSame "edit: status", STAGING_EDITED, StagingStatus(KIND_RRAO)
+        CheckSame "edit: kept", "changed", CStr(TableCell(ws, FIRST_ROW + 1, 2).Value)
+
+'------------------------------------------------------------------------------
+' UNDO
+'------------------------------------------------------------------------------
+    'The value of the file again: the rows are those of the load
+        TableCell(ws, FIRST_ROW + 1, 2).Value = "R2"
+        CheckTrue "undo: no edit", Not StagingHasEdits(KIND_RRAO)
+        CheckSame "undo: status", STAGING_LOADED, RefreshStagingStatus(KIND_RRAO)
+
+'------------------------------------------------------------------------------
+' FORMULA THAT SHOWS NOTHING
+'------------------------------------------------------------------------------
+    'A formula below the last row shows no value and is still an edit
+        TableCell(ws, FIRST_ROW + 4, 3).Formula = "="""""
+        CheckTrue "empty formula below: found", StagingHasEdits(KIND_RRAO)
+        TableCell(ws, FIRST_ROW + 4, 3).ClearContents
+        CheckTrue "empty formula below: cleared", Not StagingHasEdits(KIND_RRAO)
+    'So is one on a sheet never loaded
+        TableCell(GetSheet(SH_IMP_CURV), FIRST_ROW, 2).Formula = "="""""
+        CheckTrue "empty formula, sheet never loaded: found", StagingHasEdits("Curvature")
+        TableCell(GetSheet(SH_IMP_CURV), FIRST_ROW, 2).ClearContents
+        CheckTrue "empty formula, sheet never loaded: cleared", Not StagingHasEdits("Curvature")
+
+'------------------------------------------------------------------------------
+' REPLACE
+'------------------------------------------------------------------------------
+    'Edit again and replace when asked
+        TableCell(ws, FIRST_ROW + 3, 5).Value = "typed"
+        CheckSame "replace: refreshed status", STAGING_EDITED, RefreshStagingStatus(KIND_RRAO)
+        CheckSame "replace: loaded", "RESULT=LOADED; records=4; findings=3", ImportCsvFile(KIND_RRAO, TestFilePath(), True)
+        ClearCsvResult
+        CheckMainRows ws, "replace"
+        CheckSame "replace: status", STAGING_LOADED, StagingStatus(KIND_RRAO)
+        CheckTrue "replace: no edit", Not StagingHasEdits(KIND_RRAO)
+
+End Sub
+
+Private Sub CheckRollback()
+
+'
+'------------------------------------------------------------------------------
+'                   PUT A STAGING SHEET BACK AFTER A FAILURE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Makes two writes fail and checks that the rows, their formulas and numbers, the
+'   block and the fingerprint are those of before.
+'
+' WHY THIS EXISTS
+'   An error during a load must leave the staging sheet as it was (#526).
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Puts a formula that shows the loaded text and a number on the staged rows, which
+'   is an edit, and a formula that shows nothing below them, then makes a load of one
+'   record fail. Then stages that file, with its
+'   columns in another order, and makes a load of four records fail over it.
+'
+' ERROR POLICY
+'   Raises at the first difference.
+'
+' DEPENDENCIES
+'   FailedLoad, WriteFile, WriteMainFile, CheckSame, CheckTrue; FailNextStagingWrite,
+'   ImportCsvFile (CORE_Staging); BeginWrite, EndWrite (CORE_Sheet).
+'
+' NOTES
+'   A formula and a number need the general format, which only a write window can
+'   set on the protected sheet.
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "TEST_Staging.CheckRollback"
+    Const SHOWN_FORMULA         As String = "=""R""&""2"""  'A formula that shows the loaded text R2
+
+    Dim ws                      As Object       'Import_RRAO
+    Dim MarkBefore              As String       'Fingerprint of the rows before the failed write
+    Dim KeptBefore              As String       'Fingerprint kept in the block before it
+
+'------------------------------------------------------------------------------
+' FAIL OVER A FORMULA AND A NUMBER
+'------------------------------------------------------------------------------
+    'A formula that shows the loaded text, and a number in place of a text
+        Set ws = GetSheet(SH_IMP_RRAO)
+        BeginWrite
+        With TableCell(ws, FIRST_ROW + 1, 2)
+            .NumberFormat = "General"
+            .Formula = SHOWN_FORMULA
+        End With
+        With TableCell(ws, FIRST_ROW + 2, 4)
+            .NumberFormat = "General"
+            .Value = 42
+        End With
+        With TableCell(ws, FIRST_ROW + 5, 3)
+            .NumberFormat = "General"
+            .Formula = "="""""
+        End With
+        EndWrite
+        CheckSame "formula: shows the text", "R2", CStr(TableCell(ws, FIRST_ROW + 1, 2).Value)
+        CheckTrue "formula: an edit", StagingHasEdits(KIND_RRAO)
+        CheckSame "formula: status", STAGING_EDITED, RefreshStagingStatus(KIND_RRAO)
+    'Make a load of one record fail
+        MarkBefore = StagingFingerprint(KIND_RRAO)
+        KeptBefore = CStr(TableCell(ws, STAGING_MARK_ROW, 2).Value)
+        WriteFile "Comment;GrossNotional;Category;ID" & vbLf & "note;250;EXOTIC;R9" & vbLf, vbNullString
+        FailedLoad "rollback 1"
+    'The rows, the formula, the number and the block are back
+        CheckSame "rollback 1: fingerprint", MarkBefore, StagingFingerprint(KIND_RRAO)
+        CheckTrue "rollback 1: formula", TableCell(ws, FIRST_ROW + 1, 2).HasFormula
+        CheckSame "rollback 1: formula text", SHOWN_FORMULA, CStr(TableCell(ws, FIRST_ROW + 1, 2).Formula)
+        CheckTrue "rollback 1: number", VarType(TableCell(ws, FIRST_ROW + 2, 4).Value) <> vbString
+        CheckSame "rollback 1: number value", "42", CStr(TableCell(ws, FIRST_ROW + 2, 4).Value)
+        CheckSame "rollback 1: formula below the rows", "=""""", CStr(TableCell(ws, FIRST_ROW + 5, 3).Formula)
+        CheckSame "rollback 1: text", "1E5", CStr(TableCell(ws, FIRST_ROW, 4).Value)
+        CheckSame "rollback 1: apostrophe", "'quoted", CStr(TableCell(ws, FIRST_ROW + 1, 5).Value)
+        CheckSame "rollback 1: kept fingerprint", KeptBefore, CStr(TableCell(ws, STAGING_MARK_ROW, 2).Value)
+        CheckSame "rollback 1: records", "4", CStr(TableCell(ws, STAGING_RECORDS_ROW, 2).Value)
+        CheckSame "rollback 1: status", STAGING_EDITED, StagingStatus(KIND_RRAO)
+        CheckSame "rollback 1: row count", "4", CStr(StagedRowCount(KIND_RRAO))
+
+'------------------------------------------------------------------------------
+' FAIL OVER FEWER ROWS
+'------------------------------------------------------------------------------
+    'Stage the file of one record, whose columns are in another order
+        CheckSame "one record: loaded", "RESULT=LOADED; records=1; findings=0", ImportCsvFile(KIND_RRAO, TestFilePath(), True)
+        ClearCsvResult
+        CheckSame "one record: line", "2", CStr(TableCell(ws, FIRST_ROW, 1).Value)
+        CheckSame "one record: ID", "R9", CStr(TableCell(ws, FIRST_ROW, 2).Value)
+        CheckSame "one record: Category", "EXOTIC", CStr(TableCell(ws, FIRST_ROW, 3).Value)
+        CheckSame "one record: GrossNotional", "250", CStr(TableCell(ws, FIRST_ROW, 4).Value)
+        CheckSame "one record: Comment", "note", CStr(TableCell(ws, FIRST_ROW, 5).Value)
+        CheckTrue "one record: formula gone", Not TableCell(ws, FIRST_ROW + 1, 2).HasFormula
+        CheckTrue "one record: formula below gone", Not TableCell(ws, FIRST_ROW + 5, 3).HasFormula
+        CheckTrue "one record: rows below cleared", IsEmpty(TableCell(ws, FIRST_ROW + 1, 2).Value)
+        CheckSame "one record: row count", "1", CStr(StagedRowCount(KIND_RRAO))
+    'Make a load of four records fail over it
+        MarkBefore = StagingFingerprint(KIND_RRAO)
+        WriteMainFile
+        FailedLoad "rollback 2"
+        CheckSame "rollback 2: fingerprint", MarkBefore, StagingFingerprint(KIND_RRAO)
+        CheckSame "rollback 2: row count", "1", CStr(StagedRowCount(KIND_RRAO))
+        CheckTrue "rollback 2: rows below cleared", IsEmpty(TableCell(ws, FIRST_ROW + 3, 5).Value)
+        CheckSame "rollback 2: status", STAGING_LOADED, RefreshStagingStatus(KIND_RRAO)
+        CheckSame "rollback 2: records", "1", CStr(TableCell(ws, STAGING_RECORDS_ROW, 2).Value)
+
+End Sub
+
+Private Sub CheckOtherFiles()
+
+'
+'------------------------------------------------------------------------------
+'               STAGE A HEADER ONLY, A REJECTED FILE AND DELTA
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Checks a structural finding, a file with a header only and a file of another
+'   kind.
+'
+' WHY THIS EXISTS
+'   A rejected file writes nothing; a file without records leaves no row; every kind
+'   has its sheet and its columns.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Rejects a file without the column Comment, stages a header only, then stages a
+'   Delta file whose first column is Sensitivity.
+'
+' ERROR POLICY
+'   Raises at the first difference.
+'
+' DEPENDENCIES
+'   WriteFile, CheckSame, CheckTrue; ImportCsv_Silent (M_Main).
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "TEST_Staging.CheckOtherFiles"
+
+    Dim ws                      As Object       'Import_RRAO, then Import_Delta
+    Dim MarkBefore              As String       'Fingerprint of the rows before the rejected file
+
+'------------------------------------------------------------------------------
+' REJECTED FILE
+'------------------------------------------------------------------------------
+    'A structural finding writes nothing
+        Set ws = GetSheet(SH_IMP_RRAO)
+        MarkBefore = StagingFingerprint(KIND_RRAO)
+        WriteFile "ID;Category;GrossNotional" & vbLf & "R1;EXOTIC;5" & vbLf, vbNullString
+        CheckSame "rejected", "RESULT=REJECTED; findings=1; first=CSV-HEADER-MISSING|1|0|Comment", _
+            ImportCsv_Silent(KIND_RRAO, TestFilePath())
+        CheckSame "rejected: rows", MarkBefore, StagingFingerprint(KIND_RRAO)
+        CheckSame "rejected: status", STAGING_LOADED, StagingStatus(KIND_RRAO)
+
+'------------------------------------------------------------------------------
+' HEADER ONLY
+'------------------------------------------------------------------------------
+    'A file without records leaves no row and no fingerprint
+        WriteFile HEADER_RRAO & vbLf, vbNullString
+        CheckSame "header only", "RESULT=LOADED; records=0; findings=0", ImportCsv_Silent(KIND_RRAO, TestFilePath())
+        CheckSame "header only: row count", "0", CStr(StagedRowCount(KIND_RRAO))
+        CheckSame "header only: fingerprint", vbNullString, CStr(TableCell(ws, STAGING_MARK_ROW, 2).Value)
+        CheckSame "header only: records", "0", CStr(TableCell(ws, STAGING_RECORDS_ROW, 2).Value)
+        CheckSame "header only: status", STAGING_LOADED, RefreshStagingStatus(KIND_RRAO)
+
+'------------------------------------------------------------------------------
+' DELTA
+'------------------------------------------------------------------------------
+    'Columns in another order; a negative number stays the text of the file
+        WriteFile "Sensitivity;ID;RiskClass;Bucket;Qualifier;SubType;Tenor;Comment" & vbLf & _
+            "-1500.25;D1;GIRR;EUR;OIS;;0.25;" & vbLf, vbNullString
+        CheckSame "delta", "RESULT=LOADED; records=1; findings=0", ImportCsv_Silent("Delta", TestFilePath())
+        Set ws = GetSheet(SH_IMP_DELTA)
+        CheckSame "delta: line", "2", CStr(TableCell(ws, FIRST_ROW, 1).Value)
+        CheckSame "delta: ID", "D1", CStr(TableCell(ws, FIRST_ROW, 2).Value)
+        CheckSame "delta: Bucket", "EUR", CStr(TableCell(ws, FIRST_ROW, 4).Value)
+        CheckTrue "delta: empty SubType", IsEmpty(TableCell(ws, FIRST_ROW, 6).Value)
+        CheckSame "delta: Tenor", "0.25", CStr(TableCell(ws, FIRST_ROW, 7).Value)
+        CheckTrue "delta: Sensitivity as text", VarType(TableCell(ws, FIRST_ROW, 8).Value) = vbString
+        CheckSame "delta: Sensitivity", "-1500.25", CStr(TableCell(ws, FIRST_ROW, 8).Value)
+        CheckSame "delta: status", STAGING_LOADED, StagingStatus("Delta")
+        CheckSame "delta: RRAO untouched", STAGING_LOADED, StagingStatus(KIND_RRAO)
+
+End Sub
+
+Private Sub CheckFailures()
+
+'
+'------------------------------------------------------------------------------
+'                     CHECK THE IMPORTS THAT FAIL
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Checks the outcome of a value too long for a cell, a missing file, an unknown
+'   kind and a stage without a file read.
+'
+' WHY THIS EXISTS
+'   Each stops before the sheet is touched, with a message of the format.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Stages one record over the sheet first, so that an unchanged sheet can be seen.
+'
+' ERROR POLICY
+'   Raises at the first difference.
+'
+' DEPENDENCIES
+'   WriteFile, CheckSame; ImportCsv_Silent (M_Main); StageCsvRead (CORE_Staging).
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "TEST_Staging.CheckFailures"
+
+    Dim MarkBefore              As String       'Fingerprint of the rows before the failures
+    Dim Outcome                 As String       'Outcome or error of a step
+
+'------------------------------------------------------------------------------
+' FAIL BEFORE THE WRITE
+'------------------------------------------------------------------------------
+    'One record on the sheet
+        WriteFile HEADER_RRAO & vbLf & "R1;EXOTIC;5;kept" & vbLf, vbNullString
+        CheckSame "failures: loaded", "RESULT=LOADED; records=1; findings=0", ImportCsv_Silent(KIND_RRAO, TestFilePath())
+        MarkBefore = StagingFingerprint(KIND_RRAO)
+    'A value longer than a cell holds
+        WriteFile HEADER_RRAO & vbLf & "L1;EXOTIC;5;" & String$(32768, "x") & vbLf, vbNullString
+        CheckSame "too long", "RESULT=FAILED; error=The value of CSV line 2, column Comment, has 32768 characters: " & _
+            "a cell holds at most 32767", ImportCsv_Silent(KIND_RRAO, TestFilePath())
+    'A missing file and an unknown kind
+        Outcome = ImportCsv_Silent(KIND_RRAO, TestFilePath() & ".missing")
+        CheckSame "missing file", "RESULT=FAILED; error=Cannot read the file '" & TestFilePath() & ".missing': ", _
+            Left$(Outcome, Len(TestFilePath()) + 54)
+        CheckSame "unknown kind", "RESULT=FAILED; error=Unknown kind of CSV file 'rrao': the kinds are " & _
+            "Delta, Vega, Curvature, DRC, RRAO", ImportCsv_Silent("rrao", TestFilePath())
+    'Staging without a file read
+        ClearCsvResult
+        On Error Resume Next
+        Outcome = StageCsvRead(KIND_RRAO, TestFilePath())
+        Outcome = Err.Description
+        On Error GoTo 0
+        CheckSame "nothing read", "No file of the kind RRAO is read: nothing can be staged", Outcome
+    'The sheet did not change
+        CheckSame "failures: rows", MarkBefore, StagingFingerprint(KIND_RRAO)
+        CheckSame "failures: status", STAGING_LOADED, StagingStatus(KIND_RRAO)
+
+End Sub
+
+Private Sub CheckFindingsText()
+
+'
+'------------------------------------------------------------------------------
+'                   CHECK THE LINES OF THE FINDINGS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Checks the lines that the command with dialogs shows for the findings of a file.
+'
+' WHY THIS EXISTS
+'   A finding of a record names its line, its record and its column; a blank record
+'   has no column; the findings left out are counted.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Reads the main file and lists two of its three findings.
+'
+' ERROR POLICY
+'   Raises at the first difference.
+'
+' DEPENDENCIES
+'   WriteMainFile, CheckSame; ReadCsvFile, ClearCsvResult (CORE_CsvReader);
+'   ImportFindingsText (CORE_Staging).
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "TEST_Staging.CheckFindingsText"
+
+'------------------------------------------------------------------------------
+' LIST
+'------------------------------------------------------------------------------
+    'Two lines and the count of the others
+        WriteMainFile
+        ReadCsvFile KIND_RRAO, TestFilePath()
+        CheckSame "findings text", "Line 3, record 2, Category: CSV-FORMULA: A text cannot start with =, +, - or @" & _
+            vbCrLf & "Line 4, record 3: CSV-BLANK-RECORD: The record is blank" & vbCrLf & "... and 1 more.", _
+            ImportFindingsText(2)
+        ClearCsvResult
+        CheckSame "findings text: none", vbNullString, ImportFindingsText(10)
+
+End Sub
+
+
+'
+'------------------------------------------------------------------------------
+'
+'                                   HELPERS
+'
+'------------------------------------------------------------------------------
+'
+
+Private Sub CheckMainRows(ByVal ws As Object, ByVal stepName As String)
+
+'
+'------------------------------------------------------------------------------
+'                    CHECK THE ROWS OF THE MAIN FILE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Checks every staged cell of the main file.
+'
+' WHY THIS EXISTS
+'   The first load and the replacement must give the same cells.
+'
+' INPUTS
+'   ws
+'     Import_RRAO
+'
+'   stepName
+'     Name of the step, for a failure
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Compares the line, the four values and their type, row by row; the blank record of
+'   line 4 is not staged.
+'
+' ERROR POLICY
+'   Raises at the first difference.
+'
+' DEPENDENCIES
+'   CheckRow, CheckTrue.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "TEST_Staging.CheckMainRows"
+
+'------------------------------------------------------------------------------
+' CHECK
+'------------------------------------------------------------------------------
+    'Each staged record, then the formula that is only a text
+        CheckRow ws, stepName, 0, 2, Array("007", "EXOTIC", "1E5", "plain")
+        CheckRow ws, stepName, 1, 3, Array("R2", "=1+1", "1000000", "'quoted")
+        CheckRow ws, stepName, 2, 5, Array("R4", "TRUE", "1/2", "semi;colon " & Chr$(34) & "q" & Chr$(34))
+        CheckRow ws, stepName, 3, 6, Array("R5", "OTHER", "0.5", "caf" & ChrW(233))
+        CheckTrue stepName & ": =1+1 is not a formula", Not TableCell(ws, FIRST_ROW + 1, 3).HasFormula
+
+End Sub
+
+Private Sub CheckRow( _
+    ByVal ws As Object, _
+    ByVal stepName As String, _
+    ByVal rowOffset As Long, _
+    ByVal fileLine As Long, _
+    ByVal values As Variant)
+
+'
+'------------------------------------------------------------------------------
+'                         CHECK ONE STAGED ROW
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Checks the line number and the values of one staged row.
+'
+' WHY THIS EXISTS
+'   Every value must be a text equal to the one of the file.
+'
+' INPUTS
+'   ws
+'     Staging sheet
+'
+'   stepName
+'     Name of the step, for a failure
+'
+'   rowOffset
+'     Row after the first staged row, from 0
+'
+'   fileLine
+'     Line of the record in the file
+'
+'   values
+'     Values of the record, in the order of the table
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Compares the first cell with the line, then each cell with its value, as text and
+'   with case.
+'
+' ERROR POLICY
+'   Raises at the first difference.
+'
+' DEPENDENCIES
+'   CheckSame, CheckTrue; TableCell (CORE_Sheet).
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "TEST_Staging.CheckRow"
+
+    Dim ValueIndex              As Long         'Value being compared
+    Dim What                    As String       'Name of the check
+    Dim CellValue               As Variant      'Value of the cell
+
+'------------------------------------------------------------------------------
+' CHECK
+'------------------------------------------------------------------------------
+    'The line, then each value as a text
+        CheckSame stepName & ": line " & CStr(fileLine), CStr(fileLine), CStr(TableCell(ws, FIRST_ROW + rowOffset, 1).Value)
+        For ValueIndex = LBound(values) To UBound(values)
+            What = stepName & ": line " & CStr(fileLine) & ", column " & CStr(ValueIndex - LBound(values) + 2)
+            CellValue = TableCell(ws, FIRST_ROW + rowOffset, ValueIndex - LBound(values) + 2).Value
+            CheckTrue What & " is a text", VarType(CellValue) = vbString
+            CheckSame What, CStr(values(ValueIndex)), CStr(CellValue)
+        Next ValueIndex
+
+End Sub
+
+Private Sub CheckEmptySheet(ByVal stepName As String)
+
+'
+'------------------------------------------------------------------------------
+'                     CHECK AN EMPTY STAGING SHEET
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Checks that Import_RRAO has no row, no load and the status EMPTY.
+'
+' WHY THIS EXISTS
+'   The test starts from, and leaves, the state of a new workbook.
+'
+' INPUTS
+'   stepName
+'     Name of the step, for a failure
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Reads the status, the count of rows, the file name and the fingerprint.
+'
+' ERROR POLICY
+'   Raises at the first difference.
+'
+' DEPENDENCIES
+'   CheckSame, CheckTrue.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "TEST_Staging.CheckEmptySheet"
+
+    Dim ws                      As Object       'Import_RRAO
+
+'------------------------------------------------------------------------------
+' CHECK
+'------------------------------------------------------------------------------
+    'No row, no load, EMPTY
+        Set ws = GetSheet(SH_IMP_RRAO)
+        CheckSame stepName & ": status", STAGING_EMPTY, StagingStatus(KIND_RRAO)
+        CheckSame stepName & ": rows", "0", CStr(StagedRowCount(KIND_RRAO))
+        CheckSame stepName & ": file", vbNullString, CStr(TableCell(ws, STAGING_FILE_ROW, 2).Value)
+        CheckSame stepName & ": fingerprint", vbNullString, CStr(TableCell(ws, STAGING_MARK_ROW, 2).Value)
+        CheckTrue stepName & ": no edit", Not StagingHasEdits(KIND_RRAO)
+        CheckSame stepName & ": Delta status", STAGING_EMPTY, StagingStatus("Delta")
+
+End Sub
+
+Private Sub FailedLoad(ByVal stepName As String)
+
+'
+'------------------------------------------------------------------------------
+'                       MAKE A LOAD FAIL AND CHECK IT
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Stages the test file with the next write made to fail, and checks the error.
+'
+' WHY THIS EXISTS
+'   The two rollbacks fail the same way.
+'
+' INPUTS
+'   stepName
+'     Name of the step, for a failure
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Asks the next write to fail, stages with replaceEdits, captures the error and
+'   empties the result of the reader.
+'
+' ERROR POLICY
+'   Raises when the load does not fail with the message of the test.
+'
+' DEPENDENCIES
+'   CheckSame; FailNextStagingWrite, ImportCsvFile (CORE_Staging); ClearCsvResult
+'   (CORE_CsvReader).
+'
+' NOTES
+'   The message has nothing added: the rows were put back exactly.
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "TEST_Staging.FailedLoad"
+
+    Dim Outcome                 As String       'Outcome, or the error of the load
+
+'------------------------------------------------------------------------------
+' FAIL
+'------------------------------------------------------------------------------
+    'Stage with the write made to fail, and keep the error
+        FailNextStagingWrite
+        On Error Resume Next
+        Outcome = ImportCsvFile(KIND_RRAO, TestFilePath(), True)
+        If Err.Number <> 0 Then Outcome = Err.Description
+        On Error GoTo 0
+        ClearCsvResult
+        CheckSame stepName & ": error", "A test asked this write of a staging sheet to fail", Outcome
+
+End Sub
+
+Private Sub WriteMainFile()
+
+'
+'------------------------------------------------------------------------------
+'                         WRITE THE MAIN TEST FILE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Writes the RRAO file of the main checks.
+'
+' WHY THIS EXISTS
+'   Three steps use it.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Five records: a leading zero and an exponent; a formula and a leading apostrophe;
+'   a blank record; a logical value, a fraction and a quoted delimiter; a character
+'   outside ASCII, without a last line end. The findings are CSV-FORMULA on line 3,
+'   CSV-BLANK-RECORD on line 4 and CSV-NUMBER on line 5.
+'
+' ERROR POLICY
+'   Raises what WriteFile raises.
+'
+' DEPENDENCIES
+'   WriteFile.
+'
+' NOTES
+'   C3 A9 is e with an acute accent in UTF-8.
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "TEST_Staging.WriteMainFile"
+
+    Dim Q                       As String       'A double quote
+
+'------------------------------------------------------------------------------
+' WRITE
+'------------------------------------------------------------------------------
+    'The records, then the bytes of the accented e
+        Q = Chr$(34)
+        WriteFile HEADER_RRAO & vbLf & "007;EXOTIC;1E5;plain" & vbLf & "R2;=1+1;1000000;'quoted" & vbLf & ";;;" & vbLf & _
+            "R4;TRUE;1/2;" & Q & "semi;colon " & Q & Q & "q" & Q & Q & Q & vbLf & "R5;OTHER;0.5;caf", "C3A9"
+
+End Sub
+
+Private Sub WriteFile(ByVal asciiText As String, ByVal moreHex As String)
+
+'
+'------------------------------------------------------------------------------
+'                           WRITE THE TEST FILE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Writes the test file from an ASCII text and bytes given as hexadecimal digits.
+'
+' WHY THIS EXISTS
+'   Every step writes its file the same way.
+'
+' INPUTS
+'   asciiText
+'     Text of the file
+'
+'   moreHex
+'     Bytes to add after it, as hexadecimal digits, or an empty text
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Builds the bytes and writes them to the path of the test file.
+'
+' ERROR POLICY
+'   Raises what WriteBytes raises.
+'
+' DEPENDENCIES
+'   TextBytes, TestFilePath, WriteBytes (TEST_Csv).
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "TEST_Staging.WriteFile"
+
+    Dim FileBytes()             As Byte         'Bytes of the file
+    Dim ByteCount               As Long         'Their number
+
+'------------------------------------------------------------------------------
+' WRITE
+'------------------------------------------------------------------------------
+    'Build the bytes and write them
+        ByteCount = TextBytes(asciiText, moreHex, FileBytes)
+        WriteBytes TestFilePath(), FileBytes, ByteCount
+
+End Sub
+
+Private Sub CheckSame(ByVal what As String, ByVal expected As String, ByVal actual As String)
+
+'
+'------------------------------------------------------------------------------
+'                         CHECK THAT TWO TEXTS MATCH
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Counts a check when two texts are equal, with case, and raises otherwise.
+'
+' WHY THIS EXISTS
+'   A failure names the check and both texts.
+'
+' INPUTS
+'   what
+'     Name of the check
+'
+'   expected, actual
+'     The two texts
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Compares with StrComp in binary mode.
+'
+' ERROR POLICY
+'   Raises vbObjectError + ERR_APP when the texts differ.
+'
+' DEPENDENCIES
+'   ERR_APP (CORE_Util).
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "TEST_Staging.CheckSame"
+
+'------------------------------------------------------------------------------
+' CHECK
+'------------------------------------------------------------------------------
+    'Raise on a difference, count a match
+        If StrComp(expected, actual, BINARY_COMPARE) <> 0 Then
+            Err.Raise vbObjectError + ERR_APP, PROC_NAME, what & ": expected [" & expected & "], got [" & actual & "]"
+        End If
+        mChecks = mChecks + 1
+
+End Sub
+
+Private Sub CheckTrue(ByVal what As String, ByVal condition As Boolean)
+
+'
+'------------------------------------------------------------------------------
+'                        CHECK THAT A CONDITION HOLDS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Counts a check when a condition holds, and raises otherwise.
+'
+' WHY THIS EXISTS
+'   A failure names the check.
+'
+' INPUTS
+'   what
+'     Name of the check
+'
+'   condition
+'     The condition
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Tests the condition.
+'
+' ERROR POLICY
+'   Raises vbObjectError + ERR_APP when it does not hold.
+'
+' DEPENDENCIES
+'   ERR_APP (CORE_Util).
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "TEST_Staging.CheckTrue"
+
+'------------------------------------------------------------------------------
+' CHECK
+'------------------------------------------------------------------------------
+    'Raise when the condition does not hold, count it otherwise
+        If Not condition Then Err.Raise vbObjectError + ERR_APP, PROC_NAME, what & ": the condition does not hold"
+        mChecks = mChecks + 1
+
+End Sub

@@ -54,6 +54,8 @@ BUILTINS = {
     # Text as code units and files as bytes: the CSV reader and its test
     "ascw", "hex$", "environ$", "erase", "filelen", "freefile", "eof", "kill",
     "open", "close", "get", "put", "access", "read", "write",
+    # Characters and repeated text: the staging test builds its files
+    "chr$", "chrw", "string$",
 }
 
 DECL_RE = re.compile(r"^\s*(?:(Public|Private|Dim|Static)\s+)?(?:(Const)\s+)?(.*)$", re.I)
