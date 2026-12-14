@@ -231,14 +231,45 @@ def test_launchers_never_echo_a_path_directly():
     # with %VAR%, cmd.exe would run the rest as a command. Paths go through
     # the :echovar helper, which inserts the value with delayed expansion.
     path_variables = ("SCRIPT", "WORKBOOK", "SOURCE", "REPO_ROOT", "OUTPUT", "DEFAULT_SOURCE", "BUILD_SCRIPT", "FRESH",
-                      "BRANCH", "MODE")
-    launchers = ("Sync-FRTB-VBA.cmd", "Sync-FRTB-VBA-Downloads.cmd", "Build-Workbook.cmd", "Verify-FRTB-Branch.cmd")
+                      "BRANCH", "MODE", "BACKUP", "SELF_COPY")
+    launchers = ("Sync-FRTB-VBA.cmd", "Sync-FRTB-VBA-Downloads.cmd", "Build-Workbook.cmd", "Verify-FRTB-Branch.cmd",
+                 "Update-Workbook-ASA.cmd")
     for launcher in launchers:
         lines = (REPO_ROOT / "tools" / launcher).read_text(encoding="ascii").splitlines()
         for line in lines:
             if line.strip().lower().startswith("echo"):
                 assert not any(f"%{name}%" in line for name in path_variables), (launcher, line)
         assert "setlocal EnableDelayedExpansion" in lines and "echo(  !%~1!" in lines, launcher
+
+
+def test_the_update_launcher_updates_the_checkout_and_builds_a_development_workbook():
+    raw = (REPO_ROOT / "tools" / "Update-Workbook-ASA.cmd").read_bytes()
+    assert raw.count(b"\r\n") == raw.count(b"\n")
+    text = raw.decode("ascii")
+    # The rest runs from a copy, started without CALL, because git switch can rewrite this file
+    assert 'if "%~1"=="--from-copy" goto :main' in text
+    assert '"%SELF_COPY%" --from-copy "%~dp0." %*' in text and 'call "%SELF_COPY%"' not in text
+    # The copy finds the checkout from its argument, not from its own folder
+    main = text.split("\n:main", 1)[1]
+    assert "%~dp0" not in main
+    assert 'set "SCRIPT=%REPO_ROOT%\\tools\\Build-Workbook.ps1"' in main
+    assert (REPO_ROOT / "tools" / "Build-Workbook.ps1").is_file()
+    # The branch comes from the argument or a question, main by default, without quotes
+    assert 'set "BRANCH=%~3"' in main and 'set "DEFAULT_BRANCH=main"' in main and 'set /p "BRANCH=' in main
+    assert 'set "BRANCH=%BRANCH:"=%"' in main
+    # Local changes stop it before git changes anything, then fetch, switch and a fast-forward pull
+    order = [main.index(step) for step in (
+        "git status --porcelain --untracked-files=no", "git fetch origin", 'git switch "%BRANCH%"',
+        'git pull --ff-only origin "%BRANCH%"', "call :backup",
+        '-File "%SCRIPT%" -RunTests -Force')]
+    assert order == sorted(order)
+    assert main.count("if errorlevel 1 goto :gitfail") == 3
+    # The existing workbook is copied before -Force overwrites it, and a failed copy stops the build
+    backup = main.split("\n:backup", 1)[1].split("\n:gitfail", 1)[0]
+    assert 'copy /y "%OUTPUT%" "%BACKUP%"' in backup and "K-FRTB-ASA-before-%STAMP%.xlsm" in backup
+    assert "call :backup\r\n    if errorlevel 1 goto :fail" in main
+    for line in ('if "%RC%"=="0"', "exit /b %RC%"):
+        assert line in main
 
 
 def test_the_sync_launcher_builds_a_development_workbook_without_one_and_asks_the_mode_with_one():

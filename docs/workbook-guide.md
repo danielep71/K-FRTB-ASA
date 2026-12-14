@@ -130,6 +130,14 @@ modules.
    asks for a production or a development workbook, and whether to
    overwrite an existing `dist\K-FRTB-ASA.xlsm`. It then runs the same script,
    with `-Production` or with `-RunTests`.
+
+   To update the checkout and build in one step, double-click
+   `tools\Update-Workbook-ASA.cmd`, or run it with a branch as its argument.
+   It asks for the branch (`main` by default), stops if tracked files have
+   local changes, fetches `origin`, switches to the branch and pulls it
+   fast-forward only. It then copies an existing `dist\K-FRTB-ASA.xlsm` to
+   `dist\K-FRTB-ASA-before-<timestamp>.xlsm` and runs `Build-Workbook.ps1
+   -RunTests -Force`. Close the workbook in Excel first.
 3. Open the workbook and run **Debug → Compile VBAProject**.
 
 Manual alternative: open a copy of `src\workbook\FRTB_Template.xlsx`, open

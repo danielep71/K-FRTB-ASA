@@ -205,6 +205,9 @@ whitespace and local documentation targets.
 
 `-Production` leaves out the test modules. Double-clicking
 `tools\Build-Workbook.cmd` runs the same build without a PowerShell prompt.
+`tools\Update-Workbook-ASA.cmd` first updates the checkout to a branch
+(`main` by default), keeps a copy of the existing workbook, then builds a
+development workbook with `-RunTests -Force`.
 The manual import is described in the
 [workbook guide](docs/workbook-guide.md#building-the-workbook-windows-excel).
 
