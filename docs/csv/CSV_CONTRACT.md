@@ -10,7 +10,7 @@ import has three steps:
 3. **Commit**: only when the validation found no error, the staged rows
    replace the rows of the input sheets as a whole.
 
-This page fixes the format of the files and the findings of the first step.
+This page fixes the format of the files, the findings of the first step and the staging sheets it writes.
 The column list of each file is in [`contract.json`](contract.json), generated
 by `tools/csv_contract.py --write` from the input contracts of
 [`docs/contracts.json`](../contracts.json): the columns of a file are the
@@ -126,6 +126,84 @@ A read fails, without a finding, in these cases; the messages are under
 The reason is the message of the system, or
 `the file does not end where its size says: it has 4 GiB or more, or it changed while it was read`
 when the read does not end at the size taken before it.
+
+The staging step fails in these cases, also listed under `failures`:
+
+| When | Message |
+| --- | --- |
+| The kind asked is not the kind of the file read last, or that file has a structural finding | `No file of the kind {kind} is read: nothing can be staged` |
+| A value is longer than a cell holds; nothing is written | `The value of CSV line {line}, column {column}, has {length} characters: a cell holds at most {limit}` |
+| A staged cell does not read back as the text of the file; the rows of before are put back | `{sheet} did not keep the value of CSV line {line}, column {column}, as the text of the file` |
+| A test asked the next write to fail (`FailNextStagingWrite`); the rows of before are put back | `A test asked this write of a staging sheet to fail` |
+
+## Staging
+
+`M_Main.ImportCsv_Silent(kind, path)` reads one file and writes its records on
+the staging sheet of its kind, without a dialog:
+
+| File | Staging sheet |
+| --- | --- |
+| Delta | `Import_Delta` |
+| Vega | `Import_Vega` |
+| Curvature | `Import_Curvature` |
+| DRC | `Import_DRC` |
+| RRAO | `Import_RRAO` |
+
+A staging sheet has the frame of the other sheets, a block of five rows above
+its table and the table from row 11:
+
+| Row | Label | Value |
+| --- | --- | --- |
+| 5 | File | Name of the file loaded last, without its folder |
+| 6 | Loaded | Time of the load, `yyyy-mm-dd hh:mm:ss`, from the clock of the computer |
+| 7 | Records | Records staged by that load |
+| 8 | Status | `EMPTY`, `LOADED` or `EDITED`; `VALID`, `INVALID`, `OUT OF DATE` and `COMMITTED` belong to the next steps |
+| 9 | Fingerprint | Sixteen hexadecimal digits that change with any staged value, its type or its place |
+
+The first column of the table, `CSV line`, holds the physical line of each
+record in the file; the other columns are those of the input sheet, in its
+order, whatever the order of the header of the file. Every value is written as
+text: the cells are set to the text format before the values are written, so
+`007`, `1E5`, `=1+1`, `1/2` and `TRUE` stay what the file holds, and a value
+that starts with an apostrophe keeps it. After the write every cell is read
+back and compared with the file; a difference stops the load. A blank record
+is not staged, so the count can be below the count of the records of the file.
+A value finding does not stop the load: the rows are staged with their
+findings, which the next step lists.
+
+The outcome is one line:
+
+| Line | When |
+| --- | --- |
+| `RESULT=LOADED; records=N; findings=K` | The records are staged; `K` counts the value findings of the file |
+| `RESULT=REJECTED; findings=N; first=CODE\|line\|record\|column` | The file has a structural finding; nothing is written |
+| `RESULT=REFUSED; reason=<sheet> has changes since its last load` | The staged rows changed since their load; they stay, and the status becomes `EDITED` |
+| `RESULT=FAILED; error=message` | The kind is unknown, the file cannot be read, a value is longer than a cell holds or the write failed |
+
+The workbook has no event code, so an edit is found from the rows themselves:
+the fingerprint of the staged rows is compared with the one kept at their load,
+and a staged cell that holds a formula counts as an edit even when it shows the
+loaded text. `CORE_Staging.RefreshStagingStatus` writes `EDITED`, or `LOADED`
+again when the edit was undone. The silent entry point never replaces edited
+rows. The five commands `ImportDeltaCsv`, `ImportVegaCsv`, `ImportCurvatureCsv`,
+`ImportDrcCsv` and `ImportRraoCsv` ask for a file, ask before they replace
+edited rows, with **No** as the default answer, and show the first ten findings;
+their buttons and ribbon entries are #529.
+
+A failed write puts the staging sheet back: the rows of before, their formulas
+and numbers, and the five values of the block. When the rows cannot be put
+back exactly, the message of the error ends with
+` The rows <sheet> had before could not be put back exactly` and the status is
+`EDITED`.
+
+The fingerprint is kept in a locked cell of the block, not in a workbook name:
+LibreOffice, where the tests run, does not keep a text in a name. It guards
+against a change made by mistake, not against a person who wants two blocks
+to match.
+
+`TEST_Staging`, run in LibreOffice by `tests/test_staging.py`, stages small
+files and checks every cell, the block, the status, the refusal of an edit,
+the replacement and two rollbacks.
 
 ## Check
 

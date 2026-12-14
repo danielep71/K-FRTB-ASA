@@ -7,6 +7,19 @@ Unreleased describe integrated work, not a published version.
 
 ### Added
 
+- Five staging sheets, `Import_Delta`, `Import_Vega`, `Import_Curvature`, `Import_DRC` and
+  `Import_RRAO`, and the staging step of the CSV import (#526). `CORE_Staging` writes the records the
+  reader holds on the sheet of their kind, every value as text in cells set to the text format first,
+  with the line of each record in the file; it reads every cell back and compares it with the file,
+  and on any error puts the rows, their formulas and numbers and the block above the table back. The
+  block holds the file name, the time, the count, the status and a fingerprint of the staged rows; an
+  edit is found from the rows, without event code. `M_Main.ImportCsv_Silent(kind, path)` returns
+  `RESULT=LOADED`, `REJECTED`, `REFUSED` or `FAILED` and never replaces edited rows; the commands
+  `ImportDeltaCsv` to `ImportRraoCsv` ask for a file and ask before they replace edited rows. The
+  sheets have a purple tab, a CSV IMPORT section in the navigation bar and the **Go to** menu, and the
+  protection of the input sheets. `TEST_Staging`, run in LibreOffice by `tests/test_staging.py`,
+  makes 166 checks. The fingerprint is kept in a locked cell of the block, not in a workbook name,
+  because the test host does not keep a text in a name. Desktop Excel does not run the test yet (#529).
 - The reader of the CSV files in the workbook, second step of the CSV import (#525).
   `CORE_CsvReader` reads a file of an input sheet as bytes (strict UTF-8, the quoting rules, the
   header by name, each field by its type) and keeps in memory the text of every record in the column
