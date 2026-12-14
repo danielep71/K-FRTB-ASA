@@ -1,7 +1,7 @@
 # 🧪 Validation
 
 [![Reconciliation: LibreOffice vs reference](https://img.shields.io/badge/reconciliation-LibreOffice%20vs%20reference-2ea44f)](#automated-checks)
-[![Excel evidence: recorded](https://img.shields.io/badge/Excel%20evidence-recorded%2092f6bc1-2ea44f)](evidence/2026-12-11-excel-check-92f6bc1.md)
+[![Excel evidence: recorded](https://img.shields.io/badge/Excel%20evidence-recorded%2010734ba-2ea44f)](evidence/2026-12-14-excel-check-10734ba.md)
 [![Parameters: CRR checked](https://img.shields.io/badge/parameters-CRR%20checked-1f3a5f)](crr3-differences.md#sources-and-version)
 
 This document states what is checked automatically, how, and what is not
@@ -126,9 +126,14 @@ macros and saves the result as `.xlsx`.
     the above, with the other-sector buckets inside the square root (#458),
     whose sample total 3,794,088.06 Excel reproduces, and the three checks
     of the pressed sheet buttons (#436). The Trust Center error path was not
-    requested.
+    requested;
+  * the same [check](evidence/2026-12-14-excel-check-10734ba.md) on `10734ba`, 37 of 37
+    PASS, through the same workflow: all of the above on the EU CRR3 engine
+    (#472, #487), whose sample total 2,910,216.20 Excel reproduces, with the
+    regression test of 55 items and the calculation modules that no longer
+    reach a worksheet (#475). The Trust Center error path was not requested.
 
-  A change after `92f6bc1` needs a new run. Not yet run in Excel:
+  A change after `10734ba` needs a new run. Not yet run in Excel:
   `Dev_ExportModules`, and printing. Other Excel versions,
   32-bit Excel and other regional settings, such as the period decimal
   separator, are untested.
