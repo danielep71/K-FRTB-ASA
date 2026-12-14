@@ -22,7 +22,7 @@ the custom UI part, this table and `M_Main` disagree.
 
 | Control | Id | Type | Callback | Calls | Enabled | Screen tip |
 | --- | --- | --- | --- | --- | --- | --- |
-| Run FRTB-SA | `btnRun` | button | `Ribbon_Run` | `RunFRTB` | while idle (`Ribbon_IsIdle`) | Run FRTB-SA |
+| Run FRTB-ASA | `btnRun` | button | `Ribbon_Run` | `RunFRTB` | while idle (`Ribbon_IsIdle`) | Run FRTB-ASA |
 | Validate inputs | `btnValidate` | button | `Ribbon_Validate` | `ValidateInputs` | while idle (`Ribbon_IsIdle`) | Validate inputs |
 | Clear outputs | `btnClear` | button | `Ribbon_Clear` | `ClearOutputs` | while idle (`Ribbon_IsIdle`) | Clear outputs |
 | Load sample data | `btnSample` | button | `Ribbon_LoadSample` | `LoadSampleDataAsked` | while idle (`Ribbon_IsIdle`) | Load sample data |

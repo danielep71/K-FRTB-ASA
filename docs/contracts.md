@@ -1108,7 +1108,7 @@ Every code the run writes to `Code` on the `Log`. The rule of a code is in the t
 
 ## Empty and failed states
 
-- **A new workbook and Clear outputs.** Every output sheet keeps its headers and shows `No results yet: press Run FRTB-SA.` in its first data row.
+- **A new workbook and Clear outputs.** Every output sheet keeps its headers and shows `No results yet: press Run FRTB-ASA.` in its first data row.
 - **A run** clears the outputs first. A run that reaches the end writes every output above, also when rows were rejected.
-- **A run that stops** shows `Run failed (see the Log sheet):` and the error on `Results`, and `No results yet: press Run FRTB-SA.` on `Out_Summary`, `Out_RiskClass`, `Out_Buckets` and `Out_DRC`. The `Log` keeps its lines; the last one is `RUN-FAILED`.
+- **A run that stops** shows `Run failed (see the Log sheet):` and the error on `Results`, and `No results yet: press Run FRTB-ASA.` on `Out_Summary`, `Out_RiskClass`, `Out_Buckets` and `Out_DRC`. The `Log` keeps its lines; the last one is `RUN-FAILED`.
 - **Validate inputs** rewrites the `Log` and leaves the other outputs as they are.

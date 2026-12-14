@@ -111,6 +111,11 @@ Unreleased describe integrated work, not a published version.
 
 ### Changed
 
+- The main command is **Run FRTB-ASA**, the name of the workbook, instead of **Run FRTB-SA** (#519):
+  the ribbon button and its screentip, the buttons on `Control` and `Results`, the note the output
+  sheets show before a run (`No results yet: press Run FRTB-ASA.`), the steps on `Home`, `README` and
+  `Test_Expected`, the contracts and the guides. The macro is still `RunFRTB`. Where the text speaks
+  of the method, FRTB-SA stays.
 - The preview image and the website page show the CRR3 engine (#501). The image had the figures of
   the Basel MAR engine, total 3,877,793; it now shows the sample under the EU CRR3: total
   2,910,216, the SBM of the three scenarios, the SBM after the 0.9 multiplier, DRC 188,543, RRAO

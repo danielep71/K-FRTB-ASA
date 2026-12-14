@@ -455,7 +455,7 @@ Private Sub ExecuteClear()
 '------------------------------------------------------------------------------
     'Clear the result sheets and the Log, holding any error back
         On Error Resume Next
-        ClearResultSheets "No results yet: press Run FRTB-SA.", False
+        ClearResultSheets "No results yet: press Run FRTB-ASA.", False
         If Err.Number = 0 And SheetExists(SH_LOG) Then
             ClearTableArea GetSheet(SH_LOG)
             WriteOutputPlaceholder GetSheet(SH_LOG)

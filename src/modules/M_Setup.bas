@@ -1988,8 +1988,8 @@ Public Function SheetButtons(ByVal sheetName As String) As Variant
 '
 ' RETURNS
 '   An array of Array(caption, macro name) items, or Empty for a sheet without buttons:
-'     - Control: Run FRTB-SA, Clear outputs, Run regression test
-'     - Results: Run FRTB-SA, Clear outputs
+'     - Control: Run FRTB-ASA, Clear outputs, Run regression test
+'     - Results: Run FRTB-ASA, Clear outputs
 '     - Log and the Out_* sheets: Clear outputs
 '     - the test sheet: Run regression test
 '
@@ -2022,7 +2022,7 @@ Public Function SheetButtons(ByVal sheetName As String) As Variant
 ' DEFINE THE BUTTONS
 '------------------------------------------------------------------------------
     'Define the run, clear and test buttons
-        RunItem = Array("Run FRTB-SA", "RunFRTB")
+        RunItem = Array("Run FRTB-ASA", "RunFRTB")
         ClearItem = Array("Clear outputs", "ClearOutputs")
         TestItem = Array("Run regression test", "Test_RunRegression")
 
@@ -2250,7 +2250,7 @@ Private Sub BuildReadme()
             "2. Settings", "Control: reporting currency and the switches (sqrt(2) for the most liquid GIRR currencies and FX pairs, on as the CRR requires; FX curvature divisor). Cream cells are inputs.", _
             "3. Sensitivities", "In_Delta, In_Vega, In_Curvature: one row per sensitivity, in the reporting currency. Rows with the same risk factor are netted.", _
             "4. Positions", "In_DRC: one row per position for the default risk charge. In_RRAO: gross notional of instruments with residual risks, by category of P_RRAO.", _
-            "5. Run", "Click Run FRTB-SA (macro RunFRTB). Results, Out_*, Out_Summary and Log are rewritten on every run.", _
+            "5. Run", "Click Run FRTB-ASA (macro RunFRTB). Results, Out_*, Out_Summary and Log are rewritten on every run.", _
             "6. Review", "Log lists every rejected row with the reason; a rejected row is never counted as zero. Results shows the capital by risk class, component and correlation scenario.", _
             "7. Test", "Test_Expected compares the sample portfolio with values from an independent reference implementation (Run regression test, development build)."))
     'Write the "Input conventions" block
@@ -2463,7 +2463,7 @@ Private Sub BuildHome()
         RowIndex = RowIndex + 2
         PutRow HomeSheet, RowIndex, Array("1. Check the settings", "Control", "Reporting currency and the national discretions. Cream cells are inputs; every other cell is locked, with no password.")
         PutRow HomeSheet, RowIndex + 1, Array("2. Enter the inputs", "In_* sheets", "Delta, vega and curvature sensitivities, DRC positions and RRAO notional, one row each, in the reporting currency.")
-        PutRow HomeSheet, RowIndex + 2, Array("3. Run", "Control", "Click Run FRTB-SA. The output sheets and the Log are rewritten on every run.")
+        PutRow HomeSheet, RowIndex + 2, Array("3. Run", "Control", "Click Run FRTB-ASA. The output sheets and the Log are rewritten on every run.")
         PutRow HomeSheet, RowIndex + 3, Array("4. Read the results", "Results, Log", "Results shows the capital; the Log lists every rejected row with its reason.")
         PutRow HomeSheet, RowIndex + 4, Array("Macros", "Excel", "The commands need macros enabled: open the .xlsm and click Enable Content.")
         FormatDataRows HomeSheet, RowIndex, RowIndex + 4, 3, 0, "", False
@@ -2542,7 +2542,7 @@ Private Function NavEntry(ByVal i As Long) As Variant
             Case 1
                 NavEntry = Array("START", SH_HOME, "Start", "This sheet: what the workbook does, how to run it and where every sheet is.")
             Case 2
-                NavEntry = Array("INPUTS", SH_CONTROL, "Inputs", "Run settings and the buttons Run FRTB-SA, Clear outputs and Run regression test.")
+                NavEntry = Array("INPUTS", SH_CONTROL, "Inputs", "Run settings and the buttons Run FRTB-ASA, Clear outputs and Run regression test.")
             Case 3
                 NavEntry = Array("INPUTS", SH_IN_DELTA, "Inputs", "Delta sensitivities in the reporting currency, one row per risk factor and tenor.")
             Case 4
@@ -5185,7 +5185,7 @@ Private Sub WriteExpectedResults()
         TestSheet.Cells.Clear
     'Write the frame and set the column widths
         ApplyFrame TestSheet, "Test_Expected", "Expected results of the sample portfolio with default parameters and settings. " & _
-            "Run Run FRTB-SA, then Run regression test. Agreement with the reference does not prove the reading of the regulation.", 12
+            "Press Run FRTB-ASA, then Run regression test. Agreement with the reference does not prove the reading of the regulation.", 12
         SetWidths TestSheet, Array(28, 18, 18, 12, 10, 24, 62, 54, 70)
 
 '------------------------------------------------------------------------------
