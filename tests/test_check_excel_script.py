@@ -126,6 +126,19 @@ def test_the_script_never_pushes_and_keeps_its_excel_to_itself():
     assert stages and body.count("Assert-TimeLeft") == len(stages)
 
 
+def test_the_excel_the_run_left_open_is_closed_at_the_end():
+    text = script_text()
+    stop = text.split("function Stop-ExcelLeftOpen {", 1)[1].split("\n}", 1)[0]
+    # only automation Excel started since the run began, forced to close and waited for
+    assert "Get-AutomationExcelIds | Where-Object { $ExcelBefore -notcontains $_ }" in stop
+    assert "Stop-Process -Id $id -Force" in stop and "Wait-Process -Id $id" in stop
+    assert "Get-Process -Name EXCEL" not in stop
+    # in the last finally block, so also after a failure, once the watchdog is stopped
+    final = text.split("} finally {")[-1].split("# -----", 1)[0]
+    assert final.index("Remove-Job $watchdog") < final.index("Stop-ExcelLeftOpen $excelBefore")
+    assert text.index("$excelBefore = @(Get-Process -Name EXCEL") < text.rindex("} finally {")
+
+
 def test_a_timed_out_launcher_is_stopped_with_its_processes():
     text = script_text()
     stop = text.split("function Stop-TimedOutLauncher {", 1)[1].split("\n}", 1)[0]
