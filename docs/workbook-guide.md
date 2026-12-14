@@ -426,7 +426,7 @@ or changed by accident. It is not a security control: anyone can remove it.
 | Input sheets below the input fill | Unlocked in the table columns down to the last row of the sheet, so a portfolio longer than the 200 pre-formatted rows can be typed or pasted; those rows have no fill and no data validation, and the run reads them all (#517) |
 | Headers, tags, outputs, `Log`, `Test_Expected`, `Home` and `README` | Locked |
 | `In_*` sheets | Also allow inserted rows, sorting and the autofilter |
-| `Import_*` sheets | The value columns are unlocked from the first staged row down; the block above the table, the header and the `CSV line` column are locked; inserted rows, sorting and the autofilter are allowed (#526) |
+| `Import_*` sheets | Every column of the table, `CSV line` included, is unlocked from the first staged row down, so a sort moves whole records; the block above the table and the header are locked; inserted rows, sorting and the autofilter are allowed (#526, #541). A sort or a changed line number is an edit |
 | Workbook structure | Locked: a sheet cannot be added, deleted, renamed or moved |
 
 To change something locked, use **Review > Unprotect Sheet** or **Protect

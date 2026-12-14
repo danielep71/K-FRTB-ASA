@@ -161,7 +161,9 @@ its table and the table from row 11:
 | 9 | Fingerprint | Sixteen hexadecimal digits that change with any staged value, its type or its place |
 
 The first column of the table, `CSV line`, holds the physical line of each
-record in the file; the other columns are those of the input sheet, in its
+record in the file. It is unlocked with the other columns of the table, so
+that a sort on the protected sheet moves whole records (#541); it is part of
+the fingerprint, so a sort or a changed line number is an edit; the other columns are those of the input sheet, in its
 order, whatever the order of the header of the file. Every value is written as
 text: the cells are set to the text format before the values are written, so
 `007`, `1E5`, `=1+1`, `1/2` and `TRUE` stay what the file holds, and a value

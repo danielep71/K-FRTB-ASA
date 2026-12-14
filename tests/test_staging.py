@@ -19,7 +19,7 @@ from conftest import require_libreoffice  # noqa: E402
 STAGING = ROOT / "src" / "modules" / "CORE_Staging.bas"
 TEST_MODULE = ROOT / "tests" / "modules" / "TEST_Staging.bas"
 MACRO = "TEST_Staging.Test_Staging_Report"
-CHECKS = 172
+CHECKS = 180
 KINDS = {"Delta": "Import_Delta", "Vega": "Import_Vega", "Curvature": "Import_Curvature", "DRC": "Import_DRC",
          "RRAO": "Import_RRAO"}
 

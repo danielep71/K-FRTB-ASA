@@ -18,7 +18,7 @@ Unreleased describe integrated work, not a published version.
   `ImportDeltaCsv` to `ImportRraoCsv` ask for a file and ask before they replace edited rows. The
   sheets have a purple tab, a CSV IMPORT section in the navigation bar and the **Go to** menu, and the
   protection of the input sheets. `TEST_Staging`, run in LibreOffice by `tests/test_staging.py`,
-  makes 172 checks. The fingerprint is kept in a locked cell of the block, not in a workbook name,
+  makes 180 checks. The fingerprint is kept in a locked cell of the block, not in a workbook name,
   because the test host does not keep a text in a name. Desktop Excel does not run the test yet (#529).
 - The reader of the CSV files in the workbook, second step of the CSV import (#525).
   `CORE_CsvReader` reads a file of an input sheet as bytes (strict UTF-8, the quoting rules, the
@@ -422,6 +422,10 @@ Unreleased describe integrated work, not a published version.
 
 ### Fixed
 
+- A whole staged record can be sorted on a staging sheet (#541). Excel refuses a sort on a protected
+  sheet when the range has a locked cell, and the `CSV line` column was locked; it is now unlocked
+  and filled as the other columns of the table from the first staged row down. The line is in the
+  fingerprint, so a sort or a changed line number counts as an edit.
 - The input sheets accept a portfolio longer than the 200 pre-formatted rows (#517). Only the cells
   in the input fill were unlocked, so on a protected sheet Excel refused a row typed or pasted below
   row 205. The table columns are now unlocked down to the last row of the sheet, and the frame and

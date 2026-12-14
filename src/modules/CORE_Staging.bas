@@ -2144,8 +2144,8 @@ Private Sub ClearStagedRows(ByVal ws As Object, ByVal columnCount As Long, ByVal
 '
 ' BEHAVIOR
 '   Does nothing when the last row is above the first staged row. Otherwise clears the
-'   cells, sets the columns of the values to text and unlocks them, as the builder of the
-'   sheet does, and restores the font and the vertical centering.
+'   cells, sets the columns of the values to text and unlocks every column of the table,
+'   as the builder of the sheet does, and restores the font and the vertical centering.
 '
 ' ERROR POLICY
 '   The clear, the text format and the unlocking raise; the font and the centering are best
@@ -2173,11 +2173,9 @@ Private Sub ClearStagedRows(ByVal ws As Object, ByVal columnCount As Long, ByVal
         If clearTo < STAGING_FIRST_DATA_ROW Then Exit Sub
     'Clear the values and the formats
         ws.Range(TableCell(ws, STAGING_FIRST_DATA_ROW, 1), TableCell(ws, clearTo, columnCount)).Clear
-    'Keep the columns of the values as text, and editable
-        With ws.Range(TableCell(ws, STAGING_FIRST_DATA_ROW, 2), TableCell(ws, clearTo, columnCount))
-            .NumberFormat = TEXT_FORMAT
-            .Locked = False
-        End With
+    'Keep the columns of the values as text, and every column of the table unlocked (#541)
+        ws.Range(TableCell(ws, STAGING_FIRST_DATA_ROW, 2), TableCell(ws, clearTo, columnCount)).NumberFormat = TEXT_FORMAT
+        ws.Range(TableCell(ws, STAGING_FIRST_DATA_ROW, 1), TableCell(ws, clearTo, columnCount)).Locked = False
     'Restore the font and the vertical centering, ignoring host errors
         On Error Resume Next
         With ws.Range(TableCell(ws, STAGING_FIRST_DATA_ROW, 1), TableCell(ws, clearTo, columnCount))
@@ -2223,7 +2221,7 @@ Private Sub WriteStagedRows( _
 '   Sets the cells of the values to the text format before any value is written, so that
 '   the sheet converts nothing: a number stays the text of the file and a text that looks
 '   like a formula is not one. Writes the rows in one call. Then draws the borders, gives
-'   the cells of the values the fill of the cells meant to be edited and aligns the line
+'   the cells of the records, line included, the fill of the unlocked cells and aligns the line
 '   numbers to the left.
 '
 ' ERROR POLICY
@@ -2259,9 +2257,10 @@ Private Sub WriteStagedRows( _
 '------------------------------------------------------------------------------
     'Draw the borders and set the row height
         FormatDataRows ws, STAGING_FIRST_DATA_ROW, LastRow, columnCount, 0, vbNullString, False
-    'Fill the cells of the values as cells meant to be edited and align the line numbers, ignoring host errors
+    'Fill the cells of the records, line included, as unlocked cells and align the line numbers,
+    'ignoring host errors
         On Error Resume Next
-        ws.Range(TableCell(ws, STAGING_FIRST_DATA_ROW, 2), TableCell(ws, LastRow, columnCount)).Interior.Color = COLOR_INPUT_CELL
+        ws.Range(TableCell(ws, STAGING_FIRST_DATA_ROW, 1), TableCell(ws, LastRow, columnCount)).Interior.Color = COLOR_INPUT_CELL
         ws.Range(TableCell(ws, STAGING_FIRST_DATA_ROW, 1), TableCell(ws, LastRow, 1)).HorizontalAlignment = -4131  'xlLeft
         On Error GoTo 0
 

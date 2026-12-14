@@ -353,6 +353,24 @@ def test_template_input_sheets_are_unlocked_below_the_input_fill():
             assert all(ws.cell(r, cell.column).protection.locked for r in range(1, FIRST_DATA_ROW)), (name, letter)
 
 
+def test_template_staging_records_are_unlocked_line_included():
+    """A whole staged record can be sorted on a protected sheet (#541): every column of the table of a
+    staging sheet, `CSV line` included, is unlocked down to the last row, and the frame, the block and
+    the header above the first staged row stay locked."""
+    wb = openpyxl.load_workbook(build_template.TEMPLATE)
+    staging = [ws for ws in wb if ws.title.startswith("Import_")]
+    assert len(staging) == 5
+    header_row = 11
+    for ws in staging:
+        header = [c for c in ws[header_row] if (c.column or 0) >= FIRST_COL and c.value not in (None, "")]
+        assert header and header[0].value == "CSV line", ws.title
+        runs = [(d.min, d.max, d) for d in ws.column_dimensions.values() if d.min is not None and d.max is not None]
+        for cell in header:
+            covering = [d for low, high, d in runs if low <= cell.column <= high]
+            assert len(covering) == 1 and not covering[0].protection.locked, (ws.title, cell.column_letter)
+            assert all(ws.cell(r, cell.column).protection.locked for r in range(1, header_row + 1)), (ws.title, cell.column_letter)
+
+
 def test_a_workbook_with_every_cell_locked_gets_its_input_cells_unlocked(tmp_path):
     """A workbook made before the protection, or updated by the sync, has every cell locked and
     no protection; the first command unlocks the cells in the input fill and protects it (#349)."""
