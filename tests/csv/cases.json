@@ -1,0 +1,484 @@
+{
+ "about": "Cases of the CSV reader (#524): the text or the bytes (hex) of a file, the findings it gives as CODE|line|record|column, and the records it keeps. Unless variants is false, each case is also read with a byte order mark and with CRLF line ends, with the same result.",
+ "cases": [
+  {
+   "name": "valid_delta",
+   "kind": "Delta",
+   "text": "ID;RiskClass;Bucket;Qualifier;SubType;Tenor;Sensitivity;Comment\nG1;GIRR;EUR;EUR-ESTR;YIELD;5;-1250.5;\nC1;COM;3A;Brent;;;3000;spot\nF1;FX;USD;;;;1E+05;\n",
+   "expected": [],
+   "records": 3,
+   "first_record": [
+    "G1",
+    "GIRR",
+    "EUR",
+    "EUR-ESTR",
+    "YIELD",
+    "5",
+    "-1250.5",
+    ""
+   ]
+  },
+  {
+   "name": "valid_header_in_any_order",
+   "kind": "Delta",
+   "text": "Sensitivity;Comment;ID;Tenor;SubType;Qualifier;Bucket;RiskClass\n100;c;X1;0.25;BOND;ISSUER A;3;CSR_NS\n",
+   "expected": [],
+   "records": 1,
+   "first_record": [
+    "X1",
+    "CSR_NS",
+    "3",
+    "ISSUER A",
+    "BOND",
+    "0.25",
+    "100",
+    "c"
+   ]
+  },
+  {
+   "name": "header_only",
+   "kind": "Delta",
+   "text": "ID;RiskClass;Bucket;Qualifier;SubType;Tenor;Sensitivity;Comment\n",
+   "expected": [],
+   "records": 0
+  },
+  {
+   "name": "header_without_final_line_end",
+   "kind": "Delta",
+   "text": "ID;RiskClass;Bucket;Qualifier;SubType;Tenor;Sensitivity;Comment",
+   "expected": [],
+   "records": 0
+  },
+  {
+   "name": "last_record_without_final_line_end",
+   "kind": "Delta",
+   "text": "ID;RiskClass;Bucket;Qualifier;SubType;Tenor;Sensitivity;Comment\nE1;EQ;5;IDX;SPOT;;12.5;",
+   "expected": [],
+   "records": 1
+  },
+  {
+   "name": "empty_file",
+   "kind": "Delta",
+   "text": "",
+   "expected": [
+    "CSV-EMPTY|0|0|"
+   ]
+  },
+  {
+   "name": "only_a_line_end",
+   "kind": "Delta",
+   "text": "\n",
+   "expected": [
+    "CSV-EMPTY|1|0|"
+   ]
+  },
+  {
+   "name": "comma_delimiter",
+   "kind": "Delta",
+   "text": "ID,RiskClass,Bucket,Qualifier,SubType,Tenor,Sensitivity,Comment\nG1,GIRR,EUR,C,YIELD,5,1,\n",
+   "expected": [
+    "CSV-DELIMITER|1|0|"
+   ]
+  },
+  {
+   "name": "tab_delimiter",
+   "kind": "Delta",
+   "text": "ID\tRiskClass\tBucket\tQualifier\tSubType\tTenor\tSensitivity\tComment\n",
+   "expected": [
+    "CSV-DELIMITER|1|0|"
+   ]
+  },
+  {
+   "name": "header_missing_column",
+   "kind": "Delta",
+   "text": "ID;RiskClass;Bucket;Qualifier;SubType;Tenor;Sensitivity\n",
+   "expected": [
+    "CSV-HEADER-MISSING|1|0|Comment"
+   ]
+  },
+  {
+   "name": "header_unknown_column",
+   "kind": "Delta",
+   "text": "ID;RiskClass;Bucket;Qualifier;SubType;Tenor;Sensitivity;Comment;Desk\n",
+   "expected": [
+    "CSV-HEADER-UNKNOWN|1|0|"
+   ]
+  },
+  {
+   "name": "header_duplicate_column",
+   "kind": "Delta",
+   "text": "ID;RiskClass;Bucket;Qualifier;SubType;Tenor;Sensitivity;Comment;Bucket\n",
+   "expected": [
+    "CSV-HEADER-DUPLICATE|1|0|Bucket"
+   ]
+  },
+  {
+   "name": "header_case_matters",
+   "kind": "Delta",
+   "text": "ID;riskclass;Bucket;Qualifier;SubType;Tenor;Sensitivity;Comment\n",
+   "expected": [
+    "CSV-HEADER-UNKNOWN|1|0|",
+    "CSV-HEADER-MISSING|1|0|RiskClass"
+   ]
+  },
+  {
+   "name": "header_with_spaces",
+   "kind": "Delta",
+   "text": "ID;RiskClass; Bucket;Qualifier;SubType;Tenor;Sensitivity;Comment\n",
+   "expected": [
+    "CSV-HEADER-UNKNOWN|1|0|",
+    "CSV-HEADER-MISSING|1|0|Bucket"
+   ]
+  },
+  {
+   "name": "field_count",
+   "kind": "Delta",
+   "text": "ID;RiskClass;Bucket;Qualifier;SubType;Tenor;Sensitivity;Comment\nG1;GIRR;EUR;C;YIELD;5;1;\nG2;GIRR;EUR;C;YIELD;5;1\n",
+   "expected": [
+    "CSV-FIELD-COUNT|3|2|"
+   ],
+   "records": 0
+  },
+  {
+   "name": "blank_record_in_the_middle",
+   "kind": "Delta",
+   "text": "ID;RiskClass;Bucket;Qualifier;SubType;Tenor;Sensitivity;Comment\nG1;GIRR;EUR;C;YIELD;5;1;\n\nG2;GIRR;EUR;C;YIELD;10;2;\n",
+   "expected": [
+    "CSV-BLANK-RECORD|3|2|"
+   ],
+   "records": 2
+  },
+  {
+   "name": "record_of_empty_fields",
+   "kind": "Delta",
+   "text": "ID;RiskClass;Bucket;Qualifier;SubType;Tenor;Sensitivity;Comment\n;;;;;;;\n",
+   "expected": [
+    "CSV-BLANK-RECORD|2|1|"
+   ],
+   "records": 0
+  },
+  {
+   "name": "blank_line_at_the_end",
+   "kind": "Delta",
+   "text": "ID;RiskClass;Bucket;Qualifier;SubType;Tenor;Sensitivity;Comment\nG1;GIRR;EUR;C;YIELD;5;1;\n\n",
+   "expected": [
+    "CSV-BLANK-RECORD|3|2|"
+   ],
+   "records": 1
+  },
+  {
+   "name": "required_blank",
+   "kind": "Delta",
+   "text": "ID;RiskClass;Bucket;Qualifier;SubType;Tenor;Sensitivity;Comment\nG1;;EUR;C;YIELD;5;;\n",
+   "expected": [
+    "CSV-REQUIRED|2|1|RiskClass",
+    "CSV-REQUIRED|2|1|Sensitivity"
+   ],
+   "records": 1
+  },
+  {
+   "name": "code_in_lower_case",
+   "kind": "Delta",
+   "text": "ID;RiskClass;Bucket;Qualifier;SubType;Tenor;Sensitivity;Comment\nG1;girr;EUR;C;YIELD;5;1;\n",
+   "expected": [
+    "CSV-CODE|2|1|RiskClass"
+   ],
+   "records": 1
+  },
+  {
+   "name": "code_with_spaces",
+   "kind": "Delta",
+   "text": "ID;RiskClass;Bucket;Qualifier;SubType;Tenor;Sensitivity;Comment\nG1; GIRR;EUR;C;YIELD;5;1;\n",
+   "expected": [
+    "CSV-SPACES|2|1|RiskClass"
+   ],
+   "records": 1
+  },
+  {
+   "name": "number_with_spaces",
+   "kind": "Delta",
+   "text": "ID;RiskClass;Bucket;Qualifier;SubType;Tenor;Sensitivity;Comment\nG1;GIRR;EUR;C;YIELD;5;1 ;\n",
+   "expected": [
+    "CSV-SPACES|2|1|Sensitivity"
+   ],
+   "records": 1
+  },
+  {
+   "name": "number_forms",
+   "kind": "Delta",
+   "text": "ID;RiskClass;Bucket;Qualifier;SubType;Tenor;Sensitivity;Comment\nN1;EQ;5;IDX;SPOT;;1,5;\nN2;EQ;5;IDX;SPOT;;+1;\nN3;EQ;5;IDX;SPOT;;01;\nN4;EQ;5;IDX;SPOT;;1.;\nN5;EQ;5;IDX;SPOT;;.5;\nN6;EQ;5;IDX;SPOT;;1 000;\nN7;EQ;5;IDX;SPOT;;1234567890123456;\nN8;EQ;5;IDX;SPOT;;1e400;\nN9;EQ;5;IDX;SPOT;;NaN;\nN10;EQ;5;IDX;SPOT;;Inf;\nN11;EQ;5;IDX;SPOT;;0x10;\nN12;EQ;5;IDX;SPOT;;1e-400;\nN13;EQ;5;IDX;SPOT;;1e5;\nN14;EQ;5;IDX;SPOT;;-0.5;\nN15;EQ;5;IDX;SPOT;;1E+05;\nN16;EQ;5;IDX;SPOT;;0;\nN17;EQ;5;IDX;SPOT;;-0;\nN18;EQ;5;IDX;SPOT;;123456789012345;\nN19;EQ;5;IDX;SPOT;;0.000000000000001;\nN20;EQ;5;IDX;SPOT;;12.50;\n",
+   "expected": [
+    "CSV-NUMBER|2|1|Sensitivity",
+    "CSV-NUMBER|3|2|Sensitivity",
+    "CSV-NUMBER|4|3|Sensitivity",
+    "CSV-NUMBER|5|4|Sensitivity",
+    "CSV-NUMBER|6|5|Sensitivity",
+    "CSV-NUMBER|7|6|Sensitivity",
+    "CSV-NUMBER|8|7|Sensitivity",
+    "CSV-NUMBER|9|8|Sensitivity",
+    "CSV-NUMBER|10|9|Sensitivity",
+    "CSV-NUMBER|11|10|Sensitivity",
+    "CSV-NUMBER|12|11|Sensitivity",
+    "CSV-NUMBER|13|12|Sensitivity"
+   ],
+   "records": 20
+  },
+  {
+   "name": "text_formula_prefixes",
+   "kind": "Delta",
+   "text": "ID;RiskClass;Bucket;Qualifier;SubType;Tenor;Sensitivity;Comment\n@x;GIRR;EUR;C;YIELD;5;1;\nG2;CSR_NS;3;-ISSUER;BOND;5;1;\nG3;GIRR;EUR;C;YIELD;5;1;=SUM(A1)\nG4;EQ;+5;IDX;SPOT;;1;\n",
+   "expected": [
+    "CSV-FORMULA|2|1|ID",
+    "CSV-FORMULA|3|2|Qualifier",
+    "CSV-FORMULA|4|3|Comment",
+    "CSV-FORMULA|5|4|Bucket"
+   ],
+   "records": 4
+  },
+  {
+   "name": "text_is_kept_as_written",
+   "kind": "Delta",
+   "text": "ID;RiskClass;Bucket;Qualifier;SubType;Tenor;Sensitivity;Comment\n007;EQ;5;IDX 1E5;SPOT;;1;  two spaces  \n",
+   "expected": [],
+   "records": 1,
+   "first_record": [
+    "007",
+    "EQ",
+    "5",
+    "IDX 1E5",
+    "SPOT",
+    "",
+    "1",
+    "  two spaces  "
+   ]
+  },
+  {
+   "name": "quoted_fields",
+   "kind": "Delta",
+   "text": "ID;RiskClass;Bucket;Qualifier;SubType;Tenor;Sensitivity;Comment\n\"G;1\";\"GIRR\";\"EUR\";\"curve \"\"A\"\"\";YIELD;\"5\";1;\"\"\n",
+   "expected": [],
+   "records": 1,
+   "first_record": [
+    "G;1",
+    "GIRR",
+    "EUR",
+    "curve \"A\"",
+    "YIELD",
+    "5",
+    "1",
+    ""
+   ]
+  },
+  {
+   "name": "quoted_line_break",
+   "kind": "Delta",
+   "text": "ID;RiskClass;Bucket;Qualifier;SubType;Tenor;Sensitivity;Comment\nG1;GIRR;EUR;C;YIELD;5;1;\"two\n lines\"\nG2;GIRR;EUR;C;YIELD;10;1;\n",
+   "expected": [
+    "CSV-CONTROL|2|1|Comment"
+   ],
+   "records": 2
+  },
+  {
+   "name": "quote_inside_unquoted_field",
+   "kind": "Delta",
+   "text": "ID;RiskClass;Bucket;Qualifier;SubType;Tenor;Sensitivity;Comment\nG1;GIRR;EU\"R;C;YIELD;5;1;\n",
+   "expected": [
+    "CSV-SYNTAX|2|0|"
+   ]
+  },
+  {
+   "name": "text_after_closing_quote",
+   "kind": "Delta",
+   "text": "ID;RiskClass;Bucket;Qualifier;SubType;Tenor;Sensitivity;Comment\nG1;\"GIRR\"x;EUR;C;YIELD;5;1;\n",
+   "expected": [
+    "CSV-SYNTAX|2|0|"
+   ]
+  },
+  {
+   "name": "unclosed_quote",
+   "kind": "Delta",
+   "text": "ID;RiskClass;Bucket;Qualifier;SubType;Tenor;Sensitivity;Comment\nG1;GIRR;EUR;C;YIELD;5;1;\"open\nG2;GIRR;EUR;C;YIELD;5;1;\n",
+   "expected": [
+    "CSV-SYNTAX|2|0|"
+   ]
+  },
+  {
+   "name": "bare_carriage_return",
+   "kind": "Delta",
+   "text": "ID;RiskClass;Bucket;Qualifier;SubType;Tenor;Sensitivity;Comment\nG1;GIRR;EUR;C;YIELD;5;1;\rG2;GIRR;EUR;C;YIELD;5;1;\n",
+   "expected": [
+    "CSV-SYNTAX|2|0|"
+   ]
+  },
+  {
+   "name": "invalid_utf8",
+   "kind": "Delta",
+   "hex": "49443b5269736b436c6173733b4275636b65743b5175616c69666965723b537562547970653b54656e6f723b53656e73697469766974793b436f6d6d656e740a47313b474952523b4555523bff3b5949454c443b353b313b0a",
+   "expected": [
+    "CSV-ENCODING|2|0|"
+   ],
+   "variants": false
+  },
+  {
+   "name": "overlong_utf8",
+   "kind": "Delta",
+   "hex": "49443b5269736b436c6173733b4275636b65743b5175616c69666965723b537562547970653b54656e6f723b53656e73697469766974793b436f6d6d656e740a47313b474952523b4555523bc0af3b5949454c443b353b313b0a",
+   "expected": [
+    "CSV-ENCODING|2|0|"
+   ],
+   "variants": false
+  },
+  {
+   "name": "nul_character",
+   "kind": "Delta",
+   "hex": "49443b5269736b436c6173733b4275636b65743b5175616c69666965723b537562547970653b54656e6f723b53656e73697469766974793b436f6d6d656e740a47313b474952523b4555523b43003b5949454c443b353b313b0a",
+   "expected": [
+    "CSV-ENCODING|2|0|"
+   ],
+   "variants": false
+  },
+  {
+   "name": "second_byte_order_mark",
+   "kind": "Delta",
+   "hex": "efbbbfefbbbf49443b5269736b436c6173733b4275636b65743b5175616c69666965723b537562547970653b54656e6f723b53656e73697469766974793b436f6d6d656e740a",
+   "expected": [
+    "CSV-ENCODING|1|0|"
+   ],
+   "variants": false
+  },
+  {
+   "name": "too_many_records",
+   "kind": "Delta",
+   "text": "ID;RiskClass;Bucket;Qualifier;SubType;Tenor;Sensitivity;Comment\nG1;GIRR;EUR;C;YIELD;5;1;\nG2;GIRR;EUR;C;YIELD;5;1;\nG3;GIRR;EUR;C;YIELD;5;1;\n",
+   "expected": [
+    "CSV-TOO-MANY-RECORDS|0|0|"
+   ],
+   "max_records": 2
+  },
+  {
+   "name": "records_at_the_limit",
+   "kind": "Delta",
+   "text": "ID;RiskClass;Bucket;Qualifier;SubType;Tenor;Sensitivity;Comment\nG1;GIRR;EUR;C;YIELD;5;1;\nG2;GIRR;EUR;C;YIELD;5;1;\n",
+   "expected": [],
+   "records": 2,
+   "max_records": 2
+  },
+  {
+   "name": "too_large",
+   "kind": "Delta",
+   "text": "ID;RiskClass;Bucket;Qualifier;SubType;Tenor;Sensitivity;Comment\n",
+   "expected": [
+    "CSV-TOO-LARGE|0|0|"
+   ],
+   "variants": false,
+   "max_bytes": 10
+  },
+  {
+   "name": "too_long_text",
+   "kind": "Delta",
+   "text": "ID;RiskClass;Bucket;Qualifier;SubType;Tenor;Sensitivity;Comment\nG1;GIRR;EUR;C;YIELD;5;1;xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n",
+   "expected": [
+    "CSV-TOO-LONG|2|1|Comment"
+   ],
+   "records": 1
+  },
+  {
+   "name": "text_at_the_length_limit",
+   "kind": "Delta",
+   "text": "ID;RiskClass;Bucket;Qualifier;SubType;Tenor;Sensitivity;Comment\nG1;GIRR;EUR;C;YIELD;5;1;xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n",
+   "expected": [],
+   "records": 1
+  },
+  {
+   "name": "unicode_text",
+   "kind": "Delta",
+   "text": "ID;RiskClass;Bucket;Qualifier;SubType;Tenor;Sensitivity;Comment\nÜ1;COM;3A;Brent Zürich €;Rotterdam;;5;naïve ✓\n",
+   "expected": [],
+   "records": 1,
+   "first_record": [
+    "Ü1",
+    "COM",
+    "3A",
+    "Brent Zürich €",
+    "Rotterdam",
+    "",
+    "5",
+    "naïve ✓"
+   ]
+  },
+  {
+   "name": "findings_in_column_order",
+   "kind": "Delta",
+   "text": "ID;RiskClass;Bucket;Qualifier;SubType;Tenor;Sensitivity;Comment\nG1;Girr;EUR;C;YIELD;5,0;;\n=G2;GIRR;EUR;C;YIELD;5;1;\n",
+   "expected": [
+    "CSV-CODE|2|1|RiskClass",
+    "CSV-NUMBER|2|1|Tenor",
+    "CSV-REQUIRED|2|1|Sensitivity",
+    "CSV-FORMULA|3|2|ID"
+   ],
+   "records": 2
+  },
+  {
+   "name": "valid_vega",
+   "kind": "Vega",
+   "text": "ID;RiskClass;Bucket;Qualifier;SubType;OptionMaturity;UnderlyingMaturity;Sensitivity;Comment\nV1;GIRR;EUR;EUR-ESTR;YIELD;1;5;250000;\nV2;EQ;5;IDX;SPOT;0.5;;-1000;\n",
+   "expected": [],
+   "records": 2
+  },
+  {
+   "name": "vega_required_maturity",
+   "kind": "Vega",
+   "text": "ID;RiskClass;Bucket;Qualifier;SubType;OptionMaturity;UnderlyingMaturity;Sensitivity;Comment\nV1;EQ;5;IDX;SPOT;;;-1000;\n",
+   "expected": [
+    "CSV-REQUIRED|2|1|OptionMaturity"
+   ],
+   "records": 1
+  },
+  {
+   "name": "valid_curvature",
+   "kind": "Curvature",
+   "text": "ID;RiskClass;Bucket;Qualifier;SubType;CVR_Up;CVR_Down;RefReportingCcy;Comment\nK1;FX;USD;;;-10;20;TRUE;\nK2;EQ;5;IDX;SPOT;1;2;;\nK3;GIRR;EUR;;YIELD;1;2;FALSE;\n",
+   "expected": [],
+   "records": 3
+  },
+  {
+   "name": "curvature_flag_in_lower_case",
+   "kind": "Curvature",
+   "text": "ID;RiskClass;Bucket;Qualifier;SubType;CVR_Up;CVR_Down;RefReportingCcy;Comment\nK1;FX;USD;;;-10;20;True;\n",
+   "expected": [
+    "CSV-CODE|2|1|RefReportingCcy"
+   ],
+   "records": 1
+  },
+  {
+   "name": "valid_drc",
+   "kind": "DRC",
+   "text": "ID;Obligor;Bucket;CreditQuality;Seniority;Notional;MarketValue;Maturity;LGD;Comment\nD1;OBLIGOR A;CORPORATE;BBB;SENIOR;1000000;980000;2.5;;\nD2;SOVEREIGN X;SOVEREIGN;AA;SENIOR;-500000;-510000;;0.75;hedge\n",
+   "expected": [],
+   "records": 2
+  },
+  {
+   "name": "drc_required_obligor",
+   "kind": "DRC",
+   "text": "ID;Obligor;Bucket;CreditQuality;Seniority;Notional;MarketValue;Maturity;LGD;Comment\nD1;;CORPORATE;BBB;SENIOR;1000000;980000;;;\n",
+   "expected": [
+    "CSV-REQUIRED|2|1|Obligor"
+   ],
+   "records": 1
+  },
+  {
+   "name": "valid_rrao",
+   "kind": "RRAO",
+   "text": "ID;Category;GrossNotional;Comment\nR1;EXOTIC;1000000;\nR2;OTHER;0;none\n",
+   "expected": [],
+   "records": 2
+  },
+  {
+   "name": "rrao_negative_notional_is_left_to_the_validation",
+   "kind": "RRAO",
+   "text": "ID;Category;GrossNotional;Comment\nR1;OTHER;-5;\n",
+   "expected": [],
+   "records": 1
+  }
+ ]
+}

@@ -7,6 +7,13 @@ Unreleased describe integrated work, not a published version.
 
 ### Added
 
+- The format of the CSV files that will load the five input sheets, first step of the CSV import
+  with staging, validation and commit (#524). [`docs/csv/format.md`](docs/csv/format.md) fixes the
+  encoding, delimiter, quoting, header, numbers, limits and the findings of reading a file;
+  `docs/csv/contract.json` is generated from the input contracts by `tools/csv_contract.py`, which
+  also holds a reference reader. `tests/test_csv_contract.py` runs 50 cases through it, each as
+  written, with a byte order mark and with CRLF line ends; the VBA reader will have to give the
+  same findings.
 - **Clear inputs**, a command on the ribbon tab next to **Load sample data** (#516). After a
   confirmation it deletes every row of the five input sheets, also below the 200 pre-formatted
   rows, and empties the outputs; headers, header notes, formats, data validation, settings and
