@@ -7,6 +7,18 @@ Unreleased describe integrated work, not a published version.
 
 ### Added
 
+- The credit spread risk of securitizations not in the alternative correlation trading portfolio,
+  the risk class `CSR_SEC_NCTP`, for delta, vega and curvature (#538; CRR Articles 325am to 325ao).
+  The new sheet `P_CSR_SEC` holds the 25 buckets and risk weights of Table 7
+  (`CSR_SEC_NCTP_BUCKETS`) and the correlations (`CSR_SEC_NCTP_PARAMS`): 40% between two tranches,
+  80% between two vertices, 99.9% between a bond and a CDS curve, 0% across buckets. The qualifier of
+  a row is the tranche; the bucket, which follows the credit quality and the sector of the tranche,
+  is an input. Bucket 25, the other sector, takes the sum of the absolute weighted sensitivities and
+  is added to the requirement of the risk class outside the square root while `OTHER_ADDED` is
+  `TRUE`, for vega and curvature too; `Out_Buckets` marks it `ADDED`. `VEGA_RW` weighs the class at
+  100%. The sample has six delta, one vega and two curvature rows of the class, and the in-workbook
+  regression test has 64 items. `CSR_SEC_CTP` rows are still rejected (#539). The readings are the
+  seventh [interpretation](docs/methodology.md#interpretations-and-simplifications-to-review).
 - Five staging sheets, `Import_Delta`, `Import_Vega`, `Import_Curvature`, `Import_DRC` and
   `Import_RRAO`, and the staging step of the CSV import (#526). `CORE_Staging` writes the records the
   reader holds on the sheet of their kind, every value as text in cells set to the text format first,

@@ -118,15 +118,28 @@ def _fx_vega_bucket(currency: str, reporting_ccy: str) -> str:
     return f"{currency}/{reporting_ccy}"
 
 
+def mapped(rows: Iterable[dict[str, str]]) -> list[dict[str, str]]:
+    """The case rows of the risk classes this adapter maps."""
+    return [row for row in rows if row["risk_class"] in RISK_CLASS]
+
+
+def unmapped_rows(case_dir: Path) -> list[str]:
+    """The sensitivity rows of a risk class this adapter does not map, such as CSR_SEC_NCTP."""
+    return [f"{row['id']}: risk class {row['risk_class']} (not mapped)"
+            for name in ("delta.csv", "vega.csv", "curvature.csv")
+            for row in read_csv(case_dir / name) if row["risk_class"] not in RISK_CLASS]
+
+
 def sensitivity_rows(case_dir: Path, reporting_ccy: str) -> list[dict[str, object]]:
-    """Delta, vega and curvature rows of the case in the implementation's format."""
+    """Delta, vega and curvature rows of the case in the implementation's format; the rows of a
+    risk class the adapter does not map are left out (unmapped_rows lists them)."""
     rows: list[dict[str, object]] = []
-    for row in read_csv(case_dir / "delta.csv"):
+    for row in mapped(read_csv(case_dir / "delta.csv")):
         rows.append({"trade_id": row["id"], "risk_class": RISK_CLASS[row["risk_class"]],
                      "measure": "Delta", "bucket": row["bucket"], "qualifier": row["qualifier"],
                      "tenor": row["tenor"], "subtype": _sub_type(row["sub_type"]),
                      "amount": row["sensitivity"]})
-    for row in read_csv(case_dir / "vega.csv"):
+    for row in mapped(read_csv(case_dir / "vega.csv")):
         risk_class = RISK_CLASS[row["risk_class"]]
         bucket = row["bucket"]
         if risk_class == "FX":
@@ -135,7 +148,7 @@ def sensitivity_rows(case_dir: Path, reporting_ccy: str) -> list[dict[str, objec
                      "bucket": bucket, "qualifier": row["qualifier"],
                      "tenor": row["option_maturity"], "underlying_tenor": row["underlying_maturity"],
                      "subtype": _sub_type(row["sub_type"]), "amount": row["sensitivity"]})
-    for row in read_csv(case_dir / "curvature.csv"):
+    for row in mapped(read_csv(case_dir / "curvature.csv")):
         rows.append({"trade_id": row["id"], "risk_class": RISK_CLASS[row["risk_class"]],
                      "measure": "Curvature", "bucket": row["bucket"], "qualifier": row["qualifier"],
                      "subtype": _sub_type(row["sub_type"]), "cvr_up": row["cvr_up"],
@@ -174,7 +187,8 @@ def write_inputs(case_dir: Path, out_dir: Path) -> dict[str, Any]:
               sensitivity_rows(case_dir, settings["reporting_ccy"]))
     write_csv(out_dir / "inputs" / "drc_positions.csv", DRC_COLUMNS, drc)
     write_csv(out_dir / "inputs" / "rrao_positions.csv", RRAO_COLUMNS, rrao_rows(case_dir))
-    return {"regime": options, "unsupported_settings": unsupported, "not_carried": not_carried}
+    return {"regime": options, "unsupported_settings": unsupported,
+            "not_carried": not_carried + unmapped_rows(case_dir)}
 
 
 # --------------------------------------------------------------------------

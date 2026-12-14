@@ -181,7 +181,7 @@ Public Function Test_MeasureRunSizes_Silent() As Long
         If Not mAllAsExpected Then
             Err.Raise vbObjectError + ERR_APP, PROC_NAME, "A run was not OK or its total is not the sample's times the copies: " & Report
         End If
-        If CopySheetRows(GetSheet(SH_IN_DELTA), 1) <> 36 Then
+        If CopySheetRows(GetSheet(SH_IN_DELTA), 1) <> 42 Then
             Err.Raise vbObjectError + ERR_APP, PROC_NAME, "The sample is not back on " & SH_IN_DELTA
         End If
         Test_MeasureRunSizes_Silent = 1

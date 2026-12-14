@@ -77,6 +77,7 @@ Option Private Module
     Public Const SH_P_GENERAL   As String = "P_General"     'General parameters sheet
     Public Const SH_P_GIRR      As String = "P_GIRR"        'GIRR parameters sheet
     Public Const SH_P_CSR       As String = "P_CSR"         'CSR parameters sheet
+    Public Const SH_P_CSR_SEC   As String = "P_CSR_SEC"     'CSR securitization parameters sheet
     Public Const SH_P_EQ        As String = "P_EQ"          'Equity parameters sheet
     Public Const SH_P_COM       As String = "P_COM"         'Commodity parameters sheet
     Public Const SH_P_FX        As String = "P_FX"          'FX parameters sheet
@@ -158,10 +159,11 @@ Option Private Module
     'Risk classes implemented by the SBM engine (in reporting order)
     Public Const RC_GIRR    As String = "GIRR"      'General interest rate risk
     Public Const RC_CSR     As String = "CSR_NS"    'Credit spread risk, non-securitization
+    Public Const RC_CSR_SEC As String = "CSR_SEC_NCTP" 'Credit spread risk, securitization not in the ACTP
     Public Const RC_EQ      As String = "EQ"        'Equity risk
     Public Const RC_COM     As String = "COM"       'Commodity risk
     Public Const RC_FX      As String = "FX"        'Foreign exchange risk
-    Public Const RC_COUNT   As Long = 5             'Number of risk classes
+    Public Const RC_COUNT   As Long = 6             'Number of risk classes
 
     'SBM components
     Public Const COMP_DELTA As Long = 1 'Delta
@@ -200,7 +202,7 @@ Public Function ManagedSheets() As Variant
 '   None
 '
 ' RETURNS
-'   An array of 28 sheet names, starting with Home and ending with README.
+'   An array of 29 sheet names, starting with Home and ending with README.
 '
 ' BEHAVIOR
 '   Builds the array from the SH_* constants.
@@ -226,7 +228,7 @@ Public Function ManagedSheets() As Variant
             SH_IN_DELTA, SH_IN_VEGA, SH_IN_CURV, SH_IN_DRC, SH_IN_RRAO, _
             SH_IMP_DELTA, SH_IMP_VEGA, SH_IMP_CURV, SH_IMP_DRC, SH_IMP_RRAO, _
             SH_OUT_SUMMARY, SH_OUT_CLASS, SH_OUT_BUCKETS, SH_OUT_DRC, SH_LOG, _
-            SH_P_GENERAL, SH_P_GIRR, SH_P_CSR, SH_P_EQ, SH_P_COM, SH_P_FX, _
+            SH_P_GENERAL, SH_P_GIRR, SH_P_CSR, SH_P_CSR_SEC, SH_P_EQ, SH_P_COM, SH_P_FX, _
             SH_P_DRC, SH_P_RRAO, SH_TEST, SH_README)
 
 End Function
@@ -251,7 +253,7 @@ Public Function RiskClassCode(ByVal i As Long) As String
 '   The RC_* code, or an empty string when the position is out of range.
 '
 ' BEHAVIOR
-'   Maps 1 to 5 to GIRR, CSR_NS, EQ, COM and FX.
+'   Maps 1 to 6 to GIRR, CSR_NS, CSR_SEC_NCTP, EQ, COM and FX.
 '
 ' ERROR POLICY
 '   None
@@ -263,7 +265,7 @@ Public Function RiskClassCode(ByVal i As Long) As String
 '   None
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-14
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -276,10 +278,12 @@ Public Function RiskClassCode(ByVal i As Long) As String
             Case 2
                 RiskClassCode = RC_CSR
             Case 3
-                RiskClassCode = RC_EQ
+                RiskClassCode = RC_CSR_SEC
             Case 4
-                RiskClassCode = RC_COM
+                RiskClassCode = RC_EQ
             Case 5
+                RiskClassCode = RC_COM
+            Case 6
                 RiskClassCode = RC_FX
             Case Else
                 RiskClassCode = vbNullString
@@ -455,8 +459,8 @@ Public Function HasNumericBuckets(ByVal rc As String) As Boolean
 '                          TEST FOR NUMBERED BUCKETS
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Returns True for the risk classes whose buckets are numbered: CSR, equity and
-'   commodity.
+'   Returns True for the risk classes whose buckets are numbered: CSR, CSR
+'   securitization, equity and commodity.
 '
 ' WHY THIS EXISTS
 '   GIRR and FX buckets are currency codes, so code that reads a bucket needs to know
@@ -467,10 +471,10 @@ Public Function HasNumericBuckets(ByVal rc As String) As Boolean
 '     Risk class code, one of the RC_* constants
 '
 ' RETURNS
-'   True for RC_CSR, RC_EQ and RC_COM, False for any other value.
+'   True for RC_CSR, RC_CSR_SEC, RC_EQ and RC_COM, False for any other value.
 '
 ' BEHAVIOR
-'   Compares the code with the three numbered risk classes.
+'   Compares the code with the four numbered risk classes.
 '
 ' ERROR POLICY
 '   None
@@ -482,13 +486,13 @@ Public Function HasNumericBuckets(ByVal rc As String) As Boolean
 '   None
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-14
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' RETURN VALUE
 '------------------------------------------------------------------------------
     'Flag the risk classes with numbered buckets
-        HasNumericBuckets = (rc = RC_CSR Or rc = RC_EQ Or rc = RC_COM)
+        HasNumericBuckets = (rc = RC_CSR Or rc = RC_CSR_SEC Or rc = RC_EQ Or rc = RC_COM)
 
 End Function

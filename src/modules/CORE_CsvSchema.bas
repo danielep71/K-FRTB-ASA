@@ -347,11 +347,11 @@ Public Function CsvAllowedValues(ByVal kind As String, ByVal columnName As Strin
     'Return the values of the code column
         Select Case kind & CSV_LIST_SEPARATOR & columnName
             Case "Delta|RiskClass"
-                CsvAllowedValues = "GIRR|CSR_NS|EQ|COM|FX"
+                CsvAllowedValues = "GIRR|CSR_NS|CSR_SEC_NCTP|EQ|COM|FX"
             Case "Vega|RiskClass"
-                CsvAllowedValues = "GIRR|CSR_NS|EQ|COM|FX"
+                CsvAllowedValues = "GIRR|CSR_NS|CSR_SEC_NCTP|EQ|COM|FX"
             Case "Curvature|RiskClass"
-                CsvAllowedValues = "GIRR|CSR_NS|EQ|COM|FX"
+                CsvAllowedValues = "GIRR|CSR_NS|CSR_SEC_NCTP|EQ|COM|FX"
             Case "Curvature|RefReportingCcy"
                 CsvAllowedValues = "TRUE|FALSE"
             Case Else

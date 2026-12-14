@@ -70,6 +70,7 @@
             <button id="goPGeneral" label="P_General" tag="P_General" onAction="Ribbon_GoTo"/>
             <button id="goPGIRR" label="P_GIRR" tag="P_GIRR" onAction="Ribbon_GoTo"/>
             <button id="goPCSR" label="P_CSR" tag="P_CSR" onAction="Ribbon_GoTo"/>
+            <button id="goPCSRSEC" label="P_CSR_SEC" tag="P_CSR_SEC" onAction="Ribbon_GoTo"/>
             <button id="goPEQ" label="P_EQ" tag="P_EQ" onAction="Ribbon_GoTo"/>
             <button id="goPCOM" label="P_COM" tag="P_COM" onAction="Ribbon_GoTo"/>
             <button id="goPFX" label="P_FX" tag="P_FX" onAction="Ribbon_GoTo"/>

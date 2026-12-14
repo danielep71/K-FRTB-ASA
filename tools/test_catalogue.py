@@ -1,4 +1,4 @@
-"""The catalogue of the 55 regression items on Test_Expected (#352).
+"""The catalogue of the 64 regression items on Test_Expected (#352).
 
 update_expected.py writes one row per expected value with the columns Area,
 Description, Source and Source status, so a new item cannot lack a row: an item
@@ -30,6 +30,7 @@ SUMMARY: dict[str, tuple[str, str, str]] = {
 DELTA = {
     "GIRR": "CRR Articles 325l, 325ae-325ag",
     "CSR_NS": "CRR Articles 325ah-325aj",
+    "CSR_SEC_NCTP": "CRR Articles 325am-325ao",
     "EQ": "CRR Articles 325o, 325ap-325ar",
     "COM": "CRR Articles 325p, 325as-325au",
     "FX": "CRR Articles 325q, 325av-325aw",
@@ -39,7 +40,8 @@ VEGA = "CRR Articles 325f, 325ax(2), 325ay(1)-(4)"
 CURVATURE = "CRR Articles 325g, 325ax(4)-(6), 325ay(5)"
 COMPONENT = {"DELTA": "Delta", "VEGA": "Vega", "CURVATURE": "Curvature"}
 SCENARIO = {"LOW": "low", "MEDIUM": "medium", "HIGH": "high"}
-RISK_CLASS = {"GIRR": "GIRR", "CSR_NS": "CSR non-securitization", "EQ": "equity", "COM": "commodity", "FX": "FX"}
+RISK_CLASS = {"GIRR": "GIRR", "CSR_NS": "CSR non-securitization",
+              "CSR_SEC_NCTP": "CSR securitization not in the ACTP", "EQ": "equity", "COM": "commodity", "FX": "FX"}
 
 #: What agreement with the independent reference does and does not show. Every item follows the
 #: CRR (docs/crr3-differences.md).

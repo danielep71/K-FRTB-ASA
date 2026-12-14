@@ -30,12 +30,13 @@
           "presence": "Required",
           "unit": "",
           "sign": "",
-          "accepts": "`GIRR`, `CSR_NS`, `EQ`, `COM` or `FX`",
+          "accepts": "`GIRR`, `CSR_NS`, `CSR_SEC_NCTP`, `EQ`, `COM` or `FX`",
           "default": "",
           "values": {
             "list": [
               "GIRR",
               "CSR_NS",
+              "CSR_SEC_NCTP",
               "EQ",
               "COM",
               "FX"
@@ -54,7 +55,7 @@
           "presence": "Required",
           "unit": "",
           "sign": "",
-          "accepts": "`GIRR` and `FX`: a currency code of three characters; `FX`: not the reporting currency. `CSR_NS`: a label of `CSR_BUCKETS` on `P_CSR`, or the number of a bucket that has sub-buckets. `EQ`: a bucket number of `EQ_BUCKETS` on `P_EQ`. `COM`: a label of `COM_BUCKETS` on `P_COM`. A whole number may be typed as a number or as text",
+          "accepts": "`GIRR` and `FX`: a currency code of three characters; `FX`: not the reporting currency. `CSR_NS`: a label of `CSR_BUCKETS` on `P_CSR`, or the number of a bucket that has sub-buckets. `CSR_SEC_NCTP`: a bucket number of `CSR_SEC_NCTP_BUCKETS` on `P_CSR_SEC`. `EQ`: a bucket number of `EQ_BUCKETS` on `P_EQ`. `COM`: a label of `COM_BUCKETS` on `P_COM`. A whole number may be typed as a number or as text",
           "default": "",
           "values": null,
           "validation": {
@@ -70,7 +71,7 @@
           "presence": "Required, except `GIRR` `INFLATION` and `FX`",
           "unit": "",
           "sign": "",
-          "accepts": "`GIRR` `YIELD`: the curve name. `GIRR` `XCCY`: the currency the basis is over, one of `GIRR_XCCY_BASES` on `P_GIRR` (a table without rows accepts every text). `CSR_NS` and `EQ`: the issuer or index. `COM`: the commodity. `GIRR` `INFLATION`: not read while `INFLATION_RISK_FACTOR` on `P_GIRR` is `CURRENCY`; the inflation curve when it is `CURVE`. `FX`: not read",
+          "accepts": "`GIRR` `YIELD`: the curve name. `GIRR` `XCCY`: the currency the basis is over, one of `GIRR_XCCY_BASES` on `P_GIRR` (a table without rows accepts every text). `CSR_NS` and `EQ`: the issuer or index. `CSR_SEC_NCTP`: the tranche. `COM`: the commodity. `GIRR` `INFLATION`: not read while `INFLATION_RISK_FACTOR` on `P_GIRR` is `CURRENCY`; the inflation curve when it is `CURVE`. `FX`: not read",
           "default": "",
           "values": null,
           "validation": {
@@ -86,8 +87,8 @@
           "presence": "Optional",
           "unit": "",
           "sign": "",
-          "accepts": "`GIRR`: `YIELD`, `INFLATION` or `XCCY`. `CSR_NS`: `BOND` or `CDS`. `EQ`: `SPOT` or `REPO`. `COM`: the delivery location, free text. `FX`: blank",
-          "default": "`GIRR`: `YIELD`. `CSR_NS`: `BOND`. `EQ`: `SPOT`",
+          "accepts": "`GIRR`: `YIELD`, `INFLATION` or `XCCY`. `CSR_NS` and `CSR_SEC_NCTP`: `BOND` or `CDS`. `EQ`: `SPOT` or `REPO`. `COM`: the delivery location, free text. `FX`: blank",
+          "default": "`GIRR`: `YIELD`. `CSR_NS` and `CSR_SEC_NCTP`: `BOND`. `EQ`: `SPOT`",
           "values": {
             "by_risk_class": {
               "GIRR": [
@@ -96,6 +97,10 @@
                 "XCCY"
               ],
               "CSR_NS": [
+                "BOND",
+                "CDS"
+              ],
+              "CSR_SEC_NCTP": [
                 "BOND",
                 "CDS"
               ],
@@ -115,10 +120,10 @@
           "field": "Tenor",
           "caption": "Tenor",
           "type": "number",
-          "presence": "Required for `GIRR` `YIELD` and `CSR_NS`; optional for `COM`",
+          "presence": "Required for `GIRR` `YIELD`, `CSR_NS` and `CSR_SEC_NCTP`; optional for `COM`",
           "unit": "Years",
           "sign": "Zero or more",
-          "accepts": "A number or blank on every row. `GIRR` `YIELD`: a vertex of `GIRR_TENORS`. `CSR_NS`: a vertex of `CSR_TENORS`. `COM`: a vertex of `COM_TENORS`, or 0 or blank for a spot sensitivity. `GIRR` `INFLATION` and `XCCY`, `EQ` and `FX`: not read",
+          "accepts": "A number or blank on every row. `GIRR` `YIELD`: a vertex of `GIRR_TENORS`. `CSR_NS` and `CSR_SEC_NCTP`: a vertex of `CSR_TENORS`. `COM`: a vertex of `COM_TENORS`, or 0 or blank for a spot sensitivity. `GIRR` `INFLATION` and `XCCY`, `EQ` and `FX`: not read",
           "default": "`COM`: 0, which goes to `SPOT_VERTEX` on `P_COM` with a warning",
           "values": null,
           "validation": {
@@ -167,7 +172,7 @@
           "fields": [
             "RiskClass"
           ],
-          "when": "The risk class is `CSR_SEC_NCTP` or `CSR_SEC_CTP`: the securitization classes are outside the scope",
+          "when": "The risk class is `CSR_SEC_CTP`: the correlation trading portfolio is outside the scope",
           "effect": "row-skipped",
           "messages": [
             "Risk class {class} is not implemented in this prototype; row skipped"
@@ -196,7 +201,7 @@
               "rows": [
                 [
                   "E-D02",
-                  "csr_sec_nctp",
+                  "csr_sec_ctp",
                   1,
                   "NAME_X",
                   null,
@@ -208,7 +213,7 @@
                 "row": 0,
                 "reference": "E-D02",
                 "field": "RiskClass",
-                "message": "Risk class CSR_SEC_NCTP is not implemented in this prototype; row skipped"
+                "message": "Risk class CSR_SEC_CTP is not implemented in this prototype; row skipped"
               }
             }
           ]
@@ -389,6 +394,25 @@
                 "reference": "E-D10",
                 "field": "Bucket",
                 "message": "Invalid bucket 'NON-INTEGER 8.5' for EQ; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-D38",
+                  "CSR_SEC_NCTP",
+                  26,
+                  "TRANCHE_X",
+                  null,
+                  5,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-D38",
+                "field": "Bucket",
+                "message": "Invalid bucket '26' for CSR_SEC_NCTP; row skipped"
               }
             }
           ]
@@ -732,7 +756,7 @@
           "fields": [
             "SubType"
           ],
-          "when": "A `CSR_NS` row with any other sub-type",
+          "when": "A `CSR_NS` or `CSR_SEC_NCTP` row with any other sub-type",
           "effect": "row-skipped",
           "messages": [
             "CSR sub-type must be BOND or CDS; row skipped"
@@ -776,6 +800,25 @@
                 "message": "CSR sub-type must be BOND or CDS; row skipped"
               },
               "also": "SBM-CSR-TENOR"
+            },
+            {
+              "rows": [
+                [
+                  "E-D39",
+                  "CSR_SEC_NCTP",
+                  1,
+                  "TRANCHE_X",
+                  "LOAN",
+                  5,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-D39",
+                "field": "SubType",
+                "message": "CSR sub-type must be BOND or CDS; row skipped"
+              }
             }
           ]
         },
@@ -785,7 +828,7 @@
           "fields": [
             "Tenor"
           ],
-          "when": "A `CSR_NS` row whose tenor is not a vertex of `CSR_TENORS`; a blank tenor counts as 0",
+          "when": "A `CSR_NS` or `CSR_SEC_NCTP` row whose tenor is not a vertex of `CSR_TENORS`; a blank tenor counts as 0",
           "effect": "row-skipped",
           "messages": [
             "CSR tenor {tenor} is not a regulatory vertex; row skipped"
@@ -827,6 +870,25 @@
                 "reference": "E-D27",
                 "field": "Tenor",
                 "message": "CSR tenor 0 is not a regulatory vertex; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-D41",
+                  "CSR_SEC_NCTP",
+                  1,
+                  "TRANCHE_X",
+                  "CDS",
+                  4,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-D41",
+                "field": "Tenor",
+                "message": "CSR tenor 4 is not a regulatory vertex; row skipped"
               }
             }
           ]
@@ -1043,7 +1105,7 @@
           "fields": [
             "Qualifier"
           ],
-          "when": "The qualifier is blank on a row that needs it: `GIRR` `YIELD`, `GIRR` `INFLATION` with one risk factor per curve, `CSR_NS`, `EQ` and `COM`",
+          "when": "The qualifier is blank on a row that needs it: `GIRR` `YIELD`, `GIRR` `INFLATION` with one risk factor per curve, `CSR_NS`, `CSR_SEC_NCTP`, `EQ` and `COM`",
           "effect": "row-skipped",
           "messages": [
             "Qualifier (curve, issuer or commodity) is required; row skipped"
@@ -1129,6 +1191,25 @@
                 "field": "Tenor",
                 "message": "Commodity tenor 0 is assigned to the 0.25-year vertex"
               }
+            },
+            {
+              "rows": [
+                [
+                  "E-D40",
+                  "CSR_SEC_NCTP",
+                  1,
+                  null,
+                  "BOND",
+                  5,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-D40",
+                "field": "Qualifier",
+                "message": "Qualifier (curve, issuer or commodity) is required; row skipped"
+              }
             }
           ]
         }
@@ -1213,6 +1294,15 @@
               null,
               null,
               1000
+            ],
+            [
+              "A-D11",
+              "CSR_SEC_NCTP",
+              3,
+              "TRANCHE_X",
+              null,
+              5,
+              1000
             ]
           ],
           "equivalent": [
@@ -1241,6 +1331,15 @@
               "NAME_X",
               "SPOT",
               null,
+              1000
+            ],
+            [
+              "A-D11",
+              "CSR_SEC_NCTP",
+              3,
+              "TRANCHE_X",
+              "BOND",
+              5,
               1000
             ]
           ]
@@ -1388,12 +1487,13 @@
           "presence": "Required",
           "unit": "",
           "sign": "",
-          "accepts": "`GIRR`, `CSR_NS`, `EQ`, `COM` or `FX`",
+          "accepts": "`GIRR`, `CSR_NS`, `CSR_SEC_NCTP`, `EQ`, `COM` or `FX`",
           "default": "",
           "values": {
             "list": [
               "GIRR",
               "CSR_NS",
+              "CSR_SEC_NCTP",
               "EQ",
               "COM",
               "FX"
@@ -1412,7 +1512,7 @@
           "presence": "Required",
           "unit": "",
           "sign": "",
-          "accepts": "`GIRR` and `FX`: a currency code of three characters; `FX`: not the reporting currency. `CSR_NS`: a label of `CSR_BUCKETS` on `P_CSR`, or the number of a bucket that has sub-buckets. `EQ`: a bucket number of `EQ_BUCKETS` on `P_EQ`. `COM`: a label of `COM_BUCKETS` on `P_COM`. A whole number may be typed as a number or as text",
+          "accepts": "`GIRR` and `FX`: a currency code of three characters; `FX`: not the reporting currency. `CSR_NS`: a label of `CSR_BUCKETS` on `P_CSR`, or the number of a bucket that has sub-buckets. `CSR_SEC_NCTP`: a bucket number of `CSR_SEC_NCTP_BUCKETS` on `P_CSR_SEC`. `EQ`: a bucket number of `EQ_BUCKETS` on `P_EQ`. `COM`: a label of `COM_BUCKETS` on `P_COM`. A whole number may be typed as a number or as text",
           "default": "",
           "values": null,
           "validation": {
@@ -1425,10 +1525,10 @@
           "field": "Qualifier",
           "caption": "Qualifier",
           "type": "text",
-          "presence": "Required for `CSR_NS`, `EQ` and `COM`",
+          "presence": "Required for `CSR_NS`, `CSR_SEC_NCTP`, `EQ` and `COM`",
           "unit": "",
           "sign": "",
-          "accepts": "`CSR_NS` and `EQ`: the issuer or index. `COM`: the commodity. `GIRR` `XCCY`: the currency the basis is over, one of `GIRR_XCCY_BASES`. `GIRR` `INFLATION`: as on `In_Delta`. `GIRR` `YIELD` and `FX`: not read",
+          "accepts": "`CSR_NS` and `EQ`: the issuer or index. `CSR_SEC_NCTP`: the tranche. `COM`: the commodity. `GIRR` `XCCY`: the currency the basis is over, one of `GIRR_XCCY_BASES`. `GIRR` `INFLATION`: as on `In_Delta`. `GIRR` `YIELD` and `FX`: not read",
           "default": "",
           "values": null,
           "validation": {
@@ -1444,7 +1544,7 @@
           "presence": "Optional",
           "unit": "",
           "sign": "",
-          "accepts": "`GIRR`: `YIELD`, `INFLATION` or `XCCY`. `CSR_NS`: `BOND` or `CDS`, merged into one risk factor per name. `EQ`: `SPOT`. `COM`: the delivery location, free text, merged per commodity. `FX`: blank",
+          "accepts": "`GIRR`: `YIELD`, `INFLATION` or `XCCY`. `CSR_NS` and `CSR_SEC_NCTP`: `BOND` or `CDS`, merged into one risk factor per name. `EQ`: `SPOT`. `COM`: the delivery location, free text, merged per commodity. `FX`: blank",
           "default": "`GIRR`: `YIELD`",
           "values": {
             "by_risk_class": {
@@ -1454,6 +1554,10 @@
                 "XCCY"
               ],
               "CSR_NS": [
+                "BOND",
+                "CDS"
+              ],
+              "CSR_SEC_NCTP": [
                 "BOND",
                 "CDS"
               ],
@@ -1540,7 +1644,7 @@
           "fields": [
             "RiskClass"
           ],
-          "when": "The risk class is `CSR_SEC_NCTP` or `CSR_SEC_CTP`: the securitization classes are outside the scope",
+          "when": "The risk class is `CSR_SEC_CTP`: the correlation trading portfolio is outside the scope",
           "effect": "row-skipped",
           "messages": [
             "Risk class {class} is not implemented in this prototype; row skipped"
@@ -1570,7 +1674,7 @@
               "rows": [
                 [
                   "E-V02",
-                  "csr_sec_nctp",
+                  "csr_sec_ctp",
                   1,
                   "NAME_X",
                   null,
@@ -1583,7 +1687,7 @@
                 "row": 0,
                 "reference": "E-V02",
                 "field": "RiskClass",
-                "message": "Risk class CSR_SEC_NCTP is not implemented in this prototype; row skipped"
+                "message": "Risk class CSR_SEC_CTP is not implemented in this prototype; row skipped"
               }
             }
           ]
@@ -1772,6 +1876,26 @@
                 "reference": "E-V10",
                 "field": "Bucket",
                 "message": "Invalid bucket 'NON-INTEGER 8.5' for EQ; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-V30",
+                  "CSR_SEC_NCTP",
+                  26,
+                  "TRANCHE_X",
+                  null,
+                  1,
+                  null,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-V30",
+                "field": "Bucket",
+                "message": "Invalid bucket '26' for CSR_SEC_NCTP; row skipped"
               }
             }
           ]
@@ -2162,7 +2286,7 @@
           "fields": [
             "SubType"
           ],
-          "when": "A `CSR_NS` row whose sub-type is not `BOND`, `CDS` or blank",
+          "when": "A `CSR_NS` or `CSR_SEC_NCTP` row whose sub-type is not `BOND`, `CDS` or blank",
           "effect": "row-skipped",
           "messages": [
             "CSR vega sub-type must be BOND, CDS or none; row skipped"
@@ -2184,6 +2308,26 @@
               "logged": {
                 "row": 0,
                 "reference": "E-V25",
+                "field": "SubType",
+                "message": "CSR vega sub-type must be BOND, CDS or none; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-V31",
+                  "CSR_SEC_NCTP",
+                  1,
+                  "TRANCHE_X",
+                  "LOAN",
+                  1,
+                  null,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-V31",
                 "field": "SubType",
                 "message": "CSR vega sub-type must be BOND, CDS or none; row skipped"
               }
@@ -2264,7 +2408,7 @@
           "fields": [
             "Qualifier"
           ],
-          "when": "The qualifier is blank on a `CSR_NS`, `EQ` or `COM` row",
+          "when": "The qualifier is blank on a `CSR_NS`, `CSR_SEC_NCTP`, `EQ` or `COM` row",
           "effect": "row-skipped",
           "messages": [
             "Qualifier (issuer or commodity) is required; row skipped"
@@ -2306,6 +2450,26 @@
               "logged": {
                 "row": 0,
                 "reference": "E-V29",
+                "field": "Qualifier",
+                "message": "Qualifier (issuer or commodity) is required; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-V32",
+                  "CSR_SEC_NCTP",
+                  1,
+                  null,
+                  null,
+                  1,
+                  null,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-V32",
                 "field": "Qualifier",
                 "message": "Qualifier (issuer or commodity) is required; row skipped"
               }
@@ -2474,12 +2638,13 @@
           "presence": "Required",
           "unit": "",
           "sign": "",
-          "accepts": "`GIRR`, `CSR_NS`, `EQ`, `COM` or `FX`",
+          "accepts": "`GIRR`, `CSR_NS`, `CSR_SEC_NCTP`, `EQ`, `COM` or `FX`",
           "default": "",
           "values": {
             "list": [
               "GIRR",
               "CSR_NS",
+              "CSR_SEC_NCTP",
               "EQ",
               "COM",
               "FX"
@@ -2498,7 +2663,7 @@
           "presence": "Required",
           "unit": "",
           "sign": "",
-          "accepts": "`GIRR` and `FX`: a currency code of three characters; `FX`: not the reporting currency. `CSR_NS`: a label of `CSR_BUCKETS` on `P_CSR`, or the number of a bucket that has sub-buckets. `EQ`: a bucket number of `EQ_BUCKETS` on `P_EQ`. `COM`: a label of `COM_BUCKETS` on `P_COM`. A whole number may be typed as a number or as text",
+          "accepts": "`GIRR` and `FX`: a currency code of three characters; `FX`: not the reporting currency. `CSR_NS`: a label of `CSR_BUCKETS` on `P_CSR`, or the number of a bucket that has sub-buckets. `CSR_SEC_NCTP`: a bucket number of `CSR_SEC_NCTP_BUCKETS` on `P_CSR_SEC`. `EQ`: a bucket number of `EQ_BUCKETS` on `P_EQ`. `COM`: a label of `COM_BUCKETS` on `P_COM`. A whole number may be typed as a number or as text",
           "default": "",
           "values": null,
           "validation": {
@@ -2511,10 +2676,10 @@
           "field": "Qualifier",
           "caption": "Qualifier",
           "type": "text",
-          "presence": "Required for `CSR_NS`, `EQ` and `COM`",
+          "presence": "Required for `CSR_NS`, `CSR_SEC_NCTP`, `EQ` and `COM`",
           "unit": "",
           "sign": "",
-          "accepts": "`CSR_NS` and `EQ`: the issuer or index. `COM`: the commodity. `GIRR` and `FX`: not read",
+          "accepts": "`CSR_NS` and `EQ`: the issuer or index. `CSR_SEC_NCTP`: the tranche. `COM`: the commodity. `GIRR` and `FX`: not read",
           "default": "",
           "values": null,
           "validation": {
@@ -2530,7 +2695,7 @@
           "presence": "Optional",
           "unit": "",
           "sign": "",
-          "accepts": "`GIRR`: `YIELD`. `CSR_NS`: `BOND` or `CDS`, merged into one risk factor per issuer. `EQ`: `SPOT`. `COM`: the delivery location, free text, merged per commodity. `FX`: blank",
+          "accepts": "`GIRR`: `YIELD`. `CSR_NS` and `CSR_SEC_NCTP`: `BOND` or `CDS`, merged into one risk factor per issuer. `EQ`: `SPOT`. `COM`: the delivery location, free text, merged per commodity. `FX`: blank",
           "default": "",
           "values": {
             "by_risk_class": {
@@ -2538,6 +2703,10 @@
                 "YIELD"
               ],
               "CSR_NS": [
+                "BOND",
+                "CDS"
+              ],
+              "CSR_SEC_NCTP": [
                 "BOND",
                 "CDS"
               ],
@@ -2629,7 +2798,7 @@
           "fields": [
             "RiskClass"
           ],
-          "when": "The risk class is `CSR_SEC_NCTP` or `CSR_SEC_CTP`: the securitization classes are outside the scope",
+          "when": "The risk class is `CSR_SEC_CTP`: the correlation trading portfolio is outside the scope",
           "effect": "row-skipped",
           "messages": [
             "Risk class {class} is not implemented in this prototype; row skipped"
@@ -2659,7 +2828,7 @@
               "rows": [
                 [
                   "E-C02",
-                  "csr_sec_nctp",
+                  "csr_sec_ctp",
                   1,
                   "NAME_X",
                   null,
@@ -2672,7 +2841,7 @@
                 "row": 0,
                 "reference": "E-C02",
                 "field": "RiskClass",
-                "message": "Risk class CSR_SEC_NCTP is not implemented in this prototype; row skipped"
+                "message": "Risk class CSR_SEC_CTP is not implemented in this prototype; row skipped"
               }
             }
           ]
@@ -2861,6 +3030,26 @@
                 "reference": "E-C10",
                 "field": "Bucket",
                 "message": "Invalid bucket 'NON-INTEGER 8.5' for EQ; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-C25",
+                  "CSR_SEC_NCTP",
+                  26,
+                  "TRANCHE_X",
+                  null,
+                  1000,
+                  800,
+                  null
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-C25",
+                "field": "Bucket",
+                "message": "Invalid bucket '26' for CSR_SEC_NCTP; row skipped"
               }
             }
           ]
@@ -3128,7 +3317,7 @@
           "fields": [
             "SubType"
           ],
-          "when": "A `CSR_NS` row whose sub-type is not `BOND`, `CDS` or blank",
+          "when": "A `CSR_NS` or `CSR_SEC_NCTP` row whose sub-type is not `BOND`, `CDS` or blank",
           "effect": "row-skipped",
           "messages": [
             "CSR curvature sub-type must be BOND, CDS or none; row skipped"
@@ -3150,6 +3339,26 @@
               "logged": {
                 "row": 0,
                 "reference": "E-C21",
+                "field": "SubType",
+                "message": "CSR curvature sub-type must be BOND, CDS or none; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-C26",
+                  "CSR_SEC_NCTP",
+                  1,
+                  "TRANCHE_X",
+                  "LOAN",
+                  1000,
+                  800,
+                  null
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-C26",
                 "field": "SubType",
                 "message": "CSR curvature sub-type must be BOND, CDS or none; row skipped"
               }
@@ -3230,7 +3439,7 @@
           "fields": [
             "Qualifier"
           ],
-          "when": "The qualifier is blank on a `CSR_NS`, `EQ` or `COM` row",
+          "when": "The qualifier is blank on a `CSR_NS`, `CSR_SEC_NCTP`, `EQ` or `COM` row",
           "effect": "row-skipped",
           "messages": [
             "Qualifier (issuer or commodity) is required; row skipped"
@@ -3252,6 +3461,26 @@
               "logged": {
                 "row": 0,
                 "reference": "E-C24",
+                "field": "Qualifier",
+                "message": "Qualifier (issuer or commodity) is required; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-C27",
+                  "CSR_SEC_NCTP",
+                  1,
+                  null,
+                  null,
+                  1000,
+                  800,
+                  null
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-C27",
                 "field": "Qualifier",
                 "message": "Qualifier (issuer or commodity) is required; row skipped"
               }
@@ -4428,7 +4657,7 @@
               "caption": "Risk class",
               "type": "code",
               "unit": "",
-              "meaning": "`GIRR`, `CSR_NS`, `EQ`, `COM` or `FX`; `SBM total` on the last row",
+              "meaning": "`GIRR`, `CSR_NS`, `CSR_SEC_NCTP`, `EQ`, `COM` or `FX`; `SBM total` on the last row",
               "blank": "Never"
             },
             {
@@ -4649,7 +4878,7 @@
               "caption": "Risk class",
               "type": "code",
               "unit": "",
-              "meaning": "`GIRR`, `CSR_NS`, `EQ`, `COM` or `FX`",
+              "meaning": "`GIRR`, `CSR_NS`, `CSR_SEC_NCTP`, `EQ`, `COM` or `FX`",
               "blank": "Never"
             },
             {
@@ -4712,7 +4941,7 @@
               "caption": "Risk class",
               "type": "code",
               "unit": "",
-              "meaning": "`GIRR`, `CSR_NS`, `EQ`, `COM` or `FX`",
+              "meaning": "`GIRR`, `CSR_NS`, `CSR_SEC_NCTP`, `EQ`, `COM` or `FX`",
               "blank": "Never"
             },
             {
@@ -4768,7 +4997,7 @@
               "caption": "Note",
               "type": "code",
               "unit": "",
-              "meaning": "`UP` or `DOWN`: the curvature scenario selected for the bucket. `OTHER`: an other-sector bucket, whose K_b is the sum of the absolute weighted sensitivities. `ALT_SB`: the alternative S_b applied, added after a semicolon when another note is there",
+              "meaning": "`UP` or `DOWN`: the curvature scenario selected for the bucket. `OTHER`: an other-sector bucket, whose K_b is the sum of the absolute weighted sensitivities. `ALT_SB`: the alternative S_b applied, added after a semicolon when another note is there. `ADDED`: an other-sector bucket of `CSR_SEC_NCTP` whose K_b is added to the risk class requirement outside the square root, while `OTHER_ADDED` on `P_CSR_SEC` is `TRUE`; it follows `OTHER` after a semicolon",
               "blank": "For a delta or vega bucket with none of the three"
             }
           ],
@@ -5832,7 +6061,7 @@
             "caption": "Risk class",
             "type": "code",
             "unit": "—",
-            "accepts": "`GIRR`, `CSR_NS`, `EQ`, `COM` or `FX`",
+            "accepts": "`GIRR`, `CSR_NS`, `CSR_SEC_NCTP`, `EQ`, `COM` or `FX`",
             "read": true
           },
           {
@@ -5869,12 +6098,12 @@
               {
                 "edits": [
                   {
-                    "row": 5,
+                    "row": 6,
                     "column": 2,
                     "value": 9
                   }
                 ],
-                "message": "[VEGA_RW] data row 5 (P_General): the risk class EQ and bucket 9 repeat"
+                "message": "[VEGA_RW] data row 6 (P_General): the risk class EQ and bucket 9 repeat"
               },
               {
                 "edits": [
@@ -5910,7 +6139,7 @@
                   {
                     "clear": [
                       1,
-                      8
+                      9
                     ]
                   }
                 ],
@@ -7051,6 +7280,247 @@
                   }
                 ],
                 "message": "[CSR_GAMMA_RATING] data row 2 (P_CSR): the group ANY repeats"
+              }
+            ]
+          }
+        ],
+        "accepted": []
+      },
+      {
+        "sheet": "P_CSR_SEC",
+        "table": "CSR_SEC_NCTP_BUCKETS",
+        "title": "Buckets and delta risk weights, non-ACTP",
+        "kind": "table",
+        "procedure": "CORE_Params.LoadCsrSec",
+        "rows": "One row per bucket, each once; at least one row",
+        "columns": [
+          {
+            "caption": "Bucket",
+            "type": "number",
+            "unit": "—",
+            "accepts": "A whole number from 1 to 999999999: the bucket of the positions that name it",
+            "read": true
+          },
+          {
+            "caption": "Credit quality",
+            "type": "text",
+            "unit": "—",
+            "accepts": "The credit quality group of the bucket; the run does not read it",
+            "read": false
+          },
+          {
+            "caption": "Sector",
+            "type": "text",
+            "unit": "—",
+            "accepts": "The sector of the bucket; the run does not read it",
+            "read": false
+          },
+          {
+            "caption": "Type",
+            "type": "code",
+            "unit": "—",
+            "accepts": "`TRANCHE` for a sector bucket, `OTHER` for the other-sector bucket; any other value stops the run",
+            "read": true
+          },
+          {
+            "caption": "RW",
+            "type": "number",
+            "unit": "Fraction",
+            "accepts": "A number, a risk weight as a fraction: 0.009 is 0.9%. The same weight applies to every vertex",
+            "read": true
+          }
+        ],
+        "keys": [],
+        "rules": [
+          {
+            "procedure": "CORE_Params.LoadCsrSec",
+            "when": "The table has no rows",
+            "messages": [
+              "[CSR_SEC_NCTP_BUCKETS] ({sheet}): the table has no rows"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "clear": [
+                      1,
+                      25
+                    ]
+                  }
+                ],
+                "message": "[CSR_SEC_NCTP_BUCKETS] (P_CSR_SEC): the table has no rows"
+              }
+            ]
+          },
+          {
+            "procedure": "CORE_Params.LoadCsrSec",
+            "when": "A bucket is not a whole number from 1 to 999999999",
+            "messages": [
+              "[CSR_SEC_NCTP_BUCKETS] data row {row} ({sheet}): the bucket '{bucket}' is not a whole number from 1 to 999999999"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "row": 2,
+                    "column": 1,
+                    "value": 0
+                  }
+                ],
+                "message": "[CSR_SEC_NCTP_BUCKETS] data row 2 (P_CSR_SEC): the bucket '0' is not a whole number from 1 to 999999999"
+              },
+              {
+                "edits": [
+                  {
+                    "row": 25,
+                    "column": 1,
+                    "value": 2.5
+                  }
+                ],
+                "message": "[CSR_SEC_NCTP_BUCKETS] data row 25 (P_CSR_SEC): the bucket '2.5' is not a whole number from 1 to 999999999"
+              }
+            ]
+          },
+          {
+            "procedure": "CORE_Params.LoadCsrSec",
+            "when": "A bucket is on two rows",
+            "messages": [
+              "[CSR_SEC_NCTP_BUCKETS] data row {row} ({sheet}): the bucket {bucket} repeats"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "row": 2,
+                    "column": 1,
+                    "value": 1
+                  }
+                ],
+                "message": "[CSR_SEC_NCTP_BUCKETS] data row 2 (P_CSR_SEC): the bucket 1 repeats"
+              }
+            ]
+          },
+          {
+            "procedure": "CORE_Params.LoadCsrSec",
+            "when": "The type of a bucket is neither `TRANCHE` nor `OTHER`, blank included",
+            "messages": [
+              "[CSR_SEC_NCTP_BUCKETS] data row {row} ({sheet}): the type of bucket {bucket} must be TRANCHE or OTHER"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "row": 3,
+                    "column": 4,
+                    "value": "NAME"
+                  }
+                ],
+                "message": "[CSR_SEC_NCTP_BUCKETS] data row 3 (P_CSR_SEC): the type of bucket 3 must be TRANCHE or OTHER"
+              },
+              {
+                "edits": [
+                  {
+                    "row": 25,
+                    "column": 4,
+                    "value": null
+                  }
+                ],
+                "message": "[CSR_SEC_NCTP_BUCKETS] data row 25 (P_CSR_SEC): the type of bucket 25 must be TRANCHE or OTHER"
+              }
+            ]
+          }
+        ],
+        "accepted": []
+      },
+      {
+        "sheet": "P_CSR_SEC",
+        "table": "CSR_SEC_NCTP_PARAMS",
+        "title": "Correlations, non-ACTP",
+        "kind": "key-value",
+        "procedure": "CORE_Params.LoadCsrSec",
+        "rows": "One row per key. The run reads the keys below by name, in any order",
+        "columns": [
+          {
+            "caption": "Code",
+            "type": "code",
+            "unit": "—",
+            "accepts": "The key of the row",
+            "read": true
+          },
+          {
+            "caption": "Value",
+            "type": "value",
+            "unit": "—",
+            "accepts": "The value of the key, as the table of keys below says",
+            "read": true
+          },
+          {
+            "caption": "Reference",
+            "type": "text",
+            "unit": "—",
+            "accepts": "The article the value comes from; the run does not read it",
+            "read": false
+          }
+        ],
+        "keys": [
+          {
+            "key": "RHO_TRANCHE",
+            "type": "number",
+            "unit": "—",
+            "required": true,
+            "default": "—",
+            "accepts": "A number, a correlation as a fraction: 0.4 is 40%. It applies between two tranches, which are two qualifiers"
+          },
+          {
+            "key": "RHO_TENOR",
+            "type": "number",
+            "unit": "—",
+            "required": true,
+            "default": "—",
+            "accepts": "A number, a correlation as a fraction: 0.4 is 40%. It applies between two vertices"
+          },
+          {
+            "key": "RHO_BASIS",
+            "type": "number",
+            "unit": "—",
+            "required": true,
+            "default": "—",
+            "accepts": "A number, a correlation as a fraction: 0.4 is 40%. It applies between a bond curve and a CDS curve"
+          },
+          {
+            "key": "GAMMA",
+            "type": "number",
+            "unit": "—",
+            "required": true,
+            "default": "—",
+            "accepts": "A number, the correlation between two buckets as a fraction"
+          },
+          {
+            "key": "OTHER_ADDED",
+            "type": "flag",
+            "unit": "—",
+            "required": true,
+            "default": "—",
+            "accepts": "`TRUE` adds the requirement of an `OTHER` bucket to the risk class requirement outside the square root; `FALSE` keeps it inside, as for the other risk classes. A Boolean cell, or the text in any case; `YES`, `Y`, `1` and `-1` read as `TRUE`, `NO`, `N` and `0` as `FALSE`; any other value stops the run; a blank value is `FALSE`. The row itself is required"
+          }
+        ],
+        "rules": [
+          {
+            "procedure": "CORE_Params.LoadCsrSec",
+            "when": "The table has no row for `OTHER_ADDED`",
+            "messages": [
+              "[CSR_SEC_NCTP_PARAMS] ({sheet}): OTHER_ADDED is missing"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "row": 5,
+                    "column": 1,
+                    "value": "ADDED"
+                  }
+                ],
+                "message": "[CSR_SEC_NCTP_PARAMS] (P_CSR_SEC): OTHER_ADDED is missing"
               }
             ]
           }

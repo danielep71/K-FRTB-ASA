@@ -72,7 +72,7 @@ def test_the_codes_of_a_fixed_list_are_checked_and_the_others_left_to_the_valida
     contract = csv_contract.load_contract()
     delta = csv_contract.file_spec(contract, "Delta")
     by_name = {column["name"]: column for column in delta["columns"]}
-    assert by_name["RiskClass"]["allowed"] == ["GIRR", "CSR_NS", "EQ", "COM", "FX"]
+    assert by_name["RiskClass"]["allowed"] == ["GIRR", "CSR_NS", "CSR_SEC_NCTP", "EQ", "COM", "FX"]
     # The sub-type of a commodity is a delivery location: free text, checked by risk class later
     assert by_name["SubType"]["type"] == "text" and by_name["SubType"]["validated_later"] == ["values: by risk class"]
     # A value required only on some rows is optional in the file
@@ -87,7 +87,7 @@ def test_a_finding_carries_its_message() -> None:
     text = "ID;RiskClass;Bucket;Qualifier;SubType;Tenor;Sensitivity;Comment\nG1;girr;EUR;C;YIELD;1,5;1;\n"
     result = csv_contract.read_bytes(text.encode(), "Delta")
     messages = {finding.column: finding.message for finding in result.findings}
-    assert messages["RiskClass"] == "'girr' is not one of GIRR, CSR_NS, EQ, COM, FX"
+    assert messages["RiskClass"] == "'girr' is not one of GIRR, CSR_NS, CSR_SEC_NCTP, EQ, COM, FX"
     assert messages["Tenor"].startswith("'1,5' is not a number of the format")
     syntax = csv_contract.read_bytes(b'ID\n"open\n', "RRAO")
     assert syntax.findings[0].message == "A quoted field is not closed"
