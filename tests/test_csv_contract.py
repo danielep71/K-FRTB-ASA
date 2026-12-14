@@ -1,4 +1,4 @@
-"""The CSV format of the five input files and its reference reader (#524)."""
+"""The CSV format of the six input files and its reference reader (#524)."""
 
 from __future__ import annotations
 
@@ -55,7 +55,7 @@ def test_the_contract_is_current_and_follows_the_input_sheets() -> None:
     assert csv_contract.main([]) == 0
     contract = csv_contract.load_contract()
     inputs = {item["sheet"]: item for item in json.loads(csv_contract.CONTRACTS.read_text(encoding="utf-8"))["inputs"]}
-    assert [item["kind"] for item in contract["files"]] == ["Delta", "Vega", "Curvature", "DRC", "RRAO"]
+    assert [item["kind"] for item in contract["files"]] == ["Delta", "Vega", "Curvature", "DRC", "DRC_SEC", "RRAO"]
     for item in contract["files"]:
         columns = inputs[item["sheet"]]["columns"]
         # The columns of a file are the columns of its sheet, in the same order and with the same keys

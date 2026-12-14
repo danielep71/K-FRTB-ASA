@@ -2807,7 +2807,7 @@ Private Function CheckHeaderNotes(ByRef detail As String) As String
 '                            CHECK THE HEADER NOTES
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Checks that every column header of the five input sheets carries a note that explains
+'   Checks that every column header of the six input sheets carries a note that explains
 '   the field (#346), and that Load sample data leaves the notes in place (#425).
 '
 ' WHY THIS EXISTS
@@ -2834,7 +2834,7 @@ Private Function CheckHeaderNotes(ByRef detail As String) As String
 '
 ' DEPENDENCIES
 '   GetSheet, TableCell, LoadSampleData, LAYOUT_HEADER_ROW, SH_IN_DELTA, SH_IN_VEGA,
-'   SH_IN_CURV, SH_IN_DRC, SH_IN_RRAO, mInExcel.
+'   SH_IN_CURV, SH_IN_DRC, SH_IN_DRC_SEC, SH_IN_RRAO, mInExcel.
 '
 ' NOTES
 '   Excel only: LibreOffice keeps the notes in the file, which tests/test_template.py reads,
@@ -2876,7 +2876,7 @@ Private Function CheckHeaderNotes(ByRef detail As String) As String
     'before and after Load sample data rebuilds the sheets
         For Pass = 1 To 2
             If Pass = 2 Then LoadSampleData
-            For Each SheetName In Array(SH_IN_DELTA, SH_IN_VEGA, SH_IN_CURV, SH_IN_DRC, SH_IN_RRAO)
+            For Each SheetName In Array(SH_IN_DELTA, SH_IN_VEGA, SH_IN_CURV, SH_IN_DRC, SH_IN_DRC_SEC, SH_IN_RRAO)
                 Set InputSheet = GetSheet(CStr(SheetName))
                 ColumnIndex = 1
                 Set HeaderCell = TableCell(InputSheet, LAYOUT_HEADER_ROW, ColumnIndex)
@@ -2903,7 +2903,7 @@ Private Function CheckHeaderNotes(ByRef detail As String) As String
 ' RETURN VALUE
 '------------------------------------------------------------------------------
     'Return the problems, or the number of notes on a pass
-        detail = IIf(Problems = vbNullString, NoteCount & " notes on the headers of the five input sheets, " & _
+        detail = IIf(Problems = vbNullString, NoteCount & " notes on the headers of the six input sheets, " & _
             "kept in place by Load sample data", Problems)
         CheckHeaderNotes = IIf(Problems = vbNullString, "PASS", "FAIL")
 

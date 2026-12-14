@@ -41,7 +41,8 @@ Option Explicit
 '   The module also runs in LibreOffice Calc with VBA support for the automated
 '   tests. It needs no references beyond the defaults.
 '
-'   The test leaves Import_RRAO and Import_Delta empty and deletes its file.
+'   The test leaves Import_RRAO, Import_Delta and Import_DRC_SEC empty and deletes its
+'   file.
 '
 ' PUBLIC SURFACE
 '   Test_Staging_Silent, Test_Staging_Report.
@@ -98,9 +99,9 @@ Public Function Test_Staging_Silent() As Long
 '   convert; edits a cell and sees the import refused; undoes the edit; replaces the
 '   edit when asked; makes two writes fail over a formula, a number and rows of another
 '   length and sees the sheet put back; stages a file with its columns in another
-'   order, a file with a header only and a Delta file; and checks the outcomes of a
-'   structural finding, a value too long for a cell, a missing file and an unknown
-'   kind. Empties the sheets and deletes the file at the end.
+'   order, a file with a header only, a Delta file and a DRC_SEC file; and checks the
+'   outcomes of a structural finding, a value too long for a cell, a missing file and an
+'   unknown kind. Empties the sheets and deletes the file at the end.
 '
 ' ERROR POLICY
 '   Raises vbObjectError + ERR_APP at the first difference; the sheets and the file
@@ -129,6 +130,7 @@ Public Function Test_Staging_Silent() As Long
         ClearCsvResult
         ClearStaging KIND_RRAO
         ClearStaging "Delta"
+        ClearStaging "DRC_SEC"
         CheckEmptySheet "start"
     'Stage, edit, refuse, replace and roll back
         CheckFirstLoad
@@ -140,6 +142,7 @@ Public Function Test_Staging_Silent() As Long
     'Leave empty sheets and no file
         ClearStaging KIND_RRAO
         ClearStaging "Delta"
+        ClearStaging "DRC_SEC"
         CheckEmptySheet "end"
         DeleteFile TestFilePath()
 
@@ -541,11 +544,11 @@ Private Sub CheckOtherFiles()
 
 '
 '------------------------------------------------------------------------------
-'               STAGE A HEADER ONLY, A REJECTED FILE AND DELTA
+'          STAGE A HEADER ONLY, A REJECTED FILE, DELTA AND DRC_SEC
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Checks a structural finding, a file with a header only and a file of another
-'   kind.
+'   Checks a structural finding, a file with a header only and files of two other
+'   kinds.
 '
 ' WHY THIS EXISTS
 '   A rejected file writes nothing; a file without records leaves no row; every kind
@@ -559,7 +562,7 @@ Private Sub CheckOtherFiles()
 '
 ' BEHAVIOR
 '   Rejects a file without the column Comment, stages a header only, then stages a
-'   Delta file whose first column is Sensitivity.
+'   Delta file whose first column is Sensitivity and a DRC_SEC file.
 '
 ' ERROR POLICY
 '   Raises at the first difference.
@@ -579,7 +582,7 @@ Private Sub CheckOtherFiles()
 '------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Staging.CheckOtherFiles"
 
-    Dim ws                      As Object       'Import_RRAO, then Import_Delta
+    Dim ws                      As Object       'Import_RRAO, Import_Delta, then Import_DRC_SEC
     Dim MarkBefore              As String       'Fingerprint of the rows before the rejected file
 
 '------------------------------------------------------------------------------
@@ -622,6 +625,26 @@ Private Sub CheckOtherFiles()
         CheckSame "delta: Sensitivity", "-1500.25", CStr(TableCell(ws, FIRST_ROW, 8).Value)
         CheckSame "delta: status", STAGING_LOADED, StagingStatus("Delta")
         CheckSame "delta: RRAO untouched", STAGING_LOADED, StagingStatus(KIND_RRAO)
+
+'------------------------------------------------------------------------------
+' DRC_SEC
+'------------------------------------------------------------------------------
+    'The securitizations of the DRC reach their own sheet; a | in the pool, a blank product and a
+    'negative market value stay the text of the file
+        WriteFile "ID;Portfolio;Pool;Tranche;Bucket;Product;RiskWeight;CreditQuality;MarketValue;Maturity;Cash;Comment" & _
+            vbLf & "S1;NCTP;Q|A;B;RMBS_EUROPE;;0.2;;-1000;0.5;Y;" & vbLf, vbNullString
+        CheckSame "drc_sec", "RESULT=LOADED; records=1; findings=0", ImportCsv_Silent("DRC_SEC", TestFilePath())
+        Set ws = GetSheet(SH_IMP_DRC_SEC)
+        CheckSame "drc_sec: line", "2", CStr(TableCell(ws, FIRST_ROW, 1).Value)
+        CheckSame "drc_sec: Pool", "Q|A", CStr(TableCell(ws, FIRST_ROW, 4).Value)
+        CheckSame "drc_sec: Bucket", "RMBS_EUROPE", CStr(TableCell(ws, FIRST_ROW, 6).Value)
+        CheckTrue "drc_sec: empty Product", IsEmpty(TableCell(ws, FIRST_ROW, 7).Value)
+        CheckSame "drc_sec: RiskWeight", "0.2", CStr(TableCell(ws, FIRST_ROW, 8).Value)
+        CheckTrue "drc_sec: MarketValue as text", VarType(TableCell(ws, FIRST_ROW, 10).Value) = vbString
+        CheckSame "drc_sec: MarketValue", "-1000", CStr(TableCell(ws, FIRST_ROW, 10).Value)
+        CheckSame "drc_sec: Cash", "Y", CStr(TableCell(ws, FIRST_ROW, 12).Value)
+        CheckSame "drc_sec: status", STAGING_LOADED, StagingStatus("DRC_SEC")
+        CheckSame "drc_sec: Delta untouched", STAGING_LOADED, StagingStatus("Delta")
 
 End Sub
 
@@ -684,7 +707,7 @@ Private Sub CheckFailures()
         CheckSame "missing file", "RESULT=FAILED; error=Cannot read the file '" & TestFilePath() & ".missing': ", _
             Left$(Outcome, Len(TestFilePath()) + 54)
         CheckSame "unknown kind", "RESULT=FAILED; error=Unknown kind of CSV file 'rrao': the kinds are " & _
-            "Delta, Vega, Curvature, DRC, RRAO", ImportCsv_Silent("rrao", TestFilePath())
+            "Delta, Vega, Curvature, DRC, DRC_SEC, RRAO", ImportCsv_Silent("rrao", TestFilePath())
     'Staging without a file read
         ClearCsvResult
         On Error Resume Next
@@ -947,6 +970,7 @@ Private Sub CheckEmptySheet(ByVal stepName As String)
         CheckSame stepName & ": fingerprint", vbNullString, CStr(TableCell(ws, STAGING_MARK_ROW, 2).Value)
         CheckTrue stepName & ": no edit", Not StagingHasEdits(KIND_RRAO)
         CheckSame stepName & ": Delta status", STAGING_EMPTY, StagingStatus("Delta")
+        CheckSame stepName & ": DRC_SEC status", STAGING_EMPTY, StagingStatus("DRC_SEC")
 
 End Sub
 

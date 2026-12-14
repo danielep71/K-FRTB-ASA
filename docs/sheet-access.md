@@ -76,10 +76,10 @@ These modules may reach a worksheet; the check does not limit them.
 | --- | --- |
 | `CORE_CsvReader` | The CSV reader: reads the bytes of a CSV file of an input sheet and keeps its records as text, with the findings of the [CSV import format](csv/CSV_CONTRACT.md). It reaches no worksheet |
 | `CORE_CsvSchema` | The CSV import format as constants and functions, generated from `docs/csv/contract.json` by `tools/build_csv_modules.py`. It reaches no worksheet |
-| `CORE_Input` | The input layer: reads the rows of the five input sheets and the tagged tables of `Control` and the `P_*` sheets into arrays for the calculation modules |
+| `CORE_Input` | The input layer: reads the rows of the six input sheets and the tagged tables of `Control` and the `P_*` sheets into arrays for the calculation modules |
 | `CORE_Output` | The output layer: writes what the calculation modules hold in memory to the output sheets: `Results`, `Out_Summary`, `Out_RiskClass`, `Out_Buckets`, `Out_DRC` and the `Log` |
 | `CORE_Sheet` | The sheet layer: looks a sheet up, formats its tables, writes the empty state of an output and opens the write windows that lift and restore the protection, for the two layers, the commands and the builder |
-| `CORE_Staging` | The staging step of the CSV import: writes the records the CSV reader holds, as text, on the staging sheet of their kind (`Import_Delta`, `Import_Vega`, `Import_Curvature`, `Import_DRC`, `Import_RRAO`), keeps a fingerprint of the staged rows and tells whether they changed since their load |
+| `CORE_Staging` | The staging step of the CSV import: writes the records the CSV reader holds, as text, on the staging sheet of their kind (`Import_Delta`, `Import_Vega`, `Import_Curvature`, `Import_DRC`, `Import_DRC_SEC`, `Import_RRAO`), keeps a fingerprint of the staged rows and tells whether they changed since their load |
 | `M_Dev` | Development macros, left out of the production build |
 | `M_Main` | The run, **Validate inputs**, **Clear outputs**, the CSV import commands, the ribbon and the buttons |
 | `M_Setup` | Builds the workbook: the sheets, the default parameters, the sample and the expected values |

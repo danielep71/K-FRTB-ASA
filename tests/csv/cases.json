@@ -595,6 +595,46 @@
    "records": 1
   },
   {
+   "name": "valid_drc_sec",
+   "kind": "DRC_SEC",
+   "text": "ID;Portfolio;Pool;Tranche;Bucket;Product;RiskWeight;CreditQuality;MarketValue;Maturity;Cash;Comment\nS1;NCTP;POOL A;MEZZ 5-10;RMBS_EUROPE;TRANCHED;0.2;;1000000;2.5;Y;\nS2;CTP;INDEX S40;;INDEX S40;NON_TRANCHED;;CQS3;-500000;;;hedge\n",
+   "expected": [],
+   "records": 2,
+   "first_record": [
+    "S1",
+    "NCTP",
+    "POOL A",
+    "MEZZ 5-10",
+    "RMBS_EUROPE",
+    "TRANCHED",
+    "0.2",
+    "",
+    "1000000",
+    "2.5",
+    "Y",
+    ""
+   ]
+  },
+  {
+   "name": "drc_sec_codes_of_a_fixed_list",
+   "kind": "DRC_SEC",
+   "text": "ID;Portfolio;Pool;Tranche;Bucket;Product;RiskWeight;CreditQuality;MarketValue;Maturity;Cash;Comment\nS1;nctp;POOL A;A;CORPORATE;;0.2;;1000;;YES;\n",
+   "expected": [
+    "CSV-CODE|2|1|Portfolio",
+    "CSV-CODE|2|1|Cash"
+   ],
+   "records": 1
+  },
+  {
+   "name": "drc_sec_required_market_value",
+   "kind": "DRC_SEC",
+   "text": "ID;Portfolio;Pool;Tranche;Bucket;Product;RiskWeight;CreditQuality;MarketValue;Maturity;Cash;Comment\nS1;NCTP;POOL A;A;CORPORATE;;0.2;;;;;\n",
+   "expected": [
+    "CSV-REQUIRED|2|1|MarketValue"
+   ],
+   "records": 1
+  },
+  {
    "name": "valid_rrao",
    "kind": "RRAO",
    "text": "ID;Category;GrossNotional;Comment\nR1;EXOTIC;1000000;\nR2;OTHER;0;none\n",

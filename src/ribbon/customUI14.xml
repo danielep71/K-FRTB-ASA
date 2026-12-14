@@ -66,6 +66,7 @@
             <button id="goImportVega" label="Import_Vega" tag="Import_Vega" onAction="Ribbon_GoTo"/>
             <button id="goImportCurvature" label="Import_Curvature" tag="Import_Curvature" onAction="Ribbon_GoTo"/>
             <button id="goImportDRC" label="Import_DRC" tag="Import_DRC" onAction="Ribbon_GoTo"/>
+            <button id="goImportDRCSEC" label="Import_DRC_SEC" tag="Import_DRC_SEC" onAction="Ribbon_GoTo"/>
             <button id="goImportRRAO" label="Import_RRAO" tag="Import_RRAO" onAction="Ribbon_GoTo"/>
             <menuSeparator id="sepGo3" title="Parameters"/>
             <button id="goPGeneral" label="P_General" tag="P_General" onAction="Ribbon_GoTo"/>

@@ -329,6 +329,106 @@
       ]
     },
     {
+      "kind": "DRC_SEC",
+      "sheet": "In_DRC_SEC",
+      "columns": [
+        {
+          "name": "ID",
+          "sheet_header": "ID",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "Portfolio",
+          "sheet_header": "Portfolio",
+          "type": "code",
+          "required": true,
+          "allowed": [
+            "NCTP",
+            "CTP"
+          ]
+        },
+        {
+          "name": "Pool",
+          "sheet_header": "Pool",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "Tranche",
+          "sheet_header": "Tranche",
+          "type": "text",
+          "required": false,
+          "validated_later": [
+            "presence: Required for a tranched product"
+          ]
+        },
+        {
+          "name": "Bucket",
+          "sheet_header": "Bucket",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "Product",
+          "sheet_header": "Product",
+          "type": "code",
+          "required": false,
+          "allowed": [
+            "TRANCHED",
+            "NON_TRANCHED"
+          ]
+        },
+        {
+          "name": "RiskWeight",
+          "sheet_header": "Risk weight",
+          "type": "number",
+          "required": false,
+          "validated_later": [
+            "presence: Required for a tranched product"
+          ]
+        },
+        {
+          "name": "CreditQuality",
+          "sheet_header": "Credit quality",
+          "type": "text",
+          "required": false,
+          "validated_later": [
+            "presence: Required for a non-tranched product",
+            "values: P_DRC.DRC_RW"
+          ]
+        },
+        {
+          "name": "MarketValue",
+          "sheet_header": "Market value",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "Maturity",
+          "sheet_header": "Maturity",
+          "type": "number",
+          "required": false
+        },
+        {
+          "name": "Cash",
+          "sheet_header": "Cash",
+          "type": "code",
+          "required": false,
+          "allowed": [
+            "Y",
+            "N"
+          ]
+        },
+        {
+          "name": "Comment",
+          "sheet_header": "Comment",
+          "type": "text",
+          "required": false
+        }
+      ]
+    },
+    {
       "kind": "RRAO",
       "sheet": "In_RRAO",
       "columns": [

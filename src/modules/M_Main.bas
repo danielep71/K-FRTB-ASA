@@ -76,7 +76,7 @@ Option Explicit
 '   outcome as one text, without a dialog.
 '   ImportCsv_Silent: reads a CSV input file and stages it on the staging sheet of
 '   its kind, without a dialog. ImportDeltaCsv, ImportVegaCsv, ImportCurvatureCsv,
-'   ImportDrcCsv, ImportRraoCsv: the same after a file dialog, with a confirmation
+'   ImportDrcCsv, ImportDrcSecCsv, ImportRraoCsv: the same after a file dialog, with a confirmation
 '   before rows that changed are replaced.
 '   Ribbon_OnLoad, Ribbon_Run, Ribbon_Validate, Ribbon_Clear, Ribbon_LoadSample,
 '   Ribbon_ClearInputs, Ribbon_ResetParams, Ribbon_Export, Ribbon_Test, Ribbon_IsIdle, Ribbon_ToggleNav,
@@ -1816,7 +1816,7 @@ Public Function ReadCsv_Silent(ByVal kind As String, ByVal path As String) As St
 '
 ' INPUTS
 '   kind
-'     Kind of file: Delta, Vega, Curvature, DRC or RRAO
+'     Kind of file: Delta, Vega, Curvature, DRC, DRC_SEC or RRAO
 '
 '   path
 '     Full path of the file
@@ -1895,7 +1895,7 @@ Public Function ImportCsv_Silent(ByVal kind As String, ByVal path As String) As 
 '
 ' INPUTS
 '   kind
-'     Kind of file: Delta, Vega, Curvature, DRC or RRAO
+'     Kind of file: Delta, Vega, Curvature, DRC, DRC_SEC or RRAO
 '
 '   path
 '     Full path of the file
@@ -2130,6 +2130,49 @@ Public Sub ImportDrcCsv()
 
 End Sub
 
+Public Sub ImportDrcSecCsv()
+
+'
+'------------------------------------------------------------------------------
+'                        IMPORT THE DRC_SEC CSV FILE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Asks for a DRC_SEC CSV file, the securitizations of the DRC, and stages it on
+'   Import_DRC_SEC.
+'
+' WHY THIS EXISTS
+'   Each kind of file has its own command, which takes no argument.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Calls ImportCsvAsked with the kind.
+'
+' ERROR POLICY
+'   None of its own: ImportCsvAsked shows an error as a message.
+'
+' DEPENDENCIES
+'   ImportCsvAsked.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RUN
+'------------------------------------------------------------------------------
+    'Import a file of the kind
+        ImportCsvAsked "DRC_SEC"
+
+End Sub
+
 Public Sub ImportRraoCsv()
 
 '
@@ -2182,12 +2225,12 @@ Private Sub ImportCsvAsked(ByVal kind As String)
 '   Asks for a CSV file of a kind, stages it and says what happened.
 '
 ' WHY THIS EXISTS
-'   The five import commands differ by the kind only. A person confirms here, and
+'   The six import commands differ by the kind only. A person confirms here, and
 '   nowhere else, that rows changed since their last load are replaced (#526).
 '
 ' INPUTS
 '   kind
-'     Kind of file: Delta, Vega, Curvature, DRC or RRAO
+'     Kind of file: Delta, Vega, Curvature, DRC, DRC_SEC or RRAO
 '
 ' RETURNS
 '   Nothing

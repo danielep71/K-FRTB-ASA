@@ -19,9 +19,9 @@ from conftest import require_libreoffice  # noqa: E402
 STAGING = ROOT / "src" / "modules" / "CORE_Staging.bas"
 TEST_MODULE = ROOT / "tests" / "modules" / "TEST_Staging.bas"
 MACRO = "TEST_Staging.Test_Staging_Report"
-CHECKS = 180
+CHECKS = 193
 KINDS = {"Delta": "Import_Delta", "Vega": "Import_Vega", "Curvature": "Import_Curvature", "DRC": "Import_DRC",
-         "RRAO": "Import_RRAO"}
+         "DRC_SEC": "Import_DRC_SEC", "RRAO": "Import_RRAO"}
 
 #: Conversions of VBA that follow the regional settings or accept more than the format does
 CONVERSIONS = {"cdbl", "csng", "ccur", "cdec", "cint", "val", "isdate", "cdate", "format", "str", "str$"}
@@ -76,7 +76,7 @@ def test_the_staging_sheets_are_built_and_the_staging_is_checked(tmp_path: Path,
     assert list(files.iterdir()) == []
     book = openpyxl.load_workbook(out)
     names = book.sheetnames
-    assert names[names.index("In_RRAO") + 1:names.index("In_RRAO") + 6] == list(KINDS.values())
+    assert names[names.index("In_RRAO") + 1:names.index("In_RRAO") + 7] == list(KINDS.values())
     for kind, sheet in KINDS.items():
         ws = book[sheet]
         assert [ws.cell(row, 3).value for row in range(5, 10)] == ["File", "Loaded", "Records", "Status", "Fingerprint"]

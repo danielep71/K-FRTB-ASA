@@ -143,7 +143,7 @@ def render_schema(contract: dict[str, Any]) -> str:
         "'", RULE, "' MODULE: CORE_CsvSchema", RULE,
         *_fields([
             ("PURPOSE", [
-                "Holds the format of the five CSV input files for the reader of the workbook: the limits,",
+                "Holds the format of the six CSV input files for the reader of the workbook: the limits,",
                 "the files with their columns, and the findings with their messages.",
             ]),
             ("WHY THIS EXISTS", [

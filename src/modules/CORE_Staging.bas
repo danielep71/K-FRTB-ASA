@@ -142,7 +142,8 @@ Public Function StagingSheetName(ByVal kind As String) As String
 '   None
 '
 ' DEPENDENCIES
-'   SH_IMP_DELTA, SH_IMP_VEGA, SH_IMP_CURV, SH_IMP_DRC, SH_IMP_RRAO (CORE_Config).
+'   SH_IMP_DELTA, SH_IMP_VEGA, SH_IMP_CURV, SH_IMP_DRC, SH_IMP_DRC_SEC, SH_IMP_RRAO
+'   (CORE_Config).
 '
 ' NOTES
 '   None
@@ -164,6 +165,8 @@ Public Function StagingSheetName(ByVal kind As String) As String
                 StagingSheetName = SH_IMP_CURV
             Case "DRC"
                 StagingSheetName = SH_IMP_DRC
+            Case "DRC_SEC"
+                StagingSheetName = SH_IMP_DRC_SEC
             Case "RRAO"
                 StagingSheetName = SH_IMP_RRAO
             Case Else

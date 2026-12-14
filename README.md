@@ -254,7 +254,7 @@ role.
 | --- | --- | --- |
 | 🟦 Navy | `README` | In-workbook guide |
 | 🟨 Gold | `Control`, `In_Delta`, `In_Vega`, `In_Curvature`, `In_DRC`, `In_DRC_SEC`, `In_RRAO`, `P_*` | Settings, inputs and parameters; cream cells are meant to be edited |
-| 🟪 Purple | `Import_Delta`, `Import_Vega`, `Import_Curvature`, `Import_DRC`, `Import_RRAO` | Staging sheets of the CSV import: the records of a file as text, before they reach an input sheet |
+| 🟪 Purple | `Import_Delta`, `Import_Vega`, `Import_Curvature`, `Import_DRC`, `Import_DRC_SEC`, `Import_RRAO` | Staging sheets of the CSV import: the records of a file as text, before they reach an input sheet |
 | 🔷 Blue | `Results`, `Out_Summary`, `Out_RiskClass`, `Out_Buckets`, `Out_DRC`, `Out_DRC_SEC`, `Log` | Outputs, rewritten on every run |
 | 🟩 Green | `Test_Expected` | Regression test of the sample portfolio |
 

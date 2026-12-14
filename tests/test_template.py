@@ -360,7 +360,7 @@ def test_template_staging_records_are_unlocked_line_included():
     the header above the first staged row stay locked."""
     wb = openpyxl.load_workbook(build_template.TEMPLATE)
     staging = [ws for ws in wb if ws.title.startswith("Import_")]
-    assert len(staging) == 5
+    assert len(staging) == 6
     header_row = 11
     for ws in staging:
         header = [c for c in ws[header_row] if (c.column or 0) >= FIRST_COL and c.value not in (None, "")]

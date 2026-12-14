@@ -30,7 +30,7 @@ never copied from the VBA under test.
 | `test_check_excel_script.py` | Offline tests of `tools/Check-FRTB-Excel.ps1` and `.cmd`, and of `tools/compare_templates.py`; the PowerShell tests are skipped without `pwsh` |
 | `test_numeric_contract.py` | Headless LibreOffice runtime regressions for the numeric-text contract and the empty state of the output sheets, also after a run that stops midway (#41, #45, #85); the rules that stop a run are in `test_contracts.py` |
 | `test_csv_contract.py` | The CSV import format: `docs/csv/contract.json` follows the input contracts, and the reference reader gives the findings of every case, as written, with a byte order mark and with CRLF line ends |
-| `test_staging.py` | `TEST_Staging` in LibreOffice passes on a built workbook and leaves the five staging sheets empty; the staging converts no value and the silent import never replaces edited rows (#526) |
+| `test_staging.py` | `TEST_Staging` in LibreOffice passes on a built workbook and leaves the six staging sheets empty; the staging converts no value and the silent import never replaces edited rows (#526) |
 | `test_csv_reader.py` | `CORE_CsvReader` in LibreOffice gives the findings, the values and the messages of the reference reader for every case; the generated modules are current; the reader converts nothing and opens no workbook |
 | `conftest.py` | Shared LibreOffice fixtures |
 | `requirements.in`, `requirements.txt` | Python test dependencies: the direct pins, and the file compiled from them with every package pinned by hash ([Repository checks](../docs/CI.md#reproducible-runs-220)) |

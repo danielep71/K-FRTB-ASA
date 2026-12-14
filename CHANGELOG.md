@@ -50,8 +50,10 @@ Unreleased describe integrated work, not a published version.
   and `DRC`, the sum of the three parts with no diversification, which enters the total. Twelve
   `DRC-SEC-*` rules log every rejected row and group. The sample has ten rows, which add 298,543 to
   the DRC, and the in-workbook regression test has 76 items. The readings are the ninth
-  [interpretation](docs/methodology.md#interpretations-and-simplifications-to-review). The CSV
-  import of `In_DRC_SEC` comes with the second part of #540.
+  [interpretation](docs/methodology.md#interpretations-and-simplifications-to-review). A sixth
+  kind of CSV file, `DRC_SEC`, loads `In_DRC_SEC`: its records are staged on the new sheet
+  `Import_DRC_SEC` by `ImportDrcSecCsv` or `ImportCsv_Silent`, with the ribbon and the navigation
+  bar pointing to it. The `HEADER_NOTES` acceptance check now covers the notes of `In_DRC_SEC`.
 - Five staging sheets, `Import_Delta`, `Import_Vega`, `Import_Curvature`, `Import_DRC` and
   `Import_RRAO`, and the staging step of the CSV import (#526). `CORE_Staging` writes the records the
   reader holds on the sheet of their kind, every value as text in cells set to the text format first,
