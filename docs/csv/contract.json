@@ -38,6 +38,7 @@
             "GIRR",
             "CSR_NS",
             "CSR_SEC_NCTP",
+            "CSR_SEC_CTP",
             "EQ",
             "COM",
             "FX"
@@ -73,7 +74,7 @@
           "type": "number",
           "required": false,
           "validated_later": [
-            "presence: Required for `GIRR` `YIELD`, `CSR_NS` and `CSR_SEC_NCTP`; optional for `COM`",
+            "presence: Required for `GIRR` `YIELD`, `CSR_NS`, `CSR_SEC_NCTP` and `CSR_SEC_CTP`; optional for `COM`",
             "sign: Zero or more"
           ]
         },
@@ -110,6 +111,7 @@
             "GIRR",
             "CSR_NS",
             "CSR_SEC_NCTP",
+            "CSR_SEC_CTP",
             "EQ",
             "COM",
             "FX"
@@ -191,6 +193,7 @@
             "GIRR",
             "CSR_NS",
             "CSR_SEC_NCTP",
+            "CSR_SEC_CTP",
             "EQ",
             "COM",
             "FX"

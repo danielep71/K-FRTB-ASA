@@ -63,7 +63,8 @@ alone gives the same results. This holds for the sample and for the variant.
    `tools/`, and the record of its run links it with the steps to repeat it.
    `tools/compare_benchmark.py` then compares the two results files with the
    tolerance below. An adapter maps the risk classes it was written for: the
-   rows of another class, such as `CSR_SEC_NCTP` since #538, stay out of its
+   rows of another class, such as `CSR_SEC_NCTP` and `CSR_SEC_CTP` since #538
+   and #539, stay out of its
    inputs and are listed under `not_carried` in its `run.json`, and their
    results show as only in mine. The other
    implementation is installed in its own environment at an exact version or

@@ -295,6 +295,58 @@ def test_csr_sec_vega_and_curvature_take_the_tranche_correlation(p):
     assert capital["CSR_SEC_NCTP"]["MEDIUM"] == approx(up)
 
 
+def test_csr_ctp_correlation_is_name_tenor_and_basis(p):
+    # CRR Article 325ak, Table 6: bucket 4 weighs 8% at every vertex. Article 325al(1): the
+    # correlation of Article 325ai, 35% between two names and 65% between two vertices, with a basis
+    # correlation of 99.00%; the qualifier is the issuer of an underlying exposure
+    rows = [["1", "CSR_SEC_CTP", 4, "BANK_X", "BOND", 5, 100_000], ["2", "CSR_SEC_CTP", 4, "BANK_X", "CDS", 3, -50_000],
+            ["3", "CSR_SEC_CTP", 4, "BANK_Y", "BOND", 5, 80_000]]
+    capital, _, _ = run_delta(p, rows)
+    a, b, c = 8_000.0, -4_000.0, 6_400.0
+    radicand = a * a + b * b + c * c + 2 * (0.65 * 0.99 * a * b + 0.35 * a * c + 0.35 * 0.65 * 0.99 * b * c)
+    assert capital["CSR_SEC_CTP"]["MEDIUM"] == approx(math.sqrt(radicand))
+    # Vega: weight 100%; the rows of an issuer and an option maturity are one risk factor;
+    # rho = min(name rho x option maturity rho, 1) (Article 325ay(1) and (2))
+    rows = [["1", "CSR_SEC_CTP", 4, "BANK_X", "BOND", 1, None, 100_000], ["2", "CSR_SEC_CTP", 4, "BANK_X", "CDS", 1, None, 50_000],
+            ["3", "CSR_SEC_CTP", 4, "BANK_Y", None, 5, None, -80_000]]
+    capital, _, _ = ref.sbm_component(p, "VEGA", ref.vega_risk_factors(p, rows))
+    rho = 0.35 * math.exp(-0.01 * 4 / 1)
+    assert capital["CSR_SEC_CTP"]["MEDIUM"] == approx(math.sqrt(150_000**2 + 80_000**2 - 2 * rho * 150_000 * 80_000))
+    # Curvature: the CVRs of an issuer are merged across sub-types; rho is the name rho squared
+    # (Article 325ay(5))
+    rows = [["1", "CSR_SEC_CTP", 4, "BANK_X", "BOND", 10_000, -5_000], ["2", "CSR_SEC_CTP", 4, "BANK_X", "CDS", 2_000, 1_000],
+            ["3", "CSR_SEC_CTP", 4, "BANK_Y", None, -3_000, 6_000]]
+    capital, _, buckets = run_curv(p, rows)
+    assert buckets[("CSR_SEC_CTP", "MEDIUM", "4")][3] == "UP"
+    assert capital["CSR_SEC_CTP"]["MEDIUM"] == approx(math.sqrt(12_000**2 + 2 * 0.35**2 * 12_000 * -3_000))
+
+
+def test_csr_ctp_gamma_takes_the_rating_and_sector_factors(p):
+    # CRR Article 325al(2), which takes Article 325aj: the rating factor is 1 within a credit
+    # quality category of Table 6 and 50% across them (bucket 1 counts with steps 1 to 10); the sector
+    # factor is Table 5, 0% with the other sector
+    assert ref.gamma(p, "CSR_SEC_CTP", "4", "13") == approx(0.5)            # same sector, two categories
+    assert ref.gamma(p, "CSR_SEC_CTP", "4", "5") == approx(0.05)            # same category, Table 5
+    assert ref.gamma(p, "CSR_SEC_CTP", "1", "2") == approx(1.0)             # bucket 1 with steps 1 to 10
+    assert ref.gamma(p, "CSR_SEC_CTP", "1", "11") == approx(0.5)
+    assert ref.gamma(p, "CSR_SEC_CTP", "14", "18") == approx(0.0)
+    rows = [["1", "CSR_SEC_CTP", 4, "BANK_X", "BOND", 5, 100_000], ["2", "CSR_SEC_CTP", 13, "BANK_Z", "BOND", 5, -50_000]]
+    capital, _, _ = run_delta(p, rows)
+    assert capital["CSR_SEC_CTP"]["MEDIUM"] == approx(math.sqrt(8_000**2 + 8_000**2 - 2 * 0.5 * 8_000 * 8_000))
+
+
+def test_csr_ctp_other_bucket_is_a_simple_sum_inside_the_root(p):
+    # Article 325ai(2), through Article 325al(1): K_18 is the sum of |WS|; across buckets bucket 18
+    # stays inside the square root with gamma 0%, as bucket 18 of CSR_NS (no OTHER_ADDED for the ACTP)
+    rows = [["1", "CSR_SEC_CTP", 4, "BANK_X", "BOND", 5, 100_000], ["2", "CSR_SEC_CTP", 18, "OTHER_U", "BOND", 5, 50_000],
+            ["3", "CSR_SEC_CTP", 18, "OTHER_V", "CDS", 1, -30_000]]
+    capital, _, buckets = run_delta(p, rows)
+    assert buckets[("CSR_SEC_CTP", "MEDIUM", "18")][0] == approx(6_500 + 3_900)
+    assert buckets[("CSR_SEC_CTP", "MEDIUM", "18")][3] == "OTHER"
+    for scenario in ref.SCENARIOS:
+        assert capital["CSR_SEC_CTP"][scenario] == approx(math.sqrt(8_000**2 + 10_400**2))
+
+
 # --------------------------------------------------------------------------
 # Equity, commodity and FX delta
 # --------------------------------------------------------------------------

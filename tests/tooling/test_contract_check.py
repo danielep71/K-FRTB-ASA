@@ -474,7 +474,7 @@ class ParameterShape(unittest.TestCase):
 class ParameterTables(unittest.TestCase):
     def test_every_tagged_table_of_the_template_has_a_contract(self) -> None:
         shown = contracts.template_tables(KNOWN["template"])
-        self.assertEqual(len(shown), 31)
+        self.assertEqual(len(shown), 34)
         self.assertEqual(set(shown), {(item["sheet"], item["table"]) for item in DATA["parameters"]["tables"]})
         self.assertEqual({sheet for sheet, _ in shown}, set(traceability.PARAMETER_SHEETS))
 
@@ -556,13 +556,13 @@ class Stops(unittest.TestCase):
     def test_every_error_the_source_raises_is_a_rule(self) -> None:
         written = [item for item in contracts.raised(KNOWN["bodies"])
                    if item["procedure"].split(".")[0] not in contracts.OTHER_CONTRACTS]
-        self.assertEqual(len(written), 75)
+        self.assertEqual(len(written), 84)
         self.assertTrue(all(item["message"] for item in written))
         parameters = DATA["parameters"]
         rules = parameters["stops"] + parameters["other_stops"] + [
             found for item in parameters["tables"] for found in item["rules"]]
         self.assertEqual({item["procedure"] for item in written}, {found["procedure"] for found in rules})
-        self.assertEqual(sum(len(found["messages"]) for found in rules), 75)
+        self.assertEqual(sum(len(found["messages"]) for found in rules), 84)
 
     def test_a_rule_the_source_does_not_raise_fails(self) -> None:
         def change(data: dict[str, Any]) -> None:

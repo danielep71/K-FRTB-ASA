@@ -264,11 +264,37 @@ def test_csr_sec_reconciles_with_the_other_bucket_added_or_inside(lo_default_pat
     assert capital(result, "CSR_SEC_NCTP", "DELTA") == pytest.approx(expected)
 
 
+CSR_CTP_ROWS: dict[str, list[list[Any]]] = {
+    "In_Delta": [["P1", "CSR_SEC_CTP", 4, "BANK_X", "BOND", 5, 100_000], ["P2", "CSR_SEC_CTP", 4, "BANK_X", "CDS", 3, -50_000],
+                 ["P3", "CSR_SEC_CTP", 13, "BANK_Z", None, 5, -50_000], ["P4", "CSR_SEC_CTP", 18, "OTHER_U", "BOND", 5, 50_000],
+                 ["P5", "CSR_SEC_CTP", 18, "OTHER_V", "CDS", 1, -30_000]],
+    "In_Vega": [["P6", "CSR_SEC_CTP", 4, "BANK_X", "BOND", 1, None, 100_000], ["P7", "CSR_SEC_CTP", 4, "BANK_Y", None, 5, None, -80_000],
+                ["P8", "CSR_SEC_CTP", 18, "OTHER_U", None, 1, None, 30_000]],
+    "In_Curvature": [["P9", "CSR_SEC_CTP", 4, "BANK_X", "BOND", 10_000, -5_000, None],
+                     ["P10", "CSR_SEC_CTP", 4, "BANK_Y", "CDS", -3_000, 6_000, None],
+                     ["P11", "CSR_SEC_CTP", 13, "BANK_Z", None, 3_000, -2_000, None]],
+}
+
+
+def test_csr_ctp_reconciles_with_the_rating_and_sector_gamma(lo_default_path, tmp_path):
+    # CRR Articles 325ak and 325al (#539): Table 6 weights, the name, tenor and basis correlations
+    # of Article 325ai with a basis of 99.00%, the gamma of Article 325aj (rating factor 50% between
+    # buckets 4 and 13, same sector), and bucket 18 as a simple sum inside the square root
+    result = run_rows(lo_default_path, tmp_path, "csr-ctp", CSR_CTP_ROWS)
+    assert reconcile(result) == []
+    assert log_rows(result, "ERROR") == []
+    notes = {(r[1], str(r[3])): r[7] for r in sheet_rows(result, "Out_Buckets") if r[0] == "CSR_SEC_CTP" and r[2] == "MEDIUM"}
+    assert notes[("DELTA", "18")] == "OTHER"
+    k4 = math.sqrt(8_000**2 + 4_000**2 - 2 * 0.65 * 0.99 * 8_000 * 4_000)
+    expected = math.sqrt(k4**2 + 8_000**2 + 10_400**2 + 2 * 0.5 * 4_000 * -8_000)
+    assert capital(result, "CSR_SEC_CTP", "DELTA") == pytest.approx(expected)
+
+
 def test_in_workbook_regression_test_passes(lo_default_run):
     ws = lo_default_run["Test_Expected"]
     assert str(ws["C3"].value).startswith("Result: PASS")
     statuses = [r[4] for r in ws.iter_rows(min_row=7, min_col=FIRST_COL, values_only=True) if r[0]]
-    assert len(statuses) == 64 and set(statuses) == {"PASS"}
+    assert len(statuses) == 73 and set(statuses) == {"PASS"}
 
 
 def test_workbook_layout(lo_default_run):

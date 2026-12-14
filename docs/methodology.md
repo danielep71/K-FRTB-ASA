@@ -65,7 +65,7 @@ a number, zero or negative.
 
 | Component | Implemented | Not implemented |
 | --- | --- | --- |
-| SBM risk classes | GIRR, CSR non-securitization, CSR securitization not in the ACTP, equity, commodity, FX | CSR securitization in the ACTP |
+| SBM risk classes | GIRR, CSR non-securitization, CSR securitization not in and in the ACTP, equity, commodity, FX | — |
 | SBM measures | Delta, vega, curvature | Computation of sensitivities and CVRs from pricing models |
 | DRC | Non-securitizations | Securitizations (non-CTP), CTP |
 | RRAO | Exotic and other residual risks | Automatic identification of RRAO instruments |
@@ -74,8 +74,8 @@ Rows for unsupported risk classes are rejected and logged as errors, so a
 missing component is never silently counted as zero. The securitization
 components are in the v1.0 scope since #537. #538 brought the credit spread
 risk of securitizations not in the alternative correlation trading portfolio
-(ACTP), the risk class `CSR_SEC_NCTP`; #539 brings the ACTP (`CSR_SEC_CTP`,
-still rejected) and #540 the default risk charge of securitizations, which
+(ACTP), the risk class `CSR_SEC_NCTP`; #539 the ACTP, the risk class
+`CSR_SEC_CTP`; #540 brings the default risk charge of securitizations, which
 will be added to the DRC of non-securitizations with no diversification
 (CRR Article 325ab(1)). Until then the total above has no securitization
 DRC part.
@@ -102,6 +102,7 @@ those contracts.
 | GIRR | Currency | `YIELD`: curve name. `INFLATION`: not used. `XCCY`: `EUR` or `USD`, the currency the basis is over | `YIELD`, `INFLATION`, `XCCY` | Yield tenors 0.25-30y |
 | CSR_NS | 1-20; delta in bucket 10: `10A` or `10B` | Issuer or index | `BOND`, `CDS` | 0.5, 1, 3, 5, 10y |
 | CSR_SEC_NCTP | 1-25 | Tranche | `BOND`, `CDS` | 0.5, 1, 3, 5, 10y |
+| CSR_SEC_CTP | 1-18 | Issuer of an underlying exposure | `BOND`, `CDS` | 0.5, 1, 3, 5, 10y |
 | EQ | 1-13 | Issuer or index | `SPOT`, `REPO` | n/a |
 | COM | 1-11, with `3A` and `3B` | Commodity | Delivery location | 0.25-30y; 0 (spot) goes to 0.25y |
 | FX | Currency | (= bucket) | n/a | n/a |
@@ -117,6 +118,20 @@ and the sector of the tranche (Article 325am(3) and Table 7), and a tranche
 that fits no sector goes to bucket 25, the other sector. The buckets of
 `CSR_SEC_NCTP_BUCKETS` on `P_CSR_SEC` carry the credit quality and the
 sector as text; the run reads only the type and the risk weight.
+
+A `CSR_SEC_CTP` row stands for the credit spread of one underlying name of
+a position in the ACTP: the risk factors are the credit spread curves of the
+issuers of the underlying exposures, bond or CDS, at the vertices of
+`CSR_TENORS` (CRR Article 325n(3)(a) and (5)(a)), so the qualifier names the
+issuer, and the bond and CDS rows of one issuer at one vertex net into one
+risk factor. The bucket is an input: the bank assigns it from the credit
+quality and the sector of the issuer (Article 325ak and Table 6), and an
+issuer that fits no sector goes to bucket 18, the other sector. The buckets
+of `CSR_SEC_CTP_BUCKETS` on `P_CSR_SEC` carry a rating group and a sector
+group for the correlation across buckets, a type and a risk weight. The
+positions of the ACTP also bear a residual risk (Article 325u(2)(b)(ii)):
+enter it on `In_RRAO` under `OTHER`; the run does not derive it from the
+`CSR_SEC_CTP` rows.
 
 The FX bucket is the currency's ISO code. Onshore and offshore, and
 deliverable and non-deliverable variants of a currency are one risk factor
@@ -231,11 +246,11 @@ If the cross-bucket radicand is negative, the alternative specification
 (Article 325f(8)); `Out_Buckets` marks those rows `ALT_SB` and
 `Out_RiskClass` shows `Y` under `Alternative Sb used`.
 
-The "other sector" buckets (CSR 18, equity 11) use `K_b = sum |WS_k|`, without
-diversification within the bucket (CRR Articles 325ai(2) and 325aq(5)). Across
+The "other sector" buckets (CSR 18, CSR in the ACTP 18, equity 11) use `K_b = sum |WS_k|`, without
+diversification within the bucket (CRR Articles 325ai(2), 325al(1) and 325aq(5)). Across
 buckets they stay inside the square root like every bucket, and `gamma_bc` is
 0% between them and any other bucket: CSR Table 5 gives 0% for bucket 18 (CRR
-Article 325aj), and equity gives 0% where either of the two buckets is
+Article 325aj, which Article 325al(2) applies to the ACTP), and equity gives 0% where either of the two buckets is
 bucket 11 (Article 325ar). Vega takes the same `gamma_bc`
 (Article 325ay(3)) and curvature squares it (Article 325ay(5)), so it stays 0
 in every component and scenario. Bucket 25 of `CSR_SEC_NCTP` is the only
@@ -276,10 +291,11 @@ CVRs of the selected scenario. For the other-sector buckets,
 Within a bucket, vega and curvature use only the dimension their risk
 factors share with delta (CRR Article 325ay; the FAQs of MAR21.94 and
 MAR21.100): the name
-correlation for CSR and equity, the tranche correlation for CSR
-securitization, the commodity correlation for commodity. The sub-type is not
-part of a vega or curvature risk factor of `CSR_NS` or `CSR_SEC_NCTP`: the
-rows of an issuer or a tranche net into one.
+correlation for CSR, CSR in the ACTP and equity, the tranche correlation
+for CSR securitization not in the ACTP, the commodity correlation for
+commodity. The sub-type is not part of a vega or curvature risk factor of
+`CSR_NS`, `CSR_SEC_NCTP` or `CSR_SEC_CTP`: the rows of an issuer or a tranche
+net into one.
 
 ```
 vega:       rho_kl = min(rho_option_maturity x rho_underlying, 1)
@@ -306,6 +322,7 @@ transformed per scenario: high `min(1.25 rho, 1)`, medium `rho`, low
 | GIRR | 1.7%-1.1% by tenor (CRR Article 325ae(1), Table 3); inflation and cross-currency basis 1.6% (Article 325ae(2)); all divided by sqrt(2) for the most liquid currencies and the reporting currency (Article 325ae(3)) | `max(exp(-3% abs(Tk-Tl) / min(Tk,Tl)), 40%)`; x 99.9% across curves; inflation vs yield 40%; cross-currency basis 0% (Article 325af) | 50%; the pairs of `GIRR_GAMMA_PAIRS` take their own value: 80% between the euro and the Danish krone (Article 325ag) |
 | CSR_NS | 0.5%-12% by bucket; bucket 10 1.5% for credit quality step 1 (`10A`) and 2.5% for steps 2 to 3 (`10B`) (CRR Article 325ah, Table 4) | name 35% (indices 80%) x tenor 65% x bond/CDS basis 99.9% (Article 325ai) | rating factor x sector (Article 325aj, Table 5). Rating factor 50% between different credit quality categories, otherwise 100%; 100% with bucket 18; bucket 1 counts as steps 1 to 3 against named buckets, but against the index buckets 19 and 20, and between 19 and 20, it is 50% ([decision O3](crr3-differences.md#open-points)). Each bucket has a rating group on `P_CSR`, and the rating factor is the `CSR_GAMMA_RATING` matrix of the two groups |
 | CSR_SEC_NCTP | 0.8%-3.5% by bucket, the same at every vertex (CRR Article 325am(1), Table 7): buckets 1-8 senior with credit quality steps 1 to 10, 9-16 non-senior with steps 1 to 10, 17-24 steps 11 to 17 and unrated, by sector; bucket 25, the other sector, 3.5% | tranche 40% x tenor 80% x bond/CDS basis 99.9% (Article 325an(1)); bucket 25: `K_b = sum abs(WS_k)` (Article 325an(2)) | 0% (Article 325ao(1)); bucket 25 added outside the square root (Article 325ao(2)) |
+| CSR_SEC_CTP | 2%-16% by bucket, the same at every vertex (CRR Article 325ak, Table 6): buckets 1-10 credit quality steps 1 to 10 (bucket 1, Member State central governments, any credit quality), 11-17 steps 11 to 17 and unrated, by sector; bucket 18, the other sector, 13% | name 35% x tenor 65% x bond/CDS basis 99% (Articles 325al(1) and 325ai); bucket 18: `K_b = sum abs(WS_k)` | rating factor x sector (Articles 325al(2) and 325aj, Table 5). Rating factor 50% between buckets 1-10 and 11-17, otherwise 100%; 100% with bucket 18. Each bucket has a rating group, and the rating factor is the `CSR_SEC_CTP_GAMMA_RATING` matrix of the two groups; the sector factor is `CSR_GAMMA_SECTOR` on `P_CSR` |
 | EQ | Spot 15%-70%, repo spot/100 (CRR Article 325ap, Table 8) | names 15% / 25% / 7.5% / 12.5% / 80% by bucket, for repo in the index buckets too ([decision O4](crr3-differences.md#open-points)); spot vs repo 99.9% (Article 325aq) | 15%; 0% with bucket 11; 75% between 12 and 13; 45% between 12/13 and 1-10 (Article 325ar) |
 | COM | 20%-80% by bucket; EU ETS carbon trading (`3A`) 40%, other carbon trading (`3B`) 60% (CRR Article 325as, Table 9) | commodity (by bucket; 40% for 3, `3A` and `3B`, [decision O5](crr3-differences.md#open-points)) x tenor 99% x delivery location 99.9% (Article 325at). Until December 31, 2029 the tenor correlation of `3A` is 99% / 99.1% (Delegated Regulation (EU) 2026/1221, Article 495r): the column `RHO_TENOR_DIVISOR` of `COM_BUCKETS` holds the divisor of each bucket | 20%; 0% with bucket 11 (Article 325au); `3A` and `3B` count among buckets 1 to 10 |
 | FX | 15% (Article 325av(1)); divided by sqrt(2) for the most liquid pairs (Article 325av(4)); the pairs of `FX_RW_PAIRS` take their own weight: 2.25% for the Danish krone against the euro (Article 325av(3)) | n/a (one risk factor per bucket) | 60% (Article 325aw) |
@@ -527,3 +544,27 @@ workbook takes as inputs. The review led to:
      correlation; curvature squares the tranche correlation, and the
      curvature `K_b` of bucket 25 is that of the other-sector buckets
      (Article 325g(5)).
+8. **Securitizations in the ACTP.** Decided on December 14, 2026 (#539),
+   with the readings of CRR Articles 325ak and 325al below. Each is a
+   parameter or an input, so none is written in the engine code:
+   * the buckets are the 18 of Table 6 (Article 325ak), not the buckets of
+     the non-securitizations that Article 325n(2) names for the delta risk
+     factors; the risk weights are those of Table 6;
+   * Article 325al(1) applies the correlations of Article 325ai, whose
+     name correlation of 35% is set for buckets 1 to 18 of Table 4; I apply
+     it to the 18 buckets of Table 6, with the tenor correlation of 65% and
+     the bond/CDS basis correlation of 99% (`CSR_SEC_CTP_PARAMS`);
+   * Article 325al(2) applies the correlation across buckets of Article
+     325aj: the rating factor takes the two credit quality categories of
+     Table 6, steps 1 to 10 (buckets 1 to 10; bucket 1 counts with them)
+     and steps 11 to 17 (buckets 11 to 17), 50% between them
+     (`CSR_SEC_CTP_GAMMA_RATING`), and the sector factor is Table 5, shared
+     with the non-securitizations (`CSR_GAMMA_SECTOR`);
+   * bucket 18 is an other-sector bucket inside the square root, like
+     bucket 18 of the non-securitizations, with 0% to every other bucket;
+   * vega weighs 100% (Article 325ax(2), Table 1, row `CSR_SEC_CTP` of
+     `VEGA_RW`); a tranche without an implied volatility has no vega row
+     (Article 325s), while its delta and curvature apply; curvature squares
+     the name correlation;
+   * the index treatment of the transitional Article 495t (Delegated
+     Regulation (EU) 2026/1221) is not implemented.

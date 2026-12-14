@@ -22,7 +22,7 @@ DISCRETIONS = ("GIRR_SPECIFIED_CCY_DISCRETION", "FX_SPECIFIED_PAIR_DISCRETION", 
 
 INVALID_ROWS: dict[str, list[list[Any]]] = {
     "In_Delta": [
-        ["X1", "CSR_SEC_CTP", 1, "A", "BOND", 5, 1000],
+        ["X1", "CSR_SEC_CTP", 19, "A", "BOND", 5, 1000],
         ["X2", "GIRR", "EUR", "ESTR", "YIELD", 7, 1000],
         ["X3", "FX", "EUR", "EUR", None, None, 1000],
         ["X4", "EQ", 99, "A", "SPOT", None, 1000],

@@ -5,7 +5,7 @@ differs from Basel MAR21-MAR23, on my v1.0 scope: GIRR, CSR
 non-securitization, equity, commodity and FX; delta, vega and curvature; the
 non-securitization DRC; and the RRAO (#472, steps 1 and 2). The securitizations
 joined the scope in #537, and each step adds its area: CSR securitization not
-in the ACTP (#538). Before #472 the
+in the ACTP (#538) and in the ACTP (#539). Before #472 the
 engine followed Basel MAR21-MAR23 (the parameter sheets `P_*`, the settings
 on `Control` and the methodology of the tag `basel-mar-final`), and the
 column "Engine before #472" describes that engine. Every difference is now
@@ -54,6 +54,7 @@ behavior; a MAR paragraph stays where a reading comes from a Basel FAQ.
 | Area | IDs | Status |
 | --- | --- | --- |
 | CSR securitization not in the ACTP | S1-S2 | Implemented in #538, all as parameters and inputs on `P_CSR_SEC`: `CSR_SEC_NCTP_BUCKETS` holds the 25 buckets and risk weights of Table 7, `CSR_SEC_NCTP_PARAMS` the correlations and `OTHER_ADDED`, which adds bucket 25 outside the square root. S1 stays an input. |
+| CSR securitization in the ACTP | T1-T3 | Implemented in #539, all as parameters and inputs on `P_CSR_SEC`: `CSR_SEC_CTP_BUCKETS` holds the 18 buckets and risk weights of Table 6 with a rating group and a sector group each, `CSR_SEC_CTP_PARAMS` the correlations within a bucket and `CSR_SEC_CTP_GAMMA_RATING` the rating factor; the sector factor is `CSR_GAMMA_SECTOR` on `P_CSR`. The bucket stays an input. |
 | CSR non-securitization | C1-C6 | Implemented: 20 buckets, the sub-buckets `10A` and `10B` for the two risk weights of bucket 10, γ(rating) of Article 325aj with decision O3 as a parameter matrix by rating group (`CSR_GAMMA_RATING`), so no CRR3 rule is written in the engine code, bucket 18 as the other sector. C3 and C4 stay inputs. |
 | GIRR and FX | G1-G4, F1-F3 | Implemented, all as parameters. G1 and F1: the two sqrt(2) settings are on by default, `GIRR_SPECIFIED_CCY` holds Annex I and `FX_SPECIFIED_PAIRS` the 202 pairs of Annex II; the first-order crosses are a key, `FIRST_ORDER_CROSSES`, off. G2: `GIRR_GAMMA_PAIRS`, a correlation per pair of currencies. G3: `INFLATION_RISK_FACTOR` = `CURRENCY`. G4: `GIRR_XCCY_BASES` (EUR, USD); a row with another basis is rejected and logged. F2 and F3: `FX_RW_PAIRS`, a weight or a divisor per pair; no pair with the permission of F3 is entered. |
 | Commodity | M1-M4 | Implemented, all as parameters on `P_COM` and `P_General`. M1 and M2: `COM_BUCKETS` and `COM_GAMMA` hold the buckets by label, with `3A` and `3B`, and decision O5. M3: `COM_TENORS` starts at 0.25 years, and `SPOT_VERTEX` = 0.25 names the vertex of a sensitivity with a tenor of 0 (decision O6); the log records each such row as a warning. M4: the column `RHO_TENOR_DIVISOR` of `COM_BUCKETS`, 99.1% for `3A` and 100% elsewhere. |
@@ -107,6 +108,24 @@ Unchanged: the 24 sector buckets and bucket 25, the risk weights (Table 7
 gives the values of MAR21.64 to MAR21.67), ρ(tranche) 40%, ρ(tenor) 80%,
 ρ(basis) 99.90% (Article 325an(1), MAR21.68), γ = 0% (Article 325ao(1),
 MAR21.70), the tenors of non-securitizations (Article 325n(5)(a)).
+
+### CSR securitization in the ACTP
+
+The engine had no securitization before #538: a `CSR_SEC_CTP` row was
+rejected with `SBM-CLASS-NOT-IMPLEMENTED` until #539. The column "Engine
+before #472" holds the Basel text instead.
+
+| ID | Provision | CRR3 | Engine before #472 | Class |
+| --- | --- | --- | --- | --- |
+| T1 | Buckets and risk weights | 18 buckets by credit quality steps 1 to 10 and 11 to 17 and by sector, with the central governments of Member States in bucket 1 at any credit quality, covered bonds of Member States and of third countries in buckets 9 and 10, and bucket 18 the other sector; risk weights 2% to 16% (Article 325ak, Table 6). Article 325n(2) names the buckets of the non-securitizations for the delta risk factors; I follow Table 6, the table of risk weights. | The 16 buckets of the non-securitizations without the index buckets, investment grade and high yield (MAR21.58 and MAR21.59, Table 6). | Parameter and Input |
+| T2 | Rating factor across buckets | Article 325al(2) applies Article 325aj: 50% between two different credit quality categories. I take the categories of Table 6, steps 1 to 10 (buckets 1 to 10) and steps 11 to 17 (buckets 11 to 17), and 100% with bucket 18. | Investment grade and high yield (MAR21.61, MAR21.57). | Parameter (`CSR_SEC_CTP_GAMMA_RATING`) |
+| T3 | Name correlation | Article 325al(1) applies Article 325ai, whose 35% is set for buckets 1 to 18 of Table 4; I apply it to the 18 buckets of Table 6, which have no index bucket. | 35% (MAR21.60, MAR21.54). | Parameter (`RHO_NAME`) |
+
+Unchanged: ρ(tenor) 65%, ρ(basis) 99% (Article 325al(1), MAR21.60), the
+sector factor of Table 5 (MAR21.57), the other-sector bucket inside the
+square root with γ = 0%, the vega risk weight of 100% (Article 325ax(2)), no
+vega for a tranche without an implied volatility (Article 325s, MAR21.26),
+and the tenors of non-securitizations (Article 325n(5)(a)).
 
 ### Equity
 
@@ -198,8 +217,8 @@ index treatment for correlation trading positions (Article 495t), the
 derogation for small trading books (Article 495u) and a bank-specific
 multiplier (Article 495v). Class: Discretion. The engine offers Articles
 495q and 495v ([decision O9](#open-points)); Article 495t concerns
-correlation trading positions, which #539 brings, and is not offered there
-either.
+correlation trading positions, which #539 brought, and is not offered for
+them either.
 
 ### Not applicable
 
@@ -217,14 +236,12 @@ either.
   MAR21.19-MAR21.25 do, for example a 1% relative shift divided by 0.01 for
   equity spot and vega; the consolidated text shows the formulas of Articles
   325r and 325s as images, and I did not compare them one by one.
-- Securitizations in the ACTP and the default risk of securitizations
-  (Articles 325z-325ad, 325ak-325al): in v1.0 since #537
-  ([scope](SCOPE.md#v1-scope-decisions)) and not implemented yet. #539 and
-  #540 implement them and add their rows to this register, as #538 did for
-  the securitizations not in the ACTP. The
-  default risk weight of Article 325aa(1) is an input per position, and the
-  residual risk of the ACTP (Article 325u(2)(b)(ii)) is entered on `In_RRAO`
-  under `OTHER`.
+- The default risk of securitizations (Articles 325z-325ad): in v1.0 since
+  #537 ([scope](SCOPE.md#v1-scope-decisions)) and not implemented yet. #540
+  implements it and adds its rows to this register, as #538 and #539 did for
+  the credit spread risk of securitizations. The default risk weight of
+  Article 325aa(1) is an input per position, and the residual risk of the
+  ACTP (Article 325u(2)(b)(ii)) is entered on `In_RRAO` under `OTHER`.
 
 <a id="open-points"></a>
 

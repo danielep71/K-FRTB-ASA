@@ -17,8 +17,23 @@ Unreleased describe integrated work, not a published version.
   is added to the requirement of the risk class outside the square root while `OTHER_ADDED` is
   `TRUE`, for vega and curvature too; `Out_Buckets` marks it `ADDED`. `VEGA_RW` weighs the class at
   100%. The sample has six delta, one vega and two curvature rows of the class, and the in-workbook
-  regression test has 64 items. `CSR_SEC_CTP` rows are still rejected (#539). The readings are the
-  seventh [interpretation](docs/methodology.md#interpretations-and-simplifications-to-review).
+  regression test has 64 items. The readings are the seventh
+  [interpretation](docs/methodology.md#interpretations-and-simplifications-to-review).
+- The credit spread risk of securitizations in the alternative correlation trading portfolio, the
+  risk class `CSR_SEC_CTP`, for delta, vega and curvature (#539; CRR Articles 325ak and 325al). A
+  row stands for one issuer of an underlying exposure, bond or CDS, at the vertices of
+  `CSR_TENORS`; the bucket is an input. `P_CSR_SEC` gains three tables: `CSR_SEC_CTP_BUCKETS`, the
+  18 buckets and risk weights of Table 6 with a rating group and a sector group each;
+  `CSR_SEC_CTP_PARAMS`, the correlations of 35% between names, 65% between tenors and 99% between
+  a bond and a CDS curve; and `CSR_SEC_CTP_GAMMA_RATING`, the rating factor across buckets, 50%
+  between buckets 1-10 and 11-17. The sector factor is `CSR_GAMMA_SECTOR` of `P_CSR`. Bucket 18,
+  the other sector, takes the sum of the absolute weighted sensitivities and stays inside the square
+  root with 0% to every other bucket. `VEGA_RW` weighs the class at 100%; a tranche without an
+  implied volatility has no vega row. The rule `SBM-CLASS-NOT-IMPLEMENTED` is gone: every risk
+  class of the drop-down is calculated. The sample has six delta, one vega and one curvature row of
+  the class, and the in-workbook regression test has 73 items. The readings are the eighth
+  [interpretation](docs/methodology.md#interpretations-and-simplifications-to-review); the index
+  treatment of Article 495t is not implemented.
 - Five staging sheets, `Import_Delta`, `Import_Vega`, `Import_Curvature`, `Import_DRC` and
   `Import_RRAO`, and the staging step of the CSV import (#526). `CORE_Staging` writes the records the
   reader holds on the sheet of their kind, every value as text in cells set to the text format first,

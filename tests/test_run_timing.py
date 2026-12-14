@@ -18,5 +18,5 @@ def test_the_measure_scales_the_total_with_the_copies_and_puts_the_sample_back(t
     out = tmp_path / "run-timing.xlsx"
     assert lo_runner.run(out, ["M_Setup.BuildWorkbook", MACRO], expected_results={MACRO: 1}) == []
     book = openpyxl.load_workbook(out)
-    ids = [book["In_Delta"].cell(row, 3).value for row in range(6, 6 + 46)]
-    assert ids[:42] == [f"D{n:03d}" for n in range(1, 43)] and ids[42:] == [None] * 4
+    ids = [book["In_Delta"].cell(row, 3).value for row in range(6, 6 + 52)]
+    assert ids[:48] == [f"D{n:03d}" for n in range(1, 49)] and ids[48:] == [None] * 4
