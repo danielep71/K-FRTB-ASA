@@ -23,7 +23,8 @@ NS = "{http://schemas.microsoft.com/office/2009/07/customui}"
 PWSH = os.environ.get("PWSH") or shutil.which("pwsh")
 CALLBACK_ATTRIBUTES = ("onLoad", "onAction", "getEnabled", "getPressed")
 ICON_DIR = REPO_ROOT / "src" / "ribbon" / "icons"
-ICONS = {"btnRun": "run", "btnValidate": "validate", "btnClear": "clear", "btnSample": "sample", "btnReset": "reset",
+ICONS = {"btnRun": "run", "btnValidate": "validate", "btnClear": "clear", "btnSample": "sample",
+         "btnClearInputs": "clearinputs", "btnReset": "reset",
          "btnExport": "export", "btnTest": "test", "tglNav": "nav", "mnuGoTo": "goto"}
 
 
@@ -63,7 +64,7 @@ def test_the_part_is_valid_and_every_control_has_a_screen_tip():
     assert root.tag == f"{NS}customUI"
     assert root.get("onLoad") == "Ribbon_OnLoad"
     found = controls()
-    assert [c.get("id") for c in found] == ["btnRun", "btnValidate", "btnClear", "btnSample", "btnReset", "btnExport", "btnTest",
+    assert [c.get("id") for c in found] == ["btnRun", "btnValidate", "btnClear", "btnSample", "btnClearInputs", "btnReset", "btnExport", "btnTest",
                                              "tglNav"]
     for control in found:
         assert control.get("screentip") and control.get("supertip"), control.get("id")

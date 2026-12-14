@@ -969,3 +969,70 @@ def test_empty_inputs_give_zero_capital(lo_default_path, tmp_path):
     # All three scenarios are zero: Results notes the tie and reports LOW (#138)
     assert tie_notes(result) == ["Scenario tie (LOW, MEDIUM, HIGH): same SBM total, LOW reported; "
                                  "ties resolve in the order low, medium, high"]
+
+
+# --------------------------------------------------------------------------
+# Clear inputs (#516)
+INPUT_SHEETS = ("In_Delta", "In_Vega", "In_Curvature", "In_DRC", "In_RRAO")
+UNTOUCHED_SHEETS = ("Control", "P_General", "P_GIRR", "P_CSR", "P_EQ", "P_COM", "P_FX", "P_DRC", "P_RRAO")
+
+
+def cell_values(wb, name, min_row=1):
+    """The values of a sheet from column C, without the empty cells at the end of a row and the empty rows at the end."""
+    rows = []
+    for row in wb[name].iter_rows(min_row=min_row, min_col=FIRST_COL, values_only=True):
+        values = list(row)
+        while values and values[-1] in (None, ""):
+            values.pop()
+        rows.append(values)
+    while rows and not rows[-1]:
+        rows.pop()
+    return rows
+
+
+def test_clear_inputs_leaves_no_row_and_a_run_gives_zero(lo_default_path, lo_default_run, tmp_path):
+    # A row below the 200 pre-formatted rows, which a pasted portfolio reaches, goes too
+    wb = openpyxl.load_workbook(lo_default_path)
+    for c, v in enumerate(["X1", "FX", "USD", None, None, None, 1000], start=FIRST_COL):
+        wb["In_Delta"].cell(300, c).value = v
+    source = tmp_path / "clear-in.xlsx"
+    wb.save(source)
+    out = tmp_path / "clear-out.xlsx"
+    assert lo_runner.run(out, ["M_Main.ClearInputs", "M_Main.RunFRTB_Silent"], input_book=source) == []
+    result = openpyxl.load_workbook(out, data_only=True)
+    for name in INPUT_SHEETS:
+        # The frame and the header row stay, and no cell below them holds a value
+        assert cell_values(result, name)[:FIRST_DATA_ROW - 1] == cell_values(lo_default_run, name)[:FIRST_DATA_ROW - 1], name
+        assert cell_values(result, name, FIRST_DATA_ROW) == [], name
+    # The settings and the parameters are not touched
+    for name in UNTOUCHED_SHEETS:
+        assert cell_values(result, name) == cell_values(lo_default_run, name), name
+    summary = {r[0]: r[1] for r in sheet_rows(result, "Out_Summary")}
+    assert summary["TOTAL"] == 0 and summary["SBM"] == 0 and summary["DRC_NONSEC"] == 0 and summary["RRAO"] == 0
+    assert log_rows(result, "ERROR") == [] and log_rows(result, "WARN") == []
+    assert reconcile(result) == []
+
+
+def test_clear_inputs_empties_the_outputs_and_load_sample_data_brings_the_sample_back(lo_default_path, lo_default_run, tmp_path):
+    # The default workbook holds the results of the sample: without a run, Clear inputs leaves none of them
+    cleared = tmp_path / "cleared.xlsx"
+    assert lo_runner.run(cleared, ["M_Main.ClearInputs"], input_book=lo_default_path) == []
+    empty = openpyxl.load_workbook(cleared, data_only=True)
+    assert sheet_rows(lo_default_run, "Out_RiskClass") != []
+    for name in ("Out_Summary", "Out_RiskClass", "Out_Buckets", "Out_DRC"):
+        assert [r for r in sheet_rows(empty, name) if isinstance(r[1], (int, float))] == [], name
+    assert any(v == "No results yet: press Run FRTB-SA." for row in cell_values(empty, "Results") for v in row)
+    # The sample and its result come back, and the regression test passes on them
+    back = tmp_path / "back.xlsx"
+    macros = ["M_Setup.LoadSampleData", "M_Main.RunFRTB_Silent", "TEST_Regression.Test_RunRegression_Silent"]
+    assert lo_runner.run(back, macros, input_book=cleared) == []
+    result = openpyxl.load_workbook(back, data_only=True)
+    for name in INPUT_SHEETS:
+        assert cell_values(result, name) == cell_values(lo_default_run, name), name
+    assert reconcile(result) == []
+    expected = {r[0]: r[1] for r in sheet_rows(lo_default_run, "Out_Summary")}
+    actual = {r[0]: r[1] for r in sheet_rows(result, "Out_Summary")}
+    assert set(actual) == set(expected)
+    assert all(actual[k] == v if isinstance(v, str) else close(actual[k], v) for k, v in expected.items())
+    statuses = {r[4] for r in sheet_rows(result, "Test_Expected") if r[4] in ("PASS", "FAIL")}
+    assert statuses == {"PASS"}

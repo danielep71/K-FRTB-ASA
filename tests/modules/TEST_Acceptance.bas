@@ -3525,7 +3525,8 @@ Private Function CheckProtection(ByRef detail As String) As String
 '   command that ran above, without a password: the input fill marks exactly the
 '   unlocked cells, the input sheets allow inserted rows, sorting and the
 '   autofilter, a script cannot write to a locked cell and can write to an input
-'   cell (#349).
+'   cell (#349). The table columns of an input sheet are unlocked down to the last
+'   row of the sheet, below the input fill too (#517).
 '
 ' WHY THIS EXISTS
 '   The protection is applied and enforced by Excel, so the check runs only in
@@ -3545,9 +3546,12 @@ Private Function CheckProtection(ByRef detail As String) As String
 '     - the sheet contents are not protected
 '     - inserting rows, sorting and filtering are not allowed exactly on the
 '       sheets whose name starts with In_
-'   For each cell of the used range, counts the cells whose locked state equals
+'   For each cell of the used range, down to the last pre-formatted row on an
+'   input sheet, counts the cells whose locked state equals
 '   whether they have the input fill (COLOR_INPUT_CELL), names the first ones up
-'   to MAX_LISTED, and counts the unlocked cells. Then records a problem when the
+'   to MAX_LISTED, and counts the unlocked cells. On an input sheet, records a
+'   problem when the first table cell of the row below the input fill, or of the
+'   last row of the sheet, is locked. Then records a problem when the
 '   workbook structure is not protected, when a sheet is not protected for the
 '   interface only after a write window (ProtectionMode), when a write to the
 '   header of Out_Summary is refused, or when a write to the first data cell of
@@ -3564,7 +3568,7 @@ Private Function CheckProtection(ByRef detail As String) As String
 '   None
 '
 ' UPDATED
-'   2026-11-27
+'   2026-12-14
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -3581,6 +3585,8 @@ Private Function CheckProtection(ByRef detail As String) As String
     Dim UnlockedCount           As Long         'Cells that are not locked
     Dim ListedCells             As String       'Addresses of the first wrong cells found
     Dim IsInputSheet            As Boolean      'True when the sheet name starts with In_
+    Dim CheckedCells            As Object       'Cells whose locked state is compared with their fill
+    Dim LastFilledRow           As Long         'Last pre-formatted row of an input sheet
 
 '------------------------------------------------------------------------------
 ' CHECK HOST
@@ -3608,7 +3614,16 @@ Private Function CheckProtection(ByRef detail As String) As String
                 ManagedSheet.Protection.AllowFiltering <> IsInputSheet Then
                 Problems = Problems & ManagedSheet.Name & " allows the wrong actions; "
             End If
-            For Each CurrentCell In ManagedSheet.UsedRange.Cells
+            Set CheckedCells = ManagedSheet.UsedRange
+            If IsInputSheet Then
+                'Below the input fill the table columns are unlocked without a fill (#517)
+                LastFilledRow = LAYOUT_FIRST_DATA_ROW + INPUT_ROWS - 1
+                Set CheckedCells = Application.Intersect(CheckedCells, ManagedSheet.Range(ManagedSheet.Rows(1), ManagedSheet.Rows(LastFilledRow)))
+                If TableCell(ManagedSheet, LastFilledRow + 1, 1).Locked Or TableCell(ManagedSheet, ManagedSheet.Rows.Count, 1).Locked Then
+                    Problems = Problems & ManagedSheet.Name & " has locked rows below the input fill; "
+                End If
+            End If
+            For Each CurrentCell In CheckedCells.Cells
                 If CurrentCell.Locked = (CurrentCell.Interior.Color = COLOR_INPUT_CELL) Then
                     WrongCount = WrongCount + 1
                     If WrongCount <= MAX_LISTED Then
