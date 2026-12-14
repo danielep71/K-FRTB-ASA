@@ -188,3 +188,26 @@ the parts of the v0.3.0 exit condition not reached, moves here as #473.
 | [#491](https://github.com/danielep71/K-FRTB-ASA/issues/491) | Guards for the shapes of the parameter tables that the run did not check: each stops the run with a message of its own |
 
 The live milestone is authoritative for states.
+
+## 🗓️ Milestones after v0.4.0
+
+On December 14, 2026 I created the milestones that follow v0.4.0 in the plan
+above, with the objective and the exit condition of the plan as their
+description:
+
+| Milestone | Due |
+| --- | --- |
+| [v0.5.0 — Workbook and user workflow](https://github.com/danielep71/K-FRTB-ASA/milestone/7) | February 15, 2027 |
+| [v0.6.0 — Independent validation](https://github.com/danielep71/K-FRTB-ASA/milestone/8) | March 15, 2027 |
+| [v0.7.0 — Operational hardening](https://github.com/danielep71/K-FRTB-ASA/milestone/9) | April 15, 2027 |
+| [v0.9.0 — Release candidate and certification dossier](https://github.com/danielep71/K-FRTB-ASA/milestone/10) | May 15, 2027 |
+| [v1.0.0 - First Release](https://github.com/danielep71/K-FRTB-ASA/milestone/6) | May 31, 2027 |
+
+v0.8.0 has no milestone: it stays reserved, as the plan says.
+
+The import of the input sheets from CSV files, in three steps (staging,
+validation and commit), comes forward from v0.5.0: its issues
+([#524](https://github.com/danielep71/K-FRTB-ASA/issues/524) to
+[#529](https://github.com/danielep71/K-FRTB-ASA/issues/529)) stay in that
+milestone, and I approved on the same day that their pull requests target
+`release/v0.4.0`, so that there is still one integration branch.
