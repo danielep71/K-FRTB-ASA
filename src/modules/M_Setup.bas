@@ -3526,7 +3526,9 @@ Private Sub BuildInputSheet( _
 '   Nothing
 '
 ' BEHAVIOR
-'   Clears the contents and the formats of the sheet (the data validation stays). Writes the
+'   Clears the contents and the formats of the sheet (the data validation stays). Unlocks the
+'   table columns down to the last row of the sheet and locks their cells above the first data
+'   row again. Writes the
 '   frame, widths, header row and a note on each header, formats the input rows as input cells, applies the number
 '   formats and adds the autofilter. Centers the risk class and bucket columns (the second
 '   and third).
@@ -3563,6 +3565,11 @@ Private Sub BuildInputSheet( _
         ClearCells InputSheet
     'Count the columns from the captions
         ColumnCount = UBound(headers) - LBound(headers) + 1
+    'Unlock the table columns down to the last row of the sheet, so a portfolio longer than the
+    'pre-formatted rows can be typed or pasted on the protected sheet, and lock the frame and the
+    'header above the first data row again (#517)
+        InputSheet.Range(TableCell(InputSheet, 1, 1), TableCell(InputSheet, 1, ColumnCount)).EntireColumn.Locked = False
+        InputSheet.Range(TableCell(InputSheet, 1, 1), TableCell(InputSheet, LAYOUT_FIRST_DATA_ROW - 1, ColumnCount)).Locked = True
     'Write the frame and set the column widths
         ApplyFrame InputSheet, sheetName, subtitle, LAYOUT_FIRST_COL + ColumnCount - 1
         SetWidths InputSheet, widths

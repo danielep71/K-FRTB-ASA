@@ -406,6 +406,7 @@ or changed by accident. It is not a security control: anyone can remove it.
 | What | Protection |
 | --- | --- |
 | Cells in the input fill (cream) | Unlocked on every sheet: the `Control` settings, the five input sheets and the values of the `P_*` sheets |
+| Input sheets below the input fill | Unlocked in the table columns down to the last row of the sheet, so a portfolio longer than the 200 pre-formatted rows can be typed or pasted; those rows have no fill and no data validation, and the run reads them all (#517) |
 | Headers, tags, outputs, `Log`, `Test_Expected`, `Home` and `README` | Locked |
 | `In_*` sheets | Also allow inserted rows, sorting and the autofilter |
 | Workbook structure | Locked: a sheet cannot be added, deleted, renamed or moved |

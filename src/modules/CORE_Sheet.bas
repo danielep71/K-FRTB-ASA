@@ -1284,7 +1284,9 @@ Private Sub UnlockInputCells(ByVal ws As Object)
 '   Does nothing for a sheet that is not Control, In_* or P_*. Reads the lock state of
 '   the used range and leaves a sheet with an unlocked cell already alone, so a built
 '   workbook pays one property read. Otherwise unlocks each cell of the sheet whose fill
-'   is COLOR_INPUT_CELL, covering the pre-formatted input rows of an In_* sheet.
+'   is COLOR_INPUT_CELL, covering the pre-formatted input rows of an In_* sheet, and on an
+'   In_* sheet the rows below them in each column of the input fill, down to the last row
+'   of the sheet (#517).
 '
 ' ERROR POLICY
 '   Not handled here; the caller (SetProtection) runs it with errors suppressed.
@@ -1297,7 +1299,7 @@ Private Sub UnlockInputCells(ByVal ws As Object)
 '   range.
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-14
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1309,6 +1311,7 @@ Private Sub UnlockInputCells(ByVal ws As Object)
     Dim LockState               As Variant  'Lock state of the used range; Null when mixed
     Dim LastRow                 As Long     'Last row to test
     Dim LastColumn              As Long     'Last column to test
+    Dim ColumnIndex             As Long     'Column of an input sheet whose rows below the fill are unlocked
 
 '------------------------------------------------------------------------------
 ' SELECT SHEETS
@@ -1338,6 +1341,15 @@ Private Sub UnlockInputCells(ByVal ws As Object)
         For Each InputCell In ws.Range(ws.Cells(1, 1), ws.Cells(LastRow, LastColumn)).Cells
             If InputCell.Interior.Color = COLOR_INPUT_CELL Then InputCell.Locked = False
         Next InputCell
+    'Unlock the rows below the pre-formatted ones in each input column, so a longer portfolio fits
+        If Left$(ws.Name, 3) = "In_" Then
+            For ColumnIndex = 1 To LastColumn
+                If ws.Cells(LAYOUT_FIRST_DATA_ROW, ColumnIndex).Interior.Color = COLOR_INPUT_CELL Then
+                    ws.Range(ws.Cells(LAYOUT_FIRST_DATA_ROW + INPUT_ROWS, ColumnIndex), _
+                        ws.Cells(ws.Rows.Count, ColumnIndex)).Locked = False
+                End If
+            Next ColumnIndex
+        End If
 
 End Sub
 
