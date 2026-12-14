@@ -7,6 +7,12 @@ Unreleased describe integrated work, not a published version.
 
 ### Added
 
+- **Clear inputs**, a command on the ribbon tab next to **Load sample data** (#516). After a
+  confirmation it deletes every row of the five input sheets, also below the 200 pre-formatted
+  rows, and empties the outputs; headers, header notes, formats, data validation, settings and
+  parameters stay. Until now the sample rows had to be deleted by hand on each sheet, and a row
+  left behind was added to the result without a warning. `M_Main.ClearInputs` does the same
+  without a dialog, and the stage `RIBBON_COMMANDS` of the full Excel check runs it.
 - `tools/Update-Workbook-ASA.cmd`, a double-click launcher that updates the checkout to a branch of
   origin (`main` by default) with a fast-forward pull, stops on local changes to tracked files,
   copies an existing `dist\K-FRTB-ASA.xlsm` with a timestamp in its name, and builds a development
@@ -372,6 +378,11 @@ Unreleased describe integrated work, not a published version.
 
 ### Fixed
 
+- The input sheets accept a portfolio longer than the 200 pre-formatted rows (#517). Only the cells
+  in the input fill were unlocked, so on a protected sheet Excel refused a row typed or pasted below
+  row 205. The table columns are now unlocked down to the last row of the sheet, and the frame and
+  the header stay locked; the build, **Load sample data**, **Clear inputs** and the first command in
+  a workbook with every cell locked apply it, and the Excel check `PROTECTION` reads it.
 - The Excel check leaves no Excel open (#509). An instance that did not quit could stay on the
   host, and the next job on the self-hosted runner then waited ten minutes for it and failed. At
   the end of the run, also after a failure, `tools/Check-FRTB-Excel.ps1` gives the Excel instances

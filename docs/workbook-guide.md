@@ -88,8 +88,8 @@ docs/          methodology, workbook guide, validation, assets
 | `src/modules/CORE_Input` | Input layer: `ReadInputRows` reads the rows of an input sheet into an array for a calculation module, and `ReadParameterTables` the tagged tables of `Control` and the `P_*` sheets |
 | `src/modules/CORE_Output` | Output layer: `WriteLog` writes the lines of the run to `Log` when a run or a validation ends, `WriteSbmBucketOutput` and `WriteSbmRiskClassOutput` write `Out_Buckets` and `Out_RiskClass` after the sensitivities-based method is calculated, `WriteDrcOutput` writes `Out_DRC` after the DRC is calculated, and `WriteSummaryOutput` and `WriteResultsOutput` write `Out_Summary` and `Results` after the total is calculated |
 | `src/modules/CORE_Sheet` | Sheet layer: sheet access, table formatting, output placeholders and the write windows that lift and restore the protection |
-| `src/modules/M_Main` | `RunFRTB`, `RunFRTB_Silent`, `ClearOutputs`, `ValidateInputs`, the ribbon callbacks and the button macros |
-| `src/modules/M_Setup` | `BuildWorkbook`, `FinishWorkbook`, `AddNavigationBars`, `ResetParameters`, `LoadSampleData` |
+| `src/modules/M_Main` | `RunFRTB`, `RunFRTB_Silent`, `ClearOutputs`, `ClearInputs`, `ValidateInputs`, the ribbon callbacks and the button macros |
+| `src/modules/M_Setup` | `BuildWorkbook`, `FinishWorkbook`, `AddNavigationBars`, `ResetParameters`, `LoadSampleData`, `ClearInputData` |
 | `src/modules/M_Dev` | `Dev_ExportModules`: export the modules back to their folders |
 | `tests/modules/TEST_Regression` | `Test_RunRegression`, `Test_RunRegression_Silent` |
 | `tests/modules/TEST_Numeric` | `Test_NumericContracts_Silent`: numeric validation and conversion contracts |
@@ -327,8 +327,8 @@ navigation bar when you hide it. They are **Run FRTB-SA**, **Clear outputs** and
 regression test** on `Control`; **Run FRTB-SA** and **Clear outputs** on
 `Results`; **Clear outputs** on `Out_Summary`, `Out_RiskClass`, `Out_Buckets`,
 `Out_DRC` and `Log`; **Run regression test** on `Test_Expected`. `Load sample
-data` and `Reset parameters` have no button, because each overwrites what you
-typed; run them from the macro list. `NAVIGATION` also counts the buttons of
+data`, `Clear inputs` and `Reset parameters` have no button, because each
+overwrites or deletes what you typed; run them from the ribbon tab or the macro list. `NAVIGATION` also counts the buttons of
 every sheet and toggles the bar to read where they sit.
 
 A click shows the button pressed before its macro starts (#436): the button, or
@@ -350,7 +350,8 @@ Every workbook has an **FRTB-ASA** tab: the template carries it and
 `tools\Build-Workbook.ps1` adds it to every file it saves (#346). Its groups:
 **Run** (**Run FRTB-SA**, **Validate inputs**, which lists the findings on
 `Log` without calculating, and **Clear outputs**); **Data** (**Load sample
-data** and **Reset parameters**, each after a confirmation); **Results**
+data**, **Clear inputs**, which deletes every row of the five input sheets and
+empties the outputs, and **Reset parameters**, each after a confirmation); **Results**
 (**Export results**, a new macro-free workbook with `Results`, the `Out_*`
 sheets and `Log` next to this one); **Test** (**Run regression test**); and
 **View** (the navigation bar toggle and a **Go to** menu of every sheet). Each
@@ -413,6 +414,7 @@ or changed by accident. It is not a security control: anyone can remove it.
 | What | Protection |
 | --- | --- |
 | Cells in the input fill (cream) | Unlocked on every sheet: the `Control` settings, the five input sheets and the values of the `P_*` sheets |
+| Input sheets below the input fill | Unlocked in the table columns down to the last row of the sheet, so a portfolio longer than the 200 pre-formatted rows can be typed or pasted; those rows have no fill and no data validation, and the run reads them all (#517) |
 | Headers, tags, outputs, `Log`, `Test_Expected`, `Home` and `README` | Locked |
 | `In_*` sheets | Also allow inserted rows, sorting and the autofilter |
 | Workbook structure | Locked: a sheet cannot be added, deleted, renamed or moved |

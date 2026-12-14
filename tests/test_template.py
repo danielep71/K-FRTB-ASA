@@ -12,7 +12,7 @@ from openpyxl.styles import Protection
 import build_template
 import lo_runner
 from conftest import require_libreoffice
-from test_vba_engine import FIRST_COL, log_rows, reconcile
+from test_vba_engine import FIRST_COL, FIRST_DATA_ROW, log_rows, reconcile
 
 
 def test_template_is_current_and_macro_free():
@@ -332,6 +332,24 @@ def test_template_protects_sheets_and_structure_without_a_password():
     assert unlocked["Control"] == 6 and unlocked["In_Delta"] > 0
     assert all(unlocked[name] == 0 for name in ("Home", "Results", "Log", "Test_Expected", "README")
                + tuple(n for n in unlocked if n.startswith("Out_")))
+
+
+def test_template_input_sheets_are_unlocked_below_the_input_fill():
+    """A portfolio longer than the pre-formatted rows can be typed or pasted (#517): the table columns
+    of every input sheet are unlocked down to the last row, and the frame and the header stay locked."""
+    wb = openpyxl.load_workbook(build_template.TEMPLATE)
+    for name in ("In_Delta", "In_Vega", "In_Curvature", "In_DRC", "In_RRAO"):
+        ws = wb[name]
+        header = [c for c in ws[FIRST_DATA_ROW - 1] if (c.column or 0) >= FIRST_COL and c.value not in (None, "")]
+        assert header and all(c.protection.locked for c in header), name
+        # openpyxl keys a run of identical columns by its first letter, with min and max
+        runs = [(d.min, d.max, d) for d in ws.column_dimensions.values() if d.min is not None and d.max is not None]
+        for cell in header:
+            letter = cell.column_letter
+            covering = [d for low, high, d in runs if low <= cell.column <= high]
+            # A cell below the last row written takes the style of its column
+            assert len(covering) == 1 and not covering[0].protection.locked, (name, letter)
+            assert all(ws.cell(r, cell.column).protection.locked for r in range(1, FIRST_DATA_ROW)), (name, letter)
 
 
 def test_a_workbook_with_every_cell_locked_gets_its_input_cells_unlocked(tmp_path):
