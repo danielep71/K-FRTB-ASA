@@ -37,6 +37,7 @@
           "allowed": [
             "GIRR",
             "CSR_NS",
+            "CSR_SEC_NCTP",
             "EQ",
             "COM",
             "FX"
@@ -72,7 +73,7 @@
           "type": "number",
           "required": false,
           "validated_later": [
-            "presence: Required for `GIRR` `YIELD` and `CSR_NS`; optional for `COM`",
+            "presence: Required for `GIRR` `YIELD`, `CSR_NS` and `CSR_SEC_NCTP`; optional for `COM`",
             "sign: Zero or more"
           ]
         },
@@ -108,6 +109,7 @@
           "allowed": [
             "GIRR",
             "CSR_NS",
+            "CSR_SEC_NCTP",
             "EQ",
             "COM",
             "FX"
@@ -125,7 +127,7 @@
           "type": "text",
           "required": false,
           "validated_later": [
-            "presence: Required for `CSR_NS`, `EQ` and `COM`"
+            "presence: Required for `CSR_NS`, `CSR_SEC_NCTP`, `EQ` and `COM`"
           ]
         },
         {
@@ -188,6 +190,7 @@
           "allowed": [
             "GIRR",
             "CSR_NS",
+            "CSR_SEC_NCTP",
             "EQ",
             "COM",
             "FX"
@@ -205,7 +208,7 @@
           "type": "text",
           "required": false,
           "validated_later": [
-            "presence: Required for `CSR_NS`, `EQ` and `COM`"
+            "presence: Required for `CSR_NS`, `CSR_SEC_NCTP`, `EQ` and `COM`"
           ]
         },
         {

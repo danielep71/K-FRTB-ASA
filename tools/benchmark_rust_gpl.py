@@ -231,16 +231,29 @@ def _base(row: Row, risk_class: str, category: str, reporting_ccy: str) -> dict[
     return out
 
 
+def mapped(rows: Iterable[dict[str, str]]) -> list[dict[str, str]]:
+    """The case rows of the risk classes this adapter maps."""
+    return [row for row in rows if row["risk_class"] in RISK_CLASS]
+
+
+def unmapped_rows(case_dir: Path) -> list[str]:
+    """The sensitivity rows of a risk class this adapter does not map, such as CSR_SEC_NCTP."""
+    return [f"{row['id']}: risk class {row['risk_class']} (not mapped)"
+            for name in ("delta.csv", "vega.csv", "curvature.csv")
+            for row in read_csv(case_dir / name) if row["risk_class"] not in RISK_CLASS]
+
+
 def risk_rows(case_dir: Path, settings: Mapping[str, str]) -> list[dict[str, object]]:
-    """Delta, vega and curvature rows of the case in the engine's risk table."""
+    """Delta, vega and curvature rows of the case in the engine's risk table; the rows of a risk
+    class the adapter does not map are left out (unmapped_rows lists them)."""
     reporting_ccy = settings["reporting_ccy"]
     divide_all = _flag(settings, "fx_curv_divisor_all_on")
     rows: list[dict[str, object]] = []
-    for row in read_csv(case_dir / "delta.csv"):
+    for row in mapped(read_csv(case_dir / "delta.csv")):
         out = _base(row, RISK_CLASS[row["risk_class"]], "Delta", reporting_ccy)
         out[_tenor_column(row)] = row["sensitivity"]
         rows.append(out)
-    for row in read_csv(case_dir / "vega.csv"):
+    for row in mapped(read_csv(case_dir / "vega.csv")):
         out = _base(row, RISK_CLASS[row["risk_class"]], "Vega", reporting_ccy)
         if row["risk_class"] == "GIRR":
             out["RiskFactor"] = row["bucket"]
@@ -250,7 +263,7 @@ def risk_rows(case_dir: Path, settings: Mapping[str, str]) -> list[dict[str, obj
                 out["GirrVegaUnderlyingMaturity"] = _years(float(row["underlying_maturity"]))
         out[_column(row["option_maturity"])] = row["sensitivity"]
         rows.append(out)
-    for row in read_csv(case_dir / "curvature.csv"):
+    for row in mapped(read_csv(case_dir / "curvature.csv")):
         out = _base(row, RISK_CLASS[row["risk_class"]], "Delta", reporting_ccy)
         if not row["qualifier"]:
             out["RiskFactor"] = row["bucket"]
@@ -333,7 +346,7 @@ def present_buckets(case_dir: Path) -> set[tuple[str, str, str]]:
     for name, component in (("delta.csv", "DELTA"), ("vega.csv", "VEGA"),
                             ("curvature.csv", "CURVATURE")):
         present |= {(row["risk_class"], component, row["bucket"])
-                    for row in read_csv(case_dir / name)}
+                    for row in mapped(read_csv(case_dir / name))}
     return present
 
 
@@ -349,7 +362,7 @@ def write_inputs(case_dir: Path, out_dir: Path, diagnostic: bool = False) -> dic
     for row in rows:  # the published build also requires its CRR2 bucket; BCBS ignores it
         row["BucketCRR2"] = row.get("BucketBCBS", "")
     write_csv(out_dir / "inputs" / "risk.csv", RISK_COLUMNS, rows)
-    return {"build_params": build, "calc_params": calc}
+    return {"build_params": build, "calc_params": calc, "not_carried": unmapped_rows(case_dir)}
 
 
 # --------------------------------------------------------------------------
@@ -524,7 +537,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     run = write_inputs(args.case_dir, args.out_dir, args.diagnostic)
     run["diagnostic"] = args.diagnostic
     classes = sorted({row["risk_class"] for name in ("delta.csv", "vega.csv", "curvature.csv")
-                      for row in read_csv(args.case_dir / name)}, key=list(RISK_CLASS).index)
+                      for row in mapped(read_csv(args.case_dir / name))}, key=list(RISK_CLASS).index)
     run["validation"] = run_engine(args.out_dir, run, classes, present_buckets(args.case_dir))
     run.update({"case_commit": manifest["commit"], "case_variant": manifest["variant"],
                 "python": sys.version.split()[0], "packages": package_versions(),

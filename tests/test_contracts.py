@@ -49,7 +49,7 @@ BELOW_THE_GAP: dict[str, list[Any]] = {
     "In_DRC": ["GAP", "OBLIGOR_GAP", "BANK", "CQS2", "SENIOR", 1000, 1000, 1, None],
     "In_RRAO": ["GAP", "STRUCTURED", 1000],
 }
-BUCKET_NOTES = {"UP", "DOWN", "OTHER", "ALT_SB"}
+BUCKET_NOTES = {"UP", "DOWN", "OTHER", "ALT_SB", "ADDED"}
 
 
 def rejections() -> list[tuple[str, dict[str, Any], dict[str, Any]]]:

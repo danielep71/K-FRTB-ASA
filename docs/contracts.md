@@ -76,7 +76,7 @@ the contracts.
 > rule in another way, and they run in LibreOffice, not in Excel
 > ([validation](validation.md#not-validated)).
 
-The contracts cover 5 input sheets with 55 rules, 109 example rows that break them and 18 examples of accepted rows; 29 tables of settings and parameters with 65 rules that stop the run, 101 examples that break them and 16 accepted shapes; and 6 output sheets.
+The contracts cover 5 input sheets with 55 rules, 119 example rows that break them and 18 examples of accepted rows; 31 tables of settings and parameters with 70 rules that stop the run, 108 examples that break them and 16 accepted shapes; and 6 output sheets.
 
 ## Inputs
 
@@ -87,11 +87,11 @@ CRR Articles 325f(5) and 325r. Read by `CORE_SBM.LoadDelta`; in the reference, `
 | Column | Caption | Key | Type | Presence | Unit | Sign | Accepts | Default | Cell rule |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | C | ID | `ID` | Text | Optional | — | — | Any label. The run copies it to `Reference` on the `Log`; it does not use it otherwise | — | None |
-| D | Risk class | `RiskClass` | Code | Required | — | — | `GIRR`, `CSR_NS`, `EQ`, `COM` or `FX` | — | A drop-down; another value is refused |
-| E | Bucket | `Bucket` | Label | Required | — | — | `GIRR` and `FX`: a currency code of three characters; `FX`: not the reporting currency. `CSR_NS`: a label of `CSR_BUCKETS` on `P_CSR`, or the number of a bucket that has sub-buckets. `EQ`: a bucket number of `EQ_BUCKETS` on `P_EQ`. `COM`: a label of `COM_BUCKETS` on `P_COM`. A whole number may be typed as a number or as text | — | Checked as typed; another value is refused |
-| F | Qualifier | `Qualifier` | Text | Required, except `GIRR` `INFLATION` and `FX` | — | — | `GIRR` `YIELD`: the curve name. `GIRR` `XCCY`: the currency the basis is over, one of `GIRR_XCCY_BASES` on `P_GIRR` (a table without rows accepts every text). `CSR_NS` and `EQ`: the issuer or index. `COM`: the commodity. `GIRR` `INFLATION`: not read while `INFLATION_RISK_FACTOR` on `P_GIRR` is `CURRENCY`; the inflation curve when it is `CURVE`. `FX`: not read | — | None |
-| G | Sub-type | `SubType` | Code | Optional | — | — | `GIRR`: `YIELD`, `INFLATION` or `XCCY`. `CSR_NS`: `BOND` or `CDS`. `EQ`: `SPOT` or `REPO`. `COM`: the delivery location, free text. `FX`: blank | `GIRR`: `YIELD`. `CSR_NS`: `BOND`. `EQ`: `SPOT` | Checked as typed; another value is refused |
-| H | Tenor | `Tenor` | Number | Required for `GIRR` `YIELD` and `CSR_NS`; optional for `COM` | Years | Zero or more | A number or blank on every row. `GIRR` `YIELD`: a vertex of `GIRR_TENORS`. `CSR_NS`: a vertex of `CSR_TENORS`. `COM`: a vertex of `COM_TENORS`, or 0 or blank for a spot sensitivity. `GIRR` `INFLATION` and `XCCY`, `EQ` and `FX`: not read | `COM`: 0, which goes to `SPOT_VERTEX` on `P_COM` with a warning | Checked as typed; another value is refused |
+| D | Risk class | `RiskClass` | Code | Required | — | — | `GIRR`, `CSR_NS`, `CSR_SEC_NCTP`, `EQ`, `COM` or `FX` | — | A drop-down; another value is refused |
+| E | Bucket | `Bucket` | Label | Required | — | — | `GIRR` and `FX`: a currency code of three characters; `FX`: not the reporting currency. `CSR_NS`: a label of `CSR_BUCKETS` on `P_CSR`, or the number of a bucket that has sub-buckets. `CSR_SEC_NCTP`: a bucket number of `CSR_SEC_NCTP_BUCKETS` on `P_CSR_SEC`. `EQ`: a bucket number of `EQ_BUCKETS` on `P_EQ`. `COM`: a label of `COM_BUCKETS` on `P_COM`. A whole number may be typed as a number or as text | — | Checked as typed; another value is refused |
+| F | Qualifier | `Qualifier` | Text | Required, except `GIRR` `INFLATION` and `FX` | — | — | `GIRR` `YIELD`: the curve name. `GIRR` `XCCY`: the currency the basis is over, one of `GIRR_XCCY_BASES` on `P_GIRR` (a table without rows accepts every text). `CSR_NS` and `EQ`: the issuer or index. `CSR_SEC_NCTP`: the tranche. `COM`: the commodity. `GIRR` `INFLATION`: not read while `INFLATION_RISK_FACTOR` on `P_GIRR` is `CURRENCY`; the inflation curve when it is `CURVE`. `FX`: not read | — | None |
+| G | Sub-type | `SubType` | Code | Optional | — | — | `GIRR`: `YIELD`, `INFLATION` or `XCCY`. `CSR_NS` and `CSR_SEC_NCTP`: `BOND` or `CDS`. `EQ`: `SPOT` or `REPO`. `COM`: the delivery location, free text. `FX`: blank | `GIRR`: `YIELD`. `CSR_NS` and `CSR_SEC_NCTP`: `BOND`. `EQ`: `SPOT` | Checked as typed; another value is refused |
+| H | Tenor | `Tenor` | Number | Required for `GIRR` `YIELD`, `CSR_NS` and `CSR_SEC_NCTP`; optional for `COM` | Years | Zero or more | A number or blank on every row. `GIRR` `YIELD`: a vertex of `GIRR_TENORS`. `CSR_NS` and `CSR_SEC_NCTP`: a vertex of `CSR_TENORS`. `COM`: a vertex of `COM_TENORS`, or 0 or blank for a spot sensitivity. `GIRR` `INFLATION` and `XCCY`, `EQ` and `FX`: not read | `COM`: 0, which goes to `SPOT_VERTEX` on `P_COM` with a warning | Checked as typed; another value is refused |
 | I | Sensitivity | `Sensitivity` | Number | Required | Reporting currency | Signed | A number. `GIRR` and `CSR_NS`: the change of value for 1 bp, divided by 0.0001. `EQ`, `COM` and `FX`: the change of value for a 1% relative shift, divided by 0.01 (CRR Article 325r) | — | Checked as typed; another value is refused |
 | J | Comment | `Comment` | Text | Optional | — | — | Free text; the run does not read it | — | None |
 
@@ -99,7 +99,7 @@ Rules, in the order the run applies them; `Field` is the caption the `Log` shows
 
 | Code | Level | Field | When | Effect | Message |
 | --- | --- | --- | --- | --- | --- |
-| `SBM-CLASS-NOT-IMPLEMENTED` | ERROR | Risk class | The risk class is `CSR_SEC_NCTP` or `CSR_SEC_CTP`: the securitization classes are outside the scope | Row skipped | `Risk class {class} is not implemented in this prototype; row skipped` |
+| `SBM-CLASS-NOT-IMPLEMENTED` | ERROR | Risk class | The risk class is `CSR_SEC_CTP`: the correlation trading portfolio is outside the scope | Row skipped | `Risk class {class} is not implemented in this prototype; row skipped` |
 | `SBM-CLASS-UNKNOWN` | ERROR | Risk class | The risk class is blank or any other text | Row skipped | `Unknown risk class '{value}'; row skipped` |
 | `SBM-BUCKET-INVALID` | ERROR | Bucket | The bucket is not one the risk class accepts; a number that is not whole matches no bucket | Row skipped | `Invalid bucket '{bucket}' for {class}; row skipped` |
 | `SBM-FX-REPORTING-CCY` | ERROR | Bucket | An `FX` row whose bucket is `REPORTING_CCY` of `Control` | Row skipped | `FX bucket equals the reporting currency {currency}; row skipped` |
@@ -108,14 +108,14 @@ Rules, in the order the run applies them; `Field` is the caption the `Log` shows
 | `SBM-GIRR-TENOR` | ERROR | Tenor | A `GIRR` `YIELD` row whose tenor is not a vertex of `GIRR_TENORS`; a blank tenor counts as 0 | Row skipped | `GIRR tenor {tenor} is not a regulatory vertex; row skipped` |
 | `SBM-GIRR-XCCY-BASE` | ERROR | Qualifier | A `GIRR` `XCCY` row whose qualifier is blank or not a currency of `GIRR_XCCY_BASES` | Row skipped | `GIRR cross-currency basis takes the currency its basis is over as qualifier ({bases}); row skipped` |
 | `SBM-GIRR-SUBTYPE` | ERROR | Sub-type | A `GIRR` row with any other sub-type | Row skipped | `GIRR sub-type must be YIELD, INFLATION or XCCY; row skipped` |
-| `SBM-CSR-SUBTYPE` | ERROR | Sub-type | A `CSR_NS` row with any other sub-type | Row skipped | `CSR sub-type must be BOND or CDS; row skipped` |
-| `SBM-CSR-TENOR` | ERROR | Tenor | A `CSR_NS` row whose tenor is not a vertex of `CSR_TENORS`; a blank tenor counts as 0 | Row skipped | `CSR tenor {tenor} is not a regulatory vertex; row skipped` |
+| `SBM-CSR-SUBTYPE` | ERROR | Sub-type | A `CSR_NS` or `CSR_SEC_NCTP` row with any other sub-type | Row skipped | `CSR sub-type must be BOND or CDS; row skipped` |
+| `SBM-CSR-TENOR` | ERROR | Tenor | A `CSR_NS` or `CSR_SEC_NCTP` row whose tenor is not a vertex of `CSR_TENORS`; a blank tenor counts as 0 | Row skipped | `CSR tenor {tenor} is not a regulatory vertex; row skipped` |
 | `SBM-CSR-SUBBUCKET` | ERROR | Bucket | A `CSR_NS` row in a bucket that has one risk weight per credit quality step, entered as the bucket number: the delta risk weight needs the sub-bucket | Row skipped | `CSR bucket {bucket} has one risk weight per credit quality step: enter its sub-bucket ({sub-buckets}); row skipped` |
 | `SBM-EQ-SUBTYPE` | ERROR | Sub-type | An `EQ` row with any other sub-type | Row skipped | `Equity sub-type must be SPOT or REPO; row skipped` |
 | `SBM-COM-SPOT-VERTEX` | WARN | Tenor | A `COM` row with a tenor of 0 or blank while `SPOT_VERTEX` on `P_COM` is not 0. The rules after this one still apply: a row without a qualifier gets this warning and then `SBM-QUALIFIER-REQUIRED` | Row kept | `Commodity tenor 0 is assigned to the {vertex}-year vertex` |
 | `SBM-COM-TENOR` | ERROR | Tenor | A `COM` row whose tenor, after the spot rule, is not a vertex of `COM_TENORS` | Row skipped | `Commodity tenor {tenor} is not a regulatory vertex; row skipped` |
 | `SBM-FX-SUBTYPE` | ERROR | Sub-type | An `FX` row with a sub-type | Row skipped | `FX takes no sub-type; row skipped` |
-| `SBM-QUALIFIER-REQUIRED` | ERROR | Qualifier | The qualifier is blank on a row that needs it: `GIRR` `YIELD`, `GIRR` `INFLATION` with one risk factor per curve, `CSR_NS`, `EQ` and `COM` | Row skipped | `Qualifier (curve, issuer or commodity) is required; row skipped` |
+| `SBM-QUALIFIER-REQUIRED` | ERROR | Qualifier | The qualifier is blank on a row that needs it: `GIRR` `YIELD`, `GIRR` `INFLATION` with one risk factor per curve, `CSR_NS`, `CSR_SEC_NCTP`, `EQ` and `COM` | Row skipped | `Qualifier (curve, issuer or commodity) is required; row skipped` |
 
 Accepted as well:
 
@@ -133,10 +133,10 @@ CRR Article 325s. Read by `CORE_SBM.LoadVega`; in the reference, `vega_risk_fact
 | Column | Caption | Key | Type | Presence | Unit | Sign | Accepts | Default | Cell rule |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | C | ID | `ID` | Text | Optional | — | — | Any label. The run copies it to `Reference` on the `Log`; it does not use it otherwise | — | None |
-| D | Risk class | `RiskClass` | Code | Required | — | — | `GIRR`, `CSR_NS`, `EQ`, `COM` or `FX` | — | A drop-down; another value is refused |
-| E | Bucket | `Bucket` | Label | Required | — | — | `GIRR` and `FX`: a currency code of three characters; `FX`: not the reporting currency. `CSR_NS`: a label of `CSR_BUCKETS` on `P_CSR`, or the number of a bucket that has sub-buckets. `EQ`: a bucket number of `EQ_BUCKETS` on `P_EQ`. `COM`: a label of `COM_BUCKETS` on `P_COM`. A whole number may be typed as a number or as text | — | Checked as typed; another value is refused |
-| F | Qualifier | `Qualifier` | Text | Required for `CSR_NS`, `EQ` and `COM` | — | — | `CSR_NS` and `EQ`: the issuer or index. `COM`: the commodity. `GIRR` `XCCY`: the currency the basis is over, one of `GIRR_XCCY_BASES`. `GIRR` `INFLATION`: as on `In_Delta`. `GIRR` `YIELD` and `FX`: not read | — | None |
-| G | Sub-type | `SubType` | Code | Optional | — | — | `GIRR`: `YIELD`, `INFLATION` or `XCCY`. `CSR_NS`: `BOND` or `CDS`, merged into one risk factor per name. `EQ`: `SPOT`. `COM`: the delivery location, free text, merged per commodity. `FX`: blank | `GIRR`: `YIELD` | Checked as typed; another value is refused |
+| D | Risk class | `RiskClass` | Code | Required | — | — | `GIRR`, `CSR_NS`, `CSR_SEC_NCTP`, `EQ`, `COM` or `FX` | — | A drop-down; another value is refused |
+| E | Bucket | `Bucket` | Label | Required | — | — | `GIRR` and `FX`: a currency code of three characters; `FX`: not the reporting currency. `CSR_NS`: a label of `CSR_BUCKETS` on `P_CSR`, or the number of a bucket that has sub-buckets. `CSR_SEC_NCTP`: a bucket number of `CSR_SEC_NCTP_BUCKETS` on `P_CSR_SEC`. `EQ`: a bucket number of `EQ_BUCKETS` on `P_EQ`. `COM`: a label of `COM_BUCKETS` on `P_COM`. A whole number may be typed as a number or as text | — | Checked as typed; another value is refused |
+| F | Qualifier | `Qualifier` | Text | Required for `CSR_NS`, `CSR_SEC_NCTP`, `EQ` and `COM` | — | — | `CSR_NS` and `EQ`: the issuer or index. `CSR_SEC_NCTP`: the tranche. `COM`: the commodity. `GIRR` `XCCY`: the currency the basis is over, one of `GIRR_XCCY_BASES`. `GIRR` `INFLATION`: as on `In_Delta`. `GIRR` `YIELD` and `FX`: not read | — | None |
+| G | Sub-type | `SubType` | Code | Optional | — | — | `GIRR`: `YIELD`, `INFLATION` or `XCCY`. `CSR_NS` and `CSR_SEC_NCTP`: `BOND` or `CDS`, merged into one risk factor per name. `EQ`: `SPOT`. `COM`: the delivery location, free text, merged per commodity. `FX`: blank | `GIRR`: `YIELD` | Checked as typed; another value is refused |
 | H | Option maturity (years) | `OptionMaturity` | Number | Required | Years | Zero or more | A vertex of `VEGA_MATURITIES` on `P_General` | — | Checked as typed; another value is refused |
 | I | Underlying maturity (years) | `UnderlyingMaturity` | Number | Required for `GIRR` `YIELD` | Years | Zero or more | A number or blank on every row. `GIRR` `YIELD`: a vertex of `VEGA_MATURITIES`. `GIRR` `INFLATION` and `XCCY`: blank. Other risk classes: not read | — | Checked as typed; another value is refused |
 | J | Sensitivity | `Sensitivity` | Number | Required | Reporting currency | Signed | A number: vega times implied volatility (CRR Article 325s) | — | Checked as typed; another value is refused |
@@ -146,7 +146,7 @@ Rules, in the order the run applies them; `Field` is the caption the `Log` shows
 
 | Code | Level | Field | When | Effect | Message |
 | --- | --- | --- | --- | --- | --- |
-| `SBM-CLASS-NOT-IMPLEMENTED` | ERROR | Risk class | The risk class is `CSR_SEC_NCTP` or `CSR_SEC_CTP`: the securitization classes are outside the scope | Row skipped | `Risk class {class} is not implemented in this prototype; row skipped` |
+| `SBM-CLASS-NOT-IMPLEMENTED` | ERROR | Risk class | The risk class is `CSR_SEC_CTP`: the correlation trading portfolio is outside the scope | Row skipped | `Risk class {class} is not implemented in this prototype; row skipped` |
 | `SBM-CLASS-UNKNOWN` | ERROR | Risk class | The risk class is blank or any other text | Row skipped | `Unknown risk class '{value}'; row skipped` |
 | `SBM-BUCKET-INVALID` | ERROR | Bucket | The bucket is not one the risk class accepts; a number that is not whole matches no bucket | Row skipped | `Invalid bucket '{bucket}' for {class}; row skipped` |
 | `SBM-FX-REPORTING-CCY` | ERROR | Bucket | An `FX` row whose bucket is `REPORTING_CCY` of `Control` | Row skipped | `FX bucket equals the reporting currency {currency}; row skipped` |
@@ -156,10 +156,10 @@ Rules, in the order the run applies them; `Field` is the caption the `Log` shows
 | `SBM-UNDERLYING-MATURITY` | ERROR | Underlying maturity (years) | A `GIRR` `YIELD` row whose underlying maturity is not a vertex of `VEGA_MATURITIES` (a blank one counts as 0), or a `GIRR` `INFLATION` or `XCCY` row with an underlying maturity | Row skipped | `GIRR underlying maturity {maturity} is not a regulatory vertex; row skipped`<br>`GIRR {sub-type} vega takes no underlying maturity; row skipped` |
 | `SBM-GIRR-XCCY-BASE` | ERROR | Qualifier | A `GIRR` `XCCY` row whose qualifier is blank or not a currency of `GIRR_XCCY_BASES` | Row skipped | `GIRR cross-currency basis takes the currency its basis is over as qualifier ({bases}); row skipped` |
 | `SBM-GIRR-SUBTYPE` | ERROR | Sub-type | A `GIRR` row with any other sub-type | Row skipped | `GIRR sub-type must be YIELD, INFLATION or XCCY; row skipped` |
-| `SBM-CSR-SUBTYPE` | ERROR | Sub-type | A `CSR_NS` row whose sub-type is not `BOND`, `CDS` or blank | Row skipped | `CSR vega sub-type must be BOND, CDS or none; row skipped` |
+| `SBM-CSR-SUBTYPE` | ERROR | Sub-type | A `CSR_NS` or `CSR_SEC_NCTP` row whose sub-type is not `BOND`, `CDS` or blank | Row skipped | `CSR vega sub-type must be BOND, CDS or none; row skipped` |
 | `SBM-EQ-SUBTYPE` | ERROR | Sub-type | An `EQ` row whose sub-type is not `SPOT` or blank: repo rates have no vega (CRR Article 325o(3)) | Row skipped | `Equity vega takes sub-type SPOT or none: repo rates have no vega; row skipped` |
 | `SBM-FX-SUBTYPE` | ERROR | Sub-type | An `FX` row with a sub-type | Row skipped | `FX takes no sub-type; row skipped` |
-| `SBM-QUALIFIER-REQUIRED` | ERROR | Qualifier | The qualifier is blank on a `CSR_NS`, `EQ` or `COM` row | Row skipped | `Qualifier (issuer or commodity) is required; row skipped` |
+| `SBM-QUALIFIER-REQUIRED` | ERROR | Qualifier | The qualifier is blank on a `CSR_NS`, `CSR_SEC_NCTP`, `EQ` or `COM` row | Row skipped | `Qualifier (issuer or commodity) is required; row skipped` |
 
 Accepted as well:
 
@@ -175,10 +175,10 @@ CRR Articles 325g and 325ax(5)-(6). Read by `CORE_SBM.LoadCurvature`; in the ref
 | Column | Caption | Key | Type | Presence | Unit | Sign | Accepts | Default | Cell rule |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | C | ID | `ID` | Text | Optional | — | — | Any label. The run copies it to `Reference` on the `Log`; it does not use it otherwise | — | None |
-| D | Risk class | `RiskClass` | Code | Required | — | — | `GIRR`, `CSR_NS`, `EQ`, `COM` or `FX` | — | A drop-down; another value is refused |
-| E | Bucket | `Bucket` | Label | Required | — | — | `GIRR` and `FX`: a currency code of three characters; `FX`: not the reporting currency. `CSR_NS`: a label of `CSR_BUCKETS` on `P_CSR`, or the number of a bucket that has sub-buckets. `EQ`: a bucket number of `EQ_BUCKETS` on `P_EQ`. `COM`: a label of `COM_BUCKETS` on `P_COM`. A whole number may be typed as a number or as text | — | Checked as typed; another value is refused |
-| F | Qualifier | `Qualifier` | Text | Required for `CSR_NS`, `EQ` and `COM` | — | — | `CSR_NS` and `EQ`: the issuer or index. `COM`: the commodity. `GIRR` and `FX`: not read | — | None |
-| G | Sub-type | `SubType` | Code | Optional | — | — | `GIRR`: `YIELD`. `CSR_NS`: `BOND` or `CDS`, merged into one risk factor per issuer. `EQ`: `SPOT`. `COM`: the delivery location, free text, merged per commodity. `FX`: blank | — | Checked as typed; another value is refused |
+| D | Risk class | `RiskClass` | Code | Required | — | — | `GIRR`, `CSR_NS`, `CSR_SEC_NCTP`, `EQ`, `COM` or `FX` | — | A drop-down; another value is refused |
+| E | Bucket | `Bucket` | Label | Required | — | — | `GIRR` and `FX`: a currency code of three characters; `FX`: not the reporting currency. `CSR_NS`: a label of `CSR_BUCKETS` on `P_CSR`, or the number of a bucket that has sub-buckets. `CSR_SEC_NCTP`: a bucket number of `CSR_SEC_NCTP_BUCKETS` on `P_CSR_SEC`. `EQ`: a bucket number of `EQ_BUCKETS` on `P_EQ`. `COM`: a label of `COM_BUCKETS` on `P_COM`. A whole number may be typed as a number or as text | — | Checked as typed; another value is refused |
+| F | Qualifier | `Qualifier` | Text | Required for `CSR_NS`, `CSR_SEC_NCTP`, `EQ` and `COM` | — | — | `CSR_NS` and `EQ`: the issuer or index. `CSR_SEC_NCTP`: the tranche. `COM`: the commodity. `GIRR` and `FX`: not read | — | None |
+| G | Sub-type | `SubType` | Code | Optional | — | — | `GIRR`: `YIELD`. `CSR_NS` and `CSR_SEC_NCTP`: `BOND` or `CDS`, merged into one risk factor per issuer. `EQ`: `SPOT`. `COM`: the delivery location, free text, merged per commodity. `FX`: blank | — | Checked as typed; another value is refused |
 | H | CVR up | `CVR_Up` | Number | Required | Reporting currency | Signed, positive for a loss | A number: the curvature risk position after the upward shock, net across instruments, before any FX divisor (CRR Article 325g(2)) | — | Checked as typed; another value is refused |
 | I | CVR down | `CVR_Down` | Number | Required | Reporting currency | Signed, positive for a loss | A number: as CVR up, for the downward shock | — | Checked as typed; another value is refused |
 | J | References reporting ccy | `RefReportingCcy` | Flag | Optional | — | — | `TRUE`, `FALSE` or blank on every row: a Boolean cell, the text in any case, or a number whose format shows `TRUE` or `FALSE`. Read for `FX` only: `TRUE` keeps the row out of `FX_CURVATURE_DIVISOR` of `Control` | `FALSE` | A drop-down; another value is refused |
@@ -188,17 +188,17 @@ Rules, in the order the run applies them; `Field` is the caption the `Log` shows
 
 | Code | Level | Field | When | Effect | Message |
 | --- | --- | --- | --- | --- | --- |
-| `SBM-CLASS-NOT-IMPLEMENTED` | ERROR | Risk class | The risk class is `CSR_SEC_NCTP` or `CSR_SEC_CTP`: the securitization classes are outside the scope | Row skipped | `Risk class {class} is not implemented in this prototype; row skipped` |
+| `SBM-CLASS-NOT-IMPLEMENTED` | ERROR | Risk class | The risk class is `CSR_SEC_CTP`: the correlation trading portfolio is outside the scope | Row skipped | `Risk class {class} is not implemented in this prototype; row skipped` |
 | `SBM-CLASS-UNKNOWN` | ERROR | Risk class | The risk class is blank or any other text | Row skipped | `Unknown risk class '{value}'; row skipped` |
 | `SBM-BUCKET-INVALID` | ERROR | Bucket | The bucket is not one the risk class accepts; a number that is not whole matches no bucket | Row skipped | `Invalid bucket '{bucket}' for {class}; row skipped` |
 | `SBM-FX-REPORTING-CCY` | ERROR | Bucket | An `FX` row whose bucket is `REPORTING_CCY` of `Control` | Row skipped | `FX bucket equals the reporting currency {currency}; row skipped` |
 | `SBM-CVR-NOT-NUMERIC` | ERROR | CVR up, CVR down | CVR up or CVR down is blank or not a number; the field is CVR up when it is the one at fault | Row skipped | `CVR up and CVR down must both be numeric; row skipped` |
 | `SBM-REF-REPORTING-CCY` | ERROR | References reporting ccy | The flag is anything but `TRUE`, `FALSE` or blank, on a row of any risk class: `YES`, `NO`, `Y`, `N`, and 1 or 0 in a number format are rejected | Row skipped | `References reporting ccy (RefReportingCcy) must be TRUE, FALSE or blank; row skipped` |
 | `SBM-GIRR-SUBTYPE` | ERROR | Sub-type | A `GIRR` row whose sub-type is not `YIELD` or blank: inflation and cross-currency basis have no curvature (CRR Article 325l(9)) | Row skipped | `GIRR curvature takes sub-type YIELD or none: inflation and cross-currency basis have no curvature; row skipped` |
-| `SBM-CSR-SUBTYPE` | ERROR | Sub-type | A `CSR_NS` row whose sub-type is not `BOND`, `CDS` or blank | Row skipped | `CSR curvature sub-type must be BOND, CDS or none; row skipped` |
+| `SBM-CSR-SUBTYPE` | ERROR | Sub-type | A `CSR_NS` or `CSR_SEC_NCTP` row whose sub-type is not `BOND`, `CDS` or blank | Row skipped | `CSR curvature sub-type must be BOND, CDS or none; row skipped` |
 | `SBM-EQ-SUBTYPE` | ERROR | Sub-type | An `EQ` row whose sub-type is not `SPOT` or blank: repo rates have no curvature (CRR Article 325o(4)) | Row skipped | `Equity curvature takes sub-type SPOT or none: repo rates have no curvature; row skipped` |
 | `SBM-FX-SUBTYPE` | ERROR | Sub-type | An `FX` row with a sub-type | Row skipped | `FX takes no sub-type; row skipped` |
-| `SBM-QUALIFIER-REQUIRED` | ERROR | Qualifier | The qualifier is blank on a `CSR_NS`, `EQ` or `COM` row | Row skipped | `Qualifier (issuer or commodity) is required; row skipped` |
+| `SBM-QUALIFIER-REQUIRED` | ERROR | Qualifier | The qualifier is blank on a `CSR_NS`, `CSR_SEC_NCTP`, `EQ` or `COM` row | Row skipped | `Qualifier (issuer or commodity) is required; row skipped` |
 
 Accepted as well:
 
@@ -399,7 +399,7 @@ A table, read by `CORE_Params.LoadGeneral`. One row per risk class and bucket, e
 
 | Column | Caption | Type | Unit | Accepts |
 | --- | --- | --- | --- | --- |
-| C | Risk class | Code | — | `GIRR`, `CSR_NS`, `EQ`, `COM` or `FX` |
+| C | Risk class | Code | — | `GIRR`, `CSR_NS`, `CSR_SEC_NCTP`, `EQ`, `COM` or `FX` |
 | D | Bucket | Label | — | A bucket of the risk class, or `*` for every bucket without a row of its own |
 | E | RW | Number | Fraction | A number, a risk weight as a fraction: 0.015 is 1.5% |
 | F | Reference | Text | — | The article the value comes from; the run does not read it |
@@ -628,6 +628,51 @@ Stops the run:
 | The table has no rows | `[CSR_GAMMA_RATING] ({sheet}): the table has no rows` |
 | The header has fewer columns than the table has rows, plus one | `[CSR_GAMMA_RATING] ({sheet}): the matrix has {rows} rows and fewer columns` |
 | A group is on two rows | `[CSR_GAMMA_RATING] data row {row} ({sheet}): the group {group} repeats` |
+
+### `P_CSR_SEC` `[CSR_SEC_NCTP_BUCKETS]`: Buckets and delta risk weights, non-ACTP
+
+A table, read by `CORE_Params.LoadCsrSec`. One row per bucket, each once; at least one row.
+
+| Column | Caption | Type | Unit | Accepts |
+| --- | --- | --- | --- | --- |
+| C | Bucket | Number | — | A whole number from 1 to 999999999: the bucket of the positions that name it |
+| D | Credit quality | Text | — | The credit quality group of the bucket; the run does not read it |
+| E | Sector | Text | — | The sector of the bucket; the run does not read it |
+| F | Type | Code | — | `TRANCHE` for a sector bucket, `OTHER` for the other-sector bucket; any other value stops the run |
+| G | RW | Number | Fraction | A number, a risk weight as a fraction: 0.009 is 0.9%. The same weight applies to every vertex |
+
+Stops the run:
+
+| When | Message |
+| --- | --- |
+| The table has no rows | `[CSR_SEC_NCTP_BUCKETS] ({sheet}): the table has no rows` |
+| A bucket is not a whole number from 1 to 999999999 | `[CSR_SEC_NCTP_BUCKETS] data row {row} ({sheet}): the bucket '{bucket}' is not a whole number from 1 to 999999999` |
+| A bucket is on two rows | `[CSR_SEC_NCTP_BUCKETS] data row {row} ({sheet}): the bucket {bucket} repeats` |
+| The type of a bucket is neither `TRANCHE` nor `OTHER`, blank included | `[CSR_SEC_NCTP_BUCKETS] data row {row} ({sheet}): the type of bucket {bucket} must be TRANCHE or OTHER` |
+
+### `P_CSR_SEC` `[CSR_SEC_NCTP_PARAMS]`: Correlations, non-ACTP
+
+A `Code | Value` table, read by `CORE_Params.LoadCsrSec`. One row per key. The run reads the keys below by name, in any order.
+
+| Column | Caption | Type | Unit | Accepts |
+| --- | --- | --- | --- | --- |
+| C | Code | Code | — | The key of the row |
+| D | Value | Value | — | The value of the key, as the table of keys below says |
+| E | Reference | Text | — | The article the value comes from; the run does not read it |
+
+| Key | Type | Unit | Row | Default | Accepts |
+| --- | --- | --- | --- | --- | --- |
+| `RHO_TRANCHE` | Number | — | Required | — | A number, a correlation as a fraction: 0.4 is 40%. It applies between two tranches, which are two qualifiers |
+| `RHO_TENOR` | Number | — | Required | — | A number, a correlation as a fraction: 0.4 is 40%. It applies between two vertices |
+| `RHO_BASIS` | Number | — | Required | — | A number, a correlation as a fraction: 0.4 is 40%. It applies between a bond curve and a CDS curve |
+| `GAMMA` | Number | — | Required | — | A number, the correlation between two buckets as a fraction |
+| `OTHER_ADDED` | Flag | — | Required | — | `TRUE` adds the requirement of an `OTHER` bucket to the risk class requirement outside the square root; `FALSE` keeps it inside, as for the other risk classes. A Boolean cell, or the text in any case; `YES`, `Y`, `1` and `-1` read as `TRUE`, `NO`, `N` and `0` as `FALSE`; any other value stops the run; a blank value is `FALSE`. The row itself is required |
+
+Stops the run:
+
+| When | Message |
+| --- | --- |
+| The table has no row for `OTHER_ADDED` | `[CSR_SEC_NCTP_PARAMS] ({sheet}): OTHER_ADDED is missing` |
 
 ### `P_EQ` `[EQ_BUCKETS]`: Buckets and delta risk weights
 
@@ -921,7 +966,7 @@ Written by `CORE_Output.WriteResultsOutput`.
 
 | Column | Caption | Key | Type | Unit | Meaning | Blank |
 | --- | --- | --- | --- | --- | --- | --- |
-| C | Risk class | `Risk class` | Code | — | `GIRR`, `CSR_NS`, `EQ`, `COM` or `FX`; `SBM total` on the last row | Never |
+| C | Risk class | `Risk class` | Code | — | `GIRR`, `CSR_NS`, `CSR_SEC_NCTP`, `EQ`, `COM` or `FX`; `SBM total` on the last row | Never |
 | D | Component | `Component` | Code | — | `DELTA`, `VEGA` or `CURVATURE` | On the `SBM total` row |
 | E | Low | `Low` | Number | Reporting currency | The requirement in the low correlation scenario | Never |
 | F | Medium | `Medium` | Number | Reporting currency | The requirement in the medium correlation scenario | Never |
@@ -977,7 +1022,7 @@ Written by `CORE_Output.WriteSbmRiskClassOutput`.
 
 | Column | Caption | Key | Type | Unit | Meaning | Blank |
 | --- | --- | --- | --- | --- | --- | --- |
-| C | Risk class | `RiskClass` | Code | — | `GIRR`, `CSR_NS`, `EQ`, `COM` or `FX` | Never |
+| C | Risk class | `RiskClass` | Code | — | `GIRR`, `CSR_NS`, `CSR_SEC_NCTP`, `EQ`, `COM` or `FX` | Never |
 | D | Component | `Component` | Code | — | `DELTA`, `VEGA` or `CURVATURE` | Never |
 | E | Scenario | `Scenario` | Code | — | `LOW`, `MEDIUM` or `HIGH` | Never |
 | F | Capital | `Capital` | Number | Reporting currency | The requirement of the risk class and component in the scenario; zero or more | Never |
@@ -992,14 +1037,14 @@ Written by `CORE_Output.WriteSbmBucketOutput`.
 
 | Column | Caption | Key | Type | Unit | Meaning | Blank |
 | --- | --- | --- | --- | --- | --- | --- |
-| C | Risk class | `RiskClass` | Code | — | `GIRR`, `CSR_NS`, `EQ`, `COM` or `FX` | Never |
+| C | Risk class | `RiskClass` | Code | — | `GIRR`, `CSR_NS`, `CSR_SEC_NCTP`, `EQ`, `COM` or `FX` | Never |
 | D | Component | `Component` | Code | — | `DELTA`, `VEGA` or `CURVATURE` | Never |
 | E | Scenario | `Scenario` | Code | — | `LOW`, `MEDIUM` or `HIGH` | Never |
 | F | Bucket | `Bucket` | Label | — | The bucket: a currency, a bucket number or a commodity label. A `CSR_NS` sub-bucket appears as its bucket number | Never |
 | G | Kb | `Kb` | Number | Reporting currency | The bucket requirement K_b; zero or more | Never |
 | H | Sb | `Sb` | Number | Reporting currency | The sum S_b used across buckets: of the weighted sensitivities for delta and vega, of the selected CVRs for curvature; the alternative S_b where the note says `ALT_SB` | Never |
 | I | Risk factors | `RiskFactors` | Number | Risk factors | The risk factors of the bucket after netting | Never |
-| J | Note | `Note` | Code | — | `UP` or `DOWN`: the curvature scenario selected for the bucket. `OTHER`: an other-sector bucket, whose K_b is the sum of the absolute weighted sensitivities. `ALT_SB`: the alternative S_b applied, added after a semicolon when another note is there | For a delta or vega bucket with none of the three |
+| J | Note | `Note` | Code | — | `UP` or `DOWN`: the curvature scenario selected for the bucket. `OTHER`: an other-sector bucket, whose K_b is the sum of the absolute weighted sensitivities. `ALT_SB`: the alternative S_b applied, added after a semicolon when another note is there. `ADDED`: an other-sector bucket of `CSR_SEC_NCTP` whose K_b is added to the risk class requirement outside the square root, while `OTHER_ADDED` on `P_CSR_SEC` is `TRUE`; it follows `OTHER` after a semicolon | For a delta or vega bucket with none of the three |
 
 One row per bucket that holds a risk factor, for each risk class, component and scenario; no row for a risk class without valid rows.
 

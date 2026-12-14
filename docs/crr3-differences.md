@@ -3,7 +3,9 @@
 This register lists, provision by provision, where the EU CRR3 profile
 differs from Basel MAR21-MAR23, on my v1.0 scope: GIRR, CSR
 non-securitization, equity, commodity and FX; delta, vega and curvature; the
-non-securitization DRC; and the RRAO (#472, steps 1 and 2). Before #472 the
+non-securitization DRC; and the RRAO (#472, steps 1 and 2). The securitizations
+joined the scope in #537, and each step adds its area: CSR securitization not
+in the ACTP (#538). Before #472 the
 engine followed Basel MAR21-MAR23 (the parameter sheets `P_*`, the settings
 on `Control` and the methodology of the tag `basel-mar-final`), and the
 column "Engine before #472" describes that engine. Every difference is now
@@ -51,6 +53,7 @@ behavior; a MAR paragraph stays where a reading comes from a Basel FAQ.
 
 | Area | IDs | Status |
 | --- | --- | --- |
+| CSR securitization not in the ACTP | S1-S2 | Implemented in #538, all as parameters and inputs on `P_CSR_SEC`: `CSR_SEC_NCTP_BUCKETS` holds the 25 buckets and risk weights of Table 7, `CSR_SEC_NCTP_PARAMS` the correlations and `OTHER_ADDED`, which adds bucket 25 outside the square root. S1 stays an input. |
 | CSR non-securitization | C1-C6 | Implemented: 20 buckets, the sub-buckets `10A` and `10B` for the two risk weights of bucket 10, γ(rating) of Article 325aj with decision O3 as a parameter matrix by rating group (`CSR_GAMMA_RATING`), so no CRR3 rule is written in the engine code, bucket 18 as the other sector. C3 and C4 stay inputs. |
 | GIRR and FX | G1-G4, F1-F3 | Implemented, all as parameters. G1 and F1: the two sqrt(2) settings are on by default, `GIRR_SPECIFIED_CCY` holds Annex I and `FX_SPECIFIED_PAIRS` the 202 pairs of Annex II; the first-order crosses are a key, `FIRST_ORDER_CROSSES`, off. G2: `GIRR_GAMMA_PAIRS`, a correlation per pair of currencies. G3: `INFLATION_RISK_FACTOR` = `CURRENCY`. G4: `GIRR_XCCY_BASES` (EUR, USD); a row with another basis is rejected and logged. F2 and F3: `FX_RW_PAIRS`, a weight or a divisor per pair; no pair with the permission of F3 is entered. |
 | Commodity | M1-M4 | Implemented, all as parameters on `P_COM` and `P_General`. M1 and M2: `COM_BUCKETS` and `COM_GAMMA` hold the buckets by label, with `3A` and `3B`, and decision O5. M3: `COM_TENORS` starts at 0.25 years, and `SPOT_VERTEX` = 0.25 names the vertex of a sensitivity with a tenor of 0 (decision O6); the log records each such row as a warning. M4: the column `RHO_TENOR_DIVISOR` of `COM_BUCKETS`, 99.1% for `3A` and 100% elsewhere. |
@@ -88,6 +91,22 @@ cross-currency basis (Article 325af).
 Unchanged: the sector correlations of Table 5 (Article 325aj), ρ(name) 35%
 for buckets 1-18 and 80% for the indices, ρ(tenor) 65%, ρ(basis) 99.90%
 (Article 325ai), the tenors.
+
+### CSR securitization not in the ACTP
+
+The engine had no securitization before #538: a `CSR_SEC_NCTP` row was
+rejected with `SBM-CLASS-NOT-IMPLEMENTED`. The column "Engine before #472"
+holds the Basel text instead.
+
+| ID | Provision | CRR3 | Engine before #472 | Class |
+| --- | --- | --- | --- | --- |
+| S1 | Credit quality of the buckets | Senior with credit quality steps 1 to 10, non-senior with steps 1 to 10, steps 11 to 17 and unrated (Article 325am(1), Table 7); the step is the credit quality category of the External Ratings Based Approach (Article 325am(3)). | Senior investment grade, non-senior investment grade, high yield and non-rated (MAR21.62). | Input |
+| S2 | Bucket 25 for vega and curvature | Article 325an(2) gives the sum of absolute values for delta, and Article 325ao(2) adds the requirement of bucket 25 to the risk class requirement; vega and curvature take the delta buckets and correlations (Article 325ay). | MAR21.69 names the delta, vega and curvature formulas within bucket 25; MAR21.71 adds it for delta. | Parameter (`OTHER_ADDED`) |
+
+Unchanged: the 24 sector buckets and bucket 25, the risk weights (Table 7
+gives the values of MAR21.64 to MAR21.67), ρ(tranche) 40%, ρ(tenor) 80%,
+ρ(basis) 99.90% (Article 325an(1), MAR21.68), γ = 0% (Article 325ao(1),
+MAR21.70), the tenors of non-securitizations (Article 325n(5)(a)).
 
 ### Equity
 
@@ -198,9 +217,11 @@ either.
   MAR21.19-MAR21.25 do, for example a 1% relative shift divided by 0.01 for
   equity spot and vega; the consolidated text shows the formulas of Articles
   325r and 325s as images, and I did not compare them one by one.
-- Securitizations (Articles 325n, 325z-325ad, 325ak-325ao): in v1.0 since
-  #537 ([scope](SCOPE.md#v1-scope-decisions)) and not implemented yet. #538,
-  #539 and #540 implement them and add their rows to this register. The
+- Securitizations in the ACTP and the default risk of securitizations
+  (Articles 325z-325ad, 325ak-325al): in v1.0 since #537
+  ([scope](SCOPE.md#v1-scope-decisions)) and not implemented yet. #539 and
+  #540 implement them and add their rows to this register, as #538 did for
+  the securitizations not in the ACTP. The
   default risk weight of Article 325aa(1) is an input per position, and the
   residual risk of the ACTP (Article 325u(2)(b)(ii)) is entered on `In_RRAO`
   under `OTHER`.

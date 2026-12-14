@@ -47,11 +47,22 @@ def risk(case, tmp_path_factory):
 
 def test_every_case_row_is_translated_once(case, risk):
     by_id, rows = risk
-    expected = [row["id"] for name in ("delta.csv", "vega.csv", "curvature.csv", "drc.csv",
-                                       "rrao.csv") for row in read_csv(case / name)]
+    expected = [row["id"] for name in ("delta.csv", "vega.csv", "curvature.csv")
+                for row in adapter.mapped(read_csv(case / name))]
+    expected += [row["id"] for name in ("drc.csv", "rrao.csv") for row in read_csv(case / name)]
     assert [row["TradeId"] for row in rows] == expected
     assert list(rows[0]) == adapter.RISK_COLUMNS
     assert all(row["BucketCRR2"] == row["BucketBCBS"] for row in rows)
+
+
+def test_rows_of_an_unmapped_risk_class_are_listed_as_not_carried(case, tmp_path):
+    # The adapter maps the risk classes of the benchmark (#446); CSR_SEC_NCTP came later (#538)
+    info = adapter.write_inputs(case, tmp_path)
+    unmapped = [row["id"] for name in ("delta.csv", "vega.csv", "curvature.csv")
+                for row in read_csv(case / name) if row["risk_class"] == "CSR_SEC_NCTP"]
+    assert unmapped
+    assert info["not_carried"] == [f"{name}: risk class CSR_SEC_NCTP (not mapped)" for name in unmapped]
+    assert not any(key[0] == "CSR_SEC_NCTP" for key in adapter.present_buckets(case))
 
 
 def test_sensitivities_go_to_the_tenor_column_or_spot(risk):
@@ -127,7 +138,7 @@ def test_vega_rows_carry_option_and_underlying_maturity(risk):
 
 def test_curvature_rows_reproduce_the_case_cvr(case, risk):
     by_id, _ = risk
-    for row in read_csv(case / "curvature.csv"):
+    for row in adapter.mapped(read_csv(case / "curvature.csv")):
         out = by_id[row["id"]]
         assert out["RiskCategory"] == "Delta"
         assert all(float(out[column]) == 0.0 for column in adapter.SENS_COLUMNS)

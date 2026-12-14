@@ -233,17 +233,48 @@ def test_csr_sub_buckets_reconcile(lo_default_path, tmp_path):
     assert csr["MEDIUM"][3] == pytest.approx(math.sqrt(a * a + b * b + 2 * rho * a * b))
 
 
+CSR_SEC_ROWS: dict[str, list[list[Any]]] = {
+    "In_Delta": [["Q1", "CSR_SEC_NCTP", 1, "T_A", "BOND", 5, 100_000], ["Q2", "CSR_SEC_NCTP", 1, "T_A", "CDS", 3, -50_000],
+                 ["Q3", "CSR_SEC_NCTP", 2, "T_C", None, 5, -100_000], ["Q4", "CSR_SEC_NCTP", 25, "T_X", "BOND", 5, 100_000],
+                 ["Q5", "CSR_SEC_NCTP", 25, "T_Y", "CDS", 1, -40_000]],
+    "In_Vega": [["Q6", "CSR_SEC_NCTP", 1, "T_A", "BOND", 1, None, 100_000], ["Q7", "CSR_SEC_NCTP", 1, "T_B", None, 5, None, -80_000],
+                ["Q8", "CSR_SEC_NCTP", 25, "T_X", None, 1, None, 30_000]],
+    "In_Curvature": [["Q9", "CSR_SEC_NCTP", 1, "T_A", "BOND", 10_000, -5_000, None],
+                     ["Q10", "CSR_SEC_NCTP", 1, "T_B", "CDS", -3_000, 6_000, None],
+                     ["Q11", "CSR_SEC_NCTP", 25, "T_X", None, 3_000, -2_000, None]],
+}
+
+
+@pytest.mark.parametrize("added", [True, False])
+def test_csr_sec_reconciles_with_the_other_bucket_added_or_inside(lo_default_path, tmp_path, added):
+    # CRR Articles 325am-325ao (#538): Table 7 weights, the tranche, tenor and basis correlations,
+    # gamma 0%, and bucket 25 added outside the square root while OTHER_ADDED is TRUE
+    def edit(wb):
+        set_table_value(wb, "P_CSR_SEC", "CSR_SEC_NCTP_PARAMS", "OTHER_ADDED", 2, added)
+
+    result = run_rows(lo_default_path, tmp_path, f"csr-sec-{added}", CSR_SEC_ROWS, edit)
+    assert reconcile(result) == []
+    assert log_rows(result, "ERROR") == []
+    notes = {(r[1], str(r[3])): r[7] for r in sheet_rows(result, "Out_Buckets") if r[0] == "CSR_SEC_NCTP" and r[2] == "MEDIUM"}
+    assert notes[("DELTA", "25")] == ("OTHER;ADDED" if added else "OTHER")
+    assert notes[("CURVATURE", "25")] == ("UP;OTHER;ADDED" if added else "UP;OTHER")
+    k1 = math.sqrt(900**2 + 450**2 - 2 * 0.8 * 0.999 * 900 * 450)
+    inside = k1**2 + 1_500**2
+    expected = math.sqrt(inside) + 4_900 if added else math.sqrt(inside + 4_900**2)
+    assert capital(result, "CSR_SEC_NCTP", "DELTA") == pytest.approx(expected)
+
+
 def test_in_workbook_regression_test_passes(lo_default_run):
     ws = lo_default_run["Test_Expected"]
     assert str(ws["C3"].value).startswith("Result: PASS")
     statuses = [r[4] for r in ws.iter_rows(min_row=7, min_col=FIRST_COL, values_only=True) if r[0]]
-    assert len(statuses) == 55 and set(statuses) == {"PASS"}
+    assert len(statuses) == 64 and set(statuses) == {"PASS"}
 
 
 def test_workbook_layout(lo_default_run):
     expected = [
         "Home", "Control", "Results", "In_Delta", "In_Vega", "In_Curvature", "In_DRC", "In_RRAO",
-        "Import_Delta", "Import_Vega", "Import_Curvature", "Import_DRC", "Import_RRAO", "Out_Summary", "Out_RiskClass", "Out_Buckets", "Out_DRC", "Log", "P_General", "P_GIRR", "P_CSR",
+        "Import_Delta", "Import_Vega", "Import_Curvature", "Import_DRC", "Import_RRAO", "Out_Summary", "Out_RiskClass", "Out_Buckets", "Out_DRC", "Log", "P_General", "P_GIRR", "P_CSR", "P_CSR_SEC",
         "P_EQ", "P_COM", "P_FX", "P_DRC", "P_RRAO", "Test_Expected", "README",
     ]
     assert lo_default_run.sheetnames == expected
@@ -974,7 +1005,7 @@ def test_empty_inputs_give_zero_capital(lo_default_path, tmp_path):
 # --------------------------------------------------------------------------
 # Clear inputs (#516)
 INPUT_SHEETS = ("In_Delta", "In_Vega", "In_Curvature", "In_DRC", "In_RRAO")
-UNTOUCHED_SHEETS = ("Control", "P_General", "P_GIRR", "P_CSR", "P_EQ", "P_COM", "P_FX", "P_DRC", "P_RRAO")
+UNTOUCHED_SHEETS = ("Control", "P_General", "P_GIRR", "P_CSR", "P_CSR_SEC", "P_EQ", "P_COM", "P_FX", "P_DRC", "P_RRAO")
 
 
 def cell_values(wb, name, min_row=1):

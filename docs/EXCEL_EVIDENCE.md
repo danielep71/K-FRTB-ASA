@@ -79,7 +79,7 @@ pull request. `python tools/check_excel_evidence.py --check-policy`, run by
 | --- | --- | --- | --- | --- |
 | `build_development` | build | none | `build-development.log` | one `CANDIDATE=` line and the `Saved ...` line of `Build-Workbook.ps1` |
 | `compile_development` | manual | `build_development` | `session.log` | one `CANDIDATE=` line; **Debug → Compile VBAProject** with no error |
-| `regression` | regression | `compile_development` | `build-development.log` | one `Regression test: Result: PASS (55 items)` line; `items` equal to it; 55 is `regression_items` in the policy |
+| `regression` | regression | `compile_development` | `build-development.log` | one `Regression test: Result: PASS (64 items)` line; `items` equal to it; 64 is `regression_items` in the policy |
 | `round_trip_development` | compare | `build_development` | `round-trip-development.log` | the output of `compare_vba_export.py`: the candidate, `development` mode, the template digest of the inventory, `RESULT=PASS` and `binding=VERIFIED`; `workbook_sha256` equal to its workbook line |
 | `build_production` | build | none | `build-production.log` | as for the development build |
 | `compile_production` | manual | `build_production` | `session.log` | as for the development compile |

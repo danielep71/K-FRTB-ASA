@@ -84,6 +84,18 @@ CSR_BUCKETS = {
     "19": ("IDX_IG", "19", "INDEX", 0.015), "20": ("IDX_HY", "20", "INDEX", 0.05),
 }
 
+# CRR Article 325am, Table 7: securitization positions not included in the ACTP. One risk
+# weight per bucket, for every tenor. Buckets 1-8 senior with credit quality step 1 to 10,
+# 9-16 non-senior with step 1 to 10, 17-24 step 11 to 17 and unrated, each over RMBS prime,
+# mid-prime and sub-prime, CMBS, ABS student loans, credit cards and auto, CLO non-ACTP;
+# bucket 25 is the other sector.
+CSR_SEC_NCTP_RW = {
+    1: 0.009, 2: 0.015, 3: 0.02, 4: 0.02, 5: 0.008, 6: 0.012, 7: 0.012, 8: 0.014,
+    9: 0.01125, 10: 0.01875, 11: 0.025, 12: 0.025, 13: 0.01, 14: 0.015, 15: 0.015, 16: 0.0175,
+    17: 0.01575, 18: 0.02625, 19: 0.035, 20: 0.035, 21: 0.014, 22: 0.021, 23: 0.021, 24: 0.0245,
+    25: 0.035,
+}
+
 # Upper triangle of CRR Article 325aj, Table 5: buckets 1, 2 and 11; 3 and 12; 4 and 13;
 # 5 and 14; 6 and 15; 7 and 16; 8 and 17; 9 and 10; 18; 19; 20
 CSR_SECTOR_GROUPS = ["1", "3", "4", "5", "6", "7", "8", "9", "18", "19", "20"]
@@ -222,8 +234,8 @@ def build_params() -> Params:
     p.market_risk_multiplier = 1.0
     # Article 325ax(2), Table 1: 100%, and 77.78% for equity large cap and indices (1-8, 12, 13);
     # equity small cap and other sector (9-11) 100%
-    p.vega_weights = [("GIRR", "*", 1.0), ("CSR_NS", "*", 1.0), ("EQ", "*", 0.7778), ("EQ", "9", 1.0),
-                      ("EQ", "10", 1.0), ("EQ", "11", 1.0), ("COM", "*", 1.0), ("FX", "*", 1.0)]
+    p.vega_weights = [("GIRR", "*", 1.0), ("CSR_NS", "*", 1.0), ("CSR_SEC_NCTP", "*", 1.0), ("EQ", "*", 0.7778),
+                      ("EQ", "9", 1.0), ("EQ", "10", 1.0), ("EQ", "11", 1.0), ("COM", "*", 1.0), ("FX", "*", 1.0)]
     p.vertices = {
         "GIRR_TENORS": [0.25, 0.5, 1, 2, 3, 5, 10, 15, 20, 30],
         "CSR_TENORS": [0.5, 1, 3, 5, 10],
@@ -241,6 +253,11 @@ def build_params() -> Params:
     p.csr = {"RHO_NAME": 0.35, "RHO_NAME_INDEX": 0.80, "RHO_TENOR": 0.65, "RHO_BASIS": 0.999}
     p.csr_sector = csr_sector()
     p.csr_rating = csr_rating()
+    p.csr_sec_buckets = {str(b): {"type": "OTHER" if b == 25 else "TRANCHE", "rw": rw}
+                         for b, rw in CSR_SEC_NCTP_RW.items()}
+    # Article 325an(1): tranche 40%, tenor 80%, basis 99.90%; Article 325ao: gamma 0, bucket 25 added
+    p.csr_sec = {"RHO_TRANCHE": 0.40, "RHO_TENOR": 0.80, "RHO_BASIS": 0.999, "GAMMA": 0.0}
+    p.csr_sec_other_added = True
     p.eq_buckets = {str(b): {"type": t, "rw_spot": rw, "rw_repo": rw / 100, "rho": rho} for b, (t, rw, rho) in EQ_BUCKETS.items()}
     p.eq = {"RHO_SPOT_REPO": 0.999}
     p.eq_gamma = {(str(b), str(c)): eq_gamma(b, c) for b in range(1, 14) for c in range(1, 14)}

@@ -248,7 +248,7 @@ empty template's extent.
 | Gold | `In_DRC` | Default risk positions, one row per position of an obligor ([contract](contracts.md#in_drc-default-risk-positions)) |
 | Gold | `In_RRAO` | Residual risk positions: a category of `RRAO_RW` on `P_RRAO` and a gross notional ([contract](contracts.md#in_rrao-residual-risk-positions)) |
 | Purple | `Import_Delta`, `Import_Vega`, `Import_Curvature`, `Import_DRC`, `Import_RRAO` | Staging sheets of the CSV import: the records of the file loaded last, as text, under a block with the file, the time, the count, the status and the fingerprint of the load; a run does not read them ([format](csv/CSV_CONTRACT.md#staging)) |
-| Gold | `P_General`, `P_GIRR`, `P_CSR`, `P_EQ`, `P_COM`, `P_FX`, `P_DRC`, `P_RRAO` | Regulatory parameters in tagged tables (`[TAG]` heading, header row, data rows), with CRR article references; the [contracts](contracts.md#settings-and-parameters) have the columns, the keys and the rules of each table |
+| Gold | `P_General`, `P_GIRR`, `P_CSR`, `P_CSR_SEC`, `P_EQ`, `P_COM`, `P_FX`, `P_DRC`, `P_RRAO` | Regulatory parameters in tagged tables (`[TAG]` heading, header row, data rows), with CRR article references; the [contracts](contracts.md#settings-and-parameters) have the columns, the keys and the rules of each table |
 | Blue | `Results` | Capital by risk class, component and scenario; the binding correlation scenario, SBM, DRC, the RRAO before and after the multipliers of its categories, and the total; the run note, and a note when scenarios tie (#138) |
 | Blue | `Out_Summary` | Key/value results used by tests |
 | Blue | `Out_RiskClass` | Capital per risk class, component and scenario |
@@ -386,7 +386,7 @@ whatever the rules say.
 A cell rule is narrower or wider than the run in these places:
 
 - The bucket rule of `In_Delta`, `In_Vega` and `In_Curvature` takes any
-  three-letter text for `GIRR` and `FX`, and for `CSR_NS`, `EQ` and `COM` any
+  three-letter text for `GIRR` and `FX`, and for `CSR_NS`, `CSR_SEC_NCTP`, `EQ` and `COM` any
   number of 1 or more or a text label of the class on its parameter sheet. A
   number that is not a bucket of the class passes the rule, and the run
   rejects the row. A bucket number must be typed as a number, not as text.
