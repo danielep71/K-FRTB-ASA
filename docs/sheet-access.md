@@ -74,6 +74,8 @@ These modules may reach a worksheet; the check does not limit them.
 
 | Module | Role |
 | --- | --- |
+| `CORE_CsvReader` | The CSV reader: reads the bytes of a CSV file of an input sheet and keeps its records as text, with the findings of the [CSV import format](csv/CSV_CONTRACT.md). It reaches no worksheet |
+| `CORE_CsvSchema` | The CSV import format as constants and functions, generated from `docs/csv/contract.json` by `tools/build_csv_modules.py`. It reaches no worksheet |
 | `CORE_Input` | The input layer: reads the rows of the five input sheets and the tagged tables of `Control` and the `P_*` sheets into arrays for the calculation modules |
 | `CORE_Output` | The output layer: writes what the calculation modules hold in memory to the output sheets: `Results`, `Out_Summary`, `Out_RiskClass`, `Out_Buckets`, `Out_DRC` and the `Log` |
 | `CORE_Sheet` | The sheet layer: looks a sheet up, formats its tables, writes the empty state of an output and opens the write windows that lift and restore the protection, for the two layers, the commands and the builder |

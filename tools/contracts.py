@@ -90,6 +90,8 @@ OUT_COLUMN_KEYS = ("field", "caption", "type", "unit", "meaning", "blank")
 ITEM_KEYS = ("key", "type", "unit", "meaning")
 RUN_KEYS = ("code", "level", "source", "procedure", "when", "messages")
 PARAMETER_KEYS = ("stops", "tables", "other_stops")
+# Modules whose errors do not stop a run: another contract names their messages
+OTHER_CONTRACTS = {"CORE_CsvReader": "docs/csv/contract.json"}
 PARAMETER_TABLE_KEYS = ("sheet", "table", "title", "kind", "procedure", "rows", "columns", "keys", "rules", "accepted")
 PARAMETER_COLUMN_KEYS = ("caption", "type", "unit", "accepts", "read")
 PARAMETER_KEY_KEYS = ("key", "type", "unit", "required", "default", "accepts")
@@ -911,7 +913,8 @@ def stop_errors(data: dict[str, Any], bodies: dict[str, list[str]]) -> list[str]
         named.setdefault(rule["procedure"], []).extend(rule["messages"])
     written: dict[str, set[str]] = {}
     for item in raised(bodies):
-        written.setdefault(item["procedure"], set()).add(item["message"])
+        if item["procedure"].split(".")[0] not in OTHER_CONTRACTS:
+            written.setdefault(item["procedure"], set()).add(item["message"])
     errors = []
     for procedure in sorted(set(named) | set(written)):
         errors += _same_messages(f"stops of {procedure}", named.get(procedure, []), sorted(written.get(procedure, ())))

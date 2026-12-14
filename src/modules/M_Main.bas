@@ -57,7 +57,7 @@ Option Explicit
 '   the output sheets; M_Setup for the
 '   navigation toggle of
 '   the ribbon (SetNavigationVisible) and for the commands on the input sheets
-'   (LoadSampleData, ClearInputData).
+'   (LoadSampleData, ClearInputData); CORE_CsvReader to read a CSV input file.
 '
 ' NOTES
 '   The module also runs in LibreOffice Calc with VBA support for the automated
@@ -71,6 +71,8 @@ Option Explicit
 '   three commands that overwrite or delete data, after a confirmation. ClearInputs:
 '   empties the input sheets and the outputs without a dialog. ExportResults, ExportResultsTo: the outputs in a
 '   new workbook. GoToSheet: activate a sheet.
+'   ReadCsv_Silent: reads a CSV input file with CORE_CsvReader and returns the
+'   outcome as one text, without a dialog.
 '   Ribbon_OnLoad, Ribbon_Run, Ribbon_Validate, Ribbon_Clear, Ribbon_LoadSample,
 '   Ribbon_ClearInputs, Ribbon_ResetParams, Ribbon_Export, Ribbon_Test, Ribbon_IsIdle, Ribbon_ToggleNav,
 '   Ribbon_GoTo,
@@ -105,7 +107,7 @@ Option Explicit
 '   yet.
 '
 ' UPDATED
-'   2026-12-13
+'   2026-12-14
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1787,6 +1789,85 @@ Private Function DefaultExportPath() As String
         If Folder = vbNullString Then Folder = CurDir$
         DefaultExportPath = Folder & Application.PathSeparator & APP_NAME & " results " & _
             Format$(Now, "yyyy-mm-dd hhnnss") & ".xlsx"
+
+End Function
+
+Public Function ReadCsv_Silent(ByVal kind As String, ByVal path As String) As String
+
+'
+'------------------------------------------------------------------------------
+'                        READ A CSV FILE WITHOUT DIALOGS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Reads one CSV input file and tells whether the format accepts it, without any
+'   dialog.
+'
+' WHY THIS EXISTS
+'   Automation and the tests read a file and take the outcome as one text.
+'
+' INPUTS
+'   kind
+'     Kind of file: Delta, Vega, Curvature, DRC or RRAO
+'
+'   path
+'     Full path of the file
+'
+' RETURNS
+'   RESULT=ACCEPTED; records=N for a file without a finding;
+'   RESULT=REJECTED; findings=N; first=CODE|line|record|column for a file with
+'   findings, the first one in the order of the format;
+'   RESULT=FAILED; error=... for an unknown kind or a file that cannot be read.
+'
+' BEHAVIOR
+'   Reads the file with CORE_CsvReader, which keeps the records and the findings for
+'   the caller, and builds the text from its counts. No sheet is read or written.
+'
+' ERROR POLICY
+'   Does not raise and shows no dialog: an error is returned as RESULT=FAILED.
+'
+' DEPENDENCIES
+'   ReadCsvFile, CsvRecordCount, CsvFindingCount, CsvFindingText.
+'
+' NOTES
+'   The format is docs/csv/CSV_CONTRACT.md.
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.ReadCsv_Silent"
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Route errors to the handler
+        On Error GoTo Failed
+
+'------------------------------------------------------------------------------
+' READ THE FILE
+'------------------------------------------------------------------------------
+    'Read the file and build the outcome from the counts of the reader
+        If ReadCsvFile(kind, path) Then
+            ReadCsv_Silent = "RESULT=ACCEPTED; records=" & CStr(CsvRecordCount())
+        Else
+            ReadCsv_Silent = "RESULT=REJECTED; findings=" & CStr(CsvFindingCount()) & "; first=" & CsvFindingText(1)
+        End If
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Return the outcome
+        Exit Function
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+Failed:
+    'Return the error as the outcome
+        ReadCsv_Silent = "RESULT=FAILED; error=" & Err.Description
 
 End Function
 

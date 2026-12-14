@@ -7,6 +7,22 @@ Unreleased describe integrated work, not a published version.
 
 ### Added
 
+- The reader of the CSV files in the workbook, second step of the CSV import (#525).
+  `CORE_CsvReader` reads a file of an input sheet as bytes (strict UTF-8, the quoting rules, the
+  header by name, each field by its type) and keeps in memory the text of every record in the column
+  order of the sheet, its physical line and the sorted findings. It converts no value and writes no
+  sheet; it takes the size of a file before opening it and refuses one above the limit.
+  `M_Main.ReadCsv_Silent(kind, path)` returns the outcome as one line: `RESULT=ACCEPTED`,
+  `RESULT=REJECTED` with the first finding, or `RESULT=FAILED`. `CORE_CsvSchema`, the format for the
+  reader, and `TEST_CsvData`, the cases with what the reference reader finds in them, are generated
+  by `tools/build_csv_modules.py`, and the repository check fails when they are not current.
+  `TEST_Csv`, run in LibreOffice by `tests/test_csv_reader.py`, reads the 62 cases of
+  `tests/csv/cases.json` (eleven are new: the range of a number, UTF-8 sequences, the order of the
+  header findings), each as written, with a byte order mark and with CRLF line ends, from an array
+  and from a file: the findings, the kept values, the lines and the messages are those of the
+  reference reader. The messages of a read that fails are in `docs/csv/contract.json` under
+  `failures`. `tools/vba_lint.py` now knows the file statements and hexadecimal literals. Desktop
+  Excel does not run the test yet (#529).
 - The format of the CSV files that will load the five input sheets, first step of the CSV import
   with staging, validation and commit (#524). [`docs/csv/CSV_CONTRACT.md`](docs/csv/CSV_CONTRACT.md)
   fixes the encoding, delimiter, quoting, header, numbers, limits and the findings of reading a

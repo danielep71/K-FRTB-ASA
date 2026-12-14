@@ -15,10 +15,12 @@ The column list of each file is in [`contract.json`](contract.json), generated
 by `tools/csv_contract.py --write` from the input contracts of
 [`docs/contracts.json`](../contracts.json): the columns of a file are the
 columns of its input sheet, with the same keys. `tools/csv_contract.py` also
-holds the reference reader, which the VBA reader must match finding by
-finding; `tests/test_csv_contract.py` runs the cases of
-[`tests/csv/cases.json`](../../tests/csv/cases.json) through it, each one as
-written, with a byte order mark and with CRLF line ends.
+holds the reference reader. The reader of the workbook is `CORE_CsvReader`,
+and it must match the reference finding by finding. The cases are in
+[`tests/csv/cases.json`](../../tests/csv/cases.json), each one read as
+written, with a byte order mark and with CRLF line ends:
+`tests/test_csv_contract.py` runs them through the reference reader and
+`tests/test_csv_reader.py` through the VBA reader in LibreOffice.
 
 ## Files
 
@@ -89,12 +91,50 @@ The messages are in `contract.json`. A field gets at most one finding, the
 first in the order control character, length, required, then formula for a
 text, or spaces and number or code for the others.
 
+## Reader of the workbook
+
+`CORE_CsvReader.ReadCsvFile` reads a file as bytes and keeps in memory the
+text of every record, in the column order of the input sheet, the physical
+line of each record and the findings. It writes no sheet: staging is the next
+step. It converts no value, so `1E5`, `007` and `0.50` are kept character by
+character. It takes the size of the file before it opens it and refuses a file
+above the limit without reading it. With a structural finding it keeps no
+record, and while it reads it never holds more records than the limit.
+
+`CORE_CsvSchema` gives the reader the limits, the columns, the values of the
+code columns and the messages. It is generated from `contract.json` by
+`tools/build_csv_modules.py`, which also writes `TEST_CsvData`: the cases with
+what the reference reader finds in each.
+
+`M_Main.ReadCsv_Silent(kind, path)` reads one file without a dialog and
+returns one line:
+
+| Line | When |
+| --- | --- |
+| `RESULT=ACCEPTED; records=N` | The file has no finding |
+| `RESULT=REJECTED; findings=N; first=CODE\|line\|record\|column` | The file has findings; the first one is shown |
+| `RESULT=FAILED; error=message` | The file could not be read at all |
+
+A read fails, without a finding, in these cases; the messages are under
+`failures` in `contract.json`:
+
+| When | Message |
+| --- | --- |
+| The kind is not one of the five files, written as in the table above | `Unknown kind of CSV file '{kind}': the kinds are {kinds}` |
+| The file cannot be opened or read | `Cannot read the file '{path}': {reason}` |
+
+The reason is the message of the system, or
+`the file does not end where its size says: it has 4 GiB or more, or it changed while it was read`
+when the read does not end at the size taken before it.
+
 ## Check
 
 ```text
 python tools/csv_contract.py                    # contract.json is current
 python tools/csv_contract.py --write            # regenerate contract.json
 python tools/csv_contract.py --read Delta a.csv # findings of one file
+python tools/build_csv_modules.py --check       # the generated VBA modules are current
+python tools/build_csv_modules.py               # regenerate them
 ```
 
-`check_repository.py` runs the first command.
+`check_repository.py` runs the first and the fourth command.

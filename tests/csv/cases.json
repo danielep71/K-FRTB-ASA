@@ -1,5 +1,5 @@
 {
- "about": "Cases of the CSV reader (#524): the text or the bytes (hex) of a file, the findings it gives as CODE|line|record|column, and the records it keeps. Unless variants is false, each case is also read with a byte order mark and with CRLF line ends, with the same result.",
+ "about": "Cases of the CSV readers (#524, #525): the text or the bytes (hex) of a file, the findings it gives as CODE|line|record|column, and the records it keeps. Unless variants is false, each case is also read with a byte order mark and with CRLF line ends, with the same result.",
  "cases": [
   {
    "name": "valid_delta",
@@ -113,6 +113,20 @@
    ]
   },
   {
+   "name": "header_findings_in_order",
+   "kind": "Delta",
+   "text": "Z;ID;RiskClass;Bucket;ID;z;Z;Qualifier;Tenor;Sensitivity;Comment;Bucket;Bucket\nx\n",
+   "expected": [
+    "CSV-HEADER-DUPLICATE|1|0|",
+    "CSV-HEADER-UNKNOWN|1|0|",
+    "CSV-HEADER-UNKNOWN|1|0|",
+    "CSV-HEADER-DUPLICATE|1|0|ID",
+    "CSV-HEADER-DUPLICATE|1|0|Bucket",
+    "CSV-HEADER-DUPLICATE|1|0|Bucket",
+    "CSV-HEADER-MISSING|1|0|SubType"
+   ]
+  },
+  {
    "name": "header_case_matters",
    "kind": "Delta",
    "text": "ID;riskclass;Bucket;Qualifier;SubType;Tenor;Sensitivity;Comment\n",
@@ -222,6 +236,25 @@
     "CSV-NUMBER|13|12|Sensitivity"
    ],
    "records": 20
+  },
+  {
+   "name": "number_range_bounds",
+   "kind": "Delta",
+   "text": "ID;RiskClass;Bucket;Qualifier;SubType;Tenor;Sensitivity;Comment\nB1;EQ;5;IDX;SPOT;;9.99e307;\nB2;EQ;5;IDX;SPOT;;-9.99E+307;\nB3;EQ;5;IDX;SPOT;;99.9e306;\nB4;EQ;5;IDX;SPOT;;0.999e308;\nB5;EQ;5;IDX;SPOT;;9.99000e307;\nB6;EQ;5;IDX;SPOT;;9.98999999999999e307;\nB7;EQ;5;IDX;SPOT;;1e-307;\nB8;EQ;5;IDX;SPOT;;0.1e-306;\nB9;EQ;5;IDX;SPOT;;10e-308;\nB10;EQ;5;IDX;SPOT;;0e999;\nB11;EQ;5;IDX;SPOT;;-0.0e-999;\nB12;EQ;5;IDX;SPOT;;1e0000307;\nB13;EQ;5;IDX;SPOT;;9.991e307;\nB14;EQ;5;IDX;SPOT;;9.99000000000001e307;\nB15;EQ;5;IDX;SPOT;;1e308;\nB16;EQ;5;IDX;SPOT;;0.9991e308;\nB17;EQ;5;IDX;SPOT;;10e307;\nB18;EQ;5;IDX;SPOT;;9.9e-308;\nB19;EQ;5;IDX;SPOT;;0.99e-307;\nB20;EQ;5;IDX;SPOT;;1e3070;\nB21;EQ;5;IDX;SPOT;;1e-3070;\nB22;EQ;5;IDX;SPOT;;1e99999999999999999999;\nB23;EQ;5;IDX;SPOT;;1e-99999999999999999999;\n",
+   "expected": [
+    "CSV-NUMBER|14|13|Sensitivity",
+    "CSV-NUMBER|15|14|Sensitivity",
+    "CSV-NUMBER|16|15|Sensitivity",
+    "CSV-NUMBER|17|16|Sensitivity",
+    "CSV-NUMBER|18|17|Sensitivity",
+    "CSV-NUMBER|19|18|Sensitivity",
+    "CSV-NUMBER|20|19|Sensitivity",
+    "CSV-NUMBER|21|20|Sensitivity",
+    "CSV-NUMBER|22|21|Sensitivity",
+    "CSV-NUMBER|23|22|Sensitivity",
+    "CSV-NUMBER|24|23|Sensitivity"
+   ],
+   "records": 23
   },
   {
    "name": "text_formula_prefixes",
@@ -337,6 +370,69 @@
    "variants": false
   },
   {
+   "name": "surrogate_utf8",
+   "kind": "Delta",
+   "hex": "49443b5269736b436c6173733b4275636b65743b5175616c69666965723b537562547970653b54656e6f723b53656e73697469766974793b436f6d6d656e740a47313b474952523b4555523beda0803b5949454c443b353b313b0a",
+   "expected": [
+    "CSV-ENCODING|2|0|"
+   ],
+   "variants": false
+  },
+  {
+   "name": "beyond_unicode_utf8",
+   "kind": "Delta",
+   "hex": "49443b5269736b436c6173733b4275636b65743b5175616c69666965723b537562547970653b54656e6f723b53656e73697469766974793b436f6d6d656e740a47313b474952523b4555523bf49080803b5949454c443b353b313b0a",
+   "expected": [
+    "CSV-ENCODING|2|0|"
+   ],
+   "variants": false
+  },
+  {
+   "name": "overlong_three_bytes_utf8",
+   "kind": "Delta",
+   "hex": "49443b5269736b436c6173733b4275636b65743b5175616c69666965723b537562547970653b54656e6f723b53656e73697469766974793b436f6d6d656e740a47313b474952523b4555523be080af3b5949454c443b353b313b0a",
+   "expected": [
+    "CSV-ENCODING|2|0|"
+   ],
+   "variants": false
+  },
+  {
+   "name": "overlong_four_bytes_utf8",
+   "kind": "Delta",
+   "hex": "49443b5269736b436c6173733b4275636b65743b5175616c69666965723b537562547970653b54656e6f723b53656e73697469766974793b436f6d6d656e740a47313b474952523b4555523bf08080af3b5949454c443b353b313b0a",
+   "expected": [
+    "CSV-ENCODING|2|0|"
+   ],
+   "variants": false
+  },
+  {
+   "name": "stray_continuation_byte",
+   "kind": "Delta",
+   "hex": "49443b5269736b436c6173733b4275636b65743b5175616c69666965723b537562547970653b54656e6f723b53656e73697469766974793b436f6d6d656e740a47313b474952523b4555523b803b5949454c443b353b313b0a",
+   "expected": [
+    "CSV-ENCODING|2|0|"
+   ],
+   "variants": false
+  },
+  {
+   "name": "utf8_cut_by_an_ascii_byte",
+   "kind": "Delta",
+   "hex": "49443b5269736b436c6173733b4275636b65743b5175616c69666965723b537562547970653b54656e6f723b53656e73697469766974793b436f6d6d656e740a47313b474952523b4555523be282413b5949454c443b353b313b0a",
+   "expected": [
+    "CSV-ENCODING|2|0|"
+   ],
+   "variants": false
+  },
+  {
+   "name": "truncated_utf8_at_the_end",
+   "kind": "Delta",
+   "hex": "49443b5269736b436c6173733b4275636b65743b5175616c69666965723b537562547970653b54656e6f723b53656e73697469766974793b436f6d6d656e740a47313b474952523b4555523be282",
+   "expected": [
+    "CSV-ENCODING|2|0|"
+   ],
+   "variants": false
+  },
+  {
    "name": "nul_character",
    "kind": "Delta",
    "hex": "49443b5269736b436c6173733b4275636b65743b5175616c69666965723b537562547970653b54656e6f723b53656e73697469766974793b436f6d6d656e740a47313b474952523b4555523b43003b5949454c443b353b313b0a",
@@ -413,6 +509,30 @@
     "5",
     "naïve ✓"
    ]
+  },
+  {
+   "name": "unicode_beyond_the_basic_plane",
+   "kind": "Delta",
+   "text": "ID;RiskClass;Bucket;Qualifier;SubType;Tenor;Sensitivity;Comment\nU2;COM;3A;© ß €;한 ﬁ;;5;😁 𐍈\n",
+   "expected": [],
+   "records": 1,
+   "first_record": [
+    "U2",
+    "COM",
+    "3A",
+    "© ß €",
+    "한 ﬁ",
+    "",
+    "5",
+    "😁 𐍈"
+   ]
+  },
+  {
+   "name": "utf8_last_code_point",
+   "kind": "Delta",
+   "hex": "49443b5269736b436c6173733b4275636b65743b5175616c69666965723b537562547970653b54656e6f723b53656e73697469766974793b436f6d6d656e740a55333b434f4d3b33413bf48fbfbf3b783b3b353b0a",
+   "expected": [],
+   "records": 1
   },
   {
    "name": "findings_in_column_order",
