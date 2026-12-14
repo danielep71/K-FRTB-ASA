@@ -36,13 +36,14 @@ def test_template_saved_presentation():
     wb = openpyxl.load_workbook(build_template.TEMPLATE)
     for ws in wb:
         assert ws.sheet_view.showGridLines is False, ws.title
-        expected_tab = "FF1F3864" if ws.title in ("README", "Home") else "FF548235" if ws.title == "Test_Expected" else "FF2E75B6" if ws.title in ("Results", "Log") or ws.title.startswith("Out_") else "FFBF9000"
+        expected_tab = "FF1F3864" if ws.title in ("README", "Home") else "FF548235" if ws.title == "Test_Expected" else "FF2E75B6" if ws.title in ("Results", "Log") or ws.title.startswith("Out_") else "FF7030A0" if ws.title.startswith("Import_") else "FFBF9000"
         assert ws.sheet_properties.tabColor is not None, ws.title
         assert ws.sheet_properties.tabColor.rgb == expected_tab, ws.title
         wide = ws.title.startswith(("In_", "Out_")) or ws.title == "Log"
         # Columns A and B, and no other, stay in view on every sheet
+        # A staging sheet also keeps the block above its table in view (#526)
         expected_freeze = ("C4" if ws.title in ("README", "Home") else "C6" if wide or ws.title == "Results"
-                           else "C7")
+                           else "C12" if ws.title.startswith("Import_") else "C7")
         assert ws.freeze_panes == expected_freeze, ws.title
         assert ws.page_setup.orientation == "landscape", ws.title
         assert ws.page_setup.fitToWidth == 1 and ws.page_setup.fitToHeight == 0
@@ -317,7 +318,7 @@ def test_template_protects_sheets_and_structure_without_a_password():
         protection = ws.protection
         assert protection.sheet, ws.title
         assert not protection.password and not protection.hashValue, ws.title
-        is_input = ws.title.startswith("In_")
+        is_input = ws.title.startswith(("In_", "Import_"))
         actions = (protection.insertRows, protection.sort, protection.autoFilter)
         assert actions == ((False,) * 3 if is_input else (True,) * 3), (ws.title, actions)
         assert (protection.formatCells, protection.deleteRows, protection.selectLockedCells) == (True, True, False), ws.title

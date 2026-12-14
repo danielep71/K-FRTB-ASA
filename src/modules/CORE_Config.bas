@@ -48,7 +48,7 @@ Option Private Module
 '   None: constants and pure functions only.
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-14
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -69,6 +69,11 @@ Option Private Module
     Public Const SH_IN_CURV     As String = "In_Curvature"  'Curvature input sheet
     Public Const SH_IN_DRC      As String = "In_DRC"        'DRC input sheet
     Public Const SH_IN_RRAO     As String = "In_RRAO"       'RRAO input sheet
+    Public Const SH_IMP_DELTA   As String = "Import_Delta"      'Staging sheet of the Delta CSV file
+    Public Const SH_IMP_VEGA    As String = "Import_Vega"       'Staging sheet of the Vega CSV file
+    Public Const SH_IMP_CURV    As String = "Import_Curvature"  'Staging sheet of the Curvature CSV file
+    Public Const SH_IMP_DRC     As String = "Import_DRC"        'Staging sheet of the DRC CSV file
+    Public Const SH_IMP_RRAO    As String = "Import_RRAO"       'Staging sheet of the RRAO CSV file
     Public Const SH_P_GENERAL   As String = "P_General"     'General parameters sheet
     Public Const SH_P_GIRR      As String = "P_GIRR"        'GIRR parameters sheet
     Public Const SH_P_CSR       As String = "P_CSR"         'CSR parameters sheet
@@ -95,6 +100,26 @@ Option Private Module
     Public Const INPUT_ROWS             As Long = 200   'Pre-formatted input rows per input sheet
     Public Const LAYOUT_FIRST_DATA_ROW  As Long = 6     'First data row below the header
     Public Const LAYOUT_LEAD_ROW_HEIGHT As Double = 46  'Height of the first row of text on Home and README
+
+    'Staging sheets (#526): a block of five rows above the table, label in column C and value in
+    'column D, then the table with the line of the file in its first column
+    Public Const STAGING_PREFIX         As String = "Import_"   'Start of the name of every staging sheet
+    Public Const STAGING_FILE_ROW       As Long = 5     'Name of the file loaded last
+    Public Const STAGING_LOADED_ROW     As Long = 6     'When it was loaded
+    Public Const STAGING_RECORDS_ROW    As Long = 7     'Records staged by that load
+    Public Const STAGING_STATUS_ROW     As Long = 8     'Status of the staged rows
+    Public Const STAGING_MARK_ROW       As Long = 9     'Fingerprint of the staged rows at their last load
+    Public Const STAGING_HEADER_ROW     As Long = 11    'Table header of a staging sheet
+    Public Const STAGING_FIRST_DATA_ROW As Long = 12    'First staged row
+
+    'Status of a staging sheet
+    Public Const STAGING_EMPTY          As String = "EMPTY"         'No row was loaded
+    Public Const STAGING_LOADED         As String = "LOADED"        'The rows are those of the file
+    Public Const STAGING_EDITED         As String = "EDITED"        'The rows changed after their load
+    Public Const STAGING_VALID          As String = "VALID"         'The validation found no error
+    Public Const STAGING_INVALID        As String = "INVALID"       'The validation found an error
+    Public Const STAGING_OUT_OF_DATE    As String = "OUT OF DATE"   'Something changed after the validation
+    Public Const STAGING_COMMITTED      As String = "COMMITTED"     'The rows are on the input sheet
 
     'The two triangles in B1 that hide and show the navigation bar (#353)
     Public Const NAV_TOGGLE_HIDE As String = "NavToggleHide"  'Shown while the bar is shown
@@ -123,6 +148,7 @@ Option Private Module
     Public Const TAB_REFERENCE          As Long = 6567967   '1F3864 README
     Public Const TAB_INPUT              As Long = 37055     'BF9000 inputs and parameters
     Public Const TAB_OUTPUT             As Long = 11957550  '2E75B6 outputs
+    Public Const TAB_STAGING            As Long = 10498160  '7030A0 staging sheets of the CSV import
     Public Const TAB_TEST               As Long = 3506772   '548235 tests
     Public Const FONT_NAME              As String = "Aptos" 'Workbook font
     Public Const HEADER_FONT_SIZE       As Long = 11        'Table headers (#351); data rows stay at 10
@@ -174,7 +200,7 @@ Public Function ManagedSheets() As Variant
 '   None
 '
 ' RETURNS
-'   An array of 23 sheet names, starting with Home and ending with README.
+'   An array of 28 sheet names, starting with Home and ending with README.
 '
 ' BEHAVIOR
 '   Builds the array from the SH_* constants.
@@ -189,7 +215,7 @@ Public Function ManagedSheets() As Variant
 '   None
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-14
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -198,6 +224,7 @@ Public Function ManagedSheets() As Variant
     'Build the sheet list in workbook order
         ManagedSheets = Array(SH_HOME, SH_CONTROL, SH_RESULTS, _
             SH_IN_DELTA, SH_IN_VEGA, SH_IN_CURV, SH_IN_DRC, SH_IN_RRAO, _
+            SH_IMP_DELTA, SH_IMP_VEGA, SH_IMP_CURV, SH_IMP_DRC, SH_IMP_RRAO, _
             SH_OUT_SUMMARY, SH_OUT_CLASS, SH_OUT_BUCKETS, SH_OUT_DRC, SH_LOG, _
             SH_P_GENERAL, SH_P_GIRR, SH_P_CSR, SH_P_EQ, SH_P_COM, SH_P_FX, _
             SH_P_DRC, SH_P_RRAO, SH_TEST, SH_README)

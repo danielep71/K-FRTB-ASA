@@ -79,6 +79,7 @@ These modules may reach a worksheet; the check does not limit them.
 | `CORE_Input` | The input layer: reads the rows of the five input sheets and the tagged tables of `Control` and the `P_*` sheets into arrays for the calculation modules |
 | `CORE_Output` | The output layer: writes what the calculation modules hold in memory to the output sheets: `Results`, `Out_Summary`, `Out_RiskClass`, `Out_Buckets`, `Out_DRC` and the `Log` |
 | `CORE_Sheet` | The sheet layer: looks a sheet up, formats its tables, writes the empty state of an output and opens the write windows that lift and restore the protection, for the two layers, the commands and the builder |
+| `CORE_Staging` | The staging step of the CSV import: writes the records the CSV reader holds, as text, on the staging sheet of their kind (`Import_Delta`, `Import_Vega`, `Import_Curvature`, `Import_DRC`, `Import_RRAO`), keeps a fingerprint of the staged rows and tells whether they changed since their load |
 | `M_Dev` | Development macros, left out of the production build |
-| `M_Main` | The run, **Validate inputs**, **Clear outputs**, the ribbon and the buttons |
+| `M_Main` | The run, **Validate inputs**, **Clear outputs**, the CSV import commands, the ribbon and the buttons |
 | `M_Setup` | Builds the workbook: the sheets, the default parameters, the sample and the expected values |

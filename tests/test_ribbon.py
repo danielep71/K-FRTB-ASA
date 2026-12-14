@@ -168,8 +168,8 @@ def test_the_go_to_menu_lists_every_sheet_of_the_bar_in_its_order_and_sections()
     names = dict(re.findall(r'Public Const (SH_\w+)\s+As String = "([^"]+)"', config))
     setup = SETUP.read_text(encoding="cp1252")
     bar = [(section, names[constant]) for section, constant in re.findall(r'NavEntry = Array\("([^"]+)", (SH_\w+),', setup)]
-    titles = {"START": "Start", "INPUTS": "Inputs", "PARAMETERS": "Parameters", "OUTPUTS": "Outputs",
-              "TESTS & REFERENCE": "Tests and reference"}
+    titles = {"START": "Start", "INPUTS": "Inputs", "CSV IMPORT": "CSV import", "PARAMETERS": "Parameters",
+              "OUTPUTS": "Outputs", "TESTS & REFERENCE": "Tests and reference"}
     expected: list[tuple[str, str]] = []
     for section, sheet in bar:
         if ("title", titles[section]) not in expected:
@@ -183,7 +183,7 @@ def test_the_go_to_menu_lists_every_sheet_of_the_bar_in_its_order_and_sections()
             assert entry.tag == f"{NS}button" and entry.get("onAction") == "Ribbon_GoTo", entry.get("id")
             assert entry.get("tag") == entry.get("label"), entry.get("id")
             found.append(("sheet", str(entry.get("tag"))))
-    assert found == expected and len(bar) == 23
+    assert found == expected and len(bar) == 28
     body = procedure_bodies(MAIN)["Ribbon_GoTo"]
     assert body == ["GoToSheet control.Tag"]
 
@@ -282,7 +282,9 @@ def test_the_bar_has_start_at_the_top_and_two_triangles_that_toggle_it():
     bar = setup.split("Private Sub AddNavigationBar", 1)[1].split("End Sub", 1)[0]
     # START and Home come first, in the rows that stay in view; the rest starts below every frozen row
     assert "BarTop = ws.Cells(1, 1).Top + 5" in bar
-    assert "If Position = 2 Then BarTop = ws.Cells(LAYOUT_FIRST_DATA_ROW + 1, 1).Top" in bar
+    assert "If Position = 2 Then" in bar and "BarTop = ws.Cells(LAYOUT_FIRST_DATA_ROW + 1, 1).Top" in bar
+    # A staging sheet freezes more rows: its bar continues below them (#526)
+    assert "BarTop = ws.Cells(STAGING_FIRST_DATA_ROW + 1, 1).Top" in bar
     assert "For Position = 1 To NAV_COUNT" in bar
     # Two triangles in B1, turned left and right, that follow their cells and run the macro
     assert "ws.Shapes.AddShape(7," in bar and "ws.Cells(1, 2)" in bar

@@ -85,10 +85,20 @@ def _guide_borders(root: ET.Element, styles: ET.Element) -> None:
             cell.set("s", str(intern(formats, fmt)))
 
 
+def _staging_layout() -> tuple[str, int]:
+    """The start of the name of a staging sheet and the rows it freezes: every row above its first staged row."""
+    source = (Path(__file__).resolve().parents[1] / "src/modules/CORE_Config.bas").read_text()
+    prefix = re.search(r'Public Const STAGING_PREFIX\s+As String = "([^"]+)"', source)
+    first = re.search(r"Public Const STAGING_FIRST_DATA_ROW\s+As Long = (\d+)", source)
+    assert prefix is not None and first is not None
+    return prefix.group(1), int(first.group(1)) - 1
+
+
 def _allow_input_actions(sheet: ET.Element, name: str) -> None:
-    """The input sheets accept inserted rows, sorting and the autofilter on their unlocked cells (#349)."""
+    """The input and staging sheets accept inserted rows, sorting and the autofilter on their unlocked cells (#349,
+    #526)."""
     protection = sheet.find(_tag("sheetProtection"))
-    if protection is not None and name.startswith("In_"):
+    if protection is not None and (name.startswith("In_") or name.startswith(_staging_layout()[0])):
         for action in ("insertRows", "sort", "autoFilter"):
             protection.set(action, "0")
 
@@ -212,7 +222,8 @@ def normalize(path: Path) -> None:
         if props is None:
             props = ET.Element(_tag("sheetPr"))
             root.insert(0, props)
-        role = "TAB_REFERENCE" if name in ("README", "Home") else "TAB_TEST" if name == "Test_Expected" else "TAB_OUTPUT" if name in ("Results", "Log") or name.startswith("Out_") else "TAB_INPUT"
+        staging_prefix, staging_frozen = _staging_layout()
+        role = "TAB_REFERENCE" if name in ("README", "Home") else "TAB_TEST" if name == "Test_Expected" else "TAB_OUTPUT" if name in ("Results", "Log") or name.startswith("Out_") else "TAB_STAGING" if name.startswith(staging_prefix) else "TAB_INPUT"
         color = props.find(_tag("tabColor"))
         if color is None:
             color = ET.Element(_tag("tabColor"))
@@ -221,7 +232,7 @@ def normalize(path: Path) -> None:
         color.set("rgb", palette[role])
         _child(props, "pageSetUpPr", fitToPage="1")
 
-        frozen_rows = 3 if name in ("README", "Home") else 6 if name in ("Control", "Test_Expected") or name.startswith("P_") else 5
+        frozen_rows = 3 if name in ("README", "Home") else 6 if name in ("Control", "Test_Expected") or name.startswith("P_") else staging_frozen if name.startswith(staging_prefix) else 5
         # Every sheet freezes the navigation bar and its gutter (columns A and
         # B), and nothing else, so the bar stays in view when the sheet scrolls
         # sideways.

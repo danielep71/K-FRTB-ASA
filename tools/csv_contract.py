@@ -76,7 +76,8 @@ ERRORS: dict[str, dict[str, Any]] = {
     "CSV-CODE": {"structural": False, "message": "'{value}' is not one of {allowed}"},
 }
 
-# What stops a read without a finding: the VBA reader raises these messages
+# What stops a read or a stage without a finding: the reader and the staging step of the workbook raise
+# these messages
 FAILURES: list[dict[str, str]] = [
     {"when": "The kind is not one of the files, with the same case",
      "message": "Unknown kind of CSV file '{kind}': the kinds are {kinds}"},
@@ -84,6 +85,15 @@ FAILURES: list[dict[str, str]] = [
      "message": "Cannot read the file '{path}': {reason}"},
     {"when": "The read does not end at the size taken before it; it is a reason of the message above",
      "message": "the file does not end where its size says: it has 4 GiB or more, or it changed while it was read"},
+    {"when": "The staging step is asked for a kind that is not the kind of the file read last, or for a file with a "
+             "structural finding",
+     "message": "No file of the kind {kind} is read: nothing can be staged"},
+    {"when": "A value to stage is longer than a cell holds; nothing is written",
+     "message": "The value of CSV line {line}, column {column}, has {length} characters: a cell holds at most {limit}"},
+    {"when": "A staged cell does not read back as the text of the file; the rows of before are put back",
+     "message": "{sheet} did not keep the value of CSV line {line}, column {column}, as the text of the file"},
+    {"when": "A test asked the next write of a staging sheet to fail; the rows of before are put back",
+     "message": "A test asked this write of a staging sheet to fail"},
 ]
 
 NUMBER_FORM = re.compile(r"-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?")

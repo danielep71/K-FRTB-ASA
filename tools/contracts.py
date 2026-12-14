@@ -91,7 +91,7 @@ ITEM_KEYS = ("key", "type", "unit", "meaning")
 RUN_KEYS = ("code", "level", "source", "procedure", "when", "messages")
 PARAMETER_KEYS = ("stops", "tables", "other_stops")
 # Modules whose errors do not stop a run: another contract names their messages
-OTHER_CONTRACTS = {"CORE_CsvReader": "docs/csv/contract.json"}
+OTHER_CONTRACTS = {"CORE_CsvReader": "docs/csv/contract.json", "CORE_Staging": "docs/csv/contract.json"}
 PARAMETER_TABLE_KEYS = ("sheet", "table", "title", "kind", "procedure", "rows", "columns", "keys", "rules", "accepted")
 PARAMETER_COLUMN_KEYS = ("caption", "type", "unit", "accepts", "read")
 PARAMETER_KEY_KEYS = ("key", "type", "unit", "required", "default", "accepts")
