@@ -36,7 +36,9 @@ tab in every build (#346, #411-#415, [Excel check](evidence/2026-12-04-excel-che
 on `bc73dd9` 35 of 35, with the build that makes a new workbook from the template and the
 synchronization that refuses a workbook open elsewhere (#425, #427, #428, [Excel check](evidence/2026-12-06-excel-check-bc73dd9.md)), and
 on `92f6bc1` 37 of 37, with the other-sector buckets inside the square root and the pressed
-sheet buttons (#436, #458, [Excel check](evidence/2026-12-11-excel-check-92f6bc1.md)).
+sheet buttons (#436, #458, [Excel check](evidence/2026-12-11-excel-check-92f6bc1.md)), and
+on `10734ba` 37 of 37, on the EU CRR3 engine with the calculation modules that no longer
+reach a worksheet (#472, #475, [Excel check](evidence/2026-12-14-excel-check-10734ba.md)).
 
 The intended outcome is transparent, testable market risk calculation for
 practitioners, developers, validators, researchers and educators.
@@ -68,7 +70,7 @@ evidence for the CRR3 profile.
 | SBM | GIRR, CSR non-securitization, equity, commodity and FX; delta, vega, curvature; three correlation scenarios | CSR securitization and CTP excluded from v1.0 (#471); sensitivities/CVRs are inputs, not priced here |
 | DRC | Non-securitization JTD, maturity scaling, seniority netting and bucket aggregation | Securitization DRC excluded from v1.0 (#471): `In_DRC` cannot identify one, so it must not be entered; the DRC readings of #29 are decided and implemented (#134, #142) |
 | RRAO | Gross notional with exotic/other residual-risk weights | Eligibility remains an input contract, not an instrument classifier |
-| Validation | Independently derived Python reference, hand-calculated cases, LibreOffice reconciliation and desktop Excel runs on `323260b`, `1badef1`, `308cbc6`, `27eb55a`, `a7fa207`, `6777292`, `6b10581`, `425b49a`, `bc73dd9` and `92f6bc1` | Other Excel versions and regional settings, an independent review of the #29 readings (v0.3.0) and production-scale performance are not established |
+| Validation | Independently derived Python reference, hand-calculated cases, LibreOffice reconciliation and desktop Excel runs on `323260b`, `1badef1`, `308cbc6`, `27eb55a`, `a7fa207`, `6777292`, `6b10581`, `425b49a`, `bc73dd9`, `92f6bc1` and `10734ba` | Other Excel versions and regional settings, an independent review of the #29 readings (v0.3.0) and production-scale performance are not established |
 
 Coverage and data contracts are detailed in [methodology](methodology.md),
 [workbook guide](workbook-guide.md) and [validation](validation.md). Each
@@ -83,7 +85,7 @@ December 11, 2026, #471, [above](#v1-scope-decisions)). The approved layout plac
 src/workbook and production/workbook modules under src/modules (#30/#34).
 This is no approval of production support, an Excel-certified host matrix or
 public workbook distribution. Windows desktop Excel/PowerShell is the target
-build path; runs of it are recorded on `323260b`, `1badef1`, `308cbc6`, `27eb55a`, `a7fa207`, `6777292`, `6b10581`, `425b49a`, `bc73dd9` and `92f6bc1`, on one host. LibreOffice
+build path; runs of it are recorded on `323260b`, `1badef1`, `308cbc6`, `27eb55a`, `a7fa207`, `6777292`, `6b10581`, `425b49a`, `bc73dd9`, `92f6bc1` and `10734ba`, on one host. LibreOffice
 execution is a distinct compatibility runtime.
 
 | Decision or evidence | Current record and remaining work |
@@ -93,7 +95,7 @@ execution is a distinct compatibility runtime.
 | Initial products/risk classes | Prototype coverage above; securitizations excluded from v1.0 (#471): CSR securitization rows rejected, securitization DRC not identifiable on `In_DRC` |
 | Inputs, units, signs, identifiers and outputs | Workbook guide and methodology; the #29 interpretations are decided and implemented, and v0.3.0 reviews them for the certified scope |
 | Expected-value provenance/tolerances | Independent Python reference, hand-calculated cases and validation record |
-| Host execution/export and release packaging | Excel runs recorded on `323260b`, `1badef1`, `308cbc6`, `27eb55a`, `a7fa207`, `6777292`, `6b10581`, `425b49a`, `bc73dd9` and `92f6bc1` (#28, #72, #85, #206, #347, #348, #349; round trip #30 closed; unattended check #274), setup release procedure #8 and prototype closeout #32 |
+| Host execution/export and release packaging | Excel runs recorded on `323260b`, `1badef1`, `308cbc6`, `27eb55a`, `a7fa207`, `6777292`, `6b10581`, `425b49a`, `bc73dd9`, `92f6bc1` and `10734ba` (#28, #72, #85, #206, #347, #348, #349; round trip #30 closed; unattended check #274), setup release procedure #8 and prototype closeout #32 |
 
 Maintenance tooling uses Node built-ins and Python with a pinned CI parser;
 the prototype test environment has its own packages. These are documented in
