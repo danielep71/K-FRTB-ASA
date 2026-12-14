@@ -72,7 +72,11 @@ a number, zero or negative.
 
 Rows for unsupported risk classes are rejected and logged as errors, so a
 missing component is never silently counted as zero. The securitization
-components are excluded from the v1.0 scope (#471), not only unimplemented.
+components are in the v1.0 scope since #537 and not implemented yet: #538
+and #539 bring CSR securitization, #540 their default risk charge, which
+will be added to the DRC of non-securitizations with no diversification
+(CRR Article 325ab(1)). Until then the total above has no securitization
+part.
 
 ## 📥 Inputs
 

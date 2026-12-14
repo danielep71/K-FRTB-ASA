@@ -48,13 +48,31 @@ practitioners, developers, validators, researchers and educators.
 ## v1.0 scope decisions
 
 On December 11, 2026 I decided three questions of the scope that v1.0 will
-certify (#471):
+certify (#471). On December 14, 2026 I revised the first: securitizations
+enter v1.0 (#537).
 
 | Question | Decision | Consequence |
 | --- | --- | --- |
-| Securitizations | **Excluded from v1.0.** CSR securitization (non-CTP and CTP) and securitization DRC stay out of the certified scope. | CSR securitization rows keep being rejected and logged, never counted as zero. `In_DRC` cannot identify a securitization, so do not enter securitization DRC positions: the workbook would calculate them as non-securitizations. Both can be added after v1.0, with their own scope and validation work. |
+| Securitizations | **In v1.0, since December 14, 2026 (#537).** On December 11 I had excluded them (#471); I revised it so that the certified engine covers the whole alternative standardized approach of Chapter 1a. Three steps bring them: CSR securitization not in the ACTP (#538), CSR securitization in the ACTP (#539) and the default risk charge for securitizations (#540). | Until each step is merged, the workbook keeps its current behavior: CSR securitization rows are rejected and logged, never counted as zero, and `In_DRC` cannot identify a securitization, so do not enter securitization DRC positions there: the workbook would calculate them as non-securitizations. #540 adds a sheet of its own for them. |
 | Regulatory profile | **The EU CRR3 only.** The certified engine follows the alternative standardized approach of the CRR as amended by CRR3 ([sources](#crr3-sources)). | The Basel MAR21-MAR23 standard stays a reference that the CRR follows, not a profile I certify. #472 moved the engine, its parameters and the reference from MAR to CRR3; the [differences](crr3-differences.md) are listed one by one. |
 | Engine platform | **The Excel/VBA workbook.** The certified engine is the VBA of the workbook built from `src/workbook` and `src/modules`. | The Python reference (`tests/frtb_reference.py`) stays an independent source of expected values, never the engine. The supported Excel hosts are still to be recorded. |
+
+Two choices go with the securitizations (#537):
+
+- **The default risk weight of a securitization is an input.** Article
+  325aa(1) multiplies the net JTD by 8% of the risk weight that the exposure
+  has in the non-trading book, following the hierarchy of approaches of Part
+  Three, Title II, Chapter 5 (SEC-IRBA, SEC-SA, SEC-ERBA). That weight is
+  calculated tranche by tranche and cannot be a fixed parameter, so the
+  workbook takes it as an input per position, checks it and uses it; it does
+  not derive it. The one-year maturity of Article 325aa(2) belongs to that
+  calculation and is the bank's. Article 325ad(1)(b) uses the same weight for
+  tranched products of the ACTP.
+- **The residual risk of the ACTP is entered on `In_RRAO`.** Article
+  325u(2)(b)(ii) makes the positions of the ACTP instruments bearing other
+  residual risks, with the weight of 0.1% of Article 325u(3)(b); their hedges
+  are not. They are entered on `In_RRAO` under `OTHER`, as any other such
+  instrument: no new code.
 
 Since #472 the engine, its parameters and the reference follow CRR3; the tag
 `basel-mar-final` holds the last Basel MAR21-MAR23 state. Every result
@@ -67,8 +85,8 @@ evidence for the CRR3 profile.
 
 | Workstream | Implemented prototype scope | Remaining boundary |
 | --- | --- | --- |
-| SBM | GIRR, CSR non-securitization, equity, commodity and FX; delta, vega, curvature; three correlation scenarios | CSR securitization and CTP excluded from v1.0 (#471); sensitivities/CVRs are inputs, not priced here |
-| DRC | Non-securitization JTD, maturity scaling, seniority netting and bucket aggregation | Securitization DRC excluded from v1.0 (#471): `In_DRC` cannot identify one, so it must not be entered; the DRC readings of #29 are decided and implemented (#134, #142) |
+| SBM | GIRR, CSR non-securitization, equity, commodity and FX; delta, vega, curvature; three correlation scenarios | CSR securitization not in the ACTP (#538) and in the ACTP (#539), in v1.0 since #537 and not implemented yet; sensitivities/CVRs are inputs, not priced here |
+| DRC | Non-securitization JTD, maturity scaling, seniority netting and bucket aggregation | Securitization DRC in v1.0 since #537 and not implemented yet (#540): `In_DRC` cannot identify one, so it must not be entered there; the DRC readings of #29 are decided and implemented (#134, #142) |
 | RRAO | Gross notional with exotic/other residual-risk weights | Eligibility remains an input contract, not an instrument classifier |
 | Validation | Independently derived Python reference, hand-calculated cases, LibreOffice reconciliation and desktop Excel runs on `323260b`, `1badef1`, `308cbc6`, `27eb55a`, `a7fa207`, `6777292`, `6b10581`, `425b49a`, `bc73dd9`, `92f6bc1` and `10734ba` | Other Excel versions and regional settings, an independent review of the #29 readings (v0.3.0) and production-scale performance are not established |
 
@@ -92,7 +110,7 @@ execution is a distinct compatibility runtime.
 | --- | --- |
 | Long-term engine language/runtime and supported platforms | Excel/VBA, decided on December 11, 2026 (#471), informed by the [prototype closeout](evidence/2026-11-16-prototype-closeout.md) (#32); the supported Excel hosts are not recorded yet |
 | Regulatory profile | The EU CRR3 only, decided on December 11, 2026 (#471, [sources](#crr3-sources)); the engine follows it since #472 ([differences](crr3-differences.md)), and the tag `basel-mar-final` holds the last Basel MAR21-MAR23 state |
-| Initial products/risk classes | Prototype coverage above; securitizations excluded from v1.0 (#471): CSR securitization rows rejected, securitization DRC not identifiable on `In_DRC` |
+| Initial products/risk classes | Prototype coverage above; securitizations in v1.0 since #537, brought by #538, #539 and #540: until then CSR securitization rows are rejected and securitization DRC is not identifiable on `In_DRC` |
 | Inputs, units, signs, identifiers and outputs | Workbook guide and methodology; the #29 interpretations are decided and implemented, and v0.3.0 reviews them for the certified scope |
 | Expected-value provenance/tolerances | Independent Python reference, hand-calculated cases and validation record |
 | Host execution/export and release packaging | Excel runs recorded on `323260b`, `1badef1`, `308cbc6`, `27eb55a`, `a7fa207`, `6777292`, `6b10581`, `425b49a`, `bc73dd9`, `92f6bc1` and `10734ba` (#28, #72, #85, #206, #347, #348, #349; round trip #30 closed; unattended check #274), setup release procedure #8 and prototype closeout #32 |
@@ -189,7 +207,7 @@ Where Chapter 1a puts each component:
 | Default risk | 325v to 325ad (non-securitizations: 325w to 325y; securitizations: 325z to 325ad) |
 | Risk weights and correlations | 325ae to 325ay (securitizations: 325ak to 325ao) |
 
-The securitization articles are outside v1.0 ([decisions](#v1-scope-decisions)).
+The securitization articles are in v1.0 since #537 ([decisions](#v1-scope-decisions)); #538, #539 and #540 implement them.
 
 Open points that #472 resolves before marking a calculation complete (the
 [CRR3 differences](crr3-differences.md#open-points) record the decisions on
