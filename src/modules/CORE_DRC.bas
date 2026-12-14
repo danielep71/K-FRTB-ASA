@@ -854,6 +854,7 @@ Public Sub RunDrcSec( _
 
     'Positions after validation
     Dim PosKey()                As String        'Group key of each position
+    Dim PosName()               As String        'Group name of each position, as the Log shows it
     Dim PosPortfolio()          As String        'Portfolio of each position
     Dim PosPool()               As String        'Pool of each position
     Dim PosTranche()            As String        'Tranche of each position
@@ -911,6 +912,7 @@ Public Sub RunDrcSec( _
         mSecBucketCount = 0
     'Size the position arrays for every row
         ReDim PosKey(1 To MaxL(rowCount, 1))
+        ReDim PosName(1 To MaxL(rowCount, 1))
         ReDim PosPortfolio(1 To MaxL(rowCount, 1))
         ReDim PosPool(1 To MaxL(rowCount, 1))
         ReDim PosTranche(1 To MaxL(rowCount, 1))
@@ -1009,7 +1011,10 @@ Public Sub RunDrcSec( _
                 Maturity = ToDouble(inputRows(Index, 10), DrcMaxMaturity())
                 MaturityWeight = MinD(MaxD(Maturity, DrcMinMaturity()), DrcMaxMaturity()) / DrcMaxMaturity()
                 KeptCount = KeptCount + 1
-                PosKey(KeptCount) = Portfolio & "|" & Pool & "|" & Tranche & "|" & Product
+                ' The pool and the tranche are free text: their lengths keep a "|" in them from
+                ' joining two different groups under one key
+                PosKey(KeptCount) = Portfolio & "|" & Len(Pool) & ":" & Pool & "|" & Len(Tranche) & ":" & Tranche & "|" & Product
+                PosName(KeptCount) = Portfolio & "|" & Pool & "|" & Tranche & "|" & Product
                 PosPortfolio(KeptCount) = Portfolio
                 PosPool(KeptCount) = Pool
                 PosTranche(KeptCount) = Tranche
@@ -1047,7 +1052,7 @@ Public Sub RunDrcSec( _
             If GroupIndex = 0 Then
                 GroupCount = GroupCount + 1
                 GroupIndex = GroupCount
-                GroupName(GroupIndex) = PosKey(Index)
+                GroupName(GroupIndex) = PosName(Index)
                 GroupPortfolio(GroupIndex) = PosPortfolio(Index)
                 GroupPool(GroupIndex) = PosPool(Index)
                 GroupTranche(GroupIndex) = PosTranche(Index)

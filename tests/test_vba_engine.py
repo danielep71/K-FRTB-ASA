@@ -697,6 +697,9 @@ SEC_ROWS: list[list[Any]] = [
     ["S20", "NCTP", "P", "A", "CORPORATE", None, 0.2, None, 1, 1, "MAYBE"],
     ["S21", "NCTP", "P", "A", "CORPORATE", None, -0.2, None, 1, 1, None],
     ["S22", "CTP", "P", None, "P", "NON_TRANCHED", None, "AA", 1, 1, None],
+    # A "|" in a pool or a tranche does not join two different tranches
+    ["S23", "NCTP", "Q|A", "B", "CORPORATE", None, 0.2, None, 1_000_000, 1, None],
+    ["S24", "NCTP", "Q", "A|B", "CORPORATE", None, 0.2, None, -1_000_000, 1, None],
 ]
 
 
@@ -720,6 +723,8 @@ def test_drc_securitizations_reconcile_and_log_every_rejected_row(lo_default_pat
     assert groups[("P1", "A")][8:10] == (pytest.approx(1_000_000), "Y")
     assert groups[("P2", "A")][5] == pytest.approx(0.04)
     assert groups[("IDX_A", "3-6%")][9] == "N"
+    assert groups[("Q|A", "B")][6:8] == (pytest.approx(1_000_000), 0)
+    assert groups[("Q", "A|B")][6:8] == (0, pytest.approx(1_000_000))
     summary = {r[0]: r[1] for r in sheet_rows(result, "Out_Summary")}
     assert summary["DRC"] == pytest.approx(summary["DRC_NONSEC"] + summary["DRC_SEC_NCTP"] + summary["DRC_SEC_CTP"])
 
