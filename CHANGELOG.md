@@ -7,6 +7,12 @@ Unreleased describe integrated work, not a published version.
 
 ### Added
 
+- **Clear inputs**, a command on the ribbon tab next to **Load sample data** (#516). After a
+  confirmation it deletes every row of the five input sheets, also below the 200 pre-formatted
+  rows, and empties the outputs; headers, header notes, formats, data validation, settings and
+  parameters stay. Until now the sample rows had to be deleted by hand on each sheet, and a row
+  left behind was added to the result without a warning. `M_Main.ClearInputs` does the same
+  without a dialog, and the stage `RIBBON_COMMANDS` of the full Excel check runs it.
 - The first benchmark against an independent implementation, a Python project under the MIT
   license ([record](docs/evidence/2026-12-11-benchmark-python-mit.md), #445).
   `tools/benchmark_python_mit.py` translates the benchmark case into its inputs, runs it at a pinned

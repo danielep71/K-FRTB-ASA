@@ -22,6 +22,10 @@
                   onAction="Ribbon_LoadSample" getEnabled="Ribbon_IsIdle"
                   screentip="Load sample data"
                   supertip="After a confirmation, replaces the rows of the five input sheets with the sample portfolio."/>
+          <button id="btnClearInputs" label="Clear inputs" size="large" image="clearinputs"
+                  onAction="Ribbon_ClearInputs" getEnabled="Ribbon_IsIdle"
+                  screentip="Clear inputs"
+                  supertip="After a confirmation, deletes every row of the five input sheets and empties Results, the Out sheets and Log; settings and parameters stay."/>
           <button id="btnReset" label="Reset parameters" size="large" image="reset"
                   onAction="Ribbon_ResetParams" getEnabled="Ribbon_IsIdle"
                   screentip="Reset parameters"

@@ -56,7 +56,8 @@ Option Explicit
 '   input rows for a calculation module and CORE_Output to write the log and
 '   the output sheets; M_Setup for the
 '   navigation toggle of
-'   the ribbon (SetNavigationVisible).
+'   the ribbon (SetNavigationVisible) and for the commands on the input sheets
+'   (LoadSampleData, ClearInputData).
 '
 ' NOTES
 '   The module also runs in LibreOffice Calc with VBA support for the automated
@@ -66,11 +67,12 @@ Option Explicit
 ' PUBLIC SURFACE
 '   RunFRTB, RunFRTB_Silent, ClearOutputs, LastRunStatus, OutSummaryValue.
 '   ValidateInputs, ValidateInputs_Silent: read and validate the inputs without
-'   calculating. LoadSampleDataAsked, ResetParametersAsked: the two commands that
-'   overwrite data, after a confirmation. ExportResults, ExportResultsTo: the outputs in a
+'   calculating. LoadSampleDataAsked, ClearInputsAsked, ResetParametersAsked: the
+'   three commands that overwrite or delete data, after a confirmation. ClearInputs:
+'   empties the input sheets and the outputs without a dialog. ExportResults, ExportResultsTo: the outputs in a
 '   new workbook. GoToSheet: activate a sheet.
 '   Ribbon_OnLoad, Ribbon_Run, Ribbon_Validate, Ribbon_Clear, Ribbon_LoadSample,
-'   Ribbon_ResetParams, Ribbon_Export, Ribbon_Test, Ribbon_IsIdle, Ribbon_ToggleNav,
+'   Ribbon_ClearInputs, Ribbon_ResetParams, Ribbon_Export, Ribbon_Test, Ribbon_IsIdle, Ribbon_ToggleNav,
 '   Ribbon_GoTo,
 '   Ribbon_NavShown: the callbacks of the FRTB-ASA ribbon tab
 '   (src/ribbon/customUI14.xml,
@@ -947,6 +949,50 @@ Public Sub Ribbon_LoadSample(ByVal control As Object)
 
 End Sub
 
+Public Sub Ribbon_ClearInputs(ByVal control As Object)
+
+'
+'------------------------------------------------------------------------------
+'                             RIBBON: CLEAR INPUTS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Ribbon callback of the Clear inputs command.
+'
+' WHY THIS EXISTS
+'   The FRTB-ASA ribbon tab (src/ribbon/customUI14.xml, docs/ribbon.md) calls
+'   this procedure by name; it holds no logic.
+'
+' INPUTS
+'   control, ribbon, returnedVal and pressed are the arguments the ribbon
+'   passes.
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Calls ClearInputsAsked.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   See the module header.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' CALLBACK
+'------------------------------------------------------------------------------
+    'Do what the command asks
+        ClearInputsAsked
+
+End Sub
+
 Public Sub Ribbon_ResetParams(ByVal control As Object)
 
 '
@@ -1364,6 +1410,107 @@ Public Sub LoadSampleDataAsked()
 '------------------------------------------------------------------------------
     'Ask first: vbOKCancel + vbExclamation, and 1 is vbOK
         If MsgBox("Load sample data replaces the rows of the five input sheets with the sample portfolio. Continue?", 49, APP_NAME) = 1 Then LoadSampleData
+
+End Sub
+
+Public Sub ClearInputs()
+
+'
+'------------------------------------------------------------------------------
+'                     EMPTY THE INPUT SHEETS AND THE OUTPUTS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Empties the data rows of the five input sheets and then the outputs, without a
+'   dialog.
+'
+' WHY THIS EXISTS
+'   A portfolio of one's own starts from empty input sheets, and the results on the
+'   output sheets belong to rows that are gone (#516). The Clear inputs command runs
+'   it after a confirmation; automation and the tests call it directly.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Empties the input sheets (ClearInputData), then the output sheets and the Log
+'   (ExecuteClear). The settings and the parameters are not touched.
+'
+' ERROR POLICY
+'   Raises what ClearInputData and ExecuteClear raise.
+'
+' DEPENDENCIES
+'   ClearInputData (M_Setup), ExecuteClear.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.ClearInputs"
+
+'------------------------------------------------------------------------------
+' CLEAR
+'------------------------------------------------------------------------------
+    'Empty the data rows of the five input sheets
+        ClearInputData
+    'Empty the output sheets and the Log
+        ExecuteClear
+
+End Sub
+
+Public Sub ClearInputsAsked()
+
+'
+'------------------------------------------------------------------------------
+'                  EMPTY THE INPUT SHEETS AFTER A CONFIRMATION
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Empties the five input sheets and the outputs after the person confirms.
+'
+' WHY THIS EXISTS
+'   The command deletes what a person may have typed, so the ribbon asks first, as
+'   Load sample data does (#516).
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Asks for a confirmation and runs ClearInputs when it is given.
+'
+' ERROR POLICY
+'   Raises what ClearInputs raises.
+'
+' DEPENDENCIES
+'   ClearInputs, APP_NAME.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.ClearInputsAsked"
+
+'------------------------------------------------------------------------------
+' ASK AND RUN
+'------------------------------------------------------------------------------
+    'Ask first: vbOKCancel + vbExclamation, and 1 is vbOK
+        If MsgBox("Clear inputs deletes every row of the five input sheets and empties the outputs. Continue?", 49, APP_NAME) = 1 Then ClearInputs
 
 End Sub
 

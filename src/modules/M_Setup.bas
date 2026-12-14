@@ -47,6 +47,7 @@ Option Explicit
 '   the bar is made of shapes (#347).
 '   ResetParameters: rewrite the P_* sheets with the defaults.
 '   LoadSampleData: rewrite the In_* sheets with the sample portfolio.
+'   ClearInputData: empty the data rows of the In_* sheets.
 '   SetNavigationVisible, NavigationVisible: show, hide and read the navigation bar, for the
 '   ribbon's toggle.
 '   RemoveSheetShapes: delete every shape of every sheet, for the build script's template.
@@ -465,22 +466,19 @@ Public Sub LoadSampleData()
 '   Nothing
 '
 ' BEHAVIOR
-'   Opens a write window and turns alerts off. Rebuilds the input sheets and, when that
-'   raised no error, writes the sample records. Then turns alerts on, closes the write
-'   window and raises again the error of the run, if any.
+'   Rebuilds the input sheets and writes the sample records (RebuildInputSheets).
 '
 ' ERROR POLICY
-'   The error is captured, alerts are turned on and the write window is closed, then the
-'   same number, source and description are raised again.
+'   Raises what RebuildInputSheets raises.
 '
 ' DEPENDENCIES
-'   BeginWrite, EndWrite (CORE_Sheet); SetAlerts, BuildInputSheets, WriteSampleData.
+'   RebuildInputSheets.
 '
 ' NOTES
 '   Clearing an input sheet keeps the data validation of its input cells (#348).
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-14
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -488,20 +486,111 @@ Public Sub LoadSampleData()
 '------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.LoadSampleData"
 
+'------------------------------------------------------------------------------
+' LOAD
+'------------------------------------------------------------------------------
+    'Rebuild the input sheets and write the sample records
+        RebuildInputSheets True
+
+End Sub
+
+Public Sub ClearInputData()
+
+'
+'------------------------------------------------------------------------------
+'                          EMPTY THE INPUT SHEETS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Empties the data rows of the In_* sheets, as in a workbook without a portfolio.
+'
+' WHY THIS EXISTS
+'   A portfolio of one's own starts from empty input sheets: a sample row left on a
+'   sheet is valid input, and a run adds it to the result (#516).
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Rebuilds the input sheets and writes no record (RebuildInputSheets): every row
+'   below the headers goes, also below the pre-formatted rows, and the headers, their
+'   notes, the formats of the input rows and the data validation are as in a new
+'   workbook.
+'
+' ERROR POLICY
+'   Raises what RebuildInputSheets raises.
+'
+' DEPENDENCIES
+'   RebuildInputSheets.
+'
+' NOTES
+'   The outputs are not touched here: M_Main.ClearInputs empties them in the same
+'   command.
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Setup.ClearInputData"
+
+'------------------------------------------------------------------------------
+' CLEAR
+'------------------------------------------------------------------------------
+    'Rebuild the input sheets and write no record
+        RebuildInputSheets False
+
+End Sub
+
+Private Sub RebuildInputSheets(ByVal withSample As Boolean)
+
+'
+'------------------------------------------------------------------------------
+'                          REBUILD THE INPUT SHEETS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Rebuilds the In_* sheets, empty or with the sample portfolio.
+'
+' INPUTS
+'   withSample
+'     True writes the sample records, False leaves the input rows empty.
+'
+' BEHAVIOR
+'   Opens a write window and turns alerts off. Rebuilds the input sheets and, when that
+'   raised no error and the sample is asked for, writes the sample records. Then turns
+'   alerts on, closes the write window and raises again the error of the run, if any.
+'
+' ERROR POLICY
+'   The error is captured, alerts are turned on and the write window is closed, then the
+'   same number, source and description are raised again.
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Setup.RebuildInputSheets"
+
     Dim ErrorNumber             As Long         'Captured error number
     Dim ErrorSource             As String       'Captured error source
     Dim ErrorDescription        As String       'Captured error description
 
 '------------------------------------------------------------------------------
-' RUN THE LOAD
+' RUN THE REBUILD
 '------------------------------------------------------------------------------
     'Open the write window
         BeginWrite
-    'Rebuild the input sheets with alerts off, then write the samples when no error was raised
+    'Rebuild the input sheets with alerts off, then write the samples when asked and no error was raised
         On Error Resume Next
         SetAlerts False
         BuildInputSheets
-        If Err.Number = 0 Then WriteSampleData
+        If Err.Number = 0 And withSample Then WriteSampleData
         ErrorNumber = Err.Number
         ErrorSource = Err.Source
         ErrorDescription = Err.Description
