@@ -315,8 +315,9 @@ Private Sub CheckEdits()
 '   Nothing
 '
 ' BEHAVIOR
-'   Writes a cell meant to be edited, imports again, writes the value back, edits
-'   again and stages with replaceEdits.
+'   Writes a cell meant to be edited, imports again, writes the value back, puts a
+'   formula that shows nothing below the rows and on a sheet never loaded, edits again
+'   and stages with replaceEdits.
 '
 ' ERROR POLICY
 '   Raises at the first difference.
@@ -360,6 +361,20 @@ Private Sub CheckEdits()
         TableCell(ws, FIRST_ROW + 1, 2).Value = "R2"
         CheckTrue "undo: no edit", Not StagingHasEdits(KIND_RRAO)
         CheckSame "undo: status", STAGING_LOADED, RefreshStagingStatus(KIND_RRAO)
+
+'------------------------------------------------------------------------------
+' FORMULA THAT SHOWS NOTHING
+'------------------------------------------------------------------------------
+    'A formula below the last row shows no value and is still an edit
+        TableCell(ws, FIRST_ROW + 4, 3).Formula = "="""""
+        CheckTrue "empty formula below: found", StagingHasEdits(KIND_RRAO)
+        TableCell(ws, FIRST_ROW + 4, 3).ClearContents
+        CheckTrue "empty formula below: cleared", Not StagingHasEdits(KIND_RRAO)
+    'So is one on a sheet never loaded
+        TableCell(GetSheet(SH_IMP_CURV), FIRST_ROW, 2).Formula = "="""""
+        CheckTrue "empty formula, sheet never loaded: found", StagingHasEdits("Curvature")
+        TableCell(GetSheet(SH_IMP_CURV), FIRST_ROW, 2).ClearContents
+        CheckTrue "empty formula, sheet never loaded: cleared", Not StagingHasEdits("Curvature")
 
 '------------------------------------------------------------------------------
 ' REPLACE

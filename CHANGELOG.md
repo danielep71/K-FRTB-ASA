@@ -18,7 +18,7 @@ Unreleased describe integrated work, not a published version.
   `ImportDeltaCsv` to `ImportRraoCsv` ask for a file and ask before they replace edited rows. The
   sheets have a purple tab, a CSV IMPORT section in the navigation bar and the **Go to** menu, and the
   protection of the input sheets. `TEST_Staging`, run in LibreOffice by `tests/test_staging.py`,
-  makes 166 checks. The fingerprint is kept in a locked cell of the block, not in a workbook name,
+  makes 170 checks. The fingerprint is kept in a locked cell of the block, not in a workbook name,
   because the test host does not keep a text in a name. Desktop Excel does not run the test yet (#529).
 - The reader of the CSV files in the workbook, second step of the CSV import (#525).
   `CORE_CsvReader` reads a file of an input sheet as bytes (strict UTF-8, the quoting rules, the

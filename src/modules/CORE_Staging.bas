@@ -943,22 +943,24 @@ Private Function SheetChanged(ByVal ws As Object, ByVal kind As String) As Boole
 '
 ' RETURNS
 '   True when the fingerprint of the rows differs from the one in the block above the
-'   table, or when a cell of the rows is a formula.
+'   table, or when a cell of the table down to the last used row is a formula.
 '
 ' BEHAVIOR
 '   Reads the rows down to the last one with a value, takes their fingerprint and compares
 '   it, with case, with the one kept. Only when they are equal it asks the sheet whether a
-'   cell of the rows is a formula: a formula can show the text that was loaded.
+'   cell of the table is a formula, down to the last used row: a formula can show the
+'   text that was loaded, or show nothing below the last value.
 '
 ' ERROR POLICY
 '   None of its own.
 '
 ' DEPENDENCIES
-'   ColumnsOf, ReadStagedRows, RowsFingerprint, RowsHaveFormula; TableCell (CORE_Sheet).
+'   ColumnsOf, LastUsedRow, ReadStagedRows, RowsFingerprint, RowsHaveFormula; TableCell
+'   (CORE_Sheet); STAGING_FIRST_DATA_ROW (CORE_Config).
 '
 ' NOTES
 '   A sheet that was never loaded keeps no fingerprint, which is the fingerprint of no
-'   row.
+'   row; a formula on it is still an edit.
 '
 ' UPDATED
 '   2026-12-14
@@ -973,6 +975,7 @@ Private Function SheetChanged(ByVal ws As Object, ByVal kind As String) As Boole
     Dim RowCount                As Long         'Their number
     Dim ColumnCount             As Long         'Columns of the table
     Dim Kept                    As String       'Fingerprint kept at the last load
+    Dim UsedRows                As Long         'Rows of the table down to the last used row
 
 '------------------------------------------------------------------------------
 ' COMPARE
@@ -982,8 +985,11 @@ Private Function SheetChanged(ByVal ws As Object, ByVal kind As String) As Boole
         RowCount = ReadStagedRows(ws, ColumnCount, RowValues)
         Kept = CStr(TableCell(ws, STAGING_MARK_ROW, 2).Value)
         SheetChanged = (StrComp(RowsFingerprint(RowValues, RowCount, ColumnCount), Kept, BINARY_COMPARE) <> 0)
-    'Rows that read the same can still hold a formula
-        If Not SheetChanged And RowCount > 0 Then SheetChanged = RowsHaveFormula(ws, ColumnCount, RowCount)
+    'Rows that read the same can still hold a formula, also below the last value
+        If Not SheetChanged Then
+            UsedRows = LastUsedRow(ws) - STAGING_FIRST_DATA_ROW + 1
+            If UsedRows > 0 Then SheetChanged = RowsHaveFormula(ws, ColumnCount, UsedRows)
+        End If
 
 End Function
 
