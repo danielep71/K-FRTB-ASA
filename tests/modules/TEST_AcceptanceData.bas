@@ -207,7 +207,7 @@ Public Function AcceptanceRows() As Collection
 ' BUILD THE DATA
 '------------------------------------------------------------------------------
     'Add one entry per row of data
-        Items.Add Array("In_Delta", 0, "X1", "CSR_SEC_CTP", 1, "A", "BOND", 5, 1000)
+        Items.Add Array("In_Delta", 0, "X1", "CSR_SEC_CTP", 19, "A", "BOND", 5, 1000)
         Items.Add Array("In_Delta", 0, "X2", "GIRR", "EUR", "ESTR", "YIELD", 7, 1000)
         Items.Add Array("In_Delta", 0, "X3", "FX", "EUR", "EUR", Empty, Empty, 1000)
         Items.Add Array("In_Delta", 0, "X4", "EQ", 99, "A", "SPOT", Empty, 1000)
@@ -411,16 +411,16 @@ Public Function AcceptanceSampleExpected() As Collection
 ' BUILD THE DATA
 '------------------------------------------------------------------------------
     'Add one entry per row of data
-        Items.Add Array("SBM_LOW", 2994893.238046)
-        Items.Add Array("SBM_MEDIUM", 2892708.944866)
-        Items.Add Array("SBM_HIGH", 2781835.569114)
-        Items.Add Array("SBM", 2994893.238046)
-        Items.Add Array("SBM_AFTER_MULTIPLIER", 2695403.914242)
+        Items.Add Array("SBM_LOW", 3048780.972849)
+        Items.Add Array("SBM_MEDIUM", 2946619.07331)
+        Items.Add Array("SBM_HIGH", 2835768.067802)
+        Items.Add Array("SBM", 3048780.972849)
+        Items.Add Array("SBM_AFTER_MULTIPLIER", 2743902.875564)
         Items.Add Array("DRC_NONSEC", 188542.535446)
         Items.Add Array("RRAO_BEFORE_MULTIPLIER", 77500)
         Items.Add Array("RRAO", 77500)
-        Items.Add Array("TOTAL_BEFORE_MULTIPLIER", 2961446.449688)
-        Items.Add Array("TOTAL", 2961446.449688)
+        Items.Add Array("TOTAL_BEFORE_MULTIPLIER", 3009945.41101)
+        Items.Add Array("TOTAL", 3009945.41101)
         Items.Add Array("SBM_SCENARIO", "LOW")
 
 '------------------------------------------------------------------------------
@@ -476,16 +476,16 @@ Public Function AcceptanceVariantExpected() As Collection
 ' BUILD THE DATA
 '------------------------------------------------------------------------------
     'Add one entry per row of data
-        Items.Add Array("SBM_LOW", 2994893.238046)
-        Items.Add Array("SBM_MEDIUM", 2892708.944866)
-        Items.Add Array("SBM_HIGH", 2781835.569114)
-        Items.Add Array("SBM", 2994893.238046)
-        Items.Add Array("SBM_AFTER_MULTIPLIER", 2695403.914242)
+        Items.Add Array("SBM_LOW", 3048780.972849)
+        Items.Add Array("SBM_MEDIUM", 2946619.07331)
+        Items.Add Array("SBM_HIGH", 2835768.067802)
+        Items.Add Array("SBM", 3048780.972849)
+        Items.Add Array("SBM_AFTER_MULTIPLIER", 2743902.875564)
         Items.Add Array("DRC_NONSEC", 371954.5)
         Items.Add Array("RRAO_BEFORE_MULTIPLIER", 77500)
         Items.Add Array("RRAO", 77500)
-        Items.Add Array("TOTAL_BEFORE_MULTIPLIER", 3144858.414242)
-        Items.Add Array("TOTAL", 3144858.414242)
+        Items.Add Array("TOTAL_BEFORE_MULTIPLIER", 3193357.375564)
+        Items.Add Array("TOTAL", 3193357.375564)
         Items.Add Array("SBM_SCENARIO", "LOW")
 
 '------------------------------------------------------------------------------
@@ -719,7 +719,7 @@ Public Function AcceptanceValidation() As Collection
         Items.Add Array("In_RRAO", "E6", 7, 1, "Invalid gross notional")
         Items.Add Array("P_General", "D7", 7, 1, "Invalid parameter")
         Items.Add Array("P_General", "D12", 7, 1, "Invalid parameter")
-        Items.Add Array("P_General", "D20", 7, 1, "Invalid parameter")
+        Items.Add Array("P_General", "D21", 7, 1, "Invalid parameter")
         Items.Add Array("P_General", "D35", 7, 1, "Invalid parameter")
         Items.Add Array("P_General", "E16", 7, 2, "Check the risk weight")
         Items.Add Array("P_GIRR", "C7", 7, 1, "Invalid parameter")
@@ -750,8 +750,16 @@ Public Function AcceptanceValidation() As Collection
         Items.Add Array("P_CSR", "M38", 7, 2, "Check the correlation")
         Items.Add Array("P_CSR", "N38", 7, 2, "Check the correlation")
         Items.Add Array("P_CSR_SEC", "C7", 7, 1, "Invalid parameter")
+        Items.Add Array("P_CSR_SEC", "C43", 7, 1, "Invalid parameter")
         Items.Add Array("P_CSR_SEC", "D35", 7, 1, "Invalid parameter")
+        Items.Add Array("P_CSR_SEC", "D64", 7, 1, "Invalid parameter")
+        Items.Add Array("P_CSR_SEC", "D70", 7, 2, "Check the correlation")
+        Items.Add Array("P_CSR_SEC", "E70", 7, 2, "Check the correlation")
+        Items.Add Array("P_CSR_SEC", "F43", 7, 1, "Invalid parameter")
+        Items.Add Array("P_CSR_SEC", "F70", 7, 2, "Check the correlation")
         Items.Add Array("P_CSR_SEC", "G7", 7, 2, "Check the risk weight")
+        Items.Add Array("P_CSR_SEC", "G70", 7, 2, "Check the correlation")
+        Items.Add Array("P_CSR_SEC", "H43", 7, 2, "Check the risk weight")
         Items.Add Array("P_EQ", "C7", 7, 1, "Invalid parameter")
         Items.Add Array("P_EQ", "C27", 7, 2, "Check the correlation")
         Items.Add Array("P_EQ", "D23", 7, 1, "Invalid parameter")
@@ -862,6 +870,7 @@ Public Function AcceptanceKeyTables() As Collection
         Items.Add Array("P_GIRR", 20, 30)
         Items.Add Array("P_CSR", 31, 35)
         Items.Add Array("P_CSR_SEC", 35, 40)
+        Items.Add Array("P_CSR_SEC", 64, 67)
         Items.Add Array("P_EQ", 23, 24)
         Items.Add Array("P_COM", 23, 26)
         Items.Add Array("P_FX", 7, 12)

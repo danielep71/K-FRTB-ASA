@@ -978,6 +978,184 @@
       "note": "The sub-type is dropped: the rows of a tranche are one vega or curvature risk factor, as for CSR_NS."
     },
     {
+      "id": "CSR-CTP-RISK-FACTORS",
+      "area": "CSR securitization ACTP",
+      "requirement": "Risk factors: issuer of an underlying exposure, bond or CDS curve, tenor",
+      "source": "CRR Articles 325m(2) and 325n(3)(a)",
+      "mar": "",
+      "formula": "vertices 0.5, 1, 3, 5, 10 years",
+      "parameters": [
+        "P_General.VERTICES.CSR_TENORS"
+      ],
+      "vba": [
+        "CORE_SBM.LoadDelta",
+        "CORE_Params.IsValidCsrTenor"
+      ],
+      "reference": [
+        "delta_risk_factors"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_csr_ctp_correlation_is_name_tenor_and_basis",
+        "tests/test_vba_engine.py::test_csr_ctp_reconciles_with_the_rating_and_sector_gamma"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": "The qualifier of a row is the issuer of an underlying exposure, not the tranche."
+    },
+    {
+      "id": "CSR-CTP-BUCKETS-RW",
+      "area": "CSR securitization ACTP",
+      "requirement": "Buckets and risk weights",
+      "source": "CRR Article 325ak, Table 6",
+      "mar": "",
+      "formula": "18 buckets, 2% to 16%; one weight for every vertex",
+      "parameters": [
+        "P_CSR_SEC.CSR_SEC_CTP_BUCKETS"
+      ],
+      "vba": [
+        "CORE_Params.CsrCtpRiskWeight",
+        "CORE_SBM.DeltaRiskWeight"
+      ],
+      "reference": [
+        "delta_rw"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_csr_ctp_correlation_is_name_tenor_and_basis",
+        "tests/test_vba_engine.py::test_parameter_sheets_match_regulatory_defaults",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [
+        "CSR_SEC_CTP|DELTA|*"
+      ],
+      "status": "covered",
+      "issue": null,
+      "note": "I follow the 18 buckets of Table 6, not the buckets of the non-securitizations that Article 325n(2) names. The workbook takes the bucket as an input."
+    },
+    {
+      "id": "CSR-CTP-RHO",
+      "area": "CSR securitization ACTP",
+      "requirement": "Correlation within a bucket",
+      "source": "CRR Articles 325al(1) and 325ai(1)",
+      "mar": "",
+      "formula": "rho = name (35%) x tenor (65%) x basis (99.00%)",
+      "parameters": [
+        "P_CSR_SEC.CSR_SEC_CTP_PARAMS.RHO_NAME",
+        "P_CSR_SEC.CSR_SEC_CTP_PARAMS.RHO_TENOR",
+        "P_CSR_SEC.CSR_SEC_CTP_PARAMS.RHO_BASIS"
+      ],
+      "vba": [
+        "CORE_Params.CsrCtpRhoName",
+        "CORE_Params.CsrCtpRhoTenor",
+        "CORE_Params.CsrCtpRhoBasis",
+        "CORE_SBM.DeltaCorrelation"
+      ],
+      "reference": [
+        "delta_rho"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_csr_ctp_correlation_is_name_tenor_and_basis",
+        "tests/test_vba_engine.py::test_csr_ctp_reconciles_with_the_rating_and_sector_gamma",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": "Article 325ai(1) sets 35% for names in buckets 1 to 18 of Table 4; I apply it to the buckets of Table 6, which has no index bucket."
+    },
+    {
+      "id": "CSR-CTP-GAMMA",
+      "area": "CSR securitization ACTP",
+      "requirement": "Correlation across buckets",
+      "source": "CRR Articles 325al(2) and 325aj, Table 5",
+      "mar": "",
+      "formula": "gamma = rating factor (1 or 50%) x sector correlation of Table 5",
+      "parameters": [
+        "P_CSR_SEC.CSR_SEC_CTP_GAMMA_RATING",
+        "P_CSR.CSR_GAMMA_SECTOR",
+        "P_CSR_SEC.CSR_SEC_CTP_BUCKETS"
+      ],
+      "vba": [
+        "CORE_Params.BucketGamma",
+        "CORE_SBM.CrossBucketCorrelation"
+      ],
+      "reference": [
+        "gamma"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_csr_ctp_gamma_takes_the_rating_and_sector_factors",
+        "tests/test_vba_engine.py::test_csr_ctp_reconciles_with_the_rating_and_sector_gamma",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": "The two credit quality categories of the rating factor are those of Table 6: steps 1 to 10 (bucket 1 with them) and steps 11 to 17."
+    },
+    {
+      "id": "CSR-CTP-OTHER-SECTOR",
+      "area": "CSR securitization ACTP",
+      "requirement": "Bucket 18, other sector",
+      "source": "CRR Articles 325al(1) and 325ai(2)",
+      "mar": "",
+      "formula": "K_18 = sum_k |WS_k|; inside the square root across buckets, with gamma 0%",
+      "parameters": [
+        "P_CSR_SEC.CSR_SEC_CTP_BUCKETS",
+        "P_CSR.CSR_GAMMA_SECTOR"
+      ],
+      "vba": [
+        "CORE_Params.IsOtherBucket",
+        "CORE_SBM.ComputeRiskClass"
+      ],
+      "reference": [
+        "is_other",
+        "sbm_component"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_csr_ctp_other_bucket_is_a_simple_sum_inside_the_root",
+        "tests/test_vba_engine.py::test_csr_ctp_reconciles_with_the_rating_and_sector_gamma",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": ""
+    },
+    {
+      "id": "CSR-CTP-VEGA-CURVATURE",
+      "area": "CSR securitization ACTP",
+      "requirement": "Vega and curvature",
+      "source": "CRR Articles 325g(5), 325s, 325ax(2), 325ay(1), (2) and (5)",
+      "mar": "",
+      "formula": "vega: weight 100%, rho = min(name rho x option maturity rho, 1); curvature: rho = name rho squared",
+      "parameters": [
+        "P_General.VEGA_RW",
+        "P_CSR_SEC.CSR_SEC_CTP_PARAMS.RHO_NAME"
+      ],
+      "vba": [
+        "CORE_SBM.UnderlyingCorrelation",
+        "CORE_SBM.LoadVega",
+        "CORE_SBM.LoadCurvature"
+      ],
+      "reference": [
+        "vega_rho",
+        "curvature_rho",
+        "_name_rho"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_csr_ctp_correlation_is_name_tenor_and_basis",
+        "tests/test_vba_engine.py::test_csr_ctp_reconciles_with_the_rating_and_sector_gamma",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [
+        "CSR_SEC_CTP|VEGA|*",
+        "CSR_SEC_CTP|CURVATURE|*"
+      ],
+      "status": "covered",
+      "issue": null,
+      "note": "An ACTP tranche without an implied volatility has no vega row (Article 325s); its delta and curvature still apply."
+    },
+    {
       "id": "EQ-RISK-FACTORS",
       "area": "Equity delta",
       "requirement": "Risk factors: spot price and repo rate per name",

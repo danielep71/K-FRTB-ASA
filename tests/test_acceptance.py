@@ -106,15 +106,15 @@ def test_every_finding_has_a_code_a_field_and_an_origin(lo_default_path, tmp_pat
 
 def test_every_log_call_names_its_code():
     """Each LogMessage call of the engine passes a code whose origin is a known part of the run
-    (#346): the 52 of the run and its checks, two of them for CSR_SEC_NCTP (#538), and the 3 of
-    Validate inputs."""
+    (#346): the 51 of the run and its checks, two of them for CSR_SEC_NCTP (#538), and the 3 of
+    Validate inputs. CSR_SEC_CTP (#539) removed the code of a risk class not implemented."""
     import re
     calls = []
     for module in ("CORE_SBM", "CORE_DRC", "CORE_RRAO", "M_Main", "CORE_Util"):
         text = (REPO_ROOT / "src" / "modules" / f"{module}.bas").read_text(encoding="cp1252").replace("\r", "")
         text = re.sub(r" _\n\s*", " ", text)
         calls += [line for line in text.splitlines() if re.match(r"\s*(If .* Then )?LogMessage \"", line.strip())]
-    assert len(calls) == 55
+    assert len(calls) == 54
     codes = [re.search(r'findingCode:="([A-Z-]+)"', call) for call in calls]
     assert all(codes), [c for c, m in zip(calls, codes) if not m]
     assert all(m.group(1).split("-")[0] in ("SBM", "DRC", "RRAO", "RUN", "PARAM") for m in codes if m)

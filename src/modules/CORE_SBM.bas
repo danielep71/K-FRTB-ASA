@@ -96,9 +96,9 @@ Option Private Module
     Private mKeys       As Collection   'Index of the risk factors by key
 
     'Results: risk class x component x scenario
-    Private mCapital(1 To 6, 1 To 3, 1 To 3)    As Double   'Capital of the last run
-    Private mAltUsed(1 To 6, 1 To 3, 1 To 3)    As Boolean  'True when the alternative Sb was used
-    Private mBucketCount(1 To 6, 1 To 3)        As Long     'Number of buckets by risk class and component
+    Private mCapital(1 To 7, 1 To 3, 1 To 3)    As Double   'Capital of the last run
+    Private mAltUsed(1 To 7, 1 To 3, 1 To 3)    As Boolean  'True when the alternative Sb was used
+    Private mBucketCount(1 To 7, 1 To 3)        As Long     'Number of buckets by risk class and component
 
     'Bucket rows of the last run, one column of the array per row so that the array can grow
     Private mOutRows()      As Variant  'Bucket rows (1 To SBM_BUCKET_COLUMNS, 1 To mOutCapacity)
@@ -673,8 +673,7 @@ Private Function ValidateCommon( _
 '
 ' BEHAVIOR
 '   Rejects, in this order:
-'     - CSR_SEC_CTP, which is not implemented in this prototype
-'     - any other unknown risk class
+'     - an unknown risk class
 '     - a bucket that IsValidBucket does not accept for the risk class
 '     - an FX bucket equal to the reporting currency
 '
@@ -702,12 +701,8 @@ Private Function ValidateCommon( _
 '------------------------------------------------------------------------------
     'Accept the implemented risk classes and reject the others
         Select Case rc
-            Case RC_GIRR, RC_CSR, RC_CSR_SEC, RC_EQ, RC_COM, RC_FX
+            Case RC_GIRR, RC_CSR, RC_CSR_SEC, RC_CSR_CTP, RC_EQ, RC_COM, RC_FX
                 ' Implemented risk classes: no rejection here
-            Case "CSR_SEC_CTP"
-                LogMessage "ERROR", src, "Risk class " & rc & " is not implemented in this prototype; row skipped", _
-                    findingReference:=ref, findingCode:="SBM-CLASS-NOT-IMPLEMENTED", findingField:="RiskClass"
-                Exit Function
             Case Else
                 LogMessage "ERROR", src, "Unknown risk class '" & rc & "'; row skipped", _
                     findingReference:=ref, findingCode:="SBM-CLASS-UNKNOWN", findingField:="RiskClass"
@@ -783,6 +778,8 @@ Private Sub LoadDelta( _
 '       row in its bucket (10A and 10B in bucket 10)
 '     - CSR securitization (non-ACTP): checks the sub-type (BOND or CDS, the curve) and the
 '       tenor as CSR does; the qualifier is the tranche (CRR Article 325n(5)(a))
+'     - CSR securitization (ACTP): checks the sub-type and the tenor as CSR does; the
+'       qualifier is the issuer of an underlying exposure (Article 325n(3)(a))
 '     - commodity: moves a tenor of 0 to the vertex the parameters name for a spot
 '       sensitivity, with a warning, before the tenor is checked
 '     - rejects a row without a qualifier
@@ -908,8 +905,9 @@ Private Sub LoadDelta( _
                             RiskWeightKey = Bucket
                             Bucket = CsrBucketOf(Bucket)
                         End If
-                    Case RC_CSR_SEC
-                        ' The qualifier is the tranche; the risk weight is the same for every tenor
+                    Case RC_CSR_SEC, RC_CSR_CTP
+                        ' The qualifier is the tranche (non-ACTP) or the issuer of an underlying
+                        ' exposure (ACTP); the risk weight is the same for every tenor
                         If SubType = vbNullString Then SubType = "BOND"
                         If SubType <> "BOND" And SubType <> "CDS" Then
                             LogMessage "ERROR", Source, "CSR sub-type must be BOND or CDS; row skipped", _
@@ -989,12 +987,12 @@ Private Function DeltaRiskWeight(ByVal i As Long) As Double
 '
 ' RETURNS
 '   The risk weight of the risk factor, from CORE_Params; 0 when its risk class is none of
-'   the six handled.
+'   the seven handled.
 '
 ' BEHAVIOR
 '   Selects the risk weight function by risk class: GirrRiskWeight (bucket, sub-type and
 '   tenor), CsrRiskWeight (bucket or sub-bucket label of the row), CsrSecRiskWeight
-'   (bucket), EqRiskWeight (bucket and sub-type), ComRiskWeight, FxRiskWeight.
+'   (bucket), CsrCtpRiskWeight (bucket), EqRiskWeight (bucket and sub-type), ComRiskWeight, FxRiskWeight.
 '
 ' UPDATED
 '   2026-12-14
@@ -1011,6 +1009,8 @@ Private Function DeltaRiskWeight(ByVal i As Long) As Double
                 DeltaRiskWeight = CsrRiskWeight(mRWKey(i))
             Case RC_CSR_SEC
                 DeltaRiskWeight = CsrSecRiskWeight(mBucket(i))
+            Case RC_CSR_CTP
+                DeltaRiskWeight = CsrCtpRiskWeight(mBucket(i))
             Case RC_EQ
                 DeltaRiskWeight = EqRiskWeight(mBucket(i), mSub(i))
             Case RC_COM
@@ -1090,7 +1090,7 @@ Private Function IsNameSubType( _
 '------------------------------------------------------------------------------
     'Check the sub-type by risk class
         Select Case rc
-            Case RC_CSR, RC_CSR_SEC
+            Case RC_CSR, RC_CSR_SEC, RC_CSR_CTP
                 If subType <> vbNullString And subType <> "BOND" And subType <> "CDS" Then
                     LogMessage "ERROR", src, "CSR " & kind & " sub-type must be BOND, CDS or none; row skipped", _
                         findingReference:=ref, findingCode:="SBM-CSR-SUBTYPE", findingField:="SubType"
@@ -1269,7 +1269,7 @@ Private Sub LoadVega( _
                                     findingReference:=Reference, findingCode:="SBM-GIRR-SUBTYPE", findingField:="SubType"
                                 RowIsValid = False
                         End Select
-                    Case RC_CSR, RC_CSR_SEC, RC_EQ, RC_COM
+                    Case RC_CSR, RC_CSR_SEC, RC_CSR_CTP, RC_EQ, RC_COM
                         ' Vega risk factors are the underlying name and the option
                         ' maturity: no bond/CDS basis or delivery location (CRR Articles
                         ' 325m(2), 325o(3) and 325p(3))
@@ -1435,7 +1435,7 @@ Private Sub LoadCurvature( _
                         End If
                         Qualifier = vbNullString
                         SubType = vbNullString
-                    Case RC_CSR, RC_CSR_SEC, RC_EQ, RC_COM
+                    Case RC_CSR, RC_CSR_SEC, RC_CSR_CTP, RC_EQ, RC_COM
                         ' One curvature risk factor per issuer or commodity: bond and
                         ' CDS curves, and delivery locations, are not separate (CRR Articles
                         ' 325m(4), 325o(4) and 325p(4))
@@ -1512,6 +1512,9 @@ Private Function DeltaCorrelation( _
 '     - CSR securitization (non-ACTP): CsrSecRhoTranche when the tranches (qualifiers)
 '       differ, times CsrSecRhoTenor when the tenors differ, times CsrSecRhoBasis when the
 '       curves (sub-types) differ (CRR Article 325an(1))
+'     - CSR securitization (ACTP): CsrCtpRhoName when the names (qualifiers) differ, times
+'       CsrCtpRhoTenor when the tenors differ, times CsrCtpRhoBasis when the curves differ
+'       (Article 325al(1), which takes Article 325ai)
 '     - equity: EqIssuerCorrelation, times EqRhoSpotRepo when the sub-types differ
 '     - commodity: ComUnderlyingCorrelation, times the ComRhoTenor of the bucket when the
 '       tenors differ
@@ -1563,6 +1566,12 @@ Private Function DeltaCorrelation( _
                 If mQual(i) <> mQual(j) Then Correlation = CsrSecRhoTranche()
                 If Abs(mT1(i) - mT1(j)) > 0.000001 Then Correlation = Correlation * CsrSecRhoTenor()
                 If mSub(i) <> mSub(j) Then Correlation = Correlation * CsrSecRhoBasis()
+            Case RC_CSR_CTP
+                ' Name, tenor and basis (CRR Article 325al(1)); the qualifier is the issuer
+                Correlation = 1#
+                If mQual(i) <> mQual(j) Then Correlation = CsrCtpRhoName()
+                If Abs(mT1(i) - mT1(j)) > 0.000001 Then Correlation = Correlation * CsrCtpRhoTenor()
+                If mSub(i) <> mSub(j) Then Correlation = Correlation * CsrCtpRhoBasis()
             Case RC_EQ
                 Correlation = EqIssuerCorrelation(bucket, i, j)
                 If mSub(i) <> mSub(j) Then Correlation = Correlation * EqRhoSpotRepo()
@@ -1769,8 +1778,8 @@ Private Function UnderlyingCorrelation( _
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the delta correlation restricted to the dimension that vega and curvature risk
-'   factors share with delta: the name for CSR and equity, the tranche for CSR
-'   securitization, the commodity for commodity (CRR Article 325ay(2) and (5); the reading
+'   factors share with delta: the name for CSR, ACTP securitization and equity, the
+'   tranche for non-ACTP securitization, the commodity for commodity (CRR Article 325ay(2) and (5); the reading
 '   follows MAR21.94 and MAR21.100 with their FAQs).
 '
 ' INPUTS
@@ -1785,8 +1794,9 @@ Private Function UnderlyingCorrelation( _
 '
 ' RETURNS
 '   1 for the same qualifier. Otherwise the name correlation of the bucket for CSR and
-'   equity, the tranche correlation for CSR securitization, the commodity correlation for
-'   commodity, and 1 for any other risk class.
+'   equity, the name correlation of the ACTP, the tranche correlation of non-ACTP
+'   securitization, the commodity correlation for commodity, and 1 for any other risk
+'   class.
 '
 ' UPDATED
 '   2026-12-14
@@ -1804,6 +1814,8 @@ Private Function UnderlyingCorrelation( _
                     UnderlyingCorrelation = CsrNameCorrelation(bucket)
                 Case RC_CSR_SEC
                     UnderlyingCorrelation = CsrSecRhoTranche()
+                Case RC_CSR_CTP
+                    UnderlyingCorrelation = CsrCtpRhoName()
                 Case RC_EQ
                     UnderlyingCorrelation = EqNameCorrelation(bucket)
                 Case RC_COM

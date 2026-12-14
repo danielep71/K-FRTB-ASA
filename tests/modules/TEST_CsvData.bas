@@ -485,11 +485,11 @@ Private Sub AddCsvCases2(ByVal Items As Collection)
         FileBytes = "49443B5269736B436C6173733B4275636B65743B5175616C69666965723B537562547970653B54656E6F723B53656E73697469766974793B436F6D6D656E740A47313B676972723B4555523B433B5949"
         FileBytes = FileBytes & "454C443B353B313B0A"
         Expected = "CSV-CODE|2|1|RiskClass"
-        Variant1 = Array(0, Expected, False, True, 1, 167214, 167014)
+        Variant1 = Array(0, Expected, False, True, 1, 167214, 810297)
         Expected = "CSV-CODE|2|1|RiskClass"
-        Variant2 = Array(1, Expected, False, True, 1, 167214, 167014)
+        Variant2 = Array(1, Expected, False, True, 1, 167214, 810297)
         Expected = "CSV-CODE|2|1|RiskClass"
-        Variant3 = Array(2, Expected, False, True, 1, 167214, 167014)
+        Variant3 = Array(2, Expected, False, True, 1, 167214, 810297)
         FirstRecord = ""
         Items.Add Array("code_in_lower_case", "Delta", -1, -1, FileBytes, FirstRecord, Array(Variant1, Variant2, Variant3))
     'Case code_with_spaces
@@ -1057,17 +1057,17 @@ Private Sub AddCsvCases5(ByVal Items As Collection)
         Expected = Expected & vbLf & "CSV-NUMBER|2|1|Tenor"
         Expected = Expected & vbLf & "CSV-REQUIRED|2|1|Sensitivity"
         Expected = Expected & vbLf & "CSV-FORMULA|3|2|ID"
-        Variant1 = Array(0, Expected, False, True, 2, 271256, 135907)
+        Variant1 = Array(0, Expected, False, True, 2, 271256, 183780)
         Expected = "CSV-CODE|2|1|RiskClass"
         Expected = Expected & vbLf & "CSV-NUMBER|2|1|Tenor"
         Expected = Expected & vbLf & "CSV-REQUIRED|2|1|Sensitivity"
         Expected = Expected & vbLf & "CSV-FORMULA|3|2|ID"
-        Variant2 = Array(1, Expected, False, True, 2, 271256, 135907)
+        Variant2 = Array(1, Expected, False, True, 2, 271256, 183780)
         Expected = "CSV-CODE|2|1|RiskClass"
         Expected = Expected & vbLf & "CSV-NUMBER|2|1|Tenor"
         Expected = Expected & vbLf & "CSV-REQUIRED|2|1|Sensitivity"
         Expected = Expected & vbLf & "CSV-FORMULA|3|2|ID"
-        Variant3 = Array(2, Expected, False, True, 2, 271256, 135907)
+        Variant3 = Array(2, Expected, False, True, 2, 271256, 183780)
         FirstRecord = ""
         Items.Add Array("findings_in_column_order", "Delta", -1, -1, FileBytes, FirstRecord, Array(Variant1, Variant2, Variant3))
     'Case valid_vega

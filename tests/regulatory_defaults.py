@@ -96,6 +96,31 @@ CSR_SEC_NCTP_RW = {
     25: 0.035,
 }
 
+# CRR Article 325ak, Table 6: securitization positions included in the ACTP. Bucket ->
+# (rating group, sector group of Table 5, type, risk weight), one weight for every tenor. Bucket 1
+# any credit quality, 2-10 credit quality step 1 to 10, 11-17 step 11 to 17, 18 other sector.
+CSR_SEC_CTP_BUCKETS = {
+    1: ("ANY", "1", 0.04), 2: ("CQS1_10", "1", 0.04), 3: ("CQS1_10", "3", 0.04), 4: ("CQS1_10", "4", 0.08),
+    5: ("CQS1_10", "5", 0.05), 6: ("CQS1_10", "6", 0.04), 7: ("CQS1_10", "7", 0.03), 8: ("CQS1_10", "8", 0.02),
+    9: ("CQS1_10", "9", 0.03), 10: ("CQS1_10", "9", 0.06), 11: ("CQS11_17", "1", 0.13), 12: ("CQS11_17", "3", 0.13),
+    13: ("CQS11_17", "4", 0.16), 14: ("CQS11_17", "5", 0.10), 15: ("CQS11_17", "6", 0.12),
+    16: ("CQS11_17", "7", 0.12), 17: ("CQS11_17", "8", 0.12), 18: ("OTHER", "18", 0.13),
+}
+
+
+def csr_ctp_rating() -> dict[tuple[str, str], float]:
+    """Article 325al(2), which takes Article 325aj, points (a) and (b): 1 within a credit
+    quality category of Table 6 (bucket 1 with steps 1 to 10), 50% across them, 1 with
+    the other sector."""
+    high = {"ANY", "CQS1_10"}
+    out = {}
+    for a in ("ANY", "CQS1_10", "CQS11_17", "OTHER"):
+        for b in ("ANY", "CQS1_10", "CQS11_17", "OTHER"):
+            same = "OTHER" in (a, b) or (a in high) == (b in high)
+            out[(a, b)] = 1.0 if same else 0.5
+    return out
+
+
 # Upper triangle of CRR Article 325aj, Table 5: buckets 1, 2 and 11; 3 and 12; 4 and 13;
 # 5 and 14; 6 and 15; 7 and 16; 8 and 17; 9 and 10; 18; 19; 20
 CSR_SECTOR_GROUPS = ["1", "3", "4", "5", "6", "7", "8", "9", "18", "19", "20"]
@@ -234,8 +259,9 @@ def build_params() -> Params:
     p.market_risk_multiplier = 1.0
     # Article 325ax(2), Table 1: 100%, and 77.78% for equity large cap and indices (1-8, 12, 13);
     # equity small cap and other sector (9-11) 100%
-    p.vega_weights = [("GIRR", "*", 1.0), ("CSR_NS", "*", 1.0), ("CSR_SEC_NCTP", "*", 1.0), ("EQ", "*", 0.7778),
-                      ("EQ", "9", 1.0), ("EQ", "10", 1.0), ("EQ", "11", 1.0), ("COM", "*", 1.0), ("FX", "*", 1.0)]
+    p.vega_weights = [("GIRR", "*", 1.0), ("CSR_NS", "*", 1.0), ("CSR_SEC_NCTP", "*", 1.0), ("CSR_SEC_CTP", "*", 1.0),
+                      ("EQ", "*", 0.7778), ("EQ", "9", 1.0), ("EQ", "10", 1.0), ("EQ", "11", 1.0), ("COM", "*", 1.0),
+                      ("FX", "*", 1.0)]
     p.vertices = {
         "GIRR_TENORS": [0.25, 0.5, 1, 2, 3, 5, 10, 15, 20, 30],
         "CSR_TENORS": [0.5, 1, 3, 5, 10],
@@ -258,6 +284,11 @@ def build_params() -> Params:
     # Article 325an(1): tranche 40%, tenor 80%, basis 99.90%; Article 325ao: gamma 0, bucket 25 added
     p.csr_sec = {"RHO_TRANCHE": 0.40, "RHO_TENOR": 0.80, "RHO_BASIS": 0.999, "GAMMA": 0.0}
     p.csr_sec_other_added = True
+    p.csr_ctp_buckets = {str(b): {"rating": r, "group": g, "type": "OTHER" if b == 18 else "NAME", "rw": rw}
+                         for b, (r, g, rw) in CSR_SEC_CTP_BUCKETS.items()}
+    # Article 325al(1): name 35% and tenor 65% as Article 325ai, basis 99.00%
+    p.csr_ctp = {"RHO_NAME": 0.35, "RHO_TENOR": 0.65, "RHO_BASIS": 0.99}
+    p.csr_ctp_rating = csr_ctp_rating()
     p.eq_buckets = {str(b): {"type": t, "rw_spot": rw, "rw_repo": rw / 100, "rho": rho} for b, (t, rw, rho) in EQ_BUCKETS.items()}
     p.eq = {"RHO_SPOT_REPO": 0.999}
     p.eq_gamma = {(str(b), str(c)): eq_gamma(b, c) for b in range(1, 14) for c in range(1, 14)}

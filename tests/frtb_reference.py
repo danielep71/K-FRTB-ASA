@@ -6,8 +6,8 @@ inputs from a workbook produced by the VBA setup (openpyxl, .xlsx) or takes
 them as plain Python structures in unit tests.
 
 Scope: SBM delta/vega/curvature for GIRR, CSR non-securitization, CSR
-securitization not included in the ACTP, equity, commodity and FX under three
-correlation scenarios; DRC non-securitization;
+securitization not included and included in the ACTP, equity, commodity and FX
+under three correlation scenarios; DRC non-securitization;
 residual risk add-on. References are to the CRR, Articles 325c to 325ay; a MAR
 paragraph is cited where a reading comes from the Basel text or its FAQs.
 """
@@ -23,7 +23,7 @@ from typing import Any, TypedDict
 
 import numpy as np
 
-RISK_CLASSES = ("GIRR", "CSR_NS", "CSR_SEC_NCTP", "EQ", "COM", "FX")
+RISK_CLASSES = ("GIRR", "CSR_NS", "CSR_SEC_NCTP", "CSR_SEC_CTP", "EQ", "COM", "FX")
 COMPONENTS = ("DELTA", "VEGA", "CURVATURE")
 SCENARIOS = ("LOW", "MEDIUM", "HIGH")
 EPS = 1e-6
@@ -41,6 +41,13 @@ class CsrBucket(TypedDict):
 
 class CsrSecBucket(TypedDict):
     type: str       # TRANCHE or OTHER
+    rw: float
+
+
+class CsrCtpBucket(TypedDict):
+    rating: str     # a group of CSR_SEC_CTP_GAMMA_RATING
+    group: str      # a group of CSR_GAMMA_SECTOR
+    type: str       # NAME or OTHER
     rw: float
 
 
@@ -84,6 +91,9 @@ class Params:
     csr_sec_buckets: dict[str, CsrSecBucket] = field(default_factory=dict)  # non-ACTP securitization, b -> dict
     csr_sec: dict[str, float] = field(default_factory=dict)  # RHO_TRANCHE, RHO_TENOR, RHO_BASIS, GAMMA
     csr_sec_other_added: bool = True  # OTHER_ADDED: bucket 25 outside the square root (Article 325ao(2))
+    csr_ctp_buckets: dict[str, CsrCtpBucket] = field(default_factory=dict)  # ACTP securitization, b -> dict
+    csr_ctp: dict[str, float] = field(default_factory=dict)  # RHO_NAME, RHO_TENOR, RHO_BASIS
+    csr_ctp_rating: dict[tuple[str, str], float] = field(default_factory=dict)  # (r1, r2) -> rating factor
     eq_buckets: dict[str, EqBucket] = field(default_factory=dict)
     eq: dict[str, float] = field(default_factory=dict)
     eq_gamma: dict[tuple[str, str], float] = field(default_factory=dict)
@@ -209,6 +219,13 @@ def _kv(tables, tag) -> dict[str, Any]:
     return values
 
 
+def _matrix(tables, tag, key) -> dict[tuple[Any, Any], float]:
+    """The cells of a correlation matrix, keyed by (row label, column label)."""
+    header, rows = tables[tag]
+    cols = [key(h) for h in header[1:]]
+    return {(key(r[0]), c): float(v) for r in rows for c, v in zip(cols, r[1:])}
+
+
 def params_from_workbook(wb) -> Params:
     p = Params()
     s = _kv(_tables(wb["Control"]), "SETTINGS")
@@ -243,16 +260,8 @@ def params_from_workbook(wb) -> Params:
     for r in t["CSR_BUCKETS"][1]:
         p.csr_buckets[_label(r[0])] = {"rating": _text(r[2]), "group": _label(r[3]), "type": _text(r[4]), "rw": float(r[5])}
     p.csr = {k: float(v) for k, v in _kv(t, "CSR_PARAMS").items()}
-    header, rows = t["CSR_GAMMA_SECTOR"]
-    cols = [_label(h) for h in header[1:]]
-    for r in rows:
-        for c, v in zip(cols, r[1:]):
-            p.csr_sector[(_label(r[0]), c)] = float(v)
-    header, rows = t["CSR_GAMMA_RATING"]
-    cols = [_text(h) for h in header[1:]]
-    for r in rows:
-        for c, v in zip(cols, r[1:]):
-            p.csr_rating[(_text(r[0]), c)] = float(v)
+    p.csr_sector = _matrix(t, "CSR_GAMMA_SECTOR", _label)
+    p.csr_rating = _matrix(t, "CSR_GAMMA_RATING", _text)
 
     t = _tables(wb["P_CSR_SEC"])
     for r in t["CSR_SEC_NCTP_BUCKETS"][1]:
@@ -260,24 +269,22 @@ def params_from_workbook(wb) -> Params:
     kv = _kv(t, "CSR_SEC_NCTP_PARAMS")
     p.csr_sec_other_added = _bool(kv.pop("OTHER_ADDED"))
     p.csr_sec = {k: float(v) for k, v in kv.items()}
+    for r in t["CSR_SEC_CTP_BUCKETS"][1]:
+        p.csr_ctp_buckets[_label(r[0])] = {"rating": _text(r[2]), "group": _label(r[3]), "type": _text(r[4]), "rw": float(r[5])}
+    p.csr_ctp = {k: float(v) for k, v in _kv(t, "CSR_SEC_CTP_PARAMS").items()}
+    p.csr_ctp_rating = _matrix(t, "CSR_SEC_CTP_GAMMA_RATING", _text)
 
     t = _tables(wb["P_EQ"])
     for r in t["EQ_BUCKETS"][1]:
         p.eq_buckets[_label(r[0])] = {"type": _text(r[2]), "rw_spot": float(r[3]), "rw_repo": float(r[4]), "rho": float(r[5])}
     p.eq = {k: float(v) for k, v in _kv(t, "EQ_PARAMS").items()}
-    header, rows = t["EQ_GAMMA"]
-    for r in rows:
-        for c, v in zip(header[1:], r[1:]):
-            p.eq_gamma[(_label(r[0]), _label(c))] = float(v)
+    p.eq_gamma = _matrix(t, "EQ_GAMMA", _label)
 
     t = _tables(wb["P_COM"])
     for r in t["COM_BUCKETS"][1]:
         p.com_buckets[_label(r[0])] = {"rw": float(r[2]), "rho": float(r[3]), "div": float(r[4])}
     p.com = {k: float(v) for k, v in _kv(t, "COM_PARAMS").items()}
-    header, rows = t["COM_GAMMA"]
-    for r in rows:
-        for c, v in zip(header[1:], r[1:]):
-            p.com_gamma[(_label(r[0]), _label(c))] = float(v)
+    p.com_gamma = _matrix(t, "COM_GAMMA", _label)
 
     t = _tables(wb["P_FX"])
     kv = _kv(t, "FX_PARAMS")
@@ -425,6 +432,8 @@ def _bucket_valid(p: Params, rc, b) -> bool:
         return b in p.csr_buckets or bool(csr_sub_buckets(p, b))
     if rc == "CSR_SEC_NCTP":
         return b in p.csr_sec_buckets
+    if rc == "CSR_SEC_CTP":
+        return b in p.csr_ctp_buckets
     tables: dict[str, Mapping[str, object]] = {"CSR_NS": p.csr_buckets, "EQ": p.eq_buckets, "COM": p.com_buckets}
     table = tables[rc]
     return b in table
@@ -473,8 +482,9 @@ def delta_risk_factors(  # noqa: C901 -- follows the CRR steps in order, to be r
             if b not in p.csr_buckets:
                 continue  # bucket 10: the delta risk weight needs the sub-bucket (10A, 10B)
             rw_key, b = b, csr_bucket_of(b)
-        elif rc == "CSR_SEC_NCTP":
-            # CRR Article 325n(5)(a): the tranche credit spread curve, on the CSR vertices
+        elif rc in ("CSR_SEC_NCTP", "CSR_SEC_CTP"):
+            # CRR Article 325n(5)(a): the tranche credit spread curve (non-ACTP); Article
+            # 325n(3)(a): the curves of the issuers of the underlying exposures (ACTP); on the CSR vertices
             sub = sub or "BOND"
             if sub not in ("BOND", "CDS") or not _in(t, p.vertices["CSR_TENORS"]):
                 continue
@@ -517,6 +527,8 @@ def delta_rw(p: Params, f: RF) -> float:
         return p.csr_buckets[f.rw_key]["rw"]
     if f.rc == "CSR_SEC_NCTP":
         return p.csr_sec_buckets[f.bucket]["rw"]  # CRR Article 325am(1): the same for every tenor
+    if f.rc == "CSR_SEC_CTP":
+        return p.csr_ctp_buckets[f.bucket]["rw"]  # CRR Article 325ak: the same for every tenor
     if f.rc == "EQ":
         b = p.eq_buckets[f.bucket]
         return b["rw_repo"] if f.sub == "REPO" else b["rw_spot"]
@@ -571,7 +583,8 @@ def _same_name_sub_type(rc: str, sub: str) -> bool:
     curve and equity the spot price, both one risk factor per name; equity repo
     rates have no vega or curvature (CRR Article 325o(3) and (4)), FX has no sub-type, and a
     commodity's sub-type is its delivery location (free text)."""
-    allowed = {"CSR_NS": ("", "BOND", "CDS"), "CSR_SEC_NCTP": ("", "BOND", "CDS"), "EQ": ("", "SPOT"), "FX": ("",)}
+    allowed = {"CSR_NS": ("", "BOND", "CDS"), "CSR_SEC_NCTP": ("", "BOND", "CDS"), "CSR_SEC_CTP": ("", "BOND", "CDS"),
+               "EQ": ("", "SPOT"), "FX": ("",)}
     return rc not in allowed or sub in allowed[rc]
 
 
@@ -615,7 +628,7 @@ def vega_risk_factors(p: Params, rows):
             tund = 0.0
             if not _same_name_sub_type(rc, sub):
                 continue
-            if rc in ("CSR_NS", "CSR_SEC_NCTP", "EQ", "COM"):
+            if rc in ("CSR_NS", "CSR_SEC_NCTP", "CSR_SEC_CTP", "EQ", "COM"):
                 sub = ""  # vega risk factors: name, tranche or commodity, and option maturity only
             elif rc == "FX":
                 q, sub = b, ""
@@ -650,7 +663,7 @@ def curvature_risk_factors(p: Params, rows):
             q, sub = "", ""
         elif not _same_name_sub_type(rc, sub):
             continue
-        elif rc in ("CSR_NS", "CSR_SEC_NCTP", "EQ", "COM"):
+        elif rc in ("CSR_NS", "CSR_SEC_NCTP", "CSR_SEC_CTP", "EQ", "COM"):
             sub = ""  # one curvature risk factor per issuer, tranche or commodity
         elif rc == "FX":
             q, sub = b, ""
@@ -708,6 +721,12 @@ def delta_rho(p: Params, rc, bucket, a: RF, b: RF) -> float:
         return ((1.0 if a.qual == b.qual else s["RHO_TRANCHE"])
                 * (1.0 if abs(a.t1 - b.t1) < EPS else s["RHO_TENOR"])
                 * (1.0 if a.sub == b.sub else s["RHO_BASIS"]))
+    if rc == "CSR_SEC_CTP":
+        # CRR Article 325al(1): Article 325ai with its own basis correlation; the qualifier is the issuer
+        s = p.csr_ctp
+        return ((1.0 if a.qual == b.qual else s["RHO_NAME"])
+                * (1.0 if abs(a.t1 - b.t1) < EPS else s["RHO_TENOR"])
+                * (1.0 if a.sub == b.sub else s["RHO_BASIS"]))
     if rc == "EQ":
         return _issuer_rho(p, rc, bucket, a, b) * (1.0 if a.sub == b.sub else p.eq["RHO_SPOT_REPO"])
     if rc == "COM":
@@ -727,6 +746,8 @@ def _name_rho(p: Params, rc, bucket, a: RF, b: RF) -> float:
         return p.csr["RHO_NAME_INDEX"] if csr_bucket(p, bucket)["type"] == "INDEX" else p.csr["RHO_NAME"]
     if rc == "CSR_SEC_NCTP":
         return p.csr_sec["RHO_TRANCHE"]
+    if rc == "CSR_SEC_CTP":
+        return p.csr_ctp["RHO_NAME"]
     if rc == "EQ":
         return p.eq_buckets[bucket]["rho"]
     if rc == "COM":
@@ -768,6 +789,10 @@ def gamma(p: Params, rc, b, c) -> float:
         return p.fx["GAMMA"]
     if rc == "CSR_SEC_NCTP":
         return p.csr_sec["GAMMA"]  # CRR Article 325ao(1)
+    if rc == "CSR_SEC_CTP":
+        # CRR Article 325al(2), which takes Article 325aj: rating factor times sector correlation
+        bb, cc = p.csr_ctp_buckets[b], p.csr_ctp_buckets[c]
+        return p.csr_ctp_rating[(bb["rating"], cc["rating"])] * p.csr_sector[(bb["group"], cc["group"])]
     if rc == "CSR_NS":
         bb, cc = csr_bucket(p, b), csr_bucket(p, c)
         return p.csr_rating[(bb["rating"], cc["rating"])] * p.csr_sector[(bb["group"], cc["group"])]
@@ -781,6 +806,8 @@ def is_other(p: Params, rc, b) -> bool:
         return csr_bucket(p, b)["type"] == "OTHER"
     if rc == "CSR_SEC_NCTP":
         return p.csr_sec_buckets[b]["type"] == "OTHER"
+    if rc == "CSR_SEC_CTP":
+        return p.csr_ctp_buckets[b]["type"] == "OTHER"
     if rc == "EQ":
         return p.eq_buckets[b]["type"] == "OTHER"
     return False

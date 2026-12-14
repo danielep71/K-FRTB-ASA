@@ -56,13 +56,13 @@ def test_every_case_row_is_translated_once(case, risk):
 
 
 def test_rows_of_an_unmapped_risk_class_are_listed_as_not_carried(case, tmp_path):
-    # The adapter maps the risk classes of the benchmark (#446); CSR_SEC_NCTP came later (#538)
+    # The adapter maps the risk classes of the benchmark (#446); the securitizations came later (#538, #539)
     info = adapter.write_inputs(case, tmp_path)
-    unmapped = [row["id"] for name in ("delta.csv", "vega.csv", "curvature.csv")
-                for row in read_csv(case / name) if row["risk_class"] == "CSR_SEC_NCTP"]
+    unmapped = [(row["id"], row["risk_class"]) for name in ("delta.csv", "vega.csv", "curvature.csv")
+                for row in read_csv(case / name) if row["risk_class"] in ("CSR_SEC_NCTP", "CSR_SEC_CTP")]
     assert unmapped
-    assert info["not_carried"] == [f"{name}: risk class CSR_SEC_NCTP (not mapped)" for name in unmapped]
-    assert not any(key[0] == "CSR_SEC_NCTP" for key in adapter.present_buckets(case))
+    assert info["not_carried"] == [f"{name}: risk class {risk_class} (not mapped)" for name, risk_class in unmapped]
+    assert not any(key[0] in ("CSR_SEC_NCTP", "CSR_SEC_CTP") for key in adapter.present_buckets(case))
 
 
 def test_sensitivities_go_to_the_tenor_column_or_spot(risk):

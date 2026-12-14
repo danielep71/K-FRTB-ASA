@@ -49,7 +49,7 @@ HTML = """\
 <span data-figure="SBM_HIGH">1,000</span><div data-bar="SBM_HIGH" style="height: 8px; width: 50.0%"></div>
 <span>before the x <span data-figure="SBM_MULTIPLIER">0.9</span> multiplier</span>
 <span data-figure="GIRR">111</span><span data-figure="CSR_NS">222</span><span data-figure="CSR_SEC_NCTP">333</span>
-<span data-figure="EQ">444</span><span data-figure="COM">555</span><span data-figure="FX">666</span>
+<span data-figure="CSR_SEC_CTP">444</span><span data-figure="EQ">555</span><span data-figure="COM">666</span><span data-figure="FX">777</span>
 <span>PROTOTYPE <span data-figure="VERSION">1.2.3</span></span></div>
 """
 
@@ -77,7 +77,7 @@ class SourceTests(unittest.TestCase):
         self.assertEqual(figures["SCENARIO"], "MEDIUM")
         self.assertEqual(figures["SBM_MULTIPLIER"], "0.9")
         self.assertEqual(figures["GIRR"], "111")
-        self.assertEqual(figures["FX"], "666")
+        self.assertEqual(figures["FX"], "777")
         self.assertEqual(bars, {"SBM_LOW": "75.0", "SBM_MEDIUM": "100.0", "SBM_HIGH": "50.0"})
 
     def test_a_stale_figure_fails(self) -> None:
@@ -167,7 +167,7 @@ class RepositoryTests(unittest.TestCase):
     def test_the_preview_of_the_repository_passes(self) -> None:
         code, output, problems = self.run_main([])
         self.assertEqual((code, problems), (0, ""))
-        self.assertIn("PASS: preview image (16 figures and 3 bars of the sample, 1280 x 640", output)
+        self.assertIn("PASS: preview image (17 figures and 3 bars of the sample, 1280 x 640", output)
 
     def test_the_tiles_of_the_repository_add_up_to_the_total(self) -> None:
         values = social_preview.expected_values(ROOT)

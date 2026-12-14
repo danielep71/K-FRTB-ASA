@@ -59,13 +59,13 @@ def test_every_case_row_is_translated_once(case, translated):
 
 
 def test_rows_of_an_unmapped_risk_class_are_listed_as_not_carried(case, translated):
-    # The adapter maps the risk classes of the benchmark (#445); CSR_SEC_NCTP came later (#538)
+    # The adapter maps the risk classes of the benchmark (#445); the securitizations came later (#538, #539)
     _, info = translated
-    unmapped = [row["id"] for name in ("delta.csv", "vega.csv", "curvature.csv")
-                for row in read_csv(case / name) if row["risk_class"] == "CSR_SEC_NCTP"]
+    unmapped = [(row["id"], row["risk_class"]) for name in ("delta.csv", "vega.csv", "curvature.csv")
+                for row in read_csv(case / name) if row["risk_class"] in ("CSR_SEC_NCTP", "CSR_SEC_CTP")]
     assert unmapped
     assert [item for item in info["not_carried"] if "(not mapped)" in item] == \
-        [f"{name}: risk class CSR_SEC_NCTP (not mapped)" for name in unmapped]
+        [f"{name}: risk class {risk_class} (not mapped)" for name, risk_class in unmapped]
 
 
 def test_codes_are_mapped_to_the_implementation(case, translated):

@@ -160,10 +160,11 @@ Option Private Module
     Public Const RC_GIRR    As String = "GIRR"      'General interest rate risk
     Public Const RC_CSR     As String = "CSR_NS"    'Credit spread risk, non-securitization
     Public Const RC_CSR_SEC As String = "CSR_SEC_NCTP" 'Credit spread risk, securitization not in the ACTP
+    Public Const RC_CSR_CTP As String = "CSR_SEC_CTP" 'Credit spread risk, securitization in the ACTP
     Public Const RC_EQ      As String = "EQ"        'Equity risk
     Public Const RC_COM     As String = "COM"       'Commodity risk
     Public Const RC_FX      As String = "FX"        'Foreign exchange risk
-    Public Const RC_COUNT   As Long = 6             'Number of risk classes
+    Public Const RC_COUNT   As Long = 7             'Number of risk classes
 
     'SBM components
     Public Const COMP_DELTA As Long = 1 'Delta
@@ -253,7 +254,7 @@ Public Function RiskClassCode(ByVal i As Long) As String
 '   The RC_* code, or an empty string when the position is out of range.
 '
 ' BEHAVIOR
-'   Maps 1 to 6 to GIRR, CSR_NS, CSR_SEC_NCTP, EQ, COM and FX.
+'   Maps 1 to 7 to GIRR, CSR_NS, CSR_SEC_NCTP, CSR_SEC_CTP, EQ, COM and FX.
 '
 ' ERROR POLICY
 '   None
@@ -280,10 +281,12 @@ Public Function RiskClassCode(ByVal i As Long) As String
             Case 3
                 RiskClassCode = RC_CSR_SEC
             Case 4
-                RiskClassCode = RC_EQ
+                RiskClassCode = RC_CSR_CTP
             Case 5
-                RiskClassCode = RC_COM
+                RiskClassCode = RC_EQ
             Case 6
+                RiskClassCode = RC_COM
+            Case 7
                 RiskClassCode = RC_FX
             Case Else
                 RiskClassCode = vbNullString
@@ -471,10 +474,10 @@ Public Function HasNumericBuckets(ByVal rc As String) As Boolean
 '     Risk class code, one of the RC_* constants
 '
 ' RETURNS
-'   True for RC_CSR, RC_CSR_SEC, RC_EQ and RC_COM, False for any other value.
+'   True for RC_CSR, RC_CSR_SEC, RC_CSR_CTP, RC_EQ and RC_COM, False for any other value.
 '
 ' BEHAVIOR
-'   Compares the code with the four numbered risk classes.
+'   Compares the code with the five numbered risk classes.
 '
 ' ERROR POLICY
 '   None
@@ -493,6 +496,6 @@ Public Function HasNumericBuckets(ByVal rc As String) As Boolean
 ' RETURN VALUE
 '------------------------------------------------------------------------------
     'Flag the risk classes with numbered buckets
-        HasNumericBuckets = (rc = RC_CSR Or rc = RC_CSR_SEC Or rc = RC_EQ Or rc = RC_COM)
+        HasNumericBuckets = (rc = RC_CSR Or rc = RC_CSR_SEC Or rc = RC_CSR_CTP Or rc = RC_EQ Or rc = RC_COM)
 
 End Function

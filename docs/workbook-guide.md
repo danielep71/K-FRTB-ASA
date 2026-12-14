@@ -386,7 +386,7 @@ whatever the rules say.
 A cell rule is narrower or wider than the run in these places:
 
 - The bucket rule of `In_Delta`, `In_Vega` and `In_Curvature` takes any
-  three-letter text for `GIRR` and `FX`, and for `CSR_NS`, `CSR_SEC_NCTP`, `EQ` and `COM` any
+  three-letter text for `GIRR` and `FX`, and for `CSR_NS`, `CSR_SEC_NCTP`, `CSR_SEC_CTP`, `EQ` and `COM` any
   number of 1 or more or a text label of the class on its parameter sheet. A
   number that is not a bucket of the class passes the rule, and the run
   rejects the row. A bucket number must be typed as a number, not as text.

@@ -1,4 +1,4 @@
-"""The catalogue of the 64 regression items on Test_Expected (#352).
+"""The catalogue of the 73 regression items on Test_Expected (#352).
 
 update_expected.py writes one row per expected value with the columns Area,
 Description, Source and Source status, so a new item cannot lack a row: an item
@@ -31,6 +31,7 @@ DELTA = {
     "GIRR": "CRR Articles 325l, 325ae-325ag",
     "CSR_NS": "CRR Articles 325ah-325aj",
     "CSR_SEC_NCTP": "CRR Articles 325am-325ao",
+    "CSR_SEC_CTP": "CRR Articles 325ak-325al",
     "EQ": "CRR Articles 325o, 325ap-325ar",
     "COM": "CRR Articles 325p, 325as-325au",
     "FX": "CRR Articles 325q, 325av-325aw",
@@ -41,7 +42,8 @@ CURVATURE = "CRR Articles 325g, 325ax(4)-(6), 325ay(5)"
 COMPONENT = {"DELTA": "Delta", "VEGA": "Vega", "CURVATURE": "Curvature"}
 SCENARIO = {"LOW": "low", "MEDIUM": "medium", "HIGH": "high"}
 RISK_CLASS = {"GIRR": "GIRR", "CSR_NS": "CSR non-securitization",
-              "CSR_SEC_NCTP": "CSR securitization not in the ACTP", "EQ": "equity", "COM": "commodity", "FX": "FX"}
+              "CSR_SEC_NCTP": "CSR securitization not in the ACTP", "CSR_SEC_CTP": "CSR securitization in the ACTP",
+              "EQ": "equity", "COM": "commodity", "FX": "FX"}
 
 #: What agreement with the independent reference does and does not show. Every item follows the
 #: CRR (docs/crr3-differences.md).
