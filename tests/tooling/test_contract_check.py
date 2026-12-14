@@ -86,9 +86,9 @@ class RepositoryContracts(unittest.TestCase):
 
     def test_every_input_and_output_sheet_has_a_contract(self) -> None:
         self.assertEqual([item["sheet"] for item in DATA["inputs"]],
-                         ["In_Delta", "In_Vega", "In_Curvature", "In_DRC", "In_RRAO"])
+                         ["In_Delta", "In_Vega", "In_Curvature", "In_DRC", "In_DRC_SEC", "In_RRAO"])
         self.assertEqual({item["sheet"] for item in DATA["outputs"]},
-                         {"Results", "Out_Summary", "Out_RiskClass", "Out_Buckets", "Out_DRC", "Log"})
+                         {"Results", "Out_Summary", "Out_RiskClass", "Out_Buckets", "Out_DRC", "Out_DRC_SEC", "Log"})
 
     def test_every_log_call_of_the_source_has_a_code_of_the_contracts(self) -> None:
         calls = contracts.findings(KNOWN["bodies"])
@@ -474,7 +474,7 @@ class ParameterShape(unittest.TestCase):
 class ParameterTables(unittest.TestCase):
     def test_every_tagged_table_of_the_template_has_a_contract(self) -> None:
         shown = contracts.template_tables(KNOWN["template"])
-        self.assertEqual(len(shown), 34)
+        self.assertEqual(len(shown), 36)
         self.assertEqual(set(shown), {(item["sheet"], item["table"]) for item in DATA["parameters"]["tables"]})
         self.assertEqual({sheet for sheet, _ in shown}, set(traceability.PARAMETER_SHEETS))
 
@@ -556,13 +556,13 @@ class Stops(unittest.TestCase):
     def test_every_error_the_source_raises_is_a_rule(self) -> None:
         written = [item for item in contracts.raised(KNOWN["bodies"])
                    if item["procedure"].split(".")[0] not in contracts.OTHER_CONTRACTS]
-        self.assertEqual(len(written), 84)
+        self.assertEqual(len(written), 88)
         self.assertTrue(all(item["message"] for item in written))
         parameters = DATA["parameters"]
         rules = parameters["stops"] + parameters["other_stops"] + [
             found for item in parameters["tables"] for found in item["rules"]]
         self.assertEqual({item["procedure"] for item in written}, {found["procedure"] for found in rules})
-        self.assertEqual(sum(len(found["messages"]) for found in rules), 84)
+        self.assertEqual(sum(len(found["messages"]) for found in rules), 88)
 
     def test_a_rule_the_source_does_not_raise_fails(self) -> None:
         def change(data: dict[str, Any]) -> None:

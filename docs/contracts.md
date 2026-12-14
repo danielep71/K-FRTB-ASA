@@ -76,7 +76,7 @@ the contracts.
 > rule in another way, and they run in LibreOffice, not in Excel
 > ([validation](validation.md#not-validated)).
 
-The contracts cover 5 input sheets with 52 rules, 123 example rows that break them and 18 examples of accepted rows; 34 tables of settings and parameters with 79 rules that stop the run, 119 examples that break them and 16 accepted shapes; and 6 output sheets.
+The contracts cover 6 input sheets with 64 rules, 139 example rows that break them and 21 examples of accepted rows; 36 tables of settings and parameters with 83 rules that stop the run, 123 examples that break them and 16 accepted shapes; and 7 output sheets.
 
 ## Inputs
 
@@ -239,6 +239,48 @@ Accepted as well:
 
 - Codes in any case; a blank maturity is one year and a blank LGD the LGD of the seniority.
 - A cash equity at three months, at two years and without a maturity.
+- A maturity below the floor counts as three months.
+- Numbers typed as text.
+
+### `In_DRC_SEC`: Securitization default risk positions
+
+CRR Articles 325z to 325ad. Read by `CORE_DRC.RunDrcSec`; in the reference, `drc_sec`.
+
+| Column | Caption | Key | Type | Presence | Unit | Sign | Accepts | Default | Cell rule |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| C | ID | `ID` | Text | Optional | — | — | Any label. The run copies it to `Reference` on the `Log`; it does not use it otherwise | — | None |
+| D | Portfolio | `Portfolio` | Code | Required | — | — | `NCTP`, a securitization not in the alternative correlation trading portfolio, or `CTP`, a position of the ACTP | — | A drop-down; another value is refused |
+| E | Pool | `Pool` | Text | Required | — | — | The securitized pool, or for the ACTP the index and its series. Positions net only inside one pool, tranche and product | — | None |
+| F | Tranche | `Tranche` | Text | Required for a tranched product | — | — | The tranche, for example its attachment and detachment points; blank for a non-tranched product | — | None |
+| G | Bucket | `Bucket` | Code | Required | — | — | `NCTP`: a bucket of `DRC_SEC_BUCKETS` on `P_DRC`, `CORPORATE` or the asset class and region such as `RMBS_EUROPE`. `CTP`: the index, free text. One bucket per tranche | — | Checked as typed; another value warns |
+| H | Product | `Product` | Code | Optional | — | — | `TRANCHED` or `NON_TRANCHED`; outside the ACTP only `TRANCHED` | `TRANCHED` | A drop-down; another value is refused |
+| I | Risk weight | `RiskWeight` | Number | Required for a tranched product | Fraction | — | A number of zero or more: the risk weight of the tranche in the non-trading book as a fraction, for example 0.2; not read for a non-tranched product | — | Checked as typed; another value is refused |
+| J | Credit quality | `CreditQuality` | Code | Required for a non-tranched product | — | — | A credit quality of `DRC_RW` on `P_DRC`; read only for a non-tranched product of the ACTP | — | A drop-down of the parameter table; another value warns |
+| K | Market value | `MarketValue` | Number | Required | Reporting currency | Positive for a long, negative for a short | A number: the market value, which is the gross jump-to-default | — | Checked as typed; another value is refused |
+| L | Maturity | `Maturity` | Number | Optional | Years | — | A number or blank: the maturity of the tranche, for the maturity scaling | One year | Checked as typed; another value is refused |
+| M | Cash | `Cash` | Code | Optional | — | — | `Y` for a cash position, `N` otherwise; outside the ACTP, a tranche whose positions are all cash is capped at its fair value | `N` | A drop-down; another value is refused |
+| N | Comment | `Comment` | Text | Optional | — | — | Free text; the run does not read it | — | None |
+
+Rules, in the order the run applies them; `Field` is the caption the `Log` shows:
+
+| Code | Level | Field | When | Effect | Message |
+| --- | --- | --- | --- | --- | --- |
+| `DRC-SEC-PORTFOLIO-UNKNOWN` | ERROR | Portfolio | The portfolio is blank or neither `NCTP` nor `CTP` | Row skipped | `Unknown securitization portfolio '{portfolio}'; use NCTP or CTP; row skipped` |
+| `DRC-SEC-POOL-REQUIRED` | ERROR | Pool | The pool is blank | Row skipped | `Pool is required; row skipped` |
+| `DRC-SEC-PRODUCT-UNKNOWN` | ERROR | Product | The product is neither blank, `TRANCHED` nor `NON_TRANCHED`, or it is `NON_TRANCHED` outside the ACTP | Row skipped | `Unknown product '{product}'; use TRANCHED or NON_TRANCHED; row skipped`<br>`A securitization not in the ACTP is tranched; row skipped` |
+| `DRC-SEC-TRANCHE-REQUIRED` | ERROR | Tranche | The tranche of a tranched product is blank | Row skipped | `Tranche is required for a tranched product; row skipped` |
+| `DRC-SEC-BUCKET-INVALID` | ERROR | Bucket | Outside the ACTP, the bucket is blank or not in `DRC_SEC_BUCKETS`; in the ACTP, it is blank | Row skipped | `Invalid securitization DRC bucket '{bucket}'; row skipped`<br>`Invalid securitization DRC bucket ''; an ACTP bucket names its index; row skipped` |
+| `DRC-SEC-AMOUNT-NOT-NUMERIC` | ERROR | Market value | The market value is blank or not a number | Row skipped | `Market value is not numeric; row skipped` |
+| `DRC-SEC-MATURITY-NOT-NUMERIC` | ERROR | Maturity | The maturity is neither blank nor a number | Row skipped | `Maturity is not numeric; row skipped` |
+| `DRC-SEC-CASH-INVALID` | ERROR | Cash | The cash flag is neither blank, `Y` nor `N` | Row skipped | `Cash must be Y, N or blank; row skipped` |
+| `DRC-SEC-RW-INVALID` | ERROR | Risk weight | The risk weight of a tranched product is blank, not a number or below zero | Row skipped | `Risk weight of a tranched product must be a number of zero or more; row skipped` |
+| `DRC-SEC-QUALITY-UNKNOWN` | ERROR | Credit quality | The credit quality of a non-tranched product is blank or not in `DRC_RW` | Row skipped | `Unknown credit quality '{quality}' of a non-tranched product; row skipped` |
+| `DRC-SEC-GROUP-SPLIT` | ERROR | Bucket | The valid positions of one portfolio, pool, tranche and product name more than one bucket (CRR Article 325aa(5)) | Positions of the securitization skipped | `Securitization {key} has positions in several buckets; its positions are skipped` |
+| `DRC-SEC-GROUP-WEIGHTS` | WARN | Risk weight | The valid positions of one portfolio, pool, tranche and product have more than one default risk weight: the highest is used | Row kept | `Securitization {key} has several risk weights; the highest is used` |
+
+Accepted as well:
+
+- Codes in any case; a blank product is a tranche, a blank maturity one year and a blank cash flag N.
 - A maturity below the floor counts as three months.
 - Numbers typed as text.
 
@@ -981,6 +1023,45 @@ Stops the run:
 | The table has no rows | `[DRC_BUCKETS] ({sheet}): the table has no rows` |
 | A bucket is on two rows, in any case | `[DRC_BUCKETS] data row {row} ({sheet}): the bucket {key} repeats` |
 
+### `P_DRC` `[DRC_SEC_PARAMS]`: Securitizations (Articles 325aa and 325ad)
+
+A `Code | Value` table, read by `CORE_Params.LoadDrcSec`. One row per key. The run reads the keys below by name, in any order.
+
+| Column | Caption | Type | Unit | Accepts |
+| --- | --- | --- | --- | --- |
+| C | Code | Code | — | The key of the row |
+| D | Value | Value | — | The value of the key, as the table of keys below says |
+| E | Reference | Text | — | The article the value comes from; the run does not read it |
+
+| Key | Type | Unit | Row | Default | Accepts |
+| --- | --- | --- | --- | --- | --- |
+| `RW_FACTOR` | Number | Fraction | Required | — | A number of zero or more: the share of the non-trading book risk weight that is the default risk weight of a tranche (CRR Article 325aa(1)) |
+| `ACTP_NEGATIVE_FACTOR` | Number | Fraction | Required | — | A number of zero or more: the factor of a negative bucket of the ACTP (CRR Article 325ad(4)) |
+
+Stops the run:
+
+| When | Message |
+| --- | --- |
+| `RW_FACTOR` is below zero | `[DRC_SEC_PARAMS] ({sheet}): RW_FACTOR must not be below zero` |
+| `ACTP_NEGATIVE_FACTOR` is below zero | `[DRC_SEC_PARAMS] ({sheet}): ACTP_NEGATIVE_FACTOR must not be below zero` |
+
+### `P_DRC` `[DRC_SEC_BUCKETS]`: Buckets of the securitizations not in the ACTP (Article 325aa(4))
+
+A list, read by `CORE_Params.LoadDrcSec`. One row per bucket, each once; at least one row. A position outside the ACTP whose bucket has no row is rejected with `DRC-SEC-BUCKET-INVALID`; the order of the rows is the order of `Out_DRC_SEC`.
+
+| Column | Caption | Type | Unit | Accepts |
+| --- | --- | --- | --- | --- |
+| C | Bucket | Code | — | The key `In_DRC_SEC` names in its column `Bucket` outside the ACTP |
+| D | AssetClass | Text | — | What the row is; the run does not read it |
+| E | Region | Text | — | What the row is; the run does not read it |
+
+Stops the run:
+
+| When | Message |
+| --- | --- |
+| The table has no rows | `[DRC_SEC_BUCKETS] ({sheet}): the table has no rows` |
+| A bucket is on two rows, in any case | `[DRC_SEC_BUCKETS] data row {row} ({sheet}): the bucket {key} repeats` |
+
 ### `P_RRAO` `[RRAO_RW]`: Risk weights and multipliers
 
 A table, read by `CORE_Params.LoadRrao`. One row per category, each once. A position whose category has no row is rejected with `RRAO-CATEGORY-UNKNOWN`.
@@ -1030,7 +1111,7 @@ Fifteen rows, one per risk class and component in that order, then `SBM total`, 
 
 **Capital requirement**, from column C.
 
-A heading two rows below `SBM total`, then eight rows with the label in column C and the value in column E. Two rows below them, the note `Last run`, with the time and the number of errors and warnings on `Log`; below it, a note when two scenarios have the same total.
+A heading two rows below `SBM total`, then ten rows with the label in column C and the value in column E. Two rows below them, the note `Last run`, with the time and the number of errors and warnings on `Log`; below it, a note when two scenarios have the same total.
 
 | Row | Type | Unit | Meaning |
 | --- | --- | --- | --- |
@@ -1038,6 +1119,8 @@ A heading two rows below `SBM total`, then eight rows with the label in column C
 | `SBM capital (max over scenarios)` | Number | Reporting currency | As `SBM` |
 | `SBM capital after the multiplier` | Number | Reporting currency | As `SBM_AFTER_MULTIPLIER` |
 | `DRC (non-securitization)` | Number | Reporting currency | As `DRC_NONSEC` |
+| `DRC (securitization, not in the ACTP)` | Number | Reporting currency | As `DRC_SEC_NCTP` |
+| `DRC (securitization, ACTP)` | Number | Reporting currency | As `DRC_SEC_CTP` |
 | `Residual risk add-on before multipliers` | Number | Reporting currency | As `RRAO_BEFORE_MULTIPLIER` |
 | `Residual risk add-on` | Number | Reporting currency | As `RRAO` |
 | `Total before the multiplier` | Number | Reporting currency | As `TOTAL_BEFORE_MULTIPLIER` |
@@ -1052,7 +1135,7 @@ Written by `CORE_Output.WriteSummaryOutput`.
 | C | Item | `Item` | Code | — | The key of the result | Never |
 | D | Value | `Value` | Number or code | — | The result | Never |
 
-Thirteen rows, in this order.
+Sixteen rows, in this order.
 
 | Row | Type | Unit | Meaning |
 | --- | --- | --- | --- |
@@ -1063,6 +1146,9 @@ Thirteen rows, in this order.
 | `SBM` | Number | Reporting currency | The largest of the three sums (CRR Article 325h(4)) |
 | `SBM_AFTER_MULTIPLIER` | Number | Reporting currency | `SBM` times `SBM_MULTIPLIER` of `AGGREGATION` on `P_General` |
 | `DRC_NONSEC` | Number | Reporting currency | The own funds requirement for the default risk of non-securitizations |
+| `DRC_SEC_NCTP` | Number | Reporting currency | The own funds requirement for the default risk of securitizations not in the ACTP |
+| `DRC_SEC_CTP` | Number | Reporting currency | The own funds requirement for the default risk of the ACTP |
+| `DRC` | Number | Reporting currency | `DRC_NONSEC` + `DRC_SEC_NCTP` + `DRC_SEC_CTP`, with no diversification (CRR Article 325ab(1)) |
 | `RRAO_BEFORE_MULTIPLIER` | Number | Reporting currency | Gross notional times the risk weight of its category, before the multipliers of the categories |
 | `RRAO` | Number | Reporting currency | The residual risk add-on, after the multipliers of the categories |
 | `TOTAL_BEFORE_MULTIPLIER` | Number | Reporting currency | `SBM_AFTER_MULTIPLIER` + `DRC_NONSEC` + `RRAO` |
@@ -1133,6 +1219,42 @@ One row per obligor with a valid position, in the order of its first row on `In_
 
 One row per bucket of `DRC_BUCKETS`, in the order of the table, also for a bucket without positions.
 
+### `Out_DRC_SEC`: Securitization default risk calculation
+
+Written by `CORE_Output.WriteDrcSecOutput`.
+
+**Groups**, from column C.
+
+| Column | Caption | Key | Type | Unit | Meaning | Blank |
+| --- | --- | --- | --- | --- | --- | --- |
+| C | Portfolio | `Portfolio` | Code | — | `NCTP` or `CTP` | Never |
+| D | Pool | `Pool` | Text | — | The pool, in upper case | Never |
+| E | Tranche | `Tranche` | Text | — | The tranche, in upper case | For a non-tranched product entered without one |
+| F | Product | `Product` | Code | — | `TRANCHED` or `NON_TRANCHED` | Never |
+| G | Bucket | `Bucket` | Code | — | Its bucket: of `DRC_SEC_BUCKETS` outside the ACTP, the index in the ACTP | Never |
+| H | RW | `RW` | Number | Fraction | The default risk weight: `RW_FACTOR` times the risk weight of the tranche, or the weight of the credit quality of a non-tranched product; the highest when the positions differ | Never |
+| I | Net long | `NetLong` | Number | Reporting currency | Net long jump-to-default after the maturity scaling; zero or more | Never |
+| J | Net short | `NetShort` | Number | Reporting currency | Net short jump-to-default, as a positive amount | Never |
+| K | Weighted | `Weighted` | Number | Reporting currency | RW times the net amount, capped at the fair value when the row is capped | Never |
+| L | Capped | `Capped` | Code | — | `Y` when the cap of a cash securitization at its fair value applied (CRR Article 325aa(3)), otherwise `N` | Never |
+
+One row per portfolio, pool, tranche and product with a valid position, in the order of its first row on `In_DRC_SEC`. A group whose positions are skipped has no row.
+
+**Buckets**, from column N.
+
+| Column | Caption | Key | Type | Unit | Meaning | Blank |
+| --- | --- | --- | --- | --- | --- | --- |
+| N | Portfolio | `Portfolio` | Code | — | `NCTP` or `CTP` | Never |
+| O | Bucket | `Bucket` | Code | — | A bucket of `DRC_SEC_BUCKETS`, or an ACTP index | Never |
+| P | Net long | `NetLong` | Number | Reporting currency | Sum of the net long amounts of its groups | Never |
+| Q | Net short | `NetShort` | Number | Reporting currency | Sum of the net short amounts of its groups | Never |
+| R | WtS | `WtS` | Number | Ratio | Hedge benefit ratio: net long / (net long + net short) of the bucket outside the ACTP, of the whole ACTP inside it; 0 when both are 0 | Never |
+| S | Weighted long | `WeightedLong` | Number | Reporting currency | Sum of the weighted amounts of its long groups | Never |
+| T | Weighted short | `WeightedShort` | Number | Reporting currency | Sum of the weighted amounts of its short groups | Never |
+| U | DRC | `DRC` | Number | Reporting currency | Weighted long - WtS x weighted short; floored at zero outside the ACTP, not in it | Never |
+
+One row per bucket with a group: the buckets outside the ACTP in the order of `DRC_SEC_BUCKETS`, then the ACTP indices in the order of their first group.
+
 ### `Log`: Log
 
 Written by `CORE_Output.WriteLog`.
@@ -1165,6 +1287,18 @@ Every code the run writes to `Code` on the `Log`. The rule of a code is in the t
 | `DRC-OBLIGOR-REQUIRED` | ERROR | Row skipped | `In_DRC` |
 | `DRC-OBLIGOR-SPLIT` | ERROR | Positions of the obligor skipped | `In_DRC` |
 | `DRC-QUALITY-UNKNOWN` | ERROR | Row skipped | `In_DRC` |
+| `DRC-SEC-AMOUNT-NOT-NUMERIC` | ERROR | Row skipped | `In_DRC_SEC` |
+| `DRC-SEC-BUCKET-INVALID` | ERROR | Row skipped | `In_DRC_SEC` |
+| `DRC-SEC-CASH-INVALID` | ERROR | Row skipped | `In_DRC_SEC` |
+| `DRC-SEC-GROUP-SPLIT` | ERROR | Positions of the securitization skipped | `In_DRC_SEC` |
+| `DRC-SEC-GROUP-WEIGHTS` | WARN | Row kept | `In_DRC_SEC` |
+| `DRC-SEC-MATURITY-NOT-NUMERIC` | ERROR | Row skipped | `In_DRC_SEC` |
+| `DRC-SEC-POOL-REQUIRED` | ERROR | Row skipped | `In_DRC_SEC` |
+| `DRC-SEC-PORTFOLIO-UNKNOWN` | ERROR | Row skipped | `In_DRC_SEC` |
+| `DRC-SEC-PRODUCT-UNKNOWN` | ERROR | Row skipped | `In_DRC_SEC` |
+| `DRC-SEC-QUALITY-UNKNOWN` | ERROR | Row skipped | `In_DRC_SEC` |
+| `DRC-SEC-RW-INVALID` | ERROR | Row skipped | `In_DRC_SEC` |
+| `DRC-SEC-TRANCHE-REQUIRED` | ERROR | Row skipped | `In_DRC_SEC` |
 | `DRC-SENIORITY-UNKNOWN` | ERROR | Row skipped | `In_DRC` |
 | `RRAO-CATEGORY-UNKNOWN` | ERROR | Row skipped | `In_RRAO` |
 | `RRAO-NOTIONAL-NEGATIVE` | ERROR | Row skipped | `In_RRAO` |

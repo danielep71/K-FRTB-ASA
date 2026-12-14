@@ -50,10 +50,12 @@ FIRST_COLUMN = 3
 
 SKIPPED = "row-skipped"
 OBLIGOR_SKIPPED = "obligor-skipped"
+GROUP_SKIPPED = "group-skipped"
 KEPT = "row-kept"
 EFFECT_TEXT = {
     SKIPPED: "Row skipped",
     OBLIGOR_SKIPPED: "Positions of the obligor skipped",
+    GROUP_SKIPPED: "Positions of the securitization skipped",
     KEPT: "Row kept",
 }
 TYPE_TEXT = {"text": "Text", "code": "Code", "label": "Label", "number": "Number", "flag": "Flag",
@@ -254,7 +256,7 @@ def output_headers(bodies: dict[str, list[str]], constants: dict[str, str]) -> d
         case = re.fullmatch(r"Case (SH_\w+)", line) or re.fullmatch(r"If ws\.Name = (SH_\w+) Then", line)
         if case:
             sheet = constants.get(case.group(1), case.group(1))
-        elif sheet and line.startswith("Headers = "):
+        elif sheet and line.startswith(("Headers = ", "BucketHeaders = ")):
             headers.setdefault(sheet, []).extend(_arrays(line))
     return headers
 
@@ -266,7 +268,7 @@ def written_headers(bodies: dict[str, list[str]]) -> list[list[str]]:
         if procedure.startswith("M_Setup.") or procedure == "CORE_Sheet.WriteOutputPlaceholder":
             continue
         for line in lines:
-            if line.startswith(("WriteTableHeader ", "Headers = ")):
+            if line.startswith(("WriteTableHeader ", "WriteBucketHeader ", "Headers = ")):
                 arrays += _arrays(line)
     return arrays
 
@@ -329,9 +331,9 @@ def template_tables(cells: dict[str, dict[tuple[int, int], str]]) -> dict[tuple[
 def known_facts(root: Path) -> dict[str, Any]:
     """What the check compares the contracts with: the VBA code lines, the template and the reference."""
     bodies = procedure_bodies(root)
-    sheets = tuple(traceability.PARAMETER_SHEETS) + ("In_Delta", "In_Vega", "In_Curvature", "In_DRC", "In_RRAO",
-                                                     "Results", "Out_Summary", "Out_RiskClass", "Out_Buckets",
-                                                     "Out_DRC", "Log")
+    sheets = tuple(traceability.PARAMETER_SHEETS) + ("In_Delta", "In_Vega", "In_Curvature", "In_DRC", "In_DRC_SEC",
+                                                     "In_RRAO", "Results", "Out_Summary", "Out_RiskClass",
+                                                     "Out_Buckets", "Out_DRC", "Out_DRC_SEC", "Log")
     with zipfile.ZipFile(root / traceability.TEMPLATE) as book:
         cells = traceability.sheet_cells(book, sheets)
     return {
@@ -427,7 +429,7 @@ def _rule_errors(sheet: str, fields: list[str], rule: Any, width: int) -> list[s
     errors = _texts(rule, ("code", "when"), name)
     if not CODE.fullmatch(str(rule["code"])) or str(rule["code"]).split("-")[0] not in ORIGINS:
         errors.append(f"{name}: the code is not ORIGIN-WHAT with an origin of {', '.join(ORIGINS)}")
-    effects = {"ERROR": (SKIPPED, OBLIGOR_SKIPPED), "WARN": (KEPT,)}
+    effects = {"ERROR": (SKIPPED, OBLIGOR_SKIPPED, GROUP_SKIPPED), "WARN": (KEPT,)}
     if rule["effect"] not in effects.get(rule["level"], ()):
         errors.append(f"{name}: level {rule['level']!r} does not go with effect {rule['effect']!r}")
     if not isinstance(rule["fields"], list) or not rule["fields"] or not set(rule["fields"]) <= set(fields):

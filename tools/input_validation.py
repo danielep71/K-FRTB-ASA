@@ -47,7 +47,7 @@ AFTER_VALIDATIONS = (
     "legacyDrawingHF", "drawingHF", "picture", "oleObjects", "controls", "webPublishItems", "tableParts", "extLst",
 )
 
-INPUT_SHEETS = ("In_Delta", "In_Vega", "In_Curvature", "In_DRC", "In_RRAO")
+INPUT_SHEETS = ("In_Delta", "In_Vega", "In_Curvature", "In_DRC", "In_DRC_SEC", "In_RRAO")
 RISK_CLASSES = ("GIRR", "CSR_NS", "CSR_SEC_NCTP", "CSR_SEC_CTP", "EQ", "COM", "FX")
 FLAGS = ("TRUE", "FALSE")
 
@@ -77,6 +77,8 @@ UNVALIDATED: dict[tuple[str, str], str] = {
     **{(sheet, "Qualifier"): "Free text; the run requires it for most risk classes and reports a blank one"
        for sheet in ("In_Delta", "In_Vega", "In_Curvature")},
     ("In_DRC", "Obligor"): "Free text; the run reports a blank obligor",
+    ("In_DRC_SEC", "Pool"): "Free text; the run reports a blank pool",
+    ("In_DRC_SEC", "Tranche"): "Free text; the run reports a blank tranche of a tranched product",
 }
 
 
@@ -212,7 +214,7 @@ def _list_from(sheet: str, column: str, first: int, last: int, source: str, titl
 
 
 def input_rules(wb: Any) -> list[Rule]:
-    """Rules of Control and the five input sheets."""
+    """Rules of Control and the six input sheets."""
     first, last = _layout()
     rules = [
         _custom("Control", "D7", _three_letters("D7"),
@@ -255,6 +257,29 @@ def input_rules(wb: Any) -> list[Rule]:
         _numeric("In_DRC", "I", first, last, "Invalid amount", "A number, or blank."),
         _numeric("In_DRC", "J", first, last, "Invalid maturity", "A number of years, or blank for one year."),
         _numeric("In_DRC", "K", first, last, "Invalid LGD", "A number, or blank to use the seniority's LGD."),
+    ]
+    # In_DRC_SEC: portfolio D, pool E, tranche F, bucket G, product H, risk weight I, credit quality J,
+    # market value K, maturity L, cash M (#540)
+    a, b = table_rows(drc, "DRC_SEC_BUCKETS")
+    g = f"G{first}"
+    rules += [
+        Rule("In_DRC_SEC", f"D{first}:D{last}", "list", "NCTP,CTP", "stop", "Invalid portfolio", "Use NCTP or CTP."),
+        _custom("In_DRC_SEC", f"G{first}:G{last}",
+                f'OR(TRIM({g})="",UPPER(TRIM(D{first}))="CTP",COUNTIF(P_DRC!$C${a}:$C${b},TRIM({g}))>0)',
+                "Unknown bucket", "NCTP: a bucket of DRC_SEC_BUCKETS on P_DRC. CTP: the index, free text.",
+                alert="warning"),
+        Rule("In_DRC_SEC", f"H{first}:H{last}", "list", "TRANCHED,NON_TRANCHED", "stop", "Invalid product",
+             "Use TRANCHED or NON_TRANCHED, or leave the cell blank for TRANCHED."),
+        _numeric("In_DRC_SEC", "I", first, last, "Invalid risk weight",
+                 "A number of zero or more, such as 0.2, or blank for a non-tranched product.", minimum=True),
+    ]
+    a, b = table_rows(drc, "DRC_RW")
+    rules.append(_list_from("In_DRC_SEC", "J", first, last, f"P_DRC!$C${a}:$C${b}", "Unknown credit quality", "P_DRC"))
+    rules += [
+        _numeric("In_DRC_SEC", "K", first, last, "Invalid amount", "A number, or blank."),
+        _numeric("In_DRC_SEC", "L", first, last, "Invalid maturity", "A number of years, or blank for one year."),
+        Rule("In_DRC_SEC", f"M{first}:M{last}", "list", "Y,N", "stop", "Invalid cash flag",
+             "Enter Y or N, or leave the cell blank for N."),
     ]
     # In_RRAO: category D, gross notional E
     a, b = table_rows(wb["P_RRAO"], "RRAO_RW")

@@ -4482,6 +4482,919 @@
       ]
     },
     {
+      "sheet": "In_DRC_SEC",
+      "title": "Securitization default risk positions",
+      "source": "CRR Articles 325z to 325ad",
+      "procedure": "CORE_DRC.RunDrcSec",
+      "reference": "drc_sec",
+      "columns": [
+        {
+          "field": "ID",
+          "caption": "ID",
+          "type": "text",
+          "presence": "Optional",
+          "unit": "",
+          "sign": "",
+          "accepts": "Any label. The run copies it to `Reference` on the `Log`; it does not use it otherwise",
+          "default": "",
+          "values": null,
+          "validation": {
+            "kind": "none",
+            "alert": ""
+          },
+          "read": true
+        },
+        {
+          "field": "Portfolio",
+          "caption": "Portfolio",
+          "type": "code",
+          "presence": "Required",
+          "unit": "",
+          "sign": "",
+          "accepts": "`NCTP`, a securitization not in the alternative correlation trading portfolio, or `CTP`, a position of the ACTP",
+          "default": "",
+          "values": {
+            "list": [
+              "NCTP",
+              "CTP"
+            ]
+          },
+          "validation": {
+            "kind": "list",
+            "alert": "stop"
+          },
+          "read": true
+        },
+        {
+          "field": "Pool",
+          "caption": "Pool",
+          "type": "text",
+          "presence": "Required",
+          "unit": "",
+          "sign": "",
+          "accepts": "The securitized pool, or for the ACTP the index and its series. Positions net only inside one pool, tranche and product",
+          "default": "",
+          "values": null,
+          "validation": {
+            "kind": "none",
+            "alert": ""
+          },
+          "read": true
+        },
+        {
+          "field": "Tranche",
+          "caption": "Tranche",
+          "type": "text",
+          "presence": "Required for a tranched product",
+          "unit": "",
+          "sign": "",
+          "accepts": "The tranche, for example its attachment and detachment points; blank for a non-tranched product",
+          "default": "",
+          "values": null,
+          "validation": {
+            "kind": "none",
+            "alert": ""
+          },
+          "read": true
+        },
+        {
+          "field": "Bucket",
+          "caption": "Bucket",
+          "type": "code",
+          "presence": "Required",
+          "unit": "",
+          "sign": "",
+          "accepts": "`NCTP`: a bucket of `DRC_SEC_BUCKETS` on `P_DRC`, `CORPORATE` or the asset class and region such as `RMBS_EUROPE`. `CTP`: the index, free text. One bucket per tranche",
+          "default": "",
+          "values": null,
+          "validation": {
+            "kind": "custom",
+            "alert": "warning"
+          },
+          "read": true
+        },
+        {
+          "field": "Product",
+          "caption": "Product",
+          "type": "code",
+          "presence": "Optional",
+          "unit": "",
+          "sign": "",
+          "accepts": "`TRANCHED` or `NON_TRANCHED`; outside the ACTP only `TRANCHED`",
+          "default": "`TRANCHED`",
+          "values": {
+            "list": [
+              "TRANCHED",
+              "NON_TRANCHED"
+            ]
+          },
+          "validation": {
+            "kind": "list",
+            "alert": "stop"
+          },
+          "read": true
+        },
+        {
+          "field": "RiskWeight",
+          "caption": "Risk weight",
+          "type": "number",
+          "presence": "Required for a tranched product",
+          "unit": "Fraction",
+          "sign": "",
+          "accepts": "A number of zero or more: the risk weight of the tranche in the non-trading book as a fraction, for example 0.2; not read for a non-tranched product",
+          "default": "",
+          "values": null,
+          "validation": {
+            "kind": "custom",
+            "alert": "stop"
+          },
+          "read": true
+        },
+        {
+          "field": "CreditQuality",
+          "caption": "Credit quality",
+          "type": "code",
+          "presence": "Required for a non-tranched product",
+          "unit": "",
+          "sign": "",
+          "accepts": "A credit quality of `DRC_RW` on `P_DRC`; read only for a non-tranched product of the ACTP",
+          "default": "",
+          "values": {
+            "table": "P_DRC.DRC_RW"
+          },
+          "validation": {
+            "kind": "range",
+            "alert": "warning"
+          },
+          "read": true
+        },
+        {
+          "field": "MarketValue",
+          "caption": "Market value",
+          "type": "number",
+          "presence": "Required",
+          "unit": "Reporting currency",
+          "sign": "Positive for a long, negative for a short",
+          "accepts": "A number: the market value, which is the gross jump-to-default",
+          "default": "",
+          "values": null,
+          "validation": {
+            "kind": "custom",
+            "alert": "stop"
+          },
+          "read": true
+        },
+        {
+          "field": "Maturity",
+          "caption": "Maturity",
+          "type": "number",
+          "presence": "Optional",
+          "unit": "Years",
+          "sign": "",
+          "accepts": "A number or blank: the maturity of the tranche, for the maturity scaling",
+          "default": "One year",
+          "values": null,
+          "validation": {
+            "kind": "custom",
+            "alert": "stop"
+          },
+          "read": true
+        },
+        {
+          "field": "Cash",
+          "caption": "Cash",
+          "type": "code",
+          "presence": "Optional",
+          "unit": "",
+          "sign": "",
+          "accepts": "`Y` for a cash position, `N` otherwise; outside the ACTP, a tranche whose positions are all cash is capped at its fair value",
+          "default": "`N`",
+          "values": {
+            "list": [
+              "Y",
+              "N"
+            ]
+          },
+          "validation": {
+            "kind": "list",
+            "alert": "stop"
+          },
+          "read": true
+        },
+        {
+          "field": "Comment",
+          "caption": "Comment",
+          "type": "text",
+          "presence": "Optional",
+          "unit": "",
+          "sign": "",
+          "accepts": "Free text",
+          "default": "",
+          "values": null,
+          "validation": {
+            "kind": "none",
+            "alert": ""
+          },
+          "read": false
+        }
+      ],
+      "rules": [
+        {
+          "code": "DRC-SEC-PORTFOLIO-UNKNOWN",
+          "level": "ERROR",
+          "fields": [
+            "Portfolio"
+          ],
+          "when": "The portfolio is blank or neither `NCTP` nor `CTP`",
+          "effect": "row-skipped",
+          "messages": [
+            "Unknown securitization portfolio '{portfolio}'; use NCTP or CTP; row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-S01",
+                  "ACTP",
+                  "POOL_X",
+                  "A",
+                  "CORPORATE",
+                  null,
+                  0.2,
+                  null,
+                  1000,
+                  1,
+                  null
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-S01",
+                "field": "Portfolio",
+                "message": "Unknown securitization portfolio 'ACTP'; use NCTP or CTP; row skipped"
+              }
+            }
+          ]
+        },
+        {
+          "code": "DRC-SEC-POOL-REQUIRED",
+          "level": "ERROR",
+          "fields": [
+            "Pool"
+          ],
+          "when": "The pool is blank",
+          "effect": "row-skipped",
+          "messages": [
+            "Pool is required; row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-S02",
+                  "NCTP",
+                  null,
+                  "A",
+                  "CORPORATE",
+                  null,
+                  0.2,
+                  null,
+                  1000,
+                  1,
+                  null
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-S02",
+                "field": "Pool",
+                "message": "Pool is required; row skipped"
+              }
+            }
+          ]
+        },
+        {
+          "code": "DRC-SEC-PRODUCT-UNKNOWN",
+          "level": "ERROR",
+          "fields": [
+            "Product"
+          ],
+          "when": "The product is neither blank, `TRANCHED` nor `NON_TRANCHED`, or it is `NON_TRANCHED` outside the ACTP",
+          "effect": "row-skipped",
+          "messages": [
+            "Unknown product '{product}'; use TRANCHED or NON_TRANCHED; row skipped",
+            "A securitization not in the ACTP is tranched; row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-S03",
+                  "NCTP",
+                  "POOL_X",
+                  "A",
+                  "CORPORATE",
+                  "BESPOKE",
+                  0.2,
+                  null,
+                  1000,
+                  1,
+                  null
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-S03",
+                "field": "Product",
+                "message": "Unknown product 'BESPOKE'; use TRANCHED or NON_TRANCHED; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-S04",
+                  "NCTP",
+                  "POOL_X",
+                  null,
+                  "CORPORATE",
+                  "NON_TRANCHED",
+                  null,
+                  "CQS2",
+                  1000,
+                  1,
+                  null
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-S04",
+                "field": "Product",
+                "message": "A securitization not in the ACTP is tranched; row skipped"
+              }
+            }
+          ]
+        },
+        {
+          "code": "DRC-SEC-TRANCHE-REQUIRED",
+          "level": "ERROR",
+          "fields": [
+            "Tranche"
+          ],
+          "when": "The tranche of a tranched product is blank",
+          "effect": "row-skipped",
+          "messages": [
+            "Tranche is required for a tranched product; row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-S05",
+                  "NCTP",
+                  "POOL_X",
+                  null,
+                  "CORPORATE",
+                  null,
+                  0.2,
+                  null,
+                  1000,
+                  1,
+                  null
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-S05",
+                "field": "Tranche",
+                "message": "Tranche is required for a tranched product; row skipped"
+              }
+            }
+          ]
+        },
+        {
+          "code": "DRC-SEC-BUCKET-INVALID",
+          "level": "ERROR",
+          "fields": [
+            "Bucket"
+          ],
+          "when": "Outside the ACTP, the bucket is blank or not in `DRC_SEC_BUCKETS`; in the ACTP, it is blank",
+          "effect": "row-skipped",
+          "messages": [
+            "Invalid securitization DRC bucket '{bucket}'; row skipped",
+            "Invalid securitization DRC bucket ''; an ACTP bucket names its index; row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-S06",
+                  "NCTP",
+                  "POOL_X",
+                  "A",
+                  "RMBS_MARS",
+                  null,
+                  0.2,
+                  null,
+                  1000,
+                  1,
+                  null
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-S06",
+                "field": "Bucket",
+                "message": "Invalid securitization DRC bucket 'RMBS_MARS'; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-S07",
+                  "CTP",
+                  "INDEX_X",
+                  "0-3%",
+                  null,
+                  null,
+                  0.2,
+                  null,
+                  1000,
+                  1,
+                  null
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-S07",
+                "field": "Bucket",
+                "message": "Invalid securitization DRC bucket ''; an ACTP bucket names its index; row skipped"
+              }
+            }
+          ]
+        },
+        {
+          "code": "DRC-SEC-AMOUNT-NOT-NUMERIC",
+          "level": "ERROR",
+          "fields": [
+            "MarketValue"
+          ],
+          "when": "The market value is blank or not a number",
+          "effect": "row-skipped",
+          "messages": [
+            "Market value is not numeric; row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-S08",
+                  "NCTP",
+                  "POOL_X",
+                  "A",
+                  "CORPORATE",
+                  null,
+                  0.2,
+                  null,
+                  "abc",
+                  1,
+                  null
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-S08",
+                "field": "MarketValue",
+                "message": "Market value is not numeric; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-S09",
+                  "NCTP",
+                  "POOL_X",
+                  "A",
+                  "CORPORATE",
+                  null,
+                  0.2,
+                  null,
+                  null,
+                  1,
+                  null
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-S09",
+                "field": "MarketValue",
+                "message": "Market value is not numeric; row skipped"
+              }
+            }
+          ]
+        },
+        {
+          "code": "DRC-SEC-MATURITY-NOT-NUMERIC",
+          "level": "ERROR",
+          "fields": [
+            "Maturity"
+          ],
+          "when": "The maturity is neither blank nor a number",
+          "effect": "row-skipped",
+          "messages": [
+            "Maturity is not numeric; row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-S10",
+                  "NCTP",
+                  "POOL_X",
+                  "A",
+                  "CORPORATE",
+                  null,
+                  0.2,
+                  null,
+                  1000,
+                  "1y",
+                  null
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-S10",
+                "field": "Maturity",
+                "message": "Maturity is not numeric; row skipped"
+              }
+            }
+          ]
+        },
+        {
+          "code": "DRC-SEC-CASH-INVALID",
+          "level": "ERROR",
+          "fields": [
+            "Cash"
+          ],
+          "when": "The cash flag is neither blank, `Y` nor `N`",
+          "effect": "row-skipped",
+          "messages": [
+            "Cash must be Y, N or blank; row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-S11",
+                  "NCTP",
+                  "POOL_X",
+                  "A",
+                  "CORPORATE",
+                  null,
+                  0.2,
+                  null,
+                  1000,
+                  1,
+                  "YES"
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-S11",
+                "field": "Cash",
+                "message": "Cash must be Y, N or blank; row skipped"
+              }
+            }
+          ]
+        },
+        {
+          "code": "DRC-SEC-RW-INVALID",
+          "level": "ERROR",
+          "fields": [
+            "RiskWeight"
+          ],
+          "when": "The risk weight of a tranched product is blank, not a number or below zero",
+          "effect": "row-skipped",
+          "messages": [
+            "Risk weight of a tranched product must be a number of zero or more; row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-S12",
+                  "NCTP",
+                  "POOL_X",
+                  "A",
+                  "CORPORATE",
+                  null,
+                  null,
+                  null,
+                  1000,
+                  1,
+                  null
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-S12",
+                "field": "RiskWeight",
+                "message": "Risk weight of a tranched product must be a number of zero or more; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-S13",
+                  "NCTP",
+                  "POOL_X",
+                  "A",
+                  "CORPORATE",
+                  null,
+                  -0.2,
+                  null,
+                  1000,
+                  1,
+                  null
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-S13",
+                "field": "RiskWeight",
+                "message": "Risk weight of a tranched product must be a number of zero or more; row skipped"
+              }
+            }
+          ]
+        },
+        {
+          "code": "DRC-SEC-QUALITY-UNKNOWN",
+          "level": "ERROR",
+          "fields": [
+            "CreditQuality"
+          ],
+          "when": "The credit quality of a non-tranched product is blank or not in `DRC_RW`",
+          "effect": "row-skipped",
+          "messages": [
+            "Unknown credit quality '{quality}' of a non-tranched product; row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-S14",
+                  "CTP",
+                  "INDEX_X",
+                  null,
+                  "INDEX_X",
+                  "NON_TRANCHED",
+                  null,
+                  "AA",
+                  1000,
+                  1,
+                  null
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-S14",
+                "field": "CreditQuality",
+                "message": "Unknown credit quality 'AA' of a non-tranched product; row skipped"
+              }
+            }
+          ]
+        },
+        {
+          "code": "DRC-SEC-GROUP-SPLIT",
+          "level": "ERROR",
+          "fields": [
+            "Bucket"
+          ],
+          "when": "The valid positions of one portfolio, pool, tranche and product name more than one bucket (CRR Article 325aa(5))",
+          "effect": "group-skipped",
+          "messages": [
+            "Securitization {key} has positions in several buckets; its positions are skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-S15",
+                  "NCTP",
+                  "POOL_15",
+                  "A",
+                  "CORPORATE",
+                  null,
+                  0.2,
+                  null,
+                  1000,
+                  1,
+                  null
+                ],
+                [
+                  "E-S16",
+                  "NCTP",
+                  "POOL_15",
+                  "A",
+                  "CLO_EUROPE",
+                  null,
+                  0.2,
+                  null,
+                  1000,
+                  1,
+                  null
+                ]
+              ],
+              "logged": {
+                "row": null,
+                "reference": "NCTP|POOL_15|A|TRANCHED",
+                "field": "Bucket",
+                "message": "Securitization NCTP|POOL_15|A|TRANCHED has positions in several buckets; its positions are skipped"
+              }
+            }
+          ]
+        },
+        {
+          "code": "DRC-SEC-GROUP-WEIGHTS",
+          "level": "WARN",
+          "fields": [
+            "RiskWeight"
+          ],
+          "when": "The valid positions of one portfolio, pool, tranche and product have more than one default risk weight: the highest is used",
+          "effect": "row-kept",
+          "messages": [
+            "Securitization {key} has several risk weights; the highest is used"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "W-S17",
+                  "NCTP",
+                  "POOL_17",
+                  "A",
+                  "CORPORATE",
+                  null,
+                  0.2,
+                  null,
+                  1000,
+                  1,
+                  null
+                ],
+                [
+                  "W-S18",
+                  "NCTP",
+                  "POOL_17",
+                  "A",
+                  "CORPORATE",
+                  null,
+                  0.5,
+                  null,
+                  1000,
+                  1,
+                  null
+                ]
+              ],
+              "logged": {
+                "row": null,
+                "reference": "NCTP|POOL_17|A|TRANCHED",
+                "field": "RiskWeight",
+                "message": "Securitization NCTP|POOL_17|A|TRANCHED has several risk weights; the highest is used"
+              },
+              "equivalent": [
+                [
+                  "W-S17",
+                  "NCTP",
+                  "POOL_17",
+                  "A",
+                  "CORPORATE",
+                  null,
+                  0.5,
+                  null,
+                  1000,
+                  1,
+                  null
+                ],
+                [
+                  "W-S18",
+                  "NCTP",
+                  "POOL_17",
+                  "A",
+                  "CORPORATE",
+                  null,
+                  0.5,
+                  null,
+                  1000,
+                  1,
+                  null
+                ]
+              ]
+            }
+          ]
+        }
+      ],
+      "accepted": [
+        {
+          "what": "Codes in any case; a blank product is a tranche, a blank maturity one year and a blank cash flag N",
+          "rows": [
+            [
+              "A-S01",
+              "nctp",
+              "POOL_A1",
+              "A",
+              "rmbs_europe",
+              null,
+              0.2,
+              null,
+              1000,
+              null,
+              null
+            ]
+          ],
+          "equivalent": [
+            [
+              "A-S01",
+              "NCTP",
+              "POOL_A1",
+              "A",
+              "RMBS_EUROPE",
+              "TRANCHED",
+              0.2,
+              null,
+              1000,
+              1,
+              "N"
+            ]
+          ]
+        },
+        {
+          "what": "A maturity below the floor counts as three months",
+          "rows": [
+            [
+              "A-S02",
+              "NCTP",
+              "POOL_A2",
+              "A",
+              "CORPORATE",
+              "TRANCHED",
+              0.2,
+              null,
+              1000,
+              0.1,
+              null
+            ]
+          ],
+          "equivalent": [
+            [
+              "A-S02",
+              "NCTP",
+              "POOL_A2",
+              "A",
+              "CORPORATE",
+              "TRANCHED",
+              0.2,
+              null,
+              1000,
+              0.25,
+              null
+            ]
+          ]
+        },
+        {
+          "what": "Numbers typed as text",
+          "rows": [
+            [
+              "A-S03",
+              "CTP",
+              "INDEX_A3",
+              "3-6%",
+              "INDEX_A3",
+              "TRANCHED",
+              "0.6",
+              null,
+              "1000",
+              "0.5",
+              null
+            ]
+          ],
+          "equivalent": [
+            [
+              "A-S03",
+              "CTP",
+              "INDEX_A3",
+              "3-6%",
+              "INDEX_A3",
+              "TRANCHED",
+              0.6,
+              null,
+              1000,
+              0.5,
+              null
+            ]
+          ]
+        }
+      ]
+    },
+    {
       "sheet": "In_RRAO",
       "title": "Residual risk positions",
       "source": "CRR Article 325u",
@@ -4769,7 +5682,7 @@
           "name": "Capital requirement",
           "first_column": "C",
           "columns": [],
-          "rows": "A heading two rows below `SBM total`, then eight rows with the label in column C and the value in column E. Two rows below them, the note `Last run`, with the time and the number of errors and warnings on `Log`; below it, a note when two scenarios have the same total",
+          "rows": "A heading two rows below `SBM total`, then ten rows with the label in column C and the value in column E. Two rows below them, the note `Last run`, with the time and the number of errors and warnings on `Log`; below it, a note when two scenarios have the same total",
           "items": [
             {
               "key": "Binding correlation scenario",
@@ -4794,6 +5707,18 @@
               "type": "number",
               "unit": "Reporting currency",
               "meaning": "As `DRC_NONSEC`"
+            },
+            {
+              "key": "DRC (securitization, not in the ACTP)",
+              "type": "number",
+              "unit": "Reporting currency",
+              "meaning": "As `DRC_SEC_NCTP`"
+            },
+            {
+              "key": "DRC (securitization, ACTP)",
+              "type": "number",
+              "unit": "Reporting currency",
+              "meaning": "As `DRC_SEC_CTP`"
             },
             {
               "key": "Residual risk add-on before multipliers",
@@ -4849,7 +5774,7 @@
               "blank": "Never"
             }
           ],
-          "rows": "Thirteen rows, in this order",
+          "rows": "Sixteen rows, in this order",
           "items": [
             {
               "key": "SBM_LOW",
@@ -4892,6 +5817,24 @@
               "type": "number",
               "unit": "Reporting currency",
               "meaning": "The own funds requirement for the default risk of non-securitizations"
+            },
+            {
+              "key": "DRC_SEC_NCTP",
+              "type": "number",
+              "unit": "Reporting currency",
+              "meaning": "The own funds requirement for the default risk of securitizations not in the ACTP"
+            },
+            {
+              "key": "DRC_SEC_CTP",
+              "type": "number",
+              "unit": "Reporting currency",
+              "meaning": "The own funds requirement for the default risk of the ACTP"
+            },
+            {
+              "key": "DRC",
+              "type": "number",
+              "unit": "Reporting currency",
+              "meaning": "`DRC_NONSEC` + `DRC_SEC_NCTP` + `DRC_SEC_CTP`, with no diversification (CRR Article 325ab(1))"
             },
             {
               "key": "RRAO_BEFORE_MULTIPLIER",
@@ -5198,6 +6141,173 @@
             }
           ],
           "rows": "One row per bucket of `DRC_BUCKETS`, in the order of the table, also for a bucket without positions",
+          "items": []
+        }
+      ]
+    },
+    {
+      "sheet": "Out_DRC_SEC",
+      "title": "Securitization default risk calculation",
+      "procedure": "CORE_Output.WriteDrcSecOutput",
+      "tables": [
+        {
+          "name": "Groups",
+          "first_column": "C",
+          "columns": [
+            {
+              "field": "Portfolio",
+              "caption": "Portfolio",
+              "type": "code",
+              "unit": "",
+              "meaning": "`NCTP` or `CTP`",
+              "blank": "Never"
+            },
+            {
+              "field": "Pool",
+              "caption": "Pool",
+              "type": "text",
+              "unit": "",
+              "meaning": "The pool, in upper case",
+              "blank": "Never"
+            },
+            {
+              "field": "Tranche",
+              "caption": "Tranche",
+              "type": "text",
+              "unit": "",
+              "meaning": "The tranche, in upper case",
+              "blank": "For a non-tranched product entered without one"
+            },
+            {
+              "field": "Product",
+              "caption": "Product",
+              "type": "code",
+              "unit": "",
+              "meaning": "`TRANCHED` or `NON_TRANCHED`",
+              "blank": "Never"
+            },
+            {
+              "field": "Bucket",
+              "caption": "Bucket",
+              "type": "code",
+              "unit": "",
+              "meaning": "Its bucket: of `DRC_SEC_BUCKETS` outside the ACTP, the index in the ACTP",
+              "blank": "Never"
+            },
+            {
+              "field": "RW",
+              "caption": "RW",
+              "type": "number",
+              "unit": "Fraction",
+              "meaning": "The default risk weight: `RW_FACTOR` times the risk weight of the tranche, or the weight of the credit quality of a non-tranched product; the highest when the positions differ",
+              "blank": "Never"
+            },
+            {
+              "field": "NetLong",
+              "caption": "Net long",
+              "type": "number",
+              "unit": "Reporting currency",
+              "meaning": "Net long jump-to-default after the maturity scaling; zero or more",
+              "blank": "Never"
+            },
+            {
+              "field": "NetShort",
+              "caption": "Net short",
+              "type": "number",
+              "unit": "Reporting currency",
+              "meaning": "Net short jump-to-default, as a positive amount",
+              "blank": "Never"
+            },
+            {
+              "field": "Weighted",
+              "caption": "Weighted",
+              "type": "number",
+              "unit": "Reporting currency",
+              "meaning": "RW times the net amount, capped at the fair value when the row is capped",
+              "blank": "Never"
+            },
+            {
+              "field": "Capped",
+              "caption": "Capped",
+              "type": "code",
+              "unit": "",
+              "meaning": "`Y` when the cap of a cash securitization at its fair value applied (CRR Article 325aa(3)), otherwise `N`",
+              "blank": "Never"
+            }
+          ],
+          "rows": "One row per portfolio, pool, tranche and product with a valid position, in the order of its first row on `In_DRC_SEC`. A group whose positions are skipped has no row",
+          "items": []
+        },
+        {
+          "name": "Buckets",
+          "first_column": "N",
+          "columns": [
+            {
+              "field": "Portfolio",
+              "caption": "Portfolio",
+              "type": "code",
+              "unit": "",
+              "meaning": "`NCTP` or `CTP`",
+              "blank": "Never"
+            },
+            {
+              "field": "Bucket",
+              "caption": "Bucket",
+              "type": "code",
+              "unit": "",
+              "meaning": "A bucket of `DRC_SEC_BUCKETS`, or an ACTP index",
+              "blank": "Never"
+            },
+            {
+              "field": "NetLong",
+              "caption": "Net long",
+              "type": "number",
+              "unit": "Reporting currency",
+              "meaning": "Sum of the net long amounts of its groups",
+              "blank": "Never"
+            },
+            {
+              "field": "NetShort",
+              "caption": "Net short",
+              "type": "number",
+              "unit": "Reporting currency",
+              "meaning": "Sum of the net short amounts of its groups",
+              "blank": "Never"
+            },
+            {
+              "field": "WtS",
+              "caption": "WtS",
+              "type": "number",
+              "unit": "Ratio",
+              "meaning": "Hedge benefit ratio: net long / (net long + net short) of the bucket outside the ACTP, of the whole ACTP inside it; 0 when both are 0",
+              "blank": "Never"
+            },
+            {
+              "field": "WeightedLong",
+              "caption": "Weighted long",
+              "type": "number",
+              "unit": "Reporting currency",
+              "meaning": "Sum of the weighted amounts of its long groups",
+              "blank": "Never"
+            },
+            {
+              "field": "WeightedShort",
+              "caption": "Weighted short",
+              "type": "number",
+              "unit": "Reporting currency",
+              "meaning": "Sum of the weighted amounts of its short groups",
+              "blank": "Never"
+            },
+            {
+              "field": "DRC",
+              "caption": "DRC",
+              "type": "number",
+              "unit": "Reporting currency",
+              "meaning": "Weighted long - WtS x weighted short; floored at zero outside the ACTP, not in it",
+              "blank": "Never"
+            }
+          ],
+          "rows": "One row per bucket with a group: the buckets outside the ACTP in the order of `DRC_SEC_BUCKETS`, then the ACTP indices in the order of their first group",
           "items": []
         }
       ]
@@ -9200,6 +10310,170 @@
                   }
                 ],
                 "message": "[DRC_BUCKETS] data row 2 (P_DRC): the bucket CORP repeats"
+              }
+            ]
+          }
+        ],
+        "accepted": []
+      },
+      {
+        "sheet": "P_DRC",
+        "table": "DRC_SEC_PARAMS",
+        "title": "Securitizations (Articles 325aa and 325ad)",
+        "kind": "key-value",
+        "procedure": "CORE_Params.LoadDrcSec",
+        "rows": "One row per key. The run reads the keys below by name, in any order",
+        "columns": [
+          {
+            "caption": "Code",
+            "type": "code",
+            "unit": "—",
+            "accepts": "The key of the row",
+            "read": true
+          },
+          {
+            "caption": "Value",
+            "type": "value",
+            "unit": "—",
+            "accepts": "The value of the key, as the table of keys below says",
+            "read": true
+          },
+          {
+            "caption": "Reference",
+            "type": "text",
+            "unit": "—",
+            "accepts": "The article the value comes from; the run does not read it",
+            "read": false
+          }
+        ],
+        "keys": [
+          {
+            "key": "RW_FACTOR",
+            "type": "number",
+            "unit": "Fraction",
+            "required": true,
+            "default": "—",
+            "accepts": "A number of zero or more: the share of the non-trading book risk weight that is the default risk weight of a tranche (CRR Article 325aa(1))"
+          },
+          {
+            "key": "ACTP_NEGATIVE_FACTOR",
+            "type": "number",
+            "unit": "Fraction",
+            "required": true,
+            "default": "—",
+            "accepts": "A number of zero or more: the factor of a negative bucket of the ACTP (CRR Article 325ad(4))"
+          }
+        ],
+        "rules": [
+          {
+            "procedure": "CORE_Params.LoadDrcSec",
+            "when": "`RW_FACTOR` is below zero",
+            "messages": [
+              "[DRC_SEC_PARAMS] ({sheet}): RW_FACTOR must not be below zero"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "row": 1,
+                    "column": 2,
+                    "value": -0.08
+                  }
+                ],
+                "message": "[DRC_SEC_PARAMS] (P_DRC): RW_FACTOR must not be below zero"
+              }
+            ]
+          },
+          {
+            "procedure": "CORE_Params.LoadDrcSec",
+            "when": "`ACTP_NEGATIVE_FACTOR` is below zero",
+            "messages": [
+              "[DRC_SEC_PARAMS] ({sheet}): ACTP_NEGATIVE_FACTOR must not be below zero"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "row": 2,
+                    "column": 2,
+                    "value": -0.5
+                  }
+                ],
+                "message": "[DRC_SEC_PARAMS] (P_DRC): ACTP_NEGATIVE_FACTOR must not be below zero"
+              }
+            ]
+          }
+        ],
+        "accepted": []
+      },
+      {
+        "sheet": "P_DRC",
+        "table": "DRC_SEC_BUCKETS",
+        "title": "Buckets of the securitizations not in the ACTP (Article 325aa(4))",
+        "kind": "list",
+        "procedure": "CORE_Params.LoadDrcSec",
+        "rows": "One row per bucket, each once; at least one row. A position outside the ACTP whose bucket has no row is rejected with `DRC-SEC-BUCKET-INVALID`; the order of the rows is the order of `Out_DRC_SEC`",
+        "columns": [
+          {
+            "caption": "Bucket",
+            "type": "code",
+            "unit": "—",
+            "accepts": "The key `In_DRC_SEC` names in its column `Bucket` outside the ACTP",
+            "read": true
+          },
+          {
+            "caption": "AssetClass",
+            "type": "text",
+            "unit": "—",
+            "accepts": "What the row is; the run does not read it",
+            "read": false
+          },
+          {
+            "caption": "Region",
+            "type": "text",
+            "unit": "—",
+            "accepts": "What the row is; the run does not read it",
+            "read": false
+          }
+        ],
+        "keys": [],
+        "rules": [
+          {
+            "procedure": "CORE_Params.LoadDrcSec",
+            "when": "The table has no rows",
+            "messages": [
+              "[DRC_SEC_BUCKETS] ({sheet}): the table has no rows"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "clear": [
+                      1,
+                      45
+                    ]
+                  }
+                ],
+                "message": "[DRC_SEC_BUCKETS] (P_DRC): the table has no rows"
+              }
+            ]
+          },
+          {
+            "procedure": "CORE_Params.LoadDrcSec",
+            "when": "A bucket is on two rows, in any case",
+            "messages": [
+              "[DRC_SEC_BUCKETS] data row {row} ({sheet}): the bucket {key} repeats"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "row": 2,
+                    "column": 1,
+                    "value": "corporate"
+                  }
+                ],
+                "message": "[DRC_SEC_BUCKETS] data row 2 (P_DRC): the bucket CORPORATE repeats"
               }
             ]
           }

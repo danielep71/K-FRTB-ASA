@@ -87,6 +87,29 @@ def reconcile(wb):  # noqa: C901 -- one pass over every output table of the engi
         v = vba_drc_buckets.get(b)
         if v is None or not all(close(x, y) for x, y in zip(v, vals)):
             problems.append(f"DRC bucket {b}: vba={v} ref={vals}")
+    return problems + reconcile_drc_sec(wb, res)
+
+
+def reconcile_drc_sec(wb, res):
+    """Compare the two tables of Out_DRC_SEC with the reference (#540)."""
+    problems = []
+    rows = list(wb["Out_DRC_SEC"].iter_rows(min_row=FIRST_DATA_ROW, min_col=FIRST_COL, max_col=FIRST_COL + 18,
+                                            values_only=True))
+    groups = {(r[0], r[1], r[2] or "", r[3]): r[4:10] for r in rows if r[0] not in (None, "")}
+    if set(groups) != set(res["drc_sec_groups"]):
+        problems.append(f"DRC_SEC groups differ: vba={sorted(groups)} ref={sorted(res['drc_sec_groups'])}")
+    for key, (bucket, weight, lg, sh, wl, wsh, capped) in res["drc_sec_groups"].items():
+        v = groups.get(key)
+        expected = (bucket, weight, lg, sh, wl + wsh, "Y" if capped else "N")
+        if v and not (v[0] == bucket and v[5] == expected[5] and all(close(x, y) for x, y in zip(v[1:5], expected[1:5]))):
+            problems.append(f"DRC_SEC group {key}: vba={v} ref={expected}")
+    buckets = {(r[11], r[12]): r[13:19] for r in rows if len(r) > 12 and r[11] not in (None, "")}
+    if list(buckets) != list(res["drc_sec_buckets"]):
+        problems.append(f"DRC_SEC buckets differ: vba={list(buckets)} ref={list(res['drc_sec_buckets'])}")
+    for key, vals in res["drc_sec_buckets"].items():
+        v = buckets.get(key)
+        if v is None or not all(close(x, y) for x, y in zip(v, vals)):
+            problems.append(f"DRC_SEC bucket {key}: vba={v} ref={vals}")
     return problems
 
 
@@ -294,13 +317,13 @@ def test_in_workbook_regression_test_passes(lo_default_run):
     ws = lo_default_run["Test_Expected"]
     assert str(ws["C3"].value).startswith("Result: PASS")
     statuses = [r[4] for r in ws.iter_rows(min_row=7, min_col=FIRST_COL, values_only=True) if r[0]]
-    assert len(statuses) == 73 and set(statuses) == {"PASS"}
+    assert len(statuses) == 76 and set(statuses) == {"PASS"}
 
 
 def test_workbook_layout(lo_default_run):
     expected = [
-        "Home", "Control", "Results", "In_Delta", "In_Vega", "In_Curvature", "In_DRC", "In_RRAO",
-        "Import_Delta", "Import_Vega", "Import_Curvature", "Import_DRC", "Import_RRAO", "Out_Summary", "Out_RiskClass", "Out_Buckets", "Out_DRC", "Log", "P_General", "P_GIRR", "P_CSR", "P_CSR_SEC",
+        "Home", "Control", "Results", "In_Delta", "In_Vega", "In_Curvature", "In_DRC", "In_DRC_SEC", "In_RRAO",
+        "Import_Delta", "Import_Vega", "Import_Curvature", "Import_DRC", "Import_RRAO", "Out_Summary", "Out_RiskClass", "Out_Buckets", "Out_DRC", "Out_DRC_SEC", "Log", "P_General", "P_GIRR", "P_CSR", "P_CSR_SEC",
         "P_EQ", "P_COM", "P_FX", "P_DRC", "P_RRAO", "Test_Expected", "README",
     ]
     assert lo_default_run.sheetnames == expected
@@ -309,7 +332,7 @@ def test_workbook_layout(lo_default_run):
 def test_rewritten_outputs_keep_the_workbook_style(lo_default_run):
     # Clear outputs resets the cells to the Normal style; every output cell a
     # run writes is Aptos, vertically centered, under a navy header (#206)
-    for name in ("Results", "Out_Summary", "Out_RiskClass", "Out_Buckets", "Out_DRC", "Log"):
+    for name in ("Results", "Out_Summary", "Out_RiskClass", "Out_Buckets", "Out_DRC", "Out_DRC_SEC", "Log"):
         ws = lo_default_run[name]
         assert ws["C5"].fill.fgColor.rgb == "FF1F3864", name
         assert ws["C5"].font.sz == 11, name                       # headers are 11 pt (#351)
@@ -366,6 +389,8 @@ def test_parameter_sheets_match_regulatory_defaults(lo_default_run):
     assert got.drc == pytest.approx(exp.drc)
     assert got.drc_equity_any_maturity is exp.drc_equity_any_maturity is False
     assert got.drc_buckets == exp.drc_buckets
+    assert got.drc_sec == pytest.approx(exp.drc_sec) == {"RW_FACTOR": 0.08, "ACTP_NEGATIVE_FACTOR": 0.5}
+    assert got.drc_sec_buckets == exp.drc_sec_buckets and len(got.drc_sec_buckets) == 45
     assert got.rrao_rw == pytest.approx(exp.rrao_rw) and len(got.rrao_rw) == 7
     assert got.rrao_multiplier == pytest.approx(exp.rrao_multiplier)
     assert got.vertices == exp.vertices
@@ -648,6 +673,62 @@ def test_drc_crr_parameters_reconcile(lo_default_path, tmp_path):
     assert summary["DRC_NONSEC"] == pytest.approx(0.06 * 750_000 * (1 - hbr) + 0.005 * 1_500_000)
 
 
+
+SEC_ROWS: list[list[Any]] = [
+    ["S1", "NCTP", "P1", "A", "CORPORATE", "", 15, None, 1_000_000, 2, "Y"],       # capped at its fair value
+    ["S2", "NCTP", "P2", "A", "RMBS_EUROPE", "TRANCHED", 0.2, None, 2_000_000, 1, None],
+    ["S3", "NCTP", "P2", "A", "RMBS_EUROPE", "TRANCHED", 0.5, None, -500_000, 0.1, "N"],  # mixed weights
+    ["S4", "NCTP", "P3", "B", "RMBS_EUROPE", "TRANCHED", 0.2, None, -1_000_000, 1, None],
+    ["S5", "NCTP", "P4", "A", "CLO_ASIA", "TRANCHED", 1, None, 300_000, 1, None],   # split across buckets
+    ["S6", "NCTP", "P4", "A", "CLO_EUROPE", "TRANCHED", 1, None, 300_000, 1, None],
+    ["S7", "CTP", "IDX_A", "3-6%", "IDX_A", "TRANCHED", 0.6, None, 3_000_000, 5, "Y"],  # no cap in the ACTP
+    ["S8", "CTP", "IDX_A", None, "IDX_A", "NON_TRANCHED", None, "CQS3", -4_000_000, 5, None],
+    ["S9", "CTP", "IDX_B", "7-15%", "IDX_B", "TRANCHED", 0.3, None, -2_000_000, 5, None],
+    ["S10", "CTP", "IDX_B", None, "IDX_B", "NON_TRANCHED", None, "CQS2", 300_000, 5, None],
+    ["S11", "OTHER", "P", "A", "CORPORATE", None, 0.2, None, 1, 1, None],
+    ["S12", "NCTP", None, "A", "CORPORATE", None, 0.2, None, 1, 1, None],
+    ["S13", "NCTP", "P", "A", "CORPORATE", "BESPOKE", 0.2, None, 1, 1, None],
+    ["S14", "NCTP", "P", "A", "CORPORATE", "NON_TRANCHED", None, "CQS1", 1, 1, None],
+    ["S15", "NCTP", "P", None, "CORPORATE", None, 0.2, None, 1, 1, None],
+    ["S16", "NCTP", "P", "A", "RMBS_MARS", None, 0.2, None, 1, 1, None],
+    ["S17", "CTP", "P", "A", None, None, 0.2, None, 1, 1, None],
+    ["S18", "NCTP", "P", "A", "CORPORATE", None, 0.2, None, "abc", 1, None],
+    ["S19", "NCTP", "P", "A", "CORPORATE", None, 0.2, None, 1, "abc", None],
+    ["S20", "NCTP", "P", "A", "CORPORATE", None, 0.2, None, 1, 1, "MAYBE"],
+    ["S21", "NCTP", "P", "A", "CORPORATE", None, -0.2, None, 1, 1, None],
+    ["S22", "CTP", "P", None, "P", "NON_TRANCHED", None, "AA", 1, 1, None],
+    # A "|" in a pool or a tranche does not join two different tranches
+    ["S23", "NCTP", "Q|A", "B", "CORPORATE", None, 0.2, None, 1_000_000, 1, None],
+    ["S24", "NCTP", "Q", "A|B", "CORPORATE", None, 0.2, None, -1_000_000, 1, None],
+]
+
+
+def test_drc_securitizations_reconcile_and_log_every_rejected_row(lo_default_path, tmp_path):
+    # CRR Articles 325z-325ad (#540): netting per tranche, the cash cap outside the ACTP, the
+    # buckets outside the ACTP and one ratio over the ACTP, with every rejected row logged
+    result = run_rows(lo_default_path, tmp_path, "drc-sec", {},
+                      lambda wb: put_rows(wb, "In_DRC_SEC", SEC_ROWS))
+    assert reconcile(result) == []
+    codes = {(r[4], r[5]) for r in log_rows(result, "ERROR")}
+    assert codes == {
+        ("S11", "DRC-SEC-PORTFOLIO-UNKNOWN"), ("S12", "DRC-SEC-POOL-REQUIRED"), ("S13", "DRC-SEC-PRODUCT-UNKNOWN"),
+        ("S14", "DRC-SEC-PRODUCT-UNKNOWN"), ("S15", "DRC-SEC-TRANCHE-REQUIRED"), ("S16", "DRC-SEC-BUCKET-INVALID"),
+        ("S17", "DRC-SEC-BUCKET-INVALID"), ("S18", "DRC-SEC-AMOUNT-NOT-NUMERIC"),
+        ("S19", "DRC-SEC-MATURITY-NOT-NUMERIC"), ("S20", "DRC-SEC-CASH-INVALID"), ("S21", "DRC-SEC-RW-INVALID"),
+        ("S22", "DRC-SEC-QUALITY-UNKNOWN"), ("NCTP|P4|A|TRANCHED", "DRC-SEC-GROUP-SPLIT"),
+    }
+    warnings = [(r[4], r[5]) for r in log_rows(result, "WARN")]
+    assert warnings == [("NCTP|P2|A|TRANCHED", "DRC-SEC-GROUP-WEIGHTS")]
+    groups = {(r[1], r[2]): r for r in sheet_rows(result, "Out_DRC_SEC")}
+    assert groups[("P1", "A")][8:10] == (pytest.approx(1_000_000), "Y")
+    assert groups[("P2", "A")][5] == pytest.approx(0.04)
+    assert groups[("IDX_A", "3-6%")][9] == "N"
+    assert groups[("Q|A", "B")][6:8] == (pytest.approx(1_000_000), 0)
+    assert groups[("Q", "A|B")][6:8] == (0, pytest.approx(1_000_000))
+    summary = {r[0]: r[1] for r in sheet_rows(result, "Out_Summary")}
+    assert summary["DRC"] == pytest.approx(summary["DRC_NONSEC"] + summary["DRC_SEC_NCTP"] + summary["DRC_SEC_CTP"])
+
+
 def test_drc_cash_equity_takes_any_maturity_with_the_parameter(lo_default_path, tmp_path):
     # Delegated Regulation (EU) 2026/1221, Article 495q(a): with EQUITY_ANY_MATURITY the six-month
     # cash equity is accepted and scaled by its maturity
@@ -770,7 +851,7 @@ def test_rrao_multipliers_reconcile(lo_default_path, tmp_path):
     summary = {r[0]: r[1] for r in sheet_rows(result, "Out_Summary")}
     assert summary["RRAO"] == pytest.approx(50_000)
     assert summary["RRAO_BEFORE_MULTIPLIER"] == pytest.approx(111_000)
-    assert summary["TOTAL"] == pytest.approx(summary["SBM_AFTER_MULTIPLIER"] + summary["DRC_NONSEC"] + 50_000)
+    assert summary["TOTAL"] == pytest.approx(summary["SBM_AFTER_MULTIPLIER"] + summary["DRC"] + 50_000)
     labels = {row[0]: row[2] for row in sheet_rows(result, "Results") if isinstance(row[0], str)}
     assert labels["Residual risk add-on before multipliers"] == pytest.approx(111_000)
     assert labels["Residual risk add-on"] == pytest.approx(50_000)
@@ -809,11 +890,13 @@ def test_aggregation_multipliers_on_the_sample(lo_default_run):
     # stays on its own row; Article 495v: the multiplier of the total is 1 unless the institution sets it
     summary = {r[0]: r[1] for r in sheet_rows(lo_default_run, "Out_Summary")}
     assert list(summary) == ["SBM_LOW", "SBM_MEDIUM", "SBM_HIGH", "SBM_SCENARIO", "SBM", "SBM_AFTER_MULTIPLIER",
-                             "DRC_NONSEC", "RRAO_BEFORE_MULTIPLIER", "RRAO", "TOTAL_BEFORE_MULTIPLIER", "TOTAL",
-                             "ERRORS", "WARNINGS"]
+                             "DRC_NONSEC", "DRC_SEC_NCTP", "DRC_SEC_CTP", "DRC", "RRAO_BEFORE_MULTIPLIER", "RRAO",
+                             "TOTAL_BEFORE_MULTIPLIER", "TOTAL", "ERRORS", "WARNINGS"]
+    # CRR Articles 325v(2) and 325ab(1): the three DRC parts, added with no diversification
+    assert summary["DRC"] == pytest.approx(summary["DRC_NONSEC"] + summary["DRC_SEC_NCTP"] + summary["DRC_SEC_CTP"])
     assert summary["SBM"] == pytest.approx(max(summary[f"SBM_{name}"] for name in ("LOW", "MEDIUM", "HIGH")))
     assert summary["SBM_AFTER_MULTIPLIER"] == pytest.approx(0.9 * summary["SBM"])
-    total = summary["SBM_AFTER_MULTIPLIER"] + summary["DRC_NONSEC"] + summary["RRAO"]
+    total = summary["SBM_AFTER_MULTIPLIER"] + summary["DRC"] + summary["RRAO"]
     assert summary["TOTAL_BEFORE_MULTIPLIER"] == pytest.approx(total)
     assert summary["TOTAL"] == pytest.approx(total)
     labels = {row[0]: row[2] for row in sheet_rows(lo_default_run, "Results") if isinstance(row[0], str)}
@@ -834,7 +917,7 @@ def test_aggregation_multipliers_carry_other_values(lo_default_path, tmp_path):
     assert reconcile(result) == []
     summary = {r[0]: r[1] for r in sheet_rows(result, "Out_Summary")}
     assert summary["SBM"] > 0 and summary["SBM_AFTER_MULTIPLIER"] == pytest.approx(summary["SBM"])
-    total = summary["SBM"] + summary["DRC_NONSEC"] + summary["RRAO"]
+    total = summary["SBM"] + summary["DRC"] + summary["RRAO"]
     assert summary["TOTAL_BEFORE_MULTIPLIER"] == pytest.approx(total)
     assert summary["TOTAL"] == pytest.approx(0.8 * total)
 
@@ -1011,7 +1094,7 @@ def test_more_bucket_rows_than_the_first_block_are_all_written(lo_default_path, 
 
 def test_empty_inputs_give_zero_capital(lo_default_path, tmp_path):
     wb = openpyxl.load_workbook(lo_default_path)
-    for sheet in ("In_Delta", "In_Vega", "In_Curvature", "In_DRC", "In_RRAO"):
+    for sheet in ("In_Delta", "In_Vega", "In_Curvature", "In_DRC", "In_DRC_SEC", "In_RRAO"):
         ws = wb[sheet]
         ws.delete_rows(FIRST_DATA_ROW, ws.max_row)
     source = tmp_path / "empty-in.xlsx"
@@ -1030,7 +1113,7 @@ def test_empty_inputs_give_zero_capital(lo_default_path, tmp_path):
 
 # --------------------------------------------------------------------------
 # Clear inputs (#516)
-INPUT_SHEETS = ("In_Delta", "In_Vega", "In_Curvature", "In_DRC", "In_RRAO")
+INPUT_SHEETS = ("In_Delta", "In_Vega", "In_Curvature", "In_DRC", "In_DRC_SEC", "In_RRAO")
 UNTOUCHED_SHEETS = ("Control", "P_General", "P_GIRR", "P_CSR", "P_CSR_SEC", "P_EQ", "P_COM", "P_FX", "P_DRC", "P_RRAO")
 
 

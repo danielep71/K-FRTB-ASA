@@ -69,7 +69,7 @@ Option Private Module
 '------------------------------------------------------------------------------
 ' PRIVATE CONSTANTS
 '------------------------------------------------------------------------------
-    Private Const PARAMETER_TABLES  As Long = 34    'Tables that LoadAllParameters loads
+    Private Const PARAMETER_TABLES  As Long = 36    'Tables that LoadAllParameters loads
 
 '------------------------------------------------------------------------------
 ' PRIVATE STATE
@@ -208,6 +208,12 @@ Option Private Module
     Private mDrcMaxMat          As Double       'Maximum maturity (MAX_MATURITY)
     Private mDrcEquityAnyMat    As Boolean      'True when a cash equity may take any maturity (EQUITY_ANY_MATURITY)
 
+    'DRC of the securitizations
+    Private mDrcSecRwFactor     As Double       'Factor of the non-trading book risk weight (RW_FACTOR)
+    Private mDrcSecNegFactor    As Double       'Factor of a negative ACTP bucket (ACTP_NEGATIVE_FACTOR)
+    Private mDrcSecBuckets      As Collection   'Position of each bucket not in the ACTP, keyed by bucket name
+    Private mDrcSecBucketNames() As String      'Bucket names in table order
+
     'RRAO
     Private mRraoRW     As Collection   'Risk weight by category
     Private mRraoMult   As Collection   'Multiplier by category
@@ -254,6 +260,7 @@ Public Sub LoadAllParameters(ByRef tables As Variant)
 '     - LoadCommodity
 '     - LoadFx
 '     - LoadDrc
+'     - LoadDrcSec
 '     - LoadRrao
 '
 ' ERROR POLICY
@@ -262,7 +269,7 @@ Public Sub LoadAllParameters(ByRef tables As Variant)
 '
 ' DEPENDENCIES
 '   LoadSettings, LoadGeneral, LoadGirr, LoadCsr, LoadCsrSec, LoadCsrCtp, LoadEquity,
-'   LoadCommodity, LoadFx, LoadDrc, LoadRrao.
+'   LoadCommodity, LoadFx, LoadDrc, LoadDrcSec, LoadRrao.
 '
 ' NOTES
 '   The module does not reach a worksheet (#475): the caller reads the tables and
@@ -295,6 +302,8 @@ Public Sub LoadAllParameters(ByRef tables As Variant)
         LoadFx tables
     'Read the DRC parameters
         LoadDrc tables
+    'Read the DRC parameters of the securitizations
+        LoadDrcSec tables
     'Read the RRAO parameters
         LoadRrao tables
 
@@ -383,6 +392,8 @@ Public Function ParameterTableNames() As Variant
         NameTable TableNames, TableCount, SH_P_DRC, "DRC_SENIORITY"
         NameTable TableNames, TableCount, SH_P_DRC, "DRC_BUCKETS"
         NameTable TableNames, TableCount, SH_P_DRC, "DRC_PARAMS"
+        NameTable TableNames, TableCount, SH_P_DRC, "DRC_SEC_PARAMS"
+        NameTable TableNames, TableCount, SH_P_DRC, "DRC_SEC_BUCKETS"
         NameTable TableNames, TableCount, SH_P_RRAO, "RRAO_RW"
 
 '------------------------------------------------------------------------------
@@ -1952,6 +1963,101 @@ Private Sub LoadDrc(ByRef tables As Variant)
                 "[DRC_PARAMS] (" & SH_P_DRC & "): EQUITY_ANY_MATURITY is missing"
         End If
         mDrcEquityAnyMat = KVBool(KeyValues, "EQUITY_ANY_MATURITY", False, SH_P_DRC)
+
+End Sub
+
+Private Sub LoadDrcSec(ByRef tables As Variant)
+
+'
+'------------------------------------------------------------------------------
+'                    LOAD THE SECURITIZATION DRC PARAMETERS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Reads the default risk parameters of the securitizations from P_DRC: the risk weight
+'   factor, the factor of a negative ACTP bucket and the buckets of the securitizations
+'   not in the ACTP.
+'
+' WHY THIS EXISTS
+'   The DrcSec* accessors answer from these values (#540).
+'
+' INPUTS
+'   tables
+'     Parameter tables that the input layer read (CORE_Input.ReadParameterTables)
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   In order:
+'     - reads RW_FACTOR and ACTP_NEGATIVE_FACTOR from DRC_SEC_PARAMS
+'     - reads DRC_SEC_BUCKETS into a collection of positions by bucket name and an array
+'       of the names
+'
+' ERROR POLICY
+'   Raises (CORE_Util) when a table or a required key is missing or a value is blank or
+'   not a number. Raises vbObjectError + ERR_APP, with the source "LoadDrcSec", when a
+'   factor is below zero, when DRC_SEC_BUCKETS has no rows, or when a bucket is on two
+'   rows.
+'
+' DEPENDENCIES
+'   ParameterKeyValues, ParameterTable, KVNumber, KeyExists, ToText, AddKey (CORE_Util);
+'   SH_P_DRC, ERR_APP (CORE_Config).
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Params.LoadDrcSec"
+
+    Dim KeyValues               As Collection   'Key and value pairs of DRC_SEC_PARAMS
+    Dim TableData               As Variant      'Rows of DRC_SEC_BUCKETS
+    Dim RowCount                As Long         'Rows of the table
+    Dim ColumnCount             As Long         'Columns of the table
+    Dim RowIndex                As Long         'Row being read
+    Dim RowKey                  As String       'Bucket of the row
+
+'------------------------------------------------------------------------------
+' READ PARAMETERS
+'------------------------------------------------------------------------------
+    'Read the two factors and reject a negative one
+        Set KeyValues = ParameterKeyValues(tables, SH_P_DRC, "DRC_SEC_PARAMS")
+        mDrcSecRwFactor = KVNumber(KeyValues, "RW_FACTOR", SH_P_DRC)
+        mDrcSecNegFactor = KVNumber(KeyValues, "ACTP_NEGATIVE_FACTOR", SH_P_DRC)
+        If mDrcSecRwFactor < 0# Then
+            Err.Raise vbObjectError + ERR_APP, "LoadDrcSec", _
+                "[DRC_SEC_PARAMS] (" & SH_P_DRC & "): RW_FACTOR must not be below zero"
+        End If
+        If mDrcSecNegFactor < 0# Then
+            Err.Raise vbObjectError + ERR_APP, "LoadDrcSec", _
+                "[DRC_SEC_PARAMS] (" & SH_P_DRC & "): ACTP_NEGATIVE_FACTOR must not be below zero"
+        End If
+
+'------------------------------------------------------------------------------
+' READ BUCKETS
+'------------------------------------------------------------------------------
+    'Read the bucket table and reject one without rows
+        Set mDrcSecBuckets = New Collection
+        TableData = ParameterTable(tables, SH_P_DRC, "DRC_SEC_BUCKETS", RowCount, ColumnCount)
+        If RowCount = 0 Then
+            Err.Raise vbObjectError + ERR_APP, "LoadDrcSec", "[DRC_SEC_BUCKETS] (" & SH_P_DRC & "): the table has no rows"
+        End If
+    'Index the bucket names by position and reject a bucket on two rows
+        ReDim mDrcSecBucketNames(1 To RowCount)
+        For RowIndex = 1 To RowCount
+            RowKey = ToText(TableData(RowIndex, 1))
+            If KeyExists(mDrcSecBuckets, RowKey) Then
+                Err.Raise vbObjectError + ERR_APP, "LoadDrcSec", _
+                    "[DRC_SEC_BUCKETS] data row " & RowIndex & " (" & SH_P_DRC & "): the bucket " & RowKey & " repeats"
+            End If
+            AddKey mDrcSecBuckets, RowKey, RowIndex
+            mDrcSecBucketNames(RowIndex) = RowKey
+        Next RowIndex
 
 End Sub
 
@@ -5168,6 +5274,220 @@ Public Function DrcMaxMaturity() As Double
 '------------------------------------------------------------------------------
     'Return the stored value
         DrcMaxMaturity = mDrcMaxMat
+
+End Function
+
+Public Function DrcSecRwFactor() As Double
+
+'
+'------------------------------------------------------------------------------
+'                 RETURN THE SECURITIZATION RISK WEIGHT FACTOR
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the factor that turns the non-trading book risk weight of a securitization
+'   into its default risk weight (CRR Article 325aa(1)).
+'
+' WHY THIS EXISTS
+'   The value stays private to the module; callers read it here.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   The RW_FACTOR value of DRC_SEC_PARAMS.
+'
+' BEHAVIOR
+'   Returns the value stored by LoadDrcSec.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return the stored value
+        DrcSecRwFactor = mDrcSecRwFactor
+
+End Function
+
+Public Function DrcSecNegativeFactor() As Double
+
+'
+'------------------------------------------------------------------------------
+'                    RETURN THE ACTP NEGATIVE BUCKET FACTOR
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the factor that weighs a negative bucket requirement of the ACTP (CRR Article
+'   325ad(4)).
+'
+' WHY THIS EXISTS
+'   The value stays private to the module; callers read it here.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   The ACTP_NEGATIVE_FACTOR value of DRC_SEC_PARAMS.
+'
+' BEHAVIOR
+'   Returns the value stored by LoadDrcSec.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return the stored value
+        DrcSecNegativeFactor = mDrcSecNegFactor
+
+End Function
+
+Public Function DrcSecBucketCount() As Long
+
+'
+'------------------------------------------------------------------------------
+'                     COUNT THE SECURITIZATION DRC BUCKETS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the number of buckets of the securitizations not in the ACTP.
+'
+' WHY THIS EXISTS
+'   The value stays private to the module; callers read it here.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   The number of rows of DRC_SEC_BUCKETS.
+'
+' BEHAVIOR
+'   Returns the item count of the bucket collection.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return the number of buckets
+        DrcSecBucketCount = mDrcSecBuckets.Count
+
+End Function
+
+Public Function DrcSecBucketIndex(ByVal bucket As String) As Long
+
+'
+'------------------------------------------------------------------------------
+'                 RESOLVE THE SECURITIZATION DRC BUCKET INDEX
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the position of a bucket of the securitizations not in the ACTP.
+'
+' WHY THIS EXISTS
+'   The value stays private to the module; callers read it here.
+'
+' INPUTS
+'   bucket
+'     Bucket name; the case is ignored
+'
+' RETURNS
+'   The position from 1 in DRC_SEC_BUCKETS, 0 when the bucket is not listed.
+'
+' BEHAVIOR
+'   Looks the bucket up in the bucket collection.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   KeyIndex (CORE_Util).
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Look the bucket up by name
+        DrcSecBucketIndex = KeyIndex(mDrcSecBuckets, bucket)
+
+End Function
+
+Public Function DrcSecBucketName(ByVal i As Long) As String
+
+'
+'------------------------------------------------------------------------------
+'                   RETURN A SECURITIZATION DRC BUCKET NAME
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the name of the bucket at a position of DRC_SEC_BUCKETS.
+'
+' WHY THIS EXISTS
+'   The value stays private to the module; callers read it here.
+'
+' INPUTS
+'   i
+'     Position from 1 to DrcSecBucketCount
+'
+' RETURNS
+'   The bucket name, as the table spells it.
+'
+' BEHAVIOR
+'   Reads the name array that LoadDrcSec fills.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return the name
+        DrcSecBucketName = mDrcSecBucketNames(i)
 
 End Function
 

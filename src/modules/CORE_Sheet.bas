@@ -788,7 +788,7 @@ Public Sub WriteOutputPlaceholder( _
 ' PURPOSE
 '   Writes the empty state of an output sheet (Results, Out_*, Log) below a cleared
 '   table area: the column headers in the header row (on Out_DRC also the bucket table
-'   from column J) and a note in the first data row.
+'   from column J, on Out_DRC_SEC from column N) and a note in the first data row.
 '
 ' WHY THIS EXISTS
 '   The build, Clear outputs and a failed run all show this state.
@@ -810,7 +810,8 @@ Public Sub WriteOutputPlaceholder( _
 '   In order:
 '     - chooses the column headers of the sheet
 '     - writes the header row
-'     - on Out_DRC writes and formats the bucket table header in J5:P5
+'     - on Out_DRC and Out_DRC_SEC writes and formats the bucket table header, in
+'       J5:P5 and N5:U5
 '     - writes the note in italics in the first data row, in the note color or, for an
 '       alert, the fail colors
 '
@@ -826,7 +827,7 @@ Public Sub WriteOutputPlaceholder( _
 '   The alignment value -4108 is xlCenter.
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-14
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -836,6 +837,9 @@ Public Sub WriteOutputPlaceholder( _
 
     Dim Headers                 As Variant  'Column headers of the sheet
     Dim ColumnIndex             As Long     'Bucket header column being written
+    Dim BucketHeaders           As Variant  'Headers of the bucket table; Empty for none
+    Dim BucketColumn            As Long     'Sheet column of the first bucket header
+    Dim BucketRange             As Object   'Cells of the bucket header
 
 '------------------------------------------------------------------------------
 ' CHOOSE HEADERS
@@ -852,6 +856,14 @@ Public Sub WriteOutputPlaceholder( _
                 Headers = Array("RiskClass", "Component", "Scenario", "Bucket", "Kb", "Sb", "RiskFactors", "Note")
             Case SH_OUT_DRC
                 Headers = Array("Obligor", "Bucket", "CreditQuality", "RW", "NetLong", "NetShort")
+                BucketHeaders = Array("Bucket", "NetLong", "NetShort", "HBR", "WeightedLong", "WeightedShort", "DRC")
+                BucketColumn = 10
+            Case SH_OUT_DRC_SEC
+                Headers = Array("Portfolio", "Pool", "Tranche", "Product", "Bucket", "RW", "NetLong", "NetShort", _
+                    "Weighted", "Capped")
+                BucketHeaders = Array("Portfolio", "Bucket", "NetLong", "NetShort", "WtS", "WeightedLong", _
+                    "WeightedShort", "DRC")
+                BucketColumn = 14
             Case SH_LOG
                 Headers = Array("Level", "Source", "Message", "Row", "Reference", "Code", "Field", "Origin")
             Case Else
@@ -868,15 +880,16 @@ Public Sub WriteOutputPlaceholder( _
 '------------------------------------------------------------------------------
 ' WRITE BUCKET HEADER
 '------------------------------------------------------------------------------
-    'On Out_DRC, write the bucket table header from column J
-        If ws.Name = SH_OUT_DRC Then
-            Headers = Array("Bucket", "NetLong", "NetShort", "HBR", "WeightedLong", "WeightedShort", "DRC")
-            For ColumnIndex = 0 To 6
-                ws.Cells(LAYOUT_HEADER_ROW, 10 + ColumnIndex).Value = HeaderCaption(Headers(ColumnIndex))
+    'On Out_DRC and Out_DRC_SEC, write the bucket table header from column J or N
+        If BucketColumn > 0 Then
+            For ColumnIndex = 0 To UBound(BucketHeaders)
+                ws.Cells(LAYOUT_HEADER_ROW, BucketColumn + ColumnIndex).Value = HeaderCaption(BucketHeaders(ColumnIndex))
             Next ColumnIndex
+            Set BucketRange = ws.Range(ws.Cells(LAYOUT_HEADER_ROW, BucketColumn), _
+                ws.Cells(LAYOUT_HEADER_ROW, BucketColumn + UBound(BucketHeaders)))
             ' Aligned as the obligor table (#206); host errors are ignored
             On Error Resume Next
-            With ws.Range("J5:P5")
+            With BucketRange
                 .Font.Bold = True
                 .Font.Size = HEADER_FONT_SIZE
                 .Font.Color = COLOR_WHITE
@@ -886,7 +899,7 @@ Public Sub WriteOutputPlaceholder( _
                 .HorizontalAlignment = -4108
             End With
             On Error GoTo 0
-            FormatBorders ws.Range("J5:P5"), COLOR_GRID, 1
+            FormatBorders BucketRange, COLOR_GRID, 1
         End If
 
 '------------------------------------------------------------------------------

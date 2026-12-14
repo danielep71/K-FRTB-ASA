@@ -865,11 +865,11 @@ try {
                 $exported = ($exportedTo -eq $exportPath) -and (Test-Path -LiteralPath $exportPath)
                 [void](Invoke-Macro $excel $workbook 'M_Main.GoToSheet' @('P_COM'))
                 $wentTo = [string]$excel.ActiveSheet.Name
-                # Clear inputs (#516), through the macro its confirmation runs: the five input sheets keep
+                # Clear inputs (#516), through the macro its confirmation runs: the six input sheets keep
                 # their headers and no row, Results has no figures, and the sample and its total come back
                 [void](Invoke-Macro $excel $workbook 'M_Main.ClearInputs')
                 $emptied = $true
-                foreach ($inputName in 'In_Delta', 'In_Vega', 'In_Curvature', 'In_DRC', 'In_RRAO') {
+                foreach ($inputName in 'In_Delta', 'In_Vega', 'In_Curvature', 'In_DRC', 'In_DRC_SEC', 'In_RRAO') {
                     $inputSheet = $workbook.Worksheets.Item($inputName)
                     if (([string]$inputSheet.Range('C5').Value2 -ne 'ID') -or ([string]$inputSheet.Range('C6').Value2 -ne '') -or
                         ([string]$inputSheet.Range('D6').Value2 -ne '')) { $emptied = $false }

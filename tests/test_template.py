@@ -50,7 +50,7 @@ def test_template_saved_presentation():
         assert ws.sheet_properties.pageSetUpPr is not None
         assert ws.sheet_properties.pageSetUpPr.fitToPage
         assert "Aptos" in str(ws.oddFooter)
-    for name in ("Control", "In_Delta", "In_Vega", "In_Curvature", "In_DRC", "In_RRAO"):
+    for name in ("Control", "In_Delta", "In_Vega", "In_Curvature", "In_DRC", "In_DRC_SEC", "In_RRAO"):
         ws = wb[name]
         row = 7 if name == "Control" else 6
         assert ws.row_dimensions[row].height == 20.1, name
@@ -61,7 +61,7 @@ def test_template_saved_presentation():
     assert wb["README"]["D12"].border.bottom.style == "thin"
     assert wb["In_Delta"]["C2"].value == "Delta sensitivities"
     assert wb["In_Delta"]["D5"].value == "Risk class"
-    for name in ("Results", "Out_Summary", "Out_RiskClass", "Out_Buckets", "Out_DRC", "Log"):
+    for name in ("Results", "Out_Summary", "Out_RiskClass", "Out_Buckets", "Out_DRC", "Out_DRC_SEC", "Log"):
         assert wb[name]["C5"].fill.fgColor.rgb == "FF1F3864", name  # the input navy (#206)
         assert wb[name]["C6"].value == "No results yet: press Run FRTB-ASA.", name
 
@@ -208,6 +208,7 @@ def test_template_formats_and_wrapped_rows():
         "In_Vega": {"H": "0.0##", "I": "0.0##", "J": "#,##0.00"},
         "In_Curvature": {"H": "#,##0.00", "I": "#,##0.00"},
         "In_DRC": {"H": "#,##0.00", "I": "#,##0.00", "J": "0.0##", "K": "0.0##"},
+        "In_DRC_SEC": {"I": "0.0##", "K": "#,##0.00", "L": "0.0##"},
         "In_RRAO": {"E": "#,##0.00"},
     }
     for name, columns in expected.items():
@@ -339,7 +340,7 @@ def test_template_input_sheets_are_unlocked_below_the_input_fill():
     """A portfolio longer than the pre-formatted rows can be typed or pasted (#517): the table columns
     of every input sheet are unlocked down to the last row, and the frame and the header stay locked."""
     wb = openpyxl.load_workbook(build_template.TEMPLATE)
-    for name in ("In_Delta", "In_Vega", "In_Curvature", "In_DRC", "In_RRAO"):
+    for name in ("In_Delta", "In_Vega", "In_Curvature", "In_DRC", "In_DRC_SEC", "In_RRAO"):
         ws = wb[name]
         header = [c for c in ws[FIRST_DATA_ROW - 1] if (c.column or 0) >= FIRST_COL and c.value not in (None, "")]
         assert header and all(c.protection.locked for c in header), name
@@ -446,7 +447,7 @@ def test_table_headers_are_30_points_high_like_the_reference_template():
     assert heights and {key: value for key, value in heights.items() if value != 30} == {("Home", 6): 46}
 
 
-INPUT_SHEETS = ("In_Delta", "In_Vega", "In_Curvature", "In_DRC", "In_RRAO")
+INPUT_SHEETS = ("In_Delta", "In_Vega", "In_Curvature", "In_DRC", "In_DRC_SEC", "In_RRAO")
 
 
 def test_every_input_header_explains_its_field_in_a_note():

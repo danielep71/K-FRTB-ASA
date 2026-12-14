@@ -419,8 +419,8 @@ Public Function AcceptanceSampleExpected() As Collection
         Items.Add Array("DRC_NONSEC", 188542.535446)
         Items.Add Array("RRAO_BEFORE_MULTIPLIER", 77500)
         Items.Add Array("RRAO", 77500)
-        Items.Add Array("TOTAL_BEFORE_MULTIPLIER", 3009945.41101)
-        Items.Add Array("TOTAL", 3009945.41101)
+        Items.Add Array("TOTAL_BEFORE_MULTIPLIER", 3308488.784504)
+        Items.Add Array("TOTAL", 3308488.784504)
         Items.Add Array("SBM_SCENARIO", "LOW")
 
 '------------------------------------------------------------------------------
@@ -484,8 +484,8 @@ Public Function AcceptanceVariantExpected() As Collection
         Items.Add Array("DRC_NONSEC", 371954.5)
         Items.Add Array("RRAO_BEFORE_MULTIPLIER", 77500)
         Items.Add Array("RRAO", 77500)
-        Items.Add Array("TOTAL_BEFORE_MULTIPLIER", 3193357.375564)
-        Items.Add Array("TOTAL", 3193357.375564)
+        Items.Add Array("TOTAL_BEFORE_MULTIPLIER", 3491900.749058)
+        Items.Add Array("TOTAL", 3491900.749058)
         Items.Add Array("SBM_SCENARIO", "LOW")
 
 '------------------------------------------------------------------------------
@@ -548,6 +548,7 @@ Public Function AcceptancePanes() As Collection
         Items.Add Array("In_Vega", 5, 2)
         Items.Add Array("In_Curvature", 5, 2)
         Items.Add Array("In_DRC", 5, 2)
+        Items.Add Array("In_DRC_SEC", 5, 2)
         Items.Add Array("In_RRAO", 5, 2)
         Items.Add Array("Import_Delta", 11, 2)
         Items.Add Array("Import_Vega", 11, 2)
@@ -558,6 +559,7 @@ Public Function AcceptancePanes() As Collection
         Items.Add Array("Out_RiskClass", 5, 2)
         Items.Add Array("Out_Buckets", 5, 2)
         Items.Add Array("Out_DRC", 5, 2)
+        Items.Add Array("Out_DRC_SEC", 5, 2)
         Items.Add Array("Log", 5, 2)
         Items.Add Array("P_General", 6, 2)
         Items.Add Array("P_GIRR", 6, 2)
@@ -628,6 +630,7 @@ Public Function AcceptanceFilters() As Collection
         Items.Add Array("In_Vega", "C5:K5")
         Items.Add Array("In_Curvature", "C5:K5")
         Items.Add Array("In_DRC", "C5:L5")
+        Items.Add Array("In_DRC_SEC", "C5:N5")
         Items.Add Array("In_RRAO", "C5:F5")
         Items.Add Array("Import_Delta", "C11:K11")
         Items.Add Array("Import_Vega", "C11:L11")
@@ -715,6 +718,14 @@ Public Function AcceptanceValidation() As Collection
         Items.Add Array("In_DRC", "I6", 7, 1, "Invalid amount")
         Items.Add Array("In_DRC", "J6", 7, 1, "Invalid maturity")
         Items.Add Array("In_DRC", "K6", 7, 1, "Invalid LGD")
+        Items.Add Array("In_DRC_SEC", "D6", 3, 1, "Invalid portfolio")
+        Items.Add Array("In_DRC_SEC", "G6", 7, 2, "Unknown bucket")
+        Items.Add Array("In_DRC_SEC", "H6", 3, 1, "Invalid product")
+        Items.Add Array("In_DRC_SEC", "I6", 7, 1, "Invalid risk weight")
+        Items.Add Array("In_DRC_SEC", "J6", 3, 2, "Unknown credit quality")
+        Items.Add Array("In_DRC_SEC", "K6", 7, 1, "Invalid amount")
+        Items.Add Array("In_DRC_SEC", "L6", 7, 1, "Invalid maturity")
+        Items.Add Array("In_DRC_SEC", "M6", 3, 1, "Invalid cash flag")
         Items.Add Array("In_RRAO", "D6", 3, 2, "Unknown category")
         Items.Add Array("In_RRAO", "E6", 7, 1, "Invalid gross notional")
         Items.Add Array("P_General", "D7", 7, 1, "Invalid parameter")
@@ -805,6 +816,7 @@ Public Function AcceptanceValidation() As Collection
         Items.Add Array("P_DRC", "D7", 7, 2, "Check the risk weight")
         Items.Add Array("P_DRC", "D19", 7, 1, "Invalid parameter")
         Items.Add Array("P_DRC", "D26", 7, 1, "Invalid parameter")
+        Items.Add Array("P_DRC", "D38", 7, 1, "Invalid parameter")
         Items.Add Array("P_DRC", "E19", 7, 1, "Invalid parameter")
         Items.Add Array("P_RRAO", "D7", 7, 2, "Check the risk weight")
         Items.Add Array("P_RRAO", "E7", 7, 1, "Invalid parameter")
@@ -875,6 +887,7 @@ Public Function AcceptanceKeyTables() As Collection
         Items.Add Array("P_COM", 23, 26)
         Items.Add Array("P_FX", 7, 12)
         Items.Add Array("P_DRC", 26, 29)
+        Items.Add Array("P_DRC", 38, 40)
 
 '------------------------------------------------------------------------------
 ' RETURN VALUE

@@ -31,7 +31,7 @@ VALUES = {
     "SBM_LOW": 1_500.0,
     "SBM_MEDIUM": 2_000.0,
     "SBM_HIGH": 1_000.0,
-    "DRC_NONSEC": 700.4,
+    "DRC": 700.4,
     "RRAO": 100.0,
 }
 for position, risk_class in enumerate(social_preview.RISK_CLASSES, start=1):
@@ -43,7 +43,7 @@ for position, risk_class in enumerate(social_preview.RISK_CLASSES, start=1):
 HTML = """\
 <div><span class="big" data-figure="TOTAL">2,600</span>
 <span>SBM x <span data-figure="SBM_MULTIPLIER">0.9</span></span><span data-figure="SBM_AFTER_MULTIPLIER">1,800</span>
-<span data-figure="DRC_NONSEC">700</span><span data-figure="RRAO">100</span><span data-figure="SCENARIO">MEDIUM</span>
+<span data-figure="DRC">700</span><span data-figure="RRAO">100</span><span data-figure="SCENARIO">MEDIUM</span>
 <span data-figure="SBM_LOW">1,500</span><div data-bar="SBM_LOW" style="height: 8px; width: 75.0%"></div>
 <span data-figure="SBM_MEDIUM">2,000</span><div data-bar="SBM_MEDIUM" style="height: 8px; width: 100.0%"></div>
 <span data-figure="SBM_HIGH">1,000</span><div data-bar="SBM_HIGH" style="height: 8px; width: 50.0%"></div>
@@ -171,10 +171,10 @@ class RepositoryTests(unittest.TestCase):
 
     def test_the_tiles_of_the_repository_add_up_to_the_total(self) -> None:
         values = social_preview.expected_values(ROOT)
-        tiles = values["SBM_AFTER_MULTIPLIER"] + values["DRC_NONSEC"] + values["RRAO"]
+        tiles = values["SBM_AFTER_MULTIPLIER"] + values["DRC"] + values["RRAO"]
         self.assertAlmostEqual(tiles, values["TOTAL"], places=4)
         figures, _ = social_preview.expected_figures(values, social_preview.app_version(ROOT))
-        shown = sum(int(figures[name].replace(",", "")) for name in ("SBM_AFTER_MULTIPLIER", "DRC_NONSEC", "RRAO"))
+        shown = sum(int(figures[name].replace(",", "")) for name in ("SBM_AFTER_MULTIPLIER", "DRC", "RRAO"))
         self.assertLessEqual(abs(shown - int(figures["TOTAL"].replace(",", ""))), 1)
 
     def test_the_risk_classes_of_the_repository_add_up_to_the_scenario(self) -> None:

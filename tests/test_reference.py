@@ -1164,6 +1164,91 @@ def test_drc_cash_equity_takes_any_maturity_with_the_parameter(p):
         assert obl["A"][3] == approx(95 * scale), maturity
 
 
+
+def sec_row(portfolio, pool, tranche, bucket, mv, maturity=1, rw=0.2, product="TRANCHED", quality=None, cash=None):
+    return ["x", portfolio, pool, tranche, bucket, product, rw, quality, mv, maturity, cash]
+
+
+def test_drc_sec_jtd_is_the_market_value_netted_per_tranche_and_scaled_by_maturity(p):
+    # CRR Articles 325z(1) and (2), 325x(3) through 325z(5); weight 8% x RW (Article 325aa(1))
+    rows = [sec_row("NCTP", "P1", "A", "RMBS_EUROPE", 500, maturity=5),
+            sec_row("NCTP", "P1", "A", "RMBS_EUROPE", -200, maturity=0.5),
+            sec_row("NCTP", "P1", "B", "RMBS_EUROPE", -100)]
+    out = ref.drc_sec(p, rows)
+    a = out["groups"][("NCTP", "P1", "A", "TRANCHED")]
+    assert a[0] == "RMBS_EUROPE" and a[1] == approx(0.016) and a[2] == approx(400) and a[3] == 0
+    lg, sh, ratio, wl, wsh, charge = out["buckets"][("NCTP", "RMBS_EUROPE")]
+    assert (lg, sh, ratio) == (approx(400), approx(100), approx(0.8))
+    assert charge == approx(0.016 * 400 - 0.8 * 0.016 * 100)
+    assert out["NCTP"] == approx(charge) and out["CTP"] == 0
+
+
+def test_drc_sec_buckets_outside_the_actp_are_floored_and_added(p):
+    # CRR Article 325aa(6) and (7): the formula of Article 325y(4) per bucket, then the sum
+    rows = [sec_row("NCTP", "P1", "A", "CLO_EUROPE", -100, rw=1),
+            sec_row("NCTP", "P2", "A", "CMBS_ASIA", 100, rw=0.5),
+            sec_row("NCTP", "P3", "A", "CORPORATE", 100, rw=12.5)]
+    out = ref.drc_sec(p, rows)
+    assert [b for _, b in out["buckets"]] == ["CORPORATE", "CMBS_ASIA", "CLO_EUROPE"]
+    assert out["buckets"][("NCTP", "CLO_EUROPE")][5] == 0
+    assert out["NCTP"] == approx(0.04 * 100 + 1.0 * 100)
+    # A bucket outside DRC_SEC_BUCKETS is rejected
+    assert ref.drc_sec(p, [sec_row("NCTP", "P1", "A", "RMBS_MARS", 100)])["groups"] == {}
+
+
+def test_drc_sec_cash_cap_applies_outside_the_actp_only(p):
+    # CRR Article 325aa(3): the weighted amount of a cash exposure is capped at its fair value;
+    # Article 325ad(1)(b) takes only the weight of Article 325aa(1)
+    rows = [sec_row("NCTP", "P1", "A", "CORPORATE", 100, rw=15, cash="Y")]
+    group = ref.drc_sec(p, rows)["groups"][("NCTP", "P1", "A", "TRANCHED")]
+    assert group[4] == approx(100) and group[6] is True
+    mixed = rows + [sec_row("NCTP", "P1", "A", "CORPORATE", 10, rw=15, cash="N")]
+    assert ref.drc_sec(p, mixed)["groups"][("NCTP", "P1", "A", "TRANCHED")][6] is False
+    actp = [sec_row("CTP", "IDX", "0-3%", "IDX", 100, rw=15, cash="Y")]
+    group = ref.drc_sec(p, actp)["groups"][("CTP", "IDX", "0-3%", "TRANCHED")]
+    assert group[4] == approx(1.2 * 100) and group[6] is False
+
+
+def test_drc_sec_actp_ratio_spans_the_portfolio_and_halves_a_negative_bucket(p):
+    # CRR Article 325ad(1)-(4): non-tranched hedges take the weight of their credit quality, one
+    # bucket per index, one ratio over the whole ACTP, max(sum(max(c,0) + 0.5 min(c,0)), 0)
+    rows = [sec_row("CTP", "IDX_A", "3-6%", "IDX_A", 300, rw=0.6),
+            sec_row("CTP", "IDX_A", None, "IDX_A", -400, rw=None, product="NON_TRANCHED", quality="CQS3"),
+            sec_row("CTP", "IDX_B", "7-15%", "IDX_B", -200, rw=0.3),
+            sec_row("CTP", "IDX_B", None, "IDX_B", 30, rw=None, product="NON_TRANCHED", quality="CQS2")]
+    out = ref.drc_sec(p, rows)
+    wts = 330 / 930
+    a = out["buckets"][("CTP", "IDX_A")]
+    b = out["buckets"][("CTP", "IDX_B")]
+    assert a[2] == approx(wts) and b[2] == approx(wts)
+    assert a[5] == approx(0.048 * 300 - wts * 0.06 * 400)
+    assert b[5] == approx(0.03 * 30 - wts * 0.024 * 200) and b[5] < 0
+    assert out["CTP"] == approx(max(max(a[5], 0) + 0.5 * b[5], 0))
+    # A tranche outside the ACTP is the only product there
+    assert ref.drc_sec(p, [sec_row("NCTP", "P", None, "CORPORATE", 1, product="NON_TRANCHED",
+                                   quality="CQS1")])["groups"] == {}
+
+
+def test_drc_sec_group_takes_its_highest_weight_and_a_split_group_is_rejected(p):
+    rows = [sec_row("NCTP", "P1", "A", "CORPORATE", 100, rw=0.2),
+            sec_row("NCTP", "P1", "A", "CORPORATE", 50, rw=0.5)]
+    assert ref.drc_sec(p, rows)["groups"][("NCTP", "P1", "A", "TRANCHED")][1] == approx(0.04)
+    split = [sec_row("NCTP", "P1", "A", "CORPORATE", 100), sec_row("NCTP", "P1", "A", "CLO_ASIA", 50)]
+    assert ref.drc_sec(p, split)["groups"] == {}
+
+
+def test_drc_sec_invalid_rows_are_rejected(p):
+    bad = [sec_row("OTHER", "P", "A", "CORPORATE", 1), sec_row("NCTP", None, "A", "CORPORATE", 1),
+           sec_row("NCTP", "P", None, "CORPORATE", 1), sec_row("NCTP", "P", "A", "CORPORATE", 1, product="X"),
+           sec_row("CTP", "P", "A", None, 1), sec_row("NCTP", "P", "A", "CORPORATE", "x"),
+           sec_row("NCTP", "P", "A", "CORPORATE", 1, maturity="x"),
+           sec_row("NCTP", "P", "A", "CORPORATE", 1, cash="maybe"),
+           sec_row("NCTP", "P", "A", "CORPORATE", 1, rw=-0.1), sec_row("NCTP", "P", "A", "CORPORATE", 1, rw=None),
+           sec_row("CTP", "P", None, "P", 1, product="NON_TRANCHED", quality="AA")]
+    for row in bad:
+        assert ref.drc_sec(p, [row])["groups"] == {}, row
+
+
 def test_input_reader_reads_a_boolean_formatted_number_as_the_flag_it_shows():
     # LibreOffice saves TRUE as 1 with a TRUE/FALSE format; a plain 1 is no flag (#144)
     import openpyxl

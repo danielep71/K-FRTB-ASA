@@ -248,6 +248,14 @@ def csr_sector() -> dict[tuple[str, str], float]:
     return out
 
 
+# CRR Article 325aa(4): one bucket for corporates and one per region for each of the 11 asset
+# classes, named as DRC_SEC_BUCKETS on P_DRC
+DRC_SEC_ASSET_CLASSES = ("ABCP", "AUTO", "RMBS", "CREDIT_CARDS", "CMBS", "CLO", "CDO_SQUARED", "SME",
+                         "STUDENT_LOANS", "OTHER_RETAIL", "OTHER_WHOLESALE")
+DRC_SEC_REGIONS = ("ASIA", "EUROPE", "NORTH_AMERICA", "REST_OF_WORLD")
+DRC_SEC_BUCKETS = ["CORPORATE"] + [f"{a}_{r}" for a in DRC_SEC_ASSET_CLASSES for r in DRC_SEC_REGIONS]
+
+
 def build_params() -> Params:
     p = Params()
     # CRR Articles 325ae(3) and 325av(4): the division by sqrt(2) is not a discretion
@@ -305,6 +313,10 @@ def build_params() -> Params:
     p.drc = {"MIN_MATURITY": 0.25, "MAX_MATURITY": 1.0}
     p.drc_equity_any_maturity = False  # CRR Article 325x(4); Article 495q(a) is a discretion
     p.drc_buckets = ["CORP", "SOV", "LGM"]
+    # CRR Article 325aa(1): 8% of the non-trading book risk weight; Article 325ad(4): 0.5 x a
+    # negative bucket of the ACTP
+    p.drc_sec = {"RW_FACTOR": 0.08, "ACTP_NEGATIVE_FACTOR": 0.5}
+    p.drc_sec_buckets = DRC_SEC_BUCKETS
     p.rrao_rw = {k: v[0] for k, v in RRAO.items()}
     p.rrao_multiplier = {k: v[1] for k, v in RRAO.items()}
     return p
