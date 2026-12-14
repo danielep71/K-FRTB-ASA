@@ -10,7 +10,7 @@ from test_vba_engine import FIRST_COL, log_rows, reconcile, sheet_rows
 from test_vba_engine import set_table_value as _set_table_value
 
 OUTPUT_SHEETS = ("Results", "Out_Summary", "Out_RiskClass", "Out_Buckets", "Out_DRC", "Log")
-NO_RESULTS = "No results yet: press Run FRTB-SA."
+NO_RESULTS = "No results yet: press Run FRTB-ASA."
 
 
 def assert_empty_state(result, name, note):

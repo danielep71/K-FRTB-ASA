@@ -1021,7 +1021,7 @@ def test_clear_inputs_empties_the_outputs_and_load_sample_data_brings_the_sample
     assert sheet_rows(lo_default_run, "Out_RiskClass") != []
     for name in ("Out_Summary", "Out_RiskClass", "Out_Buckets", "Out_DRC"):
         assert [r for r in sheet_rows(empty, name) if isinstance(r[1], (int, float))] == [], name
-    assert any(v == "No results yet: press Run FRTB-SA." for row in cell_values(empty, "Results") for v in row)
+    assert any(v == "No results yet: press Run FRTB-ASA." for row in cell_values(empty, "Results") for v in row)
     # The sample and its result come back, and the regression test passes on them
     back = tmp_path / "back.xlsx"
     macros = ["M_Setup.LoadSampleData", "M_Main.RunFRTB_Silent", "TEST_Regression.Test_RunRegression_Silent"]

@@ -237,7 +237,7 @@ empty template's extent.
 | --- | --- | --- |
 | Navy | `Home` | The start sheet, where the workbook opens: what it does, the steps of a run and every sheet with its role and a link |
 | Navy | `README` | How to use and the input conventions; the last sheet |
-| Gold | `Control` | Run settings (`[SETTINGS]`, [contract](contracts.md#control-settings-run-settings)) and the buttons Run FRTB-SA, Clear outputs and Run regression test (development builds only: `-Production` leaves out `TEST_Regression`) |
+| Gold | `Control` | Run settings (`[SETTINGS]`, [contract](contracts.md#control-settings-run-settings)) and the buttons Run FRTB-ASA, Clear outputs and Run regression test (development builds only: `-Production` leaves out `TEST_Regression`) |
 | Gold | `In_Delta`, `In_Vega`, `In_Curvature` | Sensitivity inputs: the [contracts](contracts.md#inputs) have the columns and the rules, the [methodology](methodology.md#-inputs) the risk factors |
 | Gold | `In_DRC` | Default risk positions, one row per position of an obligor ([contract](contracts.md#in_drc-default-risk-positions)) |
 | Gold | `In_RRAO` | Residual risk positions: a category of `RRAO_RW` on `P_RRAO` and a gross notional ([contract](contracts.md#in_rrao-residual-risk-positions)) |
@@ -321,10 +321,10 @@ the links and the list on `Home` back in Excel.
 
 The command buttons follow the same pattern, in the title bar of the sheet they
 act on. Each is a rounded rectangle with its macro assigned, named `btn_` and
-the macro, in Aptos 11 pt bold: navy with white text for **Run FRTB-SA**, light
+the macro, in Aptos 11 pt bold: navy with white text for **Run FRTB-ASA**, light
 blue with navy text for the others. It moves with its cells, so it follows the
-navigation bar when you hide it. They are **Run FRTB-SA**, **Clear outputs** and **Run
-regression test** on `Control`; **Run FRTB-SA** and **Clear outputs** on
+navigation bar when you hide it. They are **Run FRTB-ASA**, **Clear outputs** and **Run
+regression test** on `Control`; **Run FRTB-ASA** and **Clear outputs** on
 `Results`; **Clear outputs** on `Out_Summary`, `Out_RiskClass`, `Out_Buckets`,
 `Out_DRC` and `Log`; **Run regression test** on `Test_Expected`. `Load sample
 data`, `Clear inputs` and `Reset parameters` have no button, because each
@@ -337,7 +337,7 @@ the triangle, moves 1.5 pt (two pixels) down and right and takes a darker fill
 back to its place and color before the operation runs, so the press never
 delays the work or stays drawn if the macro fails. A second click while a
 button is shown pressed does nothing. The message at the end of
-**Run FRTB-SA** and **Run regression test** opens between a quarter of a second
+**Run FRTB-ASA** and **Run regression test** opens between a quarter of a second
 and a second and a quarter after the macro has returned, so the button behind it is already back in place; closing the workbook before it opens cancels it. The unattended check runs
 three acceptance checks on them: `BUTTONS` reads the macro and the place of
 every button and triangle, `BUTTON_CLICKS` runs the macro of each one as its
@@ -348,7 +348,7 @@ presses each one and reads the move, the color and their reversal.
 
 Every workbook has an **FRTB-ASA** tab: the template carries it and
 `tools\Build-Workbook.ps1` adds it to every file it saves (#346). Its groups:
-**Run** (**Run FRTB-SA**, **Validate inputs**, which lists the findings on
+**Run** (**Run FRTB-ASA**, **Validate inputs**, which lists the findings on
 `Log` without calculating, and **Clear outputs**); **Data** (**Load sample
 data**, **Clear inputs**, which deletes every row of the five input sheets and
 empties the outputs, and **Reset parameters**, each after a confirmation); **Results**
@@ -422,7 +422,7 @@ or changed by accident. It is not a security control: anyone can remove it.
 To change something locked, use **Review > Unprotect Sheet** or **Protect
 Workbook**; no password is asked. In Excel the sheets are protected **for the
 interface only**: you cannot change a locked cell, and a command can. The
-first command of a session (**Run FRTB-SA**, **Clear outputs**, **Run
+first command of a session (**Run FRTB-ASA**, **Clear outputs**, **Run
 regression test**, **Load sample data**, **Reset parameters**, the build, the
 sync, the navigation toggle) protects each sheet that way, which takes a
 moment because Excel does not save the option in the file; after that a
@@ -447,7 +447,7 @@ input cell; typing and filtering by a person are not part of a run.
 
 ## ▶️ Running
 
-* **Run FRTB-SA** (`RunFRTB`) recalculates everything and rewrites the output
+* **Run FRTB-ASA** (`RunFRTB`) recalculates everything and rewrites the output
   sheets and the log.
 * **Run regression test** (`Test_RunRegression`) compares the last run with
   `Test_Expected`. It is meaningful only with the sample data and default

@@ -5057,7 +5057,7 @@
     }
   ],
   "empty": {
-    "no_results": "No results yet: press Run FRTB-SA.",
+    "no_results": "No results yet: press Run FRTB-ASA.",
     "failed": "Run failed (see the Log sheet): "
   },
   "parameters": {

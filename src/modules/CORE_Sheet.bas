@@ -779,7 +779,7 @@ End Sub
 
 Public Sub WriteOutputPlaceholder( _
     ByVal ws As Object, _
-    Optional ByVal note As String = "No results yet: press Run FRTB-SA.", _
+    Optional ByVal note As String = "No results yet: press Run FRTB-ASA.", _
     Optional ByVal isAlert As Boolean = False)
 '
 '------------------------------------------------------------------------------
@@ -798,7 +798,7 @@ Public Sub WriteOutputPlaceholder( _
 '     Output sheet
 '
 '   note
-'     Text for the first data row; the default asks to press Run FRTB-SA
+'     Text for the first data row; the default asks to press Run FRTB-ASA
 '
 '   isAlert
 '     True to show the note with the fail colors

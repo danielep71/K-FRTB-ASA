@@ -83,7 +83,7 @@ Option Explicit
 '------------------------------------------------------------------------------
     Private Const SH_ACCEPTANCE         As String = "Acceptance"        'Name of the report sheet
 
-    Private Const CLEARED_NOTE          As String = "No results yet: press Run FRTB-SA."    'Note an output sheet shows after Clear outputs
+    Private Const CLEARED_NOTE          As String = "No results yet: press Run FRTB-ASA."    'Note an output sheet shows after Clear outputs
     Private Const FAILED_NOTE           As String = "Run failed (see the Log sheet): "      'Start of the alert Results shows after a failed run
 
     Private Const AMOUNT_TOLERANCE      As Double = 0.01    'Out_Summary amounts, in currency units
@@ -1204,9 +1204,9 @@ Private Function CheckButtonClicks(ByRef detail As String) As String
 ' BEHAVIOR
 '   Turns the silent mode of M_Main on, so that no message box opens, and shows
 '   the navigation bar. Clicks each button of each sheet in turn (ClickButton):
-'   Run FRTB-SA must give the results of the sample, Clear outputs the empty
+'   Run FRTB-ASA must give the results of the sample, Clear outputs the empty
 '   Results and Log, and Run regression test a PASS result line after a run and
-'   a FAIL one after a clear. Then runs Run FRTB-SA on Control and the
+'   a FAIL one after a clear. Then runs Run FRTB-ASA on Control and the
 '   regression test on Test_Expected again, so that both result lines are seen,
 '   and clicks the triangle that hides the bar and the one that shows it on
 '   Control.
@@ -1659,7 +1659,7 @@ Private Function ClickProblems( _
 '
 '   outputsFilled
 '     True when the last run filled the outputs, False after a clear; updated
-'     by a click on Run FRTB-SA or Clear outputs
+'     by a click on Run FRTB-ASA or Clear outputs
 '
 ' RETURNS
 '   The problems, each naming the sheet and the shape and ending with a

@@ -62,7 +62,7 @@ def test_template_saved_presentation():
     assert wb["In_Delta"]["D5"].value == "Risk class"
     for name in ("Results", "Out_Summary", "Out_RiskClass", "Out_Buckets", "Out_DRC", "Log"):
         assert wb[name]["C5"].fill.fgColor.rgb == "FF1F3864", name  # the input navy (#206)
-        assert wb[name]["C6"].value == "No results yet: press Run FRTB-SA.", name
+        assert wb[name]["C6"].value == "No results yet: press Run FRTB-ASA.", name
 
 
 def test_template_type_sizes():
