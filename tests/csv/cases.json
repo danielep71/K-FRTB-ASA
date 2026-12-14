@@ -303,6 +303,14 @@
    ]
   },
   {
+   "name": "bare_carriage_return_in_quotes",
+   "kind": "RRAO",
+   "text": "ID;Category;GrossNotional;Comment\nR1;OTHER;1;\"a\rb\"\n",
+   "expected": [
+    "CSV-SYNTAX|2|0|"
+   ]
+  },
+  {
    "name": "bare_carriage_return",
    "kind": "Delta",
    "text": "ID;RiskClass;Bucket;Qualifier;SubType;Tenor;Sensitivity;Comment\nG1;GIRR;EUR;C;YIELD;5;1;\rG2;GIRR;EUR;C;YIELD;5;1;\n",

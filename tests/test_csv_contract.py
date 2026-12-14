@@ -101,6 +101,14 @@ def test_the_length_of_a_text_is_counted_as_vba_counts_it() -> None:
     assert [finding.text() for finding in result.findings] == ["CSV-TOO-LONG|2|1|Comment"]
 
 
+def test_records_above_the_limit_are_counted_but_not_kept() -> None:
+    text = "ID;Category;GrossNotional;Comment\n" + "\n" * 1000
+    records, count = csv_contract._parse(text, 11)
+    assert (len(records), count) == (11, 1001)
+    result = csv_contract.read_bytes(text.encode(), "RRAO", max_records=10)
+    assert [finding.message for finding in result.findings] == ["The file has 1000 records; the limit is 10"]
+
+
 def test_an_unknown_kind_is_refused() -> None:
     with pytest.raises(KeyError):
         csv_contract.read_bytes(b"ID\n", "Trades")

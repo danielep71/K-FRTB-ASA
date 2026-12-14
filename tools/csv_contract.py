@@ -170,14 +170,38 @@ def _message(code: str, **values: Any) -> str:
     return str(ERRORS[code]["message"]).format(**values)
 
 
-def _parse(text: str) -> list[tuple[int, list[str]]]:
-    """The records of the text with the physical line each starts on.
+def _bare_carriage_return(text: str, i: int) -> bool:
+    """True when the character at i is a carriage return without a line feed."""
+    return text[i] == "\r" and text[i + 1:i + 2] != "\n"
+
+
+def _quoted_step(text: str, i: int, line: int, value: list[str]) -> tuple[int, int, bool]:
+    """Read one character of a quoted field: the next index, the line and
+    whether the field is closed."""
+    ch = text[i]
+    if ch == '"':
+        if text[i + 1:i + 2] == '"':
+            value.append('"')
+            return i + 2, line, False
+        return i + 1, line, True
+    if _bare_carriage_return(text, i):
+        raise _SyntaxStop(line, "A carriage return without a line feed")
+    value.append(ch)
+    return i + 1, line + (ch == "\n"), False
+
+
+def _parse(text: str, keep: int) -> tuple[list[tuple[int, list[str]]], int]:
+    """The first keep records of the text with the physical line each starts
+    on, and the number of records of the whole text.
 
     Quoting as in RFC 4180: a quoted field may hold the delimiter, a doubled
     quote and line ends. A quote inside an unquoted field, text after a closing
-    quote, a carriage return without a line feed and an unclosed quote stop
-    the parse."""
+    quote, a carriage return without a line feed, also inside a quoted field,
+    and an unclosed quote stop the parse. Records after the first keep are
+    parsed and counted but not kept, so a file of many short records cannot
+    hold more than the record limit in memory."""
     records: list[tuple[int, list[str]]] = []
+    count = 0
     fields: list[str] = []
     value: list[str] = []
     line = 1
@@ -190,34 +214,24 @@ def _parse(text: str) -> list[tuple[int, list[str]]]:
     while i < n:
         ch = text[i]
         if quoted:
-            if ch == '"':
-                if i + 1 < n and text[i + 1] == '"':
-                    value.append('"')
-                    i += 2
-                    continue
-                quoted = False
-                was_quoted = True
-                i += 1
-                continue
-            if ch == "\n":
-                line += 1
-            value.append(ch)
-            i += 1
+            i, line, closed = _quoted_step(text, i, line, value)
+            quoted, was_quoted = not closed, closed
             continue
         if ch == ";":
             fields.append("".join(value))
             value, was_quoted = [], False
             i += 1
             continue
+        if _bare_carriage_return(text, i):
+            raise _SyntaxStop(line, "A carriage return without a line feed")
         if ch == "\r":
-            if i + 1 < n and text[i + 1] == "\n":
-                i += 1
-                ch = "\n"
-            else:
-                raise _SyntaxStop(line, "A carriage return without a line feed")
+            i += 1
+            ch = "\n"
         if ch == "\n":
             fields.append("".join(value))
-            records.append((start, fields))
+            count += 1
+            if count <= keep:
+                records.append((start, fields))
             fields, value, was_quoted = [], [], False
             line += 1
             start = line
@@ -238,8 +252,10 @@ def _parse(text: str) -> list[tuple[int, list[str]]]:
         raise _SyntaxStop(quote_line, "A quoted field is not closed")
     if value or fields or was_quoted:
         fields.append("".join(value))
-        records.append((start, fields))
-    return records
+        count += 1
+        if count <= keep:
+            records.append((start, fields))
+    return records, count
 
 
 def _significant_digits(text: str) -> int:
@@ -362,7 +378,7 @@ def _first_stop(data: bytes, kind: str, names: list[str], limit_bytes: int,
     if problem or text is None:
         return [], [problem] if problem else []
     try:
-        records = _parse(text)
+        records, count = _parse(text, limit_records + 1)
     except _SyntaxStop as error:
         return [], [_finding("CSV-SYNTAX", error.line, detail=error.detail)]
     if not records or (len(records[0][1]) == 1 and records[0][1][0] == ""):
@@ -371,8 +387,8 @@ def _first_stop(data: bytes, kind: str, names: list[str], limit_bytes: int,
     if len(header) == 1 and ("," in header[0] or "\t" in header[0]):
         return [], [_finding("CSV-DELIMITER", header_line)]
     findings = _header_findings(header, header_line, names, kind)
-    if not findings and len(records) - 1 > limit_records:
-        findings = [_finding("CSV-TOO-MANY-RECORDS", count=len(records) - 1, limit=limit_records)]
+    if not findings and count - 1 > limit_records:
+        findings = [_finding("CSV-TOO-MANY-RECORDS", count=count - 1, limit=limit_records)]
     return records, findings
 
 

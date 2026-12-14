@@ -68,7 +68,7 @@ still read, and the file is accepted only when it has no finding at all.
 | --- | --- | --- |
 | `CSV-TOO-LARGE` | Structural | The file is above the size limit; it is refused before it is read |
 | `CSV-ENCODING` | Structural | The bytes are not UTF-8, the file starts with a second byte order mark, or it holds a NUL character |
-| `CSV-SYNTAX` | Structural | A quoted field is not closed, text follows a closing quote, a quote is inside an unquoted field, or a carriage return has no line feed |
+| `CSV-SYNTAX` | Structural | A quoted field is not closed, text follows a closing quote, a quote is inside an unquoted field, or a carriage return has no line feed, also inside a quoted field |
 | `CSV-EMPTY` | Structural | The file has no header line |
 | `CSV-DELIMITER` | Structural | The header is one field that holds a comma or a tab |
 | `CSV-HEADER-DUPLICATE` | Structural | A column appears more than once in the header |
