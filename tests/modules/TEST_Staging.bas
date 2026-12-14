@@ -316,8 +316,9 @@ Private Sub CheckEdits()
 '
 ' BEHAVIOR
 '   Writes a cell meant to be edited, imports again, writes the value back, puts a
-'   formula that shows nothing below the rows and on a sheet never loaded, edits again
-'   and stages with replaceEdits.
+'   formula that shows nothing below the rows and on a sheet never loaded, checks that
+'   every cell of a record is unlocked and that a changed line number or two records in
+'   another order are edits, edits again and stages with replaceEdits.
 '
 ' ERROR POLICY
 '   Raises at the first difference.
@@ -337,8 +338,12 @@ Private Sub CheckEdits()
 ' DECLARE
 '------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Staging.CheckEdits"
+    Const RECORD_COLUMNS        As Long = 5             'The line, then the four columns of In_RRAO
 
     Dim ws                      As Object       'Import_RRAO
+    Dim KeptLine                As Variant      'Line number of the first record
+    Dim FirstRecord             As Variant      'Cells of the first record
+    Dim LastRecord              As Variant      'Cells of the fourth record
 
 '------------------------------------------------------------------------------
 ' EDIT AND REFUSE
@@ -375,6 +380,30 @@ Private Sub CheckEdits()
         CheckTrue "empty formula, sheet never loaded: found", StagingHasEdits("Curvature")
         TableCell(GetSheet(SH_IMP_CURV), FIRST_ROW, 2).ClearContents
         CheckTrue "empty formula, sheet never loaded: cleared", Not StagingHasEdits("Curvature")
+
+'------------------------------------------------------------------------------
+' WHOLE RECORDS
+'------------------------------------------------------------------------------
+    'Every cell of a record is unlocked, the line too, so that a sort moves whole records (#541)
+        CheckTrue "record: line unlocked", Not TableCell(ws, FIRST_ROW, 1).Locked
+        CheckTrue "record: value unlocked", Not TableCell(ws, FIRST_ROW, 2).Locked
+        CheckTrue "record: header locked", TableCell(ws, FIRST_ROW - 1, 1).Locked
+    'A changed line number is an edit
+        KeptLine = TableCell(ws, FIRST_ROW, 1).Value
+        TableCell(ws, FIRST_ROW, 1).Value = 99
+        CheckTrue "record: changed line found", StagingHasEdits(KIND_RRAO)
+        TableCell(ws, FIRST_ROW, 1).Value = KeptLine
+        CheckTrue "record: line back", Not StagingHasEdits(KIND_RRAO)
+    'Two records in another order, as a sort leaves them, are an edit
+        FirstRecord = ws.Range(TableCell(ws, FIRST_ROW, 1), TableCell(ws, FIRST_ROW, RECORD_COLUMNS)).Value2
+        LastRecord = ws.Range(TableCell(ws, FIRST_ROW + 3, 1), TableCell(ws, FIRST_ROW + 3, RECORD_COLUMNS)).Value2
+        ws.Range(TableCell(ws, FIRST_ROW, 1), TableCell(ws, FIRST_ROW, RECORD_COLUMNS)).Value = LastRecord
+        ws.Range(TableCell(ws, FIRST_ROW + 3, 1), TableCell(ws, FIRST_ROW + 3, RECORD_COLUMNS)).Value = FirstRecord
+        CheckSame "record: moved with its line", "6", CStr(TableCell(ws, FIRST_ROW, 1).Value)
+        CheckTrue "record: other order found", StagingHasEdits(KIND_RRAO)
+        ws.Range(TableCell(ws, FIRST_ROW, 1), TableCell(ws, FIRST_ROW, RECORD_COLUMNS)).Value = FirstRecord
+        ws.Range(TableCell(ws, FIRST_ROW + 3, 1), TableCell(ws, FIRST_ROW + 3, RECORD_COLUMNS)).Value = LastRecord
+        CheckTrue "record: order back", Not StagingHasEdits(KIND_RRAO)
 
 '------------------------------------------------------------------------------
 ' REPLACE

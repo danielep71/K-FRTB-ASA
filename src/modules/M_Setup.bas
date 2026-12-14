@@ -3937,13 +3937,12 @@ Private Sub BuildStagingSheet(ByVal kind As String)
         For ColumnIndex = 2 To ColumnCount
             Headers(ColumnIndex - 1) = CStr(ColumnNames(LBound(ColumnNames) + ColumnIndex - 2))
         Next ColumnIndex
-    'Keep the columns of the values as text and unlock them down to the last row of the sheet, then
-    'lock the frame, the block and the header above the first staged row again
-        With StagingSheet.Range(TableCell(StagingSheet, 1, 2), TableCell(StagingSheet, 1, ColumnCount)).EntireColumn
-            .NumberFormat = "@"
-            .Locked = False
-        End With
-        StagingSheet.Range(TableCell(StagingSheet, 1, 2), _
+    'Keep the columns of the values as text; unlock the columns of the table, the line included so
+    'that a whole record can be sorted, down to the last row of the sheet (#541); then lock the
+    'frame, the block and the header above the first staged row again
+        StagingSheet.Range(TableCell(StagingSheet, 1, 2), TableCell(StagingSheet, 1, ColumnCount)).EntireColumn.NumberFormat = "@"
+        StagingSheet.Range(TableCell(StagingSheet, 1, 1), TableCell(StagingSheet, 1, ColumnCount)).EntireColumn.Locked = False
+        StagingSheet.Range(TableCell(StagingSheet, 1, 1), _
             TableCell(StagingSheet, STAGING_FIRST_DATA_ROW - 1, ColumnCount)).Locked = True
     'Write the frame
         ApplyFrame StagingSheet, StagingSheet.Name, "Records of the " & kind & " CSV file loaded last, kept as text. " & _
