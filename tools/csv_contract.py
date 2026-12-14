@@ -76,6 +76,16 @@ ERRORS: dict[str, dict[str, Any]] = {
     "CSV-CODE": {"structural": False, "message": "'{value}' is not one of {allowed}"},
 }
 
+# What stops a read without a finding: the VBA reader raises these messages
+FAILURES: list[dict[str, str]] = [
+    {"when": "The kind is not one of the files, with the same case",
+     "message": "Unknown kind of CSV file '{kind}': the kinds are {kinds}"},
+    {"when": "The file cannot be opened or read; the reason is the message of the system or the one below",
+     "message": "Cannot read the file '{path}': {reason}"},
+    {"when": "The read does not end at the size taken before it; it is a reason of the message above",
+     "message": "the file does not end where its size says: it has 4 GiB or more, or it changed while it was read"},
+]
+
 NUMBER_FORM = re.compile(r"-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?")
 
 
@@ -122,6 +132,7 @@ def build_contract(contracts: dict[str, Any]) -> dict[str, Any]:
         "format": FORMAT,
         "files": files,
         "errors": ERRORS,
+        "failures": FAILURES,
     }
 
 

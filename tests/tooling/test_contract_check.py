@@ -554,7 +554,8 @@ class ParameterTables(unittest.TestCase):
 
 class Stops(unittest.TestCase):
     def test_every_error_the_source_raises_is_a_rule(self) -> None:
-        written = contracts.raised(KNOWN["bodies"])
+        written = [item for item in contracts.raised(KNOWN["bodies"])
+                   if item["procedure"].split(".")[0] not in contracts.OTHER_CONTRACTS]
         self.assertEqual(len(written), 70)
         self.assertTrue(all(item["message"] for item in written))
         parameters = DATA["parameters"]
@@ -581,6 +582,13 @@ class Stops(unittest.TestCase):
                 'Err.Raise vbObjectError + ERR_APP, "LoadRrao", "[RRAO_RW] (" & SH_P_RRAO & "): no rows"')
         self.assertIn("stops of CORE_Params.LoadRrao: no message of the contract is the VBA message "
                       "'[RRAO_RW] ({}): no rows'", errors(source=source))
+
+    def test_an_error_of_the_csv_reader_belongs_to_the_csv_contract(self) -> None:
+        def source(bodies: dict[str, list[str]]) -> None:
+            bodies["CORE_CsvReader.ReadCsvFile"].append(
+                'Err.Raise vbObjectError + ERR_APP, PROC_NAME, "The file is in use"')
+        self.assertIn("CORE_CsvReader", contracts.OTHER_CONTRACTS)
+        self.assertEqual(errors(source=source), [])
 
     def test_a_rule_of_another_procedure_fails(self) -> None:
         found = errors(lambda data: data["parameters"]["other_stops"][0].update(procedure="CORE_Sheet.FindSheet"))
