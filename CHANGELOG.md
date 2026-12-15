@@ -199,6 +199,10 @@ Unreleased describe integrated work, not a published version.
 
 ### Changed
 
+- The COREP reporting templates of the alternative standardized approach are in the v1.0 scope
+  (#548), and milestone v0.8.0, until now a reserve, brings them by April 30, 2027; the due dates
+  of v0.9.0 and v1.0.0 do not change. The roadmap lists the new milestone and the new name of
+  v1.0.0, "First certified release". The workbook fills no template yet.
 - Securitizations are in the v1.0 scope (#537), revising the decision of December 11, 2026 (#471):
   CSR securitization not in and in the correlation trading portfolio (#538, #539) and their default
   risk charge (#540) come in v0.4.0. The scope records two choices: the default risk weight of a
