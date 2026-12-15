@@ -101,6 +101,17 @@ Unreleased describe integrated work, not a published version.
   copies an existing `dist\K-FRTB-ASA.xlsm` with a timestamp in its name, and builds a development
   workbook with `Build-Workbook.ps1 -RunTests -Force` (#520). It runs from a copy in the temporary
   folder, because switching the branch can rewrite the launcher while it runs.
+- The benchmark of the CRR3 profile ([record](docs/evidence/2026-12-15-benchmark-crr3.md), #488).
+  Both adapters take `--regime crr`: the Python implementation runs its EU regime with the two
+  multipliers of Delegated Regulation (EU) 2026/1221 set to 1, and the Rust engine its CRR2
+  jurisdiction, which now also takes the two securitization classes. The case adds
+  `TOTAL_WITHOUT_MULTIPLIERS` to its summary and a `crr3-coverage` variant with rows for the CRR3
+  provisions the sample leaves untouched. Neither implementation has a CRR3 parameter set; the
+  record gives, area by area, what each compares. No difference is a bug on my side: the others are
+  departures on the other side (the securitization correlations and bucket 25, the ACTP
+  other-sector bucket, the DRC maturity), parameter sets older than CRR3 (the CSR weights and γ,
+  bucket 3a, the vega table), treatments the EU regime lacks (ERM II, one inflation factor per
+  currency, the 20 CSR buckets) and two interpretations already recorded.
 - The first benchmark against an independent implementation, a Python project under the MIT
   license ([record](docs/evidence/2026-12-11-benchmark-python-mit.md), #445).
   `tools/benchmark_python_mit.py` translates the benchmark case into its inputs, runs it at a pinned

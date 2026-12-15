@@ -16,13 +16,23 @@ repository. This adapter:
 
 Run it with the Python of the environment that has the engine:
 
-    python tools/benchmark_rust_gpl.py CASE_DIR OUT_DIR [--diagnostic]
+    python tools/benchmark_rust_gpl.py CASE_DIR OUT_DIR [--regime crr] [--diagnostic]
 
---diagnostic gives the engine two of my parameters where its own differ: my
-CSR cross-bucket correlations (MAR21.57, as the three scenario matrices it
-accepts as calculation parameters) and the DRC maturity already floored at
-three months and capped at one year (MAR22.15-18). The run then checks the rest
-of the chain; the default run uses the engine as published.
+--regime picks the engine's jurisdiction: bcbs (the default) uses its BCBS
+parameter set, crr its CRR2 set (#488). The CRR2 set has the 20 CSR buckets
+of Article 325ah, without the split of bucket 10, and the CRR DRC weights; the
+case's buckets 10A and 10B go to bucket 10 and its commodity buckets 3A and
+3B to bucket 3, which are the engine's.
+
+--diagnostic gives the engine my parameters where its own differ: the DRC
+maturity already floored at three months and capped at one year (MAR22.15-18,
+CRR Article 325x(1)-(3)), and my cross-bucket correlations as the three scenario
+matrices it accepts as calculation parameters. With bcbs these are the CSR
+correlations of MAR21.57; with crr, the CSR correlations of Article 325aj, the
+ACTP correlations of Article 325al(2) with its bond/CDS basis correlation of
+99% (Article 325al(1)), and the 0% across non-ACTP securitization buckets
+(Article 325ao(1)). The run then checks the rest of the chain; the default run
+uses the engine as published.
 
 OUT_DIR receives inputs/risk.csv, results.csv and run.json (the package
 versions, the engine settings, its validation messages and the case's commit
@@ -30,7 +40,7 @@ and variant). Every value of the case has a place in the engine's input. The
 translation itself uses only the standard library and is tested in
 tests/test_benchmark_adapter_rust.py without the engine.
 
-Three translations need a word:
+These translations need a word:
 
 - Curvature: the engine derives each CVR from the row's PnL_Up and PnL_Down
   minus the risk-weighted delta on the same row (MAR21.5). The case gives
@@ -42,7 +52,19 @@ Three translations need a word:
   MAR22.13), or the position's LGD override. The maturity becomes a date
   from a fixed close-of-business date, in days of an Act/360 year, which is
   the engine's default day count, so its year fraction equals the case's
-  maturity.
+  maturity. The case names credit quality steps (Article 325y); each goes
+  in as the rating with the same weight in both parameter sets (step 1 as
+  AAA, 0.5%). ZERO_RW keeps its name: the engine knows no such rating and
+  gives it a zero weight, which is the 0% of Article 325y(2), while its JTD
+  still counts in the hedge benefit ratio.
+- Securitizations: the qualifier of a non-ACTP row is its tranche, so it
+  goes in as both the risk factor and the tranche.
+- RRAO: a category with the exotic weight is exotic, the others are other.
+  The engine has no multiplier of 0 (Delegated Regulation (EU) 2026/1221,
+  Article 495p), so with crr the positions of such a category are left out
+  and listed under not_carried.
+- Totals: the engine reports its total without the two multipliers of
+  Delegated Regulation (EU) 2026/1221, as TOTAL_WITHOUT_MULTIPLIERS.
 - FX: the engine names an FX bucket by the currency followed by the
   reporting currency, and counts only those buckets.
 """
@@ -74,16 +96,27 @@ RISK_COLUMNS = ["COB", "TradeId", "RiskCategory", "RiskClass", "RiskFactor", "Ri
 NUMERIC_COLUMNS = ["GrossJTD", "PnL_Up", "PnL_Down", *SENS_COLUMNS, "Notional"]
 BOOL_COLUMNS = ["CoveredBondReducedWeight", "FxCurvDivEligibility", "EXOTIC_RRAO", "OTHER_RRAO"]
 
-RISK_CLASS = {"GIRR": "GIRR", "CSR_NS": "CSR_nonSec", "EQ": "Equity", "COM": "Commodity",
-              "FX": "FX"}
-MEASURE_PREFIX = {"GIRR": "GIRR", "CSR_NS": "CSR nonSec", "EQ": "EQ", "COM": "Commodity",
-                  "FX": "FX"}
+RISK_CLASS = {"GIRR": "GIRR", "CSR_NS": "CSR_nonSec", "CSR_SEC_NCTP": "CSR_Sec_nonCTP",
+              "CSR_SEC_CTP": "CSR_Sec_CTP", "EQ": "Equity", "COM": "Commodity", "FX": "FX"}
+RISK_CLASS_BACK = {theirs: mine for mine, theirs in RISK_CLASS.items()}
+MEASURE_PREFIX = {"GIRR": "GIRR", "CSR_NS": "CSR nonSec", "CSR_SEC_NCTP": "CSR Sec nonCTP",
+                  "CSR_SEC_CTP": "CSR Sec CTP", "EQ": "EQ", "COM": "Commodity", "FX": "FX"}
 SUB_TYPE = {"YIELD": "Yield", "INFLATION": "Inflation", "XCCY": "XCCY", "BOND": "Bond",
             "CDS": "CDS", "SPOT": "EqSpot", "REPO": "EqRepo"}
 # The row type the engine needs to find a risk weight when the case has none.
-DEFAULT_TYPE = {"GIRR": "Yield", "CSR_NS": "Bond", "EQ": "EqSpot"}
+DEFAULT_TYPE = {"GIRR": "Yield", "CSR_NS": "Bond", "CSR_SEC_NCTP": "Bond", "CSR_SEC_CTP": "Bond",
+                "EQ": "EqSpot"}
 SENIORITY = {"SENIOR": "SeniorUnsecured", "NON_SENIOR": "NonSenior", "EQUITY": "Equity",
              "COVERED": "Covered"}
+# Credit quality steps as the ratings with the same DRC weight (MAR22.24, CRR Article 325y).
+CREDIT_QUALITY = {"CQS1": "AAA", "CQS2": "A", "CQS3": "BBB", "CQS4": "BB", "CQS5": "B",
+                  "CQS6": "CCC", "UNRATED": "Unrated", "DEFAULTED": "Defaulted"}
+# The engine's jurisdiction and bucket column for each --regime.
+JURISDICTION = {"bcbs": "BCBS", "crr": "CRR2"}
+BUCKET_COLUMN = {"bcbs": "BucketBCBS", "crr": "BucketCRR2"}
+# Case buckets the CRR2 set does not split.
+CRR2_BUCKET = {("CSR_NS", "10A"): "10", ("CSR_NS", "10B"): "10",
+               ("COM", "3A"): "3", ("COM", "3B"): "3"}
 COMPONENT = {"DELTA": "Delta", "VEGA": "Vega", "CURVATURE": "Curvature"}
 SCENARIOS = {"LOW": "Low", "MEDIUM": "Medium", "HIGH": "High"}
 RESULT_COLUMNS = ["level", "risk_class", "component", "scenario", "bucket", "name", "measure",
@@ -121,13 +154,14 @@ def _flag(settings: Mapping[str, str], key: str) -> bool:
     return settings.get(key, "FALSE").upper() == "TRUE"
 
 
-def engine_settings(settings: Mapping[str, str]) -> tuple[dict[str, str], dict[str, str]]:
+def engine_settings(settings: Mapping[str, str],
+                    regime: str = "bcbs") -> tuple[dict[str, str], dict[str, str]]:
     """The engine's build parameters and calculation parameters for the case."""
     build = {"girr_sqrt2_div": str(_flag(settings, "girr_specified_on")).lower(),  # MAR21.44
              "fx_sqrt2_div": str(_flag(settings, "fx_specified_on")).lower(),  # MAR21.88
              "DayCountConvention": "2", "DateFormat": DATE_FORMAT}
     divisor = _flag(settings, "fx_curv_divisor_on") or _flag(settings, "fx_curv_divisor_all_on")
-    calc = {"reporting_ccy": settings["reporting_ccy"], "jurisdiction": "BCBS",
+    calc = {"reporting_ccy": settings["reporting_ccy"], "jurisdiction": JURISDICTION[regime],
             "apply_fx_curv_div": str(divisor).lower()}  # MAR21.98
     return build, calc
 
@@ -170,14 +204,80 @@ def case_csr_gamma(params: Mapping[str, Mapping[str, str]], scenario: str) -> li
     return matrix
 
 
-def diagnostic_calc_params(params: Mapping[str, Mapping[str, str]]) -> dict[str, str]:
-    """My CSR gamma as the engine's calculation parameters (ndarray JSON)."""
+def rated_gamma(buckets: Mapping[str, str], rating: Mapping[str, str],
+                sector: Mapping[str, str], labels: Sequence[str],
+                settings: Mapping[str, str], scenario: str) -> list[list[float]]:
+    """γ between the given buckets, zero on the diagonal: the rating factor of the two buckets'
+    rating groups times the sector correlation of their groups (Article 325aj), in a scenario."""
+    matrix = []
+    for b in labels:
+        line = []
+        for c in labels:
+            if b == c:
+                line.append(0.0)
+                continue
+            factor = float(rating[f"{buckets[f'{b}.rating']}|{buckets[f'{c}.rating']}"])
+            medium = factor * float(sector[f"{buckets[f'{b}.group']}|{buckets[f'{c}.group']}"])
+            line.append(scenario_gamma(medium, scenario, settings))
+        matrix.append(line)
+    return matrix
+
+
+def case_csr_gamma_crr(params: Mapping[str, Mapping[str, str]], scenario: str) -> list[list[float]]:
+    """My CSR non-securitization γ for the engine's CRR2 buckets 1-20 (Article 325aj, decision
+    O3). The engine's bucket 10 takes the case's 10A, which has the group and rating group of 10B.
+    """
+    buckets = params["csr_buckets"]
+    labels = [str(b) for b in range(1, 21)]
+    labels[9] = "10A"
+    if {key.split(".")[0] for key in buckets} != set(labels) | {"10B"}:
+        raise ValueError("the case's CSR buckets are not the 20 of Article 325ah with 10A and 10B")
+    for field in ("group", "rating"):
+        if buckets[f"10A.{field}"] != buckets[f"10B.{field}"]:
+            raise ValueError(f"buckets 10A and 10B differ in {field}; the engine has one bucket 10")
+    return rated_gamma(buckets, params["csr_rating"], params["csr_sector"], labels,
+                       params["settings"], scenario)
+
+
+def case_ctp_gamma(params: Mapping[str, Mapping[str, str]], scenario: str) -> list[list[float]]:
+    """My γ for the 18 buckets of the correlation trading portfolio (Article 325al(2), Table 6)."""
+    buckets = params["csr_ctp_buckets"]
+    labels = [str(b) for b in range(1, 19)]
+    if {key.split(".")[0] for key in buckets} != set(labels):
+        raise ValueError("the case's ACTP buckets are not the 18 of Article 325ak")
+    return rated_gamma(buckets, params["csr_ctp_rating"], params["csr_sector"], labels,
+                       params["settings"], scenario)
+
+
+def _matrix(matrix: Sequence[Sequence[float]]) -> str:
+    """A square matrix as the engine's ndarray JSON."""
+    return json.dumps({"v": 1, "dim": [len(matrix), len(matrix)],
+                       "data": [value for line in matrix for value in line]})
+
+
+def diagnostic_calc_params(params: Mapping[str, Mapping[str, str]],
+                           regime: str = "bcbs") -> dict[str, str]:
+    """My correlations where the engine's differ, as its calculation parameters.
+
+    BCBS: the CSR non-securitization γ of MAR21.57. CRR: the CSR non-securitization γ of
+    Article 325aj, the ACTP γ of Article 325al(2) and its bond/CDS basis correlation of 99%
+    (Article 325al(1)), and the γ of 0% between non-ACTP securitization buckets (Article
+    325ao(1)).
+    """
     out = {}
     for scenario, label in SCENARIOS.items():
-        matrix = case_csr_gamma(params, scenario)
-        data = [value for line in matrix for value in line]
-        out[f"csr_nonsec_delta_gamma_{label.lower()}"] = json.dumps(
-            {"v": 1, "dim": [18, 18], "data": data})
+        suffix = label.lower()
+        if regime == "bcbs":
+            out[f"csr_nonsec_delta_gamma_{suffix}"] = _matrix(case_csr_gamma(params, scenario))
+            continue
+        out[f"csr_nonsec_delta_gamma_{suffix}"] = _matrix(case_csr_gamma_crr(params, scenario))
+        out[f"csr_ctp_delta_gamma_{suffix}"] = _matrix(case_ctp_gamma(params, scenario))
+        zero = float(params["csr_sec"]["GAMMA"])
+        size = len({key.split(".")[0] for key in params["csr_sec_buckets"]})
+        out[f"csr_sec_nonctp_delta_gamma_{suffix}"] = _matrix(
+            [[0.0 if b == c else zero for c in range(size)] for b in range(size)])
+    if regime != "bcbs":
+        out["csr_ctp_diff_basis_rho_base"] = params["csr_ctp"]["RHO_BASIS"]
     return out
 
 
@@ -224,6 +324,8 @@ def _base(row: Row, risk_class: str, category: str, reporting_ccy: str) -> dict[
         out["RiskFactorType"] = SUB_TYPE.get(sub_type, sub_type)
     else:
         out["RiskFactorType"] = DEFAULT_TYPE.get(case_class, "")
+    if case_class == "CSR_SEC_NCTP":  # the case's qualifier is the tranche (MAR21.68)
+        out["Tranche"] = row["qualifier"]
     if case_class == "FX":
         pair = f"{bucket}{reporting_ccy}"
         out["BucketBCBS"] = pair
@@ -327,17 +429,35 @@ def drc_rows(case_dir: Path, params: Mapping[str, Mapping[str, str]],
         rows.append({"COB": COB.strftime(DATE_FORMAT), "TradeId": row["id"],
                      "RiskCategory": "DRC", "RiskClass": "DRC_nonSec", "RiskFactor": row["obligor"],
                      "RiskFactorType": SENIORITY[row["seniority"]],
-                     "CreditQuality": row["credit_quality"], "BucketBCBS": row["bucket"],
+                     "CreditQuality": CREDIT_QUALITY.get(row["credit_quality"],
+                                                         row["credit_quality"]),
+                     "BucketBCBS": row["bucket"],
                      "MaturityDate": maturity_date(maturity),
                      "GrossJTD": repr(scaled_jtd(jtd, maturity))})
     return rows
 
 
-def rrao_rows(case_dir: Path) -> list[dict[str, object]]:
-    return [{"COB": COB.strftime(DATE_FORMAT), "TradeId": row["id"], "RiskCategory": "RRAO",
-             "RiskClass": "RRAO", "EXOTIC_RRAO": str(row["category"] == "EXOTIC").lower(),
-             "OTHER_RRAO": str(row["category"] == "OTHER").lower(),
-             "Notional": row["gross_notional"]} for row in read_csv(case_dir / "rrao.csv")]
+def rrao_rows(case_dir: Path, params: Mapping[str, Mapping[str, str]],
+              regime: str = "bcbs") -> tuple[list[dict[str, object]], list[str]]:
+    """RRAO positions: a category with the exotic weight is exotic, the others are other.
+
+    The engine has no multiplier of 0 (Delegated Regulation (EU) 2026/1221, Article 495p), so
+    under --regime crr the positions of such a category are left out and listed. A case
+    exported before the CRR3 move has no multiplier table; its categories count as 1.
+    """
+    weight, multiplier = params["rrao_rw"], params.get("rrao_multiplier", {})
+    rows: list[dict[str, object]] = []
+    left_out = []
+    for row in read_csv(case_dir / "rrao.csv"):
+        if regime == "crr" and float(multiplier.get(row["category"], 1)) == 0.0:
+            left_out.append(f"{row['id']}: RRAO category {row['category']} has a multiplier of 0")
+            continue
+        exotic = weight[row["category"]] == weight["EXOTIC"]
+        rows.append({"COB": COB.strftime(DATE_FORMAT), "TradeId": row["id"],
+                     "RiskCategory": "RRAO", "RiskClass": "RRAO",
+                     "EXOTIC_RRAO": str(exotic).lower(), "OTHER_RRAO": str(not exotic).lower(),
+                     "Notional": row["gross_notional"]})
+    return rows, left_out
 
 
 def present_buckets(case_dir: Path) -> set[tuple[str, str, str]]:
@@ -350,19 +470,28 @@ def present_buckets(case_dir: Path) -> set[tuple[str, str, str]]:
     return present
 
 
-def write_inputs(case_dir: Path, out_dir: Path, diagnostic: bool = False) -> dict[str, Any]:
+def crr2_bucket(row: Mapping[str, object]) -> str:
+    """The engine's CRR2 bucket for a risk-table row."""
+    bucket = str(row.get("BucketBCBS", ""))
+    case_class = RISK_CLASS_BACK.get(str(row.get("RiskClass", "")), "")
+    return CRR2_BUCKET.get((case_class, bucket), bucket)
+
+
+def write_inputs(case_dir: Path, out_dir: Path, diagnostic: bool = False,
+                 regime: str = "bcbs") -> dict[str, Any]:
     """Write the engine's risk table; return what the run needs."""
     params = read_params(case_dir)
     settings = params["settings"]
-    build, calc = engine_settings(settings)
+    build, calc = engine_settings(settings, regime)
     if diagnostic:
-        calc.update(diagnostic_calc_params(params))
-    rows = (risk_rows(case_dir, settings) + drc_rows(case_dir, params, diagnostic)
-            + rrao_rows(case_dir))
-    for row in rows:  # the published build also requires its CRR2 bucket; BCBS ignores it
-        row["BucketCRR2"] = row.get("BucketBCBS", "")
+        calc.update(diagnostic_calc_params(params, regime))
+    rrao, left_out = rrao_rows(case_dir, params, regime)
+    rows = risk_rows(case_dir, settings) + drc_rows(case_dir, params, diagnostic) + rrao
+    for row in rows:  # the published build requires both bucket columns; BCBS ignores the CRR2 one
+        row["BucketCRR2"] = crr2_bucket(row)
     write_csv(out_dir / "inputs" / "risk.csv", RISK_COLUMNS, rows)
-    return {"build_params": build, "calc_params": calc, "not_carried": unmapped_rows(case_dir)}
+    return {"build_params": build, "calc_params": calc, "regime": regime,
+            "not_carried": unmapped_rows(case_dir) + left_out}
 
 
 # --------------------------------------------------------------------------
@@ -433,6 +562,7 @@ def run_engine(out_dir: Path, run: Mapping[str, Any], case_classes: Sequence[str
     pl = importlib.import_module("polars")
     calc = run["calc_params"]
     reporting_ccy = calc["reporting_ccy"]
+    column = BUCKET_COLUMN[run.get("regime", "bcbs")]
     schema = {column: pl.Utf8 for column in RISK_COLUMNS}
     schema.update({column: pl.Float64 for column in NUMERIC_COLUMNS})
     frame = pl.read_csv(out_dir / "inputs" / "risk.csv", schema=schema)
@@ -455,9 +585,9 @@ def run_engine(out_dir: Path, run: Mapping[str, Any], case_classes: Sequence[str
         engine_class = RISK_CLASS[case_class]
         buckets = bucket_requests(case_class)
         names = sorted({name for *_, name in buckets})
-        for item in _compute(dataset, names, ["BucketBCBS"], [_eq("RiskClass", engine_class)],
+        for item in _compute(dataset, names, [column], [_eq("RiskClass", engine_class)],
                              calc):
-            bucket = case_bucket(case_class, str(item["BucketBCBS"]), reporting_ccy)
+            bucket = case_bucket(case_class, str(item[column]), reporting_ccy)
             for component, scenario, measure, name in buckets:
                 if (case_class, component, bucket) in present and item.get(name) is not None:
                     rows.append(_row("bucket", measure, item[name], risk_class=case_class,
@@ -483,7 +613,7 @@ def run_engine(out_dir: Path, run: Mapping[str, Any], case_classes: Sequence[str
     summary = {"SBM_LOW": "SBM Charge Low", "SBM_MEDIUM": "SBM Charge Medium",
                "SBM_HIGH": "SBM Charge High", "SBM": "SBM Charge",
                "DRC_NONSEC": "DRC nonSec CapitalCharge", "RRAO": "RRAO Charge",
-               "TOTAL": "SA Charge"}
+               "TOTAL_WITHOUT_MULTIPLIERS": "SA Charge"}
     values = _compute(dataset, list(summary.values()), [], [], calc)[0]
     rows += [_row("summary", measure, values[name]) for measure, name in summary.items()]
     scenarios = {scenario: float(values[f"SBM Charge {label}"])
@@ -530,11 +660,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0] if __doc__ else None)
     parser.add_argument("case_dir", type=Path, help="folder written by tools/export_benchmark_case.py")
     parser.add_argument("out_dir", type=Path, help="folder for the engine's input and results")
+    parser.add_argument("--regime", choices=sorted(JURISDICTION), default="bcbs",
+                        help="the engine's parameter set: BCBS, or CRR2 for a CRR3 case")
     parser.add_argument("--diagnostic", action="store_true",
                         help="pass my CSR gamma and the floored and capped DRC maturity")
     args = parser.parse_args(argv)
     manifest = json.loads((args.case_dir / "manifest.json").read_text(encoding="utf-8"))
-    run = write_inputs(args.case_dir, args.out_dir, args.diagnostic)
+    run = write_inputs(args.case_dir, args.out_dir, args.diagnostic, args.regime)
     run["diagnostic"] = args.diagnostic
     classes = sorted({row["risk_class"] for name in ("delta.csv", "vega.csv", "curvature.csv")
                       for row in mapped(read_csv(args.case_dir / name))}, key=list(RISK_CLASS).index)

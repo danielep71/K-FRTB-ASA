@@ -55,14 +55,20 @@ def test_every_case_row_is_translated_once(case, risk):
     assert all(row["BucketCRR2"] == row["BucketBCBS"] for row in rows)
 
 
-def test_rows_of_an_unmapped_risk_class_are_listed_as_not_carried(case, tmp_path):
-    # The adapter maps the risk classes of the benchmark (#446); the securitizations came later (#538, #539)
+def test_securitization_rows_are_carried_with_their_tranche(case, risk, tmp_path):
+    # #488: the engine has both securitization classes; a non-ACTP qualifier is the tranche
+    by_id, _ = risk
     info = adapter.write_inputs(case, tmp_path)
-    unmapped = [(row["id"], row["risk_class"]) for name in ("delta.csv", "vega.csv", "curvature.csv")
-                for row in read_csv(case / name) if row["risk_class"] in ("CSR_SEC_NCTP", "CSR_SEC_CTP")]
-    assert unmapped
-    assert info["not_carried"] == [f"{name}: risk class {risk_class} (not mapped)" for name, risk_class in unmapped]
-    assert not any(key[0] in ("CSR_SEC_NCTP", "CSR_SEC_CTP") for key in adapter.present_buckets(case))
+    assert info["not_carried"] == [] and info["regime"] == "bcbs"
+    sec = [row for name in ("delta.csv", "vega.csv", "curvature.csv") for row in read_csv(case / name)
+           if row["risk_class"] in ("CSR_SEC_NCTP", "CSR_SEC_CTP")]
+    assert {row["risk_class"] for row in sec} == {"CSR_SEC_NCTP", "CSR_SEC_CTP"}
+    for row in sec:
+        out = by_id[row["id"]]
+        assert out["RiskClass"] == adapter.RISK_CLASS[row["risk_class"]]
+        assert out["RiskFactor"] == row["qualifier"]
+        assert out["Tranche"] == (row["qualifier"] if row["risk_class"] == "CSR_SEC_NCTP" else "")
+    assert ("CSR_SEC_NCTP", "DELTA", "25") in adapter.present_buckets(case)
 
 
 def test_sensitivities_go_to_the_tenor_column_or_spot(risk):
@@ -227,6 +233,59 @@ def test_rrao_rows_flag_their_category(risk):
     assert by_id["R002"]["Notional"] == "20000000.0"
 
 
+@pytest.fixture(scope="module")
+def coverage(tmp_path_factory):
+    out = tmp_path_factory.mktemp("coverage")
+    export.export(out, variant="crr3-coverage")
+    return out
+
+
+def test_crr_leaves_out_the_rrao_categories_with_a_multiplier_of_zero(coverage):
+    # Delegated Regulation (EU) 2026/1221, Article 495p; the engine has no such multiplier
+    params = adapter.read_params(coverage)
+    bcbs, left_out = adapter.rrao_rows(coverage, params)
+    assert left_out == [] and {row["TradeId"] for row in bcbs} >= {"B20", "B21", "B22"}
+    flags = {row["TradeId"]: (row["EXOTIC_RRAO"], row["OTHER_RRAO"]) for row in bcbs}
+    assert flags["B20"] == ("false", "true") and flags["B21"] == ("true", "false")
+    crr, left_out = adapter.rrao_rows(coverage, params, "crr")
+    assert [row["TradeId"] for row in crr] == ["R001", "R002", "R003"]
+    assert left_out == [f"{row_id}: RRAO category {category} has a multiplier of 0"
+                        for row_id, category in (("B20", "BERMUDAN"), ("B21", "REALIZED_VOL"),
+                                                 ("B22", "EXOTIC_HEDGE"))]
+
+
+def test_rrao_categories_count_as_1_without_a_multiplier_table(coverage):
+    # a case exported before the CRR3 move has only rrao_rw
+    params = {table: values for table, values in adapter.read_params(coverage).items()
+              if table != "rrao_multiplier"}
+    for regime in ("bcbs", "crr"):
+        rows, left_out = adapter.rrao_rows(coverage, params, regime)
+        assert left_out == [] and {row["TradeId"] for row in rows} >= {"B20", "B21", "B22"}
+
+def test_crr_runs_on_the_crr2_buckets(coverage, tmp_path):
+    info = adapter.write_inputs(coverage, tmp_path, regime="crr")
+    assert info["calc_params"]["jurisdiction"] == "CRR2" and info["regime"] == "crr"
+    rows = {row["TradeId"]: row for row in read_csv(tmp_path / "inputs" / "risk.csv")}
+    assert (rows["B08"]["BucketBCBS"], rows["B08"]["BucketCRR2"]) == ("10A", "10")
+    assert (rows["B09"]["BucketBCBS"], rows["B09"]["BucketCRR2"]) == ("10B", "10")
+    assert (rows["B14"]["BucketBCBS"], rows["B14"]["BucketCRR2"]) == ("3A", "3")
+    assert (rows["B16"]["BucketBCBS"], rows["B16"]["BucketCRR2"]) == ("3B", "3")
+    assert rows["B10"]["BucketCRR2"] == "9" and rows["B06"]["BucketCRR2"] == "DKKEUR"
+
+
+def test_credit_quality_steps_go_in_as_the_rating_of_the_same_weight(coverage, risk):
+    # CRR Article 325y(1); ZERO_RW keeps its name, which the engine weighs at 0
+    by_id, _ = risk
+    drc = {row["id"]: row["credit_quality"] for row in read_csv(coverage / "drc.csv")}
+    rows = {row["TradeId"]: row for row in adapter.drc_rows(coverage, adapter.read_params(coverage))}
+    expected = {"CQS1": "AAA", "CQS2": "A", "CQS3": "BBB", "CQS4": "BB", "CQS5": "B", "CQS6": "CCC",
+                "UNRATED": "Unrated", "DEFAULTED": "Defaulted", "ZERO_RW": "ZERO_RW"}
+    assert set(drc.values()) >= {"CQS1", "CQS2", "CQS5", "DEFAULTED", "UNRATED", "ZERO_RW"}
+    for row_id, quality in drc.items():
+        assert rows[row_id]["CreditQuality"] == expected[quality]
+    assert by_id["J001"]["CreditQuality"] == "ZERO_RW"
+
+
 def test_engine_settings_follow_the_case():
     settings = {"reporting_ccy": "EUR", "girr_specified_on": "TRUE", "fx_specified_on": "FALSE",
                 "fx_curv_divisor_on": "TRUE", "fx_curv_divisor_all_on": "FALSE"}
@@ -234,6 +293,8 @@ def test_engine_settings_follow_the_case():
     assert build["girr_sqrt2_div"] == "true" and build["fx_sqrt2_div"] == "false"
     assert build["DayCountConvention"] == "2"
     assert calc == {"reporting_ccy": "EUR", "jurisdiction": "BCBS", "apply_fx_curv_div": "true"}
+    _, calc = adapter.engine_settings(settings, "crr")
+    assert calc["jurisdiction"] == "CRR2"
 
 
 # MAR21.51-57 as the case of #446 held them: (quality, group, type) of buckets 1-18.
@@ -289,6 +350,38 @@ def test_case_csr_gamma_refuses_the_crr_buckets(case):
     # Since #472 the sample's CSR follows CRR Article 325ah (20 buckets, 10A and 10B).
     with pytest.raises(ValueError, match="not the 18 of MAR21.51"):
         adapter.case_csr_gamma(adapter.read_params(case), "MEDIUM")
+
+
+def test_case_csr_gamma_crr_follows_article_325aj(case, mar_params):
+    params = adapter.read_params(case)
+    medium = adapter.case_csr_gamma_crr(params, "MEDIUM")
+    assert len(medium) == 20 and all(medium[i][i] == 0.0 for i in range(20))
+    rating, sector = params["csr_rating"], params["csr_sector"]
+    # bucket 1 (ANY) and bucket 19 (IDX_IG): 50% under decision O3, times the sector of Table 5
+    assert medium[0][18] == pytest.approx(float(rating["ANY|IDX_IG"]) * float(sector["1|19"]))
+    assert float(rating["ANY|IDX_IG"]) == 0.5
+    # the engine's bucket 10 is the case's 10A: same group as bucket 9, both steps 1 to 3
+    assert medium[8][9] == pytest.approx(float(sector["9|9"]))
+    assert all(medium[17][j] == 0.0 for j in range(20))  # bucket 18, the other sector
+    with pytest.raises(ValueError, match="not the 20 of Article 325ah"):
+        adapter.case_csr_gamma_crr(mar_params, "MEDIUM")
+
+
+def test_crr_diagnostic_passes_my_csr_and_securitization_correlations(case):
+    params = adapter.read_params(case)
+    calc = adapter.diagnostic_calc_params(params, "crr")
+    for name, size in (("csr_nonsec", 20), ("csr_ctp", 18), ("csr_sec_nonctp", 25)):
+        for label in ("low", "medium", "high"):
+            matrix = json.loads(calc[f"{name}_delta_gamma_{label}"])
+            assert matrix["dim"] == [size, size]
+    nctp = json.loads(calc["csr_sec_nonctp_delta_gamma_medium"])
+    assert set(nctp["data"]) == {0.0}  # Article 325ao(1)
+    assert calc["csr_ctp_diff_basis_rho_base"] == params["csr_ctp"]["RHO_BASIS"] == "0.99"
+    ctp = json.loads(calc["csr_ctp_delta_gamma_medium"])["data"]
+    # buckets 1 and 11 of Table 6: different credit quality categories, 50% times the sector
+    sector = params["csr_sector"]
+    groups = params["csr_ctp_buckets"]
+    assert ctp[0 * 18 + 10] == pytest.approx(0.5 * float(sector[f"{groups['1.group']}|{groups['11.group']}"]))
 
 
 def test_diagnostic_parameters_are_ndarray_json(mar_params):

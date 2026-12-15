@@ -11,8 +11,9 @@ It does not certify either side: agreement shows that two readings match.
 
 `python3 tools/export_benchmark_case.py OUT_DIR` writes the case from the
 committed template. `--variant invalid-rows` applies the invalid-row variant of
-the acceptance checks first, and `--workbook PATH` reads another workbook,
-`.xlsx` or `.xlsm`. The case is read through the reference, so the inputs are
+the acceptance checks first, `--variant crr3-coverage` adds rows for the CRR3
+provisions the sample leaves untouched (#488), and `--workbook PATH` reads
+another workbook, `.xlsx` or `.xlsm`. The case is read through the reference, so the inputs are
 the values the run reads, and the results are the reference's. Those results
 reconcile with the VBA engine on the same workbook.
 
@@ -48,27 +49,29 @@ securitization tranche entered in two buckets (CRR Article 325aa(5)).
 | `risk_class` | `capital` per risk class, component (`DELTA`, `VEGA`, `CURVATURE`) and scenario (`LOW`, `MEDIUM`, `HIGH`). The note `ALT_SB` marks the alternative S<sub>b</sub> of MAR21.4(5)(b) |
 | `bucket` | `K_b`, `S_b` and `risk_factors` per risk class, component, scenario and bucket. The note gives the curvature side (`UP`, `DOWN`), `OTHER` and `ALT_SB` |
 | `drc_obligor`, `drc_bucket` | Net long and short JTD and risk weight per obligor (the note is its credit quality); net JTDs, HBR, weighted sums and charge per bucket |
-| `summary` | `SBM_LOW`, `SBM_MEDIUM`, `SBM_HIGH`, `SBM_SCENARIO`, `SBM`, `SBM_AFTER_MULTIPLIER`, `DRC_NONSEC`, `RRAO_BEFORE_MULTIPLIER`, `RRAO`, `TOTAL_BEFORE_MULTIPLIER`, `TOTAL` |
+| `summary` | `SBM_LOW`, `SBM_MEDIUM`, `SBM_HIGH`, `SBM_SCENARIO`, `SBM`, `SBM_AFTER_MULTIPLIER`, `DRC_NONSEC`, `RRAO_BEFORE_MULTIPLIER`, `RRAO`, `TOTAL_BEFORE_MULTIPLIER`, `TOTAL`, and `TOTAL_WITHOUT_MULTIPLIERS`: `SBM` plus the DRC plus `RRAO`, without the two multipliers of Delegated Regulation (EU) 2026/1221 (Articles 495s(1) and 495v), the total the other implementations report |
 
 `tests/test_benchmark_case.py` checks every file and column, that the results
 equal the reference run, and that the reference run on the exported inputs
-alone gives the same results. This holds for the sample and for the variant.
+alone gives the same results. This holds for the sample and for both
+variants.
 
 ## How I compare
 
 1. **Scope first.** I record which risk classes, components, DRC and RRAO
    treatments and which parameter set (BCBS MAR21-MAR23, CRR3, another
    jurisdiction) the other implementation has. I compare only the overlap, and
-   I run it with the BCBS parameters when it offers a choice.
+   I run it with the parameter set closest to the CRR3 when it offers a
+   choice (`--regime crr` of both adapters). Its BCBS set compares only the
+   areas that still follow MAR.
 2. **An adapter per implementation.** The adapter translates the case into its
    input format and reads its output back into the levels above. It lives in
    `tools/`, and the record of its run links it with the steps to repeat it.
    `tools/compare_benchmark.py` then compares the two results files with the
-   tolerance below. An adapter maps the risk classes it was written for: the
-   rows of another class, such as `CSR_SEC_NCTP` and `CSR_SEC_CTP` since #538
-   and #539, stay out of its
-   inputs and are listed under `not_carried` in its `run.json`, and their
-   results show as only in mine. The other
+   tolerance below. An adapter maps the risk classes the other side can
+   take: the rows of another class, such as the securitizations for the
+   Python implementation, stay out of its inputs and are listed under
+   `not_carried` in its `run.json`, and their results show as only in mine. The other
    implementation is installed in its own environment at an exact version or
    commit. It is never a dependency of this repository, and its code is never
    copied here.
@@ -87,11 +90,11 @@ Every difference beyond the tolerance gets exactly one class and a reason:
 
 | Class | Meaning | What follows |
 | --- | --- | --- |
-| Bug on my side | My reading or my code is wrong against the MAR text | A `bug` issue, fixed in the reference and the VBA with a hand-calculated test |
-| Interpretation | The text allows both readings; I cite the MAR paragraph and the FAQ, if any | Recorded in the [methodology](methodology.md) when it is a decision I keep |
+| Bug on my side | My reading or my code is wrong against the regulatory text (the CRR; MAR for the runs before #472) | A `bug` issue, fixed in the reference and the VBA with a hand-calculated test |
+| Interpretation | The text allows both readings; I cite the CRR article, or the MAR paragraph and the FAQ | Recorded in the [methodology](methodology.md) when it is a decision I keep |
 | Parameters | A risk weight, correlation or other value differs (version or jurisdiction) | Recorded with both values; compared again with matching parameters when the other side allows it |
 | Scope | One side does not implement the treatment | Recorded; the overlap is compared without it |
-| Other side | The other implementation departs from the MAR text | Recorded with the paragraph; reported to its authors when its license and channels allow |
+| Other side | The other implementation departs from the regulatory text | Recorded with the paragraph; reported to its authors when its license and channels allow |
 
 ## Records
 
@@ -107,6 +110,7 @@ gives:
 | --- | --- | --- |
 | Independent Python implementation, MIT license | #445 | [December 11, 2026](evidence/2026-12-11-benchmark-python-mit.md): one bug on my side, fixed in #458, after which the sample matches at every level; one interpretation |
 | Independent Rust/Python engine, GPL v3 | #446 | [December 11, 2026](evidence/2026-12-11-benchmark-rust-gpl.md): no bug on my side; three departures on the other side (the CSR γ table, the other-sector `S_b`, the DRC maturity floor and cap) and two interpretations; with my CSR γ and the floored and capped maturity, the sample matches at every level but one reported `S_b` |
+| Both, with CRR parameters (the Python EU regime, the Rust CRR2 set) | #488 | [December 15, 2026](evidence/2026-12-15-benchmark-crr3.md): no bug on my side, on the sample and two variants; the record gives the CRR3 coverage area by area. Departures on the other side in the securitizations, the DRC maturity and one reported `S_b`; parameter sets older than CRR3 for the CSR weights and γ, the commodity bucket 3a and the vega table; no ERM II and one factor per inflation curve in the EU regime; two interpretations |
 
 ### After the move to CRR3
 
@@ -119,6 +123,11 @@ engine change these results are no longer directly comparable with the
 engine. A later run on the BCBS parameters compares only the areas that still
 follow MAR, and the record says which.
 
-The CRR3 profile gets a benchmark of its own before v1.0, against an
-implementation run with CRR3 parameters; an issue tracks it once #472 is
-done.
+The CRR3 profile has a benchmark of its own (#488,
+[record](evidence/2026-12-15-benchmark-crr3.md)). Neither implementation has
+a CRR3 parameter set, so I ran each with its closest set and recorded, area
+by area, what it compares. What neither covers stays checked only by my
+reference and the hand-calculated tests: the CSR non-securitization
+correlations as published, bucket 25 of the securitizations not in the
+ACTP, the other-sector bucket of the ACTP, the DRC securitization, the
+separate commodity buckets 3a and 3b, and the vega table to the last digit.
