@@ -222,13 +222,14 @@ def drc_rows(case_dir: Path) -> tuple[list[dict[str, object]], list[str]]:
 
 def rrao_rows(case_dir: Path) -> list[dict[str, object]]:
     """RRAO positions: a category with the exotic weight is exotic, the others are other; a
-    category with a multiplier of 0 (Article 495p) is exempt, which the EU regime applies."""
+    category with a multiplier of 0 (Article 495p) is exempt, which the EU regime applies. A
+    case exported before the CRR3 move has no multiplier table; its categories count as 1."""
     params = read_params(case_dir)
-    weight, multiplier = params["rrao_rw"], params["rrao_multiplier"]
+    weight, multiplier = params["rrao_rw"], params.get("rrao_multiplier", {})
     return [{"position_id": row["id"], "description": row["id"],
              "rrao_type": "Exotic" if weight[row["category"]] == weight["EXOTIC"] else "Other",
              "notional": row["gross_notional"],
-             "eu_exempt": float(multiplier[row["category"]]) == 0.0}
+             "eu_exempt": float(multiplier.get(row["category"], 1)) == 0.0}
             for row in read_csv(case_dir / "rrao.csv")]
 
 

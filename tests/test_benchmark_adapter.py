@@ -165,6 +165,13 @@ def test_rrao_categories_go_by_weight_and_multiplier(coverage):
     assert (rows["B22"]["rrao_type"], rows["B22"]["eu_exempt"]) == ("Exotic", True)
 
 
+def test_rrao_categories_count_as_1_without_a_multiplier_table(coverage, tmp_path):
+    # a case exported before the CRR3 move has only rrao_rw
+    rows = [row for row in read_csv(coverage / "params.csv") if row["table"] != "rrao_multiplier"]
+    adapter.write_csv(tmp_path / "params.csv", export.PARAMS_COLUMNS, rows)
+    (tmp_path / "rrao.csv").write_bytes((coverage / "rrao.csv").read_bytes())
+    assert not any(row["eu_exempt"] for row in adapter.rrao_rows(tmp_path))
+
 def test_lgd_override_is_listed_as_not_carried(tmp_path):
     columns = ["id", "obligor", "bucket", "credit_quality", "seniority", "notional", "market_value",
                "maturity", "lgd"]

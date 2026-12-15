@@ -254,6 +254,14 @@ def test_crr_leaves_out_the_rrao_categories_with_a_multiplier_of_zero(coverage):
                                                  ("B22", "EXOTIC_HEDGE"))]
 
 
+def test_rrao_categories_count_as_1_without_a_multiplier_table(coverage):
+    # a case exported before the CRR3 move has only rrao_rw
+    params = {table: values for table, values in adapter.read_params(coverage).items()
+              if table != "rrao_multiplier"}
+    for regime in ("bcbs", "crr"):
+        rows, left_out = adapter.rrao_rows(coverage, params, regime)
+        assert left_out == [] and {row["TradeId"] for row in rows} >= {"B20", "B21", "B22"}
+
 def test_crr_runs_on_the_crr2_buckets(coverage, tmp_path):
     info = adapter.write_inputs(coverage, tmp_path, regime="crr")
     assert info["calc_params"]["jurisdiction"] == "CRR2" and info["regime"] == "crr"

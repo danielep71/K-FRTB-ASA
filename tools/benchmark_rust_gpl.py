@@ -442,13 +442,14 @@ def rrao_rows(case_dir: Path, params: Mapping[str, Mapping[str, str]],
     """RRAO positions: a category with the exotic weight is exotic, the others are other.
 
     The engine has no multiplier of 0 (Delegated Regulation (EU) 2026/1221, Article 495p), so
-    under --regime crr the positions of such a category are left out and listed.
+    under --regime crr the positions of such a category are left out and listed. A case
+    exported before the CRR3 move has no multiplier table; its categories count as 1.
     """
-    weight, multiplier = params["rrao_rw"], params["rrao_multiplier"]
+    weight, multiplier = params["rrao_rw"], params.get("rrao_multiplier", {})
     rows: list[dict[str, object]] = []
     left_out = []
     for row in read_csv(case_dir / "rrao.csv"):
-        if regime == "crr" and float(multiplier[row["category"]]) == 0.0:
+        if regime == "crr" and float(multiplier.get(row["category"], 1)) == 0.0:
             left_out.append(f"{row['id']}: RRAO category {row['category']} has a multiplier of 0")
             continue
         exotic = weight[row["category"]] == weight["EXOTIC"]
