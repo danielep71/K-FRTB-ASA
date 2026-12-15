@@ -49,11 +49,13 @@ practitioners, developers, validators, researchers and educators.
 
 On December 11, 2026 I decided three questions of the scope that v1.0 will
 certify (#471). On December 14, 2026 I revised the first: securitizations
-enter v1.0 (#537).
+enter v1.0 (#537). On December 15, 2026 I added a fourth: the COREP reporting
+templates enter v1.0 (#548).
 
 | Question | Decision | Consequence |
 | --- | --- | --- |
 | Securitizations | **In v1.0, since December 14, 2026 (#537).** On December 11 I had excluded them (#471); I revised it so that the certified engine covers the whole alternative standardized approach of Chapter 1a. Three steps bring them: CSR securitization not in the ACTP (#538), CSR securitization in the ACTP (#539) and the default risk charge for securitizations (#540). | #538 and #539 are merged: `CSR_SEC_NCTP` and `CSR_SEC_CTP` rows are calculated. With #540 the securitization DRC positions go on their own sheet, `In_DRC_SEC`, outside and inside the ACTP; `In_DRC` stays for non-securitizations, so do not enter a securitization there. The CSV import of `In_DRC_SEC` comes with the second part of #540. |
+| COREP reporting templates | **In v1.0, since December 15, 2026 (#548).** The workbook will fill the COREP templates of the alternative standardized approach from the outputs of the certified engine. Milestone v0.8.0 brings them. | The workbook fills no template yet. The issues of v0.8.0 identify the templates and the version of the reporting framework in force, map every cell to an output and a source, and add the expected values and the Excel evidence, as for the rest of v1.0. |
 | Regulatory profile | **The EU CRR3 only.** The certified engine follows the alternative standardized approach of the CRR as amended by CRR3 ([sources](#crr3-sources)). | The Basel MAR21-MAR23 standard stays a reference that the CRR follows, not a profile I certify. #472 moved the engine, its parameters and the reference from MAR to CRR3; the [differences](crr3-differences.md) are listed one by one. |
 | Engine platform | **The Excel/VBA workbook.** The certified engine is the VBA of the workbook built from `src/workbook` and `src/modules`. | The Python reference (`tests/frtb_reference.py`) stays an independent source of expected values, never the engine. The supported Excel hosts are still to be recorded. |
 
@@ -238,7 +240,8 @@ respected.
 
 The prototype is an evaluation tool and supports no regulatory
 reporting or production capital determination. Internal-model calculations,
-pricing engines, live market-data ingestion and regulatory reporting templates
-are outside the approved prototype scope. The [project website](WEBSITE.md)
+pricing engines and live market-data ingestion are outside the approved
+prototype scope. The COREP reporting templates enter v1.0 with milestone
+v0.8.0 (#548); until then the workbook fills none. The [project website](WEBSITE.md)
 describes the project; it does not run the engine. Additional
 capabilities require their own explicit scope and validation work.
