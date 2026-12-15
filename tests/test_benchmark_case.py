@@ -90,6 +90,26 @@ def test_results_equal_the_reference_run(case):
         assert (written if isinstance(value, str) else float(written)) == value
 
 
+def test_the_total_without_multipliers_is_sbm_plus_drc_plus_rrao(case):
+    # #488: the other implementations report their totals without the two multipliers of
+    # Delegated Regulation (EU) 2026/1221 (Articles 495s(1) and 495v)
+    out, _, _, result = case
+    _, rows = read_csv(out / "results.csv")
+    values = {r[6]: float(r[7]) for r in rows if r[0] == "summary" and r[6] != "SBM_SCENARIO"}
+    summary = result["summary"]
+    assert values["TOTAL_WITHOUT_MULTIPLIERS"] == summary["SBM"] + summary["DRC"] + summary["RRAO"]
+    assert values["TOTAL_WITHOUT_MULTIPLIERS"] > values["TOTAL"]
+
+
+def test_the_crr3_coverage_variant_adds_its_rows_and_leaves_none_out(tmp_path):
+    manifest = export.export(tmp_path, variant="crr3-coverage")
+    assert all(not ids for ids in manifest["rejected"].values())
+    sheets = {"In_Delta": "delta", "In_Vega": "vega", "In_DRC": "drc", "In_RRAO": "rrao"}
+    for sheet, rows in export.CRR3_COVERAGE_ROWS.items():
+        _, written = read_csv(tmp_path / f"{sheets[sheet]}.csv")
+        assert {row[0] for row in rows} <= {row[0] for row in written}, sheet
+
+
 def test_the_inputs_alone_give_the_same_results(case):
     out, _, p, result = case
     inputs = {sheet: [[as_input(v) for v in row] for row in read_csv(out / f"{sheet}.csv")[1]]

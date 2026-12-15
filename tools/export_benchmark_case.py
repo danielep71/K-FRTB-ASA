@@ -22,6 +22,7 @@ method that compares the case is docs/benchmark.md.
 Usage:
     python3 tools/export_benchmark_case.py OUT_DIR
     python3 tools/export_benchmark_case.py OUT_DIR --variant invalid-rows
+    python3 tools/export_benchmark_case.py OUT_DIR --variant crr3-coverage
     python3 tools/export_benchmark_case.py OUT_DIR --workbook path/to/run.xlsm
 """
 
@@ -47,7 +48,43 @@ import frtb_reference as ref  # noqa: E402
 
 TEMPLATE = REPO_ROOT / "src" / "workbook" / "FRTB_Template.xlsx"
 FORMAT_VERSION = 1
-VARIANTS = ("sample", "invalid-rows")
+VARIANTS = ("sample", "invalid-rows", "crr3-coverage")
+
+# Rows the crr3-coverage variant adds to the sample, so the case reaches the CRR3 provisions
+# that the sample leaves untouched (#488): an ERM II currency for GIRR (Article 325ag(2)) and FX
+# (Article 325av(3)), a currency and a pair outside the specified lists (Articles 325ae(3),
+# 325av(4)), a second inflation curve and a basis over the US dollar (Article 325l(5) and (6)),
+# the CSR buckets of Table 4 that the sample does not use (Article 325ah), the commodity buckets
+# 3a and 3b (Article 325as), small-cap equity vega (Article 325ax(2)), the DRC steps 5 and
+# defaulted (Article 325y(1)) and the RRAO categories with a multiplier of 0 (Delegated
+# Regulation (EU) 2026/1221, Article 495p).
+CRR3_COVERAGE_ROWS: dict[str, list[list[Any]]] = {
+    "In_Delta": [
+        ["B01", "GIRR", "DKK", "CIBOR", "YIELD", 5, 200_000],
+        ["B02", "GIRR", "PLN", "WIBOR", "YIELD", 2, -150_000],
+        ["B03", "GIRR", "EUR", "HICPXT", "INFLATION", None, 50_000],
+        ["B04", "GIRR", "GBP", "SONIA", "YIELD", 10, 120_000],
+        ["B05", "GIRR", "GBP", "USD", "XCCY", None, 30_000],
+        ["B06", "FX", "DKK", "DKK", None, None, 1_000_000],
+        ["B07", "FX", "PLN", "PLN", None, None, -400_000],
+        ["B08", "CSR_NS", "10A", "COVERED_X", "BOND", 5, 100_000],
+        ["B09", "CSR_NS", "10B", "COVERED_Y", "BOND", 5, 80_000],
+        ["B10", "CSR_NS", 9, "COVERED_EU", "BOND", 3, 70_000],
+        ["B11", "CSR_NS", 2, "MDB_A", "BOND", 5, 50_000],
+        ["B12", "CSR_NS", 11, "SOV_HY", "BOND", 5, 40_000],
+        ["B13", "CSR_NS", 20, "CDX_HY", "CDS", 5, -60_000],
+        ["B14", "COM", "3A", "EUA", "ICE_ENDEX", 1, 200_000],
+        ["B15", "COM", "3A", "EUA", "ICE_ENDEX", 2, -150_000],
+        ["B16", "COM", "3B", "UKA", "ICE_ENDEX", 1, 100_000],
+    ],
+    "In_Vega": [["B17", "EQ", 9, "SMALL_CO", None, 1, None, 50_000]],
+    "In_DRC": [
+        ["B18", "CORP_D", "CORP", "DEFAULTED", "SENIOR", 100_000, 20_000, 1, None],
+        ["B19", "CORP_E", "CORP", "CQS5", "SENIOR", 200_000, 190_000, 2, None],
+    ],
+    "In_RRAO": [["B20", "BERMUDAN", 1_000_000], ["B21", "REALIZED_VOL", 500_000],
+                ["B22", "EXOTIC_HEDGE", 300_000]],
+}
 
 # The columns of each input file, in the order of the input sheet.
 INPUT_COLUMNS = {
@@ -236,8 +273,12 @@ def results_rows(result: dict[str, Any]) -> list[list[str]]:
     for bucket, values in result["drc_buckets"].items():
         for measure, value in zip(measures, values):
             add("drc_bucket", measure, value, bucket=bucket)
-    for item, value in result["summary"].items():
+    summary = result["summary"]
+    for item, value in summary.items():
         add("summary", item, value)
+    # The other implementations report their totals without the SBM multiplier (Delegated
+    # Regulation (EU) 2026/1221, Article 495s(1)) and the market risk multiplier (Article 495v).
+    add("summary", "TOTAL_WITHOUT_MULTIPLIERS", summary["SBM"] + summary["DRC"] + summary["RRAO"])
     return rows
 
 
@@ -268,6 +309,13 @@ def load_workbook(path: Path, variant: str) -> openpyxl.Workbook:
     wb = openpyxl.load_workbook(path, data_only=True)
     if variant == "invalid-rows":
         cases.apply_variant(wb)
+    elif variant == "crr3-coverage":
+        for sheet, rows in CRR3_COVERAGE_ROWS.items():
+            ws = wb[sheet]
+            r = cases.first_free_row(ws)
+            for offset, values in enumerate(rows):
+                for c, v in enumerate(values, start=cases.FIRST_COL):
+                    ws.cell(r + offset, c).value = v
     return wb
 
 
@@ -310,7 +358,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--workbook", type=Path, default=TEMPLATE,
                         help="the workbook to read (default: the committed template)")
     parser.add_argument("--variant", choices=VARIANTS, default="sample",
-                        help="invalid-rows applies the acceptance variant first")
+                        help="invalid-rows applies the acceptance variant first; crr3-coverage "
+                             "adds rows for the CRR3 provisions the sample leaves untouched")
     args = parser.parse_args(argv)
     manifest = export(args.out_dir, args.workbook, args.variant)
     left_out = sum(len(ids) for ids in manifest["rejected"].values())

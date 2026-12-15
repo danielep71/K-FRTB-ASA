@@ -110,6 +110,61 @@ def test_regime_follows_the_case_settings():
     assert len(unsupported) == 1 and unsupported[0].startswith("fx_curv_divisor_all_on")
 
 
+def test_crr_regime_reports_without_the_two_multipliers():
+    # #488: the EU regime of the implementation, with the multipliers of Delegated Regulation
+    # (EU) 2026/1221 set to 1, so its totals compare with mine before them
+    settings = {"reporting_ccy": "EUR", "girr_specified_on": "TRUE", "fx_specified_on": "TRUE",
+                "fx_curv_divisor_on": "FALSE", "fx_curv_divisor_all_on": "FALSE",
+                "drc_equity_any_maturity": "TRUE"}
+    options, unsupported = adapter.regime_options(settings, "crr")
+    assert options["eu_sbm_multiplier"] == 1.0 and options["eu_bank_multiplier"] == 1.0
+    assert options["eu_rrao_exemptions"] and options["eu_zero_rw_sovereigns"]
+    assert options["eu_drc_cash_hedge_maturity"] is True
+    assert unsupported == []
+    bcbs, _ = adapter.regime_options(settings)
+    assert not any(key.startswith("eu_") for key in bcbs)
+
+
+@pytest.fixture(scope="module")
+def coverage(tmp_path_factory):
+    out = tmp_path_factory.mktemp("coverage")
+    export.export(out, variant="crr3-coverage")
+    return out
+
+
+def test_crr_regime_leaves_the_crr_csr_buckets_out(coverage, tmp_path):
+    info = adapter.write_inputs(coverage, tmp_path, "crr")
+    csr = [row["id"] for name in ("delta.csv", "vega.csv", "curvature.csv")
+           for row in read_csv(coverage / name) if row["risk_class"] == "CSR_NS"]
+    assert csr and [item for item in info["not_carried"] if "CSR_NS" in item] == \
+        [f"{row_id}: risk class CSR_NS (not mapped)" for row_id in csr]
+    sent = {row["trade_id"] for row in read_csv(tmp_path / "inputs" / "sensitivities.csv")}
+    assert not sent & set(csr)
+    assert info["regime_name"] == "crr"
+
+
+def test_commodity_buckets_3a_and_3b_are_bucket_3_with_the_eu_ets_flag(coverage, tmp_path):
+    adapter.write_inputs(coverage, tmp_path, "crr")
+    case_bucket = {row["id"]: row["bucket"] for name in ("delta.csv", "vega.csv", "curvature.csv")
+                   for row in read_csv(coverage / name)}
+    com = [row for row in read_csv(tmp_path / "inputs" / "sensitivities.csv") if row["risk_class"] == "COMM"]
+    assert {case_bucket[row["trade_id"]] for row in com} >= {"3", "3A", "3B"}
+    for row in com:
+        source = case_bucket[row["trade_id"]]
+        assert row["bucket"] == ("3" if source in ("3A", "3B") else source)
+        assert row["eu_ets"] == str(source == "3A")
+
+
+def test_rrao_categories_go_by_weight_and_multiplier(coverage):
+    # Article 495p: BERMUDAN, REALIZED_VOL and the hedges carry a multiplier of 0
+    rows = {row["position_id"]: row for row in adapter.rrao_rows(coverage)}
+    assert (rows["R001"]["rrao_type"], rows["R001"]["eu_exempt"]) == ("Exotic", False)
+    assert (rows["R002"]["rrao_type"], rows["R002"]["eu_exempt"]) == ("Other", False)
+    assert (rows["B20"]["rrao_type"], rows["B20"]["eu_exempt"]) == ("Other", True)
+    assert (rows["B21"]["rrao_type"], rows["B21"]["eu_exempt"]) == ("Exotic", True)
+    assert (rows["B22"]["rrao_type"], rows["B22"]["eu_exempt"]) == ("Exotic", True)
+
+
 def test_lgd_override_is_listed_as_not_carried(tmp_path):
     columns = ["id", "obligor", "bucket", "credit_quality", "seniority", "notional", "market_value",
                "maturity", "lgd"]
@@ -173,7 +228,8 @@ def test_drc_short_jtd_is_positive_and_binding_scenario_is_the_largest():
     summary = adapter.summary_results({"Low": 3.0, "Medium": 5.0, "High": 4.0}, 5.0, 1.0, 0.5, 6.5)
     values = {row["measure"]: row["value"] for row in summary}
     assert values["SBM_SCENARIO"] == "MEDIUM"
-    assert values["SBM_MEDIUM"] == "5.0" and values["TOTAL"] == "6.5"
+    assert values["SBM_MEDIUM"] == "5.0" and values["TOTAL_WITHOUT_MULTIPLIERS"] == "6.5"
+    assert "TOTAL" not in values
 
 
 # --------------------------------------------------------------------------
