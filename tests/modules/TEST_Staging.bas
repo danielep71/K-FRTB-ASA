@@ -442,8 +442,9 @@ Private Sub CheckRollback()
 '   Nothing
 '
 ' BEHAVIOR
-'   Puts a formula that shows the loaded text and a number on the staged rows, which
-'   is an edit, and a formula that shows nothing below them, then makes a load of one
+'   Puts a formula that shows the loaded text, a formula in the line column and a number
+'   on the staged rows, which is an edit, and a formula that shows nothing below them,
+'   then makes a load of one
 '   record fail. Then stages that file, with its
 '   columns in another order, and makes a load of four records fail over it.
 '
@@ -459,7 +460,7 @@ Private Sub CheckRollback()
 '   set on the protected sheet.
 '
 ' UPDATED
-'   2026-12-14
+'   2026-12-16
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -467,6 +468,7 @@ Private Sub CheckRollback()
 '------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Staging.CheckRollback"
     Const SHOWN_FORMULA         As String = "=""R""&""2"""  'A formula that shows the loaded text R2
+    Const LINE_FORMULA          As String = "=4+1"              'A formula in the line column
 
     Dim ws                      As Object       'Import_RRAO
     Dim MarkBefore              As String       'Fingerprint of the rows before the failed write
@@ -490,6 +492,10 @@ Private Sub CheckRollback()
             .NumberFormat = "General"
             .Formula = "="""""
         End With
+        With TableCell(ws, FIRST_ROW + 3, 1)
+            .NumberFormat = "General"
+            .Formula = LINE_FORMULA
+        End With
         EndWrite
         CheckSame "formula: shows the text", "R2", CStr(TableCell(ws, FIRST_ROW + 1, 2).Value)
         CheckTrue "formula: an edit", StagingHasEdits(KIND_RRAO)
@@ -506,6 +512,7 @@ Private Sub CheckRollback()
         CheckTrue "rollback 1: number", VarType(TableCell(ws, FIRST_ROW + 2, 4).Value) <> vbString
         CheckSame "rollback 1: number value", "42", CStr(TableCell(ws, FIRST_ROW + 2, 4).Value)
         CheckSame "rollback 1: formula below the rows", "=""""", CStr(TableCell(ws, FIRST_ROW + 5, 3).Formula)
+        CheckSame "rollback 1: line formula", LINE_FORMULA, CStr(TableCell(ws, FIRST_ROW + 3, 1).Formula)
         CheckSame "rollback 1: text", "1E5", CStr(TableCell(ws, FIRST_ROW, 4).Value)
         CheckSame "rollback 1: apostrophe", "'quoted", CStr(TableCell(ws, FIRST_ROW + 1, 5).Value)
         CheckSame "rollback 1: kept fingerprint", KeptBefore, CStr(TableCell(ws, STAGING_MARK_ROW, 2).Value)
@@ -526,6 +533,7 @@ Private Sub CheckRollback()
         CheckSame "one record: Comment", "note", CStr(TableCell(ws, FIRST_ROW, 5).Value)
         CheckTrue "one record: formula gone", Not TableCell(ws, FIRST_ROW + 1, 2).HasFormula
         CheckTrue "one record: formula below gone", Not TableCell(ws, FIRST_ROW + 5, 3).HasFormula
+        CheckTrue "one record: line formula gone", Not TableCell(ws, FIRST_ROW + 3, 1).HasFormula
         CheckTrue "one record: rows below cleared", IsEmpty(TableCell(ws, FIRST_ROW + 1, 2).Value)
         CheckSame "one record: row count", "1", CStr(StagedRowCount(KIND_RRAO))
     'Make a load of four records fail over it

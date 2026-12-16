@@ -2602,7 +2602,9 @@ Private Sub PutBackRows( _
 ' BEHAVIOR
 '   Clears the rows. Builds the rows to write as text: the line numbers and the texts,
 '   each text as a cell takes it (CellText). Writes them (WriteStagedRows). Then gives each
-'   cell that was not a text the general number format and its formula or its value.
+'   cell that was not a text the general number format and its formula or its value; in
+'   the line column only a formula, since a line number that is a value is written with
+'   the texts.
 '
 ' ERROR POLICY
 '   Raises what the host raises; the caller captures it.
@@ -2614,7 +2616,7 @@ Private Sub PutBackRows( _
 '   None
 '
 ' UPDATED
-'   2026-12-14
+'   2026-12-16
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -2659,7 +2661,7 @@ Private Sub PutBackRows( _
     'Give each cell that was not a text its formula or its value, in the general format
         If OtherCount = 0 Then Exit Sub
         For RowIndex = 1 To oldCount
-            For ColumnIndex = 2 To columnCount
+            For ColumnIndex = 1 To columnCount
                 IsOther = False
                 If oldHasFormula Then IsOther = WasFormula(oldFormulas(RowIndex, ColumnIndex), oldValues(RowIndex, ColumnIndex))
                 If IsOther Then
@@ -2667,6 +2669,8 @@ Private Sub PutBackRows( _
                         .NumberFormat = "General"
                         .Formula = oldFormulas(RowIndex, ColumnIndex)
                     End With
+                ElseIf ColumnIndex = 1 Then
+                    'A line number that is a value was written with the texts
                 ElseIf VarType(oldValues(RowIndex, ColumnIndex)) <> vbString And Not IsEmpty(oldValues(RowIndex, ColumnIndex)) Then
                     With TableCell(ws, STAGING_FIRST_DATA_ROW + RowIndex - 1, ColumnIndex)
                         .NumberFormat = "General"
