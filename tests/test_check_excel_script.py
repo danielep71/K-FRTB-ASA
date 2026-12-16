@@ -174,6 +174,10 @@ def test_an_excel_that_did_not_quit_is_followed_until_it_ends():
     assert "$process.HasExited" in late and "$process.ExitTime" in late
     assert "EXCEL_QUIT_LATE=" in late and "$script:lastExcelStarted" in late
     assert "[void]$script:lateQuits.Remove($late)" in late
+    # a diagnostic: an error in it is logged, and never stops the check
+    assert late.index("try {") < late.index("foreach ($late in")
+    assert "EXCEL_QUIT_LATE=not followed further" in late.split("} catch {")[-1]
+    assert text.count("$null = Write-LateQuits") == 3
     new = text.split("function New-Excel {", 1)[1].split("\n}", 1)[0]
     assert new.index("Write-LateQuits") < new.index("$script:lastExcelStarted = Get-Date") \
         < new.index("New-Object -ComObject Excel.Application")

@@ -281,7 +281,7 @@ function New-Excel {
     # A new Excel instance; Low enables the macros of the workbooks it opens
     # for this instance only, ForceDisable runs none
     param([int]$Security)
-    Write-LateQuits
+    $null = Write-LateQuits
     $script:lastExcelStarted = Get-Date
     $excel = New-Object -ComObject Excel.Application
     $excel.DisplayAlerts = $false
@@ -309,18 +309,27 @@ function Get-ExcelProcessId {
 
 function Write-LateQuits {
     # An instance that had not ended thirty seconds after Quit: when it ended,
-    # and when the next Excel started, to find what kept it alive (#571)
-    foreach ($late in $script:lateQuits.ToArray()) {
-        $process = $late.Process
-        try { $process.Refresh() } catch { }
-        if (-not $process.HasExited) { continue }
-        $ended = $process.ExitTime
-        $next = if ($null -ne $script:lastExcelStarted -and $script:lastExcelStarted -gt $late.Quit) {
-            $script:lastExcelStarted.ToString('HH:mm:ss.fff') } else { 'none yet' }
-        Write-Log ("EXCEL_QUIT_LATE={0}, process {1} ended at {2}, {3:0.0} s after Quit at {4}; next Excel started at {5}" -f `
-                   $late.Stage, $process.Id, $ended.ToString('HH:mm:ss.fff'), ($ended - $late.Quit).TotalSeconds,
-                   $late.Quit.ToString('HH:mm:ss.fff'), $next)
-        [void]$script:lateQuits.Remove($late)
+    # and when the next Excel started, to find what kept it alive (#571).
+    # A diagnostic only: it never stops the check
+    try {
+        foreach ($late in $script:lateQuits.ToArray()) {
+            $process = $late.Process
+            try { $process.Refresh() } catch { }
+            if (-not $process.HasExited) { continue }
+            $ended = $process.ExitTime
+            $next = 'none yet'
+            if ($null -ne $script:lastExcelStarted -and $script:lastExcelStarted -gt $late.Quit) {
+                $next = $script:lastExcelStarted.ToString('HH:mm:ss.fff')
+            }
+            $seconds = '{0:0.0}' -f ($ended - $late.Quit).TotalSeconds
+            $endedAt = $ended.ToString('HH:mm:ss.fff')
+            $quitAt = $late.Quit.ToString('HH:mm:ss.fff')
+            Write-Log "EXCEL_QUIT_LATE=$($late.Stage), process $($process.Id) ended at $endedAt, $seconds s after Quit at $quitAt; next Excel started at $next"
+            [void]$script:lateQuits.Remove($late)
+        }
+    } catch {
+        Write-Log "EXCEL_QUIT_LATE=not followed further: $($_.Exception.Message) (line $($_.InvocationInfo.ScriptLineNumber))"
+        $script:lateQuits.Clear()
     }
 }
 
@@ -334,7 +343,7 @@ function Close-Excel {
     # one that has just saved a large workbook can take more than ten
     # (#569). The end of the run closes it (#509)
     param($Excel, $Workbook, [string]$Stage)
-    Write-LateQuits
+    $null = Write-LateQuits
     $processId = Get-ExcelProcessId $Excel
     if ($null -ne $Workbook) { try { $Workbook.Close($false) } catch { } }
     if ($null -ne $Excel) { try { $Excel.Quit() } catch { } }
@@ -1116,7 +1125,7 @@ try {
     }
     } # end of the full profile
 } catch {
-    Add-Result 'RUN' 'FAIL' "stopped: $($_.Exception.Message)"
+    Add-Result 'RUN' 'FAIL' "stopped at line $($_.InvocationInfo.ScriptLineNumber): $($_.Exception.Message)"
 } finally {
     if ($printerChanged) {
         if ($printerBefore -and (Set-DefaultPrinter $printerBefore)) {
@@ -1128,7 +1137,7 @@ try {
     Stop-Job $watchdog -ErrorAction SilentlyContinue
     Remove-Job $watchdog -Force -ErrorAction SilentlyContinue
     # No Excel of the run outlives it (#509)
-    try { Write-LateQuits } catch { }
+    $null = Write-LateQuits
     foreach ($late in $script:lateQuits.ToArray()) {
         Write-Log "EXCEL_QUIT_LATE=$($late.Stage), process $($late.Process.Id) still running at the end of the run"
     }
