@@ -171,8 +171,9 @@ def test_an_excel_that_did_not_quit_is_followed_until_it_ends():
     # at the end of the run is named before the run closes it
     text = script_text()
     late = text.split("function Write-LateQuits {", 1)[1].split("\n}", 1)[0]
-    assert "$process.HasExited" in late and "$process.ExitTime" in late
-    assert "EXCEL_QUIT_LATE=" in late and "$script:lastExcelStarted" in late
+    assert "$process.HasExited" in late and "$event.TimeGenerated" in late
+    assert "EXCEL_QUIT_LATE=" in late and "$script:lastExcelStarted" in late and "$script:lastCollection" in late
+    assert "Unregister-Event -SourceIdentifier $late.Source" in late
     assert "[void]$script:lateQuits.Remove($late)" in late
     # a diagnostic: an error in it is logged, and never stops the check
     assert late.index("try {") < late.index("foreach ($late in")
@@ -183,7 +184,9 @@ def test_an_excel_that_did_not_quit_is_followed_until_it_ends():
         < new.index("New-Object -ComObject Excel.Application")
     close = text.split("function Close-Excel {", 1)[1].split("\n}", 1)[0]
     assert close.index("Write-LateQuits") < close.index("$Excel.Quit()") < close.index("$quitAt = Get-Date")
-    assert close.index('Write-Log "EXCEL_NOT_QUIT=$Stage') < close.index("$script:lateQuits.Add(")
+    assert close.index('Write-Log "EXCEL_NOT_QUIT=$Stage') < close.index("Register-ObjectEvent -InputObject $process -EventName Exited") \
+        < close.index("$script:lateQuits.Add(")
+    assert close.index("[System.GC]::WaitForPendingFinalizers()") < close.index("$script:lastCollection = ")
     end = text.split("# No Excel of the run outlives it (#509)", 1)[1]
     assert end.index("Write-LateQuits") < end.index("still running at the end of the run") \
         < end.index("Stop-ExcelLeftOpen $excelBefore")
