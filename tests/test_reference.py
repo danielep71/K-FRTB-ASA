@@ -6,6 +6,7 @@ reconciliation the VBA engine) is tied to arithmetic that can be followed
 on paper.
 """
 
+import dataclasses
 import math
 
 import pytest
@@ -242,6 +243,108 @@ def test_csr_bond_cds_basis_and_index_bucket(p):
     rows = [["1", "CSR_NS", 19, "ITRAXX_MAIN", "CDS", 5, 1_000_000], ["2", "CSR_NS", 19, "CDX_IG", "CDS", 5, 1_000_000]]
     capital, _, _ = run_delta(p, rows)
     assert capital["CSR_NS"]["MEDIUM"] == approx(15_000 * math.sqrt(2 + 2 * 0.80))
+
+
+# --------------------------------------------------------------------------
+# CSR securitization not in the correlation trading portfolio (#538)
+# --------------------------------------------------------------------------
+def test_csr_sec_correlation_is_tranche_tenor_and_basis(p):
+    # CRR Article 325am(1), Table 7: bucket 1 weighs 0.9% at every vertex. Article 325an(1): the
+    # correlation is 40% between two tranches, 80% between two vertices and 99.9% between two curves,
+    # multiplied; the qualifier is the tranche
+    rows = [["1", "CSR_SEC_NCTP", 1, "T_A", "BOND", 5, 100_000], ["2", "CSR_SEC_NCTP", 1, "T_A", "CDS", 3, -50_000],
+            ["3", "CSR_SEC_NCTP", 1, "T_B", "BOND", 5, 80_000]]
+    capital, _, _ = run_delta(p, rows)
+    a, b, c = 900.0, -450.0, 720.0
+    radicand = a * a + b * b + c * c + 2 * (0.8 * 0.999 * a * b + 0.4 * a * c + 0.4 * 0.8 * 0.999 * b * c)
+    assert capital["CSR_SEC_NCTP"]["MEDIUM"] == approx(math.sqrt(radicand))
+
+
+def test_csr_sec_other_bucket_is_added_outside_the_square_root(p):
+    # CRR Article 325an(2): K_25 is the sum of |WS|. Article 325ao(2): it is added to the risk class
+    # requirement with no diversification; Article 325ao(1): gamma is 0% between the other buckets
+    rows = [["1", "CSR_SEC_NCTP", 1, "T_A", "BOND", 5, 100_000], ["2", "CSR_SEC_NCTP", 2, "T_C", "BOND", 5, -100_000],
+            ["3", "CSR_SEC_NCTP", 25, "T_X", "BOND", 5, 100_000], ["4", "CSR_SEC_NCTP", 25, "T_Y", "CDS", 1, -40_000]]
+    capital, alt, buckets = run_delta(p, rows)
+    assert buckets[("CSR_SEC_NCTP", "MEDIUM", "25")][0] == approx(3_500 + 1_400)
+    assert buckets[("CSR_SEC_NCTP", "MEDIUM", "25")][3] == "OTHER;ADDED"
+    for scenario in ref.SCENARIOS:
+        assert capital["CSR_SEC_NCTP"][scenario] == approx(math.sqrt(900**2 + 1_500**2) + 4_900)
+        assert not alt["CSR_SEC_NCTP"][scenario]
+    # OTHER_ADDED FALSE keeps bucket 25 inside the square root, as bucket 18 of CSR_NS
+    capital, _, buckets = run_delta(dataclasses.replace(p, csr_sec_other_added=False), rows)
+    assert buckets[("CSR_SEC_NCTP", "MEDIUM", "25")][3] == "OTHER"
+    assert capital["CSR_SEC_NCTP"]["MEDIUM"] == approx(math.sqrt(900**2 + 1_500**2 + 4_900**2))
+
+
+def test_csr_sec_vega_and_curvature_take_the_tranche_correlation(p):
+    # Vega: weight 100%; the sub-type is dropped, so two rows of a tranche and an option maturity are
+    # one risk factor; rho = min(tranche rho x option maturity rho, 1) (Article 325ay(1) and (2)).
+    rows = [["1", "CSR_SEC_NCTP", 1, "T_A", "BOND", 1, None, 100_000], ["2", "CSR_SEC_NCTP", 1, "T_A", "CDS", 1, None, 50_000],
+            ["3", "CSR_SEC_NCTP", 1, "T_B", None, 5, None, -80_000]]
+    capital, _, _ = ref.sbm_component(p, "VEGA", ref.vega_risk_factors(p, rows))
+    rho = 0.4 * math.exp(-0.01 * 4 / 1)
+    assert capital["CSR_SEC_NCTP"]["MEDIUM"] == approx(math.sqrt(150_000**2 + 80_000**2 - 2 * rho * 150_000 * 80_000))
+    # Curvature: the CVRs of a tranche are merged across sub-types; rho is the tranche rho squared
+    # (Article 325ay(5)), and the bucket takes the larger of the up and down requirements
+    rows = [["1", "CSR_SEC_NCTP", 1, "T_A", "BOND", 10_000, -5_000], ["2", "CSR_SEC_NCTP", 1, "T_A", "CDS", 2_000, 1_000],
+            ["3", "CSR_SEC_NCTP", 1, "T_B", None, -3_000, 6_000]]
+    capital, _, buckets = run_curv(p, rows)
+    up = math.sqrt(12_000**2 + 2 * 0.16 * 12_000 * -3_000)
+    assert buckets[("CSR_SEC_NCTP", "MEDIUM", "1")][3] == "UP"
+    assert capital["CSR_SEC_NCTP"]["MEDIUM"] == approx(up)
+
+
+def test_csr_ctp_correlation_is_name_tenor_and_basis(p):
+    # CRR Article 325ak, Table 6: bucket 4 weighs 8% at every vertex. Article 325al(1): the
+    # correlation of Article 325ai, 35% between two names and 65% between two vertices, with a basis
+    # correlation of 99.00%; the qualifier is the issuer of an underlying exposure
+    rows = [["1", "CSR_SEC_CTP", 4, "BANK_X", "BOND", 5, 100_000], ["2", "CSR_SEC_CTP", 4, "BANK_X", "CDS", 3, -50_000],
+            ["3", "CSR_SEC_CTP", 4, "BANK_Y", "BOND", 5, 80_000]]
+    capital, _, _ = run_delta(p, rows)
+    a, b, c = 8_000.0, -4_000.0, 6_400.0
+    radicand = a * a + b * b + c * c + 2 * (0.65 * 0.99 * a * b + 0.35 * a * c + 0.35 * 0.65 * 0.99 * b * c)
+    assert capital["CSR_SEC_CTP"]["MEDIUM"] == approx(math.sqrt(radicand))
+    # Vega: weight 100%; the rows of an issuer and an option maturity are one risk factor;
+    # rho = min(name rho x option maturity rho, 1) (Article 325ay(1) and (2))
+    rows = [["1", "CSR_SEC_CTP", 4, "BANK_X", "BOND", 1, None, 100_000], ["2", "CSR_SEC_CTP", 4, "BANK_X", "CDS", 1, None, 50_000],
+            ["3", "CSR_SEC_CTP", 4, "BANK_Y", None, 5, None, -80_000]]
+    capital, _, _ = ref.sbm_component(p, "VEGA", ref.vega_risk_factors(p, rows))
+    rho = 0.35 * math.exp(-0.01 * 4 / 1)
+    assert capital["CSR_SEC_CTP"]["MEDIUM"] == approx(math.sqrt(150_000**2 + 80_000**2 - 2 * rho * 150_000 * 80_000))
+    # Curvature: the CVRs of an issuer are merged across sub-types; rho is the name rho squared
+    # (Article 325ay(5))
+    rows = [["1", "CSR_SEC_CTP", 4, "BANK_X", "BOND", 10_000, -5_000], ["2", "CSR_SEC_CTP", 4, "BANK_X", "CDS", 2_000, 1_000],
+            ["3", "CSR_SEC_CTP", 4, "BANK_Y", None, -3_000, 6_000]]
+    capital, _, buckets = run_curv(p, rows)
+    assert buckets[("CSR_SEC_CTP", "MEDIUM", "4")][3] == "UP"
+    assert capital["CSR_SEC_CTP"]["MEDIUM"] == approx(math.sqrt(12_000**2 + 2 * 0.35**2 * 12_000 * -3_000))
+
+
+def test_csr_ctp_gamma_takes_the_rating_and_sector_factors(p):
+    # CRR Article 325al(2), which takes Article 325aj: the rating factor is 1 within a credit
+    # quality category of Table 6 and 50% across them (bucket 1 counts with steps 1 to 10); the sector
+    # factor is Table 5, 0% with the other sector
+    assert ref.gamma(p, "CSR_SEC_CTP", "4", "13") == approx(0.5)            # same sector, two categories
+    assert ref.gamma(p, "CSR_SEC_CTP", "4", "5") == approx(0.05)            # same category, Table 5
+    assert ref.gamma(p, "CSR_SEC_CTP", "1", "2") == approx(1.0)             # bucket 1 with steps 1 to 10
+    assert ref.gamma(p, "CSR_SEC_CTP", "1", "11") == approx(0.5)
+    assert ref.gamma(p, "CSR_SEC_CTP", "14", "18") == approx(0.0)
+    rows = [["1", "CSR_SEC_CTP", 4, "BANK_X", "BOND", 5, 100_000], ["2", "CSR_SEC_CTP", 13, "BANK_Z", "BOND", 5, -50_000]]
+    capital, _, _ = run_delta(p, rows)
+    assert capital["CSR_SEC_CTP"]["MEDIUM"] == approx(math.sqrt(8_000**2 + 8_000**2 - 2 * 0.5 * 8_000 * 8_000))
+
+
+def test_csr_ctp_other_bucket_is_a_simple_sum_inside_the_root(p):
+    # Article 325ai(2), through Article 325al(1): K_18 is the sum of |WS|; across buckets bucket 18
+    # stays inside the square root with gamma 0%, as bucket 18 of CSR_NS (no OTHER_ADDED for the ACTP)
+    rows = [["1", "CSR_SEC_CTP", 4, "BANK_X", "BOND", 5, 100_000], ["2", "CSR_SEC_CTP", 18, "OTHER_U", "BOND", 5, 50_000],
+            ["3", "CSR_SEC_CTP", 18, "OTHER_V", "CDS", 1, -30_000]]
+    capital, _, buckets = run_delta(p, rows)
+    assert buckets[("CSR_SEC_CTP", "MEDIUM", "18")][0] == approx(6_500 + 3_900)
+    assert buckets[("CSR_SEC_CTP", "MEDIUM", "18")][3] == "OTHER"
+    for scenario in ref.SCENARIOS:
+        assert capital["CSR_SEC_CTP"][scenario] == approx(math.sqrt(8_000**2 + 10_400**2))
 
 
 # --------------------------------------------------------------------------
@@ -1059,6 +1162,91 @@ def test_drc_cash_equity_takes_any_maturity_with_the_parameter(p):
     for maturity, scale in [(0.1, 0.25), (0.25, 0.25), (0.5, 0.5), (0.99, 0.99), (1, 1), (3, 1), (None, 1)]:
         _, obl, _ = ref.drc(p, [drc_row("A", "CORP", "CQS3", "EQUITY", 100, 95, maturity=maturity)])
         assert obl["A"][3] == approx(95 * scale), maturity
+
+
+
+def sec_row(portfolio, pool, tranche, bucket, mv, maturity=1, rw=0.2, product="TRANCHED", quality=None, cash=None):
+    return ["x", portfolio, pool, tranche, bucket, product, rw, quality, mv, maturity, cash]
+
+
+def test_drc_sec_jtd_is_the_market_value_netted_per_tranche_and_scaled_by_maturity(p):
+    # CRR Articles 325z(1) and (2), 325x(3) through 325z(5); weight 8% x RW (Article 325aa(1))
+    rows = [sec_row("NCTP", "P1", "A", "RMBS_EUROPE", 500, maturity=5),
+            sec_row("NCTP", "P1", "A", "RMBS_EUROPE", -200, maturity=0.5),
+            sec_row("NCTP", "P1", "B", "RMBS_EUROPE", -100)]
+    out = ref.drc_sec(p, rows)
+    a = out["groups"][("NCTP", "P1", "A", "TRANCHED")]
+    assert a[0] == "RMBS_EUROPE" and a[1] == approx(0.016) and a[2] == approx(400) and a[3] == 0
+    lg, sh, ratio, wl, wsh, charge = out["buckets"][("NCTP", "RMBS_EUROPE")]
+    assert (lg, sh, ratio) == (approx(400), approx(100), approx(0.8))
+    assert charge == approx(0.016 * 400 - 0.8 * 0.016 * 100)
+    assert out["NCTP"] == approx(charge) and out["CTP"] == 0
+
+
+def test_drc_sec_buckets_outside_the_actp_are_floored_and_added(p):
+    # CRR Article 325aa(6) and (7): the formula of Article 325y(4) per bucket, then the sum
+    rows = [sec_row("NCTP", "P1", "A", "CLO_EUROPE", -100, rw=1),
+            sec_row("NCTP", "P2", "A", "CMBS_ASIA", 100, rw=0.5),
+            sec_row("NCTP", "P3", "A", "CORPORATE", 100, rw=12.5)]
+    out = ref.drc_sec(p, rows)
+    assert [b for _, b in out["buckets"]] == ["CORPORATE", "CMBS_ASIA", "CLO_EUROPE"]
+    assert out["buckets"][("NCTP", "CLO_EUROPE")][5] == 0
+    assert out["NCTP"] == approx(0.04 * 100 + 1.0 * 100)
+    # A bucket outside DRC_SEC_BUCKETS is rejected
+    assert ref.drc_sec(p, [sec_row("NCTP", "P1", "A", "RMBS_MARS", 100)])["groups"] == {}
+
+
+def test_drc_sec_cash_cap_applies_outside_the_actp_only(p):
+    # CRR Article 325aa(3): the weighted amount of a cash exposure is capped at its fair value;
+    # Article 325ad(1)(b) takes only the weight of Article 325aa(1)
+    rows = [sec_row("NCTP", "P1", "A", "CORPORATE", 100, rw=15, cash="Y")]
+    group = ref.drc_sec(p, rows)["groups"][("NCTP", "P1", "A", "TRANCHED")]
+    assert group[4] == approx(100) and group[6] is True
+    mixed = rows + [sec_row("NCTP", "P1", "A", "CORPORATE", 10, rw=15, cash="N")]
+    assert ref.drc_sec(p, mixed)["groups"][("NCTP", "P1", "A", "TRANCHED")][6] is False
+    actp = [sec_row("CTP", "IDX", "0-3%", "IDX", 100, rw=15, cash="Y")]
+    group = ref.drc_sec(p, actp)["groups"][("CTP", "IDX", "0-3%", "TRANCHED")]
+    assert group[4] == approx(1.2 * 100) and group[6] is False
+
+
+def test_drc_sec_actp_ratio_spans_the_portfolio_and_halves_a_negative_bucket(p):
+    # CRR Article 325ad(1)-(4): non-tranched hedges take the weight of their credit quality, one
+    # bucket per index, one ratio over the whole ACTP, max(sum(max(c,0) + 0.5 min(c,0)), 0)
+    rows = [sec_row("CTP", "IDX_A", "3-6%", "IDX_A", 300, rw=0.6),
+            sec_row("CTP", "IDX_A", None, "IDX_A", -400, rw=None, product="NON_TRANCHED", quality="CQS3"),
+            sec_row("CTP", "IDX_B", "7-15%", "IDX_B", -200, rw=0.3),
+            sec_row("CTP", "IDX_B", None, "IDX_B", 30, rw=None, product="NON_TRANCHED", quality="CQS2")]
+    out = ref.drc_sec(p, rows)
+    wts = 330 / 930
+    a = out["buckets"][("CTP", "IDX_A")]
+    b = out["buckets"][("CTP", "IDX_B")]
+    assert a[2] == approx(wts) and b[2] == approx(wts)
+    assert a[5] == approx(0.048 * 300 - wts * 0.06 * 400)
+    assert b[5] == approx(0.03 * 30 - wts * 0.024 * 200) and b[5] < 0
+    assert out["CTP"] == approx(max(max(a[5], 0) + 0.5 * b[5], 0))
+    # A tranche outside the ACTP is the only product there
+    assert ref.drc_sec(p, [sec_row("NCTP", "P", None, "CORPORATE", 1, product="NON_TRANCHED",
+                                   quality="CQS1")])["groups"] == {}
+
+
+def test_drc_sec_group_takes_its_highest_weight_and_a_split_group_is_rejected(p):
+    rows = [sec_row("NCTP", "P1", "A", "CORPORATE", 100, rw=0.2),
+            sec_row("NCTP", "P1", "A", "CORPORATE", 50, rw=0.5)]
+    assert ref.drc_sec(p, rows)["groups"][("NCTP", "P1", "A", "TRANCHED")][1] == approx(0.04)
+    split = [sec_row("NCTP", "P1", "A", "CORPORATE", 100), sec_row("NCTP", "P1", "A", "CLO_ASIA", 50)]
+    assert ref.drc_sec(p, split)["groups"] == {}
+
+
+def test_drc_sec_invalid_rows_are_rejected(p):
+    bad = [sec_row("OTHER", "P", "A", "CORPORATE", 1), sec_row("NCTP", None, "A", "CORPORATE", 1),
+           sec_row("NCTP", "P", None, "CORPORATE", 1), sec_row("NCTP", "P", "A", "CORPORATE", 1, product="X"),
+           sec_row("CTP", "P", "A", None, 1), sec_row("NCTP", "P", "A", "CORPORATE", "x"),
+           sec_row("NCTP", "P", "A", "CORPORATE", 1, maturity="x"),
+           sec_row("NCTP", "P", "A", "CORPORATE", 1, cash="maybe"),
+           sec_row("NCTP", "P", "A", "CORPORATE", 1, rw=-0.1), sec_row("NCTP", "P", "A", "CORPORATE", 1, rw=None),
+           sec_row("CTP", "P", None, "P", 1, product="NON_TRANCHED", quality="AA")]
+    for row in bad:
+        assert ref.drc_sec(p, [row])["groups"] == {}, row
 
 
 def test_input_reader_reads_a_boolean_formatted_number_as_the_flag_it_shows():

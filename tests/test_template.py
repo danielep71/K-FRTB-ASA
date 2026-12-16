@@ -12,7 +12,7 @@ from openpyxl.styles import Protection
 import build_template
 import lo_runner
 from conftest import require_libreoffice
-from test_vba_engine import FIRST_COL, log_rows, reconcile
+from test_vba_engine import FIRST_COL, FIRST_DATA_ROW, log_rows, reconcile
 
 
 def test_template_is_current_and_macro_free():
@@ -36,20 +36,21 @@ def test_template_saved_presentation():
     wb = openpyxl.load_workbook(build_template.TEMPLATE)
     for ws in wb:
         assert ws.sheet_view.showGridLines is False, ws.title
-        expected_tab = "FF1F3864" if ws.title in ("README", "Home") else "FF548235" if ws.title == "Test_Expected" else "FF2E75B6" if ws.title in ("Results", "Log") or ws.title.startswith("Out_") else "FFBF9000"
+        expected_tab = "FF1F3864" if ws.title in ("README", "Home") else "FF548235" if ws.title == "Test_Expected" else "FF2E75B6" if ws.title in ("Results", "Log") or ws.title.startswith("Out_") else "FF7030A0" if ws.title.startswith("Import_") else "FFBF9000"
         assert ws.sheet_properties.tabColor is not None, ws.title
         assert ws.sheet_properties.tabColor.rgb == expected_tab, ws.title
         wide = ws.title.startswith(("In_", "Out_")) or ws.title == "Log"
         # Columns A and B, and no other, stay in view on every sheet
+        # A staging sheet also keeps the block above its table in view (#526)
         expected_freeze = ("C4" if ws.title in ("README", "Home") else "C6" if wide or ws.title == "Results"
-                           else "C7")
+                           else "C12" if ws.title.startswith("Import_") else "C7")
         assert ws.freeze_panes == expected_freeze, ws.title
         assert ws.page_setup.orientation == "landscape", ws.title
         assert ws.page_setup.fitToWidth == 1 and ws.page_setup.fitToHeight == 0
         assert ws.sheet_properties.pageSetUpPr is not None
         assert ws.sheet_properties.pageSetUpPr.fitToPage
         assert "Aptos" in str(ws.oddFooter)
-    for name in ("Control", "In_Delta", "In_Vega", "In_Curvature", "In_DRC", "In_RRAO"):
+    for name in ("Control", "In_Delta", "In_Vega", "In_Curvature", "In_DRC", "In_DRC_SEC", "In_RRAO"):
         ws = wb[name]
         row = 7 if name == "Control" else 6
         assert ws.row_dimensions[row].height == 20.1, name
@@ -60,9 +61,9 @@ def test_template_saved_presentation():
     assert wb["README"]["D12"].border.bottom.style == "thin"
     assert wb["In_Delta"]["C2"].value == "Delta sensitivities"
     assert wb["In_Delta"]["D5"].value == "Risk class"
-    for name in ("Results", "Out_Summary", "Out_RiskClass", "Out_Buckets", "Out_DRC", "Log"):
+    for name in ("Results", "Out_Summary", "Out_RiskClass", "Out_Buckets", "Out_DRC", "Out_DRC_SEC", "Log"):
         assert wb[name]["C5"].fill.fgColor.rgb == "FF1F3864", name  # the input navy (#206)
-        assert wb[name]["C6"].value == "No results yet: press Run FRTB-SA.", name
+        assert wb[name]["C6"].value == "No results yet: press Run FRTB-ASA.", name
 
 
 def test_template_type_sizes():
@@ -207,6 +208,7 @@ def test_template_formats_and_wrapped_rows():
         "In_Vega": {"H": "0.0##", "I": "0.0##", "J": "#,##0.00"},
         "In_Curvature": {"H": "#,##0.00", "I": "#,##0.00"},
         "In_DRC": {"H": "#,##0.00", "I": "#,##0.00", "J": "0.0##", "K": "0.0##"},
+        "In_DRC_SEC": {"I": "0.0##", "K": "#,##0.00", "L": "0.0##"},
         "In_RRAO": {"E": "#,##0.00"},
     }
     for name, columns in expected.items():
@@ -317,7 +319,7 @@ def test_template_protects_sheets_and_structure_without_a_password():
         protection = ws.protection
         assert protection.sheet, ws.title
         assert not protection.password and not protection.hashValue, ws.title
-        is_input = ws.title.startswith("In_")
+        is_input = ws.title.startswith(("In_", "Import_"))
         actions = (protection.insertRows, protection.sort, protection.autoFilter)
         assert actions == ((False,) * 3 if is_input else (True,) * 3), (ws.title, actions)
         assert (protection.formatCells, protection.deleteRows, protection.selectLockedCells) == (True, True, False), ws.title
@@ -332,6 +334,42 @@ def test_template_protects_sheets_and_structure_without_a_password():
     assert unlocked["Control"] == 6 and unlocked["In_Delta"] > 0
     assert all(unlocked[name] == 0 for name in ("Home", "Results", "Log", "Test_Expected", "README")
                + tuple(n for n in unlocked if n.startswith("Out_")))
+
+
+def test_template_input_sheets_are_unlocked_below_the_input_fill():
+    """A portfolio longer than the pre-formatted rows can be typed or pasted (#517): the table columns
+    of every input sheet are unlocked down to the last row, and the frame and the header stay locked."""
+    wb = openpyxl.load_workbook(build_template.TEMPLATE)
+    for name in ("In_Delta", "In_Vega", "In_Curvature", "In_DRC", "In_DRC_SEC", "In_RRAO"):
+        ws = wb[name]
+        header = [c for c in ws[FIRST_DATA_ROW - 1] if (c.column or 0) >= FIRST_COL and c.value not in (None, "")]
+        assert header and all(c.protection.locked for c in header), name
+        # openpyxl keys a run of identical columns by its first letter, with min and max
+        runs = [(d.min, d.max, d) for d in ws.column_dimensions.values() if d.min is not None and d.max is not None]
+        for cell in header:
+            letter = cell.column_letter
+            covering = [d for low, high, d in runs if low <= cell.column <= high]
+            # A cell below the last row written takes the style of its column
+            assert len(covering) == 1 and not covering[0].protection.locked, (name, letter)
+            assert all(ws.cell(r, cell.column).protection.locked for r in range(1, FIRST_DATA_ROW)), (name, letter)
+
+
+def test_template_staging_records_are_unlocked_line_included():
+    """A whole staged record can be sorted on a protected sheet (#541): every column of the table of a
+    staging sheet, `CSV line` included, is unlocked down to the last row, and the frame, the block and
+    the header above the first staged row stay locked."""
+    wb = openpyxl.load_workbook(build_template.TEMPLATE)
+    staging = [ws for ws in wb if ws.title.startswith("Import_")]
+    assert len(staging) == 6
+    header_row = 11
+    for ws in staging:
+        header = [c for c in ws[header_row] if (c.column or 0) >= FIRST_COL and c.value not in (None, "")]
+        assert header and header[0].value == "CSV line", ws.title
+        runs = [(d.min, d.max, d) for d in ws.column_dimensions.values() if d.min is not None and d.max is not None]
+        for cell in header:
+            covering = [d for low, high, d in runs if low <= cell.column <= high]
+            assert len(covering) == 1 and not covering[0].protection.locked, (ws.title, cell.column_letter)
+            assert all(ws.cell(r, cell.column).protection.locked for r in range(1, header_row + 1)), (ws.title, cell.column_letter)
 
 
 def test_a_workbook_with_every_cell_locked_gets_its_input_cells_unlocked(tmp_path):
@@ -409,7 +447,7 @@ def test_table_headers_are_30_points_high_like_the_reference_template():
     assert heights and {key: value for key, value in heights.items() if value != 30} == {("Home", 6): 46}
 
 
-INPUT_SHEETS = ("In_Delta", "In_Vega", "In_Curvature", "In_DRC", "In_RRAO")
+INPUT_SHEETS = ("In_Delta", "In_Vega", "In_Curvature", "In_DRC", "In_DRC_SEC", "In_RRAO")
 
 
 def test_every_input_header_explains_its_field_in_a_note():

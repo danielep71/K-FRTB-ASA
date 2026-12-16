@@ -47,21 +47,26 @@ AFTER_VALIDATIONS = (
     "legacyDrawingHF", "drawingHF", "picture", "oleObjects", "controls", "webPublishItems", "tableParts", "extLst",
 )
 
-INPUT_SHEETS = ("In_Delta", "In_Vega", "In_Curvature", "In_DRC", "In_RRAO")
-RISK_CLASSES = ("GIRR", "CSR_NS", "EQ", "COM", "FX")
+INPUT_SHEETS = ("In_Delta", "In_Vega", "In_Curvature", "In_DRC", "In_DRC_SEC", "In_RRAO")
+RISK_CLASSES = ("GIRR", "CSR_NS", "CSR_SEC_NCTP", "CSR_SEC_CTP", "EQ", "COM", "FX")
 FLAGS = ("TRUE", "FALSE")
 
 #: Sub-types the run accepts per input sheet and risk class (CORE_SBM). A blank
 #: sub-type is always accepted; a commodity sub-type is free text; FX takes none.
 SUBTYPES: dict[str, dict[str, tuple[str, ...]]] = {
-    "In_Delta": {"GIRR": ("YIELD", "INFLATION", "XCCY"), "CSR_NS": ("BOND", "CDS"), "EQ": ("SPOT", "REPO")},
-    "In_Vega": {"GIRR": ("YIELD", "INFLATION", "XCCY"), "CSR_NS": ("BOND", "CDS"), "EQ": ("SPOT",)},
-    "In_Curvature": {"GIRR": ("YIELD",), "CSR_NS": ("BOND", "CDS"), "EQ": ("SPOT",)},
+    "In_Delta": {"GIRR": ("YIELD", "INFLATION", "XCCY"), "CSR_NS": ("BOND", "CDS"), "CSR_SEC_NCTP": ("BOND", "CDS"), "CSR_SEC_CTP": ("BOND", "CDS"),
+                 "EQ": ("SPOT", "REPO")},
+    "In_Vega": {"GIRR": ("YIELD", "INFLATION", "XCCY"), "CSR_NS": ("BOND", "CDS"), "CSR_SEC_NCTP": ("BOND", "CDS"), "CSR_SEC_CTP": ("BOND", "CDS"),
+                "EQ": ("SPOT",)},
+    "In_Curvature": {"GIRR": ("YIELD",), "CSR_NS": ("BOND", "CDS"), "CSR_SEC_NCTP": ("BOND", "CDS"), "CSR_SEC_CTP": ("BOND", "CDS"), "EQ": ("SPOT",)},
 }
 SUBTYPE_MESSAGE = {
-    "In_Delta": "GIRR: YIELD, INFLATION or XCCY. CSR_NS: BOND or CDS. EQ: SPOT or REPO. COM: free text. FX: none. Blank takes the default.",
-    "In_Vega": "GIRR: YIELD, INFLATION or XCCY. CSR_NS: BOND or CDS. EQ: SPOT. COM: free text. FX: none. Blank takes the default.",
-    "In_Curvature": "GIRR: YIELD. CSR_NS: BOND or CDS. EQ: SPOT. COM: free text. FX: none. Blank takes the default.",
+    "In_Delta": "GIRR: YIELD, INFLATION or XCCY. CSR_NS, CSR_SEC_NCTP and CSR_SEC_CTP: BOND or CDS. EQ: SPOT or REPO. COM: free text. "
+                "FX: none. Blank takes the default.",
+    "In_Vega": "GIRR: YIELD, INFLATION or XCCY. CSR_NS, CSR_SEC_NCTP and CSR_SEC_CTP: BOND or CDS. EQ: SPOT. COM: free text. FX: none. "
+               "Blank takes the default.",
+    "In_Curvature": "GIRR: YIELD. CSR_NS, CSR_SEC_NCTP and CSR_SEC_CTP: BOND or CDS. EQ: SPOT. COM: free text. FX: none. Blank takes "
+                    "the default.",
 }
 
 
@@ -72,6 +77,8 @@ UNVALIDATED: dict[tuple[str, str], str] = {
     **{(sheet, "Qualifier"): "Free text; the run requires it for most risk classes and reports a blank one"
        for sheet in ("In_Delta", "In_Vega", "In_Curvature")},
     ("In_DRC", "Obligor"): "Free text; the run reports a blank obligor",
+    ("In_DRC_SEC", "Pool"): "Free text; the run reports a blank pool",
+    ("In_DRC_SEC", "Tranche"): "Free text; the run reports a blank tranche of a tranched product",
 }
 
 
@@ -160,7 +167,7 @@ def _risk_class_rules(sheet: str, first: int, last: int, sub_labels: tuple[str, 
     # GIRR and FX take a three-letter currency. Every other class takes a bucket number, or a text
     # label listed for the class: a CSR sub-bucket or a commodity bucket such as 3A. The labels are
     # matched as "|CLASS:LABEL|" in one text, which keeps the formula within Excel's 255 characters;
-    # UPPER makes the match ignore case, as the run does. A risk class that is not one of the five
+    # UPPER makes the match ignore case, as the run does. A risk class that is not one of the seven
     # fails its own rule, so this one does not test it again.
     keys = [f"CSR_NS:{label}" for label in sub_labels] + [f"COM:{label}" for label in com_labels]
     listed = f'ISNUMBER(FIND("|"&UPPER({rc}&":"&TRIM(E{r}))&"|","|{"|".join(keys)}|"))' if keys else "FALSE"
@@ -170,15 +177,16 @@ def _risk_class_rules(sheet: str, first: int, last: int, sub_labels: tuple[str, 
         f'IF(ISNUMBER(E{r}),AND(E{r}>=1,E{r}=INT(E{r})),{listed})))'
     )
     also = [f"{name} also {_or_list(labels)}" for name, labels in (("CSR_NS", sub_labels), ("COM", com_labels)) if labels]
-    parts = [f'TRIM(G{r})=""', f'{rc}=""', f'{rc}="COM"']
-    for risk_class, names in SUBTYPES[sheet].items():
-        options = ",".join(f'TRIM(G{r})="{name}"' for name in names)
-        parts.append(f'AND({rc}="{risk_class}",OR({options}))')
+    # The sub-types are matched as "|CLASS:SUB-TYPE|" in one text, as the bucket labels are, which
+    # keeps the formula within 255 characters; UPPER makes the match ignore case, as the run does.
+    pairs = [f"{risk_class}:{name}" for risk_class, names in SUBTYPES[sheet].items() for name in names]
+    parts = [f'TRIM(G{r})=""', f'{rc}=""', f'{rc}="COM"',
+             f'ISNUMBER(FIND("|"&UPPER({rc}&":"&TRIM(G{r}))&"|","|{"|".join(pairs)}|"))']
     return [
         Rule(sheet, f"D{first}:D{last}", "list", ",".join(RISK_CLASSES), "stop", "Invalid risk class",
-             "Use GIRR, CSR_NS, EQ, COM or FX."),
+             "Use GIRR, CSR_NS, CSR_SEC_NCTP, CSR_SEC_CTP, EQ, COM or FX."),
         _custom(sheet, f"E{first}:E{last}", bucket, "Invalid bucket",
-                "GIRR and FX: a three-letter currency. CSR_NS, EQ and COM: a bucket number of 1 or more, typed as a "
+                "GIRR and FX: a three-letter currency. CSR_NS, CSR_SEC_NCTP, CSR_SEC_CTP, EQ and COM: a bucket number of 1 or more, typed as a "
                 "number" + (f"; {'; '.join(also)}." if also else ".")),
         _custom(sheet, f"G{first}:G{last}", f"OR({','.join(parts)})", "Invalid sub-type", SUBTYPE_MESSAGE[sheet]),
     ]
@@ -206,7 +214,7 @@ def _list_from(sheet: str, column: str, first: int, last: int, source: str, titl
 
 
 def input_rules(wb: Any) -> list[Rule]:
-    """Rules of Control and the five input sheets."""
+    """Rules of Control and the six input sheets."""
     first, last = _layout()
     rules = [
         _custom("Control", "D7", _three_letters("D7"),
@@ -249,6 +257,29 @@ def input_rules(wb: Any) -> list[Rule]:
         _numeric("In_DRC", "I", first, last, "Invalid amount", "A number, or blank."),
         _numeric("In_DRC", "J", first, last, "Invalid maturity", "A number of years, or blank for one year."),
         _numeric("In_DRC", "K", first, last, "Invalid LGD", "A number, or blank to use the seniority's LGD."),
+    ]
+    # In_DRC_SEC: portfolio D, pool E, tranche F, bucket G, product H, risk weight I, credit quality J,
+    # market value K, maturity L, cash M (#540)
+    a, b = table_rows(drc, "DRC_SEC_BUCKETS")
+    g = f"G{first}"
+    rules += [
+        Rule("In_DRC_SEC", f"D{first}:D{last}", "list", "NCTP,CTP", "stop", "Invalid portfolio", "Use NCTP or CTP."),
+        _custom("In_DRC_SEC", f"G{first}:G{last}",
+                f'OR(TRIM({g})="",UPPER(TRIM(D{first}))="CTP",COUNTIF(P_DRC!$C${a}:$C${b},TRIM({g}))>0)',
+                "Unknown bucket", "NCTP: a bucket of DRC_SEC_BUCKETS on P_DRC. CTP: the index, free text.",
+                alert="warning"),
+        Rule("In_DRC_SEC", f"H{first}:H{last}", "list", "TRANCHED,NON_TRANCHED", "stop", "Invalid product",
+             "Use TRANCHED or NON_TRANCHED, or leave the cell blank for TRANCHED."),
+        _numeric("In_DRC_SEC", "I", first, last, "Invalid risk weight",
+                 "A number of zero or more, such as 0.2, or blank for a non-tranched product.", minimum=True),
+    ]
+    a, b = table_rows(drc, "DRC_RW")
+    rules.append(_list_from("In_DRC_SEC", "J", first, last, f"P_DRC!$C${a}:$C${b}", "Unknown credit quality", "P_DRC"))
+    rules += [
+        _numeric("In_DRC_SEC", "K", first, last, "Invalid amount", "A number, or blank."),
+        _numeric("In_DRC_SEC", "L", first, last, "Invalid maturity", "A number of years, or blank for one year."),
+        Rule("In_DRC_SEC", f"M{first}:M{last}", "list", "Y,N", "stop", "Invalid cash flag",
+             "Enter Y or N, or leave the cell blank for N."),
     ]
     # In_RRAO: category D, gross notional E
     a, b = table_rows(wb["P_RRAO"], "RRAO_RW")

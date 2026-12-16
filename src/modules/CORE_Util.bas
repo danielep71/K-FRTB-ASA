@@ -2072,6 +2072,8 @@ Public Function HeaderCaption(ByVal value As Variant) As Variant
                 HeaderCaption = "Credit quality"
             Case "MarketValue"
                 HeaderCaption = "Market value"
+            Case "RiskWeight"
+                HeaderCaption = "Risk weight"
             Case "GrossNotional"
                 HeaderCaption = "Gross notional"
             Case "CVR_Up"

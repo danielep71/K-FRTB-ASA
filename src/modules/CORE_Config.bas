@@ -48,7 +48,7 @@ Option Private Module
 '   None: constants and pure functions only.
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-14
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -68,10 +68,18 @@ Option Private Module
     Public Const SH_IN_VEGA     As String = "In_Vega"       'Vega input sheet
     Public Const SH_IN_CURV     As String = "In_Curvature"  'Curvature input sheet
     Public Const SH_IN_DRC      As String = "In_DRC"        'DRC input sheet
+    Public Const SH_IN_DRC_SEC  As String = "In_DRC_SEC"    'DRC input sheet of the securitizations
     Public Const SH_IN_RRAO     As String = "In_RRAO"       'RRAO input sheet
+    Public Const SH_IMP_DELTA   As String = "Import_Delta"      'Staging sheet of the Delta CSV file
+    Public Const SH_IMP_VEGA    As String = "Import_Vega"       'Staging sheet of the Vega CSV file
+    Public Const SH_IMP_CURV    As String = "Import_Curvature"  'Staging sheet of the Curvature CSV file
+    Public Const SH_IMP_DRC     As String = "Import_DRC"        'Staging sheet of the DRC CSV file
+    Public Const SH_IMP_DRC_SEC As String = "Import_DRC_SEC"    'Staging sheet of the DRC_SEC CSV file
+    Public Const SH_IMP_RRAO    As String = "Import_RRAO"       'Staging sheet of the RRAO CSV file
     Public Const SH_P_GENERAL   As String = "P_General"     'General parameters sheet
     Public Const SH_P_GIRR      As String = "P_GIRR"        'GIRR parameters sheet
     Public Const SH_P_CSR       As String = "P_CSR"         'CSR parameters sheet
+    Public Const SH_P_CSR_SEC   As String = "P_CSR_SEC"     'CSR securitization parameters sheet
     Public Const SH_P_EQ        As String = "P_EQ"          'Equity parameters sheet
     Public Const SH_P_COM       As String = "P_COM"         'Commodity parameters sheet
     Public Const SH_P_FX        As String = "P_FX"          'FX parameters sheet
@@ -80,6 +88,7 @@ Option Private Module
     Public Const SH_OUT_CLASS   As String = "Out_RiskClass" 'Risk class output sheet
     Public Const SH_OUT_BUCKETS As String = "Out_Buckets"   'Bucket output sheet
     Public Const SH_OUT_DRC     As String = "Out_DRC"       'DRC output sheet
+    Public Const SH_OUT_DRC_SEC As String = "Out_DRC_SEC"   'DRC output sheet of the securitizations
     Public Const SH_OUT_SUMMARY As String = "Out_Summary"   'Summary output sheet
     Public Const SH_LOG         As String = "Log"           'Log sheet
     Public Const SH_TEST        As String = "Test_Expected" 'Expected values and tests sheet
@@ -95,6 +104,26 @@ Option Private Module
     Public Const INPUT_ROWS             As Long = 200   'Pre-formatted input rows per input sheet
     Public Const LAYOUT_FIRST_DATA_ROW  As Long = 6     'First data row below the header
     Public Const LAYOUT_LEAD_ROW_HEIGHT As Double = 46  'Height of the first row of text on Home and README
+
+    'Staging sheets (#526): a block of five rows above the table, label in column C and value in
+    'column D, then the table with the line of the file in its first column
+    Public Const STAGING_PREFIX         As String = "Import_"   'Start of the name of every staging sheet
+    Public Const STAGING_FILE_ROW       As Long = 5     'Name of the file loaded last
+    Public Const STAGING_LOADED_ROW     As Long = 6     'When it was loaded
+    Public Const STAGING_RECORDS_ROW    As Long = 7     'Records staged by that load
+    Public Const STAGING_STATUS_ROW     As Long = 8     'Status of the staged rows
+    Public Const STAGING_MARK_ROW       As Long = 9     'Fingerprint of the staged rows at their last load
+    Public Const STAGING_HEADER_ROW     As Long = 11    'Table header of a staging sheet
+    Public Const STAGING_FIRST_DATA_ROW As Long = 12    'First staged row
+
+    'Status of a staging sheet
+    Public Const STAGING_EMPTY          As String = "EMPTY"         'No row was loaded
+    Public Const STAGING_LOADED         As String = "LOADED"        'The rows are those of the file
+    Public Const STAGING_EDITED         As String = "EDITED"        'The rows changed after their load
+    Public Const STAGING_VALID          As String = "VALID"         'The validation found no error
+    Public Const STAGING_INVALID        As String = "INVALID"       'The validation found an error
+    Public Const STAGING_OUT_OF_DATE    As String = "OUT OF DATE"   'Something changed after the validation
+    Public Const STAGING_COMMITTED      As String = "COMMITTED"     'The rows are on the input sheet
 
     'The two triangles in B1 that hide and show the navigation bar (#353)
     Public Const NAV_TOGGLE_HIDE As String = "NavToggleHide"  'Shown while the bar is shown
@@ -123,6 +152,7 @@ Option Private Module
     Public Const TAB_REFERENCE          As Long = 6567967   '1F3864 README
     Public Const TAB_INPUT              As Long = 37055     'BF9000 inputs and parameters
     Public Const TAB_OUTPUT             As Long = 11957550  '2E75B6 outputs
+    Public Const TAB_STAGING            As Long = 10498160  '7030A0 staging sheets of the CSV import
     Public Const TAB_TEST               As Long = 3506772   '548235 tests
     Public Const FONT_NAME              As String = "Aptos" 'Workbook font
     Public Const HEADER_FONT_SIZE       As Long = 11        'Table headers (#351); data rows stay at 10
@@ -132,10 +162,12 @@ Option Private Module
     'Risk classes implemented by the SBM engine (in reporting order)
     Public Const RC_GIRR    As String = "GIRR"      'General interest rate risk
     Public Const RC_CSR     As String = "CSR_NS"    'Credit spread risk, non-securitization
+    Public Const RC_CSR_SEC As String = "CSR_SEC_NCTP" 'Credit spread risk, securitization not in the ACTP
+    Public Const RC_CSR_CTP As String = "CSR_SEC_CTP" 'Credit spread risk, securitization in the ACTP
     Public Const RC_EQ      As String = "EQ"        'Equity risk
     Public Const RC_COM     As String = "COM"       'Commodity risk
     Public Const RC_FX      As String = "FX"        'Foreign exchange risk
-    Public Const RC_COUNT   As Long = 5             'Number of risk classes
+    Public Const RC_COUNT   As Long = 7             'Number of risk classes
 
     'SBM components
     Public Const COMP_DELTA As Long = 1 'Delta
@@ -174,7 +206,7 @@ Public Function ManagedSheets() As Variant
 '   None
 '
 ' RETURNS
-'   An array of 23 sheet names, starting with Home and ending with README.
+'   An array of 31 sheet names, starting with Home and ending with README.
 '
 ' BEHAVIOR
 '   Builds the array from the SH_* constants.
@@ -189,7 +221,7 @@ Public Function ManagedSheets() As Variant
 '   None
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-14
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -197,9 +229,10 @@ Public Function ManagedSheets() As Variant
 '------------------------------------------------------------------------------
     'Build the sheet list in workbook order
         ManagedSheets = Array(SH_HOME, SH_CONTROL, SH_RESULTS, _
-            SH_IN_DELTA, SH_IN_VEGA, SH_IN_CURV, SH_IN_DRC, SH_IN_RRAO, _
-            SH_OUT_SUMMARY, SH_OUT_CLASS, SH_OUT_BUCKETS, SH_OUT_DRC, SH_LOG, _
-            SH_P_GENERAL, SH_P_GIRR, SH_P_CSR, SH_P_EQ, SH_P_COM, SH_P_FX, _
+            SH_IN_DELTA, SH_IN_VEGA, SH_IN_CURV, SH_IN_DRC, SH_IN_DRC_SEC, SH_IN_RRAO, _
+            SH_IMP_DELTA, SH_IMP_VEGA, SH_IMP_CURV, SH_IMP_DRC, SH_IMP_DRC_SEC, SH_IMP_RRAO, _
+            SH_OUT_SUMMARY, SH_OUT_CLASS, SH_OUT_BUCKETS, SH_OUT_DRC, SH_OUT_DRC_SEC, SH_LOG, _
+            SH_P_GENERAL, SH_P_GIRR, SH_P_CSR, SH_P_CSR_SEC, SH_P_EQ, SH_P_COM, SH_P_FX, _
             SH_P_DRC, SH_P_RRAO, SH_TEST, SH_README)
 
 End Function
@@ -224,7 +257,7 @@ Public Function RiskClassCode(ByVal i As Long) As String
 '   The RC_* code, or an empty string when the position is out of range.
 '
 ' BEHAVIOR
-'   Maps 1 to 5 to GIRR, CSR_NS, EQ, COM and FX.
+'   Maps 1 to 7 to GIRR, CSR_NS, CSR_SEC_NCTP, CSR_SEC_CTP, EQ, COM and FX.
 '
 ' ERROR POLICY
 '   None
@@ -236,7 +269,7 @@ Public Function RiskClassCode(ByVal i As Long) As String
 '   None
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-14
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -249,10 +282,14 @@ Public Function RiskClassCode(ByVal i As Long) As String
             Case 2
                 RiskClassCode = RC_CSR
             Case 3
-                RiskClassCode = RC_EQ
+                RiskClassCode = RC_CSR_SEC
             Case 4
-                RiskClassCode = RC_COM
+                RiskClassCode = RC_CSR_CTP
             Case 5
+                RiskClassCode = RC_EQ
+            Case 6
+                RiskClassCode = RC_COM
+            Case 7
                 RiskClassCode = RC_FX
             Case Else
                 RiskClassCode = vbNullString
@@ -428,8 +465,8 @@ Public Function HasNumericBuckets(ByVal rc As String) As Boolean
 '                          TEST FOR NUMBERED BUCKETS
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Returns True for the risk classes whose buckets are numbered: CSR, equity and
-'   commodity.
+'   Returns True for the risk classes whose buckets are numbered: CSR, CSR
+'   securitization, equity and commodity.
 '
 ' WHY THIS EXISTS
 '   GIRR and FX buckets are currency codes, so code that reads a bucket needs to know
@@ -440,10 +477,10 @@ Public Function HasNumericBuckets(ByVal rc As String) As Boolean
 '     Risk class code, one of the RC_* constants
 '
 ' RETURNS
-'   True for RC_CSR, RC_EQ and RC_COM, False for any other value.
+'   True for RC_CSR, RC_CSR_SEC, RC_CSR_CTP, RC_EQ and RC_COM, False for any other value.
 '
 ' BEHAVIOR
-'   Compares the code with the three numbered risk classes.
+'   Compares the code with the five numbered risk classes.
 '
 ' ERROR POLICY
 '   None
@@ -455,13 +492,13 @@ Public Function HasNumericBuckets(ByVal rc As String) As Boolean
 '   None
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-14
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' RETURN VALUE
 '------------------------------------------------------------------------------
     'Flag the risk classes with numbered buckets
-        HasNumericBuckets = (rc = RC_CSR Or rc = RC_EQ Or rc = RC_COM)
+        HasNumericBuckets = (rc = RC_CSR Or rc = RC_CSR_SEC Or rc = RC_CSR_CTP Or rc = RC_EQ Or rc = RC_COM)
 
 End Function

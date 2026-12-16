@@ -40,16 +40,17 @@ DATA = contracts.load(contracts.ROOT)
 INPUTS: dict[str, dict[str, Any]] = {sheet["sheet"]: sheet for sheet in DATA["inputs"]}
 OUTPUTS: dict[str, dict[str, Any]] = {output["sheet"]: output for output in DATA["outputs"]}
 REFERENCE_INPUT = {"In_Delta": "delta", "In_Vega": "vega", "In_Curvature": "curvature", "In_DRC": "drc",
-                   "In_RRAO": "rrao"}
+                   "In_DRC_SEC": "drc_sec", "In_RRAO": "rrao"}
 #: A row that would be logged if the run read it: it sits below a blank row
 BELOW_THE_GAP: dict[str, list[Any]] = {
     "In_Delta": ["GAP", "RATES", "EUR", "NAME_X", None, 5, 1000],
     "In_Vega": ["GAP", "RATES", "EUR", "NAME_X", None, 1, 5, 1000],
     "In_Curvature": ["GAP", "RATES", "EUR", "NAME_X", None, 1000, 800, None],
     "In_DRC": ["GAP", "OBLIGOR_GAP", "BANK", "CQS2", "SENIOR", 1000, 1000, 1, None],
+    "In_DRC_SEC": ["GAP", "NCTP", "POOL_GAP", "A", "CORPORATE", None, 0.2, None, 1000, 1, None],
     "In_RRAO": ["GAP", "STRUCTURED", 1000],
 }
-BUCKET_NOTES = {"UP", "DOWN", "OTHER", "ALT_SB"}
+BUCKET_NOTES = {"UP", "DOWN", "OTHER", "ALT_SB", "ADDED"}
 
 
 def rejections() -> list[tuple[str, dict[str, Any], dict[str, Any]]]:
@@ -230,7 +231,7 @@ def test_validate_inputs_logs_the_same_lines_and_calculates_nothing(contract_boo
     run_lines = [row[5] for row in log_rows(wb) if str(row[5]).startswith("RUN-")]
     assert run_lines == ["RUN-VALIDATION-STARTED", "RUN-VALIDATION-FINISHED"]
     # The other outputs are those of the default run the book came from, not of its new rows
-    for name in ("Out_Summary", "Out_RiskClass", "Out_Buckets", "Out_DRC"):
+    for name in ("Out_Summary", "Out_RiskClass", "Out_Buckets", "Out_DRC", "Out_DRC_SEC"):
         assert sheet_rows(wb, name) == sheet_rows(lo_default_run, name), name
     assert sheet_rows(wb, "Out_Summary") != sheet_rows(contract_run[0], "Out_Summary")
 
@@ -241,7 +242,7 @@ def test_validate_inputs_logs_the_same_lines_and_calculates_nothing(contract_boo
 PARAMETERS: dict[str, Any] = DATA["parameters"]
 #: The run raises its own errors with this number; the host's errors have a positive one
 STOPPED = "Error -2147219456: "
-RUN_OUTPUTS = ("Results", "Out_Summary", "Out_RiskClass", "Out_Buckets", "Out_DRC")
+RUN_OUTPUTS = ("Results", "Out_Summary", "Out_RiskClass", "Out_Buckets", "Out_DRC", "Out_DRC_SEC")
 #: A cleared data row is cleared over this many columns, more than any table has
 CLEARED_COLUMNS = 20
 LOG_ROWS = 200
@@ -459,7 +460,7 @@ def test_the_examples_leave_the_default_workbook_as_it_was(parameter_runs, lo_de
         assert cells[0] == cells[1], name
     assert reconcile(wb) == []
     assert [row[5] for row in log_rows(wb)] == ["RUN-STARTED", "RUN-FINISHED"]
-    for name in ("Out_Summary", "Out_RiskClass", "Out_Buckets", "Out_DRC"):
+    for name in ("Out_Summary", "Out_RiskClass", "Out_Buckets", "Out_DRC", "Out_DRC_SEC"):
         assert same(sheet_rows(wb, name), sheet_rows(lo_default_run, name)), name
 
 

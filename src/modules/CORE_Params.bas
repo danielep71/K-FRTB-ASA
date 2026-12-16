@@ -25,8 +25,8 @@ Option Private Module
 '   Nothing at module level
 '
 ' BEHAVIOR
-'   LoadAllParameters loads the settings, the general tables, the GIRR, CSR, equity,
-'   commodity and FX tables, and the DRC and RRAO tables into module variables, from
+'   LoadAllParameters loads the settings, the general tables, the GIRR, CSR, CSR
+'   securitization, equity, commodity and FX tables, and the DRC and RRAO tables into module variables, from
 '   the tables it is given. ParameterTableNames names those tables for the input layer.
 '   The accessors return the values, and the validity and classification checks answer
 '   from them.
@@ -54,7 +54,7 @@ Option Private Module
 '   LoadAllParameters; ParameterTableNames; ReportingCcy, FxCurvatureDivisor,
 '   MarketRiskMultiplier,
 '   ScenarioCorrelation, SbmMultiplier, VegaAlpha, VegaRiskWeight; IsValid* vertex and
-'   bucket checks, IsOtherBucket; *RiskWeight; correlation accessors; BucketGamma; Drc*,
+'   bucket checks, IsOtherBucket, IsAddedBucket; *RiskWeight; correlation accessors; BucketGamma; Drc*,
 '   RraoRiskWeight and RraoMultiplier.
 '
 ' STATE OWNERSHIP
@@ -63,13 +63,13 @@ Option Private Module
 '   source, and M_Setup only writes their defaults.
 '
 ' UPDATED
-'   2026-12-13
+'   2026-12-14
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' PRIVATE CONSTANTS
 '------------------------------------------------------------------------------
-    Private Const PARAMETER_TABLES  As Long = 29    'Tables that LoadAllParameters loads
+    Private Const PARAMETER_TABLES  As Long = 36    'Tables that LoadAllParameters loads
 
 '------------------------------------------------------------------------------
 ' PRIVATE STATE
@@ -138,6 +138,31 @@ Option Private Module
     Private mCsrRatingIdx       As Collection   'Row of each rating group in the rating matrix
     Private mCsrRatingGamma()   As Double       'Rating factor matrix
 
+    'CSR securitization not included in the ACTP
+    Private mCsrSecN            As Long         'Number of rows of CSR_SEC_NCTP_BUCKETS
+    Private mCsrSecIdx          As Collection   'Row of each bucket, keyed by bucket label
+    Private mCsrSecType()       As String       'Type of each row: TRANCHE or OTHER
+    Private mCsrSecRW()         As Double       'Risk weight of each row
+    Private mCsrSecRhoTranche   As Double       'Correlation between different tranches (RHO_TRANCHE)
+    Private mCsrSecRhoTenor     As Double       'Tenor correlation (RHO_TENOR)
+    Private mCsrSecRhoBasis     As Double       'Basis correlation (RHO_BASIS)
+    Private mCsrSecGamma        As Double       'Gamma between buckets (GAMMA)
+    Private mCsrSecOtherAdded   As Boolean      'True when an OTHER bucket is added outside the square root (OTHER_ADDED)
+
+    'CSR securitization included in the ACTP
+    Private mCsrCtpN            As Long         'Number of rows of CSR_SEC_CTP_BUCKETS
+    Private mCsrCtpIdx          As Collection   'Row of each bucket, keyed by bucket label
+    Private mCsrCtpLabel()      As String       'Bucket label of each row
+    Private mCsrCtpRating()     As String       'Rating group of each row
+    Private mCsrCtpGroup()      As String       'Sector group of each row, a group of CSR_GAMMA_SECTOR
+    Private mCsrCtpType()       As String       'Type of each row: NAME or OTHER
+    Private mCsrCtpRW()         As Double       'Risk weight of each row
+    Private mCsrCtpRhoName      As Double       'Name correlation (RHO_NAME)
+    Private mCsrCtpRhoTenor     As Double       'Tenor correlation (RHO_TENOR)
+    Private mCsrCtpRhoBasis     As Double       'Basis correlation (RHO_BASIS)
+    Private mCsrCtpRatingIdx    As Collection   'Row of each rating group in the rating matrix
+    Private mCsrCtpRatingGamma() As Double      'Rating factor matrix
+
     'Equity
     Private mEqN            As Long     'Highest equity bucket number
     Private mEqType()       As String   'Type of each bucket
@@ -183,6 +208,12 @@ Option Private Module
     Private mDrcMaxMat          As Double       'Maximum maturity (MAX_MATURITY)
     Private mDrcEquityAnyMat    As Boolean      'True when a cash equity may take any maturity (EQUITY_ANY_MATURITY)
 
+    'DRC of the securitizations
+    Private mDrcSecRwFactor     As Double       'Factor of the non-trading book risk weight (RW_FACTOR)
+    Private mDrcSecNegFactor    As Double       'Factor of a negative ACTP bucket (ACTP_NEGATIVE_FACTOR)
+    Private mDrcSecBuckets      As Collection   'Position of each bucket not in the ACTP, keyed by bucket name
+    Private mDrcSecBucketNames() As String      'Bucket names in table order
+
     'RRAO
     Private mRraoRW     As Collection   'Risk weight by category
     Private mRraoMult   As Collection   'Multiplier by category
@@ -223,10 +254,13 @@ Public Sub LoadAllParameters(ByRef tables As Variant)
 '     - LoadGeneral
 '     - LoadGirr
 '     - LoadCsr
+'     - LoadCsrSec
+'     - LoadCsrCtp
 '     - LoadEquity
 '     - LoadCommodity
 '     - LoadFx
 '     - LoadDrc
+'     - LoadDrcSec
 '     - LoadRrao
 '
 ' ERROR POLICY
@@ -234,15 +268,15 @@ Public Sub LoadAllParameters(ByRef tables As Variant)
 '   (CORE_Util).
 '
 ' DEPENDENCIES
-'   LoadSettings, LoadGeneral, LoadGirr, LoadCsr, LoadEquity, LoadCommodity, LoadFx,
-'   LoadDrc, LoadRrao.
+'   LoadSettings, LoadGeneral, LoadGirr, LoadCsr, LoadCsrSec, LoadCsrCtp, LoadEquity,
+'   LoadCommodity, LoadFx, LoadDrc, LoadDrcSec, LoadRrao.
 '
 ' NOTES
 '   The module does not reach a worksheet (#475): the caller reads the tables and
 '   passes them.
 '
 ' UPDATED
-'   2026-12-13
+'   2026-12-14
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -256,6 +290,10 @@ Public Sub LoadAllParameters(ByRef tables As Variant)
         LoadGirr tables
     'Read the CSR parameters
         LoadCsr tables
+    'Read the CSR securitization (non-ACTP) parameters
+        LoadCsrSec tables
+    'Read the CSR securitization (ACTP) parameters, after the CSR sector matrix they share
+        LoadCsrCtp tables
     'Read the equity parameters
         LoadEquity tables
     'Read the commodity parameters
@@ -264,6 +302,8 @@ Public Sub LoadAllParameters(ByRef tables As Variant)
         LoadFx tables
     'Read the DRC parameters
         LoadDrc tables
+    'Read the DRC parameters of the securitizations
+        LoadDrcSec tables
     'Read the RRAO parameters
         LoadRrao tables
 
@@ -290,7 +330,7 @@ Public Function ParameterTableNames() As Variant
 '   tag, without brackets, in column 2, in the order the loaders take the tables.
 '
 ' BEHAVIOR
-'   Names the table of Control and the tables of the eight P_* sheets.
+'   Names the table of Control and the tables of the nine P_* sheets.
 '
 ' ERROR POLICY
 '   None
@@ -303,7 +343,7 @@ Public Function ParameterTableNames() As Variant
 '   (CORE_Util.ParameterTable); a repository test compares the two.
 '
 ' UPDATED
-'   2026-12-13
+'   2026-12-14
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -334,6 +374,11 @@ Public Function ParameterTableNames() As Variant
         NameTable TableNames, TableCount, SH_P_CSR, "CSR_PARAMS"
         NameTable TableNames, TableCount, SH_P_CSR, "CSR_GAMMA_SECTOR"
         NameTable TableNames, TableCount, SH_P_CSR, "CSR_GAMMA_RATING"
+        NameTable TableNames, TableCount, SH_P_CSR_SEC, "CSR_SEC_NCTP_BUCKETS"
+        NameTable TableNames, TableCount, SH_P_CSR_SEC, "CSR_SEC_NCTP_PARAMS"
+        NameTable TableNames, TableCount, SH_P_CSR_SEC, "CSR_SEC_CTP_BUCKETS"
+        NameTable TableNames, TableCount, SH_P_CSR_SEC, "CSR_SEC_CTP_PARAMS"
+        NameTable TableNames, TableCount, SH_P_CSR_SEC, "CSR_SEC_CTP_GAMMA_RATING"
         NameTable TableNames, TableCount, SH_P_EQ, "EQ_BUCKETS"
         NameTable TableNames, TableCount, SH_P_EQ, "EQ_GAMMA"
         NameTable TableNames, TableCount, SH_P_EQ, "EQ_PARAMS"
@@ -347,6 +392,8 @@ Public Function ParameterTableNames() As Variant
         NameTable TableNames, TableCount, SH_P_DRC, "DRC_SENIORITY"
         NameTable TableNames, TableCount, SH_P_DRC, "DRC_BUCKETS"
         NameTable TableNames, TableCount, SH_P_DRC, "DRC_PARAMS"
+        NameTable TableNames, TableCount, SH_P_DRC, "DRC_SEC_PARAMS"
+        NameTable TableNames, TableCount, SH_P_DRC, "DRC_SEC_BUCKETS"
         NameTable TableNames, TableCount, SH_P_RRAO, "RRAO_RW"
 
 '------------------------------------------------------------------------------
@@ -1032,6 +1079,297 @@ Private Sub LoadCsr(ByRef tables As Variant)
 
 End Sub
 
+Private Sub LoadCsrSec(ByRef tables As Variant)
+
+'
+'------------------------------------------------------------------------------
+'               LOAD THE CSR SECURITIZATION (NON-ACTP) PARAMETERS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Reads the parameters of securitization positions not included in the ACTP from
+'   P_CSR_SEC: the bucket table and the correlations.
+'
+' WHY THIS EXISTS
+'   CsrSecRiskWeight, CsrSecRhoTranche, CsrSecRhoTenor, CsrSecRhoBasis, BucketGamma,
+'   IsValidBucket, IsOtherBucket and IsAddedBucket answer from these values.
+'
+' INPUTS
+'   tables
+'     Parameter tables that the input layer read (CORE_Input.ReadParameterTables)
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   In order:
+'     - reads CSR_SEC_NCTP_BUCKETS: the label of a row is a whole bucket number; the type
+'       is TRANCHE or OTHER; the risk weight is the same for every tenor (CRR Article
+'       325am(1), Table 7)
+'     - reads RHO_TRANCHE, RHO_TENOR, RHO_BASIS and GAMMA from CSR_SEC_NCTP_PARAMS
+'       (Articles 325an(1) and 325ao(1))
+'     - reads OTHER_ADDED: TRUE adds the requirement of an OTHER bucket to the risk class
+'       requirement outside the square root (Article 325ao(2)); FALSE keeps it inside
+'
+' ERROR POLICY
+'   Raises (CORE_Util) when a table or a required key is missing or a value is blank or
+'   not a number. Raises vbObjectError + ERR_APP, with the source "LoadCsrSec", when
+'   CSR_SEC_NCTP_BUCKETS has no rows, a bucket that is not a whole number from 1 to
+'   999999999, a bucket on two rows or a type other than TRANCHE and OTHER, or when
+'   OTHER_ADDED is missing.
+'
+' DEPENDENCIES
+'   ParameterKeyValues, ParameterTable, KVNumber, KVBool, KeyExists, TableNumber,
+'   ToText, BucketLabel, AddKey, KeyIndex (CORE_Util); SH_P_CSR_SEC, ERR_APP
+'   (CORE_Config).
+'
+' NOTES
+'   The rows are kept by row and found by bucket label through a collection, so a large
+'   bucket number sizes no array.
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Params.LoadCsrSec"
+
+    Dim KeyValues               As Collection   'Key and value pairs of the CSR_SEC_NCTP_PARAMS table
+    Dim TableData               As Variant      'Rows of the bucket table
+    Dim RowCount                As Long         'Rows of the bucket table
+    Dim ColumnCount             As Long         'Columns of the bucket table
+    Dim RowIndex                As Long         'Row being read
+    Dim BucketValue             As Double       'Bucket number of the row, as read
+    Dim Label                   As String       'Bucket label of the row
+
+'------------------------------------------------------------------------------
+' READ BUCKETS
+'------------------------------------------------------------------------------
+    'Read the bucket table and reject one without rows
+        TableData = ParameterTable(tables, SH_P_CSR_SEC, "CSR_SEC_NCTP_BUCKETS", RowCount, ColumnCount)
+        If RowCount = 0 Then
+            Err.Raise vbObjectError + ERR_APP, "LoadCsrSec", _
+                "[CSR_SEC_NCTP_BUCKETS] (" & SH_P_CSR_SEC & "): the table has no rows"
+        End If
+    'Size the row arrays and rebuild the index
+        mCsrSecN = RowCount
+        ReDim mCsrSecType(1 To RowCount)
+        ReDim mCsrSecRW(1 To RowCount)
+        Set mCsrSecIdx = New Collection
+    'Store the type and the risk weight of each row; reject a bucket that is not a whole number, a bucket on two rows and an unknown type
+        For RowIndex = 1 To RowCount
+            BucketValue = TableNumber(TableData, RowIndex, 1, SH_P_CSR_SEC, "CSR_SEC_NCTP_BUCKETS")
+            If BucketValue < 1# Or BucketValue > 999999999# Or BucketValue <> Fix(BucketValue) Then
+                Err.Raise vbObjectError + ERR_APP, "LoadCsrSec", _
+                    "[CSR_SEC_NCTP_BUCKETS] data row " & RowIndex & " (" & SH_P_CSR_SEC & "): the bucket '" & _
+                    ToText(TableData(RowIndex, 1)) & "' is not a whole number from 1 to 999999999"
+            End If
+            Label = BucketLabel(TableData(RowIndex, 1))
+            If KeyIndex(mCsrSecIdx, Label) > 0 Then
+                Err.Raise vbObjectError + ERR_APP, "LoadCsrSec", _
+                    "[CSR_SEC_NCTP_BUCKETS] data row " & RowIndex & " (" & SH_P_CSR_SEC & "): the bucket " & Label & " repeats"
+            End If
+            mCsrSecType(RowIndex) = ToText(TableData(RowIndex, 4))
+            If mCsrSecType(RowIndex) <> "TRANCHE" And mCsrSecType(RowIndex) <> "OTHER" Then
+                Err.Raise vbObjectError + ERR_APP, "LoadCsrSec", _
+                    "[CSR_SEC_NCTP_BUCKETS] data row " & RowIndex & " (" & SH_P_CSR_SEC & "): the type of bucket " & _
+                    Label & " must be TRANCHE or OTHER"
+            End If
+            mCsrSecRW(RowIndex) = TableNumber(TableData, RowIndex, 5, SH_P_CSR_SEC, "CSR_SEC_NCTP_BUCKETS")
+            AddKey mCsrSecIdx, Label, RowIndex
+        Next RowIndex
+
+'------------------------------------------------------------------------------
+' READ PARAMETERS
+'------------------------------------------------------------------------------
+    'Read the correlations
+        Set KeyValues = ParameterKeyValues(tables, SH_P_CSR_SEC, "CSR_SEC_NCTP_PARAMS")
+        mCsrSecRhoTranche = KVNumber(KeyValues, "RHO_TRANCHE", SH_P_CSR_SEC)
+        mCsrSecRhoTenor = KVNumber(KeyValues, "RHO_TENOR", SH_P_CSR_SEC)
+        mCsrSecRhoBasis = KVNumber(KeyValues, "RHO_BASIS", SH_P_CSR_SEC)
+        mCsrSecGamma = KVNumber(KeyValues, "GAMMA", SH_P_CSR_SEC)
+    'Read whether an other-sector bucket is added outside the square root
+        If Not KeyExists(KeyValues, "OTHER_ADDED") Then
+            Err.Raise vbObjectError + ERR_APP, "LoadCsrSec", _
+                "[CSR_SEC_NCTP_PARAMS] (" & SH_P_CSR_SEC & "): OTHER_ADDED is missing"
+        End If
+        mCsrSecOtherAdded = KVBool(KeyValues, "OTHER_ADDED", False, SH_P_CSR_SEC)
+
+End Sub
+
+Private Sub LoadCsrCtp(ByRef tables As Variant)
+
+'
+'------------------------------------------------------------------------------
+'                 LOAD THE CSR SECURITIZATION (ACTP) PARAMETERS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Reads the parameters of securitization positions included in the ACTP from
+'   P_CSR_SEC: the bucket table, the correlations and the rating factor matrix.
+'
+' WHY THIS EXISTS
+'   CsrCtpRiskWeight, CsrCtpRhoName, CsrCtpRhoTenor, CsrCtpRhoBasis, BucketGamma,
+'   IsValidBucket and IsOtherBucket answer from these values.
+'
+' INPUTS
+'   tables
+'     Parameter tables that the input layer read (CORE_Input.ReadParameterTables)
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   In order:
+'     - reads CSR_SEC_CTP_BUCKETS: the label of a row is a whole bucket number; the
+'       rating group, the sector group, the type (NAME or OTHER) and a risk weight that is
+'       the same for every tenor (CRR Article 325ak, Table 6)
+'     - reads RHO_NAME, RHO_TENOR and RHO_BASIS from CSR_SEC_CTP_PARAMS (Article
+'       325al(1), which takes Article 325ai with a basis correlation of its own)
+'     - reads the CSR_SEC_CTP_GAMMA_RATING matrix: the first column is the group of each
+'       row, and the groups are indexed by row
+'     - checks that the rating group of every bucket has a row in that matrix and that
+'       its sector group has a row in CSR_GAMMA_SECTOR of P_CSR, which LoadCsr has read:
+'       the gamma across buckets follows Article 325aj (Article 325al(2))
+'
+' ERROR POLICY
+'   Raises (CORE_Util) when a table or a required key is missing or a value is blank or
+'   not a number. Raises vbObjectError + ERR_APP, with the source "LoadCsrCtp", when
+'   CSR_SEC_CTP_BUCKETS has no rows, a bucket that is not a whole number from 1 to
+'   999999999, a bucket on two rows or a type other than NAME and OTHER, when the rating
+'   matrix has no rows, fewer columns than its rows need or a group on two rows, or when
+'   a bucket's rating group or sector group has no row in its matrix.
+'
+' DEPENDENCIES
+'   ParameterKeyValues, ParameterTable, KVNumber, TableNumber, ToText, BucketLabel,
+'   AddKey, KeyIndex (CORE_Util); SH_P_CSR_SEC, SH_P_CSR, ERR_APP (CORE_Config);
+'   mCsrGroupIdx from LoadCsr.
+'
+' NOTES
+'   Runs after LoadCsr, whose sector matrix it shares.
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Params.LoadCsrCtp"
+
+    Dim KeyValues               As Collection   'Key and value pairs of the CSR_SEC_CTP_PARAMS table
+    Dim TableData               As Variant      'Rows of the table being read
+    Dim RowCount                As Long         'Rows of the table
+    Dim ColumnCount             As Long         'Columns of the table
+    Dim RowIndex                As Long         'Row being read
+    Dim ColumnIndex             As Long         'Column of the rating matrix being read
+    Dim BucketValue             As Double       'Bucket number of the row, as read
+    Dim Label                   As String       'Bucket label of the row, or group of a matrix row
+
+'------------------------------------------------------------------------------
+' READ BUCKETS
+'------------------------------------------------------------------------------
+    'Read the bucket table and reject one without rows
+        TableData = ParameterTable(tables, SH_P_CSR_SEC, "CSR_SEC_CTP_BUCKETS", RowCount, ColumnCount)
+        If RowCount = 0 Then
+            Err.Raise vbObjectError + ERR_APP, "LoadCsrCtp", _
+                "[CSR_SEC_CTP_BUCKETS] (" & SH_P_CSR_SEC & "): the table has no rows"
+        End If
+    'Size the row arrays and rebuild the index
+        mCsrCtpN = RowCount
+        ReDim mCsrCtpLabel(1 To RowCount)
+        ReDim mCsrCtpRating(1 To RowCount)
+        ReDim mCsrCtpGroup(1 To RowCount)
+        ReDim mCsrCtpType(1 To RowCount)
+        ReDim mCsrCtpRW(1 To RowCount)
+        Set mCsrCtpIdx = New Collection
+    'Store the groups, the type and the risk weight of each row; reject a bucket that is not a whole number, a bucket on two rows and an unknown type
+        For RowIndex = 1 To RowCount
+            BucketValue = TableNumber(TableData, RowIndex, 1, SH_P_CSR_SEC, "CSR_SEC_CTP_BUCKETS")
+            If BucketValue < 1# Or BucketValue > 999999999# Or BucketValue <> Fix(BucketValue) Then
+                Err.Raise vbObjectError + ERR_APP, "LoadCsrCtp", _
+                    "[CSR_SEC_CTP_BUCKETS] data row " & RowIndex & " (" & SH_P_CSR_SEC & "): the bucket '" & _
+                    ToText(TableData(RowIndex, 1)) & "' is not a whole number from 1 to 999999999"
+            End If
+            Label = BucketLabel(TableData(RowIndex, 1))
+            If KeyIndex(mCsrCtpIdx, Label) > 0 Then
+                Err.Raise vbObjectError + ERR_APP, "LoadCsrCtp", _
+                    "[CSR_SEC_CTP_BUCKETS] data row " & RowIndex & " (" & SH_P_CSR_SEC & "): the bucket " & Label & " repeats"
+            End If
+            mCsrCtpLabel(RowIndex) = Label
+            mCsrCtpRating(RowIndex) = ToText(TableData(RowIndex, 3))
+            mCsrCtpGroup(RowIndex) = BucketLabel(TableData(RowIndex, 4))
+            mCsrCtpType(RowIndex) = ToText(TableData(RowIndex, 5))
+            If mCsrCtpType(RowIndex) <> "NAME" And mCsrCtpType(RowIndex) <> "OTHER" Then
+                Err.Raise vbObjectError + ERR_APP, "LoadCsrCtp", _
+                    "[CSR_SEC_CTP_BUCKETS] data row " & RowIndex & " (" & SH_P_CSR_SEC & "): the type of bucket " & _
+                    Label & " must be NAME or OTHER"
+            End If
+            mCsrCtpRW(RowIndex) = TableNumber(TableData, RowIndex, 6, SH_P_CSR_SEC, "CSR_SEC_CTP_BUCKETS")
+            AddKey mCsrCtpIdx, Label, RowIndex
+        Next RowIndex
+
+'------------------------------------------------------------------------------
+' READ PARAMETERS
+'------------------------------------------------------------------------------
+    'Read the correlations
+        Set KeyValues = ParameterKeyValues(tables, SH_P_CSR_SEC, "CSR_SEC_CTP_PARAMS")
+        mCsrCtpRhoName = KVNumber(KeyValues, "RHO_NAME", SH_P_CSR_SEC)
+        mCsrCtpRhoTenor = KVNumber(KeyValues, "RHO_TENOR", SH_P_CSR_SEC)
+        mCsrCtpRhoBasis = KVNumber(KeyValues, "RHO_BASIS", SH_P_CSR_SEC)
+
+'------------------------------------------------------------------------------
+' READ RATING MATRIX
+'------------------------------------------------------------------------------
+    'Rating matrix: first column holds the row group, header holds the column groups
+        TableData = ParameterTable(tables, SH_P_CSR_SEC, "CSR_SEC_CTP_GAMMA_RATING", RowCount, ColumnCount)
+    'Reject a matrix without rows, or with fewer columns than its rows need
+        If RowCount = 0 Then
+            Err.Raise vbObjectError + ERR_APP, "LoadCsrCtp", _
+                "[CSR_SEC_CTP_GAMMA_RATING] (" & SH_P_CSR_SEC & "): the table has no rows"
+        End If
+        If ColumnCount < RowCount + 1 Then
+            Err.Raise vbObjectError + ERR_APP, "LoadCsrCtp", _
+                "[CSR_SEC_CTP_GAMMA_RATING] (" & SH_P_CSR_SEC & "): the matrix has " & RowCount & " rows and fewer columns"
+        End If
+    'Index the rating groups by row and reject a group on two rows
+        Set mCsrCtpRatingIdx = New Collection
+        For RowIndex = 1 To RowCount
+            Label = ToText(TableData(RowIndex, 1))
+            If KeyIndex(mCsrCtpRatingIdx, Label) > 0 Then
+                Err.Raise vbObjectError + ERR_APP, "LoadCsrCtp", _
+                    "[CSR_SEC_CTP_GAMMA_RATING] data row " & RowIndex & " (" & SH_P_CSR_SEC & "): the group " & Label & " repeats"
+            End If
+            AddKey mCsrCtpRatingIdx, Label, RowIndex
+        Next RowIndex
+    'Store the rating factor of each pair of rating groups
+        ReDim mCsrCtpRatingGamma(1 To RowCount, 1 To RowCount)
+        For RowIndex = 1 To RowCount
+            For ColumnIndex = 1 To RowCount
+                mCsrCtpRatingGamma(RowIndex, ColumnIndex) = TableNumber(TableData, RowIndex, ColumnIndex + 1, SH_P_CSR_SEC, _
+                    "CSR_SEC_CTP_GAMMA_RATING")
+            Next ColumnIndex
+        Next RowIndex
+
+'------------------------------------------------------------------------------
+' CHECK GROUPS
+'------------------------------------------------------------------------------
+    'Every bucket's rating group needs a row in the rating matrix, and its sector group a row in CSR_GAMMA_SECTOR
+        For RowIndex = 1 To mCsrCtpN
+            If KeyIndex(mCsrCtpRatingIdx, mCsrCtpRating(RowIndex)) = 0 Then
+                Err.Raise vbObjectError + ERR_APP, "LoadCsrCtp", _
+                    "[CSR_SEC_CTP_BUCKETS] (" & SH_P_CSR_SEC & "): bucket " & mCsrCtpLabel(RowIndex) & _
+                    " has rating group '" & mCsrCtpRating(RowIndex) & "', which has no row in CSR_SEC_CTP_GAMMA_RATING"
+            End If
+            If KeyIndex(mCsrGroupIdx, mCsrCtpGroup(RowIndex)) = 0 Then
+                Err.Raise vbObjectError + ERR_APP, "LoadCsrCtp", _
+                    "[CSR_SEC_CTP_BUCKETS] (" & SH_P_CSR_SEC & "): bucket " & mCsrCtpLabel(RowIndex) & _
+                    " has sector group '" & mCsrCtpGroup(RowIndex) & "', which has no row in CSR_GAMMA_SECTOR (" & SH_P_CSR & ")"
+            End If
+        Next RowIndex
+
+End Sub
+
 Private Sub LoadEquity(ByRef tables As Variant)
 
 '
@@ -1625,6 +1963,101 @@ Private Sub LoadDrc(ByRef tables As Variant)
                 "[DRC_PARAMS] (" & SH_P_DRC & "): EQUITY_ANY_MATURITY is missing"
         End If
         mDrcEquityAnyMat = KVBool(KeyValues, "EQUITY_ANY_MATURITY", False, SH_P_DRC)
+
+End Sub
+
+Private Sub LoadDrcSec(ByRef tables As Variant)
+
+'
+'------------------------------------------------------------------------------
+'                    LOAD THE SECURITIZATION DRC PARAMETERS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Reads the default risk parameters of the securitizations from P_DRC: the risk weight
+'   factor, the factor of a negative ACTP bucket and the buckets of the securitizations
+'   not in the ACTP.
+'
+' WHY THIS EXISTS
+'   The DrcSec* accessors answer from these values (#540).
+'
+' INPUTS
+'   tables
+'     Parameter tables that the input layer read (CORE_Input.ReadParameterTables)
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   In order:
+'     - reads RW_FACTOR and ACTP_NEGATIVE_FACTOR from DRC_SEC_PARAMS
+'     - reads DRC_SEC_BUCKETS into a collection of positions by bucket name and an array
+'       of the names
+'
+' ERROR POLICY
+'   Raises (CORE_Util) when a table or a required key is missing or a value is blank or
+'   not a number. Raises vbObjectError + ERR_APP, with the source "LoadDrcSec", when a
+'   factor is below zero, when DRC_SEC_BUCKETS has no rows, or when a bucket is on two
+'   rows.
+'
+' DEPENDENCIES
+'   ParameterKeyValues, ParameterTable, KVNumber, KeyExists, ToText, AddKey (CORE_Util);
+'   SH_P_DRC, ERR_APP (CORE_Config).
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Params.LoadDrcSec"
+
+    Dim KeyValues               As Collection   'Key and value pairs of DRC_SEC_PARAMS
+    Dim TableData               As Variant      'Rows of DRC_SEC_BUCKETS
+    Dim RowCount                As Long         'Rows of the table
+    Dim ColumnCount             As Long         'Columns of the table
+    Dim RowIndex                As Long         'Row being read
+    Dim RowKey                  As String       'Bucket of the row
+
+'------------------------------------------------------------------------------
+' READ PARAMETERS
+'------------------------------------------------------------------------------
+    'Read the two factors and reject a negative one
+        Set KeyValues = ParameterKeyValues(tables, SH_P_DRC, "DRC_SEC_PARAMS")
+        mDrcSecRwFactor = KVNumber(KeyValues, "RW_FACTOR", SH_P_DRC)
+        mDrcSecNegFactor = KVNumber(KeyValues, "ACTP_NEGATIVE_FACTOR", SH_P_DRC)
+        If mDrcSecRwFactor < 0# Then
+            Err.Raise vbObjectError + ERR_APP, "LoadDrcSec", _
+                "[DRC_SEC_PARAMS] (" & SH_P_DRC & "): RW_FACTOR must not be below zero"
+        End If
+        If mDrcSecNegFactor < 0# Then
+            Err.Raise vbObjectError + ERR_APP, "LoadDrcSec", _
+                "[DRC_SEC_PARAMS] (" & SH_P_DRC & "): ACTP_NEGATIVE_FACTOR must not be below zero"
+        End If
+
+'------------------------------------------------------------------------------
+' READ BUCKETS
+'------------------------------------------------------------------------------
+    'Read the bucket table and reject one without rows
+        Set mDrcSecBuckets = New Collection
+        TableData = ParameterTable(tables, SH_P_DRC, "DRC_SEC_BUCKETS", RowCount, ColumnCount)
+        If RowCount = 0 Then
+            Err.Raise vbObjectError + ERR_APP, "LoadDrcSec", "[DRC_SEC_BUCKETS] (" & SH_P_DRC & "): the table has no rows"
+        End If
+    'Index the bucket names by position and reject a bucket on two rows
+        ReDim mDrcSecBucketNames(1 To RowCount)
+        For RowIndex = 1 To RowCount
+            RowKey = ToText(TableData(RowIndex, 1))
+            If KeyExists(mDrcSecBuckets, RowKey) Then
+                Err.Raise vbObjectError + ERR_APP, "LoadDrcSec", _
+                    "[DRC_SEC_BUCKETS] data row " & RowIndex & " (" & SH_P_DRC & "): the bucket " & RowKey & " repeats"
+            End If
+            AddKey mDrcSecBuckets, RowKey, RowIndex
+            mDrcSecBucketNames(RowIndex) = RowKey
+        Next RowIndex
 
 End Sub
 
@@ -2306,6 +2739,8 @@ Public Function IsValidBucket(ByVal rc As String, ByVal bucket As String) As Boo
 '     - CSR: the label is a row of CSR_BUCKETS (a bucket number or a sub-bucket such as
 '       10A), or the number of a bucket that has sub-buckets; the delta load then asks for
 '       the sub-bucket, because the risk weight depends on it
+'     - CSR securitization (non-ACTP): the label is a row of CSR_SEC_NCTP_BUCKETS
+'     - CSR securitization (ACTP): the label is a row of CSR_SEC_CTP_BUCKETS
 '     - equity: the label is a number from 1 to the highest loaded bucket, and the bucket
 '       has a type
 '     - commodity: the label is a row of COM_BUCKETS (a bucket number, or a label such as
@@ -2316,13 +2751,14 @@ Public Function IsValidBucket(ByVal rc As String, ByVal bucket As String) As Boo
 '   None
 '
 ' DEPENDENCIES
-'   IsNumber, KeyIndex (CORE_Util); RC_GIRR, RC_FX, RC_CSR, RC_EQ, RC_COM (CORE_Config).
+'   IsNumber, KeyIndex (CORE_Util); RC_GIRR, RC_FX, RC_CSR, RC_CSR_SEC, RC_CSR_CTP, RC_EQ,
+'   RC_COM (CORE_Config).
 '
 ' NOTES
 '   None
 '
 ' UPDATED
-'   2026-12-12
+'   2026-12-14
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -2345,6 +2781,10 @@ Public Function IsValidBucket(ByVal rc As String, ByVal bucket As String) As Boo
         Select Case rc
             Case RC_GIRR, RC_FX
                 IsValidBucket = (Len(bucket) = 3)
+            Case RC_CSR_SEC
+                IsValidBucket = (KeyIndex(mCsrSecIdx, bucket) > 0)
+            Case RC_CSR_CTP
+                IsValidBucket = (KeyIndex(mCsrCtpIdx, bucket) > 0)
             Case RC_CSR, RC_EQ, RC_COM
                 If rc = RC_CSR Then
                     If KeyIndex(mCsrRWIdx, bucket) > 0 Then
@@ -2384,38 +2824,39 @@ Public Function IsOtherBucket(ByVal rc As String, ByVal bucket As String) As Boo
 '
 ' WHY THIS EXISTS
 '   Within the other sector bucket, Kb is a simple sum instead of a correlated sum of
-'   squares (CRR Articles 325ai(2) and 325aq(5)), so callers need to tell it apart.
+'   squares (CRR Articles 325ai(2), 325al(1), 325an(2) and 325aq(5)), so callers need to tell it
+'   apart.
 '
 ' INPUTS
 '   rc
 '     Risk class code, one of the RC_* constants
 '
 '   bucket
-'     Bucket label, a valid number for CSR and equity
+'     Bucket label, a valid bucket of the risk class for CSR, CSR securitization and
+'     equity
 '
 ' RETURNS
-'   True when the bucket type is OTHER for CSR or equity, False otherwise.
+'   True when the bucket type is OTHER for CSR, CSR securitization (non-ACTP and ACTP)
+'   or equity, False otherwise.
 '
 ' BEHAVIOR
-'   Looks up the type of the bucket for CSR and equity and compares it with OTHER; any
-'   other risk class returns False.
+'   Looks up the type of the bucket for CSR, CSR securitization and equity and compares
+'   it with OTHER; any other risk class returns False.
 '
 ' ERROR POLICY
-'   None of its own; a CSR or equity bucket outside the loaded range raises a VBA
-'   subscript error.
+'   None of its own; a bucket outside the loaded range raises a VBA subscript error.
 '
 ' DEPENDENCIES
-'   RC_CSR, RC_EQ (CORE_Config).
+'   KeyIndex (CORE_Util); RC_CSR, RC_CSR_SEC, RC_CSR_CTP, RC_EQ (CORE_Config).
 '
 ' NOTES
-'   "Other sector" buckets (CSR 18, equity 11) differ only within the bucket. Across
+'   "Other sector" buckets (CSR 18, ACTP 18, equity 11) differ only within the bucket. Across
 '   buckets they stay inside the square root, with a gamma of 0% to every other bucket from
-'   the parameter tables (CRR Articles 325aj, Table 5, and 325ar(b)); only bucket 25 of
-'   non-ACTP securitizations, out of scope, would be added outside it (Article 325ao(2))
-'   (#458).
+'   the parameter tables (CRR Articles 325aj, Table 5, and 325ar(b)) (#458). Bucket 25 of
+'   non-ACTP securitizations is added outside it (Article 325ao(2)): IsAddedBucket tells.
 '
 ' UPDATED
-'   2026-12-12
+'   2026-12-14
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -2431,11 +2872,67 @@ Public Function IsOtherBucket(ByVal rc As String, ByVal bucket As String) As Boo
         Select Case rc
             Case RC_CSR
                 IsOtherBucket = (mCsrType(CLng(Val(bucket))) = "OTHER")
+            Case RC_CSR_SEC
+                IsOtherBucket = (mCsrSecType(KeyIndex(mCsrSecIdx, bucket)) = "OTHER")
+            Case RC_CSR_CTP
+                IsOtherBucket = (mCsrCtpType(KeyIndex(mCsrCtpIdx, bucket)) = "OTHER")
             Case RC_EQ
                 IsOtherBucket = (mEqType(CLng(Val(bucket))) = "OTHER")
             Case Else
                 'Nothing is done for any other risk class
         End Select
+
+End Function
+
+Public Function IsAddedBucket(ByVal rc As String, ByVal bucket As String) As Boolean
+
+'
+'------------------------------------------------------------------------------
+'                    TEST FOR A BUCKET ADDED OUTSIDE THE ROOT
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns True when the requirement of a bucket is added to the risk class requirement
+'   outside the square root of the aggregation across buckets.
+'
+' WHY THIS EXISTS
+'   The requirement of bucket 25 of non-ACTP securitizations is added with no
+'   diversification or hedging with any other bucket (CRR Article 325ao(2)), while the
+'   other-sector buckets of the other risk classes stay inside the root.
+'
+' INPUTS
+'   rc
+'     Risk class code, one of the RC_* constants
+'
+'   bucket
+'     Bucket label, valid for the risk class
+'
+' RETURNS
+'   True for an OTHER bucket of non-ACTP securitizations when OTHER_ADDED is TRUE, False
+'   otherwise.
+'
+' BEHAVIOR
+'   Combines IsOtherBucket with the OTHER_ADDED flag of CSR_SEC_NCTP_PARAMS; any other
+'   risk class returns False.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   IsOtherBucket; RC_CSR_SEC (CORE_Config).
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Flag an other-sector bucket of non-ACTP securitizations when the flag is on
+        IsAddedBucket = False
+        If rc = RC_CSR_SEC Then IsAddedBucket = mCsrSecOtherAdded And IsOtherBucket(rc, bucket)
 
 End Function
 
@@ -2594,6 +3091,98 @@ Public Function CsrRiskWeight(ByVal bucket As String) As Double
             Err.Raise vbObjectError + ERR_APP, "CsrRiskWeight", "No CSR risk weight for bucket " & bucket
         End If
         CsrRiskWeight = mCsrRowRW(RowIndex)
+
+End Function
+
+Public Function CsrSecRiskWeight(ByVal bucket As String) As Double
+
+'
+'------------------------------------------------------------------------------
+'               RESOLVE THE CSR SECURITIZATION (NON-ACTP) RISK WEIGHT
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the delta risk weight of a bucket of securitization positions not included
+'   in the ACTP.
+'
+' WHY THIS EXISTS
+'   The bucket risk weights are loaded from P_CSR_SEC and stay private to the module.
+'
+' INPUTS
+'   bucket
+'     Bucket label, a row of CSR_SEC_NCTP_BUCKETS
+'
+' RETURNS
+'   The weight of the row of the bucket, the same for every tenor (CRR Article
+'   325am(1), Table 7).
+'
+' BEHAVIOR
+'   Finds the row of the label and returns its weight.
+'
+' ERROR POLICY
+'   None of its own; a label without a row raises a VBA subscript error, so callers
+'   check it with IsValidBucket first.
+'
+' DEPENDENCIES
+'   KeyIndex (CORE_Util).
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return the weight of the row of the bucket
+        CsrSecRiskWeight = mCsrSecRW(KeyIndex(mCsrSecIdx, bucket))
+
+End Function
+
+Public Function CsrCtpRiskWeight(ByVal bucket As String) As Double
+
+'
+'------------------------------------------------------------------------------
+'                RESOLVE THE CSR SECURITIZATION (ACTP) RISK WEIGHT
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the delta risk weight of a bucket of securitization positions included in
+'   the ACTP.
+'
+' WHY THIS EXISTS
+'   The bucket risk weights are loaded from P_CSR_SEC and stay private to the module.
+'
+' INPUTS
+'   bucket
+'     Bucket label, a row of CSR_SEC_CTP_BUCKETS
+'
+' RETURNS
+'   The weight of the row of the bucket, the same for every tenor (CRR Article 325ak,
+'   Table 6).
+'
+' BEHAVIOR
+'   Finds the row of the label and returns its weight.
+'
+' ERROR POLICY
+'   None of its own; a label without a row raises a VBA subscript error, so callers
+'   check it with IsValidBucket first.
+'
+' DEPENDENCIES
+'   KeyIndex (CORE_Util).
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return the weight of the row of the bucket
+        CsrCtpRiskWeight = mCsrCtpRW(KeyIndex(mCsrCtpIdx, bucket))
 
 End Function
 
@@ -3497,6 +4086,258 @@ Public Function CsrRhoBasis() As Double
 
 End Function
 
+Public Function CsrSecRhoTranche() As Double
+
+'
+'------------------------------------------------------------------------------
+'              RETURN THE CSR SECURITIZATION TRANCHE CORRELATION
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the correlation between two different tranches of a non-ACTP bucket.
+'
+' WHY THIS EXISTS
+'   The value stays private to the module; callers read it here.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   The RHO_TRANCHE value of CSR_SEC_NCTP_PARAMS.
+'
+' BEHAVIOR
+'   Returns the value stored by LoadCsrSec.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return the stored value
+        CsrSecRhoTranche = mCsrSecRhoTranche
+
+End Function
+
+Public Function CsrSecRhoTenor() As Double
+
+'
+'------------------------------------------------------------------------------
+'               RETURN THE CSR SECURITIZATION TENOR CORRELATION
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the non-ACTP securitization correlation between tenors.
+'
+' WHY THIS EXISTS
+'   The value stays private to the module; callers read it here.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   The RHO_TENOR value of CSR_SEC_NCTP_PARAMS.
+'
+' BEHAVIOR
+'   Returns the value stored by LoadCsrSec.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return the stored value
+        CsrSecRhoTenor = mCsrSecRhoTenor
+
+End Function
+
+Public Function CsrSecRhoBasis() As Double
+
+'
+'------------------------------------------------------------------------------
+'               RETURN THE CSR SECURITIZATION BASIS CORRELATION
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the non-ACTP securitization correlation between two different curves.
+'
+' WHY THIS EXISTS
+'   The value stays private to the module; callers read it here.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   The RHO_BASIS value of CSR_SEC_NCTP_PARAMS.
+'
+' BEHAVIOR
+'   Returns the value stored by LoadCsrSec.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return the stored value
+        CsrSecRhoBasis = mCsrSecRhoBasis
+
+End Function
+
+Public Function CsrCtpRhoName() As Double
+
+'
+'------------------------------------------------------------------------------
+'            RETURN THE CSR SECURITIZATION (ACTP) NAME CORRELATION
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the correlation between two different names of an ACTP bucket.
+'
+' WHY THIS EXISTS
+'   The value stays private to the module; callers read it here.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   The RHO_NAME value of CSR_SEC_CTP_PARAMS.
+'
+' BEHAVIOR
+'   Returns the value stored by LoadCsrCtp.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return the stored value
+        CsrCtpRhoName = mCsrCtpRhoName
+
+End Function
+
+Public Function CsrCtpRhoTenor() As Double
+
+'
+'------------------------------------------------------------------------------
+'            RETURN THE CSR SECURITIZATION (ACTP) TENOR CORRELATION
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the ACTP correlation between tenors.
+'
+' WHY THIS EXISTS
+'   The value stays private to the module; callers read it here.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   The RHO_TENOR value of CSR_SEC_CTP_PARAMS.
+'
+' BEHAVIOR
+'   Returns the value stored by LoadCsrCtp.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return the stored value
+        CsrCtpRhoTenor = mCsrCtpRhoTenor
+
+End Function
+
+Public Function CsrCtpRhoBasis() As Double
+
+'
+'------------------------------------------------------------------------------
+'            RETURN THE CSR SECURITIZATION (ACTP) BASIS CORRELATION
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the ACTP correlation between two different curves (bond and CDS).
+'
+' WHY THIS EXISTS
+'   The value stays private to the module; callers read it here.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   The RHO_BASIS value of CSR_SEC_CTP_PARAMS (CRR Article 325al(1)).
+'
+' BEHAVIOR
+'   Returns the value stored by LoadCsrCtp.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return the stored value
+        CsrCtpRhoBasis = mCsrCtpRhoBasis
+
+End Function
+
 Public Function EqNameCorrelation(ByVal bucket As String) As Double
 
 '
@@ -3846,6 +4687,10 @@ Public Function BucketGamma(ByVal rc As String, ByVal b As String, ByVal c As St
 '     - FX: the single gamma of the class
 '     - CSR: the sector matrix value of the two buckets' sector groups, times the rating
 '       matrix value of their rating groups (CRR Article 325aj, CSR_GAMMA_RATING)
+'     - CSR securitization (non-ACTP): the single gamma of the class (Article 325ao(1))
+'     - CSR securitization (ACTP): the sector matrix value of the two buckets' sector
+'       groups (CSR_GAMMA_SECTOR), times the CSR_SEC_CTP_GAMMA_RATING value of their
+'       rating groups (Article 325al(2), which takes Article 325aj)
 '     - equity: the matrix value of the two bucket numbers
 '     - commodity: the matrix value of the rows of the two buckets in COM_GAMMA
 '     - any other risk class: 0
@@ -3854,7 +4699,8 @@ Public Function BucketGamma(ByVal rc As String, ByVal b As String, ByVal c As St
 '   None of its own; a bucket outside the loaded range raises a VBA subscript error.
 '
 ' DEPENDENCIES
-'   KeyIndex (CORE_Util); RC_GIRR, RC_FX, RC_CSR, RC_EQ, RC_COM (CORE_Config).
+'   KeyIndex (CORE_Util); RC_GIRR, RC_FX, RC_CSR, RC_CSR_SEC, RC_CSR_CTP, RC_EQ, RC_COM
+'   (CORE_Config).
 '
 ' NOTES
 '   The rating matrix carries the reading of Article 325aj, points (a) to (d), including
@@ -3862,7 +4708,7 @@ Public Function BucketGamma(ByVal rc As String, ByVal b As String, ByVal c As St
 '   and between bucket 1 and each index bucket.
 '
 ' UPDATED
-'   2026-12-12
+'   2026-12-14
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -3886,6 +4732,15 @@ Public Function BucketGamma(ByVal rc As String, ByVal b As String, ByVal c As St
                 End If
             Case RC_FX
                 BucketGamma = mFxGamma
+            Case RC_CSR_SEC
+                BucketGamma = mCsrSecGamma
+            Case RC_CSR_CTP
+                IndexB = KeyIndex(mCsrCtpIdx, b)
+                IndexC = KeyIndex(mCsrCtpIdx, c)
+                BucketGamma = mCsrCtpRatingGamma(KeyIndex(mCsrCtpRatingIdx, mCsrCtpRating(IndexB)), _
+                    KeyIndex(mCsrCtpRatingIdx, mCsrCtpRating(IndexC))) * _
+                    mCsrSector(KeyIndex(mCsrGroupIdx, mCsrCtpGroup(IndexB)), _
+                    KeyIndex(mCsrGroupIdx, mCsrCtpGroup(IndexC)))
             Case RC_CSR
                 IndexB = CLng(Val(b))
                 IndexC = CLng(Val(c))
@@ -4419,6 +5274,220 @@ Public Function DrcMaxMaturity() As Double
 '------------------------------------------------------------------------------
     'Return the stored value
         DrcMaxMaturity = mDrcMaxMat
+
+End Function
+
+Public Function DrcSecRwFactor() As Double
+
+'
+'------------------------------------------------------------------------------
+'                 RETURN THE SECURITIZATION RISK WEIGHT FACTOR
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the factor that turns the non-trading book risk weight of a securitization
+'   into its default risk weight (CRR Article 325aa(1)).
+'
+' WHY THIS EXISTS
+'   The value stays private to the module; callers read it here.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   The RW_FACTOR value of DRC_SEC_PARAMS.
+'
+' BEHAVIOR
+'   Returns the value stored by LoadDrcSec.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return the stored value
+        DrcSecRwFactor = mDrcSecRwFactor
+
+End Function
+
+Public Function DrcSecNegativeFactor() As Double
+
+'
+'------------------------------------------------------------------------------
+'                    RETURN THE ACTP NEGATIVE BUCKET FACTOR
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the factor that weighs a negative bucket requirement of the ACTP (CRR Article
+'   325ad(4)).
+'
+' WHY THIS EXISTS
+'   The value stays private to the module; callers read it here.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   The ACTP_NEGATIVE_FACTOR value of DRC_SEC_PARAMS.
+'
+' BEHAVIOR
+'   Returns the value stored by LoadDrcSec.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return the stored value
+        DrcSecNegativeFactor = mDrcSecNegFactor
+
+End Function
+
+Public Function DrcSecBucketCount() As Long
+
+'
+'------------------------------------------------------------------------------
+'                     COUNT THE SECURITIZATION DRC BUCKETS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the number of buckets of the securitizations not in the ACTP.
+'
+' WHY THIS EXISTS
+'   The value stays private to the module; callers read it here.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   The number of rows of DRC_SEC_BUCKETS.
+'
+' BEHAVIOR
+'   Returns the item count of the bucket collection.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return the number of buckets
+        DrcSecBucketCount = mDrcSecBuckets.Count
+
+End Function
+
+Public Function DrcSecBucketIndex(ByVal bucket As String) As Long
+
+'
+'------------------------------------------------------------------------------
+'                 RESOLVE THE SECURITIZATION DRC BUCKET INDEX
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the position of a bucket of the securitizations not in the ACTP.
+'
+' WHY THIS EXISTS
+'   The value stays private to the module; callers read it here.
+'
+' INPUTS
+'   bucket
+'     Bucket name; the case is ignored
+'
+' RETURNS
+'   The position from 1 in DRC_SEC_BUCKETS, 0 when the bucket is not listed.
+'
+' BEHAVIOR
+'   Looks the bucket up in the bucket collection.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   KeyIndex (CORE_Util).
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Look the bucket up by name
+        DrcSecBucketIndex = KeyIndex(mDrcSecBuckets, bucket)
+
+End Function
+
+Public Function DrcSecBucketName(ByVal i As Long) As String
+
+'
+'------------------------------------------------------------------------------
+'                   RETURN A SECURITIZATION DRC BUCKET NAME
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the name of the bucket at a position of DRC_SEC_BUCKETS.
+'
+' WHY THIS EXISTS
+'   The value stays private to the module; callers read it here.
+'
+' INPUTS
+'   i
+'     Position from 1 to DrcSecBucketCount
+'
+' RETURNS
+'   The bucket name, as the table spells it.
+'
+' BEHAVIOR
+'   Reads the name array that LoadDrcSec fills.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return the name
+        DrcSecBucketName = mDrcSecBucketNames(i)
 
 End Function
 

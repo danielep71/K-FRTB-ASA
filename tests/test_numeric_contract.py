@@ -9,8 +9,8 @@ from conftest import require_libreoffice
 from test_vba_engine import FIRST_COL, log_rows, reconcile, sheet_rows
 from test_vba_engine import set_table_value as _set_table_value
 
-OUTPUT_SHEETS = ("Results", "Out_Summary", "Out_RiskClass", "Out_Buckets", "Out_DRC", "Log")
-NO_RESULTS = "No results yet: press Run FRTB-SA."
+OUTPUT_SHEETS = ("Results", "Out_Summary", "Out_RiskClass", "Out_Buckets", "Out_DRC", "Out_DRC_SEC", "Log")
+NO_RESULTS = "No results yet: press Run FRTB-ASA."
 
 
 def assert_empty_state(result, name, note):
@@ -71,7 +71,7 @@ def test_a_run_that_stops_after_a_step_leaves_no_output_of_that_step(lo_default_
     errors = log_rows(result, "ERROR")
     assert len(errors) == 1 and errors[0][1] == "RunFRTB" and "No vega risk weight for GIRR" in errors[0][2], errors
     # The input book holds the default run's results; a failed run must not leave them behind
-    for name in ("Out_Summary", "Out_RiskClass", "Out_Buckets", "Out_DRC"):
+    for name in ("Out_Summary", "Out_RiskClass", "Out_Buckets", "Out_DRC", "Out_DRC_SEC"):
         assert_empty_state(result, name, NO_RESULTS)
     assert_empty_state(result, "Results", "Run failed (see the Log sheet): ")
 

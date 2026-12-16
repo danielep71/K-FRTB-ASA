@@ -27,11 +27,14 @@ keep the names in effect when they were written.
 | 🗂️ v0.5.0 — Workbook and user workflow | Guided workbook use: inputs, parameters, default restore, run, diagnostics and results | Full flow verified in Excel; understandable errors, no stale results, safe application state and documented handling of confidential portfolio data |
 | 🔍 v0.6.0 — Independent validation | Validate formulas, parameters and results through a review independent of the implementation | Intermediate and final results reconciled, official cases where available, independently derived cases, and anomalies resolved or formally excluded from scope |
 | 🛡️ v0.7.0 — Operational hardening | Robustness, performance and compatibility on the supported Excel environments | Malformed inputs, representative portfolios, repeated runs, error recovery and agreed run times all pass |
+| 📑 v0.8.0 — COREP reporting templates | Fill the COREP templates of the alternative standardized approach from the outputs of the certified engine | The templates in scope and their version identified; every cell mapped to an output and a source; the workbook fills them, checked against independently derived expected values and verified in Excel |
 | 📦 v0.9.0 — Release candidate and certification dossier | Freeze the candidate and prepare the certification dossier | Rebuildable package, updated manual and limits, full regression suite on the candidate and final review complete; any later change needs the relevant checks again |
 | 🏁 v1.0.0 — First certified release | Approve and publish the first certified version | Methodological, numerical and technical approval on the same commit and workbook; tag, package (rebuildable from template and sources, with recorded digests), evidence and release notes consistent |
 
-v0.8.0 is reserved for an iteration the hardening or validation work may
-require. Independent expected values accompany every calculation increment
+v0.8.0 was reserved for an iteration the hardening or validation work might
+require. On December 15, 2026 I gave it to the COREP reporting templates,
+which enter the v1.0 scope ([#548](https://github.com/danielep71/K-FRTB-ASA/issues/548)): the plan keeps no reserve, and
+the due dates of v0.9.0 and v1.0.0 do not change. Independent expected values accompany every calculation increment
 from v0.4.0 onward; v0.6.0 is the formal review by someone other than the
 implementer, not the first check. Every milestone names its own Excel
 evidence, which only a Windows desktop Excel host can produce. Versions,
@@ -169,9 +172,11 @@ the plan above.
 integration branch `release/v0.4.0` (#451), due January 15, 2027.
 
 On December 11, 2026 I fixed the scope its exit condition refers to
-([scope decisions](SCOPE.md#v1-scope-decisions), #471): securitizations are
-excluded from v1.0, the regulatory profile is the EU CRR3 only, and the
-certified engine is the Excel/VBA workbook. The traceability matrix, one of
+([scope decisions](SCOPE.md#v1-scope-decisions), #471): securitizations
+excluded from v1.0, the regulatory profile the EU CRR3 only, and the
+certified engine the Excel/VBA workbook. On December 14, 2026 I revised the
+first: securitizations enter v1.0 (#537), in three steps of this milestone
+(#538, #539, #540), ahead of the rest of the CSV import (#527 to #529). The traceability matrix, one of
 the parts of the v0.3.0 exit condition not reached, moves here as #473.
 
 | Issue | Deliverable |
@@ -186,5 +191,35 @@ the parts of the v0.3.0 exit condition not reached, moves here as #473.
 | [#474](https://github.com/danielep71/K-FRTB-ASA/issues/474) | [Input and output contracts](contracts.md) of the workbook, defined and tested: the input sheets, the settings, the parameter tables, the outputs and the `Log` codes |
 | [#475](https://github.com/danielep71/K-FRTB-ASA/issues/475) | VBA calculation separated from worksheet access |
 | [#491](https://github.com/danielep71/K-FRTB-ASA/issues/491) | Guards for the shapes of the parameter tables that the run did not check: each stops the run with a message of its own |
+| [#537](https://github.com/danielep71/K-FRTB-ASA/issues/537) | Securitizations brought into the v1.0 scope, with the two choices that go with them |
+| [#538](https://github.com/danielep71/K-FRTB-ASA/issues/538) | CSR securitization not in the correlation trading portfolio: delta, vega, curvature |
+| [#539](https://github.com/danielep71/K-FRTB-ASA/issues/539) | CSR securitization in the correlation trading portfolio: delta, vega, curvature |
+| [#540](https://github.com/danielep71/K-FRTB-ASA/issues/540) | Default risk charge for securitizations, not in and in the correlation trading portfolio |
 
 The live milestone is authoritative for states.
+
+## 🗓️ Milestones after v0.4.0
+
+On December 14, 2026 I created the milestones that follow v0.4.0 in the plan
+above, with the objective and the exit condition of the plan as their
+description:
+
+| Milestone | Due |
+| --- | --- |
+| [v0.5.0 — Workbook and user workflow](https://github.com/danielep71/K-FRTB-ASA/milestone/7) | February 15, 2027 |
+| [v0.6.0 — Independent validation](https://github.com/danielep71/K-FRTB-ASA/milestone/8) | March 15, 2027 |
+| [v0.7.0 — Operational hardening](https://github.com/danielep71/K-FRTB-ASA/milestone/9) | April 15, 2027 |
+| [v0.8.0 — COREP reporting templates](https://github.com/danielep71/K-FRTB-ASA/milestone/11) | April 30, 2027 |
+| [v0.9.0 — Release candidate and certification dossier](https://github.com/danielep71/K-FRTB-ASA/milestone/10) | May 15, 2027 |
+| [v1.0.0 — First certified release](https://github.com/danielep71/K-FRTB-ASA/milestone/6) | May 31, 2027 |
+
+I created v0.8.0 on December 15, 2026, when I gave it to the COREP reporting
+templates ([#548](https://github.com/danielep71/K-FRTB-ASA/issues/548)). On the same day I renamed v1.0.0 to the name
+the plan gives it.
+
+The import of the input sheets from CSV files, in three steps (staging,
+validation and commit), comes forward from v0.5.0: its issues
+([#524](https://github.com/danielep71/K-FRTB-ASA/issues/524) to
+[#529](https://github.com/danielep71/K-FRTB-ASA/issues/529)) stay in that
+milestone, and I approved on the same day that their pull requests target
+`release/v0.4.0`, so that there is still one integration branch.

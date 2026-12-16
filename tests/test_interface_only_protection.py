@@ -19,7 +19,7 @@ def body(text: str, start: str, end: str) -> str:
 
 def test_a_sheet_is_protected_for_the_interface_only_in_excel_and_the_old_way_elsewhere() -> None:
     sheet = body(SHEET, "Private Sub ProtectSheet", "End Sub")
-    excel, other = sheet.split("ElseIf Left$(ws.Name, 3)", 1)
+    excel, other = sheet.split("ElseIf TakesRows Then", 1)
     assert excel.count("UserInterfaceOnly:=True") == 2 and "UserInterfaceOnly" not in other
     assert "If KeepsInterfaceOnly() Then" in excel
 

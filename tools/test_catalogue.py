@@ -1,4 +1,4 @@
-"""The catalogue of the 55 regression items on Test_Expected (#352).
+"""The catalogue of the 76 regression items on Test_Expected (#352).
 
 update_expected.py writes one row per expected value with the columns Area,
 Description, Source and Source status, so a new item cannot lack a row: an item
@@ -18,10 +18,15 @@ SUMMARY: dict[str, tuple[str, str, str]] = {
     "SBM_AFTER_MULTIPLIER": ("SBM", "SBM times the multiplier of the sensitivities-based method",
                              "Delegated Regulation (EU) 2026/1221, Article 495s(1)"),
     "DRC_NONSEC": ("DRC", "Default risk capital of non-securitizations, sum of the buckets", "CRR Articles 325w-325y"),
+    "DRC_SEC_NCTP": ("DRC", "Default risk capital of securitizations not in the ACTP, sum of the buckets",
+                     "CRR Articles 325z, 325aa"),
+    "DRC_SEC_CTP": ("DRC", "Default risk capital of the ACTP, with half of a negative bucket",
+                    "CRR Articles 325ab-325ad"),
+    "DRC": ("DRC", "The three default risk charges added, with no diversification", "CRR Articles 325v(2), 325ab(1)"),
     "RRAO_BEFORE_MULTIPLIER": ("RRAO", "Gross notional times the risk weight of the category", "CRR Article 325u"),
     "RRAO": ("RRAO", "Gross notional times the risk weight and the multiplier of the category",
              "CRR Article 325u; Delegated Regulation (EU) 2026/1221, Article 495p"),
-    "TOTAL_BEFORE_MULTIPLIER": ("Total", "SBM after its multiplier plus DRC plus RRAO", "CRR Article 325c(2)"),
+    "TOTAL_BEFORE_MULTIPLIER": ("Total", "SBM after its multiplier plus the three DRC charges plus RRAO", "CRR Article 325c(2)"),
     "TOTAL": ("Total", "The total times the multiplier of the total requirement",
               "CRR Article 325c(2); Delegated Regulation (EU) 2026/1221, Article 495v"),
 }
@@ -30,6 +35,8 @@ SUMMARY: dict[str, tuple[str, str, str]] = {
 DELTA = {
     "GIRR": "CRR Articles 325l, 325ae-325ag",
     "CSR_NS": "CRR Articles 325ah-325aj",
+    "CSR_SEC_NCTP": "CRR Articles 325am-325ao",
+    "CSR_SEC_CTP": "CRR Articles 325ak-325al",
     "EQ": "CRR Articles 325o, 325ap-325ar",
     "COM": "CRR Articles 325p, 325as-325au",
     "FX": "CRR Articles 325q, 325av-325aw",
@@ -39,7 +46,9 @@ VEGA = "CRR Articles 325f, 325ax(2), 325ay(1)-(4)"
 CURVATURE = "CRR Articles 325g, 325ax(4)-(6), 325ay(5)"
 COMPONENT = {"DELTA": "Delta", "VEGA": "Vega", "CURVATURE": "Curvature"}
 SCENARIO = {"LOW": "low", "MEDIUM": "medium", "HIGH": "high"}
-RISK_CLASS = {"GIRR": "GIRR", "CSR_NS": "CSR non-securitization", "EQ": "equity", "COM": "commodity", "FX": "FX"}
+RISK_CLASS = {"GIRR": "GIRR", "CSR_NS": "CSR non-securitization",
+              "CSR_SEC_NCTP": "CSR securitization not in the ACTP", "CSR_SEC_CTP": "CSR securitization in the ACTP",
+              "EQ": "equity", "COM": "commodity", "FX": "FX"}
 
 #: What agreement with the independent reference does and does not show. Every item follows the
 #: CRR (docs/crr3-differences.md).

@@ -779,7 +779,7 @@ End Sub
 
 Public Sub WriteOutputPlaceholder( _
     ByVal ws As Object, _
-    Optional ByVal note As String = "No results yet: press Run FRTB-SA.", _
+    Optional ByVal note As String = "No results yet: press Run FRTB-ASA.", _
     Optional ByVal isAlert As Boolean = False)
 '
 '------------------------------------------------------------------------------
@@ -788,7 +788,7 @@ Public Sub WriteOutputPlaceholder( _
 ' PURPOSE
 '   Writes the empty state of an output sheet (Results, Out_*, Log) below a cleared
 '   table area: the column headers in the header row (on Out_DRC also the bucket table
-'   from column J) and a note in the first data row.
+'   from column J, on Out_DRC_SEC from column N) and a note in the first data row.
 '
 ' WHY THIS EXISTS
 '   The build, Clear outputs and a failed run all show this state.
@@ -798,7 +798,7 @@ Public Sub WriteOutputPlaceholder( _
 '     Output sheet
 '
 '   note
-'     Text for the first data row; the default asks to press Run FRTB-SA
+'     Text for the first data row; the default asks to press Run FRTB-ASA
 '
 '   isAlert
 '     True to show the note with the fail colors
@@ -810,7 +810,8 @@ Public Sub WriteOutputPlaceholder( _
 '   In order:
 '     - chooses the column headers of the sheet
 '     - writes the header row
-'     - on Out_DRC writes and formats the bucket table header in J5:P5
+'     - on Out_DRC and Out_DRC_SEC writes and formats the bucket table header, in
+'       J5:P5 and N5:U5
 '     - writes the note in italics in the first data row, in the note color or, for an
 '       alert, the fail colors
 '
@@ -826,7 +827,7 @@ Public Sub WriteOutputPlaceholder( _
 '   The alignment value -4108 is xlCenter.
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-14
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -836,6 +837,9 @@ Public Sub WriteOutputPlaceholder( _
 
     Dim Headers                 As Variant  'Column headers of the sheet
     Dim ColumnIndex             As Long     'Bucket header column being written
+    Dim BucketHeaders           As Variant  'Headers of the bucket table; Empty for none
+    Dim BucketColumn            As Long     'Sheet column of the first bucket header
+    Dim BucketRange             As Object   'Cells of the bucket header
 
 '------------------------------------------------------------------------------
 ' CHOOSE HEADERS
@@ -852,6 +856,14 @@ Public Sub WriteOutputPlaceholder( _
                 Headers = Array("RiskClass", "Component", "Scenario", "Bucket", "Kb", "Sb", "RiskFactors", "Note")
             Case SH_OUT_DRC
                 Headers = Array("Obligor", "Bucket", "CreditQuality", "RW", "NetLong", "NetShort")
+                BucketHeaders = Array("Bucket", "NetLong", "NetShort", "HBR", "WeightedLong", "WeightedShort", "DRC")
+                BucketColumn = 10
+            Case SH_OUT_DRC_SEC
+                Headers = Array("Portfolio", "Pool", "Tranche", "Product", "Bucket", "RW", "NetLong", "NetShort", _
+                    "Weighted", "Capped")
+                BucketHeaders = Array("Portfolio", "Bucket", "NetLong", "NetShort", "WtS", "WeightedLong", _
+                    "WeightedShort", "DRC")
+                BucketColumn = 14
             Case SH_LOG
                 Headers = Array("Level", "Source", "Message", "Row", "Reference", "Code", "Field", "Origin")
             Case Else
@@ -868,15 +880,16 @@ Public Sub WriteOutputPlaceholder( _
 '------------------------------------------------------------------------------
 ' WRITE BUCKET HEADER
 '------------------------------------------------------------------------------
-    'On Out_DRC, write the bucket table header from column J
-        If ws.Name = SH_OUT_DRC Then
-            Headers = Array("Bucket", "NetLong", "NetShort", "HBR", "WeightedLong", "WeightedShort", "DRC")
-            For ColumnIndex = 0 To 6
-                ws.Cells(LAYOUT_HEADER_ROW, 10 + ColumnIndex).Value = HeaderCaption(Headers(ColumnIndex))
+    'On Out_DRC and Out_DRC_SEC, write the bucket table header from column J or N
+        If BucketColumn > 0 Then
+            For ColumnIndex = 0 To UBound(BucketHeaders)
+                ws.Cells(LAYOUT_HEADER_ROW, BucketColumn + ColumnIndex).Value = HeaderCaption(BucketHeaders(ColumnIndex))
             Next ColumnIndex
+            Set BucketRange = ws.Range(ws.Cells(LAYOUT_HEADER_ROW, BucketColumn), _
+                ws.Cells(LAYOUT_HEADER_ROW, BucketColumn + UBound(BucketHeaders)))
             ' Aligned as the obligor table (#206); host errors are ignored
             On Error Resume Next
-            With ws.Range("J5:P5")
+            With BucketRange
                 .Font.Bold = True
                 .Font.Size = HEADER_FONT_SIZE
                 .Font.Color = COLOR_WHITE
@@ -886,7 +899,7 @@ Public Sub WriteOutputPlaceholder( _
                 .HorizontalAlignment = -4108
             End With
             On Error GoTo 0
-            FormatBorders ws.Range("J5:P5"), COLOR_GRID, 1
+            FormatBorders BucketRange, COLOR_GRID, 1
         End If
 
 '------------------------------------------------------------------------------
@@ -1284,7 +1297,9 @@ Private Sub UnlockInputCells(ByVal ws As Object)
 '   Does nothing for a sheet that is not Control, In_* or P_*. Reads the lock state of
 '   the used range and leaves a sheet with an unlocked cell already alone, so a built
 '   workbook pays one property read. Otherwise unlocks each cell of the sheet whose fill
-'   is COLOR_INPUT_CELL, covering the pre-formatted input rows of an In_* sheet.
+'   is COLOR_INPUT_CELL, covering the pre-formatted input rows of an In_* sheet, and on an
+'   In_* sheet the rows below them in each column of the input fill, down to the last row
+'   of the sheet (#517).
 '
 ' ERROR POLICY
 '   Not handled here; the caller (SetProtection) runs it with errors suppressed.
@@ -1297,7 +1312,7 @@ Private Sub UnlockInputCells(ByVal ws As Object)
 '   range.
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-14
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1309,6 +1324,7 @@ Private Sub UnlockInputCells(ByVal ws As Object)
     Dim LockState               As Variant  'Lock state of the used range; Null when mixed
     Dim LastRow                 As Long     'Last row to test
     Dim LastColumn              As Long     'Last column to test
+    Dim ColumnIndex             As Long     'Column of an input sheet whose rows below the fill are unlocked
 
 '------------------------------------------------------------------------------
 ' SELECT SHEETS
@@ -1338,6 +1354,15 @@ Private Sub UnlockInputCells(ByVal ws As Object)
         For Each InputCell In ws.Range(ws.Cells(1, 1), ws.Cells(LastRow, LastColumn)).Cells
             If InputCell.Interior.Color = COLOR_INPUT_CELL Then InputCell.Locked = False
         Next InputCell
+    'Unlock the rows below the pre-formatted ones in each input column, so a longer portfolio fits
+        If Left$(ws.Name, 3) = "In_" Then
+            For ColumnIndex = 1 To LastColumn
+                If ws.Cells(LAYOUT_FIRST_DATA_ROW, ColumnIndex).Interior.Color = COLOR_INPUT_CELL Then
+                    ws.Range(ws.Cells(LAYOUT_FIRST_DATA_ROW + INPUT_ROWS, ColumnIndex), _
+                        ws.Cells(ws.Rows.Count, ColumnIndex)).Locked = False
+                End If
+            Next ColumnIndex
+        End If
 
 End Sub
 
@@ -1500,9 +1525,10 @@ Private Sub ProtectSheet(ByVal ws As Object)
 '                               PROTECT A SHEET
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Protects a sheet without a password: the input sheets accept inserted rows, sorting
-'   and the autofilter on their unlocked cells; every other sheet is protected
-'   completely. In Excel the protection is for the interface only: a macro can still write.
+'   Protects a sheet without a password: the input sheets and the staging sheets accept
+'   inserted rows, sorting and the autofilter on their unlocked cells; every other sheet
+'   is protected completely. In Excel the protection is for the interface only: a macro
+'   can still write.
 '
 ' INPUTS
 '   ws
@@ -1512,27 +1538,34 @@ Private Sub ProtectSheet(ByVal ws As Object)
 '   Not handled here; the caller (SetProtection) runs it with errors suppressed.
 '
 ' DEPENDENCIES
-'   KeepsInterfaceOnly
+'   KeepsInterfaceOnly; STAGING_PREFIX (CORE_Config)
 '
 ' NOTES
 '   UserInterfaceOnly is set in Excel only: the other hosts do not take it.
 '
 ' UPDATED
-'   2026-11-27
+'   2026-12-14
 '------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Dim TakesRows               As Boolean      'True for a sheet whose rows a person fills: In_* and Import_*
 
 '------------------------------------------------------------------------------
 ' PROTECT
 '------------------------------------------------------------------------------
-    'Protect the sheet, allowing rows, sorting and filtering on the In_ sheets, for the interface only in Excel
+    'Tell the sheets whose rows a person fills
+        TakesRows = (Left$(ws.Name, 3) = "In_" Or Left$(ws.Name, Len(STAGING_PREFIX)) = STAGING_PREFIX)
+    'Protect the sheet, allowing rows, sorting and filtering on those sheets, for the interface only in Excel
         If KeepsInterfaceOnly() Then
-            If Left$(ws.Name, 3) = "In_" Then
+            If TakesRows Then
                 ws.Protect DrawingObjects:=True, Contents:=True, Scenarios:=True, UserInterfaceOnly:=True, _
                     AllowInsertingRows:=True, AllowSorting:=True, AllowFiltering:=True
             Else
                 ws.Protect DrawingObjects:=True, Contents:=True, Scenarios:=True, UserInterfaceOnly:=True
             End If
-        ElseIf Left$(ws.Name, 3) = "In_" Then
+        ElseIf TakesRows Then
             ws.Protect DrawingObjects:=True, Contents:=True, Scenarios:=True, _
                 AllowInsertingRows:=True, AllowSorting:=True, AllowFiltering:=True
         Else

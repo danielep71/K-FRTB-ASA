@@ -83,7 +83,7 @@ Option Explicit
 '------------------------------------------------------------------------------
     Private Const SH_ACCEPTANCE         As String = "Acceptance"        'Name of the report sheet
 
-    Private Const CLEARED_NOTE          As String = "No results yet: press Run FRTB-SA."    'Note an output sheet shows after Clear outputs
+    Private Const CLEARED_NOTE          As String = "No results yet: press Run FRTB-ASA."    'Note an output sheet shows after Clear outputs
     Private Const FAILED_NOTE           As String = "Run failed (see the Log sheet): "      'Start of the alert Results shows after a failed run
 
     Private Const AMOUNT_TOLERANCE      As Double = 0.01    'Out_Summary amounts, in currency units
@@ -913,6 +913,7 @@ Private Function CheckFailedRun(ByRef detail As String) As String
         Problems = Problems & PlaceholderProblems(SH_OUT_CLASS, CLEARED_NOTE, False)
         Problems = Problems & PlaceholderProblems(SH_OUT_BUCKETS, CLEARED_NOTE, False)
         Problems = Problems & PlaceholderProblems(SH_OUT_DRC, CLEARED_NOTE, False)
+        Problems = Problems & PlaceholderProblems(SH_OUT_DRC_SEC, CLEARED_NOTE, False)
     'Require an ERROR row in the Log that names GIRR_RW
         If Not LogHas("ERROR", "", "GIRR_RW") Then
             Problems = Problems & "the Log has no GIRR_RW error; "
@@ -1024,13 +1025,14 @@ Private Function CheckClearOutputs(ByRef detail As String) As String
         Problems = Problems & PlaceholderProblems(SH_OUT_CLASS, CLEARED_NOTE, False)
         Problems = Problems & PlaceholderProblems(SH_OUT_BUCKETS, CLEARED_NOTE, False)
         Problems = Problems & PlaceholderProblems(SH_OUT_DRC, CLEARED_NOTE, False)
+        Problems = Problems & PlaceholderProblems(SH_OUT_DRC_SEC, CLEARED_NOTE, False)
         Problems = Problems & PlaceholderProblems(SH_LOG, CLEARED_NOTE, False)
 
 '------------------------------------------------------------------------------
 ' CHECK COLUMN A
 '------------------------------------------------------------------------------
     'Require column A to keep the black of the brand bar below the banner on each of them
-        For Each SheetName In Array(SH_RESULTS, SH_OUT_SUMMARY, SH_OUT_CLASS, SH_OUT_BUCKETS, SH_OUT_DRC, SH_LOG)
+        For Each SheetName In Array(SH_RESULTS, SH_OUT_SUMMARY, SH_OUT_CLASS, SH_OUT_BUCKETS, SH_OUT_DRC, SH_OUT_DRC_SEC, SH_LOG)
             If GetSheet(CStr(SheetName)).Cells(LAYOUT_FIRST_DATA_ROW + 1, 1).Interior.Color <> COLOR_BRAND_BAR Then
                 Problems = Problems & CStr(SheetName) & " lost the black of column A; "
             End If
@@ -1204,9 +1206,9 @@ Private Function CheckButtonClicks(ByRef detail As String) As String
 ' BEHAVIOR
 '   Turns the silent mode of M_Main on, so that no message box opens, and shows
 '   the navigation bar. Clicks each button of each sheet in turn (ClickButton):
-'   Run FRTB-SA must give the results of the sample, Clear outputs the empty
+'   Run FRTB-ASA must give the results of the sample, Clear outputs the empty
 '   Results and Log, and Run regression test a PASS result line after a run and
-'   a FAIL one after a clear. Then runs Run FRTB-SA on Control and the
+'   a FAIL one after a clear. Then runs Run FRTB-ASA on Control and the
 '   regression test on Test_Expected again, so that both result lines are seen,
 '   and clicks the triangle that hides the bar and the one that shows it on
 '   Control.
@@ -1659,7 +1661,7 @@ Private Function ClickProblems( _
 '
 '   outputsFilled
 '     True when the last run filled the outputs, False after a clear; updated
-'     by a click on Run FRTB-SA or Clear outputs
+'     by a click on Run FRTB-ASA or Clear outputs
 '
 ' RETURNS
 '   The problems, each naming the sheet and the shape and ending with a
@@ -2412,7 +2414,7 @@ Private Function CheckAutofilters(ByRef detail As String) As String
 '   filter is not run here.
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-14
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -2422,6 +2424,7 @@ Private Function CheckAutofilters(ByRef detail As String) As String
 
     Dim FilterSpec              As Variant      'Array(sheet name, expected address of the first row)
     Dim FilterSheet             As Object       'Sheet being checked
+    Dim FilterCount             As Long         'Sheets whose autofilter was checked
     Dim Problems                As String       'Problems found, each ending with a semicolon
     Dim RowIndex                As Long         'Row being read
     Dim LastRow                 As Long         'Last data row of In_Delta
@@ -2452,6 +2455,7 @@ Private Function CheckAutofilters(ByRef detail As String) As String
                     FilterSheet.AutoFilter.Range.Rows(1).Address(False, False) & _
                     ", not " & FilterSpec(1) & "; "
             End If
+            FilterCount = FilterCount + 1
         Next FilterSpec
 
 '------------------------------------------------------------------------------
@@ -2500,7 +2504,7 @@ Private Function CheckAutofilters(ByRef detail As String) As String
 '------------------------------------------------------------------------------
     'Return the problems, or the description of the filtered view on a pass
         detail = IIf(Problems = vbNullString, _
-            "5 input sheets filtered as in the template; In_Delta filtered on GIRR shows its " & _
+            FilterCount & " input and staging sheets filtered as in the template; In_Delta filtered on GIRR shows its " & _
             GirrRowCount & " GIRR rows only", Problems)
         CheckAutofilters = IIf(Problems = vbNullString, "PASS", "FAIL")
 
@@ -2803,7 +2807,7 @@ Private Function CheckHeaderNotes(ByRef detail As String) As String
 '                            CHECK THE HEADER NOTES
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Checks that every column header of the five input sheets carries a note that explains
+'   Checks that every column header of the six input sheets carries a note that explains
 '   the field (#346), and that Load sample data leaves the notes in place (#425).
 '
 ' WHY THIS EXISTS
@@ -2830,7 +2834,7 @@ Private Function CheckHeaderNotes(ByRef detail As String) As String
 '
 ' DEPENDENCIES
 '   GetSheet, TableCell, LoadSampleData, LAYOUT_HEADER_ROW, SH_IN_DELTA, SH_IN_VEGA,
-'   SH_IN_CURV, SH_IN_DRC, SH_IN_RRAO, mInExcel.
+'   SH_IN_CURV, SH_IN_DRC, SH_IN_DRC_SEC, SH_IN_RRAO, mInExcel.
 '
 ' NOTES
 '   Excel only: LibreOffice keeps the notes in the file, which tests/test_template.py reads,
@@ -2872,7 +2876,7 @@ Private Function CheckHeaderNotes(ByRef detail As String) As String
     'before and after Load sample data rebuilds the sheets
         For Pass = 1 To 2
             If Pass = 2 Then LoadSampleData
-            For Each SheetName In Array(SH_IN_DELTA, SH_IN_VEGA, SH_IN_CURV, SH_IN_DRC, SH_IN_RRAO)
+            For Each SheetName In Array(SH_IN_DELTA, SH_IN_VEGA, SH_IN_CURV, SH_IN_DRC, SH_IN_DRC_SEC, SH_IN_RRAO)
                 Set InputSheet = GetSheet(CStr(SheetName))
                 ColumnIndex = 1
                 Set HeaderCell = TableCell(InputSheet, LAYOUT_HEADER_ROW, ColumnIndex)
@@ -2899,7 +2903,7 @@ Private Function CheckHeaderNotes(ByRef detail As String) As String
 ' RETURN VALUE
 '------------------------------------------------------------------------------
     'Return the problems, or the number of notes on a pass
-        detail = IIf(Problems = vbNullString, NoteCount & " notes on the headers of the five input sheets, " & _
+        detail = IIf(Problems = vbNullString, NoteCount & " notes on the headers of the six input sheets, " & _
             "kept in place by Load sample data", Problems)
         CheckHeaderNotes = IIf(Problems = vbNullString, "PASS", "FAIL")
 
@@ -3525,7 +3529,8 @@ Private Function CheckProtection(ByRef detail As String) As String
 '   command that ran above, without a password: the input fill marks exactly the
 '   unlocked cells, the input sheets allow inserted rows, sorting and the
 '   autofilter, a script cannot write to a locked cell and can write to an input
-'   cell (#349).
+'   cell (#349). The table columns of an input sheet are unlocked down to the last
+'   row of the sheet, below the input fill too (#517).
 '
 ' WHY THIS EXISTS
 '   The protection is applied and enforced by Excel, so the check runs only in
@@ -3544,10 +3549,13 @@ Private Function CheckProtection(ByRef detail As String) As String
 '   For each sheet of ManagedSheets records a problem when:
 '     - the sheet contents are not protected
 '     - inserting rows, sorting and filtering are not allowed exactly on the
-'       sheets whose name starts with In_
-'   For each cell of the used range, counts the cells whose locked state equals
+'       sheets whose name starts with In_ or with STAGING_PREFIX (#526)
+'   For each cell of the used range, down to the last pre-formatted row on an
+'   input sheet, counts the cells whose locked state equals
 '   whether they have the input fill (COLOR_INPUT_CELL), names the first ones up
-'   to MAX_LISTED, and counts the unlocked cells. Then records a problem when the
+'   to MAX_LISTED, and counts the unlocked cells. On an input sheet, records a
+'   problem when the first table cell of the row below the input fill, or of the
+'   last row of the sheet, is locked. Then records a problem when the
 '   workbook structure is not protected, when a sheet is not protected for the
 '   interface only after a write window (ProtectionMode), when a write to the
 '   header of Out_Summary is refused, or when a write to the first data cell of
@@ -3564,7 +3572,7 @@ Private Function CheckProtection(ByRef detail As String) As String
 '   None
 '
 ' UPDATED
-'   2026-11-27
+'   2026-12-14
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -3581,6 +3589,9 @@ Private Function CheckProtection(ByRef detail As String) As String
     Dim UnlockedCount           As Long         'Cells that are not locked
     Dim ListedCells             As String       'Addresses of the first wrong cells found
     Dim IsInputSheet            As Boolean      'True when the sheet name starts with In_
+    Dim TakesRows               As Boolean      'True for an input or a staging sheet: rows can be inserted, sorted, filtered
+    Dim CheckedCells            As Object       'Cells whose locked state is compared with their fill
+    Dim LastFilledRow           As Long         'Last pre-formatted row of an input sheet
 
 '------------------------------------------------------------------------------
 ' CHECK HOST
@@ -3600,15 +3611,25 @@ Private Function CheckProtection(ByRef detail As String) As String
         For SheetIndex = LBound(SheetNames) To UBound(SheetNames)
             Set ManagedSheet = GetSheet(CStr(SheetNames(SheetIndex)))
             IsInputSheet = (Left$(ManagedSheet.Name, 3) = "In_")
+            TakesRows = IsInputSheet Or (Left$(ManagedSheet.Name, Len(STAGING_PREFIX)) = STAGING_PREFIX)
             If Not ManagedSheet.ProtectContents Then
                 Problems = Problems & ManagedSheet.Name & " is not protected; "
             End If
-            If ManagedSheet.Protection.AllowInsertingRows <> IsInputSheet Or _
-                ManagedSheet.Protection.AllowSorting <> IsInputSheet Or _
-                ManagedSheet.Protection.AllowFiltering <> IsInputSheet Then
+            If ManagedSheet.Protection.AllowInsertingRows <> TakesRows Or _
+                ManagedSheet.Protection.AllowSorting <> TakesRows Or _
+                ManagedSheet.Protection.AllowFiltering <> TakesRows Then
                 Problems = Problems & ManagedSheet.Name & " allows the wrong actions; "
             End If
-            For Each CurrentCell In ManagedSheet.UsedRange.Cells
+            Set CheckedCells = ManagedSheet.UsedRange
+            If IsInputSheet Then
+                'Below the input fill the table columns are unlocked without a fill (#517)
+                LastFilledRow = LAYOUT_FIRST_DATA_ROW + INPUT_ROWS - 1
+                Set CheckedCells = Application.Intersect(CheckedCells, ManagedSheet.Range(ManagedSheet.Rows(1), ManagedSheet.Rows(LastFilledRow)))
+                If TableCell(ManagedSheet, LastFilledRow + 1, 1).Locked Or TableCell(ManagedSheet, ManagedSheet.Rows.Count, 1).Locked Then
+                    Problems = Problems & ManagedSheet.Name & " has locked rows below the input fill; "
+                End If
+            End If
+            For Each CurrentCell In CheckedCells.Cells
                 If CurrentCell.Locked = (CurrentCell.Interior.Color = COLOR_INPUT_CELL) Then
                     WrongCount = WrongCount + 1
                     If WrongCount <= MAX_LISTED Then
@@ -4132,6 +4153,8 @@ Private Function PlaceholderProblems( _
                 HeaderCodes = Array("RiskClass", "Component", "Scenario", "Bucket", "Kb", "Sb", "RiskFactors", "Note")
             Case SH_OUT_DRC
                 HeaderCodes = Array("Obligor", "Bucket", "CreditQuality", "RW", "NetLong", "NetShort")
+            Case SH_OUT_DRC_SEC
+                HeaderCodes = Array("Portfolio", "Pool", "Tranche", "Product", "Bucket", "RW", "NetLong", "NetShort", "Weighted", "Capped")
             Case SH_LOG
                 HeaderCodes = Array("Level", "Source", "Message", "Row", "Reference", "Code", "Field", "Origin")
             Case Else
@@ -4154,6 +4177,13 @@ Private Function PlaceholderProblems( _
             If CStr(OutputSheet.Range("J5").Value) <> CStr(HeaderCaption("Bucket")) Or _
                 CStr(OutputSheet.Range("P5").Value) <> CStr(HeaderCaption("DRC")) Then
                 Problems = Problems & "Out_DRC bucket table headers missing in J5:P5; "
+            End If
+        End If
+    'Out_DRC_SEC also keeps the bucket table headers in N5 and U5
+        If sheetName = SH_OUT_DRC_SEC Then
+            If CStr(OutputSheet.Range("N5").Value) <> CStr(HeaderCaption("Portfolio")) Or _
+                CStr(OutputSheet.Range("U5").Value) <> CStr(HeaderCaption("DRC")) Then
+                Problems = Problems & "Out_DRC_SEC bucket table headers missing in N5:U5; "
             End If
         End If
 
@@ -4555,7 +4585,7 @@ Private Function ExpectedTabColor(ByVal sheetName As String) As Long
 '   for every other sheet.
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-14
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -4569,6 +4599,8 @@ Private Function ExpectedTabColor(ByVal sheetName As String) As Long
                 ExpectedTabColor = TAB_TEST
             Case sheetName = SH_RESULTS, sheetName = SH_LOG, Left$(sheetName, 4) = "Out_"
                 ExpectedTabColor = TAB_OUTPUT
+            Case Left$(sheetName, Len(STAGING_PREFIX)) = STAGING_PREFIX
+                ExpectedTabColor = TAB_STAGING
             Case Else
                 ExpectedTabColor = TAB_INPUT
         End Select

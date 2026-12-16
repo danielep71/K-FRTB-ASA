@@ -842,14 +842,15 @@ try {
             [void](Invoke-Macro $excel $workbook 'M_Main.RunFRTB_Silent')
             $resultsSheet = $workbook.Worksheets.Item('Results')
             $afterRun = [string]$resultsSheet.Range('C6').Value2
+            $sampleTotal = [double](Invoke-Macro $excel $workbook 'M_Main.OutSummaryValue' @('TOTAL'))
             [void](Invoke-Macro $excel $workbook 'M_Main.Ribbon_Clear' @($workbook))
             $afterClear = [string]$resultsSheet.Range('C6').Value2
             $cleared = ($afterClear -ne '') -and ($afterClear -ne $afterRun)
             $callbacksOk = $shownAtOpen -and $hidden -and $shownAgain -and $cleared
             Add-Result 'RIBBON_CALLBACKS' $(if ($callbacksOk) { 'PASS' } else { 'FAIL' }) `
                        "bar shown at open: $shownAtOpen; hidden by the toggle: $hidden; shown again: $shownAgain; Clear outputs changed Results: $cleared"
-            # The commands of #346, through the procedures their callbacks call; Load sample data and
-            # Reset parameters ask first, so a person clicks them, and the acceptance checks run their macros
+            # The commands of #346 and #516, through the procedures their callbacks call; Load sample data,
+            # Clear inputs and Reset parameters ask first, so a person clicks them, and the checks run their macros
             try {
                 [void](Invoke-Macro $excel $workbook 'M_Main.ValidateInputs_Silent')
                 $logSheet = $workbook.Worksheets.Item('Log')
@@ -864,8 +865,23 @@ try {
                 $exported = ($exportedTo -eq $exportPath) -and (Test-Path -LiteralPath $exportPath)
                 [void](Invoke-Macro $excel $workbook 'M_Main.GoToSheet' @('P_COM'))
                 $wentTo = [string]$excel.ActiveSheet.Name
-                Add-Result 'RIBBON_COMMANDS' $(if ($validated -and $exported -and $wentTo -eq 'P_COM') { 'PASS' } else { 'FAIL' }) `
-                           "Validate inputs logged its end and left Results: $validated; Export results wrote the file: $exported; Go to opened: $wentTo"
+                # Clear inputs (#516), through the macro its confirmation runs: the six input sheets keep
+                # their headers and no row, Results has no figures, and the sample and its total come back
+                [void](Invoke-Macro $excel $workbook 'M_Main.ClearInputs')
+                $emptied = $true
+                foreach ($inputName in 'In_Delta', 'In_Vega', 'In_Curvature', 'In_DRC', 'In_DRC_SEC', 'In_RRAO') {
+                    $inputSheet = $workbook.Worksheets.Item($inputName)
+                    if (([string]$inputSheet.Range('C5').Value2 -ne 'ID') -or ([string]$inputSheet.Range('C6').Value2 -ne '') -or
+                        ([string]$inputSheet.Range('D6').Value2 -ne '')) { $emptied = $false }
+                }
+                $noFigures = ([string]$resultsSheet.Range('C6').Value2 -eq $afterClear)
+                [void](Invoke-Macro $excel $workbook 'M_Setup.LoadSampleData')
+                [void](Invoke-Macro $excel $workbook 'M_Main.RunFRTB_Silent')
+                $totalBack = [double](Invoke-Macro $excel $workbook 'M_Main.OutSummaryValue' @('TOTAL'))
+                $sampleBack = ($sampleTotal -gt 0) -and ([math]::Abs($totalBack - $sampleTotal) -lt 0.005)
+                $clearedInputs = $emptied -and $noFigures -and $sampleBack
+                Add-Result 'RIBBON_COMMANDS' $(if ($validated -and $exported -and $wentTo -eq 'P_COM' -and $clearedInputs) { 'PASS' } else { 'FAIL' }) `
+                           "Validate inputs logged its end and left Results: $validated; Export results wrote the file: $exported; Go to opened: $wentTo; Clear inputs left no row: $emptied, and no figures: $noFigures; the sample total came back: $sampleBack"
             } catch {
                 Add-Result 'RIBBON_COMMANDS' 'FAIL' "stopped: $($_.Exception.Message)"
             }

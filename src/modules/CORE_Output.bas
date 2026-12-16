@@ -54,7 +54,7 @@ Option Private Module
 '
 ' STATE OWNERSHIP
 '   Owns no state. Writes the Log sheet, Out_Buckets, Out_RiskClass, Out_DRC,
-'   Out_Summary and Results; reads the first column of an input sheet for the ID of a
+'   Out_DRC_SEC, Out_Summary and Results; reads the first column of an input sheet for the ID of a
 '   row that a line names.
 '
 ' UPDATED
@@ -65,6 +65,7 @@ Option Private Module
 ' PRIVATE CONSTANTS
 '------------------------------------------------------------------------------
     Private Const DRC_BUCKET_COL    As Long = 8 'Bucket table of Out_DRC: 8th table column (J)
+    Private Const DRC_SEC_BUCKET_COL As Long = 12 'Bucket table of Out_DRC_SEC: 12th table column (N)
 
 Public Sub WriteLog()
 
@@ -475,12 +476,121 @@ Public Sub WriteDrcOutput()
 ' WRITE BUCKET TABLE
 '------------------------------------------------------------------------------
     'Write the header, one row per bucket and the formats of the rows
-        WriteBucketHeader OutputSheet
+        WriteBucketHeader OutputSheet, DRC_BUCKET_COL, _
+            Array("Bucket", "NetLong", "NetShort", "HBR", "WeightedLong", "WeightedShort", "DRC")
         BucketRows = DrcBucketRows(BucketCount)
         If BucketCount > 0 Then
             WriteBlock OutputSheet, LAYOUT_FIRST_DATA_ROW, DRC_BUCKET_COL, BucketRows, BucketCount, DRC_BUCKET_COLUMNS
         End If
-        FormatBucketRows OutputSheet, BucketCount
+        FormatBucketRows OutputSheet, BucketCount, DRC_BUCKET_COL, DRC_BUCKET_COLUMNS, 3, 1
+
+End Sub
+
+Public Sub WriteDrcSecOutput()
+
+'
+'------------------------------------------------------------------------------
+'                   WRITE THE SECURITIZATION DRC OUTPUT SHEET
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Writes Out_DRC_SEC from the rows CORE_DRC keeps: the table of the netted
+'   securitization groups (portfolio, pool, tranche, product, bucket, risk weight,
+'   net long, net short, weighted amount and the fair value cap flag) and, to its
+'   right, the bucket table with the charge of each bucket.
+'
+' WHY THIS EXISTS
+'   RunDrcSec keeps its results in memory, as RunDRC does (#475); the run writes
+'   them here, after the calculation (#540).
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   In order:
+'     - clears the table area of Out_DRC_SEC and writes the header of the group
+'       table
+'     - writes the group rows at once, formats them and shows the risk weight as a
+'       percentage
+'     - writes the header of the bucket table, the bucket rows at once and their
+'       formats
+'
+' ERROR POLICY
+'   A missing sheet raises the error of GetSheet. Formatting errors are ignored (On
+'   Error Resume Next). A block the host refuses is written cell by cell, and an
+'   error of that write is raised.
+'
+' DEPENDENCIES
+'   DrcSecGroupRows, DrcSecBucketRows, DRC_SEC_GROUP_COLUMNS,
+'   DRC_SEC_BUCKET_COLUMNS (CORE_DRC); GetSheet, ClearTableArea, WriteTableHeader,
+'   TableCell, FormatDataRows (CORE_Sheet); WriteBlock, WriteBucketHeader,
+'   FormatBucketRows.
+'
+' NOTES
+'   The bucket table lists the ACTP buckets after the others; its WtS column is
+'   the ratio of the bucket outside the ACTP and the ratio of the whole ACTP inside
+'   it (CRR Articles 325aa(6), 325ad(3)).
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Output.WriteDrcSecOutput"
+
+    Dim OutputSheet             As Object   'Out_DRC_SEC sheet
+    Dim GroupRows               As Variant  'Group rows of the last run
+    Dim GroupCount              As Long     'Number of group rows
+    Dim BucketRows              As Variant  'Bucket rows of the last run
+    Dim BucketCount             As Long     'Number of bucket rows
+
+'------------------------------------------------------------------------------
+' RESET OUTPUT SHEET
+'------------------------------------------------------------------------------
+    'Locate the output sheet
+        Set OutputSheet = GetSheet(SH_OUT_DRC_SEC)
+    'Clear the table area
+        ClearTableArea OutputSheet
+    'Write the header of the group table
+        WriteTableHeader OutputSheet, LAYOUT_HEADER_ROW, Array("Portfolio", "Pool", "Tranche", "Product", "Bucket", _
+            "RW", "NetLong", "NetShort", "Weighted", "Capped"), COLOR_OUTPUT_HEADER
+
+'------------------------------------------------------------------------------
+' WRITE GROUP TABLE
+'------------------------------------------------------------------------------
+    'Write one row per netted group
+        GroupRows = DrcSecGroupRows(GroupCount)
+        If GroupCount > 0 Then
+            WriteBlock OutputSheet, LAYOUT_FIRST_DATA_ROW, 1, GroupRows, GroupCount, DRC_SEC_GROUP_COLUMNS
+        End If
+    'Format the data rows
+        FormatDataRows OutputSheet, LAYOUT_FIRST_DATA_ROW, LAYOUT_HEADER_ROW + GroupCount, _
+            DRC_SEC_GROUP_COLUMNS, 7, "#,##0", False
+    'Show the risk weight as a percentage and the flag as text; ignore formatting errors
+        On Error Resume Next
+        If GroupCount > 0 Then
+            OutputSheet.Range(TableCell(OutputSheet, LAYOUT_FIRST_DATA_ROW, 6), _
+                TableCell(OutputSheet, LAYOUT_HEADER_ROW + GroupCount, 6)).NumberFormat = "0.00%"
+            OutputSheet.Range(TableCell(OutputSheet, LAYOUT_FIRST_DATA_ROW, 10), _
+                TableCell(OutputSheet, LAYOUT_HEADER_ROW + GroupCount, 10)).HorizontalAlignment = -4108
+        End If
+        On Error GoTo 0
+
+'------------------------------------------------------------------------------
+' WRITE BUCKET TABLE
+'------------------------------------------------------------------------------
+    'Write the header, one row per bucket and the formats of the rows
+        WriteBucketHeader OutputSheet, DRC_SEC_BUCKET_COL, _
+            Array("Portfolio", "Bucket", "NetLong", "NetShort", "WtS", "WeightedLong", "WeightedShort", "DRC")
+        BucketRows = DrcSecBucketRows(BucketCount)
+        If BucketCount > 0 Then
+            WriteBlock OutputSheet, LAYOUT_FIRST_DATA_ROW, DRC_SEC_BUCKET_COL, BucketRows, BucketCount, DRC_SEC_BUCKET_COLUMNS
+        End If
+        FormatBucketRows OutputSheet, BucketCount, DRC_SEC_BUCKET_COL, DRC_SEC_BUCKET_COLUMNS, 4, 2
 
 End Sub
 
@@ -492,7 +602,8 @@ Public Sub WriteSummaryOutput()
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes Out_Summary: the SBM total of each scenario, the binding scenario,
-'   the SBM capital before and after its multiplier, the DRC capital, the RRAO
+'   the SBM capital before and after its multiplier, the three parts of the DRC
+'   and their sum, the RRAO
 '   before and after the multipliers of its categories, the total before and
 '   after the multiplier of the total requirement, and the error and warning
 '   counts.
@@ -509,7 +620,7 @@ Public Sub WriteSummaryOutput()
 '   Nothing
 '
 ' BEHAVIOR
-'   Clears the table area of Out_Summary, writes the header and the thirteen
+'   Clears the table area of Out_Summary, writes the header and the sixteen
 '   summary rows and formats them.
 '
 ' ERROR POLICY
@@ -517,9 +628,9 @@ Public Sub WriteSummaryOutput()
 '   (On Error Resume Next).
 '
 ' DEPENDENCIES
-'   SbmScenarioTotal (CORE_SBM), DrcTotal (CORE_DRC), RraoTotal,
+'   SbmScenarioTotal (CORE_SBM), DrcTotal, DrcSecTotal (CORE_DRC), RraoTotal,
 '   RraoBeforeMultiplier (CORE_RRAO), TotalScenario, TotalSbm,
-'   TotalSbmAfterMultiplier, TotalBeforeMultiplier, TotalRequirement
+'   TotalSbmAfterMultiplier, TotalDrc, TotalBeforeMultiplier, TotalRequirement
 '   (CORE_Total), LogErrorCount, LogWarningCount (CORE_Util), the table helpers
 '   (CORE_Sheet), PutSummary.
 '
@@ -547,7 +658,7 @@ Public Sub WriteSummaryOutput()
         Set SummarySheet = GetSheet(SH_OUT_SUMMARY)
         ClearTableArea SummarySheet
         WriteTableHeader SummarySheet, LAYOUT_HEADER_ROW, Array("Item", "Value"), COLOR_OUTPUT_HEADER
-    'Write the thirteen summary rows
+    'Write the sixteen summary rows
         PutSummary SummarySheet, 1, "SBM_LOW", SbmScenarioTotal(SCEN_LOW)
         PutSummary SummarySheet, 2, "SBM_MEDIUM", SbmScenarioTotal(SCEN_MEDIUM)
         PutSummary SummarySheet, 3, "SBM_HIGH", SbmScenarioTotal(SCEN_HIGH)
@@ -555,14 +666,17 @@ Public Sub WriteSummaryOutput()
         PutSummary SummarySheet, 5, "SBM", TotalSbm()
         PutSummary SummarySheet, 6, "SBM_AFTER_MULTIPLIER", TotalSbmAfterMultiplier()
         PutSummary SummarySheet, 7, "DRC_NONSEC", DrcTotal()
-        PutSummary SummarySheet, 8, "RRAO_BEFORE_MULTIPLIER", RraoBeforeMultiplier()
-        PutSummary SummarySheet, 9, "RRAO", RraoTotal()
-        PutSummary SummarySheet, 10, "TOTAL_BEFORE_MULTIPLIER", TotalBeforeMultiplier()
-        PutSummary SummarySheet, 11, "TOTAL", TotalRequirement()
-        PutSummary SummarySheet, 12, "ERRORS", LogErrorCount()
-        PutSummary SummarySheet, 13, "WARNINGS", LogWarningCount()
+        PutSummary SummarySheet, 8, "DRC_SEC_NCTP", DrcSecTotal(DRC_SEC_NCTP)
+        PutSummary SummarySheet, 9, "DRC_SEC_CTP", DrcSecTotal(DRC_SEC_CTP)
+        PutSummary SummarySheet, 10, "DRC", TotalDrc()
+        PutSummary SummarySheet, 11, "RRAO_BEFORE_MULTIPLIER", RraoBeforeMultiplier()
+        PutSummary SummarySheet, 12, "RRAO", RraoTotal()
+        PutSummary SummarySheet, 13, "TOTAL_BEFORE_MULTIPLIER", TotalBeforeMultiplier()
+        PutSummary SummarySheet, 14, "TOTAL", TotalRequirement()
+        PutSummary SummarySheet, 15, "ERRORS", LogErrorCount()
+        PutSummary SummarySheet, 16, "WARNINGS", LogWarningCount()
     'Format the rows
-        FormatDataRows SummarySheet, LAYOUT_FIRST_DATA_ROW, LAYOUT_HEADER_ROW + 13, 2, 2, "#,##0", False
+        FormatDataRows SummarySheet, LAYOUT_FIRST_DATA_ROW, LAYOUT_HEADER_ROW + 16, 2, 2, "#,##0", False
     'Align the scenario name with the numbers (#206)
         On Error Resume Next
         TableCell(SummarySheet, LAYOUT_HEADER_ROW + 4, 2).HorizontalAlignment = -4152
@@ -688,13 +802,15 @@ Public Sub WriteResultsOutput()
         WriteKeyRow ResultsSheet, BlockRow + 2, "SBM capital (max over scenarios)", TotalSbm()
         WriteKeyRow ResultsSheet, BlockRow + 3, "SBM capital after the multiplier", TotalSbmAfterMultiplier()
         WriteKeyRow ResultsSheet, BlockRow + 4, "DRC (non-securitization)", DrcTotal()
-        WriteKeyRow ResultsSheet, BlockRow + 5, "Residual risk add-on before multipliers", RraoBeforeMultiplier()
-        WriteKeyRow ResultsSheet, BlockRow + 6, "Residual risk add-on", RraoTotal()
-        WriteKeyRow ResultsSheet, BlockRow + 7, "Total before the multiplier", TotalBeforeMultiplier()
-        WriteKeyRow ResultsSheet, BlockRow + 8, "Total capital requirement", TotalRequirement()
+        WriteKeyRow ResultsSheet, BlockRow + 5, "DRC (securitization, not in the ACTP)", DrcSecTotal(DRC_SEC_NCTP)
+        WriteKeyRow ResultsSheet, BlockRow + 6, "DRC (securitization, ACTP)", DrcSecTotal(DRC_SEC_CTP)
+        WriteKeyRow ResultsSheet, BlockRow + 7, "Residual risk add-on before multipliers", RraoBeforeMultiplier()
+        WriteKeyRow ResultsSheet, BlockRow + 8, "Residual risk add-on", RraoTotal()
+        WriteKeyRow ResultsSheet, BlockRow + 9, "Total before the multiplier", TotalBeforeMultiplier()
+        WriteKeyRow ResultsSheet, BlockRow + 10, "Total capital requirement", TotalRequirement()
     'Format the rows
-        FormatDataRows ResultsSheet, BlockRow + 1, BlockRow + 8, 3, 3, "#,##0", False
-        StyleTotalRow ResultsSheet, BlockRow + 8, 3
+        FormatDataRows ResultsSheet, BlockRow + 1, BlockRow + 10, 3, 3, "#,##0", False
+        StyleTotalRow ResultsSheet, BlockRow + 10, 3
     'Add the heading after the rows, so that their borders do not replace its rule (#206)
         WriteSectionHeading ResultsSheet, BlockRow, "Capital requirement", 3
 
@@ -702,9 +818,9 @@ Public Sub WriteResultsOutput()
 ' WRITE THE NOTES
 '------------------------------------------------------------------------------
     'Write the run note
-        TableCell(ResultsSheet, BlockRow + 10, 1).Value = "Last run " & Format(Now, "yyyy-mm-dd hh:mm:ss") & _
+        TableCell(ResultsSheet, BlockRow + 12, 1).Value = "Last run " & Format(Now, "yyyy-mm-dd hh:mm:ss") & _
             " - " & LogErrorCount() & " error(s), " & LogWarningCount() & " warning(s) on Log"
-        StyleNote TableCell(ResultsSheet, BlockRow + 10, 1), (LogErrorCount() > 0)
+        StyleNote TableCell(ResultsSheet, BlockRow + 12, 1), (LogErrorCount() > 0)
     'List the scenarios that share the binding total
         For ScenarioIndex = SCEN_LOW To SCEN_HIGH
             If SbmScenarioTotal(ScenarioIndex) = SbmScenarioTotal(BestScenario) Then
@@ -715,35 +831,42 @@ Public Sub WriteResultsOutput()
         Next ScenarioIndex
     'Write the tie note when several scenarios tie
         If TiedCount > 1 Then
-            TableCell(ResultsSheet, BlockRow + 11, 1).Value = "Scenario tie (" & TiedNames & "): same SBM total, " & _
+            TableCell(ResultsSheet, BlockRow + 13, 1).Value = "Scenario tie (" & TiedNames & "): same SBM total, " & _
                 ScenarioName(BestScenario) & " reported; ties resolve in the order low, medium, high"
-            StyleNote TableCell(ResultsSheet, BlockRow + 11, 1), False
+            StyleNote TableCell(ResultsSheet, BlockRow + 13, 1), False
         End If
 
 End Sub
 
-Private Sub WriteBucketHeader(ByVal ws As Object)
+Private Sub WriteBucketHeader(ByVal ws As Object, ByVal firstCol As Long, ByVal headers As Variant)
 
 '
 '------------------------------------------------------------------------------
 '                        WRITE THE BUCKET TABLE HEADER
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Writes and formats the header of the bucket table of Out_DRC.
+'   Writes and formats the header of the bucket table of Out_DRC or Out_DRC_SEC.
 '
 ' WHY THIS EXISTS
-'   The bucket table sits to the right of the obligor table, from column
-'   DRC_BUCKET_COL of the table area (column J), and needs its own header.
+'   The bucket table sits to the right of the obligor or group table, from column
+'   DRC_BUCKET_COL (column J) or DRC_SEC_BUCKET_COL (column N) of the table area,
+'   and needs its own header.
 '
 ' INPUTS
 '   ws
-'     Out_DRC sheet
+'     Out_DRC or Out_DRC_SEC sheet
+'
+'   firstCol
+'     Table column of the first caption
+'
+'   headers
+'     Array of the column captions
 '
 ' RETURNS
 '   Nothing
 '
 ' BEHAVIOR
-'   Writes the seven column captions, then applies the header font, fill, alignment and
+'   Writes the column captions, then applies the header font, fill, alignment and
 '   borders.
 '
 ' ERROR POLICY
@@ -764,16 +887,17 @@ Private Sub WriteBucketHeader(ByVal ws As Object)
 '------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_Output.WriteBucketHeader"
 
-    Dim Headers                 As Variant       'Column captions
     Dim ColumnIndex             As Long          'Column being written
+    Dim LastOffset              As Long          'Offset of the last caption
 
 '------------------------------------------------------------------------------
 ' WRITE CAPTIONS
 '------------------------------------------------------------------------------
-    'Write the caption of each of the seven columns
-        Headers = Array("Bucket", "NetLong", "NetShort", "HBR", "WeightedLong", "WeightedShort", "DRC")
-        For ColumnIndex = 0 To 6
-            TableCell(ws, LAYOUT_HEADER_ROW, DRC_BUCKET_COL + ColumnIndex).Value = HeaderCaption(Headers(ColumnIndex))
+    'Write the caption of each column
+        LastOffset = UBound(headers) - LBound(headers)
+        For ColumnIndex = 0 To LastOffset
+            TableCell(ws, LAYOUT_HEADER_ROW, firstCol + ColumnIndex).Value = _
+                HeaderCaption(headers(LBound(headers) + ColumnIndex))
         Next ColumnIndex
 
 '------------------------------------------------------------------------------
@@ -781,8 +905,8 @@ Private Sub WriteBucketHeader(ByVal ws As Object)
 '------------------------------------------------------------------------------
     'Format the header cells; ignore formatting errors, then draw the borders
         On Error Resume Next
-        With ws.Range(TableCell(ws, LAYOUT_HEADER_ROW, DRC_BUCKET_COL), _
-            TableCell(ws, LAYOUT_HEADER_ROW, DRC_BUCKET_COL + 6))
+        With ws.Range(TableCell(ws, LAYOUT_HEADER_ROW, firstCol), _
+            TableCell(ws, LAYOUT_HEADER_ROW, firstCol + LastOffset))
             .Font.Bold = True
             .Font.Size = HEADER_FONT_SIZE
             .Font.Color = COLOR_WHITE
@@ -792,29 +916,48 @@ Private Sub WriteBucketHeader(ByVal ws As Object)
             .WrapText = True
         End With
         On Error GoTo 0
-        FormatBorders ws.Range(TableCell(ws, LAYOUT_HEADER_ROW, DRC_BUCKET_COL), _
-            TableCell(ws, LAYOUT_HEADER_ROW, DRC_BUCKET_COL + 6)), COLOR_GRID, 1
+        FormatBorders ws.Range(TableCell(ws, LAYOUT_HEADER_ROW, firstCol), _
+            TableCell(ws, LAYOUT_HEADER_ROW, firstCol + LastOffset)), COLOR_GRID, 1
 
 End Sub
 
-Private Sub FormatBucketRows(ByVal ws As Object, ByVal nB As Long)
+Private Sub FormatBucketRows( _
+    ByVal ws As Object, _
+    ByVal nB As Long, _
+    ByVal firstCol As Long, _
+    ByVal columnCount As Long, _
+    ByVal ratioOffset As Long, _
+    ByVal textCount As Long)
 
 '
 '------------------------------------------------------------------------------
 '                            FORMAT THE BUCKET ROWS
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Formats the data rows of the bucket table of Out_DRC.
+'   Formats the data rows of the bucket table of Out_DRC or Out_DRC_SEC.
 '
 ' WHY THIS EXISTS
-'   The bucket rows need their own number formats next to the obligor table.
+'   The bucket rows need their own number formats next to the obligor or group
+'   table.
 '
 ' INPUTS
 '   ws
-'     Out_DRC sheet
+'     Out_DRC or Out_DRC_SEC sheet
 '
 '   nB
 '     Number of bucket rows
+'
+'   firstCol
+'     Table column of the first column of the bucket table
+'
+'   columnCount
+'     Number of columns of the bucket table
+'
+'   ratioOffset
+'     Offset from firstCol of the ratio column, shown with four decimals
+'
+'   textCount
+'     Number of leading columns shown as text
 '
 ' RETURNS
 '   Nothing
@@ -832,18 +975,18 @@ Private Sub FormatBucketRows(ByVal ws As Object, ByVal nB As Long)
     'Do nothing when there are no bucket rows; format the others and ignore formatting errors
         If nB < 1 Then Exit Sub
         On Error Resume Next
-        With ws.Range(TableCell(ws, LAYOUT_FIRST_DATA_ROW, DRC_BUCKET_COL), _
-            TableCell(ws, LAYOUT_HEADER_ROW + nB, DRC_BUCKET_COL + 6))
+        With ws.Range(TableCell(ws, LAYOUT_FIRST_DATA_ROW, firstCol), _
+            TableCell(ws, LAYOUT_HEADER_ROW + nB, firstCol + columnCount - 1))
             .Font.Size = 10
             .RowHeight = 20.1
             .NumberFormat = "#,##0"
         End With
-        FormatBorders ws.Range(TableCell(ws, LAYOUT_FIRST_DATA_ROW, DRC_BUCKET_COL), _
-            TableCell(ws, LAYOUT_HEADER_ROW + nB, DRC_BUCKET_COL + 6)), COLOR_GRID, 1
-        ws.Range(TableCell(ws, LAYOUT_FIRST_DATA_ROW, DRC_BUCKET_COL + 3), _
-            TableCell(ws, LAYOUT_HEADER_ROW + nB, DRC_BUCKET_COL + 3)).NumberFormat = "0.0000"
-        ws.Range(TableCell(ws, LAYOUT_FIRST_DATA_ROW, DRC_BUCKET_COL), _
-            TableCell(ws, LAYOUT_HEADER_ROW + nB, DRC_BUCKET_COL)).NumberFormat = "@"
+        FormatBorders ws.Range(TableCell(ws, LAYOUT_FIRST_DATA_ROW, firstCol), _
+            TableCell(ws, LAYOUT_HEADER_ROW + nB, firstCol + columnCount - 1)), COLOR_GRID, 1
+        ws.Range(TableCell(ws, LAYOUT_FIRST_DATA_ROW, firstCol + ratioOffset), _
+            TableCell(ws, LAYOUT_HEADER_ROW + nB, firstCol + ratioOffset)).NumberFormat = "0.0000"
+        ws.Range(TableCell(ws, LAYOUT_FIRST_DATA_ROW, firstCol), _
+            TableCell(ws, LAYOUT_HEADER_ROW + nB, firstCol + textCount - 1)).NumberFormat = "@"
         On Error GoTo 0
 
 End Sub

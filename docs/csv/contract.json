@@ -1,0 +1,572 @@
+{
+  "generated_from": "docs/contracts.json by tools/csv_contract.py --write",
+  "format": {
+    "encoding": "UTF-8, with or without a byte order mark",
+    "delimiter": ";",
+    "decimal_separator": ".",
+    "quote": "\"",
+    "line_end": "CRLF or LF; the last line end is optional",
+    "header": "one line, matched by name and case; every column exactly once, in any order",
+    "max_bytes": 67108864,
+    "max_records": 100000,
+    "max_text_length": 500,
+    "max_digits": 15,
+    "formula_prefixes": [
+      "=",
+      "+",
+      "-",
+      "@"
+    ]
+  },
+  "files": [
+    {
+      "kind": "Delta",
+      "sheet": "In_Delta",
+      "columns": [
+        {
+          "name": "ID",
+          "sheet_header": "ID",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "RiskClass",
+          "sheet_header": "Risk class",
+          "type": "code",
+          "required": true,
+          "allowed": [
+            "GIRR",
+            "CSR_NS",
+            "CSR_SEC_NCTP",
+            "CSR_SEC_CTP",
+            "EQ",
+            "COM",
+            "FX"
+          ]
+        },
+        {
+          "name": "Bucket",
+          "sheet_header": "Bucket",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "Qualifier",
+          "sheet_header": "Qualifier",
+          "type": "text",
+          "required": false,
+          "validated_later": [
+            "presence: Required, except `GIRR` `INFLATION` and `FX`"
+          ]
+        },
+        {
+          "name": "SubType",
+          "sheet_header": "Sub-type",
+          "type": "text",
+          "required": false,
+          "validated_later": [
+            "values: by risk class"
+          ]
+        },
+        {
+          "name": "Tenor",
+          "sheet_header": "Tenor",
+          "type": "number",
+          "required": false,
+          "validated_later": [
+            "presence: Required for `GIRR` `YIELD`, `CSR_NS`, `CSR_SEC_NCTP` and `CSR_SEC_CTP`; optional for `COM`",
+            "sign: Zero or more"
+          ]
+        },
+        {
+          "name": "Sensitivity",
+          "sheet_header": "Sensitivity",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "Comment",
+          "sheet_header": "Comment",
+          "type": "text",
+          "required": false
+        }
+      ]
+    },
+    {
+      "kind": "Vega",
+      "sheet": "In_Vega",
+      "columns": [
+        {
+          "name": "ID",
+          "sheet_header": "ID",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "RiskClass",
+          "sheet_header": "Risk class",
+          "type": "code",
+          "required": true,
+          "allowed": [
+            "GIRR",
+            "CSR_NS",
+            "CSR_SEC_NCTP",
+            "CSR_SEC_CTP",
+            "EQ",
+            "COM",
+            "FX"
+          ]
+        },
+        {
+          "name": "Bucket",
+          "sheet_header": "Bucket",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "Qualifier",
+          "sheet_header": "Qualifier",
+          "type": "text",
+          "required": false,
+          "validated_later": [
+            "presence: Required for `CSR_NS`, `CSR_SEC_NCTP`, `EQ` and `COM`"
+          ]
+        },
+        {
+          "name": "SubType",
+          "sheet_header": "Sub-type",
+          "type": "text",
+          "required": false,
+          "validated_later": [
+            "values: by risk class"
+          ]
+        },
+        {
+          "name": "OptionMaturity",
+          "sheet_header": "Option maturity (years)",
+          "type": "number",
+          "required": true,
+          "validated_later": [
+            "sign: Zero or more"
+          ]
+        },
+        {
+          "name": "UnderlyingMaturity",
+          "sheet_header": "Underlying maturity (years)",
+          "type": "number",
+          "required": false,
+          "validated_later": [
+            "presence: Required for `GIRR` `YIELD`",
+            "sign: Zero or more"
+          ]
+        },
+        {
+          "name": "Sensitivity",
+          "sheet_header": "Sensitivity",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "Comment",
+          "sheet_header": "Comment",
+          "type": "text",
+          "required": false
+        }
+      ]
+    },
+    {
+      "kind": "Curvature",
+      "sheet": "In_Curvature",
+      "columns": [
+        {
+          "name": "ID",
+          "sheet_header": "ID",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "RiskClass",
+          "sheet_header": "Risk class",
+          "type": "code",
+          "required": true,
+          "allowed": [
+            "GIRR",
+            "CSR_NS",
+            "CSR_SEC_NCTP",
+            "CSR_SEC_CTP",
+            "EQ",
+            "COM",
+            "FX"
+          ]
+        },
+        {
+          "name": "Bucket",
+          "sheet_header": "Bucket",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "Qualifier",
+          "sheet_header": "Qualifier",
+          "type": "text",
+          "required": false,
+          "validated_later": [
+            "presence: Required for `CSR_NS`, `CSR_SEC_NCTP`, `EQ` and `COM`"
+          ]
+        },
+        {
+          "name": "SubType",
+          "sheet_header": "Sub-type",
+          "type": "text",
+          "required": false,
+          "validated_later": [
+            "values: by risk class"
+          ]
+        },
+        {
+          "name": "CVR_Up",
+          "sheet_header": "CVR up",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "CVR_Down",
+          "sheet_header": "CVR down",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "RefReportingCcy",
+          "sheet_header": "References reporting ccy",
+          "type": "code",
+          "required": false,
+          "allowed": [
+            "TRUE",
+            "FALSE"
+          ]
+        },
+        {
+          "name": "Comment",
+          "sheet_header": "Comment",
+          "type": "text",
+          "required": false
+        }
+      ]
+    },
+    {
+      "kind": "DRC",
+      "sheet": "In_DRC",
+      "columns": [
+        {
+          "name": "ID",
+          "sheet_header": "ID",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "Obligor",
+          "sheet_header": "Obligor",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "Bucket",
+          "sheet_header": "Bucket",
+          "type": "text",
+          "required": true,
+          "validated_later": [
+            "values: P_DRC.DRC_BUCKETS"
+          ]
+        },
+        {
+          "name": "CreditQuality",
+          "sheet_header": "Credit quality",
+          "type": "text",
+          "required": true,
+          "validated_later": [
+            "values: P_DRC.DRC_RW"
+          ]
+        },
+        {
+          "name": "Seniority",
+          "sheet_header": "Seniority",
+          "type": "text",
+          "required": true,
+          "validated_later": [
+            "values: P_DRC.DRC_SENIORITY"
+          ]
+        },
+        {
+          "name": "Notional",
+          "sheet_header": "Notional",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "MarketValue",
+          "sheet_header": "Market value",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "Maturity",
+          "sheet_header": "Maturity",
+          "type": "number",
+          "required": false
+        },
+        {
+          "name": "LGD",
+          "sheet_header": "LGD",
+          "type": "number",
+          "required": false
+        },
+        {
+          "name": "Comment",
+          "sheet_header": "Comment",
+          "type": "text",
+          "required": false
+        }
+      ]
+    },
+    {
+      "kind": "DRC_SEC",
+      "sheet": "In_DRC_SEC",
+      "columns": [
+        {
+          "name": "ID",
+          "sheet_header": "ID",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "Portfolio",
+          "sheet_header": "Portfolio",
+          "type": "code",
+          "required": true,
+          "allowed": [
+            "NCTP",
+            "CTP"
+          ]
+        },
+        {
+          "name": "Pool",
+          "sheet_header": "Pool",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "Tranche",
+          "sheet_header": "Tranche",
+          "type": "text",
+          "required": false,
+          "validated_later": [
+            "presence: Required for a tranched product"
+          ]
+        },
+        {
+          "name": "Bucket",
+          "sheet_header": "Bucket",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "Product",
+          "sheet_header": "Product",
+          "type": "code",
+          "required": false,
+          "allowed": [
+            "TRANCHED",
+            "NON_TRANCHED"
+          ]
+        },
+        {
+          "name": "RiskWeight",
+          "sheet_header": "Risk weight",
+          "type": "number",
+          "required": false,
+          "validated_later": [
+            "presence: Required for a tranched product"
+          ]
+        },
+        {
+          "name": "CreditQuality",
+          "sheet_header": "Credit quality",
+          "type": "text",
+          "required": false,
+          "validated_later": [
+            "presence: Required for a non-tranched product",
+            "values: P_DRC.DRC_RW"
+          ]
+        },
+        {
+          "name": "MarketValue",
+          "sheet_header": "Market value",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "Maturity",
+          "sheet_header": "Maturity",
+          "type": "number",
+          "required": false
+        },
+        {
+          "name": "Cash",
+          "sheet_header": "Cash",
+          "type": "code",
+          "required": false,
+          "allowed": [
+            "Y",
+            "N"
+          ]
+        },
+        {
+          "name": "Comment",
+          "sheet_header": "Comment",
+          "type": "text",
+          "required": false
+        }
+      ]
+    },
+    {
+      "kind": "RRAO",
+      "sheet": "In_RRAO",
+      "columns": [
+        {
+          "name": "ID",
+          "sheet_header": "ID",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "Category",
+          "sheet_header": "Category",
+          "type": "text",
+          "required": true,
+          "validated_later": [
+            "values: P_RRAO.RRAO_RW"
+          ]
+        },
+        {
+          "name": "GrossNotional",
+          "sheet_header": "Gross notional",
+          "type": "number",
+          "required": true,
+          "validated_later": [
+            "sign: Zero or more"
+          ]
+        },
+        {
+          "name": "Comment",
+          "sheet_header": "Comment",
+          "type": "text",
+          "required": false
+        }
+      ]
+    }
+  ],
+  "errors": {
+    "CSV-TOO-LARGE": {
+      "structural": true,
+      "message": "The file has {size} bytes; the limit is {limit}"
+    },
+    "CSV-ENCODING": {
+      "structural": true,
+      "message": "{detail}"
+    },
+    "CSV-SYNTAX": {
+      "structural": true,
+      "message": "{detail}"
+    },
+    "CSV-EMPTY": {
+      "structural": true,
+      "message": "The file has no header line"
+    },
+    "CSV-DELIMITER": {
+      "structural": true,
+      "message": "The header is one field that holds a comma or a tab: the delimiter must be a semicolon"
+    },
+    "CSV-HEADER-DUPLICATE": {
+      "structural": true,
+      "message": "Column {column} appears more than once in the header"
+    },
+    "CSV-HEADER-UNKNOWN": {
+      "structural": true,
+      "message": "Column {column} is not a column of the {kind} file"
+    },
+    "CSV-HEADER-MISSING": {
+      "structural": true,
+      "message": "Column {column} is missing from the header"
+    },
+    "CSV-TOO-MANY-RECORDS": {
+      "structural": true,
+      "message": "The file has {count} records; the limit is {limit}"
+    },
+    "CSV-FIELD-COUNT": {
+      "structural": true,
+      "message": "The record has {count} fields; the header has {expected}"
+    },
+    "CSV-BLANK-RECORD": {
+      "structural": false,
+      "message": "The record is blank"
+    },
+    "CSV-CONTROL": {
+      "structural": false,
+      "message": "The value holds a control character, such as a line break"
+    },
+    "CSV-TOO-LONG": {
+      "structural": false,
+      "message": "The value has {length} characters; the limit is {limit}"
+    },
+    "CSV-REQUIRED": {
+      "structural": false,
+      "message": "A value is required"
+    },
+    "CSV-SPACES": {
+      "structural": false,
+      "message": "The value has spaces before or after it"
+    },
+    "CSV-FORMULA": {
+      "structural": false,
+      "message": "A text cannot start with =, +, - or @"
+    },
+    "CSV-NUMBER": {
+      "structural": false,
+      "message": "'{value}' is not a number of the format: a point as decimal separator, no thousands separator, no leading zero or plus sign, at most 15 significant digits"
+    },
+    "CSV-CODE": {
+      "structural": false,
+      "message": "'{value}' is not one of {allowed}"
+    }
+  },
+  "failures": [
+    {
+      "when": "The kind is not one of the files, with the same case",
+      "message": "Unknown kind of CSV file '{kind}': the kinds are {kinds}"
+    },
+    {
+      "when": "The file cannot be opened or read; the reason is the message of the system or the one below",
+      "message": "Cannot read the file '{path}': {reason}"
+    },
+    {
+      "when": "The read does not end at the size taken before it; it is a reason of the message above",
+      "message": "the file does not end where its size says: it has 4 GiB or more, or it changed while it was read"
+    },
+    {
+      "when": "The staging step is asked for a kind that is not the kind of the file read last, or for a file with a structural finding",
+      "message": "No file of the kind {kind} is read: nothing can be staged"
+    },
+    {
+      "when": "A value to stage is longer than a cell holds; nothing is written",
+      "message": "The value of CSV line {line}, column {column}, has {length} characters: a cell holds at most {limit}"
+    },
+    {
+      "when": "A staged cell does not read back as the text of the file; the rows of before are put back",
+      "message": "{sheet} did not keep the value of CSV line {line}, column {column}, as the text of the file"
+    },
+    {
+      "when": "A test asked the next write of a staging sheet to fail; the rows of before are put back",
+      "message": "A test asked this write of a staging sheet to fail"
+    }
+  ]
+}

@@ -23,7 +23,7 @@ Option Explicit
 '
 ' BEHAVIOR
 '   Test_MeasureRunSizes loads the sample, writes 1, 15, 74 and 294 copies of
-'   its 68 input rows (about 68, 1,000, 5,000 and 20,000 rows) into the five
+'   its 68 input rows (about 68, 1,000, 5,000 and 20,000 rows) into the six
 '   input sheets, times RunFRTB_Silent on each, prints one RUN_TIMING line per
 '   size to the Immediate window and shows them in a message box; then puts the
 '   sample back and clears the outputs. Test_MeasureRunSizes_Silent does the
@@ -51,7 +51,7 @@ Option Explicit
 '   Test_MeasureRunSizes, Test_MeasureRunSizes_Silent.
 '
 ' STATE OWNERSHIP
-'   Rewrites the five input sheets and the outputs; puts the sample back.
+'   Rewrites the six input sheets and the outputs; puts the sample back.
 '
 ' UPDATED
 '   2026-12-07
@@ -181,7 +181,7 @@ Public Function Test_MeasureRunSizes_Silent() As Long
         If Not mAllAsExpected Then
             Err.Raise vbObjectError + ERR_APP, PROC_NAME, "A run was not OK or its total is not the sample's times the copies: " & Report
         End If
-        If CopySheetRows(GetSheet(SH_IN_DELTA), 1) <> 36 Then
+        If CopySheetRows(GetSheet(SH_IN_DELTA), 1) <> 48 Then
             Err.Raise vbObjectError + ERR_APP, PROC_NAME, "The sample is not back on " & SH_IN_DELTA
         End If
         Test_MeasureRunSizes_Silent = 1
@@ -342,10 +342,10 @@ Private Function FillInputs(ByVal copies As Long) As Long
 '     Copies of the sample rows; 0 or 1 leaves the sample as it is
 '
 ' RETURNS
-'   The number of input rows on the five sheets.
+'   The number of input rows on the six sheets.
 '
 ' BEHAVIOR
-'   Empties the data rows of the five input sheets, loads the sample
+'   Empties the data rows of the six input sheets, loads the sample
 '   (LoadSampleData), then, for each sheet, reads its rows in one call, writes
 '   the copies in one call, the ID of copy k ending in -k from the second copy
 '   on, and counts the rows.
@@ -368,7 +368,7 @@ Private Function FillInputs(ByVal copies As Long) As Long
 '------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Performance.FillInputs"
 
-    Dim SheetNames              As Variant      'The five input sheets
+    Dim SheetNames              As Variant      'The six input sheets
     Dim Index                   As Long         'Sheet being written
     Dim RowCount                As Long         'Input rows written so far
     Dim ErrorNumber             As Long         'Captured error number
@@ -379,7 +379,7 @@ Private Function FillInputs(ByVal copies As Long) As Long
 ' WRITE
 '------------------------------------------------------------------------------
     'Empty the input rows and load the sample
-        SheetNames = Array(SH_IN_DELTA, SH_IN_VEGA, SH_IN_CURV, SH_IN_DRC, SH_IN_RRAO)
+        SheetNames = Array(SH_IN_DELTA, SH_IN_VEGA, SH_IN_CURV, SH_IN_DRC, SH_IN_DRC_SEC, SH_IN_RRAO)
         BeginWrite
         On Error Resume Next
         For Index = LBound(SheetNames) To UBound(SheetNames)

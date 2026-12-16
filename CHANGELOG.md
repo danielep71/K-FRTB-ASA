@@ -7,6 +7,111 @@ Unreleased describe integrated work, not a published version.
 
 ### Added
 
+- The credit spread risk of securitizations not in the alternative correlation trading portfolio,
+  the risk class `CSR_SEC_NCTP`, for delta, vega and curvature (#538; CRR Articles 325am to 325ao).
+  The new sheet `P_CSR_SEC` holds the 25 buckets and risk weights of Table 7
+  (`CSR_SEC_NCTP_BUCKETS`) and the correlations (`CSR_SEC_NCTP_PARAMS`): 40% between two tranches,
+  80% between two vertices, 99.9% between a bond and a CDS curve, 0% across buckets. The qualifier of
+  a row is the tranche; the bucket, which follows the credit quality and the sector of the tranche,
+  is an input. Bucket 25, the other sector, takes the sum of the absolute weighted sensitivities and
+  is added to the requirement of the risk class outside the square root while `OTHER_ADDED` is
+  `TRUE`, for vega and curvature too; `Out_Buckets` marks it `ADDED`. `VEGA_RW` weighs the class at
+  100%. The sample has six delta, one vega and two curvature rows of the class, and the in-workbook
+  regression test has 64 items. The readings are the seventh
+  [interpretation](docs/methodology.md#interpretations-and-simplifications-to-review).
+- The credit spread risk of securitizations in the alternative correlation trading portfolio, the
+  risk class `CSR_SEC_CTP`, for delta, vega and curvature (#539; CRR Articles 325ak and 325al). A
+  row stands for one issuer of an underlying exposure, bond or CDS, at the vertices of
+  `CSR_TENORS`; the bucket is an input. `P_CSR_SEC` gains three tables: `CSR_SEC_CTP_BUCKETS`, the
+  18 buckets and risk weights of Table 6 with a rating group and a sector group each;
+  `CSR_SEC_CTP_PARAMS`, the correlations of 35% between names, 65% between tenors and 99% between
+  a bond and a CDS curve; and `CSR_SEC_CTP_GAMMA_RATING`, the rating factor across buckets, 50%
+  between buckets 1-10 and 11-17. The sector factor is `CSR_GAMMA_SECTOR` of `P_CSR`. Bucket 18,
+  the other sector, takes the sum of the absolute weighted sensitivities and stays inside the square
+  root with 0% to every other bucket. `VEGA_RW` weighs the class at 100%; a tranche without an
+  implied volatility has no vega row. The rule `SBM-CLASS-NOT-IMPLEMENTED` is gone: every risk
+  class of the drop-down is calculated. The sample has six delta, one vega and one curvature row of
+  the class, and the in-workbook regression test has 73 items. The readings are the eighth
+  [interpretation](docs/methodology.md#interpretations-and-simplifications-to-review); the index
+  treatment of Article 495t is not implemented.
+- The default risk charge of securitizations, outside and inside the alternative correlation
+  trading portfolio (#540; CRR Articles 325z to 325ad). The new input sheet `In_DRC_SEC` takes one
+  row per position: the portfolio (`NCTP` or `CTP`), the pool, the tranche, the bucket, the product
+  (`TRANCHED` or `NON_TRANCHED`), the risk weight of the tranche in the non-trading book, the credit
+  quality of a non-tranched product, the market value, the maturity and a cash flag. The gross
+  jump-to-default is the market value, scaled by maturity as for the non-securitizations, and
+  positions net within one portfolio, pool, tranche and product. A tranche weighs `RW_FACTOR` (8%)
+  times its risk weight, a non-tranched product of the ACTP the weight of its credit quality in
+  `DRC_RW`; outside the ACTP, a tranche whose positions are all cash is capped at its fair value.
+  Outside the ACTP the buckets are the 45 of `DRC_SEC_BUCKETS` on `P_DRC`, each floored at zero and
+  added; in the ACTP each index is a bucket, the hedge benefit ratio spans the whole portfolio and
+  a negative bucket counts at `ACTP_NEGATIVE_FACTOR` (0.5). The new output sheet `Out_DRC_SEC`
+  shows the groups and the buckets; `Out_Summary` and `Results` show `DRC_SEC_NCTP`, `DRC_SEC_CTP`
+  and `DRC`, the sum of the three parts with no diversification, which enters the total. Twelve
+  `DRC-SEC-*` rules log every rejected row and group. The sample has ten rows, which add 298,543 to
+  the DRC, and the in-workbook regression test has 76 items. The readings are the ninth
+  [interpretation](docs/methodology.md#interpretations-and-simplifications-to-review). A sixth
+  kind of CSV file, `DRC_SEC`, loads `In_DRC_SEC`: its records are staged on the new sheet
+  `Import_DRC_SEC` by `ImportDrcSecCsv` or `ImportCsv_Silent`, with the ribbon and the navigation
+  bar pointing to it. The `HEADER_NOTES` acceptance check now covers the notes of `In_DRC_SEC`.
+- Five staging sheets, `Import_Delta`, `Import_Vega`, `Import_Curvature`, `Import_DRC` and
+  `Import_RRAO`, and the staging step of the CSV import (#526). `CORE_Staging` writes the records the
+  reader holds on the sheet of their kind, every value as text in cells set to the text format first,
+  with the line of each record in the file; it reads every cell back and compares it with the file,
+  and on any error puts the rows, their formulas and numbers and the block above the table back. The
+  block holds the file name, the time, the count, the status and a fingerprint of the staged rows; an
+  edit is found from the rows, without event code. `M_Main.ImportCsv_Silent(kind, path)` returns
+  `RESULT=LOADED`, `REJECTED`, `REFUSED` or `FAILED` and never replaces edited rows; the commands
+  `ImportDeltaCsv` to `ImportRraoCsv` ask for a file and ask before they replace edited rows. The
+  sheets have a purple tab, a CSV IMPORT section in the navigation bar and the **Go to** menu, and the
+  protection of the input sheets. `TEST_Staging`, run in LibreOffice by `tests/test_staging.py`,
+  makes 180 checks. The fingerprint is kept in a locked cell of the block, not in a workbook name,
+  because the test host does not keep a text in a name. Desktop Excel does not run the test yet (#529).
+- The reader of the CSV files in the workbook, second step of the CSV import (#525).
+  `CORE_CsvReader` reads a file of an input sheet as bytes (strict UTF-8, the quoting rules, the
+  header by name, each field by its type) and keeps in memory the text of every record in the column
+  order of the sheet, its physical line and the sorted findings. It converts no value and writes no
+  sheet; it takes the size of a file before opening it and refuses one above the limit.
+  `M_Main.ReadCsv_Silent(kind, path)` returns the outcome as one line: `RESULT=ACCEPTED`,
+  `RESULT=REJECTED` with the first finding, or `RESULT=FAILED`. `CORE_CsvSchema`, the format for the
+  reader, and `TEST_CsvData`, the cases with what the reference reader finds in them, are generated
+  by `tools/build_csv_modules.py`, and the repository check fails when they are not current.
+  `TEST_Csv`, run in LibreOffice by `tests/test_csv_reader.py`, reads the 62 cases of
+  `tests/csv/cases.json` (eleven are new: the range of a number, UTF-8 sequences, the order of the
+  header findings), each as written, with a byte order mark and with CRLF line ends, from an array
+  and from a file: the findings, the kept values, the lines and the messages are those of the
+  reference reader. The messages of a read that fails are in `docs/csv/contract.json` under
+  `failures`. `tools/vba_lint.py` now knows the file statements and hexadecimal literals. Desktop
+  Excel does not run the test yet (#529).
+- The format of the CSV files that will load the five input sheets, first step of the CSV import
+  with staging, validation and commit (#524). [`docs/csv/CSV_CONTRACT.md`](docs/csv/CSV_CONTRACT.md)
+  fixes the encoding, delimiter, quoting, header, numbers, limits and the findings of reading a
+  file; `docs/csv/contract.json` is generated from the input contracts by `tools/csv_contract.py`,
+  which also holds a reference reader. `tests/test_csv_contract.py` runs 51 cases through it, each
+  as written, with a byte order mark and with CRLF line ends; the VBA reader will have to give the
+  same findings.
+- **Clear inputs**, a command on the ribbon tab next to **Load sample data** (#516). After a
+  confirmation it deletes every row of the five input sheets, also below the 200 pre-formatted
+  rows, and empties the outputs; headers, header notes, formats, data validation, settings and
+  parameters stay. Until now the sample rows had to be deleted by hand on each sheet, and a row
+  left behind was added to the result without a warning. `M_Main.ClearInputs` does the same
+  without a dialog, and the stage `RIBBON_COMMANDS` of the full Excel check runs it.
+- `tools/Update-Workbook-ASA.cmd`, a double-click launcher that updates the checkout to a branch of
+  origin (`main` by default) with a fast-forward pull, stops on local changes to tracked files,
+  copies an existing `dist\K-FRTB-ASA.xlsm` with a timestamp in its name, and builds a development
+  workbook with `Build-Workbook.ps1 -RunTests -Force` (#520). It runs from a copy in the temporary
+  folder, because switching the branch can rewrite the launcher while it runs.
+- The benchmark of the CRR3 profile ([record](docs/evidence/2026-12-15-benchmark-crr3.md), #488).
+  Both adapters take `--regime crr`: the Python implementation runs its EU regime with the two
+  multipliers of Delegated Regulation (EU) 2026/1221 set to 1, and the Rust engine its CRR2
+  jurisdiction, which now also takes the two securitization classes. The case adds
+  `TOTAL_WITHOUT_MULTIPLIERS` to its summary and a `crr3-coverage` variant with rows for the CRR3
+  provisions the sample leaves untouched. Neither implementation has a CRR3 parameter set; the
+  record gives, area by area, what each compares. No difference is a bug on my side: the others are
+  departures on the other side (the securitization correlations and bucket 25, the ACTP
+  other-sector bucket, the DRC maturity), parameter sets older than CRR3 (the CSR weights and γ,
+  bucket 3a, the vega table), treatments the EU regime lacks (ERM II, one inflation factor per
+  currency, the 20 CSR buckets) and two interpretations already recorded.
 - The first benchmark against an independent implementation, a Python project under the MIT
   license ([record](docs/evidence/2026-12-11-benchmark-python-mit.md), #445).
   `tools/benchmark_python_mit.py` translates the benchmark case into its inputs, runs it at a pinned
@@ -105,6 +210,24 @@ Unreleased describe integrated work, not a published version.
 
 ### Changed
 
+- The COREP reporting templates of the alternative standardized approach are in the v1.0 scope
+  (#548), and milestone v0.8.0, until now a reserve, brings them by April 30, 2027; the due dates
+  of v0.9.0 and v1.0.0 do not change. The roadmap lists the new milestone and the new name of
+  v1.0.0, "First certified release". The workbook fills no template yet.
+- Securitizations are in the v1.0 scope (#537), revising the decision of December 11, 2026 (#471):
+  CSR securitization not in and in the correlation trading portfolio (#538, #539) and their default
+  risk charge (#540) come in v0.4.0. The scope records two choices: the default risk weight of a
+  securitization (CRR Article 325aa(1)) is an input per position, not a parameter, and the residual
+  risk of the correlation trading portfolio (Article 325u(2)(b)(ii)) is entered on `In_RRAO` under
+  `OTHER`. The workbook does not change yet: securitization rows are still rejected.
+- The roadmap links the milestones after v0.4.0, created on GitHub on December 14, 2026 (v0.5.0,
+  v0.6.0, v0.7.0, v0.9.0 and v1.0.0, with their due dates), and records that the CSV import of
+  v0.5.0 (#524 to #529) is integrated through `release/v0.4.0` (#523).
+- The main command is **Run FRTB-ASA**, the name of the workbook, instead of **Run FRTB-SA** (#519):
+  the ribbon button and its screentip, the buttons on `Control` and `Results`, the note the output
+  sheets show before a run (`No results yet: press Run FRTB-ASA.`), the steps on `Home`, `README` and
+  `Test_Expected`, the contracts and the guides. The macro is still `RunFRTB`. Where the text speaks
+  of the method, FRTB-SA stays.
 - The preview image and the website page show the CRR3 engine (#501). The image had the figures of
   the Basel MAR engine, total 3,877,793; it now shows the sample under the EU CRR3: total
   2,910,216, the SBM of the three scenarios, the SBM after the 0.9 multiplier, DRC 188,543, RRAO
@@ -367,6 +490,20 @@ Unreleased describe integrated work, not a published version.
 
 ### Fixed
 
+- A failed write of a staging sheet puts back a formula of the `CSV line` column too (#561). The
+  rollback wrote the formulas back from the second column on, so a formula a user had put in the
+  line column, unlocked since #541, was lost. `TEST_Staging` checks it and makes 195 checks.
+- The figures of the social preview in `docs/assets/README.md` are those of the image again (#558):
+  total 3,308,489, with the DRC of the securitizations, in place of the 2,910,216 before them.
+- A whole staged record can be sorted on a staging sheet (#541). Excel refuses a sort on a protected
+  sheet when the range has a locked cell, and the `CSV line` column was locked; it is now unlocked
+  and filled as the other columns of the table from the first staged row down. The line is in the
+  fingerprint, so a sort or a changed line number counts as an edit.
+- The input sheets accept a portfolio longer than the 200 pre-formatted rows (#517). Only the cells
+  in the input fill were unlocked, so on a protected sheet Excel refused a row typed or pasted below
+  row 205. The table columns are now unlocked down to the last row of the sheet, and the frame and
+  the header stay locked; the build, **Load sample data**, **Clear inputs** and the first command in
+  a workbook with every cell locked apply it, and the Excel check `PROTECTION` reads it.
 - The Excel check leaves no Excel open (#509). An instance that did not quit could stay on the
   host, and the next job on the self-hosted runner then waited ten minutes for it and failed. At
   the end of the run, also after a failure, `tools/Check-FRTB-Excel.ps1` gives the Excel instances

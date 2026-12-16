@@ -9,8 +9,8 @@ Option Explicit
 ' PURPOSE
 '   Builds the workbook from an empty one: every sheet with the K-FRTB-ASA frame (brand bar,
 '   title bar, subtitle, tab color), the default regulatory parameters (CRR, EU profile),
-'   a synthetic sample portfolio, the buttons and the expected results of the regression
-'   test.
+'   a synthetic sample portfolio, the empty staging sheets of the CSV import, the buttons
+'   and the expected results of the regression test.
 '
 ' WHY THIS EXISTS
 '   The macro-free template src/workbook/FRTB_Template.xlsx is this build saved without VBA;
@@ -33,7 +33,8 @@ Option Explicit
 '
 ' DEPENDENCIES
 '   CORE_Config for names, layout and palette; CORE_Sheet for sheet access, table
-'   formatting and the write windows; CORE_Util for the conversions.
+'   formatting and the write windows; CORE_Util for the conversions; CORE_CsvSchema and
+'   CORE_Staging for the files and the sheets of the CSV import.
 '
 ' NOTES
 '   Excel VBA; also runs in LibreOffice Calc with VBA support for the automated tests. No
@@ -47,6 +48,7 @@ Option Explicit
 '   the bar is made of shapes (#347).
 '   ResetParameters: rewrite the P_* sheets with the defaults.
 '   LoadSampleData: rewrite the In_* sheets with the sample portfolio.
+'   ClearInputData: empty the data rows of the In_* sheets.
 '   SetNavigationVisible, NavigationVisible: show, hide and read the navigation bar, for the
 '   ribbon's toggle.
 '   RemoveSheetShapes: delete every shape of every sheet, for the build script's template.
@@ -68,13 +70,13 @@ Option Explicit
 '   them against the regulation that applies to you before relying on any result.
 '
 ' UPDATED
-'   2026-12-13
+'   2026-12-14
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' PRIVATE CONSTANTS
 '------------------------------------------------------------------------------
-    Private Const NAV_COUNT     As Long = 23            'Entries of NavEntry: every managed sheet once (#347)
+    Private Const NAV_COUNT     As Long = 32            'Entries of NavEntry: every managed sheet once (#347)
 
     'Input number formats. A format such as #,##0.#### ends a whole number with the decimal
     'separator in Excel ("5.000.000,"), so amounts show two decimals and years one to three (#206).
@@ -185,7 +187,8 @@ Private Sub BuildAllSheets()
 '     - turns alerts and screen updating off
 '     - adds each managed sheet that is missing and clears the others
 '     - deletes the blank sheets that are not managed
-'     - builds Home, the ReadMe sheet, Control, the output sheets and the input sheets
+'     - builds Home, the ReadMe sheet, Control, the output sheets, the input sheets and
+'       the staging sheets
 '     - writes the parameters, the sample data and the expected results
 '     - turns alerts back on and runs FinishWorkbook
 '
@@ -200,7 +203,7 @@ Private Sub BuildAllSheets()
 '   None
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-14
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -227,12 +230,13 @@ Private Sub BuildAllSheets()
 '------------------------------------------------------------------------------
 ' BUILD THE SHEETS
 '------------------------------------------------------------------------------
-    'Build the start, ReadMe, Control, output and input sheets
+    'Build the start, ReadMe, Control, output, input and staging sheets
         BuildHome
         BuildReadme
         BuildControl
         BuildOutputSheets
         BuildInputSheets
+        BuildStagingSheets
 
 '------------------------------------------------------------------------------
 ' WRITE THE CONTENT
@@ -465,22 +469,19 @@ Public Sub LoadSampleData()
 '   Nothing
 '
 ' BEHAVIOR
-'   Opens a write window and turns alerts off. Rebuilds the input sheets and, when that
-'   raised no error, writes the sample records. Then turns alerts on, closes the write
-'   window and raises again the error of the run, if any.
+'   Rebuilds the input sheets and writes the sample records (RebuildInputSheets).
 '
 ' ERROR POLICY
-'   The error is captured, alerts are turned on and the write window is closed, then the
-'   same number, source and description are raised again.
+'   Raises what RebuildInputSheets raises.
 '
 ' DEPENDENCIES
-'   BeginWrite, EndWrite (CORE_Sheet); SetAlerts, BuildInputSheets, WriteSampleData.
+'   RebuildInputSheets.
 '
 ' NOTES
 '   Clearing an input sheet keeps the data validation of its input cells (#348).
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-14
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -488,20 +489,111 @@ Public Sub LoadSampleData()
 '------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.LoadSampleData"
 
+'------------------------------------------------------------------------------
+' LOAD
+'------------------------------------------------------------------------------
+    'Rebuild the input sheets and write the sample records
+        RebuildInputSheets True
+
+End Sub
+
+Public Sub ClearInputData()
+
+'
+'------------------------------------------------------------------------------
+'                          EMPTY THE INPUT SHEETS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Empties the data rows of the In_* sheets, as in a workbook without a portfolio.
+'
+' WHY THIS EXISTS
+'   A portfolio of one's own starts from empty input sheets: a sample row left on a
+'   sheet is valid input, and a run adds it to the result (#516).
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Rebuilds the input sheets and writes no record (RebuildInputSheets): every row
+'   below the headers goes, also below the pre-formatted rows, and the headers, their
+'   notes, the formats of the input rows and the data validation are as in a new
+'   workbook.
+'
+' ERROR POLICY
+'   Raises what RebuildInputSheets raises.
+'
+' DEPENDENCIES
+'   RebuildInputSheets.
+'
+' NOTES
+'   The outputs are not touched here: M_Main.ClearInputs empties them in the same
+'   command.
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Setup.ClearInputData"
+
+'------------------------------------------------------------------------------
+' CLEAR
+'------------------------------------------------------------------------------
+    'Rebuild the input sheets and write no record
+        RebuildInputSheets False
+
+End Sub
+
+Private Sub RebuildInputSheets(ByVal withSample As Boolean)
+
+'
+'------------------------------------------------------------------------------
+'                          REBUILD THE INPUT SHEETS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Rebuilds the In_* sheets, empty or with the sample portfolio.
+'
+' INPUTS
+'   withSample
+'     True writes the sample records, False leaves the input rows empty.
+'
+' BEHAVIOR
+'   Opens a write window and turns alerts off. Rebuilds the input sheets and, when that
+'   raised no error and the sample is asked for, writes the sample records. Then turns
+'   alerts on, closes the write window and raises again the error of the run, if any.
+'
+' ERROR POLICY
+'   The error is captured, alerts are turned on and the write window is closed, then the
+'   same number, source and description are raised again.
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Setup.RebuildInputSheets"
+
     Dim ErrorNumber             As Long         'Captured error number
     Dim ErrorSource             As String       'Captured error source
     Dim ErrorDescription        As String       'Captured error description
 
 '------------------------------------------------------------------------------
-' RUN THE LOAD
+' RUN THE REBUILD
 '------------------------------------------------------------------------------
     'Open the write window
         BeginWrite
-    'Rebuild the input sheets with alerts off, then write the samples when no error was raised
+    'Rebuild the input sheets with alerts off, then write the samples when asked and no error was raised
         On Error Resume Next
         SetAlerts False
         BuildInputSheets
-        If Err.Number = 0 Then WriteSampleData
+        If Err.Number = 0 And withSample Then WriteSampleData
         ErrorNumber = Err.Number
         ErrorSource = Err.Source
         ErrorDescription = Err.Description
@@ -793,10 +885,11 @@ Private Sub ApplyFrame( _
 '
 ' NOTES
 '   The title rows that repeat depend on the sheet: $1:$3 on README and Home, $1:$6 on
-'   Control, Test_Expected and the P_* sheets, $1:$5 on the others.
+'   Control, Test_Expected and the P_* sheets, the rows down to the table header on the
+'   Import_* sheets, $1:$5 on the others.
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-14
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -867,6 +960,8 @@ Private Sub ApplyFrame( _
                 .PrintTitleRows = "$1:$3"
             ElseIf ws.Name = SH_CONTROL Or ws.Name = SH_TEST Or Left$(ws.Name, 2) = "P_" Then
                 .PrintTitleRows = "$1:$6"
+            ElseIf Left$(ws.Name, Len(STAGING_PREFIX)) = STAGING_PREFIX Then
+                .PrintTitleRows = "$1:$" & CStr(STAGING_HEADER_ROW)
             Else
                 .PrintTitleRows = "$1:$5"
             End If
@@ -917,7 +1012,7 @@ Private Function SheetTitle(ByVal sheetName As String) As String
 '   None
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-14
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -933,8 +1028,22 @@ Private Function SheetTitle(ByVal sheetName As String) As String
                 SheetTitle = "Curvature sensitivities"
             Case SH_IN_DRC
                 SheetTitle = "Default risk positions"
+            Case SH_IN_DRC_SEC
+                SheetTitle = "Securitization default risk positions"
             Case SH_IN_RRAO
                 SheetTitle = "Residual risk positions"
+            Case SH_IMP_DELTA
+                SheetTitle = "Delta CSV import"
+            Case SH_IMP_VEGA
+                SheetTitle = "Vega CSV import"
+            Case SH_IMP_CURV
+                SheetTitle = "Curvature CSV import"
+            Case SH_IMP_DRC
+                SheetTitle = "DRC CSV import"
+            Case SH_IMP_DRC_SEC
+                SheetTitle = "DRC_SEC CSV import"
+            Case SH_IMP_RRAO
+                SheetTitle = "RRAO CSV import"
             Case SH_OUT_SUMMARY
                 SheetTitle = "Calculation summary"
             Case SH_OUT_CLASS
@@ -943,6 +1052,8 @@ Private Function SheetTitle(ByVal sheetName As String) As String
                 SheetTitle = "Bucket aggregation"
             Case SH_OUT_DRC
                 SheetTitle = "Default risk calculation"
+            Case SH_OUT_DRC_SEC
+                SheetTitle = "Securitization default risk calculation"
             Case SH_TEST
                 SheetTitle = "Regression tests"
             Case SH_P_GENERAL
@@ -951,6 +1062,8 @@ Private Function SheetTitle(ByVal sheetName As String) As String
                 SheetTitle = "Interest rate parameters"
             Case SH_P_CSR
                 SheetTitle = "Credit spread parameters"
+            Case SH_P_CSR_SEC
+                SheetTitle = "Securitization parameters"
             Case SH_P_EQ
                 SheetTitle = "Equity parameters"
             Case SH_P_COM
@@ -985,14 +1098,14 @@ Private Sub ApplyTabColor(ByVal ws As Object)
 '     Sheet to color
 '
 ' BEHAVIOR
-'   Roles: navy for README and Home, green for tests, blue for outputs, gold for inputs and
-'   parameters.
+'   Roles: navy for README and Home, green for tests, blue for outputs, purple for the
+'   staging sheets, gold for inputs and parameters.
 '
 ' ERROR POLICY
 '   A host that rejects the property is ignored (On Error Resume Next).
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-14
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1020,10 +1133,11 @@ Private Function RoleColor(ByVal sheetName As String) As Long
 '
 ' RETURNS
 '   TAB_REFERENCE for README and Home, TAB_TEST for the test sheet, TAB_OUTPUT for Results,
-'   Log and the Out_* sheets, TAB_INPUT for every other sheet.
+'   Log and the Out_* sheets, TAB_STAGING for the Import_* sheets, TAB_INPUT for every other
+'   sheet.
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-14
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1037,6 +1151,8 @@ Private Function RoleColor(ByVal sheetName As String) As Long
                 RoleColor = TAB_TEST
             Case sheetName = SH_RESULTS, sheetName = SH_LOG, Left$(sheetName, 4) = "Out_"
                 RoleColor = TAB_OUTPUT
+            Case Left$(sheetName, Len(STAGING_PREFIX)) = STAGING_PREFIX
+                RoleColor = TAB_STAGING
             Case Else
                 RoleColor = TAB_INPUT
         End Select
@@ -1899,8 +2015,8 @@ Public Function SheetButtons(ByVal sheetName As String) As Variant
 '
 ' RETURNS
 '   An array of Array(caption, macro name) items, or Empty for a sheet without buttons:
-'     - Control: Run FRTB-SA, Clear outputs, Run regression test
-'     - Results: Run FRTB-SA, Clear outputs
+'     - Control: Run FRTB-ASA, Clear outputs, Run regression test
+'     - Results: Run FRTB-ASA, Clear outputs
 '     - Log and the Out_* sheets: Clear outputs
 '     - the test sheet: Run regression test
 '
@@ -1933,7 +2049,7 @@ Public Function SheetButtons(ByVal sheetName As String) As Variant
 ' DEFINE THE BUTTONS
 '------------------------------------------------------------------------------
     'Define the run, clear and test buttons
-        RunItem = Array("Run FRTB-SA", "RunFRTB")
+        RunItem = Array("Run FRTB-ASA", "RunFRTB")
         ClearItem = Array("Clear outputs", "ClearOutputs")
         TestItem = Array("Run regression test", "Test_RunRegression")
 
@@ -2020,6 +2136,7 @@ Private Sub ApplyWindowSettings()
 '   new ones:
 '     - In_*, Out_* and Log: the rows above the first data row and columns A and B
 '     - Results: the rows above the first data row and columns A and B
+'     - the Import_* sheets: the rows above the first staged row and columns A and B
 '     - Control, the test sheet and the P_* sheets: rows 1 to 6, the header row and the row
 '       below it, and columns A and B
 '     - any other sheet: rows 1 to 3 and columns A and B
@@ -2035,7 +2152,7 @@ Private Sub ApplyWindowSettings()
 '   None
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-14
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -2069,6 +2186,9 @@ Private Sub ApplyWindowSettings()
                 Application.ActiveWindow.FreezePanes = True
             ElseIf CurrentSheet.Name = SH_RESULTS Then
                 CurrentSheet.Cells(LAYOUT_FIRST_DATA_ROW, LAYOUT_FIRST_COL).Select
+                Application.ActiveWindow.FreezePanes = True
+            ElseIf Left$(CurrentSheet.Name, Len(STAGING_PREFIX)) = STAGING_PREFIX Then
+                CurrentSheet.Cells(STAGING_FIRST_DATA_ROW, LAYOUT_FIRST_COL).Select
                 Application.ActiveWindow.FreezePanes = True
             ElseIf CurrentSheet.Name = SH_CONTROL Or CurrentSheet.Name = SH_TEST Or _
                 Left$(CurrentSheet.Name, 2) = "P_" Then
@@ -2160,21 +2280,22 @@ Private Sub BuildReadme()
             "1. Enable macros", "Open the .xlsm and click Enable Content. If Excel shows that macros are blocked, close the file, open its Properties, tick Unblock and reopen it.", _
             "2. Settings", "Control: reporting currency and the switches (sqrt(2) for the most liquid GIRR currencies and FX pairs, on as the CRR requires; FX curvature divisor). Cream cells are inputs.", _
             "3. Sensitivities", "In_Delta, In_Vega, In_Curvature: one row per sensitivity, in the reporting currency. Rows with the same risk factor are netted.", _
-            "4. Positions", "In_DRC: one row per position for the default risk charge. In_RRAO: gross notional of instruments with residual risks, by category of P_RRAO.", _
-            "5. Run", "Click Run FRTB-SA (macro RunFRTB). Results, Out_*, Out_Summary and Log are rewritten on every run.", _
+            "4. Positions", "In_DRC: one row per position for the default risk charge. In_DRC_SEC: one row per securitization position, outside or in the ACTP. In_RRAO: gross notional of instruments with residual risks, by category of P_RRAO.", _
+            "5. Run", "Click Run FRTB-ASA (macro RunFRTB). Results, Out_*, Out_Summary and Log are rewritten on every run.", _
             "6. Review", "Log lists every rejected row with the reason; a rejected row is never counted as zero. Results shows the capital by risk class, component and correlation scenario.", _
             "7. Test", "Test_Expected compares the sample portfolio with values from an independent reference implementation (Run regression test, development build)."))
     'Write the "Input conventions" block
         RowIndex = RowIndex + 1
         WriteSectionHeading ReadmeSheet, RowIndex, "Input conventions", 2
         RowIndex = WriteGuideRows(ReadmeSheet, RowIndex + 1, Array( _
-            "Risk classes", "GIRR, CSR_NS (credit spread, non-securitization), EQ, COM, FX. CSR securitization and the correlation trading portfolio are not implemented and are rejected.", _
-            "Buckets", "GIRR and FX: ISO currency code, one for all variants of a currency (KRW, not KRO). CSR_NS 1-20 as in CRR Article 325ah (delta: bucket 10 as 10A, credit quality step 1, or 10B, steps 2 to 3), EQ 1-13 as in CRR Article 325ap, COM 1-11 with 3A and 3B as in CRR Article 325as (see the P_* sheets).", _
-            "Qualifier", "GIRR: curve name; XCCY: the currency the basis is over, EUR or USD; INFLATION: not read, one risk factor per currency. CSR_NS and EQ: issuer or index. COM: commodity. FX: the currency.", _
-            "Sub-type", "GIRR: YIELD, INFLATION or XCCY; curvature YIELD only. CSR_NS: BOND or CDS. EQ: SPOT or REPO; vega and curvature SPOT only. COM: delivery location. FX: none.", _
+            "Risk classes", "GIRR, CSR_NS (credit spread, non-securitization), CSR_SEC_NCTP (credit spread, securitization not in the correlation trading portfolio), CSR_SEC_CTP (credit spread, securitization in the alternative correlation trading portfolio, ACTP), EQ, COM, FX. An ACTP position also goes to In_RRAO as OTHER (CRR Article 325u(2)(b)(ii)); its hedges do not.", _
+            "Buckets", "GIRR and FX: ISO currency code, one for all variants of a currency (KRW, not KRO). CSR_NS 1-20 as in CRR Article 325ah (delta: bucket 10 as 10A, credit quality step 1, or 10B, steps 2 to 3), CSR_SEC_NCTP 1-25 as in CRR Article 325am (SEC-ERBA credit quality), CSR_SEC_CTP 1-18 as in CRR Article 325ak, EQ 1-13 as in CRR Article 325ap, COM 1-11 with 3A and 3B as in CRR Article 325as (see the P_* sheets).", _
+            "Qualifier", "GIRR: curve name; XCCY: the currency the basis is over, EUR or USD; INFLATION: not read, one risk factor per currency. CSR_NS and EQ: issuer or index. CSR_SEC_NCTP: tranche. CSR_SEC_CTP: issuer of an underlying exposure. COM: commodity. FX: the currency.", _
+            "Sub-type", "GIRR: YIELD, INFLATION or XCCY; curvature YIELD only. CSR_NS, CSR_SEC_NCTP and CSR_SEC_CTP: BOND or CDS. EQ: SPOT or REPO; vega and curvature SPOT only. COM: delivery location. FX: none.", _
             "Tenors", "GIRR 0.25-30y, CSR 0.5-10y, COM 0.25-30y (0, spot, goes to 0.25y); vega option and GIRR underlying maturities 0.5, 1, 3, 5, 10y. GIRR INFLATION and XCCY vega: option maturity only.", _
             "Amounts", "Sensitivities as defined in CRR Articles 325r and 325s (for example GIRR: PV change for 1bp / 0.0001). Vega: vega x implied volatility. Curvature: CVR up and CVR down per risk factor; References reporting ccy TRUE marks FX options that reference the reporting currency (CRR Article 325q(5)).", _
-            "DRC", "Signed notional and market value (negative for shorts), maturity in years (cash equity: 0.25 or at least 1, CRR Article 325x(4)), bucket CORP, SOV or LGM, credit quality CQS1 ... CQS6, UNRATED, DEFAULTED or ZERO_RW, seniority EQUITY, NON_SENIOR, SENIOR or COVERED."))
+            "DRC", "Signed notional and market value (negative for shorts), maturity in years (cash equity: 0.25 or at least 1, CRR Article 325x(4)), bucket CORP, SOV or LGM, credit quality CQS1 ... CQS6, UNRATED, DEFAULTED or ZERO_RW, seniority EQUITY, NON_SENIOR, SENIOR or COVERED.", _
+            "DRC securitizations", "Portfolio NCTP or CTP, pool and tranche, bucket of DRC_SEC_BUCKETS (NCTP) or the index (CTP), product TRANCHED or NON_TRANCHED, risk weight of the tranche in the non-trading book or, for a non-tranched ACTP hedge, its credit quality; signed market value, maturity in years, cash Y or N (CRR Articles 325z-325ad)."))
     'Write the "Sheet map" block
         RowIndex = RowIndex + 1
         WriteSectionHeading ReadmeSheet, RowIndex, "Sheet map", 2
@@ -2374,7 +2495,7 @@ Private Sub BuildHome()
         RowIndex = RowIndex + 2
         PutRow HomeSheet, RowIndex, Array("1. Check the settings", "Control", "Reporting currency and the national discretions. Cream cells are inputs; every other cell is locked, with no password.")
         PutRow HomeSheet, RowIndex + 1, Array("2. Enter the inputs", "In_* sheets", "Delta, vega and curvature sensitivities, DRC positions and RRAO notional, one row each, in the reporting currency.")
-        PutRow HomeSheet, RowIndex + 2, Array("3. Run", "Control", "Click Run FRTB-SA. The output sheets and the Log are rewritten on every run.")
+        PutRow HomeSheet, RowIndex + 2, Array("3. Run", "Control", "Click Run FRTB-ASA. The output sheets and the Log are rewritten on every run.")
         PutRow HomeSheet, RowIndex + 3, Array("4. Read the results", "Results, Log", "Results shows the capital; the Log lists every rejected row with its reason.")
         PutRow HomeSheet, RowIndex + 4, Array("Macros", "Excel", "The commands need macros enabled: open the .xlsm and click Enable Content.")
         FormatDataRows HomeSheet, RowIndex, RowIndex + 4, 3, 0, "", False
@@ -2426,7 +2547,7 @@ Private Function NavEntry(ByVal i As Long) As Variant
 '     Position of the entry, from 1 to NAV_COUNT
 '
 ' RETURNS
-'   Array(section heading, sheet name, role, contents). Any value other than 1 to 22 returns
+'   Array(section heading, sheet name, role, contents). Any value other than 1 to 28 returns
 '   the entry of the README sheet.
 '
 ' BEHAVIOR
@@ -2442,7 +2563,7 @@ Private Function NavEntry(ByVal i As Long) As Variant
 '   NAV_COUNT must equal the number of entries.
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-14
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -2453,7 +2574,7 @@ Private Function NavEntry(ByVal i As Long) As Variant
             Case 1
                 NavEntry = Array("START", SH_HOME, "Start", "This sheet: what the workbook does, how to run it and where every sheet is.")
             Case 2
-                NavEntry = Array("INPUTS", SH_CONTROL, "Inputs", "Run settings and the buttons Run FRTB-SA, Clear outputs and Run regression test.")
+                NavEntry = Array("INPUTS", SH_CONTROL, "Inputs", "Run settings and the buttons Run FRTB-ASA, Clear outputs and Run regression test.")
             Case 3
                 NavEntry = Array("INPUTS", SH_IN_DELTA, "Inputs", "Delta sensitivities in the reporting currency, one row per risk factor and tenor.")
             Case 4
@@ -2463,36 +2584,54 @@ Private Function NavEntry(ByVal i As Long) As Variant
             Case 6
                 NavEntry = Array("INPUTS", SH_IN_DRC, "Inputs", "Positions for the default risk charge: notional, market value, maturity and seniority.")
             Case 7
-                NavEntry = Array("INPUTS", SH_IN_RRAO, "Inputs", "Gross notional of instruments with residual risks, by category.")
+                NavEntry = Array("INPUTS", SH_IN_DRC_SEC, "Inputs", "Securitization positions for the default risk charge: tranche, risk weight, market value and maturity.")
             Case 8
-                NavEntry = Array("PARAMETERS", SH_P_GENERAL, "Parameters", "Correlation scenarios, vega parameters and regulatory vertices.")
+                NavEntry = Array("INPUTS", SH_IN_RRAO, "Inputs", "Gross notional of instruments with residual risks, by category.")
             Case 9
-                NavEntry = Array("PARAMETERS", SH_P_GIRR, "Parameters", "General interest rate risk: delta risk weights and correlations.")
+                NavEntry = Array("CSV IMPORT", SH_IMP_DELTA, "Staging", "Records of an imported Delta CSV file, as text, before they reach In_Delta.")
             Case 10
-                NavEntry = Array("PARAMETERS", SH_P_CSR, "Parameters", "Credit spread risk, non-securitization: buckets, risk weights and correlations.")
+                NavEntry = Array("CSV IMPORT", SH_IMP_VEGA, "Staging", "Records of an imported Vega CSV file, as text, before they reach In_Vega.")
             Case 11
-                NavEntry = Array("PARAMETERS", SH_P_EQ, "Parameters", "Equity risk: buckets, risk weights and correlations.")
+                NavEntry = Array("CSV IMPORT", SH_IMP_CURV, "Staging", "Records of an imported Curvature CSV file, as text, before they reach In_Curvature.")
             Case 12
-                NavEntry = Array("PARAMETERS", SH_P_COM, "Parameters", "Commodity risk: buckets, risk weights and correlations.")
+                NavEntry = Array("CSV IMPORT", SH_IMP_DRC, "Staging", "Records of an imported DRC CSV file, as text, before they reach In_DRC.")
             Case 13
-                NavEntry = Array("PARAMETERS", SH_P_FX, "Parameters", "Foreign exchange risk: risk weights and specified pairs.")
+                NavEntry = Array("CSV IMPORT", SH_IMP_DRC_SEC, "Staging", "Records of an imported DRC_SEC CSV file, as text, before they reach In_DRC_SEC.")
             Case 14
-                NavEntry = Array("PARAMETERS", SH_P_DRC, "Parameters", "Default risk charge: risk weights, LGD, maturity scaling and buckets.")
+                NavEntry = Array("CSV IMPORT", SH_IMP_RRAO, "Staging", "Records of an imported RRAO CSV file, as text, before they reach In_RRAO.")
             Case 15
-                NavEntry = Array("PARAMETERS", SH_P_RRAO, "Parameters", "Residual risk add-on risk weights.")
+                NavEntry = Array("PARAMETERS", SH_P_GENERAL, "Parameters", "Correlation scenarios, vega parameters and regulatory vertices.")
             Case 16
-                NavEntry = Array("OUTPUTS", SH_RESULTS, "Outputs", "Capital by risk class, component and correlation scenario, with the total.")
+                NavEntry = Array("PARAMETERS", SH_P_GIRR, "Parameters", "General interest rate risk: delta risk weights and correlations.")
             Case 17
-                NavEntry = Array("OUTPUTS", SH_OUT_SUMMARY, "Outputs", "Key results of the last run, read by the regression test and automation.")
+                NavEntry = Array("PARAMETERS", SH_P_CSR, "Parameters", "Credit spread risk, non-securitization: buckets, risk weights and correlations.")
             Case 18
-                NavEntry = Array("OUTPUTS", SH_OUT_CLASS, "Outputs", "Capital per risk class, component and scenario.")
+                NavEntry = Array("PARAMETERS", SH_P_CSR_SEC, "Parameters", "Credit spread risk, securitization: buckets, risk weights and correlations.")
             Case 19
-                NavEntry = Array("OUTPUTS", SH_OUT_BUCKETS, "Outputs", "Kb and Sb per bucket.")
+                NavEntry = Array("PARAMETERS", SH_P_EQ, "Parameters", "Equity risk: buckets, risk weights and correlations.")
             Case 20
-                NavEntry = Array("OUTPUTS", SH_OUT_DRC, "Outputs", "Net jump-to-default per obligor, and the charge per bucket.")
+                NavEntry = Array("PARAMETERS", SH_P_COM, "Parameters", "Commodity risk: buckets, risk weights and correlations.")
             Case 21
-                NavEntry = Array("OUTPUTS", SH_LOG, "Outputs", "Every rejected input row with the reason, warnings and the run status.")
+                NavEntry = Array("PARAMETERS", SH_P_FX, "Parameters", "Foreign exchange risk: risk weights and specified pairs.")
             Case 22
+                NavEntry = Array("PARAMETERS", SH_P_DRC, "Parameters", "Default risk charge: risk weights, LGD, maturity scaling and buckets; the securitization factors and buckets.")
+            Case 23
+                NavEntry = Array("PARAMETERS", SH_P_RRAO, "Parameters", "Residual risk add-on risk weights.")
+            Case 24
+                NavEntry = Array("OUTPUTS", SH_RESULTS, "Outputs", "Capital by risk class, component and correlation scenario, with the total.")
+            Case 25
+                NavEntry = Array("OUTPUTS", SH_OUT_SUMMARY, "Outputs", "Key results of the last run, read by the regression test and automation.")
+            Case 26
+                NavEntry = Array("OUTPUTS", SH_OUT_CLASS, "Outputs", "Capital per risk class, component and scenario.")
+            Case 27
+                NavEntry = Array("OUTPUTS", SH_OUT_BUCKETS, "Outputs", "Kb and Sb per bucket.")
+            Case 28
+                NavEntry = Array("OUTPUTS", SH_OUT_DRC, "Outputs", "Net jump-to-default per obligor, and the charge per bucket.")
+            Case 29
+                NavEntry = Array("OUTPUTS", SH_OUT_DRC_SEC, "Outputs", "Net jump-to-default per securitization tranche, and the charge per bucket.")
+            Case 30
+                NavEntry = Array("OUTPUTS", SH_LOG, "Outputs", "Every rejected input row with the reason, warnings and the run status.")
+            Case 31
                 NavEntry = Array("TESTS & REFERENCE", SH_TEST, "Tests", "Expected values of the sample portfolio, actual values and PASS or FAIL per item, with the area and source of each.")
             Case Else
                 NavEntry = Array("TESTS & REFERENCE", SH_README, "Reference", "How to use the workbook, and the input conventions.")
@@ -2904,8 +3043,8 @@ Private Sub AddNavigationBar(ByVal ws As Object)
 '
 ' BEHAVIOR
 '   Removes the bar the sheet already has. Puts START and Home at the top of column A, in
-'   the rows that stay in view, then the other sections from below every frozen row, in the
-'   order of NavEntry. For each entry: adds a section heading when the section changes, adds
+'   the rows that stay in view, then the other sections from below every frozen row (lower
+'   on a staging sheet, which freezes more rows), in the order of NavEntry. For each entry: adds a section heading when the section changes, adds
 '   the entry as a rectangle with its caption and, unless it is the current sheet, a hyperlink
 '   to cell A1 of that sheet, then adds the strip in its color. Then formats the headings,
 '   the entries and the lines of all of them through one ShapeRange each. The current sheet
@@ -2928,7 +3067,7 @@ Private Sub AddNavigationBar(ByVal ws As Object)
 '   calls down (#425). Shapes.Range takes the names as an array of String.
 '
 ' UPDATED
-'   2026-12-05
+'   2026-12-14
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -2979,7 +3118,13 @@ Private Sub AddNavigationBar(ByVal ws As Object)
         For Position = 1 To NAV_COUNT
             EntryNumber = Position
             'The other sections start below every frozen row
-            If Position = 2 Then BarTop = ws.Cells(LAYOUT_FIRST_DATA_ROW + 1, 1).Top
+            If Position = 2 Then
+                If Left$(ws.Name, Len(STAGING_PREFIX)) = STAGING_PREFIX Then
+                    BarTop = ws.Cells(STAGING_FIRST_DATA_ROW + 1, 1).Top
+                Else
+                    BarTop = ws.Cells(LAYOUT_FIRST_DATA_ROW + 1, 1).Top
+                End If
+            End If
             Entry = NavEntry(EntryNumber)
             If CStr(Entry(0)) <> SectionName Then
                 SectionName = CStr(Entry(0))
@@ -3250,8 +3395,8 @@ Private Sub BuildOutputSheets()
 '                           BUILD THE OUTPUT SHEETS
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Writes the frame and the placeholder of the six output sheets: Results, Out_Summary,
-'   Out_RiskClass, Out_Buckets, Out_DRC and Log.
+'   Writes the frame and the placeholder of the seven output sheets: Results, Out_Summary,
+'   Out_RiskClass, Out_Buckets, Out_DRC, Out_DRC_SEC and Log.
 '
 ' WHY THIS EXISTS
 '   The run rewrites these sheets; until then they show a placeholder.
@@ -3332,6 +3477,16 @@ Private Sub BuildOutputSheets()
         WriteOutputPlaceholder OutputSheet
 
 '------------------------------------------------------------------------------
+' BUILD OUT_DRC_SEC
+'------------------------------------------------------------------------------
+    'Build the Out_DRC_SEC sheet
+        Set OutputSheet = GetSheet(SH_OUT_DRC_SEC)
+        ApplyFrame OutputSheet, "Out_DRC_SEC", "Net jump-to-default per securitization tranche after netting, and the hedge benefit ratio and charge per bucket, " & _
+            "outside the ACTP (CRR Articles 325z, 325aa) and in the ACTP (Articles 325ab-325ad).", 22
+        SetWidths OutputSheet, Array(10, 18, 10, 14, 20, 8, 14, 14, 14, 8, 3, 10, 20, 14, 14, 9, 14, 14, 14)
+        WriteOutputPlaceholder OutputSheet
+
+'------------------------------------------------------------------------------
 ' BUILD LOG
 '------------------------------------------------------------------------------
     'Build the Log sheet
@@ -3358,7 +3513,8 @@ Private Sub BuildInputSheets()
 '                            BUILD THE INPUT SHEETS
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Builds the five input sheets: In_Delta, In_Vega, In_Curvature, In_DRC and In_RRAO.
+'   Builds the six input sheets: In_Delta, In_Vega, In_Curvature, In_DRC, In_DRC_SEC and
+'   In_RRAO.
 '
 ' WHY THIS EXISTS
 '   Each sheet differs in its subtitle, column captions, column widths and number formats.
@@ -3393,6 +3549,13 @@ Private Sub BuildInputSheets()
             Array("ID", "Obligor", "Bucket", "CreditQuality", "Seniority", "Notional", "MarketValue", "Maturity", "LGD", "Comment"), _
             Array(10, 16, 12, 18, 15, 14, 18, 14, 8, 30), _
             Array("", "", "", "", "", FMT_AMOUNT, FMT_AMOUNT, FMT_YEARS, FMT_YEARS, "")
+    'Build the securitization DRC input sheet
+        BuildInputSheet SH_IN_DRC_SEC, "Securitization positions for the default risk charge: signed market value, maturity in years, " & _
+            "risk weight of the tranche (CRR Articles 325z-325ad).", _
+            Array("ID", "Portfolio", "Pool", "Tranche", "Bucket", "Product", "RiskWeight", "CreditQuality", "MarketValue", _
+                "Maturity", "Cash", "Comment"), _
+            Array(10, 14, 18, 12, 22, 16, 16, 18, 18, 12, 8, 30), _
+            Array("", "", "", "", "", "", FMT_YEARS, "", FMT_AMOUNT, FMT_YEARS, "", "")
     'Build the RRAO input sheet
         BuildInputSheet SH_IN_RRAO, "Gross notional of instruments with residual risks, by category of P_RRAO (CRR Article 325u).", _
             Array("ID", "Category", "GrossNotional", "Comment"), Array(10, 14, 20, 50), Array("", "", FMT_AMOUNT, "")
@@ -3414,7 +3577,7 @@ Private Sub BuildInputSheet( _
 '   rows, number formats and an autofilter.
 '
 ' WHY THIS EXISTS
-'   The five input sheets share one layout and differ only in their subtitle, captions,
+'   The six input sheets share one layout and differ only in their subtitle, captions,
 '   widths and formats.
 '
 ' INPUTS
@@ -3437,7 +3600,9 @@ Private Sub BuildInputSheet( _
 '   Nothing
 '
 ' BEHAVIOR
-'   Clears the contents and the formats of the sheet (the data validation stays). Writes the
+'   Clears the contents and the formats of the sheet (the data validation stays). Unlocks the
+'   table columns down to the last row of the sheet and locks their cells above the first data
+'   row again. Writes the
 '   frame, widths, header row and a note on each header, formats the input rows as input cells, applies the number
 '   formats and adds the autofilter. Centers the risk class and bucket columns (the second
 '   and third).
@@ -3474,6 +3639,11 @@ Private Sub BuildInputSheet( _
         ClearCells InputSheet
     'Count the columns from the captions
         ColumnCount = UBound(headers) - LBound(headers) + 1
+    'Unlock the table columns down to the last row of the sheet, so a portfolio longer than the
+    'pre-formatted rows can be typed or pasted on the protected sheet, and lock the frame and the
+    'header above the first data row again (#517)
+        InputSheet.Range(TableCell(InputSheet, 1, 1), TableCell(InputSheet, 1, ColumnCount)).EntireColumn.Locked = False
+        InputSheet.Range(TableCell(InputSheet, 1, 1), TableCell(InputSheet, LAYOUT_FIRST_DATA_ROW - 1, ColumnCount)).Locked = True
     'Write the frame and set the column widths
         ApplyFrame InputSheet, sheetName, subtitle, LAYOUT_FIRST_COL + ColumnCount - 1
         SetWidths InputSheet, widths
@@ -3538,7 +3708,7 @@ Private Function InputNotes(ByVal sheetName As String) As Variant
 '   None. Nothing here raises.
 '
 ' DEPENDENCIES
-'   SH_IN_DELTA, SH_IN_VEGA, SH_IN_CURV, SH_IN_DRC, SH_IN_RRAO (CORE_Config).
+'   SH_IN_DELTA, SH_IN_VEGA, SH_IN_CURV, SH_IN_DRC, SH_IN_DRC_SEC, SH_IN_RRAO (CORE_Config).
 '
 ' NOTES
 '   The texts say what the run accepts; a change to a rule of the run changes its note.
@@ -3565,14 +3735,18 @@ Private Function InputNotes(ByVal sheetName As String) As Variant
     'Write the notes that several sheets share
         IdNote = "Free label of the row; the run does not read it. The Log names a rejected row by its sheet and " & _
             "row number."
-        RiskNote = "GIRR, CSR_NS (credit spread, non-securitization), EQ, COM or FX. CSR securitization and the " & _
-            "correlation trading portfolio are not implemented: their rows are rejected."
+        RiskNote = "GIRR, CSR_NS (credit spread, non-securitization), CSR_SEC_NCTP (credit spread, securitization " & _
+            "not in the correlation trading portfolio), CSR_SEC_CTP (securitization in the alternative correlation " & _
+            "trading portfolio, ACTP), EQ, COM or FX. An ACTP position also goes to In_RRAO as OTHER (CRR Article " & _
+            "325u(2)(b)(ii)); its hedges do not."
         BucketNote = "GIRR and FX: the ISO currency code, one for every variant of a currency (KRW, not KRO). CSR_NS " & _
             "1-20 (CRR Article 325ah; delta: bucket 10 as 10A, credit quality step 1, or 10B, steps 2 to " & _
-            "3), EQ 1-13 (CRR Article 325ap), COM 1-11 with 3A (EU ETS carbon trading) and 3B (other carbon trading) " & _
+            "3), CSR_SEC_NCTP 1-25 (CRR Article 325am, Table 7, with the SEC-ERBA credit quality), CSR_SEC_CTP 1-18 (CRR Article 325ak, Table 6), EQ 1-13 (CRR Article 325ap), COM 1-11 with 3A (EU ETS carbon trading) and 3B (other carbon trading) " & _
             "(CRR Article 325as; see the P_* sheets)."
         QualifierNote = "GIRR: curve name; XCCY: the currency the basis is over, EUR or USD (P_GIRR); INFLATION: not " & _
-            "read, one risk factor per currency. CSR_NS and EQ: issuer or index. COM: the commodity; two " & _
+            "read, one risk factor per currency. CSR_NS and EQ: issuer or index. CSR_SEC_NCTP: the tranche; two " & _
+            "rows with the same qualifier are the same tranche (more than 80% overlap in notional terms, CRR " & _
+            "Article 325an(1)). CSR_SEC_CTP: the issuer of an underlying exposure (CRR Article 325n(3)). COM: the commodity; two " & _
             "commodities are distinct as CRR Article 325at says (for electricity, each region and each delivery period " & _
             "such as peak or off-peak). FX: the currency."
         CommentNote = "Free text; the run does not read it."
@@ -3588,12 +3762,13 @@ Private Function InputNotes(ByVal sheetName As String) As Variant
                 Notes(2) = RiskNote
                 Notes(3) = BucketNote
                 Notes(4) = QualifierNote
-                Notes(5) = "GIRR: YIELD (blank means YIELD), INFLATION or XCCY. CSR_NS: BOND (blank) or CDS. EQ: SPOT " & _
+                Notes(5) = "GIRR: YIELD (blank means YIELD), INFLATION or XCCY. CSR_NS, CSR_SEC_NCTP and CSR_SEC_CTP: BOND (blank) or CDS. EQ: SPOT " & _
                     "(blank) or REPO. COM: delivery location, free text. FX: none."
                 Notes(6) = "Years, on a regulatory vertex only: GIRR YIELD 0.25, 0.5, 1, 2, 3, 5, 10, 15, 20, 30; CSR_NS " & _
-                    "0.5, 1, 3, 5, 10; COM 0.25 ... 30 (0, spot, goes to 0.25). GIRR INFLATION and XCCY, EQ and FX: not read. " & _
-                    "Assign other maturities to the vertices first (CRR Articles 325l(1), 325m(1), 325p(2))."
-                Notes(7) = "In the reporting currency, as CRR Article 325r defines it: GIRR and CSR_NS, PV change for 1 bp /" & _
+                    "and both CSR_SEC classes 0.5, 1, 3, 5, 10; COM 0.25 ... 30 (0, spot, goes to 0.25). GIRR INFLATION and XCCY, EQ " & _
+                    "and FX: not read. Assign other maturities to the vertices first (CRR Articles 325l(1), 325m(1), " & _
+                    "325n(5), 325p(2))."
+                Notes(7) = "In the reporting currency, as CRR Article 325r defines it: GIRR and the CSR classes, PV change for 1 bp /" & _
                     " 0.0001; EQ, COM and FX, PV change for a 1% relative shift / 0.01. Rows with the same risk " & _
                     "factor are netted (CRR Article 325f(5))."
                 Notes(8) = CommentNote
@@ -3604,12 +3779,13 @@ Private Function InputNotes(ByVal sheetName As String) As Variant
                 Notes(3) = BucketNote
                 Notes(4) = QualifierNote
                 Notes(5) = "The delta sub-type of the same risk factor: GIRR YIELD (or blank), INFLATION or XCCY; CSR_NS " & _
-                    "BOND or CDS, merged per name; EQ SPOT or blank (REPO has no vega); COM delivery location; FX " & _
+                    "and both CSR_SEC classes BOND or CDS, merged per name or tranche; EQ SPOT or blank (REPO has no vega); COM delivery location; FX " & _
                     "none."
                 Notes(6) = "Years, on a vega vertex: 0.5, 1, 3, 5 or 10."
                 Notes(7) = "GIRR YIELD only: the residual maturity of the underlying, 0.5, 1, 3, 5 or 10 years. Blank on " & _
                     "every other row; GIRR INFLATION and XCCY take the option maturity only (MAR21.8 FAQ4)."
-                Notes(8) = "Vega times implied volatility, in the reporting currency (CRR Article 325s)."
+                Notes(8) = "Vega times implied volatility, in the reporting currency (CRR Article 325s). No row for an ACTP " & _
+                    "tranche without an implied volatility: its delta and curvature still apply (Article 325s)."
                 Notes(9) = CommentNote
             Case SH_IN_CURV
                 ReDim Notes(1 To 9)
@@ -3617,8 +3793,8 @@ Private Function InputNotes(ByVal sheetName As String) As Variant
                 Notes(2) = RiskNote
                 Notes(3) = BucketNote
                 Notes(4) = QualifierNote
-                Notes(5) = "GIRR: YIELD or blank (no curvature for INFLATION and XCCY). CSR_NS: BOND or CDS, merged per " & _
-                    "issuer. EQ: SPOT or blank. COM: delivery location, merged per commodity. FX: none."
+                Notes(5) = "GIRR: YIELD or blank (no curvature for INFLATION and XCCY). CSR_NS and both CSR_SEC classes: BOND or " & _
+                    "CDS, merged per issuer or tranche. EQ: SPOT or blank. COM: delivery location, merged per commodity. FX: none."
                 Notes(6) = "CVR up in the reporting currency: net across instruments for the risk factor, positive for a " & _
                     "loss, after the prescribed upward shock and before any FX divisor (CRR Articles 325g, 325ax(5)-(6))."
                 Notes(7) = "CVR down in the reporting currency: as CVR up, for the downward shock."
@@ -3644,6 +3820,34 @@ Private Function InputNotes(ByVal sheetName As String) As Variant
                     "EQUITY_ANY_MATURITY on P_DRC is TRUE."
                 Notes(9) = "Optional override of the LGD, as a fraction, for example 0.75. Blank: the LGD of the seniority."
                 Notes(10) = CommentNote
+            Case SH_IN_DRC_SEC
+                ReDim Notes(1 To 12)
+                Notes(1) = IdNote
+                Notes(2) = "NCTP, a securitization not in the alternative correlation trading portfolio (CRR Articles " & _
+                    "325z, 325aa), or CTP, a position of the ACTP: a tranche, its hedges, or a non-tranched hedge such as " & _
+                    "an index or a single-name CDS (Articles 325ab-325ad)."
+                Notes(3) = "The securitized pool, or for the ACTP the index and its series; required. Positions offset " & _
+                    "only inside one pool, tranche and product (CRR Articles 325z(2), 325ac(4))."
+                Notes(4) = "The tranche, for example its attachment and detachment points; required for a tranched " & _
+                    "product. Blank for a non-tranched product. Positions of one tranche net (CRR Article 325z(2))."
+                Notes(5) = "NCTP: a bucket of DRC_SEC_BUCKETS on P_DRC, CORPORATE or the asset class and region, such as " & _
+                    "RMBS_EUROPE (CRR Article 325aa(4)). CTP: the index, free text; every position of one index is in " & _
+                    "one bucket (Article 325ad(2))."
+                Notes(6) = "TRANCHED (blank) or NON_TRANCHED. A position outside the ACTP is tranched; NON_TRANCHED is " & _
+                    "a hedge of the ACTP that is not tranched (CRR Articles 325ab(1), 325ad(1))."
+                Notes(7) = "Tranched product: the risk weight of the tranche in the non-trading book, as a fraction, for " & _
+                    "example 0.20, with a maturity of one year under the SEC-IRBA and SEC-ERBA (CRR Article 325aa(2)); " & _
+                    "the default risk weight is RW_FACTOR on P_DRC (8%) times it (Articles 325aa(1), 325ad(1)(b)). " & _
+                    "Blank for a non-tranched product."
+                Notes(8) = "Non-tranched product of the ACTP: the credit quality of DRC_RW on P_DRC, which sets its " & _
+                    "default risk weight (CRR Article 325ad(1)(a)). Blank otherwise."
+                Notes(9) = "Signed market value in the reporting currency: positive for a long, negative for a short. " & _
+                    "It is the jump-to-default (CRR Articles 325z(1), 325ac(2))."
+                Notes(10) = "Years, for the maturity scaling: floor three months, cap one year. Blank counts as one " & _
+                    "year (CRR Articles 325x, 325z(5))."
+                Notes(11) = "Y for a cash position, N or blank otherwise. When every position of a tranche is cash, its " & _
+                    "weighted amount is capped at its fair value (CRR Article 325aa(3)). Not read in the ACTP."
+                Notes(12) = CommentNote
             Case SH_IN_RRAO
                 ReDim Notes(1 To 4)
                 Notes(1) = IdNote
@@ -3667,6 +3871,200 @@ End Function
 '
 '------------------------------------------------------------------------------
 '
+'                                STAGING SHEETS
+'
+'------------------------------------------------------------------------------
+'
+
+Private Sub BuildStagingSheets()
+
+'
+'------------------------------------------------------------------------------
+'                           BUILD THE STAGING SHEETS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Builds the six staging sheets of the CSV import, one per input sheet: Import_Delta,
+'   Import_Vega, Import_Curvature, Import_DRC, Import_DRC_SEC and Import_RRAO.
+'
+' WHY THIS EXISTS
+'   An imported file is shown and corrected on its staging sheet before any of its rows
+'   reaches an input sheet (#526).
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Calls BuildStagingSheet once per kind of file of the CSV format, in its order.
+'
+' ERROR POLICY
+'   Raises what BuildStagingSheet raises.
+'
+' DEPENDENCIES
+'   BuildStagingSheet; CSV_KINDS, CSV_LIST_SEPARATOR (CORE_CsvSchema).
+'
+' NOTES
+'   The input sheets are built first: a staging sheet takes its column widths from them.
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Setup.BuildStagingSheets"
+
+    Dim Kinds                   As Variant      'Kinds of file, in the order of the workbook
+    Dim Index                   As Long         'Loop counter
+
+'------------------------------------------------------------------------------
+' BUILD THE SHEETS
+'------------------------------------------------------------------------------
+    'Build the staging sheet of each kind of file
+        Kinds = Split(CSV_KINDS, CSV_LIST_SEPARATOR)
+        For Index = LBound(Kinds) To UBound(Kinds)
+            BuildStagingSheet CStr(Kinds(Index))
+        Next Index
+
+End Sub
+
+Private Sub BuildStagingSheet(ByVal kind As String)
+
+'
+'------------------------------------------------------------------------------
+'                            BUILD A STAGING SHEET
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Builds the staging sheet of one kind of file, empty: the frame, the block that tells
+'   which file is staged, and the header of the table.
+'
+' WHY THIS EXISTS
+'   The six staging sheets share one layout and differ only in the columns of their file.
+'
+' INPUTS
+'   kind
+'     Kind of file, as in CSV_KINDS
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Clears the contents and the formats of the sheet. Sets the columns of the values to
+'   text and unlocks them down to the last row of the sheet, so that a staged value is never
+'   converted and can be corrected on the protected sheet; the rows above the first staged
+'   row and the column of the line numbers stay locked. Writes the frame, takes the column
+'   widths from the input sheet, writes the labels of the block above the table with the
+'   status EMPTY, and writes the header: CSV line, then the columns of the file, which are
+'   those of the input sheet. Adds the autofilter.
+'
+' ERROR POLICY
+'   Formatting is best effort (On Error Resume Next); the writes raise normally.
+'
+' DEPENDENCIES
+'   ClearCells, ApplyFrame; GetSheet, TableCell, WriteTableHeader (CORE_Sheet);
+'   StagingSheetName (CORE_Staging); CsvSheetName, CsvColumnNames (CORE_CsvSchema); the
+'   STAGING_* constants (CORE_Config).
+'
+' NOTES
+'   No row is formatted here: a load formats the rows it writes.
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Setup.BuildStagingSheet"
+    Const LINE_COLUMN_WIDTH     As Double = 13  'Width of the column of the line numbers; it also holds the labels
+
+    Dim StagingSheet            As Object       'Staging sheet being built
+    Dim InputSheet              As Object       'Input sheet the file fills
+    Dim ColumnNames             As Variant      'Columns of the file
+    Dim Headers()               As Variant      'Captions of the table: the line, then the columns
+    Dim ColumnCount             As Long         'Columns of the table
+    Dim ColumnIndex             As Long         'Column being set
+    Dim Labels                  As Variant      'Labels of the block above the table
+    Dim LabelIndex              As Long         'Label being written
+
+'------------------------------------------------------------------------------
+' WRITE THE FRAME
+'------------------------------------------------------------------------------
+    'Locate the staging sheet and the input sheet of the kind
+        Set StagingSheet = GetSheet(StagingSheetName(kind))
+        Set InputSheet = GetSheet(CsvSheetName(kind))
+    'Clear the contents and formats
+        ClearCells StagingSheet
+    'List the captions: the line of the file, then the columns of the file
+        ColumnNames = Split(CsvColumnNames(kind), CSV_LIST_SEPARATOR)
+        ColumnCount = UBound(ColumnNames) - LBound(ColumnNames) + 2
+        ReDim Headers(0 To ColumnCount - 1)
+        Headers(0) = "CSV line"
+        For ColumnIndex = 2 To ColumnCount
+            Headers(ColumnIndex - 1) = CStr(ColumnNames(LBound(ColumnNames) + ColumnIndex - 2))
+        Next ColumnIndex
+    'Keep the columns of the values as text; unlock the columns of the table, the line included so
+    'that a whole record can be sorted, down to the last row of the sheet (#541); then lock the
+    'frame, the block and the header above the first staged row again
+        StagingSheet.Range(TableCell(StagingSheet, 1, 2), TableCell(StagingSheet, 1, ColumnCount)).EntireColumn.NumberFormat = "@"
+        StagingSheet.Range(TableCell(StagingSheet, 1, 1), TableCell(StagingSheet, 1, ColumnCount)).EntireColumn.Locked = False
+        StagingSheet.Range(TableCell(StagingSheet, 1, 1), _
+            TableCell(StagingSheet, STAGING_FIRST_DATA_ROW - 1, ColumnCount)).Locked = True
+    'Write the frame
+        ApplyFrame StagingSheet, StagingSheet.Name, "Records of the " & kind & " CSV file loaded last, kept as text. " & _
+            "A run does not read this sheet: its rows reach " & InputSheet.Name & " only through the import.", _
+            LAYOUT_FIRST_COL + ColumnCount - 1
+
+'------------------------------------------------------------------------------
+' WRITE THE BLOCK AND THE HEADER
+'------------------------------------------------------------------------------
+    'Write the labels of the block above the table and the status of a sheet with no row
+        Labels = Array("File", "Loaded", "Records", "Status", "Fingerprint")
+        For LabelIndex = 0 To 4
+            TableCell(StagingSheet, STAGING_FILE_ROW + LabelIndex, 1).Value = CStr(Labels(LabelIndex))
+        Next LabelIndex
+        TableCell(StagingSheet, STAGING_STATUS_ROW, 2).Value = STAGING_EMPTY
+    'Write the header row
+        WriteTableHeader StagingSheet, STAGING_HEADER_ROW, Headers, COLOR_INPUT_HEADER
+
+'------------------------------------------------------------------------------
+' FORMAT
+'------------------------------------------------------------------------------
+    'Ignore formatting errors
+        On Error Resume Next
+    'Set the widths: the column of the line numbers, then the widths of the input sheet
+        StagingSheet.Columns(LAYOUT_FIRST_COL).ColumnWidth = LINE_COLUMN_WIDTH
+        For ColumnIndex = 2 To ColumnCount
+            StagingSheet.Columns(LAYOUT_FIRST_COL + ColumnIndex - 1).ColumnWidth = _
+                InputSheet.Columns(LAYOUT_FIRST_COL + ColumnIndex - 2).ColumnWidth
+        Next ColumnIndex
+    'Show the labels in bold navy and the values at the left of their cells
+        With StagingSheet.Range(TableCell(StagingSheet, STAGING_FILE_ROW, 1), TableCell(StagingSheet, STAGING_MARK_ROW, 1))
+            .Font.Bold = True
+            .Font.Color = COLOR_INPUT_HEADER
+        End With
+        StagingSheet.Range(TableCell(StagingSheet, STAGING_FILE_ROW, 2), _
+            TableCell(StagingSheet, STAGING_MARK_ROW, 2)).HorizontalAlignment = -4131  'xlLeft
+    'The count of records is a number
+        TableCell(StagingSheet, STAGING_RECORDS_ROW, 2).NumberFormat = "0"
+    'Give the row between the block and the header the height of the spacer of the frame
+        StagingSheet.Rows(STAGING_HEADER_ROW - 1).RowHeight = 9.95
+    'Add the autofilter to the header row
+        StagingSheet.Range(TableCell(StagingSheet, STAGING_HEADER_ROW, 1), _
+            TableCell(StagingSheet, STAGING_HEADER_ROW, ColumnCount)).AutoFilter
+    'Extend the print area to the header
+        ExtendPrintArea StagingSheet, STAGING_HEADER_ROW, LAYOUT_FIRST_COL + ColumnCount - 1
+    'Restore normal error handling
+        On Error GoTo 0
+
+End Sub
+
+'
+'------------------------------------------------------------------------------
+'
 '                               PARAMETER SHEETS
 '
 '------------------------------------------------------------------------------
@@ -3679,18 +4077,18 @@ Private Sub WriteParameters()
 '                          WRITE THE PARAMETER SHEETS
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Writes the default regulatory parameters to the eight P_* sheets.
+'   Writes the default regulatory parameters to the nine P_* sheets.
 '
 ' BEHAVIOR
-'   Calls the Write procedure of each sheet in turn: General, GIRR, CSR, equity, commodity,
-'   FX, DRC, RRAO.
+'   Calls the Write procedure of each sheet in turn: General, GIRR, CSR, CSR
+'   securitization, equity, commodity, FX, DRC, RRAO.
 '
 ' DEPENDENCIES
-'   WriteParamGeneral, WriteParamGirr, WriteParamCsr, WriteParamEquity, WriteParamCommodity,
-'   WriteParamFx, WriteParamDrc, WriteParamRrao.
+'   WriteParamGeneral, WriteParamGirr, WriteParamCsr, WriteParamCsrSec, WriteParamEquity,
+'   WriteParamCommodity, WriteParamFx, WriteParamDrc, WriteParamRrao.
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-14
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -3700,6 +4098,7 @@ Private Sub WriteParameters()
         WriteParamGeneral
         WriteParamGirr
         WriteParamCsr
+        WriteParamCsrSec
         WriteParamEquity
         WriteParamCommodity
         WriteParamFx
@@ -3802,7 +4201,7 @@ Private Sub WriteParamGeneral()
 '   None
 '
 ' UPDATED
-'   2026-12-12
+'   2026-12-14
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -3844,21 +4243,23 @@ Private Sub WriteParamGeneral()
         RowIndex = PutTable(GeneralSheet, RowIndex + 2, "VEGA_RW", "Vega risk weights (* = every other bucket)", Array("RiskClass", "Bucket", "RW", "Reference"))
         PutRow GeneralSheet, RowIndex, Array("GIRR", "*", 1, "Article 325ax(2), Table 1")
         PutRow GeneralSheet, RowIndex + 1, Array("CSR_NS", "*", 1, "Article 325ax(2), Table 1")
-        PutRow GeneralSheet, RowIndex + 2, Array("EQ", "*", 0.7778, "Article 325ax(2): large cap and indices (buckets 1-8, 12, 13)")
-        PutRow GeneralSheet, RowIndex + 3, Array("EQ", 9, 1, "Article 325ax(2): small cap and other sector")
-        PutRow GeneralSheet, RowIndex + 4, Array("EQ", 10, 1, "Article 325ax(2): small cap and other sector")
-        PutRow GeneralSheet, RowIndex + 5, Array("EQ", 11, 1, "Article 325ax(2): small cap and other sector")
-        PutRow GeneralSheet, RowIndex + 6, Array("COM", "*", 1, "Article 325ax(2), Table 1")
-        PutRow GeneralSheet, RowIndex + 7, Array("FX", "*", 1, "Article 325ax(2), Table 1")
-        FormatParamRows GeneralSheet, RowIndex, RowIndex + 7, 4, 3, 3, "3"
+        PutRow GeneralSheet, RowIndex + 2, Array("CSR_SEC_NCTP", "*", 1, "Article 325ax(2), Table 1: CSR securitizations (non-ACTP)")
+        PutRow GeneralSheet, RowIndex + 3, Array("CSR_SEC_CTP", "*", 1, "Article 325ax(2), Table 1: CSR securitizations (ACTP)")
+        PutRow GeneralSheet, RowIndex + 4, Array("EQ", "*", 0.7778, "Article 325ax(2): large cap and indices (buckets 1-8, 12, 13)")
+        PutRow GeneralSheet, RowIndex + 5, Array("EQ", 9, 1, "Article 325ax(2): small cap and other sector")
+        PutRow GeneralSheet, RowIndex + 6, Array("EQ", 10, 1, "Article 325ax(2): small cap and other sector")
+        PutRow GeneralSheet, RowIndex + 7, Array("EQ", 11, 1, "Article 325ax(2): small cap and other sector")
+        PutRow GeneralSheet, RowIndex + 8, Array("COM", "*", 1, "Article 325ax(2), Table 1")
+        PutRow GeneralSheet, RowIndex + 9, Array("FX", "*", 1, "Article 325ax(2), Table 1")
+        FormatParamRows GeneralSheet, RowIndex, RowIndex + 9, 4, 3, 3, "3"
 
 '------------------------------------------------------------------------------
 ' VERTICES
 '------------------------------------------------------------------------------
     'Write the regulatory vertices
-        RowIndex = PutTable(GeneralSheet, RowIndex + 9, "VERTICES", "Regulatory vertices (years)", Array("Code", "Value", "Reference"))
+        RowIndex = PutTable(GeneralSheet, RowIndex + 10, "VERTICES", "Regulatory vertices (years)", Array("Code", "Value", "Reference"))
         PutRow GeneralSheet, RowIndex, Array("GIRR_TENORS", "0.25,0.5,1,2,3,5,10,15,20,30", "Article 325l(1)")
-        PutRow GeneralSheet, RowIndex + 1, Array("CSR_TENORS", "0.5,1,3,5,10", "Article 325m(1)")
+        PutRow GeneralSheet, RowIndex + 1, Array("CSR_TENORS", "0.5,1,3,5,10", "Articles 325m(1), 325n(5)(a)")
         PutRow GeneralSheet, RowIndex + 2, Array("COM_TENORS", "0.25,0.5,1,2,3,5,10,15,20,30", "Article 325p(2)")
         PutRow GeneralSheet, RowIndex + 3, Array("VEGA_MATURITIES", "0.5,1,3,5,10", "Articles 325l(7), 325m(2), 325o(3), 325p(3), 325q(2)")
         FormatParamRows GeneralSheet, RowIndex, RowIndex + 3, 3, 2, 2, "", True
@@ -4168,6 +4569,180 @@ Private Sub WriteParamCsr()
         Next RowOffset
     'Format the rows as percentages
         FormatParamRows CsrSheet, RowIndex, RowIndex + 5, 7, 2, 7, "2,3,4,5,6,7"
+
+End Sub
+
+Private Sub WriteParamCsrSec()
+
+'
+'------------------------------------------------------------------------------
+'                   WRITE THE CSR SECURITIZATION PARAMETERS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Writes the P_CSR_SEC sheet: the buckets of securitization positions not included in
+'   the ACTP and of those included in it, with their delta risk weights, and their
+'   correlations.
+'
+' WHY THIS EXISTS
+'   The engine reads these tagged tables from the sheet; the defaults are written here.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Writes five tagged tables:
+'     - CSR_SEC_NCTP_BUCKETS: the 25 buckets of CRR Article 325am(1), Table 7, with credit
+'       quality, sector, type and risk weight; the risk weight is the same for every
+'       tenor; bucket 25, other sector, has the type OTHER
+'     - CSR_SEC_NCTP_PARAMS: the tranche, tenor and basis correlations (Article
+'       325an(1)), the gamma across buckets (Article 325ao(1)) and OTHER_ADDED, TRUE: the
+'       requirement of bucket 25 is added outside the square root (Article 325ao(2))
+'     - CSR_SEC_CTP_BUCKETS: the 18 buckets of Article 325ak, Table 6, with rating group,
+'       sector group (a group of CSR_GAMMA_SECTOR on P_CSR), type and risk weight; bucket
+'       18, other sector, has the type OTHER
+'     - CSR_SEC_CTP_PARAMS: the name, tenor and basis correlations (Article 325al(1))
+'     - CSR_SEC_CTP_GAMMA_RATING: the rating factor across buckets (Articles 325al(2) and
+'       325aj): 50% between the two credit quality categories of Table 6
+'
+' ERROR POLICY
+'   Formatting is best effort inside the helpers; the cell writes raise normally.
+'
+' DEPENDENCIES
+'   ParamSheet, SetWidths, PutTable, PutRow, TableCell, FormatParamRows, WrapColumn.
+'
+' NOTES
+'   The credit quality of a non-ACTP tranche is the category it would have under SEC-ERBA
+'   (Article 325am(3)). The ACTP buckets follow Table 6, not those of the
+'   non-securitizations that Article 325n(2) names; docs/crr3-differences.md records the
+'   reading.
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Setup.WriteParamCsrSec"
+
+    Dim SecSheet                As Object       'P_CSR_SEC sheet
+    Dim RowIndex                As Long         'Row being written
+    Dim Sectors                 As Variant      'Sector of each of the eight sector buckets
+    Dim Qualities               As Variant      'Credit quality of each group of eight buckets
+    Dim Weights                 As Variant      'Risk weight of each of the 24 sector buckets
+    Dim BucketIndex             As Long         'Bucket being written, 1 to 24
+    Dim RowOffset               As Long         'Matrix row being written
+    Dim ColumnOffset            As Long         'Matrix column being written
+    Dim RatingGroups            As Variant      'Rating group of each matrix row and column
+    Dim RatingMatrix            As Variant      'Rating factors
+    Dim Headers                 As Variant      'Captions of the matrix table
+
+'------------------------------------------------------------------------------
+' WRITE THE FRAME
+'------------------------------------------------------------------------------
+    'Write the frame of the sheet and set the column widths
+        Set SecSheet = ParamSheet(SH_P_CSR_SEC, "Credit spread risk, securitization not included and included in the ACTP: buckets, risk weights and correlations.", 7)
+        SetWidths SecSheet, Array(22, 34, 22, 12, 9, 9)
+
+'------------------------------------------------------------------------------
+' CSR_SEC_NCTP_BUCKETS
+'------------------------------------------------------------------------------
+    'Define Table 7: three credit quality groups of eight sectors, then the other sector
+        Sectors = Array("RMBS - Prime", "RMBS - Mid-Prime", "RMBS - Sub-Prime", "CMBS", _
+            "ABS - Student loans", "ABS - Credit cards", "ABS - Auto", "CLO non-ACTP")
+        Qualities = Array("Senior, CQS 1-10", "Non-senior, CQS 1-10", "CQS 11-17 and unrated")
+        Weights = Array(0.009, 0.015, 0.02, 0.02, 0.008, 0.012, 0.012, 0.014, _
+            0.01125, 0.01875, 0.025, 0.025, 0.01, 0.015, 0.015, 0.0175, _
+            0.01575, 0.02625, 0.035, 0.035, 0.014, 0.021, 0.021, 0.0245)
+    'Write the buckets and their delta risk weights
+        RowIndex = PutTable(SecSheet, LAYOUT_HEADER_ROW, "CSR_SEC_NCTP_BUCKETS", _
+            "Buckets and delta risk weights, non-ACTP (CRR Article 325am, Table 7)", _
+            Array("Bucket", "CreditQuality", "Sector", "Type", "RW"))
+        For BucketIndex = 1 To 24
+            PutRow SecSheet, RowIndex + BucketIndex - 1, Array(BucketIndex, Qualities((BucketIndex - 1) \ 8), _
+                Sectors((BucketIndex - 1) Mod 8), "TRANCHE", Weights(BucketIndex - 1))
+        Next BucketIndex
+        PutRow SecSheet, RowIndex + 24, Array(25, "Any", "Other sector", "OTHER", 0.035)
+    'Format the rows as percentages where they are rates
+        FormatParamRows SecSheet, RowIndex, RowIndex + 24, 5, 5, 5, "5"
+
+'------------------------------------------------------------------------------
+' CSR_SEC_NCTP_PARAMS
+'------------------------------------------------------------------------------
+    'Write the correlations and the aggregation of bucket 25
+        RowIndex = PutTable(SecSheet, RowIndex + 26, "CSR_SEC_NCTP_PARAMS", "Correlations, non-ACTP", Array("Code", "Value", "Reference"))
+        PutRow SecSheet, RowIndex, Array("RHO_TRANCHE", 0.4, "Article 325an(1): different tranches")
+        PutRow SecSheet, RowIndex + 1, Array("RHO_TENOR", 0.8, "Article 325an(1): different vertices")
+        PutRow SecSheet, RowIndex + 2, Array("RHO_BASIS", 0.999, "Article 325an(1): different curves")
+        PutRow SecSheet, RowIndex + 3, Array("GAMMA", 0, "Article 325ao(1): across buckets")
+        PutRow SecSheet, RowIndex + 4, Array("OTHER_ADDED", True, "Article 325ao(2): TRUE adds bucket 25 outside the square root")
+        FormatParamRows SecSheet, RowIndex, RowIndex + 4, 3, 2, 2, "KEY", True
+
+'------------------------------------------------------------------------------
+' CSR_SEC_CTP_BUCKETS
+'------------------------------------------------------------------------------
+    'Write the ACTP buckets and their delta risk weights (Table 6); the sector groups are those of CSR_GAMMA_SECTOR (P_CSR)
+        RowIndex = PutTable(SecSheet, RowIndex + 6, "CSR_SEC_CTP_BUCKETS", _
+            "Buckets and delta risk weights, ACTP (CRR Article 325ak, Table 6)", _
+            Array("Bucket", "Description", "RatingGroup", "SectorGroup", "Type", "RW"))
+        PutRow SecSheet, RowIndex, Array(1, "Central governments incl. central banks of Member States, any credit quality", "ANY", 1, "NAME", 0.04)
+        PutRow SecSheet, RowIndex + 1, Array(2, "Central governments incl. central banks of third countries, multilateral development banks, international organisations (Article 117(2), Article 118)", "CQS1_10", 1, "NAME", 0.04)
+        PutRow SecSheet, RowIndex + 2, Array(3, "Regional or local authorities, public sector entities", "CQS1_10", 3, "NAME", 0.04)
+        PutRow SecSheet, RowIndex + 3, Array(4, "Financial sector entities incl. government-established credit institutions and promotional lenders", "CQS1_10", 4, "NAME", 0.08)
+        PutRow SecSheet, RowIndex + 4, Array(5, "Basic materials, energy, industrials, agriculture, manufacturing, mining and quarrying", "CQS1_10", 5, "NAME", 0.05)
+        PutRow SecSheet, RowIndex + 5, Array(6, "Consumer goods and services, transportation and storage, administrative and support service activities", "CQS1_10", 6, "NAME", 0.04)
+        PutRow SecSheet, RowIndex + 6, Array(7, "Technology, telecommunications", "CQS1_10", 7, "NAME", 0.03)
+        PutRow SecSheet, RowIndex + 7, Array(8, "Health care, utilities, professional and technical activities", "CQS1_10", 8, "NAME", 0.02)
+        PutRow SecSheet, RowIndex + 8, Array(9, "Covered bonds issued by credit institutions established in Member States", "CQS1_10", 9, "NAME", 0.03)
+        PutRow SecSheet, RowIndex + 9, Array(10, "Covered bonds issued by credit institutions in third countries", "CQS1_10", 9, "NAME", 0.06)
+        PutRow SecSheet, RowIndex + 10, Array(11, "Central governments incl. central banks of third countries, multilateral development banks, international organisations (Article 117(2), Article 118)", "CQS11_17", 1, "NAME", 0.13)
+        PutRow SecSheet, RowIndex + 11, Array(12, "Regional or local authorities, public sector entities", "CQS11_17", 3, "NAME", 0.13)
+        PutRow SecSheet, RowIndex + 12, Array(13, "Financial sector entities incl. government-established credit institutions and promotional lenders, covered bonds", "CQS11_17", 4, "NAME", 0.16)
+        PutRow SecSheet, RowIndex + 13, Array(14, "Basic materials, energy, industrials, agriculture, manufacturing, mining and quarrying", "CQS11_17", 5, "NAME", 0.1)
+        PutRow SecSheet, RowIndex + 14, Array(15, "Consumer goods and services, transportation and storage, administrative and support service activities", "CQS11_17", 6, "NAME", 0.12)
+        PutRow SecSheet, RowIndex + 15, Array(16, "Technology, telecommunications", "CQS11_17", 7, "NAME", 0.12)
+        PutRow SecSheet, RowIndex + 16, Array(17, "Health care, utilities, professional and technical activities", "CQS11_17", 8, "NAME", 0.12)
+        PutRow SecSheet, RowIndex + 17, Array(18, "Other sector", "OTHER", 18, "OTHER", 0.13)
+    'Format the rows as percentages where they are rates and wrap the descriptions
+        FormatParamRows SecSheet, RowIndex, RowIndex + 17, 6, 6, 6, "6"
+        WrapColumn SecSheet, RowIndex, RowIndex + 17, 2
+
+'------------------------------------------------------------------------------
+' CSR_SEC_CTP_PARAMS
+'------------------------------------------------------------------------------
+    'Write the ACTP correlations: those of Article 325ai, with a basis correlation of its own
+        RowIndex = PutTable(SecSheet, RowIndex + 19, "CSR_SEC_CTP_PARAMS", "Correlations, ACTP", Array("Code", "Value", "Reference"))
+        PutRow SecSheet, RowIndex, Array("RHO_NAME", 0.35, "Article 325al(1), Article 325ai(1): different names")
+        PutRow SecSheet, RowIndex + 1, Array("RHO_TENOR", 0.65, "Article 325al(1), Article 325ai(1): different vertices")
+        PutRow SecSheet, RowIndex + 2, Array("RHO_BASIS", 0.99, "Article 325al(1): different curves")
+        FormatParamRows SecSheet, RowIndex, RowIndex + 2, 3, 2, 2, "KEY", True
+
+'------------------------------------------------------------------------------
+' CSR_SEC_CTP_GAMMA_RATING
+'------------------------------------------------------------------------------
+    'Define the rating factor across ACTP buckets (Article 325al(2), Article 325aj, points (a) and (b)), symmetric: 50% between
+    'the two credit quality categories of Table 6, 1 with the other sector; bucket 1 (ANY) counts as steps 1 to 10
+        RatingGroups = Array("ANY", "CQS1_10", "CQS11_17", "OTHER")
+        RatingMatrix = Array( _
+            Array(1, 1, 0.5, 1), _
+            Array(1, 1, 0.5, 1), _
+            Array(0.5, 0.5, 1, 1), _
+            Array(1, 1, 1, 1))
+        Headers = Array("Group", "ANY", "CQS1_10", "CQS11_17", "OTHER")
+    'Write the matrix table with its header
+        RowIndex = PutTable(SecSheet, RowIndex + 4, "CSR_SEC_CTP_GAMMA_RATING", "Cross-bucket rating factor, ACTP (Article 325aj)", Headers)
+        For RowOffset = 0 To 3
+            TableCell(SecSheet, RowIndex + RowOffset, 1).Value = RatingGroups(RowOffset)
+            For ColumnOffset = 0 To 3
+                TableCell(SecSheet, RowIndex + RowOffset, _
+                    ColumnOffset + 2).Value = RatingMatrix(RowOffset)(ColumnOffset)
+            Next ColumnOffset
+        Next RowOffset
+    'Format the rows as percentages
+        FormatParamRows SecSheet, RowIndex, RowIndex + 3, 5, 2, 5, "2,3,4,5"
 
 End Sub
 
@@ -4551,7 +5126,7 @@ Private Sub WriteParamDrc()
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes the P_DRC sheet: risk weights by credit quality, seniority rank and LGD, maturity
-'   scaling and buckets.
+'   scaling and buckets, and the factors and buckets of the securitizations.
 '
 ' WHY THIS EXISTS
 '   The engine reads these tagged tables from the sheet; the defaults are written here.
@@ -4563,7 +5138,7 @@ Private Sub WriteParamDrc()
 '   Nothing
 '
 ' BEHAVIOR
-'   Writes four tagged tables:
+'   Writes six tagged tables:
 '     - DRC_RW: the risk weights by credit quality (CRR Article 325y(1), Table 2), and
 '       the 0% weight of Article 325y(2) as the credit quality ZERO_RW
 '     - DRC_SENIORITY: the rank and LGD of each seniority (CRR Articles 325w(3), 325w(6)
@@ -4572,6 +5147,11 @@ Private Sub WriteParamDrc()
 '       (3)), and EQUITY_ANY_MATURITY, FALSE: the maturity a cash equity may take
 '       (CRR Article 325x(4); Delegated Regulation (EU) 2026/1221, Article 495q(a))
 '     - DRC_BUCKETS: the three buckets, CORP, SOV and LGM (CRR Article 325y(3))
+'     - DRC_SEC_PARAMS: RW_FACTOR, the 8% of the non-trading book risk weight of a
+'       securitization (CRR Article 325aa(1)), and ACTP_NEGATIVE_FACTOR, the 0.5 that
+'       weighs a negative bucket of the ACTP (Article 325ad(4))
+'     - DRC_SEC_BUCKETS: the 45 buckets of the securitizations not in the ACTP, one for
+'       corporates and one per region for each of the 11 asset classes (Article 325aa(4))
 '
 ' ERROR POLICY
 '   Formatting is best effort inside the helpers; the cell writes raise normally.
@@ -4583,7 +5163,7 @@ Private Sub WriteParamDrc()
 '   None
 '
 ' UPDATED
-'   2026-12-12
+'   2026-12-14
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -4593,12 +5173,17 @@ Private Sub WriteParamDrc()
 
     Dim DrcSheet                As Object       'P_DRC sheet
     Dim RowIndex                As Long         'Row being written
+    Dim AssetClasses            As Variant      'Code and name of the 11 asset classes
+    Dim Regions                 As Variant      'Code and name of the four regions
+    Dim ClassIndex              As Long         'Asset class being written
+    Dim RegionIndex             As Long         'Region being written
+    Dim BucketRow               As Long         'Row of the bucket being written
 
 '------------------------------------------------------------------------------
 ' WRITE THE FRAME
 '------------------------------------------------------------------------------
     'Write the frame of the sheet and set the column widths
-        Set DrcSheet = ParamSheet(SH_P_DRC, "Default risk charge, non-securitization: risk weights, LGD, maturity scaling and buckets.", 7)
+        Set DrcSheet = ParamSheet(SH_P_DRC, "Default risk charge: risk weights, LGD, maturity scaling and buckets; the factors and buckets of the securitizations.", 7)
         SetWidths DrcSheet, Array(22, 12, 40, 40)  'room for the 11 pt headers (#351) and the longest key
 
 '------------------------------------------------------------------------------
@@ -4647,6 +5232,36 @@ Private Sub WriteParamDrc()
         PutRow DrcSheet, RowIndex + 1, Array("SOV", "Sovereigns")
         PutRow DrcSheet, RowIndex + 2, Array("LGM", "Local governments and municipalities")
         FormatParamRows DrcSheet, RowIndex, RowIndex + 2, 2, 2, 2, ""
+
+'------------------------------------------------------------------------------
+' DRC_SEC_PARAMS
+'------------------------------------------------------------------------------
+    'Write the factors of the securitizations
+        RowIndex = PutTable(DrcSheet, RowIndex + 4, "DRC_SEC_PARAMS", "Securitizations (Articles 325aa and 325ad)", Array("Code", "Value", "Reference"))
+        PutRow DrcSheet, RowIndex, Array("RW_FACTOR", 0.08, "Article 325aa(1): 8% of the non-trading book risk weight of the tranche")
+        PutRow DrcSheet, RowIndex + 1, Array("ACTP_NEGATIVE_FACTOR", 0.5, "Article 325ad(4): weight of a negative bucket requirement of the ACTP")
+        FormatParamRows DrcSheet, RowIndex, RowIndex + 1, 3, 2, 2, "2", True
+
+'------------------------------------------------------------------------------
+' DRC_SEC_BUCKETS
+'------------------------------------------------------------------------------
+    'Write the corporate bucket, then one bucket per asset class and region (Article 325aa(4))
+        RowIndex = PutTable(DrcSheet, RowIndex + 4, "DRC_SEC_BUCKETS", "Buckets of the securitizations not in the ACTP (Article 325aa(4))", Array("Bucket", "AssetClass", "Region"))
+        PutRow DrcSheet, RowIndex, Array("CORPORATE", "All corporates", "Any region")
+        AssetClasses = Array("ABCP", "ABCP", "AUTO", "Auto loans/leases", "RMBS", "Residential mortgage-backed securities", _
+            "CREDIT_CARDS", "Credit cards", "CMBS", "Commercial mortgage-backed securities", "CLO", "Collateralized loan obligations", _
+            "CDO_SQUARED", "CDO-squared", "SME", "Small and medium-sized enterprises", "STUDENT_LOANS", "Student loans", _
+            "OTHER_RETAIL", "Other retail", "OTHER_WHOLESALE", "Other wholesale")
+        Regions = Array("ASIA", "Asia", "EUROPE", "Europe", "NORTH_AMERICA", "North America", "REST_OF_WORLD", "Rest of the world")
+        BucketRow = RowIndex
+        For ClassIndex = 0 To UBound(AssetClasses) - 1 Step 2
+            For RegionIndex = 0 To UBound(Regions) - 1 Step 2
+                BucketRow = BucketRow + 1
+                PutRow DrcSheet, BucketRow, Array(AssetClasses(ClassIndex) & "_" & Regions(RegionIndex), _
+                    AssetClasses(ClassIndex + 1), Regions(RegionIndex + 1))
+            Next RegionIndex
+        Next ClassIndex
+        FormatParamRows DrcSheet, RowIndex, BucketRow, 3, 2, 3, ""
 
 End Sub
 
@@ -4730,7 +5345,7 @@ Private Sub WriteSampleData()
 '                          WRITE THE SAMPLE PORTFOLIO
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Writes the synthetic sample portfolio to the five input sheets.
+'   Writes the synthetic sample portfolio to the six input sheets.
 '
 ' BEHAVIOR
 '   Calls the Write procedure of each input sheet in turn: delta, vega, curvature, DRC,
@@ -4738,7 +5353,7 @@ Private Sub WriteSampleData()
 '
 ' DEPENDENCIES
 '   WriteSampleDelta, WriteSampleVega, WriteSampleCurvature, WriteSampleDrc,
-'   WriteSampleRrao.
+'   WriteSampleDrcSec, WriteSampleRrao.
 '
 ' UPDATED
 '   2026-11-20
@@ -4752,6 +5367,7 @@ Private Sub WriteSampleData()
         WriteSampleVega
         WriteSampleCurvature
         WriteSampleDrc
+        WriteSampleDrcSec
         WriteSampleRrao
 
 End Sub
@@ -4763,7 +5379,7 @@ Private Sub WriteSampleDelta()
 '                           WRITE THE DELTA SAMPLES
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Writes the 36 delta sensitivity records D001 to D036 to In_Delta.
+'   Writes the 48 delta sensitivity records D001 to D048 to In_Delta.
 '
 ' WHY THIS EXISTS
 '   The regression test compares the engine results on the sample portfolio with its
@@ -4776,8 +5392,8 @@ Private Sub WriteSampleDelta()
 '   Nothing
 '
 ' BEHAVIOR
-'   Writes one record per call of PutSample: GIRR, CSR_NS, EQ, COM and FX sensitivities in
-'   the reporting currency.
+'   Writes one record per call of PutSample: GIRR, CSR_NS, EQ, COM, FX, CSR_SEC_NCTP and
+'   CSR_SEC_CTP sensitivities in the reporting currency.
 '
 ' ERROR POLICY
 '   The writes raise normally.
@@ -4790,7 +5406,7 @@ Private Sub WriteSampleDelta()
 '   nets with D008.
 '
 ' UPDATED
-'   2026-12-12
+'   2026-12-14
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -4842,6 +5458,18 @@ Private Sub WriteSampleDelta()
         PutSample DeltaSheet, 34, Array("D034", "FX", "GBP", "GBP", "", "", -1500000, "GBP exposure")
         PutSample DeltaSheet, 35, Array("D035", "FX", "JPY", "JPY", "", "", 800000, "JPY exposure")
         PutSample DeltaSheet, 36, Array("D036", "FX", "CHF", "CHF", "", "", -400000, "CHF exposure")
+        PutSample DeltaSheet, 37, Array("D037", "CSR_SEC_NCTP", 1, "RMBS_A1", "BOND", 5, 400000, "Senior prime RMBS tranche")
+        PutSample DeltaSheet, 38, Array("D038", "CSR_SEC_NCTP", 1, "RMBS_A1", "CDS", 3, -150000, "Protection on the same tranche")
+        PutSample DeltaSheet, 39, Array("D039", "CSR_SEC_NCTP", 1, "RMBS_B2", "BOND", 5, 250000, "Another senior prime RMBS tranche")
+        PutSample DeltaSheet, 40, Array("D040", "CSR_SEC_NCTP", 16, "CLO_M", "BOND", 3, -120000, "Non-senior CLO tranche short")
+        PutSample DeltaSheet, 41, Array("D041", "CSR_SEC_NCTP", 25, "OTHER_T1", "BOND", 5, 90000, "Other sector, added outside the root")
+        PutSample DeltaSheet, 42, Array("D042", "CSR_SEC_NCTP", 25, "OTHER_T2", "BOND", 1, -60000, "Other sector, added outside the root")
+        PutSample DeltaSheet, 43, Array("D043", "CSR_SEC_CTP", 4, "BANK_X", "BOND", 5, 300000, "ACTP: an underlying issuer of a correlation tranche")
+        PutSample DeltaSheet, 44, Array("D044", "CSR_SEC_CTP", 4, "BANK_X", "CDS", 5, -200000, "Same issuer and vertex, CDS curve")
+        PutSample DeltaSheet, 45, Array("D045", "CSR_SEC_CTP", 4, "BANK_Y", "BOND", 3, 150000, "Another issuer of the bucket")
+        PutSample DeltaSheet, 46, Array("D046", "CSR_SEC_CTP", 14, "MINER_Z", "CDS", 5, -100000, "Credit quality step 11 to 17")
+        PutSample DeltaSheet, 47, Array("D047", "CSR_SEC_CTP", 18, "OTHER_U", "BOND", 5, 50000, "Other sector of the ACTP")
+        PutSample DeltaSheet, 48, Array("D048", "CSR_SEC_CTP", 18, "OTHER_V", "BOND", 1, -30000, "Other sector of the ACTP")
 
 End Sub
 
@@ -4852,7 +5480,7 @@ Private Sub WriteSampleVega()
 '                            WRITE THE VEGA SAMPLES
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Writes the ten vega sensitivity records V001 to V010 to In_Vega.
+'   Writes the 12 vega sensitivity records V001 to V012 to In_Vega.
 '
 ' WHY THIS EXISTS
 '   The regression test compares the engine results on the sample portfolio with its
@@ -4862,7 +5490,7 @@ Private Sub WriteSampleVega()
 '   The writes raise normally.
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-14
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -4888,6 +5516,8 @@ Private Sub WriteSampleVega()
         PutSample VegaSheet, 8, Array("V008", "COM", 2, "BRENT", "ROTTERDAM", 1, "", 120000, "Oil options")
         PutSample VegaSheet, 9, Array("V009", "FX", "USD", "USD", "", 1, "", 150000, "FX options")
         PutSample VegaSheet, 10, Array("V010", "FX", "GBP", "GBP", "", 0.5, "", -80000, "FX options")
+        PutSample VegaSheet, 11, Array("V011", "CSR_SEC_NCTP", 1, "RMBS_A1", "BOND", 1, "", 40000, "Options on a securitization tranche")
+        PutSample VegaSheet, 12, Array("V012", "CSR_SEC_CTP", 4, "BANK_X", "BOND", 1, "", 30000, "Options on a correlation tranche, by underlying issuer")
 
 End Sub
 
@@ -4898,7 +5528,7 @@ Private Sub WriteSampleCurvature()
 '                         WRITE THE CURVATURE SAMPLES
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Writes the nine curvature records C001 to C009 to In_Curvature.
+'   Writes the 12 curvature records C001 to C012 to In_Curvature.
 '
 ' WHY THIS EXISTS
 '   The regression test compares the engine results on the sample portfolio with its
@@ -4908,7 +5538,7 @@ Private Sub WriteSampleCurvature()
 '   The writes raise normally.
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-14
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -4933,6 +5563,9 @@ Private Sub WriteSampleCurvature()
         PutSample CurvatureSheet, 7, Array("C007", "COM", 2, "BRENT", "ROTTERDAM", -25000, 10000, "", "Oil options")
         PutSample CurvatureSheet, 8, Array("C008", "FX", "USD", "USD", "", -40000, -35000, True, "USD/EUR options")
         PutSample CurvatureSheet, 9, Array("C009", "FX", "GBP", "GBP", "", 15000, 12000, "", "GBP/USD options")
+        PutSample CurvatureSheet, 10, Array("C010", "CSR_SEC_NCTP", 1, "RMBS_A1", "BOND", -9000, 4000, "", "Options on a securitization tranche")
+        PutSample CurvatureSheet, 11, Array("C011", "CSR_SEC_NCTP", 25, "OTHER_T1", "", 3000, -2000, "", "Other sector, added outside the root")
+        PutSample CurvatureSheet, 12, Array("C012", "CSR_SEC_CTP", 4, "BANK_X", "BOND", -6000, 2500, "", "Options on a correlation tranche, by underlying issuer")
 
 End Sub
 
@@ -4984,6 +5617,58 @@ Private Sub WriteSampleDrc()
         PutSample DrcSheet, 8, Array("J008", "REGION_X", "LGM", "CQS1", "SENIOR", 2000000, 2010000, 4, "", "Regional bond")
         PutSample DrcSheet, 9, Array("J009", "MISC_CO", "CORP", "UNRATED", "SENIOR", 500000, 480000, 2, "", "Unrated bond")
         PutSample DrcSheet, 10, Array("J010", "BANK_Z", "CORP", "CQS6", "COVERED", 800000, 700000, 1.5, "", "Covered bond")
+
+End Sub
+
+Private Sub WriteSampleDrcSec()
+
+'
+'------------------------------------------------------------------------------
+'                    WRITE THE SECURITIZATION DRC SAMPLES
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Writes the ten securitization positions S001 to S010 to In_DRC_SEC.
+'
+' WHY THIS EXISTS
+'   The regression test compares the engine results on the sample portfolio with its
+'   expected values (#540).
+'
+' ERROR POLICY
+'   The writes raise normally.
+'
+' NOTES
+'   Outside the ACTP: two positions of one tranche that net across maturities, a
+'   short of another pool in the same bucket, and two more buckets, one with the
+'   highest weight of 100%. In the ACTP: a tranche and its index on iTraxx, and on
+'   CDX a tranche short with a smaller index long, whose bucket charge is negative.
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Setup.WriteSampleDrcSec"
+
+    Dim SecSheet                As Object       'In_DRC_SEC sheet
+
+'------------------------------------------------------------------------------
+' WRITE THE RECORDS
+'------------------------------------------------------------------------------
+    'Locate the sheet
+        Set SecSheet = GetSheet(SH_IN_DRC_SEC)
+    'Write the securitization positions
+        PutSample SecSheet, 1, Array("S001", "NCTP", "POOL_RMBS_A", "A", "RMBS_EUROPE", "TRANCHED", 0.2, "", 5000000, 5, "Y", "Senior RMBS tranche")
+        PutSample SecSheet, 2, Array("S002", "NCTP", "POOL_RMBS_A", "A", "RMBS_EUROPE", "TRANCHED", 0.2, "", -2000000, 0.5, "N", "Short of the same tranche")
+        PutSample SecSheet, 3, Array("S003", "NCTP", "POOL_RMBS_B", "A", "RMBS_EUROPE", "", 0.2, "", -1000000, 3, "", "Short of another pool")
+        PutSample SecSheet, 4, Array("S004", "NCTP", "POOL_CLO_C", "B", "CLO_NORTH_AMERICA", "TRANCHED", 1, "", 1500000, 4, "Y", "Mezzanine CLO tranche")
+        PutSample SecSheet, 5, Array("S005", "NCTP", "POOL_CMBS_D", "E", "CMBS_EUROPE", "TRANCHED", 12.5, "", 100000, 2, "Y", "Equity CMBS tranche")
+        PutSample SecSheet, 6, Array("S006", "CTP", "ITRAXX_EU_S40", "3-6%", "ITRAXX_EU", "TRANCHED", 0.6, "", 3000000, 5, "", "Index tranche")
+        PutSample SecSheet, 7, Array("S007", "CTP", "ITRAXX_EU_S40", "3-6%", "ITRAXX_EU", "TRANCHED", 0.6, "", -1000000, 3, "", "Short of the same tranche")
+        PutSample SecSheet, 8, Array("S008", "CTP", "ITRAXX_EU_S40", "", "ITRAXX_EU", "NON_TRANCHED", "", "CQS3", -4000000, 5, "", "Index hedge")
+        PutSample SecSheet, 9, Array("S009", "CTP", "CDX_IG_S41", "7-15%", "CDX_IG", "TRANCHED", 0.3, "", -2000000, 5, "", "Short index tranche")
+        PutSample SecSheet, 10, Array("S010", "CTP", "CDX_IG_S41", "", "CDX_IG", "NON_TRANCHED", "", "CQS2", 300000, 5, "", "Index long")
 
 End Sub
 
@@ -5089,7 +5774,7 @@ Private Sub WriteExpectedResults()
         TestSheet.Cells.Clear
     'Write the frame and set the column widths
         ApplyFrame TestSheet, "Test_Expected", "Expected results of the sample portfolio with default parameters and settings. " & _
-            "Run Run FRTB-SA, then Run regression test. Agreement with the reference does not prove the reading of the regulation.", 12
+            "Press Run FRTB-ASA, then Run regression test. Agreement with the reference does not prove the reading of the regulation.", 12
         SetWidths TestSheet, Array(28, 18, 18, 12, 10, 24, 62, 54, 70)
 
 '------------------------------------------------------------------------------
@@ -5155,62 +5840,83 @@ Private Function WriteExpectedRows(ByVal ws As Object, ByVal r As Long) As Long
     'Write one row per expected value and return their count; the lines between the markers are
     'generated by tools/update_expected.py
     ' BEGIN GENERATED EXPECTED VALUES
-    PutRow ws, r + 0, Array("SBM_LOW", 2937970.734435, Empty, Empty, Empty, "SBM", "Sum over risk classes of delta, vega and curvature, low scenario", "CRR Article 325h(3); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 1, Array("SBM_MEDIUM", 2835873.672791, Empty, Empty, Empty, "SBM", "Sum over risk classes of delta, vega and curvature, medium scenario", "CRR Article 325h(3); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 2, Array("SBM_HIGH", 2725089.220596, Empty, Empty, Empty, "SBM", "Sum over risk classes of delta, vega and curvature, high scenario", "CRR Article 325h(3); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 3, Array("SBM", 2937970.734435, Empty, Empty, Empty, "SBM", "The largest of the three scenario totals", "CRR Article 325h(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 4, Array("SBM_AFTER_MULTIPLIER", 2644173.660991, Empty, Empty, Empty, "SBM", "SBM times the multiplier of the sensitivities-based method", "Delegated Regulation (EU) 2026/1221, Article 495s(1); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 0, Array("SBM_LOW", 3048780.972849, Empty, Empty, Empty, "SBM", "Sum over risk classes of delta, vega and curvature, low scenario", "CRR Article 325h(3); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 1, Array("SBM_MEDIUM", 2946619.07331, Empty, Empty, Empty, "SBM", "Sum over risk classes of delta, vega and curvature, medium scenario", "CRR Article 325h(3); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 2, Array("SBM_HIGH", 2835768.067802, Empty, Empty, Empty, "SBM", "Sum over risk classes of delta, vega and curvature, high scenario", "CRR Article 325h(3); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 3, Array("SBM", 3048780.972849, Empty, Empty, Empty, "SBM", "The largest of the three scenario totals", "CRR Article 325h(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 4, Array("SBM_AFTER_MULTIPLIER", 2743902.875564, Empty, Empty, Empty, "SBM", "SBM times the multiplier of the sensitivities-based method", "Delegated Regulation (EU) 2026/1221, Article 495s(1); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
     PutRow ws, r + 5, Array("DRC_NONSEC", 188542.535446, Empty, Empty, Empty, "DRC", "Default risk capital of non-securitizations, sum of the buckets", "CRR Articles 325w-325y; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 6, Array("RRAO_BEFORE_MULTIPLIER", 77500, Empty, Empty, Empty, "RRAO", "Gross notional times the risk weight of the category", "CRR Article 325u; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 7, Array("RRAO", 77500, Empty, Empty, Empty, "RRAO", "Gross notional times the risk weight and the multiplier of the category", "CRR Article 325u; Delegated Regulation (EU) 2026/1221, Article 495p; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 8, Array("TOTAL_BEFORE_MULTIPLIER", 2910216.196437, Empty, Empty, Empty, "Total", "SBM after its multiplier plus DRC plus RRAO", "CRR Article 325c(2); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 9, Array("TOTAL", 2910216.196437, Empty, Empty, Empty, "Total", "The total times the multiplier of the total requirement", "CRR Article 325c(2); Delegated Regulation (EU) 2026/1221, Article 495v; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 10, Array("GIRR|DELTA|LOW", 42725.869131, Empty, Empty, Empty, "SBM | GIRR | Delta", "Delta capital of GIRR, low scenario", "CRR Articles 325l, 325ae-325ag; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 11, Array("GIRR|DELTA|MEDIUM", 40291.106982, Empty, Empty, Empty, "SBM | GIRR | Delta", "Delta capital of GIRR, medium scenario", "CRR Articles 325l, 325ae-325ag; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 12, Array("GIRR|DELTA|HIGH", 37699.425867, Empty, Empty, Empty, "SBM | GIRR | Delta", "Delta capital of GIRR, high scenario", "CRR Articles 325l, 325ae-325ag; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 13, Array("GIRR|VEGA|LOW", 323277.327073, Empty, Empty, Empty, "SBM | GIRR | Vega", "Vega capital of GIRR, low scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 14, Array("GIRR|VEGA|MEDIUM", 319771.9736, Empty, Empty, Empty, "SBM | GIRR | Vega", "Vega capital of GIRR, medium scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 15, Array("GIRR|VEGA|HIGH", 316227.766017, Empty, Empty, Empty, "SBM | GIRR | Vega", "Vega capital of GIRR, high scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 16, Array("GIRR|CURVATURE|LOW", 33354.16016, Empty, Empty, Empty, "SBM | GIRR | Curvature", "Curvature capital of GIRR, low scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 17, Array("GIRR|CURVATURE|MEDIUM", 33911.649916, Empty, Empty, Empty, "SBM | GIRR | Curvature", "Curvature capital of GIRR, medium scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 18, Array("GIRR|CURVATURE|HIGH", 34460.12188, Empty, Empty, Empty, "SBM | GIRR | Curvature", "Curvature capital of GIRR, high scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 19, Array("CSR_NS|DELTA|LOW", 48772.10076, Empty, Empty, Empty, "SBM | CSR_NS | Delta", "Delta capital of CSR non-securitization, low scenario", "CRR Articles 325ah-325aj; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 20, Array("CSR_NS|DELTA|MEDIUM", 45205.074383, Empty, Empty, Empty, "SBM | CSR_NS | Delta", "Delta capital of CSR non-securitization, medium scenario", "CRR Articles 325ah-325aj; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 21, Array("CSR_NS|DELTA|HIGH", 41331.340258, Empty, Empty, Empty, "SBM | CSR_NS | Delta", "Delta capital of CSR non-securitization, high scenario", "CRR Articles 325ah-325aj; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 22, Array("CSR_NS|VEGA|LOW", 60000, Empty, Empty, Empty, "SBM | CSR_NS | Vega", "Vega capital of CSR non-securitization, low scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 23, Array("CSR_NS|VEGA|MEDIUM", 60000, Empty, Empty, Empty, "SBM | CSR_NS | Vega", "Vega capital of CSR non-securitization, medium scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 24, Array("CSR_NS|VEGA|HIGH", 60000, Empty, Empty, Empty, "SBM | CSR_NS | Vega", "Vega capital of CSR non-securitization, high scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 25, Array("CSR_NS|CURVATURE|LOW", 5000, Empty, Empty, Empty, "SBM | CSR_NS | Curvature", "Curvature capital of CSR non-securitization, low scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 26, Array("CSR_NS|CURVATURE|MEDIUM", 5000, Empty, Empty, Empty, "SBM | CSR_NS | Curvature", "Curvature capital of CSR non-securitization, medium scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 27, Array("CSR_NS|CURVATURE|HIGH", 5000, Empty, Empty, Empty, "SBM | CSR_NS | Curvature", "Curvature capital of CSR non-securitization, high scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 28, Array("EQ|DELTA|LOW", 1089214.780243, Empty, Empty, Empty, "SBM | EQ | Delta", "Delta capital of equity, low scenario", "CRR Articles 325o, 325ap-325ar; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 29, Array("EQ|DELTA|MEDIUM", 1041894.554406, Empty, Empty, Empty, "SBM | EQ | Delta", "Delta capital of equity, medium scenario", "CRR Articles 325o, 325ap-325ar; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 30, Array("EQ|DELTA|HIGH", 992320.355278, Empty, Empty, Empty, "SBM | EQ | Delta", "Delta capital of equity, high scenario", "CRR Articles 325o, 325ap-325ar; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 31, Array("EQ|VEGA|LOW", 367870.638323, Empty, Empty, Empty, "SBM | EQ | Vega", "Vega capital of equity, low scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 32, Array("EQ|VEGA|MEDIUM", 348361.51168, Empty, Empty, Empty, "SBM | EQ | Vega", "Vega capital of equity, medium scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 33, Array("EQ|VEGA|HIGH", 327692.964679, Empty, Empty, Empty, "SBM | EQ | Vega", "Vega capital of equity, high scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 34, Array("EQ|CURVATURE|LOW", 45746.584572, Empty, Empty, Empty, "SBM | EQ | Curvature", "Curvature capital of equity, low scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 35, Array("EQ|CURVATURE|MEDIUM", 44237.992721, Empty, Empty, Empty, "SBM | EQ | Curvature", "Curvature capital of equity, medium scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 36, Array("EQ|CURVATURE|HIGH", 42676.105727, Empty, Empty, Empty, "SBM | EQ | Curvature", "Curvature capital of equity, high scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 37, Array("COM|DELTA|LOW", 352784.668318, Empty, Empty, Empty, "SBM | COM | Delta", "Delta capital of commodity, low scenario", "CRR Articles 325p, 325as-325au; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 38, Array("COM|DELTA|MEDIUM", 366440.324064, Empty, Empty, Empty, "SBM | COM | Delta", "Delta capital of commodity, medium scenario", "CRR Articles 325p, 325as-325au; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 39, Array("COM|DELTA|HIGH", 379605.057922, Empty, Empty, Empty, "SBM | COM | Delta", "Delta capital of commodity, high scenario", "CRR Articles 325p, 325as-325au; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 40, Array("COM|VEGA|LOW", 120000, Empty, Empty, Empty, "SBM | COM | Vega", "Vega capital of commodity, low scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 41, Array("COM|VEGA|MEDIUM", 120000, Empty, Empty, Empty, "SBM | COM | Vega", "Vega capital of commodity, medium scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 42, Array("COM|VEGA|HIGH", 120000, Empty, Empty, Empty, "SBM | COM | Vega", "Vega capital of commodity, high scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 43, Array("COM|CURVATURE|LOW", 10000, Empty, Empty, Empty, "SBM | COM | Curvature", "Curvature capital of commodity, low scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 44, Array("COM|CURVATURE|MEDIUM", 10000, Empty, Empty, Empty, "SBM | COM | Curvature", "Curvature capital of commodity, medium scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 45, Array("COM|CURVATURE|HIGH", 10000, Empty, Empty, Empty, "SBM | COM | Curvature", "Curvature capital of commodity, high scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 46, Array("FX|DELTA|LOW", 304688.365383, Empty, Empty, Empty, "SBM | FX | Delta", "Delta capital of FX, low scenario", "CRR Articles 325q, 325av-325aw; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 47, Array("FX|DELTA|MEDIUM", 280343.539251, Empty, Empty, Empty, "SBM | FX | Delta", "Delta capital of FX, medium scenario", "CRR Articles 325q, 325av-325aw; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 48, Array("FX|DELTA|HIGH", 253673.017879, Empty, Empty, Empty, "SBM | FX | Delta", "Delta capital of FX, high scenario", "CRR Articles 325q, 325av-325aw; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 49, Array("FX|VEGA|LOW", 134536.240471, Empty, Empty, Empty, "SBM | FX | Vega", "Vega capital of FX, low scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 50, Array("FX|VEGA|MEDIUM", 120415.945788, Empty, Empty, Empty, "SBM | FX | Vega", "Vega capital of FX, medium scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 51, Array("FX|VEGA|HIGH", 104403.065089, Empty, Empty, Empty, "SBM | FX | Vega", "Vega capital of FX, high scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 52, Array("FX|CURVATURE|LOW", 0, Empty, Empty, Empty, "SBM | FX | Curvature", "Curvature capital of FX, low scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 53, Array("FX|CURVATURE|MEDIUM", 0, Empty, Empty, Empty, "SBM | FX | Curvature", "Curvature capital of FX, medium scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 54, Array("FX|CURVATURE|HIGH", 0, Empty, Empty, Empty, "SBM | FX | Curvature", "Curvature capital of FX, high scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    WriteExpectedRows = 55
+    PutRow ws, r + 6, Array("DRC_SEC_NCTP", 271200, Empty, Empty, Empty, "DRC", "Default risk capital of securitizations not in the ACTP, sum of the buckets", "CRR Articles 325z, 325aa; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 7, Array("DRC_SEC_CTP", 27343.373494, Empty, Empty, Empty, "DRC", "Default risk capital of the ACTP, with half of a negative bucket", "CRR Articles 325ab-325ad; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 8, Array("DRC", 487085.90894, Empty, Empty, Empty, "DRC", "The three default risk charges added, with no diversification", "CRR Articles 325v(2), 325ab(1); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 9, Array("RRAO_BEFORE_MULTIPLIER", 77500, Empty, Empty, Empty, "RRAO", "Gross notional times the risk weight of the category", "CRR Article 325u; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 10, Array("RRAO", 77500, Empty, Empty, Empty, "RRAO", "Gross notional times the risk weight and the multiplier of the category", "CRR Article 325u; Delegated Regulation (EU) 2026/1221, Article 495p; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 11, Array("TOTAL_BEFORE_MULTIPLIER", 3308488.784504, Empty, Empty, Empty, "Total", "SBM after its multiplier plus the three DRC charges plus RRAO", "CRR Article 325c(2); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 12, Array("TOTAL", 3308488.784504, Empty, Empty, Empty, "Total", "The total times the multiplier of the total requirement", "CRR Article 325c(2); Delegated Regulation (EU) 2026/1221, Article 495v; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 13, Array("GIRR|DELTA|LOW", 42725.869131, Empty, Empty, Empty, "SBM | GIRR | Delta", "Delta capital of GIRR, low scenario", "CRR Articles 325l, 325ae-325ag; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 14, Array("GIRR|DELTA|MEDIUM", 40291.106982, Empty, Empty, Empty, "SBM | GIRR | Delta", "Delta capital of GIRR, medium scenario", "CRR Articles 325l, 325ae-325ag; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 15, Array("GIRR|DELTA|HIGH", 37699.425867, Empty, Empty, Empty, "SBM | GIRR | Delta", "Delta capital of GIRR, high scenario", "CRR Articles 325l, 325ae-325ag; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 16, Array("GIRR|VEGA|LOW", 323277.327073, Empty, Empty, Empty, "SBM | GIRR | Vega", "Vega capital of GIRR, low scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 17, Array("GIRR|VEGA|MEDIUM", 319771.9736, Empty, Empty, Empty, "SBM | GIRR | Vega", "Vega capital of GIRR, medium scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 18, Array("GIRR|VEGA|HIGH", 316227.766017, Empty, Empty, Empty, "SBM | GIRR | Vega", "Vega capital of GIRR, high scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 19, Array("GIRR|CURVATURE|LOW", 33354.16016, Empty, Empty, Empty, "SBM | GIRR | Curvature", "Curvature capital of GIRR, low scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 20, Array("GIRR|CURVATURE|MEDIUM", 33911.649916, Empty, Empty, Empty, "SBM | GIRR | Curvature", "Curvature capital of GIRR, medium scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 21, Array("GIRR|CURVATURE|HIGH", 34460.12188, Empty, Empty, Empty, "SBM | GIRR | Curvature", "Curvature capital of GIRR, high scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 22, Array("CSR_NS|DELTA|LOW", 48772.10076, Empty, Empty, Empty, "SBM | CSR_NS | Delta", "Delta capital of CSR non-securitization, low scenario", "CRR Articles 325ah-325aj; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 23, Array("CSR_NS|DELTA|MEDIUM", 45205.074383, Empty, Empty, Empty, "SBM | CSR_NS | Delta", "Delta capital of CSR non-securitization, medium scenario", "CRR Articles 325ah-325aj; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 24, Array("CSR_NS|DELTA|HIGH", 41331.340258, Empty, Empty, Empty, "SBM | CSR_NS | Delta", "Delta capital of CSR non-securitization, high scenario", "CRR Articles 325ah-325aj; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 25, Array("CSR_NS|VEGA|LOW", 60000, Empty, Empty, Empty, "SBM | CSR_NS | Vega", "Vega capital of CSR non-securitization, low scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 26, Array("CSR_NS|VEGA|MEDIUM", 60000, Empty, Empty, Empty, "SBM | CSR_NS | Vega", "Vega capital of CSR non-securitization, medium scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 27, Array("CSR_NS|VEGA|HIGH", 60000, Empty, Empty, Empty, "SBM | CSR_NS | Vega", "Vega capital of CSR non-securitization, high scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 28, Array("CSR_NS|CURVATURE|LOW", 5000, Empty, Empty, Empty, "SBM | CSR_NS | Curvature", "Curvature capital of CSR non-securitization, low scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 29, Array("CSR_NS|CURVATURE|MEDIUM", 5000, Empty, Empty, Empty, "SBM | CSR_NS | Curvature", "Curvature capital of CSR non-securitization, medium scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 30, Array("CSR_NS|CURVATURE|HIGH", 5000, Empty, Empty, Empty, "SBM | CSR_NS | Curvature", "Curvature capital of CSR non-securitization, high scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 31, Array("CSR_SEC_NCTP|DELTA|LOW", 9922.503612, Empty, Empty, Empty, "SBM | CSR_SEC_NCTP | Delta", "Delta capital of CSR securitization not in the ACTP, low scenario", "CRR Articles 325am-325ao; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 32, Array("CSR_SEC_NCTP|DELTA|MEDIUM", 9835.272075, Empty, Empty, Empty, "SBM | CSR_SEC_NCTP | Delta", "Delta capital of CSR securitization not in the ACTP, medium scenario", "CRR Articles 325am-325ao; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 33, Array("CSR_SEC_NCTP|DELTA|HIGH", 9746.348519, Empty, Empty, Empty, "SBM | CSR_SEC_NCTP | Delta", "Delta capital of CSR securitization not in the ACTP, high scenario", "CRR Articles 325am-325ao; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 34, Array("CSR_SEC_NCTP|VEGA|LOW", 40000, Empty, Empty, Empty, "SBM | CSR_SEC_NCTP | Vega", "Vega capital of CSR securitization not in the ACTP, low scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 35, Array("CSR_SEC_NCTP|VEGA|MEDIUM", 40000, Empty, Empty, Empty, "SBM | CSR_SEC_NCTP | Vega", "Vega capital of CSR securitization not in the ACTP, medium scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 36, Array("CSR_SEC_NCTP|VEGA|HIGH", 40000, Empty, Empty, Empty, "SBM | CSR_SEC_NCTP | Vega", "Vega capital of CSR securitization not in the ACTP, high scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 37, Array("CSR_SEC_NCTP|CURVATURE|LOW", 7000, Empty, Empty, Empty, "SBM | CSR_SEC_NCTP | Curvature", "Curvature capital of CSR securitization not in the ACTP, low scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 38, Array("CSR_SEC_NCTP|CURVATURE|MEDIUM", 7000, Empty, Empty, Empty, "SBM | CSR_SEC_NCTP | Curvature", "Curvature capital of CSR securitization not in the ACTP, medium scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 39, Array("CSR_SEC_NCTP|CURVATURE|HIGH", 7000, Empty, Empty, Empty, "SBM | CSR_SEC_NCTP | Curvature", "Curvature capital of CSR securitization not in the ACTP, high scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 40, Array("CSR_SEC_CTP|DELTA|LOW", 21387.734803, Empty, Empty, Empty, "SBM | CSR_SEC_CTP | Delta", "Delta capital of CSR securitization in the ACTP, low scenario", "CRR Articles 325ak-325al; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 41, Array("CSR_SEC_CTP|DELTA|MEDIUM", 21410.128444, Empty, Empty, Empty, "SBM | CSR_SEC_CTP | Delta", "Delta capital of CSR securitization in the ACTP, medium scenario", "CRR Articles 325ak-325al; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 42, Array("CSR_SEC_CTP|DELTA|HIGH", 21432.498688, Empty, Empty, Empty, "SBM | CSR_SEC_CTP | Delta", "Delta capital of CSR securitization in the ACTP, high scenario", "CRR Articles 325ak-325al; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 43, Array("CSR_SEC_CTP|VEGA|LOW", 30000, Empty, Empty, Empty, "SBM | CSR_SEC_CTP | Vega", "Vega capital of CSR securitization in the ACTP, low scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 44, Array("CSR_SEC_CTP|VEGA|MEDIUM", 30000, Empty, Empty, Empty, "SBM | CSR_SEC_CTP | Vega", "Vega capital of CSR securitization in the ACTP, medium scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 45, Array("CSR_SEC_CTP|VEGA|HIGH", 30000, Empty, Empty, Empty, "SBM | CSR_SEC_CTP | Vega", "Vega capital of CSR securitization in the ACTP, high scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 46, Array("CSR_SEC_CTP|CURVATURE|LOW", 2500, Empty, Empty, Empty, "SBM | CSR_SEC_CTP | Curvature", "Curvature capital of CSR securitization in the ACTP, low scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 47, Array("CSR_SEC_CTP|CURVATURE|MEDIUM", 2500, Empty, Empty, Empty, "SBM | CSR_SEC_CTP | Curvature", "Curvature capital of CSR securitization in the ACTP, medium scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 48, Array("CSR_SEC_CTP|CURVATURE|HIGH", 2500, Empty, Empty, Empty, "SBM | CSR_SEC_CTP | Curvature", "Curvature capital of CSR securitization in the ACTP, high scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 49, Array("EQ|DELTA|LOW", 1089214.780243, Empty, Empty, Empty, "SBM | EQ | Delta", "Delta capital of equity, low scenario", "CRR Articles 325o, 325ap-325ar; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 50, Array("EQ|DELTA|MEDIUM", 1041894.554406, Empty, Empty, Empty, "SBM | EQ | Delta", "Delta capital of equity, medium scenario", "CRR Articles 325o, 325ap-325ar; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 51, Array("EQ|DELTA|HIGH", 992320.355278, Empty, Empty, Empty, "SBM | EQ | Delta", "Delta capital of equity, high scenario", "CRR Articles 325o, 325ap-325ar; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 52, Array("EQ|VEGA|LOW", 367870.638323, Empty, Empty, Empty, "SBM | EQ | Vega", "Vega capital of equity, low scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 53, Array("EQ|VEGA|MEDIUM", 348361.51168, Empty, Empty, Empty, "SBM | EQ | Vega", "Vega capital of equity, medium scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 54, Array("EQ|VEGA|HIGH", 327692.964679, Empty, Empty, Empty, "SBM | EQ | Vega", "Vega capital of equity, high scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 55, Array("EQ|CURVATURE|LOW", 45746.584572, Empty, Empty, Empty, "SBM | EQ | Curvature", "Curvature capital of equity, low scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 56, Array("EQ|CURVATURE|MEDIUM", 44237.992721, Empty, Empty, Empty, "SBM | EQ | Curvature", "Curvature capital of equity, medium scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 57, Array("EQ|CURVATURE|HIGH", 42676.105727, Empty, Empty, Empty, "SBM | EQ | Curvature", "Curvature capital of equity, high scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 58, Array("COM|DELTA|LOW", 352784.668318, Empty, Empty, Empty, "SBM | COM | Delta", "Delta capital of commodity, low scenario", "CRR Articles 325p, 325as-325au; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 59, Array("COM|DELTA|MEDIUM", 366440.324064, Empty, Empty, Empty, "SBM | COM | Delta", "Delta capital of commodity, medium scenario", "CRR Articles 325p, 325as-325au; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 60, Array("COM|DELTA|HIGH", 379605.057922, Empty, Empty, Empty, "SBM | COM | Delta", "Delta capital of commodity, high scenario", "CRR Articles 325p, 325as-325au; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 61, Array("COM|VEGA|LOW", 120000, Empty, Empty, Empty, "SBM | COM | Vega", "Vega capital of commodity, low scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 62, Array("COM|VEGA|MEDIUM", 120000, Empty, Empty, Empty, "SBM | COM | Vega", "Vega capital of commodity, medium scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 63, Array("COM|VEGA|HIGH", 120000, Empty, Empty, Empty, "SBM | COM | Vega", "Vega capital of commodity, high scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 64, Array("COM|CURVATURE|LOW", 10000, Empty, Empty, Empty, "SBM | COM | Curvature", "Curvature capital of commodity, low scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 65, Array("COM|CURVATURE|MEDIUM", 10000, Empty, Empty, Empty, "SBM | COM | Curvature", "Curvature capital of commodity, medium scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 66, Array("COM|CURVATURE|HIGH", 10000, Empty, Empty, Empty, "SBM | COM | Curvature", "Curvature capital of commodity, high scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 67, Array("FX|DELTA|LOW", 304688.365383, Empty, Empty, Empty, "SBM | FX | Delta", "Delta capital of FX, low scenario", "CRR Articles 325q, 325av-325aw; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 68, Array("FX|DELTA|MEDIUM", 280343.539251, Empty, Empty, Empty, "SBM | FX | Delta", "Delta capital of FX, medium scenario", "CRR Articles 325q, 325av-325aw; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 69, Array("FX|DELTA|HIGH", 253673.017879, Empty, Empty, Empty, "SBM | FX | Delta", "Delta capital of FX, high scenario", "CRR Articles 325q, 325av-325aw; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 70, Array("FX|VEGA|LOW", 134536.240471, Empty, Empty, Empty, "SBM | FX | Vega", "Vega capital of FX, low scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 71, Array("FX|VEGA|MEDIUM", 120415.945788, Empty, Empty, Empty, "SBM | FX | Vega", "Vega capital of FX, medium scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 72, Array("FX|VEGA|HIGH", 104403.065089, Empty, Empty, Empty, "SBM | FX | Vega", "Vega capital of FX, high scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 73, Array("FX|CURVATURE|LOW", 0, Empty, Empty, Empty, "SBM | FX | Curvature", "Curvature capital of FX, low scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 74, Array("FX|CURVATURE|MEDIUM", 0, Empty, Empty, Empty, "SBM | FX | Curvature", "Curvature capital of FX, medium scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    PutRow ws, r + 75, Array("FX|CURVATURE|HIGH", 0, Empty, Empty, Empty, "SBM | FX | Curvature", "Curvature capital of FX, high scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+    WriteExpectedRows = 76
     ' END GENERATED EXPECTED VALUES
 
 End Function

@@ -801,6 +801,361 @@
       "note": "The rating factor follows the literal reading of decision O3."
     },
     {
+      "id": "CSR-SEC-RISK-FACTORS",
+      "area": "CSR securitization non-ACTP",
+      "requirement": "Risk factors: tranche, bond or CDS curve, tenor",
+      "source": "CRR Articles 325m(2) and 325n(5)(a)",
+      "mar": "",
+      "formula": "vertices 0.5, 1, 3, 5, 10 years",
+      "parameters": [
+        "P_General.VERTICES.CSR_TENORS"
+      ],
+      "vba": [
+        "CORE_SBM.LoadDelta",
+        "CORE_Params.IsValidCsrTenor"
+      ],
+      "reference": [
+        "delta_risk_factors"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_csr_sec_correlation_is_tranche_tenor_and_basis",
+        "tests/test_vba_engine.py::test_csr_sec_reconciles_with_the_other_bucket_added_or_inside"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": "The qualifier of a row is the tranche."
+    },
+    {
+      "id": "CSR-SEC-BUCKETS-RW",
+      "area": "CSR securitization non-ACTP",
+      "requirement": "Buckets and risk weights",
+      "source": "CRR Article 325am(1), Table 7",
+      "mar": "",
+      "formula": "25 buckets, 0.8% to 3.5%; one weight for every vertex",
+      "parameters": [
+        "P_CSR_SEC.CSR_SEC_NCTP_BUCKETS"
+      ],
+      "vba": [
+        "CORE_Params.CsrSecRiskWeight",
+        "CORE_SBM.DeltaRiskWeight"
+      ],
+      "reference": [
+        "delta_rw"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_csr_sec_correlation_is_tranche_tenor_and_basis",
+        "tests/test_vba_engine.py::test_parameter_sheets_match_regulatory_defaults",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [
+        "CSR_SEC_NCTP|DELTA|*"
+      ],
+      "status": "covered",
+      "issue": null,
+      "note": "The bucket of a position follows its credit quality and sector, as Article 325am(3) assigns them; the workbook takes the bucket as an input."
+    },
+    {
+      "id": "CSR-SEC-RHO",
+      "area": "CSR securitization non-ACTP",
+      "requirement": "Correlation within a bucket",
+      "source": "CRR Article 325an(1)",
+      "mar": "",
+      "formula": "rho = tranche (40%) x tenor (80%) x basis (99.90%)",
+      "parameters": [
+        "P_CSR_SEC.CSR_SEC_NCTP_PARAMS.RHO_TRANCHE",
+        "P_CSR_SEC.CSR_SEC_NCTP_PARAMS.RHO_TENOR",
+        "P_CSR_SEC.CSR_SEC_NCTP_PARAMS.RHO_BASIS"
+      ],
+      "vba": [
+        "CORE_Params.CsrSecRhoTranche",
+        "CORE_Params.CsrSecRhoTenor",
+        "CORE_Params.CsrSecRhoBasis",
+        "CORE_SBM.DeltaCorrelation"
+      ],
+      "reference": [
+        "delta_rho"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_csr_sec_correlation_is_tranche_tenor_and_basis",
+        "tests/test_vba_engine.py::test_csr_sec_reconciles_with_the_other_bucket_added_or_inside",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": ""
+    },
+    {
+      "id": "CSR-SEC-GAMMA",
+      "area": "CSR securitization non-ACTP",
+      "requirement": "Correlation across buckets",
+      "source": "CRR Article 325ao(1)",
+      "mar": "",
+      "formula": "gamma = 0%",
+      "parameters": [
+        "P_CSR_SEC.CSR_SEC_NCTP_PARAMS.GAMMA"
+      ],
+      "vba": [
+        "CORE_Params.BucketGamma",
+        "CORE_SBM.CrossBucketCorrelation"
+      ],
+      "reference": [
+        "gamma"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_csr_sec_other_bucket_is_added_outside_the_square_root",
+        "tests/test_vba_engine.py::test_csr_sec_reconciles_with_the_other_bucket_added_or_inside"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": ""
+    },
+    {
+      "id": "CSR-SEC-OTHER-SECTOR",
+      "area": "CSR securitization non-ACTP",
+      "requirement": "Bucket 25, other sector",
+      "source": "CRR Articles 325an(2) and 325ao(2)",
+      "mar": "",
+      "formula": "K_25 = sum_k |WS_k|; added to the risk class requirement outside the square root while OTHER_ADDED is TRUE",
+      "parameters": [
+        "P_CSR_SEC.CSR_SEC_NCTP_BUCKETS",
+        "P_CSR_SEC.CSR_SEC_NCTP_PARAMS.OTHER_ADDED"
+      ],
+      "vba": [
+        "CORE_Params.IsOtherBucket",
+        "CORE_Params.IsAddedBucket",
+        "CORE_SBM.ComputeRiskClass",
+        "CORE_SBM.AcrossBuckets"
+      ],
+      "reference": [
+        "is_added",
+        "sbm_component"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_csr_sec_other_bucket_is_added_outside_the_square_root",
+        "tests/test_vba_engine.py::test_csr_sec_reconciles_with_the_other_bucket_added_or_inside",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": "Article 325ao(2) names the delta requirement; I add bucket 25 outside the square root for vega and curvature too. FALSE keeps it inside, as CSR bucket 18 and equity bucket 11."
+    },
+    {
+      "id": "CSR-SEC-VEGA-CURVATURE",
+      "area": "CSR securitization non-ACTP",
+      "requirement": "Vega and curvature",
+      "source": "CRR Articles 325g(5), 325ay(1), (2) and (5)",
+      "mar": "",
+      "formula": "vega: weight 100%, rho = min(tranche rho x option maturity rho, 1); curvature: rho = tranche rho squared",
+      "parameters": [
+        "P_General.VEGA_RW",
+        "P_CSR_SEC.CSR_SEC_NCTP_PARAMS.RHO_TRANCHE"
+      ],
+      "vba": [
+        "CORE_SBM.UnderlyingCorrelation",
+        "CORE_SBM.LoadVega",
+        "CORE_SBM.LoadCurvature"
+      ],
+      "reference": [
+        "vega_rho",
+        "curvature_rho",
+        "_name_rho"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_csr_sec_vega_and_curvature_take_the_tranche_correlation",
+        "tests/test_vba_engine.py::test_csr_sec_reconciles_with_the_other_bucket_added_or_inside",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [
+        "CSR_SEC_NCTP|VEGA|*",
+        "CSR_SEC_NCTP|CURVATURE|*"
+      ],
+      "status": "covered",
+      "issue": null,
+      "note": "The sub-type is dropped: the rows of a tranche are one vega or curvature risk factor, as for CSR_NS."
+    },
+    {
+      "id": "CSR-CTP-RISK-FACTORS",
+      "area": "CSR securitization ACTP",
+      "requirement": "Risk factors: issuer of an underlying exposure, bond or CDS curve, tenor",
+      "source": "CRR Articles 325m(2) and 325n(3)(a)",
+      "mar": "",
+      "formula": "vertices 0.5, 1, 3, 5, 10 years",
+      "parameters": [
+        "P_General.VERTICES.CSR_TENORS"
+      ],
+      "vba": [
+        "CORE_SBM.LoadDelta",
+        "CORE_Params.IsValidCsrTenor"
+      ],
+      "reference": [
+        "delta_risk_factors"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_csr_ctp_correlation_is_name_tenor_and_basis",
+        "tests/test_vba_engine.py::test_csr_ctp_reconciles_with_the_rating_and_sector_gamma"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": "The qualifier of a row is the issuer of an underlying exposure, not the tranche."
+    },
+    {
+      "id": "CSR-CTP-BUCKETS-RW",
+      "area": "CSR securitization ACTP",
+      "requirement": "Buckets and risk weights",
+      "source": "CRR Article 325ak, Table 6",
+      "mar": "",
+      "formula": "18 buckets, 2% to 16%; one weight for every vertex",
+      "parameters": [
+        "P_CSR_SEC.CSR_SEC_CTP_BUCKETS"
+      ],
+      "vba": [
+        "CORE_Params.CsrCtpRiskWeight",
+        "CORE_SBM.DeltaRiskWeight"
+      ],
+      "reference": [
+        "delta_rw"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_csr_ctp_correlation_is_name_tenor_and_basis",
+        "tests/test_vba_engine.py::test_parameter_sheets_match_regulatory_defaults",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [
+        "CSR_SEC_CTP|DELTA|*"
+      ],
+      "status": "covered",
+      "issue": null,
+      "note": "I follow the 18 buckets of Table 6, not the buckets of the non-securitizations that Article 325n(2) names. The workbook takes the bucket as an input."
+    },
+    {
+      "id": "CSR-CTP-RHO",
+      "area": "CSR securitization ACTP",
+      "requirement": "Correlation within a bucket",
+      "source": "CRR Articles 325al(1) and 325ai(1)",
+      "mar": "",
+      "formula": "rho = name (35%) x tenor (65%) x basis (99.00%)",
+      "parameters": [
+        "P_CSR_SEC.CSR_SEC_CTP_PARAMS.RHO_NAME",
+        "P_CSR_SEC.CSR_SEC_CTP_PARAMS.RHO_TENOR",
+        "P_CSR_SEC.CSR_SEC_CTP_PARAMS.RHO_BASIS"
+      ],
+      "vba": [
+        "CORE_Params.CsrCtpRhoName",
+        "CORE_Params.CsrCtpRhoTenor",
+        "CORE_Params.CsrCtpRhoBasis",
+        "CORE_SBM.DeltaCorrelation"
+      ],
+      "reference": [
+        "delta_rho"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_csr_ctp_correlation_is_name_tenor_and_basis",
+        "tests/test_vba_engine.py::test_csr_ctp_reconciles_with_the_rating_and_sector_gamma",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": "Article 325ai(1) sets 35% for names in buckets 1 to 18 of Table 4; I apply it to the buckets of Table 6, which has no index bucket."
+    },
+    {
+      "id": "CSR-CTP-GAMMA",
+      "area": "CSR securitization ACTP",
+      "requirement": "Correlation across buckets",
+      "source": "CRR Articles 325al(2) and 325aj, Table 5",
+      "mar": "",
+      "formula": "gamma = rating factor (1 or 50%) x sector correlation of Table 5",
+      "parameters": [
+        "P_CSR_SEC.CSR_SEC_CTP_GAMMA_RATING",
+        "P_CSR.CSR_GAMMA_SECTOR",
+        "P_CSR_SEC.CSR_SEC_CTP_BUCKETS"
+      ],
+      "vba": [
+        "CORE_Params.BucketGamma",
+        "CORE_SBM.CrossBucketCorrelation"
+      ],
+      "reference": [
+        "gamma"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_csr_ctp_gamma_takes_the_rating_and_sector_factors",
+        "tests/test_vba_engine.py::test_csr_ctp_reconciles_with_the_rating_and_sector_gamma",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": "The two credit quality categories of the rating factor are those of Table 6: steps 1 to 10 (bucket 1 with them) and steps 11 to 17."
+    },
+    {
+      "id": "CSR-CTP-OTHER-SECTOR",
+      "area": "CSR securitization ACTP",
+      "requirement": "Bucket 18, other sector",
+      "source": "CRR Articles 325al(1) and 325ai(2)",
+      "mar": "",
+      "formula": "K_18 = sum_k |WS_k|; inside the square root across buckets, with gamma 0%",
+      "parameters": [
+        "P_CSR_SEC.CSR_SEC_CTP_BUCKETS",
+        "P_CSR.CSR_GAMMA_SECTOR"
+      ],
+      "vba": [
+        "CORE_Params.IsOtherBucket",
+        "CORE_SBM.ComputeRiskClass"
+      ],
+      "reference": [
+        "is_other",
+        "sbm_component"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_csr_ctp_other_bucket_is_a_simple_sum_inside_the_root",
+        "tests/test_vba_engine.py::test_csr_ctp_reconciles_with_the_rating_and_sector_gamma",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": ""
+    },
+    {
+      "id": "CSR-CTP-VEGA-CURVATURE",
+      "area": "CSR securitization ACTP",
+      "requirement": "Vega and curvature",
+      "source": "CRR Articles 325g(5), 325s, 325ax(2), 325ay(1), (2) and (5)",
+      "mar": "",
+      "formula": "vega: weight 100%, rho = min(name rho x option maturity rho, 1); curvature: rho = name rho squared",
+      "parameters": [
+        "P_General.VEGA_RW",
+        "P_CSR_SEC.CSR_SEC_CTP_PARAMS.RHO_NAME"
+      ],
+      "vba": [
+        "CORE_SBM.UnderlyingCorrelation",
+        "CORE_SBM.LoadVega",
+        "CORE_SBM.LoadCurvature"
+      ],
+      "reference": [
+        "vega_rho",
+        "curvature_rho",
+        "_name_rho"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_csr_ctp_correlation_is_name_tenor_and_basis",
+        "tests/test_vba_engine.py::test_csr_ctp_reconciles_with_the_rating_and_sector_gamma",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [
+        "CSR_SEC_CTP|VEGA|*",
+        "CSR_SEC_CTP|CURVATURE|*"
+      ],
+      "status": "covered",
+      "issue": null,
+      "note": "An ACTP tranche without an implied volatility has no vega row (Article 325s); its delta and curvature still apply."
+    },
+    {
       "id": "EQ-RISK-FACTORS",
       "area": "Equity delta",
       "requirement": "Risk factors: spot price and repo rate per name",
@@ -2002,6 +2357,222 @@
       "note": ""
     },
     {
+      "id": "DRC-SEC-JTD",
+      "area": "Default risk charge, securitizations",
+      "requirement": "Gross and net jump-to-default of a securitization",
+      "source": "CRR Articles 325z(1), (2) and (5), 325ac(2) and (4)",
+      "mar": "",
+      "formula": "gross JTD = market value; net per portfolio, pool, tranche and product; each position scaled by min(max(M, 0.25), 1)",
+      "parameters": [
+        "P_DRC.DRC_PARAMS.MIN_MATURITY",
+        "P_DRC.DRC_PARAMS.MAX_MATURITY"
+      ],
+      "vba": [
+        "CORE_DRC.RunDrcSec"
+      ],
+      "reference": [
+        "drc_sec"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_drc_sec_jtd_is_the_market_value_netted_per_tranche_and_scaled_by_maturity",
+        "tests/test_vba_engine.py::test_drc_securitizations_reconcile_and_log_every_rejected_row",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": "Replication and decomposition (Articles 325z(3) and (4), 325ac(4)) are left to the bank: it enters the positions that result."
+    },
+    {
+      "id": "DRC-SEC-RW",
+      "area": "Default risk charge, securitizations",
+      "requirement": "Default risk weight of a securitization",
+      "source": "CRR Articles 325aa(1), 325ad(1)",
+      "mar": "",
+      "formula": "tranched: RW_FACTOR (8%) x the risk weight of the tranche in the non-trading book, an input; non-tranched hedge of the ACTP: the weight of its credit quality",
+      "parameters": [
+        "P_DRC.DRC_SEC_PARAMS.RW_FACTOR",
+        "P_DRC.DRC_RW"
+      ],
+      "vba": [
+        "CORE_Params.DrcSecRwFactor",
+        "CORE_Params.DrcRiskWeight",
+        "CORE_DRC.RunDrcSec"
+      ],
+      "reference": [
+        "drc_sec"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_drc_sec_actp_ratio_spans_the_portfolio_and_halves_a_negative_bucket",
+        "tests/test_vba_engine.py::test_parameter_sheets_match_regulatory_defaults",
+        "tests/test_vba_engine.py::test_drc_securitizations_reconcile_and_log_every_rejected_row",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": "The bank calculates the risk weight of the tranche under the hierarchy of the non-trading book (#537)."
+    },
+    {
+      "id": "DRC-SEC-GROUP",
+      "area": "Default risk charge, securitizations",
+      "requirement": "A tranche entered with several risk weights or buckets",
+      "source": "CRR Articles 325aa(5), 325z(2); my reading (interpretation 9)",
+      "mar": "",
+      "formula": "several risk weights: the highest, with a warning; several buckets: the tranche is rejected with an error",
+      "parameters": [],
+      "vba": [
+        "CORE_DRC.RunDrcSec"
+      ],
+      "reference": [
+        "drc_sec"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_drc_sec_group_takes_its_highest_weight_and_a_split_group_is_rejected",
+        "tests/test_vba_engine.py::test_drc_securitizations_reconcile_and_log_every_rejected_row"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": ""
+    },
+    {
+      "id": "DRC-SEC-CAP",
+      "area": "Default risk charge, securitizations",
+      "requirement": "Cap of a cash securitization at its fair value",
+      "source": "CRR Article 325aa(3); my reading (interpretation 9)",
+      "mar": "",
+      "formula": "outside the ACTP, a netted tranche whose positions are all cash: weighted amount <= |sum of market values|",
+      "parameters": [],
+      "vba": [
+        "CORE_DRC.RunDrcSec"
+      ],
+      "reference": [
+        "drc_sec"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_drc_sec_cash_cap_applies_outside_the_actp_only",
+        "tests/test_vba_engine.py::test_drc_securitizations_reconcile_and_log_every_rejected_row"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": ""
+    },
+    {
+      "id": "DRC-SEC-BUCKETS",
+      "area": "Default risk charge, securitizations",
+      "requirement": "Buckets of the securitizations not in the ACTP",
+      "source": "CRR Article 325aa(4) and (5)",
+      "mar": "",
+      "formula": "one bucket for corporates and one per region for each of the 11 asset classes",
+      "parameters": [
+        "P_DRC.DRC_SEC_BUCKETS"
+      ],
+      "vba": [
+        "CORE_Params.DrcSecBucketIndex",
+        "CORE_Params.DrcSecBucketCount",
+        "CORE_Params.DrcSecBucketName",
+        "CORE_DRC.RunDrcSec"
+      ],
+      "reference": [
+        "drc_sec"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_drc_sec_buckets_outside_the_actp_are_floored_and_added",
+        "tests/test_vba_engine.py::test_parameter_sheets_match_regulatory_defaults",
+        "tests/test_vba_engine.py::test_drc_securitizations_reconcile_and_log_every_rejected_row"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": ""
+    },
+    {
+      "id": "DRC-SEC-NCTP-CHARGE",
+      "area": "Default risk charge, securitizations",
+      "requirement": "Requirement of a bucket and total, securitizations not in the ACTP",
+      "source": "CRR Article 325aa(6) and (7)",
+      "mar": "",
+      "formula": "DRC_b = max(sum_long RW x net JTD - WtS_b x sum_short RW x |net JTD|, 0); total = sum_b DRC_b",
+      "parameters": [],
+      "vba": [
+        "CORE_DRC.RunDrcSec",
+        "CORE_DRC.DrcSecTotal"
+      ],
+      "reference": [
+        "drc_sec"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_drc_sec_buckets_outside_the_actp_are_floored_and_added",
+        "tests/test_vba_engine.py::test_drc_securitizations_reconcile_and_log_every_rejected_row",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [
+        "DRC_SEC_NCTP"
+      ],
+      "status": "covered",
+      "issue": null,
+      "note": ""
+    },
+    {
+      "id": "DRC-SEC-ACTP-CHARGE",
+      "area": "Default risk charge, securitizations",
+      "requirement": "Requirement of the ACTP",
+      "source": "CRR Articles 325ab(1), 325ad(2)-(4)",
+      "mar": "",
+      "formula": "one bucket per index; DRC_b = sum_long RW x net JTD - WtS_ACTP x sum_short RW x |net JTD|, WtS over the whole ACTP; DRC = max(sum_b (max(DRC_b, 0) + ACTP_NEGATIVE_FACTOR x min(DRC_b, 0)), 0)",
+      "parameters": [
+        "P_DRC.DRC_SEC_PARAMS.ACTP_NEGATIVE_FACTOR"
+      ],
+      "vba": [
+        "CORE_Params.DrcSecNegativeFactor",
+        "CORE_DRC.RunDrcSec",
+        "CORE_DRC.DrcSecTotal"
+      ],
+      "reference": [
+        "drc_sec"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_drc_sec_actp_ratio_spans_the_portfolio_and_halves_a_negative_bucket",
+        "tests/test_vba_engine.py::test_parameter_sheets_match_regulatory_defaults",
+        "tests/test_vba_engine.py::test_drc_securitizations_reconcile_and_log_every_rejected_row",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [
+        "DRC_SEC_CTP"
+      ],
+      "status": "covered",
+      "issue": null,
+      "note": ""
+    },
+    {
+      "id": "DRC-SEC-TOTAL",
+      "area": "Default risk charge, securitizations",
+      "requirement": "The three default risk charges",
+      "source": "CRR Articles 325v(2), 325ab(1)",
+      "mar": "",
+      "formula": "DRC = non-securitizations + securitizations not in the ACTP + ACTP, with no diversification",
+      "parameters": [],
+      "vba": [
+        "CORE_Total.RunTotal",
+        "CORE_Total.TotalDrc"
+      ],
+      "reference": [
+        "run"
+      ],
+      "tests": [
+        "tests/test_vba_engine.py::test_drc_securitizations_reconcile_and_log_every_rejected_row",
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+      ],
+      "expected": [
+        "DRC"
+      ],
+      "status": "covered",
+      "issue": null,
+      "note": ""
+    },
+    {
       "id": "RRAO-CHARGE",
       "area": "Residual risk add-on",
       "requirement": "Residual risk add-on",
@@ -2071,7 +2642,7 @@
       "requirement": "Own funds requirement under the alternative standardized approach",
       "source": "CRR Article 325c(2)",
       "mar": "MAR20.4",
-      "formula": "SBM after its multiplier + DRC + RRAO",
+      "formula": "SBM after its multiplier + DRC (its three charges) + RRAO",
       "parameters": [],
       "vba": [
         "CORE_Total.RunTotal"

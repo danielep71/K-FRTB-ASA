@@ -50,7 +50,12 @@ BUILTINS = {
     "replace", "rgb", "right", "right$", "round", "sgn", "split", "sqr", "strcomp", "thisworkbook", "timer", "trim",
     "trim$", "typename", "ubound", "ucase", "ucase$", "val", "vartype", "join", "instr",
     "vba", "vbboolean", "vbcritical", "vbcrlf", "vbdate", "vbdirectory", "vbexclamation", "vbinformation",
-    "vbobjecterror", "vbstring", "vbnullstring", "vbyesno", "vbyes", "vbno",
+    "vbobjecterror", "vbstring", "vbnullstring", "vbyesno", "vbyes", "vbno", "vblf", "vbtab",
+    # Text as code units and files as bytes: the CSV reader and its test
+    "ascw", "hex$", "environ$", "erase", "filelen", "freefile", "eof", "kill",
+    "open", "close", "get", "put", "access", "read", "write",
+    # Characters and repeated text: the staging test builds its files
+    "chr$", "chrw", "string$",
 }
 
 DECL_RE = re.compile(r"^\s*(?:(Public|Private|Dim|Static)\s+)?(?:(Const)\s+)?(.*)$", re.I)
@@ -236,6 +241,7 @@ def check_proc(mod: Module, proc: Proc, all_public: dict[str, str], private_proc
         code = re.sub(r"\b[A-Za-z_]\w*\s*:=", " ", code)
         code = re.sub(r"\bAs\s+(New\s+)?[A-Za-z_]\w*", " ", code, flags=re.I)
         code = re.sub(r"\bGoTo\s+[A-Za-z_]\w*", " ", code, flags=re.I)
+        code = re.sub(r"&H[0-9A-F]+&?", " ", code, flags=re.I)
         code = re.sub(r"\b\d+(\.\d+)?(E[+-]?\d+)?#?", " ", code, flags=re.I)
         for ident in IDENT_RE.findall(code):
             low = ident.lower()

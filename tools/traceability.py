@@ -60,7 +60,7 @@ PROCEDURE = re.compile(r"^(?:Public |Private |Friend )?(?:Sub|Function|Property 
 SCENARIOS = tuple(catalogue.SCENARIO)
 NS = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
 REL = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id"
-PARAMETER_SHEETS = ("Control", "P_General", "P_GIRR", "P_CSR", "P_EQ", "P_COM", "P_FX", "P_DRC", "P_RRAO")
+PARAMETER_SHEETS = ("Control", "P_General", "P_GIRR", "P_CSR", "P_CSR_SEC", "P_EQ", "P_COM", "P_FX", "P_DRC", "P_RRAO")
 
 
 # --------------------------------------------------------------------------

@@ -9,8 +9,9 @@ Option Private Module
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Calculates the sensitivities-based method (CRR Articles 325d-325h): delta, vega and
-'   curvature capital for GIRR, CSR non-securitization, equity, commodity and FX under the
-'   low, medium and high correlation scenarios.
+'   curvature capital for GIRR, CSR non-securitization, CSR securitization not included in
+'   the ACTP, equity, commodity and FX under the low, medium and high correlation
+'   scenarios.
 '
 ' WHY THIS EXISTS
 '   The sensitivities-based method is a capital component of its own, next to the default
@@ -59,7 +60,7 @@ Option Private Module
 '   CRR (Regulation (EU) No 575/2013), Articles 325d-325h, 325l-325q and 325ae-325ay.
 '
 ' UPDATED
-'   2026-12-13
+'   2026-12-14
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -95,9 +96,9 @@ Option Private Module
     Private mKeys       As Collection   'Index of the risk factors by key
 
     'Results: risk class x component x scenario
-    Private mCapital(1 To 5, 1 To 3, 1 To 3)    As Double   'Capital of the last run
-    Private mAltUsed(1 To 5, 1 To 3, 1 To 3)    As Boolean  'True when the alternative Sb was used
-    Private mBucketCount(1 To 5, 1 To 3)        As Long     'Number of buckets by risk class and component
+    Private mCapital(1 To 7, 1 To 3, 1 To 3)    As Double   'Capital of the last run
+    Private mAltUsed(1 To 7, 1 To 3, 1 To 3)    As Boolean  'True when the alternative Sb was used
+    Private mBucketCount(1 To 7, 1 To 3)        As Long     'Number of buckets by risk class and component
 
     'Bucket rows of the last run, one column of the array per row so that the array can grow
     Private mOutRows()      As Variant  'Bucket rows (1 To SBM_BUCKET_COLUMNS, 1 To mOutCapacity)
@@ -672,8 +673,7 @@ Private Function ValidateCommon( _
 '
 ' BEHAVIOR
 '   Rejects, in this order:
-'     - CSR_SEC_NCTP and CSR_SEC_CTP, which are not implemented in this prototype
-'     - any other unknown risk class
+'     - an unknown risk class
 '     - a bucket that IsValidBucket does not accept for the risk class
 '     - an FX bucket equal to the reporting currency
 '
@@ -687,7 +687,7 @@ Private Function ValidateCommon( _
 '   None
 '
 ' UPDATED
-'   2026-12-13
+'   2026-12-14
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -701,12 +701,8 @@ Private Function ValidateCommon( _
 '------------------------------------------------------------------------------
     'Accept the implemented risk classes and reject the others
         Select Case rc
-            Case RC_GIRR, RC_CSR, RC_EQ, RC_COM, RC_FX
+            Case RC_GIRR, RC_CSR, RC_CSR_SEC, RC_CSR_CTP, RC_EQ, RC_COM, RC_FX
                 ' Implemented risk classes: no rejection here
-            Case "CSR_SEC_NCTP", "CSR_SEC_CTP"
-                LogMessage "ERROR", src, "Risk class " & rc & " is not implemented in this prototype; row skipped", _
-                    findingReference:=ref, findingCode:="SBM-CLASS-NOT-IMPLEMENTED", findingField:="RiskClass"
-                Exit Function
             Case Else
                 LogMessage "ERROR", src, "Unknown risk class '" & rc & "'; row skipped", _
                     findingReference:=ref, findingCode:="SBM-CLASS-UNKNOWN", findingField:="RiskClass"
@@ -780,6 +776,10 @@ Private Sub LoadDelta( _
 '     - CSR: rejects the number of a bucket that has sub-buckets (bucket 10 of CRR Article
 '       325ah, Table 4), keeps the label of the row for the risk weight and aggregates the
 '       row in its bucket (10A and 10B in bucket 10)
+'     - CSR securitization (non-ACTP): checks the sub-type (BOND or CDS, the curve) and the
+'       tenor as CSR does; the qualifier is the tranche (CRR Article 325n(5)(a))
+'     - CSR securitization (ACTP): checks the sub-type and the tenor as CSR does; the
+'       qualifier is the issuer of an underlying exposure (Article 325n(3)(a))
 '     - commodity: moves a tenor of 0 to the vertex the parameters name for a spot
 '       sensitivity, with a warning, before the tenor is checked
 '     - rejects a row without a qualifier
@@ -801,10 +801,13 @@ Private Sub LoadDelta( _
 ' NOTES
 '   The granularity of the inflation risk factor and the admitted bases are parameters of
 '   P_GIRR; their CRR values follow Article 325l(5) and (6). The vertex of a commodity
-'   spot sensitivity is a parameter of P_COM: Article 325p(2) has no 0-year vertex.
+'   spot sensitivity is a parameter of P_COM: Article 325p(2) has no 0-year vertex. Two
+'   securitization rows with the same qualifier are the same tranche: the test of more
+'   than 80% overlap in notional terms (Article 325an(1)) is the bank's when it fills the
+'   qualifier.
 '
 ' UPDATED
-'   2026-12-13
+'   2026-12-14
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -902,6 +905,19 @@ Private Sub LoadDelta( _
                             RiskWeightKey = Bucket
                             Bucket = CsrBucketOf(Bucket)
                         End If
+                    Case RC_CSR_SEC, RC_CSR_CTP
+                        ' The qualifier is the tranche (non-ACTP) or the issuer of an underlying
+                        ' exposure (ACTP); the risk weight is the same for every tenor
+                        If SubType = vbNullString Then SubType = "BOND"
+                        If SubType <> "BOND" And SubType <> "CDS" Then
+                            LogMessage "ERROR", Source, "CSR sub-type must be BOND or CDS; row skipped", _
+                                findingReference:=Reference, findingCode:="SBM-CSR-SUBTYPE", findingField:="SubType"
+                            RowIsValid = False
+                        ElseIf Not IsValidCsrTenor(Tenor) Then
+                            LogMessage "ERROR", Source, "CSR tenor " & Tenor & " is not a regulatory vertex; row skipped", _
+                                findingReference:=Reference, findingCode:="SBM-CSR-TENOR", findingField:="Tenor"
+                            RowIsValid = False
+                        End If
                     Case RC_EQ
                         If SubType = vbNullString Then SubType = "SPOT"
                         If SubType <> "SPOT" And SubType <> "REPO" Then
@@ -971,15 +987,15 @@ Private Function DeltaRiskWeight(ByVal i As Long) As Double
 '
 ' RETURNS
 '   The risk weight of the risk factor, from CORE_Params; 0 when its risk class is none of
-'   the five handled.
+'   the seven handled.
 '
 ' BEHAVIOR
 '   Selects the risk weight function by risk class: GirrRiskWeight (bucket, sub-type and
-'   tenor), CsrRiskWeight (bucket or sub-bucket label of the row), EqRiskWeight (bucket and
-'   sub-type), ComRiskWeight, FxRiskWeight.
+'   tenor), CsrRiskWeight (bucket or sub-bucket label of the row), CsrSecRiskWeight
+'   (bucket), CsrCtpRiskWeight (bucket), EqRiskWeight (bucket and sub-type), ComRiskWeight, FxRiskWeight.
 '
 ' UPDATED
-'   2026-12-12
+'   2026-12-14
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -991,6 +1007,10 @@ Private Function DeltaRiskWeight(ByVal i As Long) As Double
                 DeltaRiskWeight = GirrRiskWeight(mBucket(i), mSub(i), mT1(i))
             Case RC_CSR
                 DeltaRiskWeight = CsrRiskWeight(mRWKey(i))
+            Case RC_CSR_SEC
+                DeltaRiskWeight = CsrSecRiskWeight(mBucket(i))
+            Case RC_CSR_CTP
+                DeltaRiskWeight = CsrCtpRiskWeight(mBucket(i))
             Case RC_EQ
                 DeltaRiskWeight = EqRiskWeight(mBucket(i), mSub(i))
             Case RC_COM
@@ -1043,8 +1063,8 @@ Private Function IsNameSubType( _
 '   True when the sub-type is accepted; False when the row is rejected.
 '
 ' BEHAVIOR
-'   For CSR accepts a blank sub-type, BOND or CDS. For equity accepts a blank sub-type or
-'   SPOT. Any other risk class is accepted.
+'   For CSR and CSR securitization accepts a blank sub-type, BOND or CDS. For equity
+'   accepts a blank sub-type or SPOT. Any other risk class is accepted.
 '
 ' ERROR POLICY
 '   Does not raise. A rejection is logged as ERROR with the text row skipped.
@@ -1056,7 +1076,7 @@ Private Function IsNameSubType( _
 '   None
 '
 ' UPDATED
-'   2026-12-13
+'   2026-12-14
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1070,7 +1090,7 @@ Private Function IsNameSubType( _
 '------------------------------------------------------------------------------
     'Check the sub-type by risk class
         Select Case rc
-            Case RC_CSR
+            Case RC_CSR, RC_CSR_SEC, RC_CSR_CTP
                 If subType <> vbNullString And subType <> "BOND" And subType <> "CDS" Then
                     LogMessage "ERROR", src, "CSR " & kind & " sub-type must be BOND, CDS or none; row skipped", _
                         findingReference:=ref, findingCode:="SBM-CSR-SUBTYPE", findingField:="SubType"
@@ -1127,9 +1147,9 @@ Private Sub LoadVega( _
 '       (checked against the vertices) and clears the qualifier; GIRR inflation and
 '       cross-currency basis take the option maturity only, with the qualifier of the
 '       delta risk factor (the bucket for one inflation risk factor per currency, an
-'       admitted basis for the cross-currency basis); CSR, equity and commodity check the
-'       sub-type with IsNameSubType and drop it; FX takes no sub-type and uses the bucket
-'       as qualifier
+'       admitted basis for the cross-currency basis); CSR, CSR securitization, equity and
+'       commodity check the sub-type with IsNameSubType and drop it; FX takes no sub-type
+'       and uses the bucket as qualifier
 '     - rejects a row without a qualifier, except for GIRR
 '     - adds the valid row as a risk factor, which nets identical ones
 '   After the rows, sets the weighted sensitivity of each risk factor to its vega risk
@@ -1150,7 +1170,7 @@ Private Sub LoadVega( _
 '   None
 '
 ' UPDATED
-'   2026-12-13
+'   2026-12-14
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1249,7 +1269,7 @@ Private Sub LoadVega( _
                                     findingReference:=Reference, findingCode:="SBM-GIRR-SUBTYPE", findingField:="SubType"
                                 RowIsValid = False
                         End Select
-                    Case RC_CSR, RC_EQ, RC_COM
+                    Case RC_CSR, RC_CSR_SEC, RC_CSR_CTP, RC_EQ, RC_COM
                         ' Vega risk factors are the underlying name and the option
                         ' maturity: no bond/CDS basis or delivery location (CRR Articles
                         ' 325m(2), 325o(3) and 325p(3))
@@ -1325,9 +1345,9 @@ Private Sub LoadCurvature( _
 '       currency flag (8) that is not TRUE, FALSE or blank; the input layer has replaced
 '       a number that shows TRUE or FALSE by that flag (#144)
 '     - per risk class: GIRR takes sub-type YIELD or none and one risk factor per bucket;
-'       CSR, equity and commodity check the sub-type with IsNameSubType and drop it; FX
-'       takes no sub-type, uses the bucket as qualifier and divides both amounts by
-'       FxCurvatureDivisor
+'       CSR, CSR securitization, equity and commodity check the sub-type with
+'       IsNameSubType and drop it; FX takes no sub-type, uses the bucket as qualifier and
+'       divides both amounts by FxCurvatureDivisor
 '     - rejects a row without a qualifier, except for GIRR
 '     - adds the valid row as a risk factor, which nets identical ones
 '
@@ -1345,7 +1365,7 @@ Private Sub LoadCurvature( _
 '   None
 '
 ' UPDATED
-'   2026-12-13
+'   2026-12-14
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1415,7 +1435,7 @@ Private Sub LoadCurvature( _
                         End If
                         Qualifier = vbNullString
                         SubType = vbNullString
-                    Case RC_CSR, RC_EQ, RC_COM
+                    Case RC_CSR, RC_CSR_SEC, RC_CSR_CTP, RC_EQ, RC_COM
                         ' One curvature risk factor per issuer or commodity: bond and
                         ' CDS curves, and delivery locations, are not separate (CRR Articles
                         ' 325m(4), 325o(4) and 325p(4))
@@ -1489,6 +1509,12 @@ Private Function DeltaCorrelation( _
 '       are inflation; GirrRhoInflation when one is inflation; otherwise the tenor
 '       correlation, times GirrRhoDiffCurve when the curves differ
 '     - CSR: CsrIssuerCorrelation, times CsrRhoTenor when the tenors differ
+'     - CSR securitization (non-ACTP): CsrSecRhoTranche when the tranches (qualifiers)
+'       differ, times CsrSecRhoTenor when the tenors differ, times CsrSecRhoBasis when the
+'       curves (sub-types) differ (CRR Article 325an(1))
+'     - CSR securitization (ACTP): CsrCtpRhoName when the names (qualifiers) differ, times
+'       CsrCtpRhoTenor when the tenors differ, times CsrCtpRhoBasis when the curves differ
+'       (Article 325al(1), which takes Article 325ai)
 '     - equity: EqIssuerCorrelation, times EqRhoSpotRepo when the sub-types differ
 '     - commodity: ComUnderlyingCorrelation, times the ComRhoTenor of the bucket when the
 '       tenors differ
@@ -1505,7 +1531,7 @@ Private Function DeltaCorrelation( _
 '   Tenors count as different when they differ by more than 0.000001.
 '
 ' UPDATED
-'   2026-12-12
+'   2026-12-14
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1534,6 +1560,18 @@ Private Function DeltaCorrelation( _
             Case RC_CSR
                 Correlation = CsrIssuerCorrelation(bucket, i, j)
                 If Abs(mT1(i) - mT1(j)) > 0.000001 Then Correlation = Correlation * CsrRhoTenor()
+            Case RC_CSR_SEC
+                ' Tranche, tenor and basis (CRR Article 325an(1)); the qualifier is the tranche
+                Correlation = 1#
+                If mQual(i) <> mQual(j) Then Correlation = CsrSecRhoTranche()
+                If Abs(mT1(i) - mT1(j)) > 0.000001 Then Correlation = Correlation * CsrSecRhoTenor()
+                If mSub(i) <> mSub(j) Then Correlation = Correlation * CsrSecRhoBasis()
+            Case RC_CSR_CTP
+                ' Name, tenor and basis (CRR Article 325al(1)); the qualifier is the issuer
+                Correlation = 1#
+                If mQual(i) <> mQual(j) Then Correlation = CsrCtpRhoName()
+                If Abs(mT1(i) - mT1(j)) > 0.000001 Then Correlation = Correlation * CsrCtpRhoTenor()
+                If mSub(i) <> mSub(j) Then Correlation = Correlation * CsrCtpRhoBasis()
             Case RC_EQ
                 Correlation = EqIssuerCorrelation(bucket, i, j)
                 If mSub(i) <> mSub(j) Then Correlation = Correlation * EqRhoSpotRepo()
@@ -1740,9 +1778,9 @@ Private Function UnderlyingCorrelation( _
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the delta correlation restricted to the dimension that vega and curvature risk
-'   factors share with delta: the name for CSR and equity, the commodity for commodity
-'   (CRR Article 325ay(2) and (5); the reading follows MAR21.94 and MAR21.100 with their
-'   FAQs).
+'   factors share with delta: the name for CSR, ACTP securitization and equity, the
+'   tranche for non-ACTP securitization, the commodity for commodity (CRR Article 325ay(2) and (5); the reading
+'   follows MAR21.94 and MAR21.100 with their FAQs).
 '
 ' INPUTS
 '   rc
@@ -1756,10 +1794,12 @@ Private Function UnderlyingCorrelation( _
 '
 ' RETURNS
 '   1 for the same qualifier. Otherwise the name correlation of the bucket for CSR and
-'   equity, the commodity correlation for commodity, and 1 for any other risk class.
+'   equity, the name correlation of the ACTP, the tranche correlation of non-ACTP
+'   securitization, the commodity correlation for commodity, and 1 for any other risk
+'   class.
 '
 ' UPDATED
-'   2026-12-12
+'   2026-12-14
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1772,6 +1812,10 @@ Private Function UnderlyingCorrelation( _
             Select Case rc
                 Case RC_CSR
                     UnderlyingCorrelation = CsrNameCorrelation(bucket)
+                Case RC_CSR_SEC
+                    UnderlyingCorrelation = CsrSecRhoTranche()
+                Case RC_CSR_CTP
+                    UnderlyingCorrelation = CsrCtpRhoName()
                 Case RC_EQ
                     UnderlyingCorrelation = EqNameCorrelation(bucket)
                 Case RC_COM
@@ -2189,9 +2233,11 @@ Private Sub ComputeRiskClass(ByVal comp As Long, ByVal rcIdx As Long)
 '       (CRR Article 325f(8))
 '     - stores the capital: the square root of the aggregate, floored at 0. The other
 '       buckets are inside it like every bucket, with the gamma of the tables (0%,
-'       CRR Articles 325aj and 325ar(b); #458)
+'       CRR Articles 325aj and 325ar(b); #458), except a bucket that IsAddedBucket
+'       flags (bucket 25 of non-ACTP securitizations, Article 325ao(2)): its Kb is
+'       added to the square root, with no diversification or hedging
 '     - keeps one row of Out_Buckets per bucket with Kb, Sb, the number of risk factors
-'       and a note (UP, DOWN, OTHER, ALT_SB)
+'       and a note (UP, DOWN, OTHER, ADDED, ALT_SB)
 '
 ' ERROR POLICY
 '   Does not handle errors; errors from the callees (for example a missing parameter)
@@ -2199,13 +2245,15 @@ Private Sub ComputeRiskClass(ByVal comp As Long, ByVal rcIdx As Long)
 '
 ' DEPENDENCIES
 '   RiskClassCode (CORE_Config); SortLabels, MinD, MaxD, NearlyEqual (CORE_Util);
-'   IsOtherBucket (CORE_Params); PairCorrelation, AcrossBuckets, KeepBucketRow.
+'   IsOtherBucket, IsAddedBucket (CORE_Params); PairCorrelation, AcrossBuckets,
+'   KeepBucketRow.
 '
 ' NOTES
-'   Kb and Sb follow the notation of CRR Articles 325f and 325g.
+'   Kb and Sb follow the notation of CRR Articles 325f and 325g. The alternative Sb does
+'   not touch an added bucket, which is outside the aggregation it corrects.
 '
 ' UPDATED
-'   2026-12-12
+'   2026-12-14
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -2229,6 +2277,8 @@ Private Sub ComputeRiskClass(ByVal comp As Long, ByVal rcIdx As Long)
     Dim BucketMembers()         As Long          'Risk factor indexes of each bucket
     Dim MaxMemberCount          As Long          'Largest number of risk factors in a bucket
     Dim BucketIsOther()         As Boolean       'True for an other-sector bucket
+    Dim BucketIsAdded()         As Boolean       'True for a bucket added outside the square root
+    Dim AddedKb                 As Double        'Sum of the Kb of the added buckets
 
     'Bucket results
     Dim BucketKb()              As Double        'Kb of each bucket
@@ -2298,6 +2348,7 @@ Private Sub ComputeRiskClass(ByVal comp As Long, ByVal rcIdx As Long)
     'List the risk factors of each bucket and flag the other buckets
         ReDim BucketMembers(1 To BucketCount, 1 To MaxMemberCount)
         ReDim BucketIsOther(1 To BucketCount)
+        ReDim BucketIsAdded(1 To BucketCount)
         For BucketIndex = 1 To BucketCount
             MemberIndex = 0
             For FactorIndex = 1 To mN
@@ -2307,6 +2358,7 @@ Private Sub ComputeRiskClass(ByVal comp As Long, ByVal rcIdx As Long)
                 End If
             Next FactorIndex
             BucketIsOther(BucketIndex) = IsOtherBucket(RiskClass, Labels(BucketIndex))
+            BucketIsAdded(BucketIndex) = IsAddedBucket(RiskClass, Labels(BucketIndex))
         Next BucketIndex
     'Allocate the Kb, Sb and note arrays
         ReDim BucketKb(1 To BucketCount)
@@ -2402,22 +2454,28 @@ Private Sub ComputeRiskClass(ByVal comp As Long, ByVal rcIdx As Long)
                         BucketNote(BucketIndex) = BucketNote(BucketIndex) & ";OTHER"
                     End If
                 End If
+                If BucketIsAdded(BucketIndex) Then BucketNote(BucketIndex) = BucketNote(BucketIndex) & ";ADDED"
             Next BucketIndex
             ' Across buckets
             AltUsed = False
-            SumSquares = AcrossBuckets(comp, RiskClass, BucketCount, Labels, BucketKb, BucketSb, ScenarioIndex, _
-                False)
+            SumSquares = AcrossBuckets(comp, RiskClass, BucketCount, Labels, BucketKb, BucketSb, BucketIsAdded, _
+                ScenarioIndex, False)
             If SumSquares < 0# And comp <> COMP_CURV Then
                 ' Alternative specification Sb = max(min(sum WS, Kb), -Kb) (CRR Article 325f(8))
                 AltUsed = True
                 SumSquares = AcrossBuckets(comp, RiskClass, BucketCount, Labels, BucketKb, BucketSb, _
-                    ScenarioIndex, True)
+                    BucketIsAdded, ScenarioIndex, True)
             End If
-            RiskClassCapital = Sqr(MaxD(SumSquares, 0#))
+            ' Added buckets: their Kb is summed outside the square root (CRR Article 325ao(2))
+            AddedKb = 0#
+            For BucketIndex = 1 To BucketCount
+                If BucketIsAdded(BucketIndex) Then AddedKb = AddedKb + BucketKb(BucketIndex)
+            Next BucketIndex
+            RiskClassCapital = Sqr(MaxD(SumSquares, 0#)) + AddedKb
             mCapital(rcIdx, comp, ScenarioIndex) = RiskClassCapital
             mAltUsed(rcIdx, comp, ScenarioIndex) = AltUsed
             For BucketIndex = 1 To BucketCount
-                If AltUsed Then
+                If AltUsed And Not BucketIsAdded(BucketIndex) Then
                     AltSb = MaxD(MinD(BucketSb(BucketIndex), BucketKb(BucketIndex)), -BucketKb(BucketIndex))
                     KeepBucketRow RiskClass, comp, ScenarioIndex, Labels(BucketIndex), BucketKb(BucketIndex), _
                         AltSb, MemberCounts(BucketIndex), _
@@ -2438,6 +2496,7 @@ Private Function AcrossBuckets( _
     ByRef labels() As String, _
     ByRef kb() As Double, _
     ByRef sb() As Double, _
+    ByRef isAdded() As Boolean, _
     ByVal scen As Long, _
     ByVal useAlt As Boolean) As Double
 '
@@ -2468,6 +2527,9 @@ Private Function AcrossBuckets( _
 '   kb, sb
 '     Kb and Sb of each bucket, indexed 1 to nB
 '
+'   isAdded
+'     True for a bucket added outside the square root, indexed 1 to nB
+'
 '   scen
 '     Scenario: SCEN_LOW, SCEN_MEDIUM or SCEN_HIGH
 '
@@ -2480,7 +2542,8 @@ Private Function AcrossBuckets( _
 ' BEHAVIOR
 '   For each bucket adds Kb squared, then for each other bucket adds the cross-bucket
 '   correlation times the two Sb values. For curvature the product is also multiplied by
-'   Psi. The other-sector buckets are included: their gamma is 0% (#458).
+'   Psi. The other-sector buckets are included: their gamma is 0% (#458). An added bucket
+'   is left out: the caller adds its Kb outside the square root (CRR Article 325ao(2)).
 '
 ' ERROR POLICY
 '   Does not handle errors; errors from the callees are not caught here.
@@ -2492,7 +2555,7 @@ Private Function AcrossBuckets( _
 '   None
 '
 ' UPDATED
-'   2026-12-11
+'   2026-12-14
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -2517,24 +2580,26 @@ Private Function AcrossBuckets( _
 '------------------------------------------------------------------------------
     'Add the Kb terms and the cross-bucket terms of every bucket
         For BucketIndex = 1 To nB
-            Aggregate = Aggregate + kb(BucketIndex) ^ 2
-            For OtherBucketIndex = 1 To nB
-                If OtherBucketIndex <> BucketIndex Then
-                    SbOfBucket = sb(BucketIndex)
-                    SbOfOther = sb(OtherBucketIndex)
-                    If useAlt Then
-                        SbOfBucket = MaxD(MinD(SbOfBucket, kb(BucketIndex)), -kb(BucketIndex))
-                        SbOfOther = MaxD(MinD(SbOfOther, kb(OtherBucketIndex)), -kb(OtherBucketIndex))
+            If Not isAdded(BucketIndex) Then
+                Aggregate = Aggregate + kb(BucketIndex) ^ 2
+                For OtherBucketIndex = 1 To nB
+                    If OtherBucketIndex <> BucketIndex And Not isAdded(OtherBucketIndex) Then
+                        SbOfBucket = sb(BucketIndex)
+                        SbOfOther = sb(OtherBucketIndex)
+                        If useAlt Then
+                            SbOfBucket = MaxD(MinD(SbOfBucket, kb(BucketIndex)), -kb(BucketIndex))
+                            SbOfOther = MaxD(MinD(SbOfOther, kb(OtherBucketIndex)), -kb(OtherBucketIndex))
+                        End If
+                        If comp = COMP_CURV Then
+                            Aggregate = Aggregate + CrossBucketCorrelation(comp, rc, labels(BucketIndex), _
+                                labels(OtherBucketIndex), scen) * SbOfBucket * SbOfOther * Psi(SbOfBucket, SbOfOther)
+                        Else
+                            Aggregate = Aggregate + CrossBucketCorrelation(comp, rc, labels(BucketIndex), _
+                                labels(OtherBucketIndex), scen) * SbOfBucket * SbOfOther
+                        End If
                     End If
-                    If comp = COMP_CURV Then
-                        Aggregate = Aggregate + CrossBucketCorrelation(comp, rc, labels(BucketIndex), _
-                            labels(OtherBucketIndex), scen) * SbOfBucket * SbOfOther * Psi(SbOfBucket, SbOfOther)
-                    Else
-                        Aggregate = Aggregate + CrossBucketCorrelation(comp, rc, labels(BucketIndex), _
-                            labels(OtherBucketIndex), scen) * SbOfBucket * SbOfOther
-                    End If
-                End If
-            Next OtherBucketIndex
+                Next OtherBucketIndex
+            End If
         Next BucketIndex
 
 '------------------------------------------------------------------------------

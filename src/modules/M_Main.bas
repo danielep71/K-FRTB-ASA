@@ -56,7 +56,9 @@ Option Explicit
 '   input rows for a calculation module and CORE_Output to write the log and
 '   the output sheets; M_Setup for the
 '   navigation toggle of
-'   the ribbon (SetNavigationVisible).
+'   the ribbon (SetNavigationVisible) and for the commands on the input sheets
+'   (LoadSampleData, ClearInputData); CORE_CsvReader to read a CSV input file;
+'   CORE_Staging to stage it.
 '
 ' NOTES
 '   The module also runs in LibreOffice Calc with VBA support for the automated
@@ -66,11 +68,18 @@ Option Explicit
 ' PUBLIC SURFACE
 '   RunFRTB, RunFRTB_Silent, ClearOutputs, LastRunStatus, OutSummaryValue.
 '   ValidateInputs, ValidateInputs_Silent: read and validate the inputs without
-'   calculating. LoadSampleDataAsked, ResetParametersAsked: the two commands that
-'   overwrite data, after a confirmation. ExportResults, ExportResultsTo: the outputs in a
+'   calculating. LoadSampleDataAsked, ClearInputsAsked, ResetParametersAsked: the
+'   three commands that overwrite or delete data, after a confirmation. ClearInputs:
+'   empties the input sheets and the outputs without a dialog. ExportResults, ExportResultsTo: the outputs in a
 '   new workbook. GoToSheet: activate a sheet.
+'   ReadCsv_Silent: reads a CSV input file with CORE_CsvReader and returns the
+'   outcome as one text, without a dialog.
+'   ImportCsv_Silent: reads a CSV input file and stages it on the staging sheet of
+'   its kind, without a dialog. ImportDeltaCsv, ImportVegaCsv, ImportCurvatureCsv,
+'   ImportDrcCsv, ImportDrcSecCsv, ImportRraoCsv: the same after a file dialog, with a confirmation
+'   before rows that changed are replaced.
 '   Ribbon_OnLoad, Ribbon_Run, Ribbon_Validate, Ribbon_Clear, Ribbon_LoadSample,
-'   Ribbon_ResetParams, Ribbon_Export, Ribbon_Test, Ribbon_IsIdle, Ribbon_ToggleNav,
+'   Ribbon_ClearInputs, Ribbon_ResetParams, Ribbon_Export, Ribbon_Test, Ribbon_IsIdle, Ribbon_ToggleNav,
 '   Ribbon_GoTo,
 '   Ribbon_NavShown: the callbacks of the FRTB-ASA ribbon tab
 '   (src/ribbon/customUI14.xml,
@@ -103,7 +112,7 @@ Option Explicit
 '   yet.
 '
 ' UPDATED
-'   2026-12-13
+'   2026-12-14
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -453,7 +462,7 @@ Private Sub ExecuteClear()
 '------------------------------------------------------------------------------
     'Clear the result sheets and the Log, holding any error back
         On Error Resume Next
-        ClearResultSheets "No results yet: press Run FRTB-SA.", False
+        ClearResultSheets "No results yet: press Run FRTB-ASA.", False
         If Err.Number = 0 And SheetExists(SH_LOG) Then
             ClearTableArea GetSheet(SH_LOG)
             WriteOutputPlaceholder GetSheet(SH_LOG)
@@ -528,7 +537,7 @@ Private Sub ClearResultSheets(ByVal resultsNote As String, ByVal isAlert As Bool
 ' CLEAR
 '------------------------------------------------------------------------------
     'Clear each output sheet that exists and write its placeholder
-        SheetNames = Array(SH_OUT_CLASS, SH_OUT_BUCKETS, SH_OUT_DRC, SH_OUT_SUMMARY, SH_RESULTS)
+        SheetNames = Array(SH_OUT_CLASS, SH_OUT_BUCKETS, SH_OUT_DRC, SH_OUT_DRC_SEC, SH_OUT_SUMMARY, SH_RESULTS)
         For SheetIndex = LBound(SheetNames) To UBound(SheetNames)
             If SheetExists(CStr(SheetNames(SheetIndex))) Then
                 Set TargetSheet = GetSheet(CStr(SheetNames(SheetIndex)))
@@ -947,6 +956,50 @@ Public Sub Ribbon_LoadSample(ByVal control As Object)
 
 End Sub
 
+Public Sub Ribbon_ClearInputs(ByVal control As Object)
+
+'
+'------------------------------------------------------------------------------
+'                             RIBBON: CLEAR INPUTS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Ribbon callback of the Clear inputs command.
+'
+' WHY THIS EXISTS
+'   The FRTB-ASA ribbon tab (src/ribbon/customUI14.xml, docs/ribbon.md) calls
+'   this procedure by name; it holds no logic.
+'
+' INPUTS
+'   control, ribbon, returnedVal and pressed are the arguments the ribbon
+'   passes.
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Calls ClearInputsAsked.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   See the module header.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' CALLBACK
+'------------------------------------------------------------------------------
+    'Do what the command asks
+        ClearInputsAsked
+
+End Sub
+
 Public Sub Ribbon_ResetParams(ByVal control As Object)
 
 '
@@ -1204,8 +1257,9 @@ Private Function ExecuteValidation() As Boolean
 '     - opens a write window and empties the log kept in memory
 '     - loads the parameters and validates the rows of SBM, DRC and RRAO without
 '       calculating (ValidateSBM on the rows of In_Delta, In_Vega and In_Curvature,
-'       RunDRC with validateOnly on the rows of In_DRC and RunRRAO on the rows of
-'       In_RRAO, all as ReadInputRows returns them)
+'       RunDRC with validateOnly on the rows of In_DRC, RunDrcSec with validateOnly
+'       on the rows of In_DRC_SEC and RunRRAO on the rows of In_RRAO, all as
+'       ReadInputRows returns them)
 '     - logs the counts, or the error that stopped it, and writes the lines of the
 '       log to the Log sheet (WriteLog), in both cases
 '     - closes the write window, restores the settings and marks the workbook idle
@@ -1215,8 +1269,8 @@ Private Function ExecuteValidation() As Boolean
 '
 ' DEPENDENCIES
 '   SetBusy, CaptureSettings, RestoreSettings, BeginWrite, EndWrite, ResetLog,
-'   LogMessage, WriteLog, LoadAllParameters, ValidateSBM, RunDRC, ReadInputRows,
-'   RunRRAO.
+'   LogMessage, WriteLog, LoadAllParameters, ValidateSBM, RunDRC, RunDrcSec,
+'   ReadInputRows, RunRRAO.
 '
 ' NOTES
 '   RunRRAO only adds up its total, which the summary of the next run rewrites.
@@ -1240,7 +1294,7 @@ Private Function ExecuteValidation() As Boolean
     Dim ErrorNumber             As Long          'Primary error; 0 for none
     Dim ErrorDescription        As String        'Description of the primary error
     Dim ParameterTables         As Variant       'Tables of Control and the P_* sheets
-    Dim InputRows               As Variant       'Rows of In_DRC, then of In_RRAO, read for their calculation module
+    Dim InputRows               As Variant       'Rows of In_DRC, In_DRC_SEC and In_RRAO, read for their calculation module
     Dim InputCount              As Long          'Number of those rows
     Dim DeltaRows               As Variant       'Rows of In_Delta
     Dim DeltaCount              As Long          'Number of those rows
@@ -1276,6 +1330,8 @@ Private Function ExecuteValidation() As Boolean
         ValidateSBM DeltaRows, DeltaCount, VegaRows, VegaCount, CurvatureRows, CurvatureCount
         InputRows = ReadInputRows(SH_IN_DRC, DRC_INPUT_COLUMNS, InputCount)
         RunDRC InputRows, InputCount, True
+        InputRows = ReadInputRows(SH_IN_DRC_SEC, DRC_SEC_INPUT_COLUMNS, InputCount)
+        RunDrcSec InputRows, InputCount, True
         InputRows = ReadInputRows(SH_IN_RRAO, RRAO_INPUT_COLUMNS, InputCount)
         RunRRAO InputRows, InputCount
     'Log the counts
@@ -1363,7 +1419,108 @@ Public Sub LoadSampleDataAsked()
 ' ASK AND RUN
 '------------------------------------------------------------------------------
     'Ask first: vbOKCancel + vbExclamation, and 1 is vbOK
-        If MsgBox("Load sample data replaces the rows of the five input sheets with the sample portfolio. Continue?", 49, APP_NAME) = 1 Then LoadSampleData
+        If MsgBox("Load sample data replaces the rows of the six input sheets with the sample portfolio. Continue?", 49, APP_NAME) = 1 Then LoadSampleData
+
+End Sub
+
+Public Sub ClearInputs()
+
+'
+'------------------------------------------------------------------------------
+'                     EMPTY THE INPUT SHEETS AND THE OUTPUTS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Empties the data rows of the six input sheets and then the outputs, without a
+'   dialog.
+'
+' WHY THIS EXISTS
+'   A portfolio of one's own starts from empty input sheets, and the results on the
+'   output sheets belong to rows that are gone (#516). The Clear inputs command runs
+'   it after a confirmation; automation and the tests call it directly.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Empties the input sheets (ClearInputData), then the output sheets and the Log
+'   (ExecuteClear). The settings and the parameters are not touched.
+'
+' ERROR POLICY
+'   Raises what ClearInputData and ExecuteClear raise.
+'
+' DEPENDENCIES
+'   ClearInputData (M_Setup), ExecuteClear.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.ClearInputs"
+
+'------------------------------------------------------------------------------
+' CLEAR
+'------------------------------------------------------------------------------
+    'Empty the data rows of the six input sheets
+        ClearInputData
+    'Empty the output sheets and the Log
+        ExecuteClear
+
+End Sub
+
+Public Sub ClearInputsAsked()
+
+'
+'------------------------------------------------------------------------------
+'                  EMPTY THE INPUT SHEETS AFTER A CONFIRMATION
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Empties the six input sheets and the outputs after the person confirms.
+'
+' WHY THIS EXISTS
+'   The command deletes what a person may have typed, so the ribbon asks first, as
+'   Load sample data does (#516).
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Asks for a confirmation and runs ClearInputs when it is given.
+'
+' ERROR POLICY
+'   Raises what ClearInputs raises.
+'
+' DEPENDENCIES
+'   ClearInputs, APP_NAME.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.ClearInputsAsked"
+
+'------------------------------------------------------------------------------
+' ASK AND RUN
+'------------------------------------------------------------------------------
+    'Ask first: vbOKCancel + vbExclamation, and 1 is vbOK
+        If MsgBox("Clear inputs deletes every row of the six input sheets and empties the outputs. Continue?", 49, APP_NAME) = 1 Then ClearInputs
 
 End Sub
 
@@ -1502,7 +1659,8 @@ Public Function ExportResultsTo(ByVal path As String) As String
 '   Does not raise: an error closes the new workbook unsaved and returns an empty text.
 '
 ' DEPENDENCIES
-'   GetSheet, SH_RESULTS, SH_OUT_SUMMARY, SH_OUT_CLASS, SH_OUT_BUCKETS, SH_OUT_DRC, SH_LOG.
+'   GetSheet, SH_RESULTS, SH_OUT_SUMMARY, SH_OUT_CLASS, SH_OUT_BUCKETS, SH_OUT_DRC,
+'   SH_OUT_DRC_SEC, SH_LOG.
 '
 ' NOTES
 '   Excel only. -4122 is xlPasteFormats and 8 xlPasteColumnWidths.
@@ -1541,7 +1699,7 @@ Public Function ExportResultsTo(ByVal path As String) As String
         Set NewBook = Application.Workbooks.Add
         FirstSheets = NewBook.Worksheets.Count
     'Copy each sheet: formats and column widths first, then values, without shapes
-        For Each SheetName In Array(SH_RESULTS, SH_OUT_SUMMARY, SH_OUT_CLASS, SH_OUT_BUCKETS, SH_OUT_DRC, SH_LOG)
+        For Each SheetName In Array(SH_RESULTS, SH_OUT_SUMMARY, SH_OUT_CLASS, SH_OUT_BUCKETS, SH_OUT_DRC, SH_OUT_DRC_SEC, SH_LOG)
             Set SourceSheet = GetSheet(CStr(SheetName))
             LastRow = SourceSheet.UsedRange.Row + SourceSheet.UsedRange.Rows.Count - 1
             LastColumn = SourceSheet.UsedRange.Column + SourceSheet.UsedRange.Columns.Count - 1
@@ -1642,6 +1800,539 @@ Private Function DefaultExportPath() As String
             Format$(Now, "yyyy-mm-dd hhnnss") & ".xlsx"
 
 End Function
+
+Public Function ReadCsv_Silent(ByVal kind As String, ByVal path As String) As String
+
+'
+'------------------------------------------------------------------------------
+'                        READ A CSV FILE WITHOUT DIALOGS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Reads one CSV input file and tells whether the format accepts it, without any
+'   dialog.
+'
+' WHY THIS EXISTS
+'   Automation and the tests read a file and take the outcome as one text.
+'
+' INPUTS
+'   kind
+'     Kind of file: Delta, Vega, Curvature, DRC, DRC_SEC or RRAO
+'
+'   path
+'     Full path of the file
+'
+' RETURNS
+'   RESULT=ACCEPTED; records=N for a file without a finding;
+'   RESULT=REJECTED; findings=N; first=CODE|line|record|column for a file with
+'   findings, the first one in the order of the format;
+'   RESULT=FAILED; error=... for an unknown kind or a file that cannot be read.
+'
+' BEHAVIOR
+'   Reads the file with CORE_CsvReader, which keeps the records and the findings for
+'   the caller, and builds the text from its counts. No sheet is read or written.
+'
+' ERROR POLICY
+'   Does not raise and shows no dialog: an error is returned as RESULT=FAILED.
+'
+' DEPENDENCIES
+'   ReadCsvFile, CsvRecordCount, CsvFindingCount, CsvFindingText.
+'
+' NOTES
+'   The format is docs/csv/CSV_CONTRACT.md.
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.ReadCsv_Silent"
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Route errors to the handler
+        On Error GoTo Failed
+
+'------------------------------------------------------------------------------
+' READ THE FILE
+'------------------------------------------------------------------------------
+    'Read the file and build the outcome from the counts of the reader
+        If ReadCsvFile(kind, path) Then
+            ReadCsv_Silent = "RESULT=ACCEPTED; records=" & CStr(CsvRecordCount())
+        Else
+            ReadCsv_Silent = "RESULT=REJECTED; findings=" & CStr(CsvFindingCount()) & "; first=" & CsvFindingText(1)
+        End If
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Return the outcome
+        Exit Function
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+Failed:
+    'Return the error as the outcome
+        ReadCsv_Silent = "RESULT=FAILED; error=" & Err.Description
+
+End Function
+
+Public Function ImportCsv_Silent(ByVal kind As String, ByVal path As String) As String
+
+'
+'------------------------------------------------------------------------------
+'                  STAGE A CSV FILE WITHOUT DIALOGS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Reads one CSV input file and writes its records on the staging sheet of its kind,
+'   without any dialog.
+'
+' WHY THIS EXISTS
+'   Automation and the tests stage a file and take the outcome as one text (#526).
+'
+' INPUTS
+'   kind
+'     Kind of file: Delta, Vega, Curvature, DRC, DRC_SEC or RRAO
+'
+'   path
+'     Full path of the file
+'
+' RETURNS
+'   RESULT=LOADED; records=N; findings=K when the records are staged, with the value
+'   findings of the file;
+'   RESULT=REJECTED; findings=N; first=CODE|line|record|column for a file with a
+'   structural finding, which is not staged;
+'   RESULT=REFUSED; reason=... when the staging sheet has changes since its last load;
+'   RESULT=FAILED; error=... for an unknown kind, a file that cannot be read and an
+'   error of the write.
+'
+' BEHAVIOR
+'   Calls ImportCsvFile without the permission to replace rows that changed: nobody is
+'   there to confirm it. Empties the result of the reader on every path.
+'
+' ERROR POLICY
+'   Does not raise and shows no dialog: an error is returned as RESULT=FAILED. The
+'   staging sheet is then as it was before the call.
+'
+' DEPENDENCIES
+'   ImportCsvFile (CORE_Staging); ClearCsvResult (CORE_CsvReader).
+'
+' NOTES
+'   The staging step is docs/csv/CSV_CONTRACT.md.
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.ImportCsv_Silent"
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Route errors to the handler
+        On Error GoTo Failed
+
+'------------------------------------------------------------------------------
+' STAGE THE FILE
+'------------------------------------------------------------------------------
+    'Read the file and stage it; rows that changed are never replaced here
+        ImportCsv_Silent = ImportCsvFile(kind, path, False)
+    'Free the records of the file
+        ClearCsvResult
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Return the outcome
+        Exit Function
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+Failed:
+    'Return the error as the outcome and free the records of the file
+        ImportCsv_Silent = "RESULT=FAILED; error=" & Err.Description
+        ClearCsvResult
+
+End Function
+
+Public Sub ImportDeltaCsv()
+
+'
+'------------------------------------------------------------------------------
+'                         IMPORT THE DELTA CSV FILE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Asks for a Delta CSV file and stages it on Import_Delta.
+'
+' WHY THIS EXISTS
+'   Each kind of file has its own command, which takes no argument.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Calls ImportCsvAsked with the kind.
+'
+' ERROR POLICY
+'   None of its own: ImportCsvAsked shows an error as a message.
+'
+' DEPENDENCIES
+'   ImportCsvAsked.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RUN
+'------------------------------------------------------------------------------
+    'Import a file of the kind
+        ImportCsvAsked "Delta"
+
+End Sub
+
+Public Sub ImportVegaCsv()
+
+'
+'------------------------------------------------------------------------------
+'                          IMPORT THE VEGA CSV FILE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Asks for a Vega CSV file and stages it on Import_Vega.
+'
+' WHY THIS EXISTS
+'   Each kind of file has its own command, which takes no argument.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Calls ImportCsvAsked with the kind.
+'
+' ERROR POLICY
+'   None of its own: ImportCsvAsked shows an error as a message.
+'
+' DEPENDENCIES
+'   ImportCsvAsked.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RUN
+'------------------------------------------------------------------------------
+    'Import a file of the kind
+        ImportCsvAsked "Vega"
+
+End Sub
+
+Public Sub ImportCurvatureCsv()
+
+'
+'------------------------------------------------------------------------------
+'                       IMPORT THE CURVATURE CSV FILE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Asks for a Curvature CSV file and stages it on Import_Curvature.
+'
+' WHY THIS EXISTS
+'   Each kind of file has its own command, which takes no argument.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Calls ImportCsvAsked with the kind.
+'
+' ERROR POLICY
+'   None of its own: ImportCsvAsked shows an error as a message.
+'
+' DEPENDENCIES
+'   ImportCsvAsked.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RUN
+'------------------------------------------------------------------------------
+    'Import a file of the kind
+        ImportCsvAsked "Curvature"
+
+End Sub
+
+Public Sub ImportDrcCsv()
+
+'
+'------------------------------------------------------------------------------
+'                          IMPORT THE DRC CSV FILE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Asks for a DRC CSV file and stages it on Import_DRC.
+'
+' WHY THIS EXISTS
+'   Each kind of file has its own command, which takes no argument.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Calls ImportCsvAsked with the kind.
+'
+' ERROR POLICY
+'   None of its own: ImportCsvAsked shows an error as a message.
+'
+' DEPENDENCIES
+'   ImportCsvAsked.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RUN
+'------------------------------------------------------------------------------
+    'Import a file of the kind
+        ImportCsvAsked "DRC"
+
+End Sub
+
+Public Sub ImportDrcSecCsv()
+
+'
+'------------------------------------------------------------------------------
+'                        IMPORT THE DRC_SEC CSV FILE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Asks for a DRC_SEC CSV file, the securitizations of the DRC, and stages it on
+'   Import_DRC_SEC.
+'
+' WHY THIS EXISTS
+'   Each kind of file has its own command, which takes no argument.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Calls ImportCsvAsked with the kind.
+'
+' ERROR POLICY
+'   None of its own: ImportCsvAsked shows an error as a message.
+'
+' DEPENDENCIES
+'   ImportCsvAsked.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RUN
+'------------------------------------------------------------------------------
+    'Import a file of the kind
+        ImportCsvAsked "DRC_SEC"
+
+End Sub
+
+Public Sub ImportRraoCsv()
+
+'
+'------------------------------------------------------------------------------
+'                          IMPORT THE RRAO CSV FILE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Asks for a RRAO CSV file and stages it on Import_RRAO.
+'
+' WHY THIS EXISTS
+'   Each kind of file has its own command, which takes no argument.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Calls ImportCsvAsked with the kind.
+'
+' ERROR POLICY
+'   None of its own: ImportCsvAsked shows an error as a message.
+'
+' DEPENDENCIES
+'   ImportCsvAsked.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RUN
+'------------------------------------------------------------------------------
+    'Import a file of the kind
+        ImportCsvAsked "RRAO"
+
+End Sub
+
+Private Sub ImportCsvAsked(ByVal kind As String)
+
+'
+'------------------------------------------------------------------------------
+'                 ASK FOR A CSV FILE AND STAGE IT
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Asks for a CSV file of a kind, stages it and says what happened.
+'
+' WHY THIS EXISTS
+'   The six import commands differ by the kind only. A person confirms here, and
+'   nowhere else, that rows changed since their last load are replaced (#526).
+'
+' INPUTS
+'   kind
+'     Kind of file: Delta, Vega, Curvature, DRC, DRC_SEC or RRAO
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Does nothing in silent mode. Asks for the file; a cancelled dialog ends the
+'   command. Reads the file and stages it. When the staging sheet has changes since
+'   its last load, asks whether to replace them, with No as the default answer: on
+'   Yes it stages the file already read, on No the rows stay. Shows the staging
+'   sheet and one message: the records staged, the first ten findings of the file,
+'   or why nothing was loaded.
+'
+' ERROR POLICY
+'   Does not raise: an error is shown as a message. The staging sheet is then as it
+'   was before the command.
+'
+' DEPENDENCIES
+'   ImportCsvFile, StageCsvRead, StagingSheetName, ImportFindingsText (CORE_Staging);
+'   ClearCsvResult (CORE_CsvReader); GoToSheet; APP_NAME.
+'
+' NOTES
+'   The message boxes use numbers for their buttons and icons: 308 is vbYesNo +
+'   vbExclamation + the second button as the default, and 6 is vbYes.
+'
+' UPDATED
+'   2026-12-14
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.ImportCsvAsked"
+    Const RESULT_LOADED         As String = "RESULT=LOADED"     'Start of the outcome of a staged file
+    Const RESULT_REFUSED        As String = "RESULT=REFUSED"    'Start of the outcome when the rows changed
+    Const MAX_FINDINGS          As Long = 10                    'Findings listed in the message
+
+    Dim Picked                  As Variant      'Path of the file, or False when the dialog is cancelled
+    Dim Outcome                 As String       'Outcome of the import, as one text
+    Dim Findings                As String       'First findings of the file, one per line
+    Dim SheetName               As String       'Staging sheet of the kind
+
+'------------------------------------------------------------------------------
+' ASK FOR THE FILE
+'------------------------------------------------------------------------------
+    'A silent run opens no dialog
+        If mSilent Then Exit Sub
+    'Ask for the file; a cancelled dialog ends the command
+        Picked = Application.GetOpenFilename("CSV files (*.csv), *.csv", , "Import the " & kind & " CSV file")
+        If VarType(Picked) = vbBoolean Then Exit Sub
+
+'------------------------------------------------------------------------------
+' STAGE THE FILE
+'------------------------------------------------------------------------------
+    'Route errors to the handler
+        On Error GoTo Failed
+    'Read the file and stage it, unless the rows of the sheet changed
+        SheetName = StagingSheetName(kind)
+        Outcome = ImportCsvFile(kind, CStr(Picked), False)
+    'Rows that changed are replaced only when the person says so
+        If Left$(Outcome, Len(RESULT_REFUSED)) = RESULT_REFUSED Then
+            GoToSheet SheetName
+            If MsgBox(SheetName & " has changes since its last load. Replace its rows with the rows of the file?", _
+                308, APP_NAME) <> 6 Then
+                ClearCsvResult
+                Exit Sub
+            End If
+            Outcome = StageCsvRead(kind, CStr(Picked))
+        End If
+
+'------------------------------------------------------------------------------
+' SAY WHAT HAPPENED
+'------------------------------------------------------------------------------
+    'Take the first findings, then free the records of the file
+        Findings = ImportFindingsText(MAX_FINDINGS)
+        ClearCsvResult
+    'Show the staging sheet and the outcome
+        GoToSheet SheetName
+        If Left$(Outcome, Len(RESULT_LOADED)) <> RESULT_LOADED Then
+            MsgBox "The file was not loaded: its structure is not the one of a " & kind & " CSV file." & _
+                vbCrLf & vbCrLf & Findings, vbCritical, APP_NAME
+        ElseIf Len(Findings) > 0 Then
+            MsgBox "The file is on " & SheetName & ". It has findings to correct:" & _
+                vbCrLf & vbCrLf & Findings, vbExclamation, APP_NAME
+        Else
+            MsgBox "The file is on " & SheetName & ".", vbInformation, APP_NAME
+        End If
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Leave before the handler
+        Exit Sub
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+Failed:
+    'Say why the import failed and free the records of the file
+        MsgBox "Import failed: " & Err.Description, vbCritical, APP_NAME
+        ClearCsvResult
+
+End Sub
 
 Public Sub GoToSheet(ByVal sheetName As String)
 
@@ -2603,7 +3294,8 @@ Private Function ExecuteRun() As Boolean
 '     - loads the parameters, runs SBM, DRC and RRAO, each on the rows of its
 '     input sheets that ReadInputRows returns, writes Out_Buckets and
 '     Out_RiskClass (WriteSbmBucketOutput, WriteSbmRiskClassOutput) after the
-'     SBM and Out_DRC (WriteDrcOutput) after the DRC, calculates the total
+'     SBM, Out_DRC (WriteDrcOutput) after the DRC and Out_DRC_SEC
+'     (WriteDrcSecOutput) after the securitization DRC, calculates the total
 '     (RunTotal), writes Out_Summary and Results (WriteSummaryOutput,
 '     WriteResultsOutput) and writes the lines of the log to the Log sheet
 '     (WriteLog)
@@ -2643,7 +3335,7 @@ Private Function ExecuteRun() As Boolean
     Dim ErrorNumber             As Long          'Primary error; 0 for none
     Dim ErrorDescription        As String        'Description of the primary error
     Dim ParameterTables         As Variant       'Tables of Control and the P_* sheets
-    Dim InputRows               As Variant       'Rows of In_DRC, then of In_RRAO, read for their calculation module
+    Dim InputRows               As Variant       'Rows of In_DRC, In_DRC_SEC and In_RRAO, read for their calculation module
     Dim InputCount              As Long          'Number of those rows
     Dim DeltaRows               As Variant       'Rows of In_Delta
     Dim DeltaCount              As Long          'Number of those rows
@@ -2683,6 +3375,9 @@ Private Function ExecuteRun() As Boolean
         InputRows = ReadInputRows(SH_IN_DRC, DRC_INPUT_COLUMNS, InputCount)
         RunDRC InputRows, InputCount
         WriteDrcOutput
+        InputRows = ReadInputRows(SH_IN_DRC_SEC, DRC_SEC_INPUT_COLUMNS, InputCount)
+        RunDrcSec InputRows, InputCount
+        WriteDrcSecOutput
         InputRows = ReadInputRows(SH_IN_RRAO, RRAO_INPUT_COLUMNS, InputCount)
         RunRRAO InputRows, InputCount
     'Calculate the total, write the summary and the results and record the status

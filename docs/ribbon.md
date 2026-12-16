@@ -3,7 +3,8 @@
 Every workbook has an **FRTB-ASA** ribbon tab (#353, #346): the commands of the
 sheet buttons, and the commands the reference template has on its tab that this
 workbook can offer, **Validate inputs**, **Load sample data**, **Reset
-parameters**, **Export results** and a **Go to** menu of every sheet. The
+parameters**, **Export results** and a **Go to** menu of every sheet, and
+**Clear inputs** (#516). The
 buttons stay on the sheets, so a workbook still works where a policy removes
 custom UI. The committed template carries the part (`tools/ribbon_template.py`
 writes it when `tools/build_template.py` builds the template), and Excel's
@@ -21,10 +22,11 @@ the custom UI part, this table and `M_Main` disagree.
 
 | Control | Id | Type | Callback | Calls | Enabled | Screen tip |
 | --- | --- | --- | --- | --- | --- | --- |
-| Run FRTB-SA | `btnRun` | button | `Ribbon_Run` | `RunFRTB` | while idle (`Ribbon_IsIdle`) | Run FRTB-SA |
+| Run FRTB-ASA | `btnRun` | button | `Ribbon_Run` | `RunFRTB` | while idle (`Ribbon_IsIdle`) | Run FRTB-ASA |
 | Validate inputs | `btnValidate` | button | `Ribbon_Validate` | `ValidateInputs` | while idle (`Ribbon_IsIdle`) | Validate inputs |
 | Clear outputs | `btnClear` | button | `Ribbon_Clear` | `ClearOutputs` | while idle (`Ribbon_IsIdle`) | Clear outputs |
 | Load sample data | `btnSample` | button | `Ribbon_LoadSample` | `LoadSampleDataAsked` | while idle (`Ribbon_IsIdle`) | Load sample data |
+| Clear inputs | `btnClearInputs` | button | `Ribbon_ClearInputs` | `ClearInputsAsked` | while idle (`Ribbon_IsIdle`) | Clear inputs |
 | Reset parameters | `btnReset` | button | `Ribbon_ResetParams` | `ResetParametersAsked` | while idle (`Ribbon_IsIdle`) | Reset parameters |
 | Export results | `btnExport` | button | `Ribbon_Export` | `ExportResults` | while idle (`Ribbon_IsIdle`) | Export results |
 | Run regression test | `btnTest` | button | `Ribbon_Test` | `Test_RunRegression` | while idle (`Ribbon_IsIdle`) | Run regression test |
@@ -41,6 +43,15 @@ What the new commands do:
 - **Load sample data** and **Reset parameters** overwrite what a person may
   have typed, so they ask first (`LoadSampleDataAsked`, `ResetParametersAsked`)
   and then run `M_Setup.LoadSampleData` or `M_Setup.ResetParameters`.
+- **Clear inputs** (`ClearInputsAsked`, #516) asks first and then runs
+  `ClearInputs`: `M_Setup.ClearInputData` rebuilds the six input sheets
+  without a row, so every row below the headers goes, also below the 200
+  pre-formatted rows, and the headers, their notes, the formats and the data
+  validation are as in a new workbook; then the outputs are emptied as
+  **Clear outputs** does, because their results belong to rows that are gone.
+  `Control` and the `P_*` sheets are not touched. A portfolio of one's own
+  starts here: a sample row left on a sheet is valid input, and a run adds it
+  to the result. **Load sample data** brings the sample back.
 - **Export results** (`ExportResults`) copies `Results`, the `Out_*` sheets and
   `Log`, from column B, as values with their formats and column widths, into a
   new macro-free workbook named `K-FRTB-ASA results YYYY-MM-DD HHMMSS.xlsx`
@@ -50,8 +61,8 @@ What the new commands do:
 ### The Go to menu
 
 The menu `mnuGoTo` (image `goto`) lists every sheet in the order and the
-sections of the navigation bar: Start, Inputs, Parameters, Outputs, Tests and
-reference. Each entry is a button whose `tag` is the sheet name and whose
+sections of the navigation bar: Start, Inputs, CSV import, Parameters, Outputs,
+Tests and reference. Each entry is a button whose `tag` is the sheet name and whose
 callback, `Ribbon_GoTo`, calls `GoToSheet` with that tag. `tests/test_ribbon.py`
 fails when the menu and the sheets of the bar differ.
 
@@ -69,6 +80,7 @@ disagree.
 | `btnValidate` | `validate` | a clipboard with a tick | `validate.svg`, `validate.png` |
 | `btnClear` | `clear` | an eraser over a line | `clear.svg`, `clear.png` |
 | `btnSample` | `sample` | a table | `sample.svg`, `sample.png` |
+| `btnClearInputs` | `clearinputs` | a table with a cross in its rows | `clearinputs.svg`, `clearinputs.png` |
 | `btnReset` | `reset` | a circular arrow | `reset.svg`, `reset.png` |
 | `btnExport` | `export` | an arrow out of a tray | `export.svg`, `export.png` |
 | `btnTest` | `test` | a checklist with three ticks | `test.svg`, `test.png` |
@@ -103,7 +115,7 @@ screen. To change an icon, edit the `.svg` and render it again at 64 px.
   `Saved` flag of the workbook back, so that it is not a change that asks to be
   saved. The acceptance check
   `NAVIGATION` toggles the bar and reads column A, the shapes and the first
-  button of all 23 sheets after each call.
+  button of every sheet after each call.
 - **Production build:** `-Production` leaves out `TEST_Regression`, so **Run
   regression test** has no macro there, as the sheet button has none.
 
@@ -141,7 +153,7 @@ runs most of this itself, in a stage after the builds:
 | --- | --- |
 | `BUILD_RIBBON` | `Build-Workbook.ps1 -Ribbon -RunTests` exits 0, and the file carries the part with the control ids of `src\ribbon\customUI14.xml`, its icons, the relationship and the VBA project |
 | `RIBBON_CALLBACKS` | In Excel, `Ribbon_ToggleNav` hides and shows the navigation bar and `Ribbon_Clear` changes `Results`; the callbacks ignore their control, so the check passes the workbook in its place |
-| `RIBBON_COMMANDS` | In Excel, `ValidateInputs_Silent` ends the `Log` with `RUN-VALIDATION-FINISHED` and leaves `Results` as it was, `ExportResultsTo` writes the file it is given, and `GoToSheet` opens `P_COM`; the two commands that ask first need a person |
+| `RIBBON_COMMANDS` | In Excel, `ValidateInputs_Silent` ends the `Log` with `RUN-VALIDATION-FINISHED` and leaves `Results` as it was, `ExportResultsTo` writes the file it is given, `GoToSheet` opens `P_COM`, and `ClearInputs` leaves the six input sheets with their headers and no row and `Results` without figures, after which `LoadSampleData` and a run give the sample total again; the three commands that ask first need a person |
 | `RIBBON_KEPT_BY_EXCEL` | After Excel opened and saved the workbook, the file still carries the part, its icons, its relationship and the VBA project |
 | `RIBBON_ROUND_TRIP` | The exported modules of the workbook with the tab equal the source |
 | `RIBBON_SYNC` | The modules synchronize into a copy, and the part is still there |
