@@ -497,6 +497,12 @@ Unreleased describe integrated work, not a published version.
 
 ### Fixed
 
+- The workflow that removes milestones from pull requests runs again on every pull request event
+  (#470). Since December 4, 2026 GitHub blocks `pull_request_target` in public repositories by
+  default, so each event ended in a startup failure and only the daily run removed a milestone, up
+  to a day later. A repository Actions policy now allows `pull_request_target`, `push`, `schedule`
+  and `workflow_dispatch` for `.github/workflows/pr-milestones.yml` only;
+  `docs/REPOSITORY_SETTINGS.md` records it and `docs/CI.md` explains the cause.
 - The Excel check no longer leaves an Excel instance open after `ACCEPTANCE`, `PICTURES`,
   `SHEET_PICTURES` and `RIBBON_CALLBACKS` (#514). Each of these stages kept a sheet or a cell in a
   variable of `tools/Check-FRTB-Excel.ps1` (`$ws`; `$girr` and `$cell`; `$sheet`; `$resultsSheet`,
