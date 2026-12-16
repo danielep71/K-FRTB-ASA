@@ -132,8 +132,8 @@ $amountTolerance = 0.01
 $script:results = New-Object System.Collections.Generic.List[object]
 # Instances that had not ended ten seconds after Quit, until they end (#571)
 $script:lateQuits = New-Object System.Collections.Generic.List[object]
-$script:lastExcelStarted = $null
-$script:lastCollection = $null
+# Each Excel the script started and each collection of Close-Excel, with its time
+$script:comEvents = New-Object System.Collections.Generic.List[object]
 
 function Get-Timestamp {
     $now = [DateTimeOffset]::Now
@@ -283,7 +283,7 @@ function New-Excel {
     # for this instance only, ForceDisable runs none
     param([int]$Security)
     $null = Write-LateQuits
-    $script:lastExcelStarted = Get-Date
+    $script:comEvents.Add([pscustomobject]@{ What = 'Excel started'; At = Get-Date })
     $excel = New-Object -ComObject Excel.Application
     $excel.DisplayAlerts = $false
     $excel.AutomationSecurity = $Security
@@ -317,16 +317,20 @@ function Write-LateQuits {
             $process = $late.Process
             if (-not $process.HasExited) { $late.Seen = Get-Date; continue }
             $event = @(Get-Event -SourceIdentifier $late.Source -ErrorAction SilentlyContinue) | Select-Object -First 1
-            $ended = if ($null -ne $event) {
-                'at ' + $event.TimeGenerated.ToString('HH:mm:ss.fff') + (' ({0:0.0} s after Quit)' -f ($event.TimeGenerated - $late.Quit).TotalSeconds)
+            # Only what happened between the Quit and the exit can have ended it;
+            # without the exit event, the exit is known only to have come before now
+            if ($null -ne $event) {
+                $exit = $event.TimeGenerated
+                $ended = 'at ' + $exit.ToString('HH:mm:ss.fff') + (' ({0:0.0} s after Quit)' -f ($exit - $late.Quit).TotalSeconds)
             } else {
-                'between ' + $late.Seen.ToString('HH:mm:ss.fff') + ' and ' + (Get-Date).ToString('HH:mm:ss.fff')
+                $exit = Get-Date
+                $ended = 'between ' + $late.Seen.ToString('HH:mm:ss.fff') + ' and ' + $exit.ToString('HH:mm:ss.fff')
             }
-            $next = if ($null -ne $script:lastExcelStarted -and $script:lastExcelStarted -gt $late.Quit) {
-                $script:lastExcelStarted.ToString('HH:mm:ss.fff') } else { 'none' }
-            $collected = if ($null -ne $script:lastCollection -and $script:lastCollection.At -gt $late.Quit) {
-                $script:lastCollection.At.ToString('HH:mm:ss.fff') + ' after ' + $script:lastCollection.Stage } else { 'none' }
-            Write-Log "EXCEL_QUIT_LATE=$($late.Stage), process $($process.Id) ended $ended; Quit at $($late.Quit.ToString('HH:mm:ss.fff')); last Excel started since: $next; last collection since: $collected"
+            $before = 'none'
+            foreach ($com in $script:comEvents) {
+                if ($com.At -gt $late.Quit -and $com.At -le $exit) { $before = $com.What + ' at ' + $com.At.ToString('HH:mm:ss.fff') }
+            }
+            Write-Log "EXCEL_QUIT_LATE=$($late.Stage), process $($process.Id) ended $ended; Quit at $($late.Quit.ToString('HH:mm:ss.fff')); last COM event of the script before the exit: $before"
             Unregister-Event -SourceIdentifier $late.Source -ErrorAction SilentlyContinue
             Remove-Event -SourceIdentifier $late.Source -ErrorAction SilentlyContinue
             [void]$script:lateQuits.Remove($late)
@@ -362,7 +366,7 @@ function Close-Excel {
     [System.GC]::WaitForPendingFinalizers()
     [System.GC]::Collect()
     [System.GC]::WaitForPendingFinalizers()
-    $script:lastCollection = [pscustomobject]@{ Stage = $Stage; At = Get-Date }
+    $script:comEvents.Add([pscustomobject]@{ What = "collection after $Stage"; At = Get-Date })
     if ($processId -gt 0) {
         $process = Get-Process -Id $processId -ErrorAction SilentlyContinue
         if ($null -ne $process -and -not $process.WaitForExit(10000)) {

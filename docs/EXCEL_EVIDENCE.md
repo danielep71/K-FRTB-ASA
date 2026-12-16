@@ -335,7 +335,7 @@ fifth is not explained. When the check closes an instance, it now releases every
 object its variables hold, and the log line `EXCEL_NOT_QUIT` names a stage whose
 instance is still running ten seconds later. The check then follows that instance,
 and `EXCEL_QUIT_LATE` gives the time it ended, from its exit event, with the last
-Excel the script started and the last collection of `Close-Excel` before it, or
+Excel start or `Close-Excel` collection of the script between the `Quit` and the exit, or
 says that it was still running at the end of the run (#571). Two stages of the full
 profile still log it, and the cause is not known. The instance of `SHEET_PICTURES`
 ended 166 to 168 seconds after `Quit`, a few seconds after the instance of
