@@ -14,13 +14,15 @@ authoritative for:
 
 The [workbook guide](workbook-guide.md) owns building, updating and the round
 trip. [Validation](validation.md) owns what the other checks show. The remaining
-Excel review of the ASA prototype (v0.2.0) was #206. Five sessions are
-recorded: a run on `323260b`
+Excel review of the ASA prototype (v0.2.0) was #206. These sessions are
+recorded under `docs/evidence`: a run on `323260b`
 ([record](evidence/2026-10-31-excel-run-323260b.md)) and the unattended check
 on `1badef1` ([record](evidence/2026-11-12-excel-check-1badef1.md)), on
 `308cbc6` ([record](evidence/2026-11-15-excel-check-308cbc6.md)) and on
 `27eb55a` ([record](evidence/2026-11-20-excel-check-27eb55a.md)), on
 `a7fa207` ([record](evidence/2026-11-20-excel-check-a7fa207.md)), on
+`15bcf82` ([record](evidence/2026-11-20-excel-check-15bcf82.md)), the only one
+with a failed check, on
 `6777292` ([record](evidence/2026-11-26-excel-check-6777292.md)), on
 `6b10581` ([record](evidence/2026-11-28-excel-check-6b10581.md)), on
 `425b49a` ([record](evidence/2026-12-04-excel-check-425b49a.md)), on

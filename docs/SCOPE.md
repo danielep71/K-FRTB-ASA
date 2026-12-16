@@ -14,7 +14,7 @@ committed macro-free template and independent Python reference.
 The setup branch release/v0.0.1 was deleted after the closeout; its history
 is on main. No functional release or regulatory certification has been
 published. The prototype has run in LibreOffice Calc VBA-compatibility mode,
-and two desktop Excel sessions are recorded on one host. The run on
+and desktop Excel sessions are recorded on one host. The run on
 `323260b` ([Excel run](evidence/2026-10-31-excel-run-323260b.md)) covers both
 builds, both compilations, the regression test and both round trips. The
 unattended check `tools\Check-FRTB-Excel.cmd` (#274) on `1badef1`

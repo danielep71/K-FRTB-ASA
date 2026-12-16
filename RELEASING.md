@@ -25,7 +25,7 @@ Before it, no version was tagged. v0.1.0, first named v0.0.1, is the
 **repository setup baseline**: labels, governance, settings, forms, CI and
 traffic analytics. It is not a working or regulatory-validated calculator.
 v0.2.0 is the Excel/VBA **ASA prototype**; its LibreOffice evidence exists,
-and four desktop Excel sessions are recorded on one host: a run with both
+and desktop Excel sessions are recorded on one host, among them a run with both
 round trips on `323260b` ([Excel run](docs/evidence/2026-10-31-excel-run-323260b.md))
 and the unattended check `tools\Check-FRTB-Excel.cmd` (#274) on `1badef1`,
 21 of 21 PASS ([Excel check](docs/evidence/2026-11-12-excel-check-1badef1.md)),
