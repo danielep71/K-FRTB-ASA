@@ -363,6 +363,13 @@ function Close-Excel {
     [System.GC]::WaitForPendingFinalizers()
     [System.GC]::Collect()
     [System.GC]::WaitForPendingFinalizers()
+    # A wrapper no variable holds, such as a sheet of a loop over the sheets, is
+    # released only in this thread, and the runtime defers that: Excel stayed
+    # open for up to three minutes, until the script next used COM (#571).
+    # Release them now
+    [System.Runtime.InteropServices.Marshal]::CleanupUnusedObjectsInCurrentContext()
+    [System.GC]::Collect()
+    [System.GC]::WaitForPendingFinalizers()
     $script:lastCollection = [pscustomobject]@{ Stage = $Stage; At = Get-Date }
     if ($processId -gt 0) {
         $process = Get-Process -Id $processId -ErrorAction SilentlyContinue
