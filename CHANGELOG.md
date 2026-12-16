@@ -133,6 +133,13 @@ Unreleased describe integrated work, not a published version.
   the floored and capped maturity (`--diagnostic`), the sample matches at every level but that
   `S_b`. On the invalid-row variant, the engine divides only the GIRR tenor weights by sqrt(2)
   (MAR21.44) and takes the first credit quality of BANK_A (#142): two interpretations I keep.
+- The full Excel check of `b5186f0`, the merge of #560 into main, through the self-hosted runner
+  ([record](docs/evidence/2026-12-16-excel-check-b5186f0.md), #564): 37 of 37 PASS, with
+  `RIBBON_TAB_SHOWN` not run by design and the Trust Center error path not requested. Excel
+  reproduces the sample total 3,308,488.78 and the variant's 3,491,900.75 of the reference with
+  the securitizations, the regression test passes its 76 items, and both round trips find the 24
+  and 16 modules of the commit, with the CSV and staging modules. The run does not import a CSV
+  file (#529).
 - The full Excel check of `10734ba` through the self-hosted runner, the first of the EU CRR3
   engine ([record](docs/evidence/2026-12-14-excel-check-10734ba.md), #487): 37 of 37 PASS, with
   `RIBBON_TAB_SHOWN` not run by design and the Trust Center error path not requested. Excel
