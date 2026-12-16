@@ -158,9 +158,11 @@ function Stop-NotStarted {
 }
 
 function Release-Com {
+    # Every reference the wrapper holds, not one: the same sheet read twice
+    # is one wrapper that counts two (#514)
     param($Object)
     if ($null -ne $Object) {
-        try { [void][System.Runtime.InteropServices.Marshal]::ReleaseComObject($Object) } catch { }
+        try { [void][System.Runtime.InteropServices.Marshal]::FinalReleaseComObject($Object) } catch { }
     }
 }
 
@@ -283,12 +285,52 @@ function New-Excel {
     return $excel
 }
 
+function Get-ExcelProcessId {
+    # The process of an Excel instance, from its main window; 0 when unknown
+    param($Excel)
+    if ($null -eq $Excel) { return 0 }
+    try {
+        if (-not ('KFrtbAsa.ExcelWindow' -as [type])) {
+            Add-Type -Namespace KFrtbAsa -Name ExcelWindow -MemberDefinition `
+                '[DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);'
+        }
+        $processId = [uint32]0
+        [void][KFrtbAsa.ExcelWindow]::GetWindowThreadProcessId([IntPtr][long]$Excel.Hwnd, [ref]$processId)
+        return [int]$processId
+    } catch {
+        return 0
+    }
+}
+
 function Close-Excel {
-    param($Excel, $Workbook)
-    if ($null -ne $Workbook) { try { $Workbook.Close($false) } catch { }; Release-Com $Workbook }
-    if ($null -ne $Excel) { try { $Excel.Quit() } catch { }; Release-Com $Excel }
+    # Close the workbook and quit Excel. The process ends only once nothing
+    # holds a COM object of it: a sheet or a cell that a variable of this
+    # script still held kept the instance open after Quit (#514). Only one
+    # Excel at a time runs inside this script, so every COM object a script
+    # variable holds is of the one that closes, and all are released. An
+    # instance still running ten seconds later is logged with its stage;
+    # the end of the run closes it (#509)
+    param($Excel, $Workbook, [string]$Stage)
+    $processId = Get-ExcelProcessId $Excel
+    if ($null -ne $Workbook) { try { $Workbook.Close($false) } catch { } }
+    if ($null -ne $Excel) { try { $Excel.Quit() } catch { } }
+    Release-Com $Workbook
+    Release-Com $Excel
+    foreach ($variable in @(Get-Variable -Scope Script | Where-Object { $_.Value -is [System.__ComObject] })) {
+        Release-Com $variable.Value
+        $variable.Value = $null
+    }
+    # Twice: a wrapper whose finalizer runs in the first pass is collected in the second
     [System.GC]::Collect()
     [System.GC]::WaitForPendingFinalizers()
+    [System.GC]::Collect()
+    [System.GC]::WaitForPendingFinalizers()
+    if ($processId -gt 0) {
+        $process = Get-Process -Id $processId -ErrorAction SilentlyContinue
+        if ($null -ne $process -and -not $process.WaitForExit(10000)) {
+            Write-Log "EXCEL_NOT_QUIT=$Stage, process $processId still running ten seconds after Quit"
+        }
+    }
 }
 
 function Invoke-Macro {
@@ -574,7 +616,7 @@ try {
     $probe = New-Object -ComObject Excel.Application
     $excelVersion = [string]$probe.Version
     Write-Log "EXCEL=$excelVersion $([string]$probe.Build)"
-    Close-Excel $probe $null
+    Close-Excel $probe $null 'EXCEL_VERSION'
 } catch {
     Stop-NotStarted "Excel could not be started: $($_.Exception.Message)"
 }
@@ -705,7 +747,7 @@ try {
     } catch {
         Add-Result 'ACCEPTANCE' 'FAIL' "stopped: $($_.Exception.Message)"
     } finally {
-        Close-Excel $excel $workbook
+        Close-Excel $excel $workbook 'ACCEPTANCE'
     }
 
     # The full profile only: the pictures, the builds, the Trust Center check and the synchronization
@@ -741,7 +783,7 @@ try {
     } catch {
         Add-Result 'PICTURES' 'FAIL' "stopped: $($_.Exception.Message)"
     } finally {
-        Close-Excel $excel $workbook
+        Close-Excel $excel $workbook 'PICTURES'
     }
 
     # Every sheet, before and after a sample run, for the review of #206.
@@ -772,7 +814,7 @@ try {
     } catch {
         Add-Result 'SHEET_PICTURES' 'FAIL' "stopped: $($_.Exception.Message)"
     } finally {
-        Close-Excel $excel $workbook
+        Close-Excel $excel $workbook 'SHEET_PICTURES'
     }
 
     # ------------------------------------------------------------ 3. builds
@@ -889,7 +931,7 @@ try {
         } catch {
             Add-Result 'RIBBON_CALLBACKS' 'FAIL' "stopped: $($_.Exception.Message)"
         } finally {
-            Close-Excel $excel $workbook
+            Close-Excel $excel $workbook 'RIBBON_CALLBACKS'
         }
         if (Test-Path -LiteralPath $savedCopy) {
             $check = Test-RibbonPart $savedCopy $ribbonIds $ribbonImages
@@ -965,7 +1007,7 @@ try {
             $excel = New-Excel $msoAutomationSecurityForceDisable
             $workbook = $excel.Workbooks.Open($copy, 0, $true)
             $calculationBefore = [int]$excel.Calculation
-        } finally { Close-Excel $excel $workbook }
+        } finally { Close-Excel $excel $workbook "SYNC_$($mode.ToUpperInvariant()) (calculation mode before)" }
         $code = Invoke-Tool "sync-$($mode.ToLowerInvariant()).log" @('-File', 'tools\Sync-FRTB-VBA.ps1',
                             '-WorkbookPath', $copy, '-RepoRoot', $repoRoot, '-Mode', $mode)
         $excel = $null; $workbook = $null
@@ -988,7 +1030,7 @@ try {
             Add-Result "SYNC_$($mode.ToUpperInvariant())" $(if ($ok) { 'PASS' } else { 'FAIL' }) $detail
         } catch {
             Add-Result "SYNC_$($mode.ToUpperInvariant())" 'FAIL' "exit code $code; check stopped: $($_.Exception.Message)"
-        } finally { Close-Excel $excel $workbook }
+        } finally { Close-Excel $excel $workbook "SYNC_$($mode.ToUpperInvariant())" }
     }
 
     Assert-TimeLeft
@@ -1011,7 +1053,7 @@ try {
         $stamp = (Get-Item -LiteralPath $copy).LastWriteTimeUtc
         $code = Invoke-Tool 'sync-failure.log' @('-File', 'tools\Sync-FRTB-VBA.ps1', '-WorkbookPath', $copy,
                                                 '-RepoRoot', $repoRoot, '-Mode', 'Development')
-    } finally { Close-Excel $locker $locked }
+    } finally { Close-Excel $locker $locked 'SYNC_FAILURE' }
     $safety = @(Get-ChildItem -LiteralPath $syncDir -Filter 'sync-development.pre-vba-sync.*.xlsm' -ErrorAction SilentlyContinue)
     $unchanged = ((Get-Item -LiteralPath $copy).LastWriteTimeUtc -eq $stamp)
     $ok = ($code -eq 1) -and ($safety.Count -ge 1) -and $unchanged

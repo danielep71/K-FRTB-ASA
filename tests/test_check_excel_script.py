@@ -139,6 +139,32 @@ def test_the_excel_the_run_left_open_is_closed_at_the_end():
     assert text.index("$excelBefore = @(Get-Process -Name EXCEL") < text.rindex("} finally {")
 
 
+def test_closing_an_excel_releases_every_com_object_the_script_holds():
+    # A sheet or a cell a script variable still held kept its Excel open after
+    # Quit (#514): Close-Excel quits, then releases every COM object of a script
+    # variable, collects twice and logs an instance that did not end, by stage
+    text = script_text()
+    close = text.split("function Close-Excel {", 1)[1].split("\n}", 1)[0]
+    assert "param($Excel, $Workbook, [string]$Stage)" in close
+    assert close.index("Get-ExcelProcessId $Excel") < close.index("$Excel.Quit()")
+    assert close.index("$Excel.Quit()") < close.index("Get-Variable -Scope Script")
+    sweep = close.split("Get-Variable -Scope Script", 1)[1]
+    assert "-is [System.__ComObject]" in sweep and "Release-Com $variable.Value" in sweep
+    assert "$variable.Value = $null" in sweep
+    assert close.count("[System.GC]::Collect()") == 2
+    assert close.count("[System.GC]::WaitForPendingFinalizers()") == 2
+    assert "WaitForExit(10000)" in close and 'Write-Log "EXCEL_NOT_QUIT=$Stage' in close
+    release = text.split("function Release-Com {", 1)[1].split("\n}", 1)[0]
+    assert "FinalReleaseComObject($Object)" in release and "]::ReleaseComObject(" not in release
+    process = text.split("function Get-ExcelProcessId {", 1)[1].split("\n}", 1)[0]
+    assert "GetWindowThreadProcessId" in process and "$Excel.Hwnd" in process
+    # every instance the script starts is closed with the name of its stage
+    calls = re.findall(r"Close-Excel \$\w+ \$\w+(.*)", text)
+    assert len(calls) == 8
+    assert all(re.match(r"\s+['\"]\S", rest) for rest in calls), calls
+    assert text.count("New-Excel $msoAutomation") == 7
+
+
 def test_a_timed_out_launcher_is_stopped_with_its_processes():
     text = script_text()
     stop = text.split("function Stop-TimedOutLauncher {", 1)[1].split("\n}", 1)[0]

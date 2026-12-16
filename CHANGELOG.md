@@ -497,6 +497,15 @@ Unreleased describe integrated work, not a published version.
 
 ### Fixed
 
+- The Excel check no longer leaves an Excel instance open after `ACCEPTANCE`, `PICTURES`,
+  `SHEET_PICTURES` and `RIBBON_CALLBACKS` (#514). Each of these stages kept a sheet or a cell in a
+  variable of `tools/Check-FRTB-Excel.ps1` (`$ws`; `$girr` and `$cell`; `$sheet`; `$resultsSheet`,
+  `$logSheet` and `$inputSheet`), and Excel does not end while a COM object of it is held, so `Quit`
+  left the instance running: one in the smoke profile, which runs only the acceptance stage in the
+  script, and four in the full profile on `b5186f0`, until the end of the run closed them (#509).
+  The full check of `10734ba` counted five; the fifth is not explained. `Close-Excel`
+  now releases every COM object a variable of the script holds, wholly, collects twice, and logs
+  `EXCEL_NOT_QUIT` with the stage when the instance is still running ten seconds after `Quit`.
 - The website page and the documents no longer understate the Excel evidence (#515). `index.html`
   said that one desktop Excel run is recorded, `docs/EXCEL_EVIDENCE.md` that five sessions are,
   without the record of `15bcf82` in its list, and `RELEASING.md`, `docs/SCOPE.md`, `docs/CI.md`

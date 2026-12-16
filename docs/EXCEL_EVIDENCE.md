@@ -326,7 +326,16 @@ Each Excel it starts is its own instance. After 60 minutes, a watchdog
 closes the Excel instances started by automation during the run. When the run
 ends, also after a failure, it forces the instances it started that are still
 open to close, and the log line `EXCEL_LEFT_OPEN` counts them (#509). An Excel
-the operator opens is never closed. The zip and the evidence bundle hold local paths and the
+the operator opens is never closed. Excel ends only once nothing holds a COM
+object of it: until #514 the stages `ACCEPTANCE`, `PICTURES`, `SHEET_PICTURES`
+and `RIBBON_CALLBACKS` kept a sheet or a cell in a variable of the script, so
+their instance did not end after `Quit`: one in the smoke profile and four in
+the full one on `b5186f0`. The full check of `10734ba` counted five, and the
+fifth is not explained. When the check closes an instance, it now releases every COM
+object its variables hold, and the log line `EXCEL_NOT_QUIT` names a stage whose
+instance is still running ten seconds later. An instance that a tool such as
+`Build-Workbook.ps1` or `Sync-FRTB-VBA.ps1` leaves open gets no such line; only
+`EXCEL_LEFT_OPEN` counts it. The zip and the evidence bundle hold local paths and the
 computer's name: send them privately, not to a public issue. The validator
 covers the recorded bundle only. The acceptance results are the operator's
 evidence for #28, #72 and #85, and a dated record cites them.
