@@ -130,6 +130,9 @@ $sheetPictureColumns = 26
 $pictureAttempts = 4
 $amountTolerance = 0.01
 $script:results = New-Object System.Collections.Generic.List[object]
+# Instances that had not ended thirty seconds after Quit, until they end (#571)
+$script:lateQuits = New-Object System.Collections.Generic.List[object]
+$script:lastExcelStarted = $null
 
 function Get-Timestamp {
     $now = [DateTimeOffset]::Now
@@ -278,6 +281,8 @@ function New-Excel {
     # A new Excel instance; Low enables the macros of the workbooks it opens
     # for this instance only, ForceDisable runs none
     param([int]$Security)
+    Write-LateQuits
+    $script:lastExcelStarted = Get-Date
     $excel = New-Object -ComObject Excel.Application
     $excel.DisplayAlerts = $false
     $excel.AutomationSecurity = $Security
@@ -302,6 +307,23 @@ function Get-ExcelProcessId {
     }
 }
 
+function Write-LateQuits {
+    # An instance that had not ended thirty seconds after Quit: when it ended,
+    # and when the next Excel started, to find what kept it alive (#571)
+    foreach ($late in $script:lateQuits.ToArray()) {
+        $process = $late.Process
+        try { $process.Refresh() } catch { }
+        if (-not $process.HasExited) { continue }
+        $ended = $process.ExitTime
+        $next = if ($null -ne $script:lastExcelStarted -and $script:lastExcelStarted -gt $late.Quit) {
+            $script:lastExcelStarted.ToString('HH:mm:ss.fff') } else { 'none yet' }
+        Write-Log ("EXCEL_QUIT_LATE={0}, process {1} ended at {2}, {3:0.0} s after Quit at {4}; next Excel started at {5}" -f `
+                   $late.Stage, $process.Id, $ended.ToString('HH:mm:ss.fff'), ($ended - $late.Quit).TotalSeconds,
+                   $late.Quit.ToString('HH:mm:ss.fff'), $next)
+        [void]$script:lateQuits.Remove($late)
+    }
+}
+
 function Close-Excel {
     # Close the workbook and quit Excel. The process ends only once nothing
     # holds a COM object of it: a sheet or a cell that a variable of this
@@ -312,9 +334,11 @@ function Close-Excel {
     # one that has just saved a large workbook can take more than ten
     # (#569). The end of the run closes it (#509)
     param($Excel, $Workbook, [string]$Stage)
+    Write-LateQuits
     $processId = Get-ExcelProcessId $Excel
     if ($null -ne $Workbook) { try { $Workbook.Close($false) } catch { } }
     if ($null -ne $Excel) { try { $Excel.Quit() } catch { } }
+    $quitAt = Get-Date
     Release-Com $Workbook
     Release-Com $Excel
     foreach ($variable in @(Get-Variable -Scope Script | Where-Object { $_.Value -is [System.__ComObject] })) {
@@ -330,6 +354,7 @@ function Close-Excel {
         $process = Get-Process -Id $processId -ErrorAction SilentlyContinue
         if ($null -ne $process -and -not $process.WaitForExit(30000)) {
             Write-Log "EXCEL_NOT_QUIT=$Stage, process $processId still running thirty seconds after Quit"
+            $script:lateQuits.Add([pscustomobject]@{ Stage = $Stage; Process = $process; Quit = $quitAt })
         }
     }
 }
@@ -1103,6 +1128,10 @@ try {
     Stop-Job $watchdog -ErrorAction SilentlyContinue
     Remove-Job $watchdog -Force -ErrorAction SilentlyContinue
     # No Excel of the run outlives it (#509)
+    try { Write-LateQuits } catch { }
+    foreach ($late in $script:lateQuits.ToArray()) {
+        Write-Log "EXCEL_QUIT_LATE=$($late.Stage), process $($late.Process.Id) still running at the end of the run"
+    }
     try {
         $closedAtEnd = Stop-ExcelLeftOpen $excelBefore
         if ($closedAtEnd -gt 0) { Write-Log "EXCEL_LEFT_OPEN=$closedAtEnd, closed at the end of the run" }

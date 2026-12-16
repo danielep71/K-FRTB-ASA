@@ -165,6 +165,26 @@ def test_closing_an_excel_releases_every_com_object_the_script_holds():
     assert text.count("New-Excel $msoAutomation") == 7
 
 
+def test_an_excel_that_did_not_quit_is_followed_until_it_ends():
+    # #571: an instance still running thirty seconds after Quit is kept, and the
+    # log says when it ended and when the next Excel started; one still running
+    # at the end of the run is named before the run closes it
+    text = script_text()
+    late = text.split("function Write-LateQuits {", 1)[1].split("\n}", 1)[0]
+    assert "$process.HasExited" in late and "$process.ExitTime" in late
+    assert "EXCEL_QUIT_LATE=" in late and "$script:lastExcelStarted" in late
+    assert "[void]$script:lateQuits.Remove($late)" in late
+    new = text.split("function New-Excel {", 1)[1].split("\n}", 1)[0]
+    assert new.index("Write-LateQuits") < new.index("$script:lastExcelStarted = Get-Date") \
+        < new.index("New-Object -ComObject Excel.Application")
+    close = text.split("function Close-Excel {", 1)[1].split("\n}", 1)[0]
+    assert close.index("Write-LateQuits") < close.index("$Excel.Quit()") < close.index("$quitAt = Get-Date")
+    assert close.index('Write-Log "EXCEL_NOT_QUIT=$Stage') < close.index("$script:lateQuits.Add(")
+    end = text.split("# No Excel of the run outlives it (#509)", 1)[1]
+    assert end.index("Write-LateQuits") < end.index("still running at the end of the run") \
+        < end.index("Stop-ExcelLeftOpen $excelBefore")
+
+
 def test_a_timed_out_launcher_is_stopped_with_its_processes():
     text = script_text()
     stop = text.split("function Stop-TimedOutLauncher {", 1)[1].split("\n}", 1)[0]
