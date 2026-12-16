@@ -1554,6 +1554,8 @@ Private Function StagedText(ByVal value As Variant) As String
 '   CStr follows the settings of the computer for a number that is not whole: a comma
 '   it writes is not a number of the format, so the value is a finding, never a
 '   different number.
+'   An error is compared through the text CStr makes of it, such as "Error 2042":
+'   Excel stops with a type mismatch when Select Case compares two error values.
 '
 ' UPDATED
 '   2026-12-16
@@ -1563,6 +1565,7 @@ Private Function StagedText(ByVal value As Variant) As String
 ' DECLARE
 '------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_Staging.StagedText"
+    Dim ErrorText               As String       'Text CStr makes of an error value
 
 '------------------------------------------------------------------------------
 ' RETURN VALUE
@@ -1571,18 +1574,20 @@ Private Function StagedText(ByVal value As Variant) As String
         If IsEmpty(value) Then
             StagedText = vbNullString
         ElseIf IsError(value) Then
-            Select Case value
-                Case CVErr(2042)
+            'Compare the text of the error: Excel refuses to compare two errors
+                ErrorText = CStr(value)
+            Select Case ErrorText
+                Case CStr(CVErr(2042))
                     StagedText = "#N/A"
-                Case CVErr(2007)
+                Case CStr(CVErr(2007))
                     StagedText = "#DIV/0!"
-                Case CVErr(2029)
+                Case CStr(CVErr(2029))
                     StagedText = "#NAME?"
-                Case CVErr(2000)
+                Case CStr(CVErr(2000))
                     StagedText = "#NULL!"
-                Case CVErr(2036)
+                Case CStr(CVErr(2036))
                     StagedText = "#NUM!"
-                Case CVErr(2023)
+                Case CStr(CVErr(2023))
                     StagedText = "#REF!"
                 Case Else
                     StagedText = "#VALUE!"
