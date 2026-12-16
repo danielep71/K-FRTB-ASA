@@ -320,6 +320,14 @@ Offline fixtures exercise pagination, actual issue refusal, idempotence, the
 read-back, the summary and error propagation against the workflow's inline
 implementation.
 
+GitHub blocks `pull_request_target` in public repositories by default. From
+December 4, 2026 every PR event of this workflow ended in a startup failure
+before any job ran, and only the daily run removed PR milestones (#470). A
+repository [Actions policy](REPOSITORY_SETTINGS.md#actions-policy) now allows
+this workflow, and only this one, its four events: `pull_request_target`,
+`push`, `schedule` and `workflow_dispatch`. A trigger added to the workflow
+needs the same event in that policy, or its runs fail at startup.
+
 Default-branch activation is required. My October 27 instruction
 to apply this rule to past and future PRs is recorded in #104; focused policy
 PRs activated it on main and synchronized release/v0.1.0. This activation does
