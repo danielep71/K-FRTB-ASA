@@ -490,6 +490,8 @@ Unreleased describe integrated work, not a published version.
 
 ### Fixed
 
+- The figures of the social preview in `docs/assets/README.md` are those of the image again (#558):
+  total 3,308,489, with the DRC of the securitizations, in place of the 2,910,216 before them.
 - A whole staged record can be sorted on a staging sheet (#541). Excel refuses a sort on a protected
   sheet when the range has a locked cell, and the `CSV line` column was locked; it is now unlocked
   and filled as the other columns of the table from the first staged row down. The line is in the

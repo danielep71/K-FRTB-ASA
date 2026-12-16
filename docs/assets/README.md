@@ -9,10 +9,11 @@ engine or replace the [methodology](../methodology.md).
 `FRTB_social_preview.html`.
 Its figures are the results of the synthetic sample portfolio with the
 default parameters and settings under the EU CRR3, as the independent
-reference gives them and the VBA run reproduces: total 2,910,216; SBM
-2,937,971 in the low scenario, the binding one, and 2,644,174 after the 0.9
-multiplier; DRC 188,543; RRAO 77,500. The three parts on the image are rounded
-to the unit, so they add up to the total within one unit.
+reference gives them and the VBA run reproduces: total 3,308,489; SBM
+3,048,781 in the low scenario, the binding one, and 2,743,903 after the 0.9
+multiplier; DRC 487,086, of which 188,543 for non-securitizations and 298,543
+for securitizations; RRAO 77,500. The three parts on the image are rounded to
+the unit, so they add up to the total within one unit.
 
 `python3 tools/social_preview.py`, which the repository check runs, fails when
 a figure of the HTML, the width of a scenario bar or the version is not the
