@@ -6334,7 +6334,7 @@
               "caption": "Source",
               "type": "text",
               "unit": "",
-              "meaning": "The sheet and row of the finding, such as `In_Delta row 7`; the sheet alone for a finding about an obligor or a parameter table; `RunFRTB` or `ValidateInputs` for the lines of the run",
+              "meaning": "The sheet and row of the finding, such as `In_Delta row 7` or, in a validation of the staged rows, `Import_Delta row 12`; the sheet alone for a finding about an obligor or a parameter table; `RunFRTB`, `ValidateInputs` or `ValidateStaging` for the lines of the run",
               "blank": "Never"
             },
             {
@@ -6358,7 +6358,7 @@
               "caption": "Reference",
               "type": "text",
               "unit": "",
-              "meaning": "The `ID` of the row; the obligor for a finding about an obligor; the key for a key that a parameter table repeats",
+              "meaning": "The `ID` of the row; the obligor for a finding about an obligor; the key for a key that a parameter table repeats. In a validation of the staged rows, a finding about a staged row is a link to its cell, shown as the `ID` of the row, or as the address of the cell when the row has no `ID`",
               "blank": "When the row has no `ID`, and on the lines of the run"
             },
             {
@@ -6374,7 +6374,7 @@
               "caption": "Field",
               "type": "text",
               "unit": "",
-              "meaning": "The caption of the input column the finding is about",
+              "meaning": "The caption of the input column the finding is about, which is also its column in the CSV file",
               "blank": "On the lines of the run"
             },
             {
@@ -6382,11 +6382,11 @@
               "caption": "Origin",
               "type": "code",
               "unit": "",
-              "meaning": "The part of the code before its first hyphen: `SBM`, `DRC`, `RRAO`, `PARAM` or `RUN`",
+              "meaning": "`IMPORT` for a finding of a validation of the staged rows, whatever its code; otherwise the part of the code before its first hyphen: `SBM`, `DRC`, `RRAO`, `PARAM` or `RUN`",
               "blank": "Never"
             }
           ],
-          "rows": "One line per finding, in the order the run meets them: the start of the run, the parameter tables, `In_Delta`, `In_Vega`, `In_Curvature`, `In_DRC` row by row and then obligor by obligor, `In_RRAO`, and the end of the run",
+          "rows": "One line per finding, in the order the run meets them: the start of the run, the parameter tables, `In_Delta`, `In_Vega`, `In_Curvature`, `In_DRC` row by row and then obligor by obligor, `In_RRAO`, and the end of the run. A validation of the staged rows lists the findings of the fields of every staging sheet first, then those of the rules in the same order",
           "items": []
         }
       ]
@@ -6451,6 +6451,46 @@
       "when": "The validation stopped, as a run would",
       "messages": [
         "Error {number}: {description}"
+      ]
+    },
+    {
+      "code": "IMPORT-VALIDATION-STARTED",
+      "level": "INFO",
+      "source": "ValidateStaging",
+      "procedure": "M_Main.ExecuteStagingValidation",
+      "when": "First line of a validation of the staged rows",
+      "messages": [
+        "{product} {version} validation of the staged rows started"
+      ]
+    },
+    {
+      "code": "IMPORT-VALIDATION-FINISHED",
+      "level": "INFO",
+      "source": "ValidateStaging",
+      "procedure": "M_Main.ExecuteStagingValidation",
+      "when": "Last line of a validation of the staged rows that reached the end, with its outcome line (`docs/csv/CSV_CONTRACT.md`). Nothing reaches the input sheets",
+      "messages": [
+        "{outcome}; nothing was copied to the input sheets"
+      ]
+    },
+    {
+      "code": "IMPORT-VALIDATION-FAILED",
+      "level": "ERROR",
+      "source": "ValidateStaging",
+      "procedure": "M_Main.ExecuteStagingValidation",
+      "when": "The validation of the staged rows stopped: a sheet could not be read or written. No status was changed",
+      "messages": [
+        "Error {number}: {description}"
+      ]
+    },
+    {
+      "code": "IMPORT-PARAMETERS",
+      "level": "ERROR",
+      "source": "Parameters",
+      "procedure": "CORE_Staging.ValidateStagedRows",
+      "when": "A parameter or a setting that would stop a run stops the rules of the run in a validation of the staged rows: every staging sheet with rows is `INVALID`",
+      "messages": [
+        "{error}; the staged rows were not checked against the rules of the run"
       ]
     },
     {

@@ -1,4 +1,4 @@
-"""The staging step of the CSV import (#526)."""
+"""The staging step of the CSV import (#526) and the validation of the staged rows (#527)."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ from conftest import require_libreoffice  # noqa: E402
 STAGING = ROOT / "src" / "modules" / "CORE_Staging.bas"
 TEST_MODULE = ROOT / "tests" / "modules" / "TEST_Staging.bas"
 MACRO = "TEST_Staging.Test_Staging_Report"
-CHECKS = 195
+CHECKS = 277
 KINDS = {"Delta": "Import_Delta", "Vega": "Import_Vega", "Curvature": "Import_Curvature", "DRC": "Import_DRC",
          "DRC_SEC": "Import_DRC_SEC", "RRAO": "Import_RRAO"}
 
@@ -61,9 +61,18 @@ def test_the_silent_import_never_replaces_edited_rows() -> None:
     assert "StageCsvRead" not in body
 
 
+def test_the_silent_validation_shows_no_dialog() -> None:
+    """ValidateStaging_Silent returns the outcome as one text; the command alone shows messages (#527)."""
+    main = (ROOT / "src" / "modules" / "M_Main.bas").read_text(encoding="cp1252")
+    body = main[main.index("Public Function ValidateStaging_Silent("):main.index("Public Sub ValidateStaging(")]
+    assert "ExecuteStagingValidation()" in body
+    assert "MsgBox" not in body
+
+
 def test_the_staging_sheets_are_built_and_the_staging_is_checked(tmp_path: Path,
                                                                  monkeypatch: pytest.MonkeyPatch) -> None:
-    """TEST_Staging stages small files in LibreOffice and checks every cell, the block, the status and the rollback."""
+    """TEST_Staging stages small files in LibreOffice and checks every cell, the block, the status and the rollback,
+    then validates staged rows: the outcome, the statuses, the lines of Log, the marks and what makes it out of date."""
     require_libreoffice()
     files = tmp_path / "files"
     files.mkdir()
@@ -81,6 +90,9 @@ def test_the_staging_sheets_are_built_and_the_staging_is_checked(tmp_path: Path,
         ws = book[sheet]
         assert [ws.cell(row, 3).value for row in range(5, 10)] == ["File", "Loaded", "Records", "Status", "Fingerprint"]
         assert ws["D8"].value == "EMPTY", sheet
+        # The fingerprint of the last validation has its label, and an emptied sheet has none (#527)
+        assert ws["E9"].value == "Validation", sheet
+        assert ws["F9"].value is None, sheet
         assert ws["C11"].value == "CSV line", sheet
         # A cleared row keeps the text format of its cells, and no value
         assert all(cell.value is None for row in ws.iter_rows(min_row=12) for cell in row), sheet

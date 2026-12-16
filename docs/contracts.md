@@ -1262,15 +1262,15 @@ Written by `CORE_Output.WriteLog`.
 | Column | Caption | Key | Type | Unit | Meaning | Blank |
 | --- | --- | --- | --- | --- | --- | --- |
 | C | Level | `Level` | Code | — | `INFO`, `WARN` or `ERROR` | Never |
-| D | Source | `Source` | Text | — | The sheet and row of the finding, such as `In_Delta row 7`; the sheet alone for a finding about an obligor or a parameter table; `RunFRTB` or `ValidateInputs` for the lines of the run | Never |
+| D | Source | `Source` | Text | — | The sheet and row of the finding, such as `In_Delta row 7` or, in a validation of the staged rows, `Import_Delta row 12`; the sheet alone for a finding about an obligor or a parameter table; `RunFRTB`, `ValidateInputs` or `ValidateStaging` for the lines of the run | Never |
 | E | Message | `Message` | Text | — | The finding in words | Never |
 | F | Row | `Row` | Number | Sheet row | The sheet row of the finding | When the finding is not about one row |
-| G | Reference | `Reference` | Text | — | The `ID` of the row; the obligor for a finding about an obligor; the key for a key that a parameter table repeats | When the row has no `ID`, and on the lines of the run |
+| G | Reference | `Reference` | Text | — | The `ID` of the row; the obligor for a finding about an obligor; the key for a key that a parameter table repeats. In a validation of the staged rows, a finding about a staged row is a link to its cell, shown as the `ID` of the row, or as the address of the cell when the row has no `ID` | When the row has no `ID`, and on the lines of the run |
 | H | Code | `Code` | Code | — | The rule, one of the codes of this document | Never |
-| I | Field | `Field` | Text | — | The caption of the input column the finding is about | On the lines of the run |
-| J | Origin | `Origin` | Code | — | The part of the code before its first hyphen: `SBM`, `DRC`, `RRAO`, `PARAM` or `RUN` | Never |
+| I | Field | `Field` | Text | — | The caption of the input column the finding is about, which is also its column in the CSV file | On the lines of the run |
+| J | Origin | `Origin` | Code | — | `IMPORT` for a finding of a validation of the staged rows, whatever its code; otherwise the part of the code before its first hyphen: `SBM`, `DRC`, `RRAO`, `PARAM` or `RUN` | Never |
 
-One line per finding, in the order the run meets them: the start of the run, the parameter tables, `In_Delta`, `In_Vega`, `In_Curvature`, `In_DRC` row by row and then obligor by obligor, `In_RRAO`, and the end of the run.
+One line per finding, in the order the run meets them: the start of the run, the parameter tables, `In_Delta`, `In_Vega`, `In_Curvature`, `In_DRC` row by row and then obligor by obligor, `In_RRAO`, and the end of the run. A validation of the staged rows lists the findings of the fields of every staging sheet first, then those of the rules in the same order.
 
 ## Log codes
 
@@ -1336,6 +1336,10 @@ Every code the run writes to `Code` on the `Log`. The rule of a code is in the t
 | `RUN-VALIDATION-STARTED` | INFO | ValidateInputs | First line of **Validate inputs** | `{product} {version} input validation started` |
 | `RUN-VALIDATION-FINISHED` | INFO | ValidateInputs | Last line of a validation that reached the end. It applies the rules of the run and calculates nothing | `Validated with {errors} error(s) and {warnings} warning(s); nothing was calculated` |
 | `RUN-VALIDATION-FAILED` | ERROR | ValidateInputs | The validation stopped, as a run would | `Error {number}: {description}` |
+| `IMPORT-VALIDATION-STARTED` | INFO | ValidateStaging | First line of a validation of the staged rows | `{product} {version} validation of the staged rows started` |
+| `IMPORT-VALIDATION-FINISHED` | INFO | ValidateStaging | Last line of a validation of the staged rows that reached the end, with its outcome line (`docs/csv/CSV_CONTRACT.md`). Nothing reaches the input sheets | `{outcome}; nothing was copied to the input sheets` |
+| `IMPORT-VALIDATION-FAILED` | ERROR | ValidateStaging | The validation of the staged rows stopped: a sheet could not be read or written. No status was changed | `Error {number}: {description}` |
+| `IMPORT-PARAMETERS` | ERROR | Parameters | A parameter or a setting that would stop a run stops the rules of the run in a validation of the staged rows: every staging sheet with rows is `INVALID` | `{error}; the staged rows were not checked against the rules of the run` |
 | `PARAM-DUPLICATE-KEY` | WARN | The parameter sheet | A key repeats in the first column of a `Code \| Value` table: the first value is used. `Reference` is the key and `Field` is `Code` | `Duplicate key ignored in [{table}]: {key}` |
 
 ## Empty and failed states

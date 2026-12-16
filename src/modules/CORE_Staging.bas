@@ -10,12 +10,14 @@ Option Private Module
 ' PURPOSE
 '   Stages a CSV input file: writes the records the reader holds, as text, on the
 '   staging sheet of their kind, keeps a fingerprint of the staged rows and tells
-'   whether they changed since their load.
+'   whether they changed since their load. Validates the staged rows of all the kinds
+'   against the format of the file and the rules of the run.
 '
 ' WHY THIS EXISTS
 '   The import has three steps: read, validate and commit. This module is the write of
-'   the first one. The rows of a file are seen and corrected on a staging sheet before
-'   any of them reaches an input sheet (#526).
+'   the first one and the second one. The rows of a file are seen and corrected on a
+'   staging sheet before any of them reaches an input sheet (#526), and checked there
+'   (#527).
 '
 ' INPUTS
 '   None at module level
@@ -30,7 +32,10 @@ Option Private Module
 '   the records are staged. StageCsvRead writes the records the reader holds: the new
 '   rows are built in memory first, the cells are set to text before the values are
 '   written, every cell is read back and compared with the file, and on any error the
-'   rows and the block of before are put back.
+'   rows and the block of before are put back. ValidateStagedRows checks the staged rows
+'   of every kind, logs the findings on their staging sheet, marks their cells, sets
+'   VALID or INVALID and keeps the fingerprint of what it judged; a later change of the
+'   staged rows, of an input sheet or of a parameter makes the status OUT OF DATE.
 '
 ' ERROR POLICY
 '   A finding of the file is an outcome, not an error. An unknown kind, a missing
@@ -42,7 +47,8 @@ Option Private Module
 '   CORE_Config for the sheet names, the layout of a staging sheet and the statuses;
 '   CORE_Sheet for sheet access, formatting and the write windows; CORE_CsvReader for
 '   the records and the findings; CORE_CsvSchema for the kinds and their columns;
-'   CORE_Util for ERR_APP.
+'   CORE_Util for ERR_APP and the log; CORE_Input and CORE_Params for the input rows and
+'   the parameters; CORE_SBM, CORE_DRC and CORE_RRAO for the rules of the run.
 '
 ' NOTES
 '   The fingerprint is kept in a cell of the block above the table, which is locked on
@@ -67,16 +73,19 @@ Option Private Module
 '   after a check of its rows.
 '   StagingHasEdits, StagingFingerprint, StagedRowCount: the rows of a staging sheet
 '   against their last load.
+'   StagingRefusal, ValidateStagedRows, StagingValidationCurrent: the validation of the
+'   staged rows, why it cannot run, and whether it still holds.
 '   ImportFindingsText: the findings of the file read last, as lines of a message.
 '   FailNextStagingWrite: makes the next write fail, for the test of the rollback.
 '
 ' STATE OWNERSHIP
 '   Owns whether the next write must fail (mFailNextWrite), which a test sets and the
 '   next write clears. The staged rows and the block above them live on the staging
-'   sheets; the records of a file live in CORE_CsvReader.
+'   sheets; the records of a file live in CORE_CsvReader. The fingerprint of the last
+'   validation lives on every staging sheet that held rows then.
 '
 ' UPDATED
-'   2026-12-14
+'   2026-12-16
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -637,7 +646,7 @@ Public Function StagingStatus(ByVal kind As String) As String
 
 End Function
 
-Public Function RefreshStagingStatus(ByVal kind As String) As String
+Public Function RefreshStagingStatus(ByVal kind As String, Optional ByVal validationPrint As Variant) As String
 
 '
 '------------------------------------------------------------------------------
@@ -655,26 +664,34 @@ Public Function RefreshStagingStatus(ByVal kind As String) As String
 '   kind
 '     Kind of file, as in CSV_KINDS
 '
+'   validationPrint
+'     Optional. The fingerprint of what a validation judges now (ValidationFingerprint),
+'     when the caller has it; it is computed when needed otherwise
+'
 ' RETURNS
 '   The status after the check.
 '
 ' BEHAVIOR
-'   Rows that differ from their last load make the status EDITED. Rows that are the same
-'   again leave EDITED: the status becomes LOADED when a file is named above the table and
-'   EMPTY when none is. Any other status stays as it is. The cell is written only when
-'   the status changes.
+'   A VALID or INVALID status becomes OUT OF DATE when anything a validation judges
+'   changed since the validation (#527); OUT OF DATE stays until the next validation or
+'   load. For any other status, rows that differ from their last load make the status
+'   EDITED, and rows that are the same again leave EDITED: the status becomes LOADED
+'   when a file is named above the table and EMPTY when none is. Any other status stays
+'   as it is. The cell is written only when the status changes.
 '
 ' ERROR POLICY
-'   Raises what StagingSheetOf, SheetChanged and SetStatus raise.
+'   Raises what StagingSheetOf, SheetChanged, ValidationFingerprint and SetStatus raise.
 '
 ' DEPENDENCIES
-'   StagingSheetOf, SheetChanged, SetStatus; TableCell (CORE_Sheet).
+'   StagingSheetOf, SheetChanged, ValidationFingerprint, SetStatus; TableCell
+'   (CORE_Sheet).
 '
 ' NOTES
-'   None
+'   A validation judges the rows as they are, edited or not, so a VALID status does not
+'   look at their last load.
 '
 ' UPDATED
-'   2026-12-14
+'   2026-12-16
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -684,14 +701,25 @@ Public Function RefreshStagingStatus(ByVal kind As String) As String
 
     Dim TargetSheet             As Object       'Staging sheet of the kind
     Dim Status                  As String       'Status after the check
+    Dim CurrentPrint            As String       'Fingerprint of what a validation judges now
 
 '------------------------------------------------------------------------------
 ' CHECK THE ROWS
 '------------------------------------------------------------------------------
-    'Read the status, then follow the rows
+    'Read the status; a validation is out of date once anything it judged changed
         Set TargetSheet = StagingSheetOf(kind)
         Status = CStr(TableCell(TargetSheet, STAGING_STATUS_ROW, 2).Value)
-        If SheetChanged(TargetSheet, kind) Then
+        If StrComp(Status, STAGING_VALID, BINARY_COMPARE) = 0 Or StrComp(Status, STAGING_INVALID, BINARY_COMPARE) = 0 Then
+            If IsMissing(validationPrint) Then
+                CurrentPrint = ValidationFingerprint()
+            Else
+                CurrentPrint = CStr(validationPrint)
+            End If
+            If StrComp(CStr(TableCell(TargetSheet, STAGING_MARK_ROW, STAGING_CHECK_COLUMN).Value), CurrentPrint, _
+                BINARY_COMPARE) <> 0 Then Status = STAGING_OUT_OF_DATE
+        ElseIf StrComp(Status, STAGING_OUT_OF_DATE, BINARY_COMPARE) = 0 Then
+    'Otherwise follow the rows
+        ElseIf SheetChanged(TargetSheet, kind) Then
             Status = STAGING_EDITED
         ElseIf StrComp(Status, STAGING_EDITED, BINARY_COMPARE) = 0 Then
             If Len(CStr(TableCell(TargetSheet, STAGING_FILE_ROW, 2).Value)) > 0 Then
@@ -1001,6 +1029,1451 @@ Private Function SheetChanged(ByVal ws As Object, ByVal kind As String) As Boole
             UsedRows = LastUsedRow(ws) - STAGING_FIRST_DATA_ROW + 1
             If UsedRows > 0 Then SheetChanged = RowsHaveFormula(ws, ColumnCount, UsedRows)
         End If
+
+End Function
+
+'
+'------------------------------------------------------------------------------
+'
+'                        THE VALIDATION OF THE STAGED ROWS
+'
+'------------------------------------------------------------------------------
+'
+
+Public Function StagingRefusal() As String
+
+'
+'------------------------------------------------------------------------------
+'                   TELL WHY THE STAGED ROWS CANNOT BE VALIDATED
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns why a validation of the staged rows would check nothing, or an empty text.
+'
+' WHY THIS EXISTS
+'   A validation refuses before it writes anything: when no staging sheet holds a row,
+'   and when a staged cell holds a formula, which would be judged by its result and
+'   not by what was entered (#527).
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   "nothing is staged", "<sheet> holds a formula", or an empty text when the rows can
+'   be validated.
+'
+' BEHAVIOR
+'   Asks every staging sheet, in the order of CSV_KINDS, whether a cell of its table
+'   down to the last used row is a formula, then counts the rows of all of them.
+'
+' ERROR POLICY
+'   Raises what StagingSheetOf raises.
+'
+' DEPENDENCIES
+'   StagingSheetOf, ColumnsOf, LastUsedRow, RowsHaveFormula, ReadStagedRows; CSV_KINDS,
+'   CSV_LIST_SEPARATOR (CORE_CsvSchema); STAGING_FIRST_DATA_ROW (CORE_Config).
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-16
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Staging.StagingRefusal"
+
+    Dim Kinds                   As Variant      'Kinds of file
+    Dim KindIndex               As Long         'Kind being asked
+    Dim TargetSheet             As Object       'Its staging sheet
+    Dim UsedRows                As Long         'Rows of its table down to the last used row
+    Dim RowValues               As Variant      'Rows of its table
+    Dim RowTotal                As Long         'Rows of all the tables
+
+'------------------------------------------------------------------------------
+' ASK THE SHEETS
+'------------------------------------------------------------------------------
+    'A formula refuses the validation; no row anywhere refuses it too
+        Kinds = Split(CSV_KINDS, CSV_LIST_SEPARATOR)
+        For KindIndex = LBound(Kinds) To UBound(Kinds)
+            Set TargetSheet = StagingSheetOf(CStr(Kinds(KindIndex)))
+            UsedRows = LastUsedRow(TargetSheet) - STAGING_FIRST_DATA_ROW + 1
+            If UsedRows > 0 Then
+                If RowsHaveFormula(TargetSheet, ColumnsOf(CStr(Kinds(KindIndex))), UsedRows) Then
+                    StagingRefusal = TargetSheet.Name & " holds a formula"
+                    Exit Function
+                End If
+            End If
+            RowTotal = RowTotal + ReadStagedRows(TargetSheet, ColumnsOf(CStr(Kinds(KindIndex))), RowValues)
+        Next KindIndex
+        If RowTotal = 0 Then StagingRefusal = "nothing is staged"
+
+End Function
+
+Public Function ValidateStagedRows() As String
+
+'
+'------------------------------------------------------------------------------
+'                         VALIDATE THE STAGED ROWS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Checks the rows of every staging sheet against the format of the file and against
+'   the rules of the run, logs the findings, marks their cells and sets the status of
+'   each staging sheet that holds rows.
+'
+' WHY THIS EXISTS
+'   The second step of the import (#527): a staged row that a run would skip is found
+'   before the commit (#528) puts it on an input sheet.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   One line:
+'     - RESULT=VALID; errors=0; warnings=W; rows=N when no staged row has an error
+'     - RESULT=INVALID; errors=K; warnings=W; rows=N; first=CODE|Sheet!Cell otherwise,
+'       with the first error: its staged cell, its staging sheet alone for a finding
+'       about several rows, or "-" for a finding of the parameters
+'   W and K count the warnings and the errors of the staged rows; N counts the staged
+'   rows of all the sheets.
+'
+' BEHAVIOR
+'   In order:
+'     - reads the rows of each staging sheet as text, with the line of each row
+'     - checks every value with the checks of a field of a file
+'       (CORE_CsvReader.CheckStagedFields): each finding is an ERROR line
+'     - reads and loads the parameters as a run does; a parameter that stops a run is
+'       one ERROR line, IMPORT-PARAMETERS, on every sheet with rows, and no rule of the
+'       run is applied
+'     - otherwise gives the rows without a finding of their fields to the rules of the
+'       run, as Validate inputs does: ValidateSBM, RunDRC and RunDrcSec with
+'       validateOnly, RunRRAO; a sheet without rows gives none. Each ERROR and WARN
+'       line they log about an input sheet is moved to its staging sheet
+'       (RewriteLogLine)
+'     - takes the marks of the last validation off every staging sheet and marks the
+'       cell of each finding, with the fail fill for an error and the warning fill for
+'       a warning
+'     - sets VALID or INVALID on each sheet with rows, and keeps on it the fingerprint
+'       of the validation; on a sheet without rows that fingerprint is emptied
+'   A finding on a staged cell names the staging sheet and its row, has a link to its
+'   cell, ends with the line of the row in its file, or says that the row has none,
+'   and has the origin IMPORT.
+'
+' ERROR POLICY
+'   Raises what the reads, the rules and the writes raise; the log may then hold part
+'   of the findings and no status is changed.
+'
+' DEPENDENCIES
+'   StagingSheetOf, ColumnsOf, ReadStagedText, NoFlags, ParameterProblem, EngineRows,
+'   RelocateFinding, CellLink, LineNote, TableColumnOf, AddMark, UnmarkRows, MarkCells,
+'   ValidationFingerprint, SetStatus; CheckStagedFields and the accessors of the
+'   findings (CORE_CsvReader); CsvSheetName (CORE_CsvSchema); KeepLogLine, LogMessage,
+'   LogLineCount, LogLineField (CORE_Util); ValidateSBM (CORE_SBM); RunDRC, RunDrcSec
+'   (CORE_DRC); RunRRAO (CORE_RRAO).
+'
+' NOTES
+'   The caller opens the write window and empties the log, and writes the log to the
+'   Log sheet afterwards (M_Main.ExecuteStagingValidation).
+'
+'   A row with a finding of its fields is not given to the rules of the run: one of
+'   its values is not what the format allows, and the rule would judge it again.
+'
+'   The rules of the run read the staged texts as they read an input cell: a number
+'   written with a point and the flags TRUE and FALSE are accepted as text. Nothing is
+'   converted.
+'
+' UPDATED
+'   2026-12-16
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Staging.ValidateStagedRows"
+
+    Dim Kinds                   As Variant      'Kinds of file
+    Dim KindCount               As Long         'Their number
+    Dim KindIndex               As Long         'Kind being validated, from 1
+    Dim KindName                As String       'Its name
+    Dim StageSheets()           As Object       'Staging sheet of each kind
+    Dim RowCounts()             As Long         'Staged rows of each kind
+    Dim TextRows()              As Variant      'Staged values of each kind, as text
+    Dim LineRows()              As Variant      'Line of each staged row of each kind
+    Dim FlawedRows()            As Variant      'True for each staged row with a finding of its fields
+    Dim KeptRows()              As Variant      'Staged row of each row given to the rules, by kind
+    Dim ErrorCounts()           As Long         'Errors of each kind
+    Dim WarningCounts()         As Long         'Warnings of each kind
+    Dim RowText                 As Variant      'Staged values of one kind, as text
+    Dim RowLines                As Variant      'Their lines
+    Dim RowFlawed               As Variant      'Their rows with a finding of their fields
+    Dim FindingIndex            As Long         'Finding of the fields being logged
+    Dim RecordIndex             As Long         'Its row among the staged rows
+    Dim SheetRow                As Long         'Its row on the staging sheet
+    Dim TableColumn             As Long         'Its column in the table
+    Dim LinkText                As String       'Its cell, as 'Sheet'!A1
+    Dim Problem                 As String       'Why the parameters stop a run, or empty
+    Dim DeltaRows               As Variant      'Rows given to the rules of In_Delta
+    Dim DeltaCount              As Long         'Their number
+    Dim VegaRows                As Variant      'Rows given to the rules of In_Vega
+    Dim VegaCount               As Long         'Their number
+    Dim CurvatureRows           As Variant      'Rows given to the rules of In_Curvature
+    Dim CurvatureCount          As Long         'Their number
+    Dim InputRows               As Variant      'Rows given to the rules of In_DRC, In_DRC_SEC or In_RRAO
+    Dim InputCount              As Long         'Their number
+    Dim FirstLine               As Long         'First line the rules logged
+    Dim LineIndex               As Long         'Line being moved
+    Dim MarkSheets()            As Long         'Kind of each marked cell
+    Dim MarkRows()              As Long         'Row of each marked cell
+    Dim MarkColumns()           As Long         'Column of each marked cell
+    Dim MarkErrors()            As Boolean      'True for an error, False for a warning
+    Dim MarkCount               As Long         'Marked cells
+    Dim FirstFinding            As String       'First error, as CODE|Sheet!Cell
+    Dim Fingerprint             As String       'Fingerprint of the validation
+    Dim RowTotal                As Long         'Staged rows of all the kinds
+    Dim ErrorTotal              As Long         'Errors of all the kinds
+    Dim WarningTotal            As Long         'Warnings of all the kinds
+
+'------------------------------------------------------------------------------
+' READ THE STAGED ROWS
+'------------------------------------------------------------------------------
+    'Read the rows of each staging sheet as text, with their lines
+        Kinds = Split(CSV_KINDS, CSV_LIST_SEPARATOR)
+        KindCount = UBound(Kinds) - LBound(Kinds) + 1
+        ReDim StageSheets(1 To KindCount)
+        ReDim RowCounts(1 To KindCount)
+        ReDim TextRows(1 To KindCount)
+        ReDim LineRows(1 To KindCount)
+        ReDim FlawedRows(1 To KindCount)
+        ReDim KeptRows(1 To KindCount)
+        ReDim ErrorCounts(1 To KindCount)
+        ReDim WarningCounts(1 To KindCount)
+        For KindIndex = 1 To KindCount
+            KindName = CStr(Kinds(LBound(Kinds) + KindIndex - 1))
+            Set StageSheets(KindIndex) = StagingSheetOf(KindName)
+            RowCounts(KindIndex) = ReadStagedText(StageSheets(KindIndex), ColumnsOf(KindName), RowText, RowLines)
+            TextRows(KindIndex) = RowText
+            LineRows(KindIndex) = RowLines
+            RowTotal = RowTotal + RowCounts(KindIndex)
+        Next KindIndex
+
+'------------------------------------------------------------------------------
+' CHECK THE FIELDS
+'------------------------------------------------------------------------------
+    'Check every value as a field of a file; each finding is an error on its cell
+        For KindIndex = 1 To KindCount
+            If RowCounts(KindIndex) > 0 Then
+                KindName = CStr(Kinds(LBound(Kinds) + KindIndex - 1))
+                RowText = TextRows(KindIndex)
+                RowLines = LineRows(KindIndex)
+                RowFlawed = NoFlags(RowCounts(KindIndex))
+                CheckStagedFields KindName, RowText, RowLines, RowCounts(KindIndex)
+                For FindingIndex = 1 To CsvFindingCount()
+                    RecordIndex = CsvFindingRecord(FindingIndex)
+                    RowFlawed(RecordIndex) = True
+                    SheetRow = STAGING_FIRST_DATA_ROW + RecordIndex - 1
+                    TableColumn = TableColumnOf(KindName, CsvFindingColumn(FindingIndex))
+                    LinkText = CellLink(StageSheets(KindIndex), SheetRow, TableColumn)
+                    KeepLogLine "ERROR", StageSheets(KindIndex).Name & " row " & SheetRow, _
+                        CsvFindingMessage(FindingIndex) & LineNote(CLng(RowLines(RecordIndex))), SheetRow, CStr(RowText(RecordIndex, 1)), _
+                        CsvFindingCode(FindingIndex), CsvFindingColumn(FindingIndex), "IMPORT", LinkText
+                    ErrorCounts(KindIndex) = ErrorCounts(KindIndex) + 1
+                    AddMark MarkSheets, MarkRows, MarkColumns, MarkErrors, MarkCount, KindIndex, SheetRow, TableColumn, True
+                    If Len(FirstFinding) = 0 Then FirstFinding = CsvFindingCode(FindingIndex) & "|" & Replace(LinkText, "'", vbNullString)
+                Next FindingIndex
+                ClearCsvResult
+                FlawedRows(KindIndex) = RowFlawed
+            End If
+        Next KindIndex
+
+'------------------------------------------------------------------------------
+' APPLY THE RULES OF THE RUN
+'------------------------------------------------------------------------------
+    'A parameter that stops a run stops the rules: one error on every sheet with rows
+        Problem = ParameterProblem()
+        If Len(Problem) > 0 Then
+            LogMessage "ERROR", "Parameters", Problem & "; the staged rows were not checked against the rules of the run", _
+                findingCode:="IMPORT-PARAMETERS"
+            For KindIndex = 1 To KindCount
+                If RowCounts(KindIndex) > 0 Then ErrorCounts(KindIndex) = ErrorCounts(KindIndex) + 1
+            Next KindIndex
+            If Len(FirstFinding) = 0 Then FirstFinding = "IMPORT-PARAMETERS|-"
+        Else
+    'Give the rows without a finding of their fields to the rules, as Validate inputs does
+            DeltaRows = EngineRows(1, SBM_DELTA_COLUMNS, RowCounts, TextRows, FlawedRows, KeptRows, DeltaCount)
+            VegaRows = EngineRows(2, SBM_VEGA_COLUMNS, RowCounts, TextRows, FlawedRows, KeptRows, VegaCount)
+            CurvatureRows = EngineRows(3, SBM_CURV_COLUMNS, RowCounts, TextRows, FlawedRows, KeptRows, CurvatureCount)
+            FirstLine = LogLineCount() + 1
+            ValidateSBM DeltaRows, DeltaCount, VegaRows, VegaCount, CurvatureRows, CurvatureCount
+            InputRows = EngineRows(4, DRC_INPUT_COLUMNS, RowCounts, TextRows, FlawedRows, KeptRows, InputCount)
+            RunDRC InputRows, InputCount, True
+            InputRows = EngineRows(5, DRC_SEC_INPUT_COLUMNS, RowCounts, TextRows, FlawedRows, KeptRows, InputCount)
+            RunDrcSec InputRows, InputCount, True
+            InputRows = EngineRows(6, RRAO_INPUT_COLUMNS, RowCounts, TextRows, FlawedRows, KeptRows, InputCount)
+            RunRRAO InputRows, InputCount
+    'Move each line the rules logged about an input sheet to the staged row
+            For LineIndex = FirstLine To LogLineCount()
+                RelocateFinding LineIndex, Kinds, StageSheets, TextRows, LineRows, KeptRows, ErrorCounts, WarningCounts, _
+                    MarkSheets, MarkRows, MarkColumns, MarkErrors, MarkCount, FirstFinding
+            Next LineIndex
+        End If
+
+'------------------------------------------------------------------------------
+' MARK THE CELLS
+'------------------------------------------------------------------------------
+    'Take the marks of the last validation off every sheet, then mark the cell of each finding
+        For KindIndex = 1 To KindCount
+            UnmarkRows StageSheets(KindIndex), ColumnsOf(CStr(Kinds(LBound(Kinds) + KindIndex - 1))), RowCounts(KindIndex)
+        Next KindIndex
+        MarkCells StageSheets, MarkSheets, MarkRows, MarkColumns, MarkErrors, MarkCount
+
+'------------------------------------------------------------------------------
+' SET THE STATUS
+'------------------------------------------------------------------------------
+    'Set VALID or INVALID on each sheet with rows and keep the fingerprint of the validation there
+        Fingerprint = ValidationFingerprint()
+        For KindIndex = 1 To KindCount
+            If RowCounts(KindIndex) > 0 Then
+                TableCell(StageSheets(KindIndex), STAGING_MARK_ROW, STAGING_CHECK_COLUMN).Value = Fingerprint
+                If ErrorCounts(KindIndex) = 0 Then
+                    SetStatus StageSheets(KindIndex), STAGING_VALID
+                Else
+                    SetStatus StageSheets(KindIndex), STAGING_INVALID
+                End If
+            Else
+                TableCell(StageSheets(KindIndex), STAGING_MARK_ROW, STAGING_CHECK_COLUMN).ClearContents
+            End If
+            ErrorTotal = ErrorTotal + ErrorCounts(KindIndex)
+            WarningTotal = WarningTotal + WarningCounts(KindIndex)
+        Next KindIndex
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return the outcome, with the first error when there is one
+        If ErrorTotal = 0 Then
+            ValidateStagedRows = "RESULT=VALID; errors=0; warnings=" & WarningTotal & "; rows=" & RowTotal
+        Else
+            ValidateStagedRows = "RESULT=INVALID; errors=" & ErrorTotal & "; warnings=" & WarningTotal & _
+                "; rows=" & RowTotal & "; first=" & FirstFinding
+        End If
+
+End Function
+
+Public Function StagingValidationCurrent() As Boolean
+
+'
+'------------------------------------------------------------------------------
+'               TELL WHETHER THE LAST VALIDATION STILL HOLDS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns True when some staging sheet holds rows and every staging sheet with rows
+'   is VALID, after a check of what changed since the validation.
+'
+' WHY THIS EXISTS
+'   The commit (#528) puts only rows of a current validation without an error on the
+'   input sheets.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   True or False.
+'
+' BEHAVIOR
+'   Counts the rows of each staging sheet; for a sheet with rows, refreshes its status
+'   (RefreshStagingStatus) and requires VALID. The fingerprint of what a validation
+'   judges is computed once.
+'
+' ERROR POLICY
+'   Raises what StagedRowCount and RefreshStagingStatus raise.
+'
+' DEPENDENCIES
+'   StagedRowCount, RefreshStagingStatus, ValidationFingerprint; CSV_KINDS, CSV_LIST_SEPARATOR
+'   (CORE_CsvSchema); STAGING_VALID (CORE_Config).
+'
+' NOTES
+'   The status is read after the refresh: a change made since the validation reads OUT
+'   OF DATE.
+'
+' UPDATED
+'   2026-12-16
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Staging.StagingValidationCurrent"
+
+    Dim Kinds                   As Variant      'Kinds of file
+    Dim KindIndex               As Long         'Kind being asked
+    Dim CurrentPrint            As String       'Fingerprint of what a validation judges now
+
+'------------------------------------------------------------------------------
+' ASK THE SHEETS
+'------------------------------------------------------------------------------
+    'Every sheet with rows must still be VALID, and one at least must hold rows
+        Kinds = Split(CSV_KINDS, CSV_LIST_SEPARATOR)
+        For KindIndex = LBound(Kinds) To UBound(Kinds)
+            If StagedRowCount(CStr(Kinds(KindIndex))) > 0 Then
+                If Len(CurrentPrint) = 0 Then CurrentPrint = ValidationFingerprint()
+                If StrComp(RefreshStagingStatus(CStr(Kinds(KindIndex)), CurrentPrint), STAGING_VALID, BINARY_COMPARE) <> 0 Then
+                    StagingValidationCurrent = False
+                    Exit Function
+                End If
+                StagingValidationCurrent = True
+            End If
+        Next KindIndex
+
+End Function
+
+Private Function ReadStagedText( _
+    ByVal ws As Object, _
+    ByVal columnCount As Long, _
+    ByRef rowText As Variant, _
+    ByRef rowLines As Variant) As Long
+
+'
+'------------------------------------------------------------------------------
+'                    READ THE STAGED ROWS AS TEXT
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Reads the rows of a staging sheet as texts, in the column order of the file, with
+'   the line of each row.
+'
+' WHY THIS EXISTS
+'   The validation judges what the cells hold as the text of a field of a file
+'   (#527).
+'
+' INPUTS
+'   ws
+'     Staging sheet
+'
+'   columnCount
+'     Columns of its table, the line included
+'
+'   rowText
+'     Receives an array of the values (1 To rows, 1 To columnCount - 1) as texts
+'
+'   rowLines
+'     Receives an array of the line of each row (1 To rows): a whole number from 1, or
+'     0 for any other value, a row added by hand
+'
+' RETURNS
+'   The number of rows down to the last one with a value; 0 for none, and then the two
+'   arrays are not set.
+'
+' BEHAVIOR
+'   Reads the rows with ReadStagedRows and turns each value into text with StagedText.
+'   A line is a number or a text of digits, without sign or point.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   ReadStagedRows, StagedText.
+'
+' NOTES
+'   The line is read on its characters: no conversion that follows the settings of the
+'   computer.
+'
+' UPDATED
+'   2026-12-16
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Staging.ReadStagedText"
+    Const MAX_LINE_DIGITS       As Long = 9         'Digits of a line that a Long always holds
+
+    Dim RowValues               As Variant      'Rows as the sheet holds them
+    Dim RowCount                As Long         'Their number
+    Dim RowIndex                As Long         'Row being read
+    Dim ColumnIndex             As Long         'Column being read
+    Dim LineText                As String       'The line as text
+    Dim Texts                   As Variant      'The values as text
+    Dim Lines                   As Variant      'The lines
+
+'------------------------------------------------------------------------------
+' READ
+'------------------------------------------------------------------------------
+    'Read the rows; no row sizes nothing
+        RowCount = ReadStagedRows(ws, columnCount, RowValues)
+        ReadStagedText = RowCount
+        If RowCount = 0 Then Exit Function
+    'Take each value as text and each line as a whole number
+        ReDim Texts(1 To RowCount, 1 To columnCount - 1)
+        ReDim Lines(1 To RowCount)
+        For RowIndex = 1 To RowCount
+            LineText = StagedText(RowValues(RowIndex, 1))
+            Lines(RowIndex) = 0&
+            If Len(LineText) > 0 And Len(LineText) <= MAX_LINE_DIGITS And Not (LineText Like "*[!0-9]*") Then
+                Lines(RowIndex) = CLng(LineText)
+            End If
+            For ColumnIndex = 2 To columnCount
+                Texts(RowIndex, ColumnIndex - 1) = StagedText(RowValues(RowIndex, ColumnIndex))
+            Next ColumnIndex
+        Next RowIndex
+        rowText = Texts
+        rowLines = Lines
+
+End Function
+
+Private Function StagedText(ByVal value As Variant) As String
+
+'
+'------------------------------------------------------------------------------
+'                         RETURN A STAGED VALUE AS TEXT
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the value of a staged cell as the text the checks of a field read.
+'
+' WHY THIS EXISTS
+'   A load writes texts, but a cell typed as a number or pasted with its format holds
+'   another type.
+'
+' INPUTS
+'   value
+'     Value of the cell, as Value2 gives it
+'
+' RETURNS
+'   An empty text for an empty cell, the text of a text, TRUE or FALSE for a flag, the
+'   text CStr makes of a number, and the error as the sheet shows it, such as #N/A.
+'
+' BEHAVIOR
+'   Picks by the type of the value.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   CStr follows the settings of the computer for a number that is not whole: a comma
+'   it writes is not a number of the format, so the value is a finding, never a
+'   different number.
+'   An error is compared through the text CStr makes of it, such as "Error 2042":
+'   Excel stops with a type mismatch when Select Case compares two error values.
+'
+' UPDATED
+'   2026-12-16
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Staging.StagedText"
+    Dim ErrorText               As String       'Text CStr makes of an error value
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Pick by the type of the value
+        If IsEmpty(value) Then
+            StagedText = vbNullString
+        ElseIf IsError(value) Then
+            'Compare the text of the error: Excel refuses to compare two errors
+                ErrorText = CStr(value)
+            Select Case ErrorText
+                Case CStr(CVErr(2042))
+                    StagedText = "#N/A"
+                Case CStr(CVErr(2007))
+                    StagedText = "#DIV/0!"
+                Case CStr(CVErr(2029))
+                    StagedText = "#NAME?"
+                Case CStr(CVErr(2000))
+                    StagedText = "#NULL!"
+                Case CStr(CVErr(2036))
+                    StagedText = "#NUM!"
+                Case CStr(CVErr(2023))
+                    StagedText = "#REF!"
+                Case Else
+                    StagedText = "#VALUE!"
+            End Select
+        ElseIf VarType(value) = vbBoolean Then
+            If CBool(value) Then
+                StagedText = "TRUE"
+            Else
+                StagedText = "FALSE"
+            End If
+        Else
+            StagedText = CStr(value)
+        End If
+
+End Function
+
+Private Function ParameterProblem() As String
+
+'
+'------------------------------------------------------------------------------
+'                    LOAD THE PARAMETERS AS A RUN DOES
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Reads and loads the parameters as a run does and returns the error that would stop
+'   a run, or an empty text.
+'
+' WHY THIS EXISTS
+'   The rules of the run need the parameters; a parameter that stops a run stops them
+'   too, and is a finding of the validation, not an error of it (#527).
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   "Error N: description", as a run logs it, or an empty text.
+'
+' BEHAVIOR
+'   Calls ReadParameterTables on ParameterTableNames and LoadAllParameters, and keeps
+'   their error.
+'
+' ERROR POLICY
+'   Does not raise.
+'
+' DEPENDENCIES
+'   ReadParameterTables (CORE_Input); ParameterTableNames, LoadAllParameters
+'   (CORE_Params).
+'
+' NOTES
+'   A loader may log a warning, such as PARAM-DUPLICATE-KEY, as in a run.
+'
+' UPDATED
+'   2026-12-16
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Staging.ParameterProblem"
+
+'------------------------------------------------------------------------------
+' LOAD
+'------------------------------------------------------------------------------
+    'Load the parameters and keep the error, as a run logs it
+        On Error GoTo Failed
+        LoadAllParameters ReadParameterTables(ParameterTableNames())
+        Exit Function
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+Failed:
+    'Return the error
+        ParameterProblem = "Error " & Err.Number & ": " & Err.Description
+
+End Function
+
+Private Function NoFlags(ByVal flagCount As Long) As Variant
+
+'
+'------------------------------------------------------------------------------
+'                        RETURN A NEW ARRAY OF FLAGS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns a new array of flags, all False.
+'
+' WHY THIS EXISTS
+'   Each staging sheet needs its own flags of the rows with a finding of their fields
+'   (#527). A host of the automated tests shares an array between two variables after
+'   an assignment, so a ReDim of the one changes the other: a new array is made here.
+'
+' INPUTS
+'   flagCount
+'     Number of flags, from 1
+'
+' RETURNS
+'   An array (1 To flagCount) of False.
+'
+' BEHAVIOR
+'   Sizes a local array and sets every flag.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-16
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Staging.NoFlags"
+
+    Dim Flags                   As Variant      'The flags
+    Dim FlagIndex               As Long         'Flag being set
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Make the flags
+        ReDim Flags(1 To flagCount)
+        For FlagIndex = 1 To flagCount
+            Flags(FlagIndex) = False
+        Next FlagIndex
+        NoFlags = Flags
+
+End Function
+
+Private Function EngineRows( _
+    ByVal kindIndex As Long, _
+    ByVal engineColumns As Long, _
+    ByRef rowCounts() As Long, _
+    ByRef textRows() As Variant, _
+    ByRef flawedRows() As Variant, _
+    ByRef keptRows() As Variant, _
+    ByRef rowCount As Long) As Variant
+
+'
+'------------------------------------------------------------------------------
+'                 BUILD THE ROWS THE RULES OF THE RUN READ
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the staged rows of one kind without a finding of their fields, as the rows
+'   of an input sheet that a calculation module reads.
+'
+' WHY THIS EXISTS
+'   The rules of the run take the rows of an input sheet as an array (#475); the
+'   validation gives them the staged rows the same way (#527).
+'
+' INPUTS
+'   kindIndex
+'     Kind, from 1 in the order of CSV_KINDS
+'
+'   engineColumns
+'     Columns the calculation module reads, from the first
+'
+'   rowCounts, textRows, flawedRows
+'     Staged rows of each kind: their number, their texts and the rows with a finding
+'     of their fields
+'
+'   keptRows
+'     Receives, for this kind, the staged row of each row returned
+'
+'   rowCount
+'     Receives the number of rows returned
+'
+' RETURNS
+'   An array (1 To rowCount, 1 To engineColumns) of the texts, an empty text as Empty;
+'   Empty when no row is returned.
+'
+' BEHAVIOR
+'   Takes the rows in their order and skips each row with a finding of its fields.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-16
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Staging.EngineRows"
+
+    Dim RowText                 As Variant      'Staged texts of the kind
+    Dim RowFlawed               As Variant      'Rows with a finding of their fields
+    Dim Kept                    As Variant      'Staged row of each row returned
+    Dim Rows                    As Variant      'Rows returned
+    Dim StagedIndex             As Long         'Staged row being taken
+    Dim ColumnIndex             As Long         'Column being taken
+
+'------------------------------------------------------------------------------
+' BUILD
+'------------------------------------------------------------------------------
+    'No staged row gives no row
+        rowCount = 0
+        keptRows(kindIndex) = Empty
+        If rowCounts(kindIndex) = 0 Then Exit Function
+    'Take each row without a finding of its fields
+        RowText = textRows(kindIndex)
+        RowFlawed = flawedRows(kindIndex)
+        ReDim Kept(1 To rowCounts(kindIndex))
+        ReDim Rows(1 To rowCounts(kindIndex), 1 To engineColumns)
+        For StagedIndex = 1 To rowCounts(kindIndex)
+            If Not RowFlawed(StagedIndex) Then
+                rowCount = rowCount + 1
+                Kept(rowCount) = StagedIndex
+                For ColumnIndex = 1 To engineColumns
+                    If Len(RowText(StagedIndex, ColumnIndex)) > 0 Then
+                        Rows(rowCount, ColumnIndex) = RowText(StagedIndex, ColumnIndex)
+                    End If
+                Next ColumnIndex
+            End If
+        Next StagedIndex
+        keptRows(kindIndex) = Kept
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return the rows; the rows past the count stay empty and are not read
+        If rowCount > 0 Then EngineRows = Rows
+
+End Function
+
+Private Sub RelocateFinding( _
+    ByVal lineIndex As Long, _
+    ByRef kinds As Variant, _
+    ByRef stageSheets() As Object, _
+    ByRef textRows() As Variant, _
+    ByRef lineRows() As Variant, _
+    ByRef keptRows() As Variant, _
+    ByRef errorCounts() As Long, _
+    ByRef warningCounts() As Long, _
+    ByRef markSheets() As Long, _
+    ByRef markRows() As Long, _
+    ByRef markColumns() As Long, _
+    ByRef markErrors() As Boolean, _
+    ByRef markCount As Long, _
+    ByRef firstFinding As String)
+
+'
+'------------------------------------------------------------------------------
+'               MOVE A FINDING OF THE RULES TO ITS STAGED ROW
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Moves a line that a rule of the run logged about an input sheet to the staging
+'   sheet of its kind, and counts it.
+'
+' WHY THIS EXISTS
+'   The rules log as if the rows were on the input sheet: row N of In_Delta is the
+'   N - LAYOUT_FIRST_DATA_ROW + 1st row given to them, which is a staged row (#527).
+'
+' INPUTS
+'   lineIndex
+'     Line of the log
+'
+'   kinds, stageSheets, textRows, lineRows, keptRows
+'     Kinds, their staging sheets, the texts and the lines of their staged rows, and the
+'     staged row of each row given to the rules
+'
+'   errorCounts, warningCounts
+'     Counts of each kind, updated
+'
+'   markSheets, markRows, markColumns, markErrors, markCount
+'     Cells to mark, extended
+'
+'   firstFinding
+'     First error as CODE|Sheet!Cell, set when still empty
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Leaves a line that is not an error or a warning, or whose source is not an input
+'   sheet, such as a warning of the parameters. A line about a row goes to the staged
+'   row, with the cell of its field (the line of the row when it names none), a link
+'   to it, the ID of the staged row when the line has no reference, and the line of the
+'   row in its file; its cell is marked. A line about several
+'   rows, such as an obligor in several buckets, goes to the staging sheet without a
+'   row and keeps its reference. Both get the origin IMPORT.
+'
+' ERROR POLICY
+'   None of its own.
+'
+' DEPENDENCIES
+'   CellLink, LineNote, TableColumnOf, AddMark; LogLineField, RewriteLogLine
+'   (CORE_Util); CsvSheetName (CORE_CsvSchema); LAYOUT_FIRST_DATA_ROW,
+'   STAGING_FIRST_DATA_ROW (CORE_Config).
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-16
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Staging.RelocateFinding"
+
+    Dim Level                   As String       'Level of the line
+    Dim Source                  As String       'Its source
+    Dim KindIndex               As Long         'Kind whose input sheet the source names, from 1
+    Dim Candidate               As Long         'Kind being compared
+    Dim InputSheet              As String       'Input sheet of that kind
+    Dim InputRow                As Long         'Row of the input sheet the line names
+    Dim Kept                    As Variant      'Staged row of each row given to the rules
+    Dim Lines                   As Variant      'Line of each staged row
+    Dim RowText                 As Variant      'Staged texts of the kind
+    Dim ReferenceText           As String       'Reference of the line, or the ID of the staged row
+    Dim StagedIndex             As Long         'Staged row of the line
+    Dim SheetRow                As Long         'Its row on the staging sheet
+    Dim TableColumn             As Long         'Column of the field of the line
+    Dim LinkText                As String       'Its cell, as 'Sheet'!A1
+    Dim KindName                As String       'Name of the kind
+
+'------------------------------------------------------------------------------
+' FIND THE KIND
+'------------------------------------------------------------------------------
+    'Keep only errors and warnings about an input sheet
+        Level = CStr(LogLineField(lineIndex, 1))
+        If Level <> "ERROR" And Level <> "WARN" Then Exit Sub
+        Source = CStr(LogLineField(lineIndex, 2))
+        For Candidate = 1 To UBound(stageSheets)
+            InputSheet = CsvSheetName(CStr(kinds(LBound(kinds) + Candidate - 1)))
+            If Source = InputSheet Or Left$(Source, Len(InputSheet) + 5) = InputSheet & " row " Then
+                KindIndex = Candidate
+                Exit For
+            End If
+        Next Candidate
+        If KindIndex = 0 Then Exit Sub
+        KindName = CStr(kinds(LBound(kinds) + KindIndex - 1))
+
+'------------------------------------------------------------------------------
+' MOVE THE LINE
+'------------------------------------------------------------------------------
+    'A line about a row goes to its staged cell; a line about several rows to the sheet
+        InputRow = CLng(LogLineField(lineIndex, 4))
+        If InputRow > 0 And IsArray(keptRows(KindIndex)) Then
+            Kept = keptRows(KindIndex)
+            If InputRow - LAYOUT_FIRST_DATA_ROW + 1 >= 1 And InputRow - LAYOUT_FIRST_DATA_ROW + 1 <= UBound(Kept) Then
+                StagedIndex = CLng(Kept(InputRow - LAYOUT_FIRST_DATA_ROW + 1))
+            End If
+        End If
+        If StagedIndex > 0 Then
+            Lines = lineRows(KindIndex)
+            SheetRow = STAGING_FIRST_DATA_ROW + StagedIndex - 1
+            TableColumn = TableColumnOf(KindName, CStr(LogLineField(lineIndex, 10)))
+            LinkText = CellLink(stageSheets(KindIndex), SheetRow, TableColumn)
+            ReferenceText = CStr(LogLineField(lineIndex, 5))
+            If Len(ReferenceText) = 0 Then
+                RowText = textRows(KindIndex)
+                ReferenceText = CStr(RowText(StagedIndex, 1))
+            End If
+            RewriteLogLine lineIndex, stageSheets(KindIndex).Name & " row " & SheetRow, _
+                CStr(LogLineField(lineIndex, 3)) & LineNote(CLng(Lines(StagedIndex))), SheetRow, ReferenceText, _
+                "IMPORT", LinkText
+            AddMark markSheets, markRows, markColumns, markErrors, markCount, KindIndex, SheetRow, TableColumn, _
+                (Level = "ERROR")
+            LinkText = Replace(LinkText, "'", vbNullString)
+        Else
+            RewriteLogLine lineIndex, stageSheets(KindIndex).Name, CStr(LogLineField(lineIndex, 3)), 0, _
+                CStr(LogLineField(lineIndex, 5)), "IMPORT", vbNullString
+            LinkText = stageSheets(KindIndex).Name
+        End If
+
+'------------------------------------------------------------------------------
+' COUNT THE LINE
+'------------------------------------------------------------------------------
+    'Count an error or a warning of the kind, and keep the first error
+        If Level = "ERROR" Then
+            errorCounts(KindIndex) = errorCounts(KindIndex) + 1
+            If Len(firstFinding) = 0 Then firstFinding = CStr(LogLineField(lineIndex, 6)) & "|" & LinkText
+        Else
+            warningCounts(KindIndex) = warningCounts(KindIndex) + 1
+        End If
+
+End Sub
+
+Private Function TableColumnOf(ByVal kind As String, ByVal fieldName As String) As Long
+
+'
+'------------------------------------------------------------------------------
+'                   FIND THE COLUMN OF A FIELD IN A STAGING TABLE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the column of the table of a staging sheet that holds a field of the file.
+'
+' WHY THIS EXISTS
+'   A finding names its field; the validation marks and links the cell of it (#527).
+'
+' INPUTS
+'   kind
+'     Kind of file, as in CSV_KINDS
+'
+'   fieldName
+'     Field of the file, such as Sensitivity; blank for none
+'
+' RETURNS
+'   The column, from 2; 1, the line of the file, for a blank or unknown field.
+'
+' BEHAVIOR
+'   Looks the name up, with case, among CsvColumnNames.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   CsvColumnNames, CSV_LIST_SEPARATOR (CORE_CsvSchema).
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-16
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Staging.TableColumnOf"
+
+    Dim FieldNames              As Variant      'Columns of the file
+    Dim FieldIndex              As Long         'Column being compared
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Find the field; a blank or unknown one is the column of the line
+        TableColumnOf = 1
+        If Len(fieldName) = 0 Then Exit Function
+        FieldNames = Split(CsvColumnNames(kind), CSV_LIST_SEPARATOR)
+        For FieldIndex = LBound(FieldNames) To UBound(FieldNames)
+            If StrComp(CStr(FieldNames(FieldIndex)), fieldName, BINARY_COMPARE) = 0 Then
+                TableColumnOf = FieldIndex - LBound(FieldNames) + 2
+                Exit Function
+            End If
+        Next FieldIndex
+
+End Function
+
+Private Function CellLink(ByVal ws As Object, ByVal sheetRow As Long, ByVal tableColumn As Long) As String
+
+'
+'------------------------------------------------------------------------------
+'                         NAME A CELL FOR A LINK
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns a cell of a staging sheet as a link names it: 'Sheet'!A1.
+'
+' WHY THIS EXISTS
+'   A finding of the validation links to its staged cell (#527).
+'
+' INPUTS
+'   ws
+'     Staging sheet
+'
+'   sheetRow
+'     Row of the sheet
+'
+'   tableColumn
+'     Column of the table
+'
+' RETURNS
+'   The name of the sheet in quotes, an exclamation mark and the address of the cell
+'   without dollar signs.
+'
+' BEHAVIOR
+'   Asks the cell for its address.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   TableCell (CORE_Sheet).
+'
+' NOTES
+'   The name of a staging sheet holds no quote.
+'
+' UPDATED
+'   2026-12-16
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Staging.CellLink"
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Name the sheet and the cell
+        CellLink = "'" & ws.Name & "'!" & TableCell(ws, sheetRow, tableColumn).Address(False, False)
+
+End Function
+
+Private Function LineNote(ByVal lineNumber As Long) As String
+
+'
+'------------------------------------------------------------------------------
+'                      SAY WHERE A STAGED ROW CAME FROM
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the end of the message of a finding on a staged row: the line of the row
+'   in its file, or that it has none.
+'
+' WHY THIS EXISTS
+'   A finding names the line of the file to correct, and a row added by hand has none
+'   (#527).
+'
+' INPUTS
+'   lineNumber
+'     Line of the row in its file, 0 for none
+'
+' RETURNS
+'   " (CSV line N)" or " (no CSV line)".
+'
+' BEHAVIOR
+'   Picks by the line.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-16
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Staging.LineNote"
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Name the line, or say there is none
+        If lineNumber > 0 Then
+            LineNote = " (CSV line " & lineNumber & ")"
+        Else
+            LineNote = " (no CSV line)"
+        End If
+
+End Function
+
+Private Sub AddMark( _
+    ByRef markSheets() As Long, _
+    ByRef markRows() As Long, _
+    ByRef markColumns() As Long, _
+    ByRef markErrors() As Boolean, _
+    ByRef markCount As Long, _
+    ByVal kindIndex As Long, _
+    ByVal sheetRow As Long, _
+    ByVal tableColumn As Long, _
+    ByVal isError As Boolean)
+
+'
+'------------------------------------------------------------------------------
+'                          KEEP A CELL TO MARK
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Adds a cell to the cells the validation marks.
+'
+' WHY THIS EXISTS
+'   The cells are marked after the marks of the last validation are taken off (#527).
+'
+' INPUTS
+'   markSheets, markRows, markColumns, markErrors, markCount
+'     Cells kept so far, extended
+'
+'   kindIndex, sheetRow, tableColumn
+'     Kind of the staging sheet, row and column of the cell
+'
+'   isError
+'     True for an error, False for a warning
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Sizes the arrays for a first block, then doubles them when they are full.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-16
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Staging.AddMark"
+    Const FIRST_MARKS           As Long = 64        'Cells the first block holds
+
+    Dim Capacity                As Long         'Cells the arrays have room for
+
+'------------------------------------------------------------------------------
+' KEEP
+'------------------------------------------------------------------------------
+    'Make room: the first block, then twice as many
+        If markCount = 0 Then
+            ReDim markSheets(1 To FIRST_MARKS)
+            ReDim markRows(1 To FIRST_MARKS)
+            ReDim markColumns(1 To FIRST_MARKS)
+            ReDim markErrors(1 To FIRST_MARKS)
+        ElseIf markCount = UBound(markSheets) Then
+            Capacity = 2 * markCount
+            ReDim Preserve markSheets(1 To Capacity)
+            ReDim Preserve markRows(1 To Capacity)
+            ReDim Preserve markColumns(1 To Capacity)
+            ReDim Preserve markErrors(1 To Capacity)
+        End If
+    'Keep the cell
+        markCount = markCount + 1
+        markSheets(markCount) = kindIndex
+        markRows(markCount) = sheetRow
+        markColumns(markCount) = tableColumn
+        markErrors(markCount) = isError
+
+End Sub
+
+Private Sub UnmarkRows(ByVal ws As Object, ByVal columnCount As Long, ByVal rowCount As Long)
+
+'
+'------------------------------------------------------------------------------
+'                TAKE THE MARKS OF THE LAST VALIDATION OFF A SHEET
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Gives the staged rows of a sheet the fill of a staged row again, and the rows below
+'   them no fill.
+'
+' WHY THIS EXISTS
+'   A validation marks the cells of its findings; the next one starts from no mark
+'   (#527).
+'
+' INPUTS
+'   ws
+'     Staging sheet
+'
+'   columnCount
+'     Columns of its table
+'
+'   rowCount
+'     Rows down to the last one with a value
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Fills the rows down to the last one with a value with COLOR_INPUT_CELL, as a load
+'   does, and clears the used rows below them as an empty staging sheet has them
+'   (ClearStagedRows): they hold no value.
+'
+' ERROR POLICY
+'   The fill of the staged rows is best effort: a host error is ignored. The clear of
+'   the rows below raises what ClearStagedRows raises.
+'
+' DEPENDENCIES
+'   LastUsedRow, ClearStagedRows; TableCell (CORE_Sheet); COLOR_INPUT_CELL,
+'   STAGING_FIRST_DATA_ROW (CORE_Config).
+'
+' NOTES
+'   A row added by hand gets the fill of a staged row.
+'
+' UPDATED
+'   2026-12-16
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Staging.UnmarkRows"
+
+    Dim LastRow                 As Long         'Last used row of the sheet
+
+'------------------------------------------------------------------------------
+' UNMARK
+'------------------------------------------------------------------------------
+    'Fill the staged rows, then clear the used rows below them
+        LastRow = LastUsedRow(ws)
+        On Error Resume Next
+        If rowCount > 0 Then
+            ws.Range(TableCell(ws, STAGING_FIRST_DATA_ROW, 1), _
+                TableCell(ws, STAGING_FIRST_DATA_ROW + rowCount - 1, columnCount)).Interior.Color = COLOR_INPUT_CELL
+        End If
+        On Error GoTo 0
+        ClearStagedRows ws, columnCount, LastRow, STAGING_FIRST_DATA_ROW + rowCount
+
+End Sub
+
+Private Sub MarkCells( _
+    ByRef stageSheets() As Object, _
+    ByRef markSheets() As Long, _
+    ByRef markRows() As Long, _
+    ByRef markColumns() As Long, _
+    ByRef markErrors() As Boolean, _
+    ByVal markCount As Long)
+
+'
+'------------------------------------------------------------------------------
+'                       MARK THE CELLS OF THE FINDINGS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Gives the cell of each finding the fail fill for an error and the warning fill for
+'   a warning.
+'
+' WHY THIS EXISTS
+'   A person finds on the staging sheet the cells to correct (#527).
+'
+' INPUTS
+'   stageSheets
+'     Staging sheet of each kind
+'
+'   markSheets, markRows, markColumns, markErrors, markCount
+'     Cells to mark
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Marks the warnings first, then the errors, so that a cell with both shows the
+'   error.
+'
+' ERROR POLICY
+'   Formatting is best effort: a host error is ignored.
+'
+' DEPENDENCIES
+'   TableCell (CORE_Sheet); COLOR_FAIL_FILL, COLOR_WARN_FILL (CORE_Config).
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-16
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Staging.MarkCells"
+
+    Dim Pass                    As Long         '1 for the warnings, 2 for the errors
+    Dim MarkIndex               As Long         'Cell being marked
+
+'------------------------------------------------------------------------------
+' MARK
+'------------------------------------------------------------------------------
+    'Mark the warnings, then the errors
+        On Error Resume Next
+        For Pass = 1 To 2
+            For MarkIndex = 1 To markCount
+                If markErrors(MarkIndex) = (Pass = 2) Then
+                    If Pass = 2 Then
+                        TableCell(stageSheets(markSheets(MarkIndex)), markRows(MarkIndex), markColumns(MarkIndex)) _
+                            .Interior.Color = COLOR_FAIL_FILL
+                    Else
+                        TableCell(stageSheets(markSheets(MarkIndex)), markRows(MarkIndex), markColumns(MarkIndex)) _
+                            .Interior.Color = COLOR_WARN_FILL
+                    End If
+                End If
+            Next MarkIndex
+        Next Pass
+        On Error GoTo 0
+
+End Sub
+
+Private Function ValidationFingerprint() As String
+
+'
+'------------------------------------------------------------------------------
+'               RETURN THE FINGERPRINT OF WHAT A VALIDATION JUDGES
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns a fingerprint of everything a validation of the staged rows judges: the
+'   rows of every staging sheet, the rows of every input sheet, and the parameter and
+'   setting tables a run reads.
+'
+' WHY THIS EXISTS
+'   Any change after a validation makes it out of date (#527), and the commit (#528)
+'   relies only on a validation of what is there now.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Sixteen hexadecimal digits.
+'
+' BEHAVIOR
+'   Joins, in the order of CSV_KINDS, the fingerprint of the staged rows of each kind,
+'   whether a staged cell holds a formula, and the fingerprint of the rows of its
+'   input sheet as a run reads them; then for each table of ParameterTableNames its
+'   sheet, tag, error and the fingerprint of its rows. Returns the fingerprint of that
+'   text.
+'
+' ERROR POLICY
+'   Raises what the reads raise.
+'
+' DEPENDENCIES
+'   StagingFingerprint, StagingSheetOf, ColumnsOf, LastUsedRow, RowsHaveFormula,
+'   RowsFingerprint; ReadInputRows, ReadParameterTables (CORE_Input);
+'   ParameterTableNames (CORE_Params); CsvSheetName (CORE_CsvSchema); the
+'   TABLE_FIELD_* fields (CORE_Util).
+'
+' NOTES
+'   The input sheets are all included, also those a staged sheet replaces: an edit
+'   there makes a validation out of date rather than risk missing one.
+'
+' UPDATED
+'   2026-12-16
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Staging.ValidationFingerprint"
+
+    Dim Kinds                   As Variant      'Kinds of file
+    Dim KindIndex               As Long         'Kind being fed
+    Dim KindName                As String       'Its name
+    Dim TargetSheet             As Object       'Its staging sheet
+    Dim UsedRows                As Long         'Rows of its table down to the last used row
+    Dim InputRows               As Variant      'Rows of its input sheet
+    Dim InputCount              As Long         'Their number
+    Dim Tables                  As Variant      'Parameter and setting tables
+    Dim TableIndex              As Long         'Table being fed
+    Dim Joined                  As String       'Everything, as one text
+    Dim Whole(1 To 1, 1 To 1)   As Variant      'That text as one cell
+
+'------------------------------------------------------------------------------
+' JOIN
+'------------------------------------------------------------------------------
+    'The staged rows, a formula among them, and the rows of the input sheet of each kind
+        Joined = "V1"
+        Kinds = Split(CSV_KINDS, CSV_LIST_SEPARATOR)
+        For KindIndex = LBound(Kinds) To UBound(Kinds)
+            KindName = CStr(Kinds(KindIndex))
+            Set TargetSheet = StagingSheetOf(KindName)
+            Joined = Joined & "|" & StagingFingerprint(KindName)
+            UsedRows = LastUsedRow(TargetSheet) - STAGING_FIRST_DATA_ROW + 1
+            If UsedRows > 0 Then
+                If RowsHaveFormula(TargetSheet, ColumnsOf(KindName), UsedRows) Then Joined = Joined & "F"
+            End If
+            InputRows = ReadInputRows(CsvSheetName(KindName), ColumnsOf(KindName) - 1, InputCount)
+            Joined = Joined & "|" & RowsFingerprint(InputRows, InputCount, ColumnsOf(KindName) - 1)
+        Next KindIndex
+    'The parameter and setting tables
+        Tables = ReadParameterTables(ParameterTableNames())
+        For TableIndex = LBound(Tables, 1) To UBound(Tables, 1)
+            Joined = Joined & "|" & CStr(Tables(TableIndex, TABLE_FIELD_SHEET)) & "!" & _
+                CStr(Tables(TableIndex, TABLE_FIELD_TAG)) & "!" & CStr(Tables(TableIndex, TABLE_FIELD_ERROR)) & "!" & _
+                CStr(Tables(TableIndex, TABLE_FIELD_ERROR_TEXT)) & "!" & _
+                RowsFingerprint(Tables(TableIndex, TABLE_FIELD_DATA), CLng(Tables(TableIndex, TABLE_FIELD_ROWS)), _
+                    CLng(Tables(TableIndex, TABLE_FIELD_COLUMNS)))
+        Next TableIndex
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return the fingerprint of the text
+        Whole(1, 1) = Joined
+        ValidationFingerprint = RowsFingerprint(Whole, 1, 1)
 
 End Function
 
@@ -2091,7 +3564,8 @@ Private Sub EmptyStagedRows(ByVal ws As Object, ByVal columnCount As Long, ByVal
 '
 ' BEHAVIOR
 '   Shows the rows a filter hides, clears the rows, empties the file name, the time, the
-'   count and the fingerprint, and writes the status EMPTY.
+'   count, the fingerprint and the fingerprint of the last validation, and writes the
+'   status EMPTY.
 '
 ' ERROR POLICY
 '   Raises what the host raises.
@@ -2103,7 +3577,7 @@ Private Sub EmptyStagedRows(ByVal ws As Object, ByVal columnCount As Long, ByVal
 '   None
 '
 ' UPDATED
-'   2026-12-14
+'   2026-12-16
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -2116,10 +3590,13 @@ Private Sub EmptyStagedRows(ByVal ws As Object, ByVal columnCount As Long, ByVal
     'Clear the rows and write the block of a sheet that was never loaded
         ClearStagedRows ws, columnCount, clearTo
         WriteBlock ws, Empty, Empty, Empty, STAGING_EMPTY, Empty
+    'Forget the last validation of the sheet (#527)
+        TableCell(ws, STAGING_MARK_ROW, STAGING_CHECK_COLUMN).ClearContents
 
 End Sub
 
-Private Sub ClearStagedRows(ByVal ws As Object, ByVal columnCount As Long, ByVal clearTo As Long)
+Private Sub ClearStagedRows(ByVal ws As Object, ByVal columnCount As Long, ByVal clearTo As Long, _
+    Optional ByVal fromRow As Variant)
 
 '
 '------------------------------------------------------------------------------
@@ -2142,11 +3619,14 @@ Private Sub ClearStagedRows(ByVal ws As Object, ByVal columnCount As Long, ByVal
 '   clearTo
 '     Last row to clear
 '
+'   fromRow
+'     Optional. First row to clear; the first staged row when omitted
+'
 ' RETURNS
 '   Nothing
 '
 ' BEHAVIOR
-'   Does nothing when the last row is above the first staged row. Otherwise clears the
+'   Does nothing when the last row is above the first row to clear. Otherwise clears the
 '   cells, sets the columns of the values to text and unlocks every column of the table,
 '   as the builder of the sheet does, and restores the font and the vertical centering.
 '
@@ -2161,7 +3641,7 @@ Private Sub ClearStagedRows(ByVal ws As Object, ByVal columnCount As Long, ByVal
 '   The column of the line numbers stays locked.
 '
 ' UPDATED
-'   2026-12-14
+'   2026-12-16
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -2169,19 +3649,23 @@ Private Sub ClearStagedRows(ByVal ws As Object, ByVal columnCount As Long, ByVal
 '------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_Staging.ClearStagedRows"
 
+    Dim FirstRow                As Long         'First row to clear
+
 '------------------------------------------------------------------------------
 ' CLEAR
 '------------------------------------------------------------------------------
     'Leave a sheet with no row below the header
-        If clearTo < STAGING_FIRST_DATA_ROW Then Exit Sub
+        FirstRow = STAGING_FIRST_DATA_ROW
+        If Not IsMissing(fromRow) Then FirstRow = CLng(fromRow)
+        If clearTo < FirstRow Then Exit Sub
     'Clear the values and the formats
-        ws.Range(TableCell(ws, STAGING_FIRST_DATA_ROW, 1), TableCell(ws, clearTo, columnCount)).Clear
+        ws.Range(TableCell(ws, FirstRow, 1), TableCell(ws, clearTo, columnCount)).Clear
     'Keep the columns of the values as text, and every column of the table unlocked (#541)
-        ws.Range(TableCell(ws, STAGING_FIRST_DATA_ROW, 2), TableCell(ws, clearTo, columnCount)).NumberFormat = TEXT_FORMAT
-        ws.Range(TableCell(ws, STAGING_FIRST_DATA_ROW, 1), TableCell(ws, clearTo, columnCount)).Locked = False
+        ws.Range(TableCell(ws, FirstRow, 2), TableCell(ws, clearTo, columnCount)).NumberFormat = TEXT_FORMAT
+        ws.Range(TableCell(ws, FirstRow, 1), TableCell(ws, clearTo, columnCount)).Locked = False
     'Restore the font and the vertical centering, ignoring host errors
         On Error Resume Next
-        With ws.Range(TableCell(ws, STAGING_FIRST_DATA_ROW, 1), TableCell(ws, clearTo, columnCount))
+        With ws.Range(TableCell(ws, FirstRow, 1), TableCell(ws, clearTo, columnCount))
             .Font.Name = FONT_NAME
             .Font.Size = 10
             .VerticalAlignment = -4108  'xlCenter
