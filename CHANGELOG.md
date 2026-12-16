@@ -490,6 +490,9 @@ Unreleased describe integrated work, not a published version.
 
 ### Fixed
 
+- A failed write of a staging sheet puts back a formula of the `CSV line` column too (#561). The
+  rollback wrote the formulas back from the second column on, so a formula a user had put in the
+  line column, unlocked since #541, was lost. `TEST_Staging` checks it and makes 195 checks.
 - The figures of the social preview in `docs/assets/README.md` are those of the image again (#558):
   total 3,308,489, with the DRC of the securitizations, in place of the 2,910,216 before them.
 - A whole staged record can be sorted on a staging sheet (#541). Excel refuses a sort on a protected
