@@ -333,7 +333,8 @@ their instance did not end after `Quit`: one in the smoke profile and four in
 the full one on `b5186f0`. The full check of `10734ba` counted five, and the
 fifth is not explained. When the check closes an instance, it now releases every COM
 object its variables hold, and the log line `EXCEL_NOT_QUIT` names a stage whose
-instance is still running ten seconds later. An instance that a tool such as
+instance is still running thirty seconds later (#569; ten seconds before, which
+flagged instances that were only slow to quit after saving). An instance that a tool such as
 `Build-Workbook.ps1` or `Sync-FRTB-VBA.ps1` leaves open gets no such line; only
 `EXCEL_LEFT_OPEN` counts it. The zip and the evidence bundle hold local paths and the
 computer's name: send them privately, not to a public issue. The validator

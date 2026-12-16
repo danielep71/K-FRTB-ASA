@@ -308,8 +308,9 @@ function Close-Excel {
     # script still held kept the instance open after Quit (#514). Only one
     # Excel at a time runs inside this script, so every COM object a script
     # variable holds is of the one that closes, and all are released. An
-    # instance still running ten seconds later is logged with its stage;
-    # the end of the run closes it (#509)
+    # instance still running thirty seconds later is logged with its stage;
+    # one that has just saved a large workbook can take more than ten
+    # (#569). The end of the run closes it (#509)
     param($Excel, $Workbook, [string]$Stage)
     $processId = Get-ExcelProcessId $Excel
     if ($null -ne $Workbook) { try { $Workbook.Close($false) } catch { } }
@@ -327,8 +328,8 @@ function Close-Excel {
     [System.GC]::WaitForPendingFinalizers()
     if ($processId -gt 0) {
         $process = Get-Process -Id $processId -ErrorAction SilentlyContinue
-        if ($null -ne $process -and -not $process.WaitForExit(10000)) {
-            Write-Log "EXCEL_NOT_QUIT=$Stage, process $processId still running ten seconds after Quit"
+        if ($null -ne $process -and -not $process.WaitForExit(30000)) {
+            Write-Log "EXCEL_NOT_QUIT=$Stage, process $processId still running thirty seconds after Quit"
         }
     }
 }

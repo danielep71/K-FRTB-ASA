@@ -153,7 +153,7 @@ def test_closing_an_excel_releases_every_com_object_the_script_holds():
     assert "$variable.Value = $null" in sweep
     assert close.count("[System.GC]::Collect()") == 2
     assert close.count("[System.GC]::WaitForPendingFinalizers()") == 2
-    assert "WaitForExit(10000)" in close and 'Write-Log "EXCEL_NOT_QUIT=$Stage' in close
+    assert "WaitForExit(30000)" in close and 'Write-Log "EXCEL_NOT_QUIT=$Stage' in close
     release = text.split("function Release-Com {", 1)[1].split("\n}", 1)[0]
     assert "FinalReleaseComObject($Object)" in release and "]::ReleaseComObject(" not in release
     process = text.split("function Get-ExcelProcessId {", 1)[1].split("\n}", 1)[0]
