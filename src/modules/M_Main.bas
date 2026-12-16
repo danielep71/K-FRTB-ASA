@@ -58,7 +58,7 @@ Option Explicit
 '   navigation toggle of
 '   the ribbon (SetNavigationVisible) and for the commands on the input sheets
 '   (LoadSampleData, ClearInputData); CORE_CsvReader to read a CSV input file;
-'   CORE_Staging to stage it.
+'   CORE_Staging to stage it and to validate the staged rows.
 '
 ' NOTES
 '   The module also runs in LibreOffice Calc with VBA support for the automated
@@ -78,6 +78,9 @@ Option Explicit
 '   its kind, without a dialog. ImportDeltaCsv, ImportVegaCsv, ImportCurvatureCsv,
 '   ImportDrcCsv, ImportDrcSecCsv, ImportRraoCsv: the same after a file dialog, with a confirmation
 '   before rows that changed are replaced.
+'   ValidateStaging_Silent: validates the staged rows of every kind against the format
+'   of the file and the rules of the run, without a dialog. ValidateStaging: the same,
+'   with a message.
 '   Ribbon_OnLoad, Ribbon_Run, Ribbon_Validate, Ribbon_Clear, Ribbon_LoadSample,
 '   Ribbon_ClearInputs, Ribbon_ResetParams, Ribbon_Export, Ribbon_Test, Ribbon_IsIdle, Ribbon_ToggleNav,
 '   Ribbon_GoTo,
@@ -112,7 +115,7 @@ Option Explicit
 '   yet.
 '
 ' UPDATED
-'   2026-12-14
+'   2026-12-16
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -2333,6 +2336,325 @@ Failed:
         ClearCsvResult
 
 End Sub
+
+Public Function ValidateStaging_Silent() As String
+
+'
+'------------------------------------------------------------------------------
+'                 VALIDATE THE STAGED ROWS WITHOUT DIALOGS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Validates the rows of every staging sheet and returns the outcome as one text,
+'   without any dialog.
+'
+' WHY THIS EXISTS
+'   Automation and the tests validate the staged rows and take the outcome as one text
+'   (#527).
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   RESULT=VALID; errors=0; warnings=W; rows=N when no staged row has an error;
+'   RESULT=INVALID; errors=K; warnings=W; rows=N; first=CODE|Sheet!Cell otherwise;
+'   RESULT=REFUSED; reason=... when another operation runs, when no row is staged and
+'   when a staged cell holds a formula;
+'   RESULT=FAILED; error=... for an error of the validation.
+'
+' BEHAVIOR
+'   Calls ExecuteStagingValidation.
+'
+' ERROR POLICY
+'   Does not raise and shows no dialog.
+'
+' DEPENDENCIES
+'   ExecuteStagingValidation.
+'
+' NOTES
+'   The validation step is docs/csv/CSV_CONTRACT.md.
+'
+' UPDATED
+'   2026-12-16
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.ValidateStaging_Silent"
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Validate the staged rows and return the outcome
+        ValidateStaging_Silent = ExecuteStagingValidation()
+
+End Function
+
+Public Sub ValidateStaging()
+
+'
+'------------------------------------------------------------------------------
+'                         VALIDATE THE STAGED ROWS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Validates the rows of every staging sheet and shows the outcome.
+'
+' WHY THIS EXISTS
+'   The second step of the import, as a command (#527).
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Runs ExecuteStagingValidation. A validation that ran shows the Log sheet and a
+'   message with the counts and the first error; a refusal or a failure is a message.
+'   A silent run shows nothing.
+'
+' ERROR POLICY
+'   None of its own: ExecuteStagingValidation does not raise.
+'
+' DEPENDENCIES
+'   ExecuteStagingValidation, OutcomeField, GoToSheet; SH_LOG (CORE_Config); APP_NAME.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-16
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.ValidateStaging"
+    Const RESULT_VALID          As String = "RESULT=VALID"      'Start of the outcome without an error
+    Const RESULT_INVALID        As String = "RESULT=INVALID"    'Start of the outcome with an error
+
+    Dim Outcome                 As String       'Outcome of the validation, as one text
+
+'------------------------------------------------------------------------------
+' VALIDATE
+'------------------------------------------------------------------------------
+    'Validate the staged rows; a silent run shows nothing
+        Outcome = ExecuteStagingValidation()
+        If mSilent Then Exit Sub
+    'Show the findings, then the outcome
+        If Left$(Outcome, Len(RESULT_VALID)) = RESULT_VALID Then
+            GoToSheet SH_LOG
+            MsgBox "The staged rows are valid." & vbCrLf & _
+                "Warnings: " & OutcomeField(Outcome, "warnings") & vbCrLf & "See the Log sheet.", _
+                vbInformation, APP_NAME
+        ElseIf Left$(Outcome, Len(RESULT_INVALID)) = RESULT_INVALID Then
+            GoToSheet SH_LOG
+            MsgBox "The staged rows have errors to correct before they are committed." & vbCrLf & _
+                "Errors: " & OutcomeField(Outcome, "errors") & "   Warnings: " & OutcomeField(Outcome, "warnings") & _
+                vbCrLf & "First: " & OutcomeField(Outcome, "first") & vbCrLf & "See the Log sheet.", _
+                vbExclamation, APP_NAME
+        Else
+            MsgBox "The staged rows were not validated: " & Mid$(Outcome, InStr(1, Outcome, "=") + 1), _
+                vbCritical, APP_NAME
+        End If
+
+End Sub
+
+Private Function ExecuteStagingValidation() As String
+
+'
+'------------------------------------------------------------------------------
+'                      EXECUTE A VALIDATION OF THE STAGED ROWS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Validates the rows of every staging sheet, writing the findings to Log, with Excel
+'   prepared as for a run.
+'
+' WHY THIS EXISTS
+'   ValidateStaging and ValidateStaging_Silent share one validation, with one place that
+'   restores the Excel settings and the protection (#527).
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   The outcome of ValidateStagedRows; RESULT=REFUSED; reason=... when another operation
+'   runs or StagingRefusal gives a reason; RESULT=FAILED; error=... for an error.
+'
+' BEHAVIOR
+'   In order:
+'     - refuses, writing nothing, while another operation runs, when no row is staged
+'       and when a staged cell holds a formula
+'     - marks the workbook busy and captures the screen updating and calculation
+'       settings
+'     - opens a write window and empties the log kept in memory
+'     - logs the start, validates the staged rows (ValidateStagedRows) and logs the
+'       outcome, or the error that stopped it, and writes the lines of the log to the
+'       Log sheet (WriteLog), in both cases
+'     - closes the write window, restores the settings and marks the workbook idle
+'
+' ERROR POLICY
+'   Does not raise. The error is logged and returned.
+'
+' DEPENDENCIES
+'   SetBusy, CaptureSettings, RestoreSettings, BeginWrite, EndWrite, ResetLog,
+'   LogMessage, WriteLog; StagingRefusal, ValidateStagedRows (CORE_Staging).
+'
+' NOTES
+'   Nothing is copied to the input sheets: that is the commit (#528).
+'
+' UPDATED
+'   2026-12-16
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.ExecuteStagingValidation"
+
+    Dim SavedScreen             As Boolean       'ScreenUpdating before the validation
+    Dim SavedCalculation        As Long          'Calculation mode before the validation
+    Dim Captured                As Boolean       'True once both were read
+    Dim Opened                  As Boolean       'True once the write window is open
+    Dim Marked                  As Boolean       'True once the workbook is marked busy
+    Dim ErrorNumber             As Long          'Primary error; 0 for none
+    Dim ErrorDescription        As String        'Description of the primary error
+    Dim Refusal                 As String        'Why the validation cannot run, or empty
+    Dim Outcome                 As String        'Outcome of the validation
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Route errors to the handler
+        On Error GoTo Failed
+    'Refuse while another operation runs, and when there is nothing to judge
+        If mBusy Then
+            ExecuteStagingValidation = "RESULT=REFUSED; reason=another operation is running"
+            Exit Function
+        End If
+        Refusal = StagingRefusal()
+        If Len(Refusal) > 0 Then
+            ExecuteStagingValidation = "RESULT=REFUSED; reason=" & Refusal
+            Exit Function
+        End If
+
+'------------------------------------------------------------------------------
+' VALIDATE
+'------------------------------------------------------------------------------
+    'Mark the workbook busy and capture the Excel settings
+        SetBusy True
+        Marked = True
+        CaptureSettings SavedScreen, SavedCalculation, Captured
+    'Open the write window; the sheets are protected (#349)
+        BeginWrite
+        Opened = True
+    'Log the start and validate the staged rows
+        ResetLog
+        LogMessage "INFO", "ValidateStaging", APP_NAME & " " & APP_VERSION & " validation of the staged rows started", _
+            findingCode:="IMPORT-VALIDATION-STARTED"
+        Outcome = ValidateStagedRows()
+    'Log the outcome
+        LogMessage "INFO", "ValidateStaging", Outcome & "; nothing was copied to the input sheets", _
+            findingCode:="IMPORT-VALIDATION-FINISHED"
+    'Write the lines of the log to the Log sheet
+        WriteLog
+
+'------------------------------------------------------------------------------
+' CLEAN UP
+'------------------------------------------------------------------------------
+CleanUp:
+    'Log an error, close the window, restore the settings and mark the workbook idle
+        On Error Resume Next
+        If ErrorNumber <> 0 Then
+            Outcome = "RESULT=FAILED; error=" & ErrorDescription
+            LogMessage "ERROR", "ValidateStaging", "Error " & ErrorNumber & ": " & ErrorDescription, _
+                findingCode:="IMPORT-VALIDATION-FAILED"
+            If Opened Then WriteLog
+        End If
+        If Opened Then EndWrite
+        If Captured Then RestoreSettings SavedScreen, SavedCalculation
+        If Marked Then SetBusy False
+        On Error GoTo 0
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Return the outcome
+        ExecuteStagingValidation = Outcome
+        Exit Function
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+Failed:
+    'Capture the error and resume at the cleanup
+        ErrorNumber = Err.Number
+        ErrorDescription = Err.Description
+        Resume CleanUp
+
+End Function
+
+Private Function OutcomeField(ByVal outcome As String, ByVal fieldName As String) As String
+
+'
+'------------------------------------------------------------------------------
+'                      READ A FIELD OF AN OUTCOME LINE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the value of a field of an outcome line such as
+'   RESULT=INVALID; errors=2; first=CODE|Sheet!A1.
+'
+' WHY THIS EXISTS
+'   The message of a command shows the counts of the outcome its silent twin returns.
+'
+' INPUTS
+'   outcome
+'     Outcome line, fields separated by "; "
+'
+'   fieldName
+'     Name of the field, without the equals sign
+'
+' RETURNS
+'   The value, or an empty text when the field is absent.
+'
+' BEHAVIOR
+'   Splits the line on "; " and returns the text after the first equals sign of the
+'   field with that name.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-16
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.OutcomeField"
+
+    Dim Fields                  As Variant      'Fields of the line
+    Dim FieldIndex              As Long         'Field being compared
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Find the field by its name
+        Fields = Split(outcome, "; ")
+        For FieldIndex = LBound(Fields) To UBound(Fields)
+            If Left$(CStr(Fields(FieldIndex)), Len(fieldName) + 1) = fieldName & "=" Then
+                OutcomeField = Mid$(CStr(Fields(FieldIndex)), Len(fieldName) + 2)
+                Exit Function
+            End If
+        Next FieldIndex
+
+End Function
 
 Public Sub GoToSheet(ByVal sheetName As String)
 

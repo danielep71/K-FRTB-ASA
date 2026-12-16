@@ -7,6 +7,18 @@ Unreleased describe integrated work, not a published version.
 
 ### Added
 
+- The validation of the staged rows, second step of the CSV import (#527). `M_Main.ValidateStaging_Silent()`
+  and the command `ValidateStaging` check the rows of every staging sheet with the checks of a field
+  of a file, since a cell may have been corrected by hand, then give the rows without such a finding
+  to the rules of the run, with the parameters and the settings of the workbook: a staged row the
+  run would skip is an error with the code the run logs. Each finding is a line of `Log` with the
+  new origin `IMPORT`, the staging sheet and its row, the CSV line, a link to the staged cell and the
+  field; the cell is marked with the fail or the warning color. A warning does not block the commit.
+  Each staging sheet with rows becomes `VALID` or `INVALID` and keeps a fingerprint of the
+  validation, which covers the staged rows, the input sheets, the parameters and the settings: any
+  change after it makes the status `OUT OF DATE`. A parameter that would stop a run is one
+  `IMPORT-PARAMETERS` error. The outcome is `RESULT=VALID`, `INVALID`, `REFUSED` or `FAILED`; nothing
+  reaches an input sheet. `TEST_Staging` now makes 277 checks.
 - The credit spread risk of securitizations not in the alternative correlation trading portfolio,
   the risk class `CSR_SEC_NCTP`, for delta, vega and curvature (#538; CRR Articles 325am to 325ao).
   The new sheet `P_CSR_SEC` holds the 25 buckets and risk weights of Table 7

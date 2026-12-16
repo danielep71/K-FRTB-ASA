@@ -3957,8 +3957,9 @@ Private Sub BuildStagingSheet(ByVal kind As String)
 '   converted and can be corrected on the protected sheet; the rows above the first staged
 '   row and the column of the line numbers stay locked. Writes the frame, takes the column
 '   widths from the input sheet, writes the labels of the block above the table with the
-'   status EMPTY, and writes the header: CSV line, then the columns of the file, which are
-'   those of the input sheet. Adds the autofilter.
+'   status EMPTY and, on the fingerprint row, the label of the fingerprint of the last
+'   validation (#527), and writes the header: CSV line, then the columns of the file, which
+'   are those of the input sheet. Adds the autofilter.
 '
 ' ERROR POLICY
 '   Formatting is best effort (On Error Resume Next); the writes raise normally.
@@ -3972,7 +3973,7 @@ Private Sub BuildStagingSheet(ByVal kind As String)
 '   No row is formatted here: a load formats the rows it writes.
 '
 ' UPDATED
-'   2026-12-14
+'   2026-12-16
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -4027,6 +4028,8 @@ Private Sub BuildStagingSheet(ByVal kind As String)
             TableCell(StagingSheet, STAGING_FILE_ROW + LabelIndex, 1).Value = CStr(Labels(LabelIndex))
         Next LabelIndex
         TableCell(StagingSheet, STAGING_STATUS_ROW, 2).Value = STAGING_EMPTY
+    'Write the label of the fingerprint of the last validation, beside the fingerprint of the load
+        TableCell(StagingSheet, STAGING_MARK_ROW, STAGING_CHECK_COLUMN - 1).Value = "Validation"
     'Write the header row
         WriteTableHeader StagingSheet, STAGING_HEADER_ROW, Headers, COLOR_INPUT_HEADER
 
@@ -4046,8 +4049,13 @@ Private Sub BuildStagingSheet(ByVal kind As String)
             .Font.Bold = True
             .Font.Color = COLOR_INPUT_HEADER
         End With
+        With TableCell(StagingSheet, STAGING_MARK_ROW, STAGING_CHECK_COLUMN - 1)
+            .Font.Bold = True
+            .Font.Color = COLOR_INPUT_HEADER
+        End With
         StagingSheet.Range(TableCell(StagingSheet, STAGING_FILE_ROW, 2), _
             TableCell(StagingSheet, STAGING_MARK_ROW, 2)).HorizontalAlignment = -4131  'xlLeft
+        TableCell(StagingSheet, STAGING_MARK_ROW, STAGING_CHECK_COLUMN).HorizontalAlignment = -4131  'xlLeft
     'The count of records is a number
         TableCell(StagingSheet, STAGING_RECORDS_ROW, 2).NumberFormat = "0"
     'Give the row between the block and the header the height of the spacer of the frame

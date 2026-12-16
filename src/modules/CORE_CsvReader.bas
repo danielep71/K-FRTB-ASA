@@ -30,6 +30,8 @@ Option Private Module
 '   records with the quoting rules of the format, matches the header by name and
 '   checks every field by the type of its column. The module keeps the result of the
 '   last read: the records, their lines and the findings, sorted as the format says.
+'   CheckStagedFields checks the rows of a staging sheet with the same checks of a
+'   field and keeps their findings the same way (#527).
 '
 ' ERROR POLICY
 '   A fault of the file is a finding, not an error. An unknown kind and a file that
@@ -57,17 +59,17 @@ Option Private Module
 '   tests. It needs no references beyond the defaults.
 '
 ' PUBLIC SURFACE
-'   ReadCsvFile, ReadCsvBytes, ClearCsvResult; CsvKind, CsvAccepted, CsvReadable,
-'   CsvColumnCount, CsvRecordCount, CsvValue, CsvRecordLine; CsvFindingCount,
-'   CsvFindingCode, CsvFindingLine, CsvFindingRecord, CsvFindingColumn,
-'   CsvFindingMessage, CsvFindingText.
+'   ReadCsvFile, ReadCsvBytes, CheckStagedFields, ClearCsvResult; CsvKind, CsvAccepted,
+'   CsvReadable, CsvColumnCount, CsvRecordCount, CsvValue, CsvRecordLine;
+'   CsvFindingCount, CsvFindingCode, CsvFindingLine, CsvFindingRecord,
+'   CsvFindingColumn, CsvFindingMessage, CsvFindingText.
 '
 ' STATE OWNERSHIP
 '   Owns the result of the last read and, during a read, the columns of its kind and
 '   the fields of the record being read.
 '
 ' UPDATED
-'   2026-12-14
+'   2026-12-16
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -453,6 +455,138 @@ Public Function ReadCsvBytes( _
         End If
     'Return whether the file is accepted
         ReadCsvBytes = mAccepted
+
+End Function
+
+Public Function CheckStagedFields( _
+    ByVal kind As String, _
+    ByRef rowValues As Variant, _
+    ByRef rowLines As Variant, _
+    ByVal rowCount As Long, _
+    Optional ByVal maxRecords As Long = -1) As Boolean
+
+'
+'------------------------------------------------------------------------------
+'                       CHECK STAGED ROWS AS RECORDS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Checks the rows of a staging sheet as the records of a file are checked, field by
+'   field, and keeps the findings.
+'
+' WHY THIS EXISTS
+'   A staged cell may have been corrected by hand after the load: the validation of
+'   the staged rows judges it by the rules of the file it came from (#527).
+'
+' INPUTS
+'   kind
+'     Kind of file, one of CSV_KINDS
+'
+'   rowValues
+'     An array of the rows (1 To rowCount, 1 To the columns of the kind), as texts, in
+'     the column order of the input sheet
+'
+'   rowLines
+'     An array of the lines (1 To rowCount): the line of each row in its file, 0 for a
+'     row added by hand
+'
+'   rowCount
+'     Number of rows, 0 or more
+'
+'   maxRecords
+'     Limit of the rows; -1, the default, for the limit of the format
+'
+' RETURNS
+'   True when the rows have no finding.
+'
+' BEHAVIOR
+'   More rows than the limit is one finding, CSV-TOO-MANY-RECORDS, and nothing else is
+'   checked. Otherwise a row of empty values is CSV-BLANK-RECORD, and every value of
+'   any other row goes through the checks of a field of a file (CheckField). A finding
+'   names the line of its row and, as its record, the place of the row among the
+'   rows. The rows are walked in order, so the findings are in the order of a read.
+'
+' ERROR POLICY
+'   Raises vbObjectError + ERR_APP for an unknown kind.
+'
+' DEPENDENCIES
+'   ClearCsvResult, LoadColumns, AddFinding, FindingMessage, CheckField.
+'
+' NOTES
+'   No record is kept: the rows stay on their sheet, and CsvRecordCount is 0. The
+'   result reads as a file that is readable, with the findings of the checks, which
+'   the accessors of the findings return.
+'
+' UPDATED
+'   2026-12-16
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_CsvReader.CheckStagedFields"
+
+    Dim LimitRows               As Long     'Rows allowed
+    Dim RowIndex                As Long     'Row being checked
+    Dim ColumnIndex             As Long     'Column being checked
+    Dim CharacterIndex          As Long     'Character being tested
+    Dim Code                    As Long     'Its UTF-16 code unit
+    Dim RowBlank                As Boolean  'Every value of the row is empty
+    Dim HasControl              As Boolean  'The value holds a control character
+    Dim Value                   As String   'Value being checked
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Start from an empty result, take the columns and the limit
+        ClearCsvResult
+        LoadColumns kind
+        mReadable = True
+        LimitRows = CSV_MAX_RECORDS
+        If maxRecords >= 0 Then LimitRows = maxRecords
+
+'------------------------------------------------------------------------------
+' CHECK THE ROWS
+'------------------------------------------------------------------------------
+    'More rows than the limit is one finding
+        If rowCount > LimitRows Then
+            AddFinding "CSV-TOO-MANY-RECORDS", rowLines(LimitRows + 1), LimitRows + 1, vbNullString, _
+                FindingMessage("CSV-TOO-MANY-RECORDS", "count", CStr(rowCount), "limit", CStr(LimitRows))
+        Else
+    'Check each row: a blank row is one finding, any other row is checked value by value
+            For RowIndex = 1 To rowCount
+                RowBlank = True
+                For ColumnIndex = 1 To mColumnCount
+                    If Len(CStr(rowValues(RowIndex, ColumnIndex))) > 0 Then
+                        RowBlank = False
+                        Exit For
+                    End If
+                Next ColumnIndex
+                If RowBlank Then
+                    AddFinding "CSV-BLANK-RECORD", rowLines(RowIndex), RowIndex, vbNullString, _
+                        FindingMessage("CSV-BLANK-RECORD", vbNullString, vbNullString, vbNullString, vbNullString)
+                Else
+                    For ColumnIndex = 1 To mColumnCount
+                        Value = CStr(rowValues(RowIndex, ColumnIndex))
+                        HasControl = False
+                        For CharacterIndex = 1 To Len(Value)
+                            Code = AscW(Mid$(Value, CharacterIndex, 1)) And &HFFFF&
+                            If Code < BYTE_SPACE Or Code = BYTE_DELETE Then
+                                HasControl = True
+                                Exit For
+                            End If
+                        Next CharacterIndex
+                        CheckField ColumnIndex, Value, HasControl, rowLines(RowIndex), RowIndex
+                    Next ColumnIndex
+                End If
+            Next RowIndex
+        End If
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return whether the rows have no finding
+        mAccepted = (mFindingCount = 0)
+        CheckStagedFields = mAccepted
 
 End Function
 

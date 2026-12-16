@@ -158,8 +158,8 @@ its table and the table from row 11:
 | 5 | File | Name of the file loaded last, without its folder |
 | 6 | Loaded | Time of the load, `yyyy-mm-dd hh:mm:ss`, from the clock of the computer |
 | 7 | Records | Records staged by that load |
-| 8 | Status | `EMPTY`, `LOADED` or `EDITED`; `VALID`, `INVALID`, `OUT OF DATE` and `COMMITTED` belong to the next steps |
-| 9 | Fingerprint | Sixteen hexadecimal digits that change with any staged value, its type or its place |
+| 8 | Status | `EMPTY`, `LOADED` or `EDITED`; `VALID`, `INVALID` and `OUT OF DATE` after a [validation](#validation); `COMMITTED` belongs to the next step |
+| 9 | Fingerprint | Sixteen hexadecimal digits that change with any staged value, its type or its place; columns E and F, `Validation`, hold the fingerprint of the last [validation](#validation) |
 
 The first column of the table, `CSV line`, holds the physical line of each
 record in the file. It is unlocked with the other columns of the table, so
@@ -172,7 +172,7 @@ that starts with an apostrophe keeps it. After the write every cell is read
 back and compared with the file; a difference stops the load. A blank record
 is not staged, so the count can be below the count of the records of the file.
 A value finding does not stop the load: the rows are staged with their
-findings, which the next step lists.
+findings, which the [validation](#validation) lists.
 
 The outcome is one line:
 
@@ -207,6 +207,65 @@ to match.
 `TEST_Staging`, run in LibreOffice by `tests/test_staging.py`, stages small
 files and checks every cell, the block, the status, the refusal of an edit,
 the replacement and two rollbacks.
+
+## Validation
+
+`M_Main.ValidateStaging_Silent()` checks the staged rows of the six staging
+sheets together, without a dialog (#527); the command `ValidateStaging` does the
+same and shows the counts and the `Log` sheet. Nothing reaches an input sheet:
+that is the commit (#528).
+
+It refuses, and writes nothing, while another operation runs, when no staging
+sheet holds a row and when a staged cell holds a formula. Otherwise, in order:
+
+1. Every staged value is checked again with the checks of a field of a file,
+   since a cell may have been corrected by hand: the same codes as a file,
+   such as `CSV-NUMBER`, `CSV-CODE` or `CSV-REQUIRED`. A row with such a
+   finding is left out of the next step: one of its values is not what the
+   format allows.
+2. The parameters and the settings are read and loaded as a run does. A table
+   that would stop a run is one `IMPORT-PARAMETERS` error, counted on every
+   staging sheet with rows, and the rules of the run are not applied.
+3. The other rows are given to the rules of the run, as **Validate inputs**
+   gives the rows of the input sheets: the same codes and messages as on
+   `Log` after a run, such as `SBM-GIRR-TENOR` or `DRC-OBLIGOR-SPLIT`. A rule
+   reads a staged text as it reads an input cell: `0.25`, `1E5`, `TRUE` and `Y`
+   are accepted as text.
+
+Every finding of a staged row is a line of `Log` with the origin `IMPORT`: the
+staging sheet and its row as source (`Import_Delta row 12`), the message
+followed by ` (CSV line N)` or ` (no CSV line)` for a row added by hand, a link
+to the cell of its field in `Reference`, shown as the `ID` of the row, the code
+and the field. A finding about several rows, such as an obligor in two buckets,
+names the staging sheet alone and keeps its reference. An `ERROR` fills its
+cell with the fail color and a `WARN` with the warning color; the marks of the
+last validation are taken off first. A `WARN`, such as `SBM-COM-SPOT-VERTEX`,
+does not block the commit.
+
+Each staging sheet with rows becomes `VALID`, without an error, or `INVALID`,
+and keeps the fingerprint of the validation in `F9`: the staged rows of every
+sheet, a formula among them, the rows of every input sheet and every table of
+`Control` and of the `P_*` sheets. Any change after the validation makes the
+status `OUT OF DATE` when a command of the import next reads it
+(`CORE_Staging.RefreshStagingStatus`); it stays so until the next validation or
+load, also when the change is undone. `CORE_Staging.StagingValidationCurrent`
+is true only when some sheet holds rows and every sheet with rows is still
+`VALID`.
+
+The outcome is one line, also the last `INFO` line of `Log`,
+`IMPORT-VALIDATION-FINISHED`:
+
+| Line | When |
+| --- | --- |
+| `RESULT=VALID; errors=0; warnings=W; rows=N` | No staged row has an error; `W` counts the warnings and `N` the staged rows of all the sheets |
+| `RESULT=INVALID; errors=K; warnings=W; rows=N; first=CODE\|Sheet!Cell` | `K` errors; the first names its staged cell, the staging sheet alone for a finding about several rows, or `-` for `IMPORT-PARAMETERS` |
+| `RESULT=REFUSED; reason=...` | `another operation is running`, `nothing is staged` or `<sheet> holds a formula` |
+| `RESULT=FAILED; error=message` | A sheet could not be read or written; the error is the line `IMPORT-VALIDATION-FAILED` of `Log` and no status changed |
+
+`TEST_Staging` validates staged rows in LibreOffice: a valid file with a
+warning, the four changes that make a validation out of date, a value
+corrected into one the format refuses, a row added by hand with a tenor the run
+rejects, an obligor in two buckets and a setting that stops a run.
 
 ## Check
 

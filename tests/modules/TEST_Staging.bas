@@ -23,7 +23,9 @@ Option Explicit
 ' BEHAVIOR
 '   Test_Staging_Silent writes each file to the folder of temporary files, stages it
 '   through ImportCsv_Silent or ImportCsvFile and compares the sheet with what the file
-'   holds. It returns the number of checks and raises on the first difference.
+'   holds. It then validates staged rows (CheckValidation, #527) and checks the outcome,
+'   the statuses, the lines of Log and the marks. It returns the number of checks and
+'   raises on the first difference.
 '   Test_Staging_Report runs it and returns the outcome as one text.
 '
 ' ERROR POLICY
@@ -51,13 +53,14 @@ Option Explicit
 '   Owns the count of the checks of a run (mChecks).
 '
 ' UPDATED
-'   2026-12-14
+'   2026-12-16
 '==============================================================================
 
 '------------------------------------------------------------------------------
 ' PRIVATE CONSTANTS
 '------------------------------------------------------------------------------
     Private Const BINARY_COMPARE    As Long = 0             'vbBinaryCompare
+    Private Const TEXT_COMPARE      As Long = 1             'vbTextCompare
     Private Const KIND_RRAO         As String = "RRAO"      'Kind of most files of the test
     Private Const HEADER_RRAO       As String = "ID;Category;GrossNotional;Comment"   'Header of an RRAO file
     Private Const FIRST_ROW         As Long = 12            'First staged row, STAGING_FIRST_DATA_ROW
@@ -139,6 +142,7 @@ Public Function Test_Staging_Silent() As Long
         CheckOtherFiles
         CheckFailures
         CheckFindingsText
+        CheckValidation
     'Leave empty sheets and no file
         ClearStaging KIND_RRAO
         ClearStaging "Delta"
@@ -792,6 +796,459 @@ End Sub
 '
 '------------------------------------------------------------------------------
 '
+
+Private Sub CheckValidation()
+
+'
+'------------------------------------------------------------------------------
+'                     CHECK THE VALIDATION OF THE STAGED ROWS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Validates staged rows and checks the outcome, the statuses, the lines of Log, the
+'   marks of the cells and what makes a validation out of date.
+'
+' WHY THIS EXISTS
+'   The second step of the import (#527): a staged row the run would skip is an error
+'   with the code the run logs, and any change after a validation makes it out of
+'   date.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   In order:
+'     - refuses with nothing staged and with a formula among the staged cells
+'     - validates two Delta rows, one of them with the warning SBM-COM-SPOT-VERTEX,
+'       and one RRAO row: VALID, with the warning on Log, on its staged cell
+'     - makes the validation out of date with a staged cell, an input sheet, a
+'       parameter and a setting, each put back and validated again
+'     - corrects a staged cell into a value the format refuses and adds a row by hand
+'       with a tenor the run rejects: INVALID, with both errors on Log and marked
+'     - puts the rows back: VALID again and the marks gone
+'     - stages two DRC rows of one obligor in two buckets: a finding about several rows
+'     - makes a setting invalid: one error of the parameters for every sheet with rows
+'     - empties the staging sheets
+'
+' ERROR POLICY
+'   Raises at the first difference.
+'
+' DEPENDENCIES
+'   CheckSame, CheckTrue, CheckLogLine, CheckFill, SetLooked, WriteFile, TestFilePath;
+'   ValidateStaging_Silent, ImportCsv_Silent (M_Main); StagingStatus,
+'   RefreshStagingStatus, StagingValidationCurrent, ClearStaging (CORE_Staging);
+'   GetSheet, TableCell, BeginWrite, EndWrite (CORE_Sheet).
+'
+' NOTES
+'   The workbook is the one M_Setup.BuildWorkbook builds; every value changed on it is
+'   put back.
+'
+' UPDATED
+'   2026-12-16
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "TEST_Staging.CheckValidation"
+    Const HEADER_DELTA          As String = "ID;RiskClass;Bucket;Qualifier;SubType;Tenor;Sensitivity;Comment"
+    Const HEADER_DRC            As String = "ID;Obligor;Bucket;CreditQuality;Seniority;Notional;MarketValue;Maturity;LGD;Comment"
+    Const VALID_OUTCOME         As String = "RESULT=VALID; errors=0; warnings=1; rows=3"
+
+    Dim ws                      As Object       'Import_Delta
+    Dim Kinds                   As Variant      'Kinds of file
+    Dim KindIndex               As Long         'Kind being emptied
+    Dim Kept                    As Variant      'Value of a cell before the test changes it
+
+'------------------------------------------------------------------------------
+' REFUSALS
+'------------------------------------------------------------------------------
+    'Nothing staged, then a formula among the staged cells
+        Kinds = Split(CSV_KINDS, CSV_LIST_SEPARATOR)
+        For KindIndex = LBound(Kinds) To UBound(Kinds)
+            ClearStaging CStr(Kinds(KindIndex))
+        Next KindIndex
+        CheckSame "validate: nothing staged", "RESULT=REFUSED; reason=nothing is staged", ValidateStaging_Silent()
+        Set ws = GetSheet(SH_IMP_DELTA)
+        TableCell(ws, FIRST_ROW, 2).Formula = "=1+1"
+        CheckSame "validate: formula", "RESULT=REFUSED; reason=" & SH_IMP_DELTA & " holds a formula", _
+            ValidateStaging_Silent()
+        TableCell(ws, FIRST_ROW, 2).ClearContents
+
+'------------------------------------------------------------------------------
+' VALID ROWS
+'------------------------------------------------------------------------------
+    'Two Delta rows, the second with a warning, and one RRAO row
+        WriteFile HEADER_DELTA & vbLf & "D1;GIRR;EUR;ESTR;YIELD;1;5000000;" & vbLf & _
+            "D2;COM;2;BRENT;ROTTERDAM;0;1000;" & vbLf, vbNullString
+        CheckSame "validate: delta staged", "RESULT=LOADED; records=2; findings=0", ImportCsv_Silent("Delta", TestFilePath())
+        WriteFile HEADER_RRAO & vbLf & "R1;EXOTIC;1000;" & vbLf, vbNullString
+        CheckSame "validate: rrao staged", "RESULT=LOADED; records=1; findings=0", ImportCsv_Silent(KIND_RRAO, TestFilePath())
+        CheckSame "validate: valid", VALID_OUTCOME, ValidateStaging_Silent()
+        CheckSame "validate: delta status", STAGING_VALID, StagingStatus("Delta")
+        CheckSame "validate: rrao status", STAGING_VALID, StagingStatus(KIND_RRAO)
+        CheckSame "validate: vega status", STAGING_EMPTY, StagingStatus("Vega")
+        CheckTrue "validate: current", StagingValidationCurrent()
+    'The warning is on the staged cell of the tenor, with its CSV line and a link to it
+        CheckLogLine "validate: warning", "SBM-COM-SPOT-VERTEX", "WARN", SH_IMP_DELTA & " row 13", _
+            "Commodity tenor 0 is assigned to the 0.25-year vertex (CSV line 3)", "D2", SH_IMP_DELTA & "'!I13"
+        CheckFill "validate: warning cell", ws, FIRST_ROW + 1, 7, COLOR_WARN_FILL
+        CheckFill "validate: other cell", ws, FIRST_ROW + 1, 8, COLOR_INPUT_CELL
+
+'------------------------------------------------------------------------------
+' OUT OF DATE
+'------------------------------------------------------------------------------
+    'A staged cell: every sheet with rows is out of date, and stays so when the cell is put back
+        TableCell(ws, FIRST_ROW, 8).Value = "6000000"
+        CheckSame "staged cell: delta", STAGING_OUT_OF_DATE, RefreshStagingStatus("Delta")
+        CheckSame "staged cell: rrao", STAGING_OUT_OF_DATE, RefreshStagingStatus(KIND_RRAO)
+        CheckTrue "staged cell: not current", Not StagingValidationCurrent()
+        TableCell(ws, FIRST_ROW, 8).Value = "5000000"
+        CheckSame "staged cell: put back", STAGING_OUT_OF_DATE, RefreshStagingStatus("Delta")
+        CheckSame "staged cell: validated again", VALID_OUTCOME, ValidateStaging_Silent()
+        CheckTrue "staged cell: current again", StagingValidationCurrent()
+    'An input sheet
+        Kept = SetLooked(SH_IN_RRAO, "", "X1")
+        CheckSame "input sheet: out of date", STAGING_OUT_OF_DATE, RefreshStagingStatus(KIND_RRAO)
+        SetLooked SH_IN_RRAO, "", Kept
+        CheckSame "input sheet: validated again", VALID_OUTCOME, ValidateStaging_Silent()
+    'A parameter
+        Kept = SetLooked(SH_P_RRAO, "EXOTIC", 0.02)
+        CheckSame "parameter: out of date", STAGING_OUT_OF_DATE, RefreshStagingStatus("Delta")
+        SetLooked SH_P_RRAO, "EXOTIC", Kept
+        CheckSame "parameter: validated again", VALID_OUTCOME, ValidateStaging_Silent()
+    'A setting
+        Kept = SetLooked(SH_CONTROL, "GIRR_SPECIFIED_CCY_DISCRETION", False)
+        CheckSame "setting: out of date", STAGING_OUT_OF_DATE, RefreshStagingStatus(KIND_RRAO)
+        SetLooked SH_CONTROL, "GIRR_SPECIFIED_CCY_DISCRETION", Kept
+        CheckSame "setting: validated again", VALID_OUTCOME, ValidateStaging_Silent()
+
+'------------------------------------------------------------------------------
+' ERRORS
+'------------------------------------------------------------------------------
+    'A value the format refuses, and a row added by hand with a tenor the run rejects
+        TableCell(ws, FIRST_ROW, 8).Value = "1,5"
+        TableCell(ws, FIRST_ROW + 2, 2).Value = "D3"
+        TableCell(ws, FIRST_ROW + 2, 3).Value = "GIRR"
+        TableCell(ws, FIRST_ROW + 2, 4).Value = "EUR"
+        TableCell(ws, FIRST_ROW + 2, 5).Value = "ESTR"
+        TableCell(ws, FIRST_ROW + 2, 6).Value = "YIELD"
+        TableCell(ws, FIRST_ROW + 2, 7).Value = "7"
+        TableCell(ws, FIRST_ROW + 2, 8).Value = "100"
+        CheckSame "errors: outcome", "RESULT=INVALID; errors=2; warnings=1; rows=4; first=CSV-NUMBER|" & _
+            SH_IMP_DELTA & "!J12", ValidateStaging_Silent()
+        CheckSame "errors: delta status", STAGING_INVALID, StagingStatus("Delta")
+        CheckSame "errors: rrao status", STAGING_VALID, StagingStatus(KIND_RRAO)
+        CheckTrue "errors: not current", Not StagingValidationCurrent()
+    'The finding of the format, the finding of the run and the warning, each on its staged cell
+        CheckLogLine "errors: format", "CSV-NUMBER", "ERROR", SH_IMP_DELTA & " row 12", vbNullString, "D1", _
+            SH_IMP_DELTA & "'!J12"
+        CheckLogLine "errors: run", "SBM-GIRR-TENOR", "ERROR", SH_IMP_DELTA & " row 14", vbNullString, "D3", _
+            SH_IMP_DELTA & "'!I14"
+        CheckLogLine "errors: warning", "SBM-COM-SPOT-VERTEX", "WARN", SH_IMP_DELTA & " row 13", _
+            "Commodity tenor 0 is assigned to the 0.25-year vertex (CSV line 3)", "D2", SH_IMP_DELTA & "'!I13"
+        CheckFill "errors: format cell", ws, FIRST_ROW, 8, COLOR_FAIL_FILL
+        CheckFill "errors: run cell", ws, FIRST_ROW + 2, 7, COLOR_FAIL_FILL
+        CheckFill "errors: warning cell", ws, FIRST_ROW + 1, 7, COLOR_WARN_FILL
+    'Put the rows back: valid again, and the marks of the errors gone
+        TableCell(ws, FIRST_ROW, 8).Value = "5000000"
+        ws.Range(TableCell(ws, FIRST_ROW + 2, 1), TableCell(ws, FIRST_ROW + 2, 9)).ClearContents
+        CheckSame "errors: corrected", VALID_OUTCOME, ValidateStaging_Silent()
+        CheckFill "errors: format cell unmarked", ws, FIRST_ROW, 8, COLOR_INPUT_CELL
+        CheckTrue "errors: run cell unmarked", TableCell(ws, FIRST_ROW + 2, 7).Interior.Color <> COLOR_FAIL_FILL
+
+'------------------------------------------------------------------------------
+' SEVERAL ROWS AND THE PARAMETERS
+'------------------------------------------------------------------------------
+    'Two DRC rows of one obligor in two buckets: one finding about the sheet
+        ClearStaging "Delta"
+        CheckSame "obligor: delta emptied", vbNullString, CStr(TableCell(ws, STAGING_MARK_ROW, STAGING_CHECK_COLUMN).Value)
+        WriteFile HEADER_DRC & vbLf & "J1;OBLIGOR_X;CORP;CQS2;SENIOR;1000;1000;1;;" & vbLf & _
+            "J2;OBLIGOR_X;SOV;CQS2;SENIOR;1000;1000;1;;" & vbLf, vbNullString
+        CheckSame "obligor: staged", "RESULT=LOADED; records=2; findings=0", ImportCsv_Silent("DRC", TestFilePath())
+        CheckSame "obligor: outcome", "RESULT=INVALID; errors=1; warnings=0; rows=3; first=DRC-OBLIGOR-SPLIT|" & _
+            SH_IMP_DRC, ValidateStaging_Silent()
+        CheckLogLine "obligor: line", "DRC-OBLIGOR-SPLIT", "ERROR", SH_IMP_DRC, vbNullString, "OBLIGOR_X", vbNullString
+        CheckSame "obligor: rrao status", STAGING_VALID, StagingStatus(KIND_RRAO)
+    'A setting that stops a run stops the rules: one error for each sheet with rows
+        Kept = SetLooked(SH_CONTROL, "GIRR_SPECIFIED_CCY_DISCRETION", "maybe")
+        CheckSame "parameters: outcome", "RESULT=INVALID; errors=2; warnings=0; rows=3; first=IMPORT-PARAMETERS|-", _
+            ValidateStaging_Silent()
+        CheckLogLine "parameters: line", "IMPORT-PARAMETERS", "ERROR", "Parameters", vbNullString, vbNullString, vbNullString
+        CheckSame "parameters: rrao status", STAGING_INVALID, StagingStatus(KIND_RRAO)
+        SetLooked SH_CONTROL, "GIRR_SPECIFIED_CCY_DISCRETION", Kept
+
+'------------------------------------------------------------------------------
+' CLEAN UP
+'------------------------------------------------------------------------------
+    'Empty every staging sheet
+        For KindIndex = LBound(Kinds) To UBound(Kinds)
+            ClearStaging CStr(Kinds(KindIndex))
+        Next KindIndex
+        CheckSame "validate: emptied", STAGING_EMPTY, StagingStatus(KIND_RRAO)
+
+End Sub
+
+Private Sub CheckLogLine( _
+    ByVal stepName As String, _
+    ByVal code As String, _
+    ByVal level As String, _
+    ByVal source As String, _
+    ByVal message As String, _
+    ByVal reference As String, _
+    ByVal link As String)
+
+'
+'------------------------------------------------------------------------------
+'                       CHECK A LINE OF A VALIDATION ON LOG
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Checks the first line of Log with a code: its level, source, message, reference,
+'   link and origin.
+'
+' WHY THIS EXISTS
+'   A finding of a validation of the staged rows names its staged row and links to its
+'   cell (#527).
+'
+' INPUTS
+'   stepName
+'     Name of the step, for the message of a difference
+'
+'   code
+'     Code of the line
+'
+'   level, source, reference
+'     What the line must show
+'
+'   message
+'     The message, or its end when it ends with the CSV line; blank not to check it
+'
+'   link
+'     The end of the target of the link, such as Import_Delta'!I13; blank for a line
+'     without a link
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Finds the line by its code, then compares each column; the origin is IMPORT.
+'
+' ERROR POLICY
+'   Raises at the first difference.
+'
+' DEPENDENCIES
+'   CheckSame, CheckTrue; GetSheet, TableCell (CORE_Sheet); SH_LOG, LAYOUT_HEADER_ROW
+'   (CORE_Config).
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-16
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "TEST_Staging.CheckLogLine"
+    Const MAX_LINES             As Long = 200       'Lines of Log looked at
+
+    Dim LogSheet                As Object       'Log
+    Dim SheetRow                As Long         'Row of the line
+    Dim Found                   As Boolean      'True once the line is found
+    Dim Formula                 As String       'Formula of the reference
+
+'------------------------------------------------------------------------------
+' FIND THE LINE
+'------------------------------------------------------------------------------
+    'Find the first line with the code
+        Set LogSheet = GetSheet(SH_LOG)
+        For SheetRow = LAYOUT_HEADER_ROW + 1 To LAYOUT_HEADER_ROW + MAX_LINES
+            If CStr(TableCell(LogSheet, SheetRow, 6).Value) = code Then
+                Found = True
+                Exit For
+            End If
+        Next SheetRow
+        CheckTrue stepName & ": line found", Found
+
+'------------------------------------------------------------------------------
+' CHECK THE LINE
+'------------------------------------------------------------------------------
+    'Level, source, message, reference and origin
+        CheckSame stepName & ": level", level, CStr(TableCell(LogSheet, SheetRow, 1).Value)
+        CheckSame stepName & ": source", source, CStr(TableCell(LogSheet, SheetRow, 2).Value)
+        If Len(message) > 0 Then CheckSame stepName & ": message", message, CStr(TableCell(LogSheet, SheetRow, 3).Value)
+        CheckSame stepName & ": reference", reference, CStr(TableCell(LogSheet, SheetRow, 5).Value)
+        CheckSame stepName & ": origin", "IMPORT", CStr(TableCell(LogSheet, SheetRow, 8).Value)
+    'The link to the staged cell, or none
+        Formula = CStr(TableCell(LogSheet, SheetRow, 5).Formula)
+        If Len(link) > 0 Then
+            CheckTrue stepName & ": link " & Formula, InStr(1, Formula, "HYPERLINK", TEXT_COMPARE) > 0 And _
+                InStr(1, Formula, link, BINARY_COMPARE) > 0
+        Else
+            CheckTrue stepName & ": no link " & Formula, InStr(1, Formula, "HYPERLINK", TEXT_COMPARE) = 0
+        End If
+    'A finding about a row ends with its CSV line, or says it has none
+        If Len(link) > 0 Then
+            CheckTrue stepName & ": CSV line", Right$(CStr(TableCell(LogSheet, SheetRow, 3).Value), 1) = ")"
+        End If
+
+End Sub
+
+Private Sub CheckFill( _
+    ByVal stepName As String, _
+    ByVal ws As Object, _
+    ByVal sheetRow As Long, _
+    ByVal tableColumn As Long, _
+    ByVal expected As Long)
+
+'
+'------------------------------------------------------------------------------
+'                          CHECK THE FILL OF A CELL
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Checks the fill color of a cell of a staging table.
+'
+' WHY THIS EXISTS
+'   A validation marks the cells of its findings and takes the marks of the last one
+'   off (#527).
+'
+' INPUTS
+'   stepName
+'     Name of the step, for the message of a difference
+'
+'   ws, sheetRow, tableColumn
+'     Sheet, row and table column of the cell
+'
+'   expected
+'     Fill color expected
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Compares the color as text.
+'
+' ERROR POLICY
+'   Raises at a difference.
+'
+' DEPENDENCIES
+'   CheckSame; TableCell (CORE_Sheet).
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-16
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "TEST_Staging.CheckFill"
+
+'------------------------------------------------------------------------------
+' CHECK
+'------------------------------------------------------------------------------
+    'Compare the fill
+        CheckSame stepName, CStr(expected), CStr(TableCell(ws, sheetRow, tableColumn).Interior.Color)
+
+End Sub
+
+Private Function SetLooked(ByVal sheetName As String, ByVal key As String, ByVal newValue As Variant) As Variant
+
+'
+'------------------------------------------------------------------------------
+'                     CHANGE A VALUE OF AN INPUT OR SETTING SHEET
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Writes a value next to a key of a sheet, or in the first cell of the first data row
+'   of an input sheet, and returns the value it replaced.
+'
+' WHY THIS EXISTS
+'   A change of an input sheet, a parameter or a setting makes a validation out of date
+'   (#527); the test changes one and puts it back.
+'
+' INPUTS
+'   sheetName
+'     Sheet to change
+'
+'   key
+'     Text of a cell of the sheet whose right neighbour is changed; blank for the first
+'     cell of the first data row
+'
+'   newValue
+'     Value to write
+'
+' RETURNS
+'   The value of the cell before the write, Empty for an empty cell.
+'
+' BEHAVIOR
+'   Looks for the key in the first rows and columns of the sheet, opens a write window
+'   and writes.
+'
+' ERROR POLICY
+'   Raises when the key is not found.
+'
+' DEPENDENCIES
+'   GetSheet, TableCell, BeginWrite, EndWrite (CORE_Sheet); LAYOUT_FIRST_DATA_ROW
+'   (CORE_Config).
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-16
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "TEST_Staging.SetLooked"
+    Const MAX_ROWS              As Long = 300       'Rows looked at
+    Const MAX_COLUMNS           As Long = 8         'Columns looked at
+
+    Dim ws                      As Object       'Sheet to change
+    Dim Target                  As Object       'Cell to change
+    Dim RowIndex                As Long         'Row being looked at
+    Dim ColumnIndex             As Long         'Column being looked at
+
+'------------------------------------------------------------------------------
+' FIND THE CELL
+'------------------------------------------------------------------------------
+    'The first cell of the first data row, or the right neighbour of the key
+        Set ws = GetSheet(sheetName)
+        If Len(key) = 0 Then
+            Set Target = TableCell(ws, LAYOUT_FIRST_DATA_ROW, 1)
+        Else
+            For RowIndex = 1 To MAX_ROWS
+                For ColumnIndex = 1 To MAX_COLUMNS
+                    If CStr(ws.Cells(RowIndex, ColumnIndex).Value) = key Then
+                        Set Target = ws.Cells(RowIndex, ColumnIndex + 1)
+                        Exit For
+                    End If
+                Next ColumnIndex
+                If Not Target Is Nothing Then Exit For
+            Next RowIndex
+        End If
+        If Target Is Nothing Then Err.Raise vbObjectError + 1, PROC_NAME, key & " not found on " & sheetName
+
+'------------------------------------------------------------------------------
+' WRITE
+'------------------------------------------------------------------------------
+    'Keep the value and write the new one
+        SetLooked = Target.Value
+        BeginWrite
+        If IsEmpty(newValue) Then
+            Target.ClearContents
+        Else
+            Target.Value = newValue
+        End If
+        EndWrite
+
+End Function
 
 Private Sub CheckMainRows(ByVal ws As Object, ByVal stepName As String)
 

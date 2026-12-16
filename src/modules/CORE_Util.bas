@@ -59,8 +59,8 @@ Option Private Module
 '   ToText, BucketLabel, MaxD, MinD, NearlyEqual, TenorKey, ParseNumberList, InNumberList.
 '   Sorting: BucketLess, SortLabels.
 '   Captions: HeaderCaption.
-'   Log: ResetLog, LogMessage, LogLineCount, LogLineField, RowId, LogErrorCount,
-'   LogWarningCount.
+'   Log: ResetLog, LogMessage, KeepLogLine, RewriteLogLine, LogLineCount, LogLineField,
+'   RowId, LogErrorCount, LogWarningCount.
 '
 ' STATE OWNERSHIP
 '   Owns the lines of the log and the error and warning counters of the current run
@@ -68,14 +68,14 @@ Option Private Module
 '   them, and CORE_Output.WriteLog writes the lines to the Log sheet (#475).
 '
 ' UPDATED
-'   2026-12-13
+'   2026-12-16
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' PRIVATE CONSTANTS
 '------------------------------------------------------------------------------
     Private Const BINARY_COMPARE    As Long = 0     'vbBinaryCompare
-    Private Const LOG_FIELDS        As Long = 9     'Fields kept for a log line: the columns of the Log and the lookup sheet
+    Private Const LOG_FIELDS        As Long = 11    'Fields kept for a log line: the columns of the Log, the lookup sheet, the field and the link
     Private Const LOG_FIRST_LINES   As Long = 16    'Log lines the first block holds; each further block doubles it
 
 '------------------------------------------------------------------------------
@@ -2215,21 +2215,20 @@ Public Sub LogMessage( _
 '       in the first column of that row, and CORE_Output.WriteLog reads it there
 '     - makes room for the line: the first block of lines, then twice as many each
 '       time
-'     - keeps level, source, message, row, reference, code, field, origin and that
-'       sheet name
-'     - adds 1 to the error or the warning counter
+'     - keeps the line with AddLogLine: level, source, message, row, reference, code,
+'       field, origin and that sheet name, with no link
 '
 ' ERROR POLICY
 '   None
 '
 ' DEPENDENCIES
-'   HeaderCaption
+'   AddLogLine
 '
 ' NOTES
 '   Text after " row " that is not numeric leaves the row empty.
 '
 ' UPDATED
-'   2026-12-13
+'   2026-12-16
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -2271,6 +2270,263 @@ Public Sub LogMessage( _
 '------------------------------------------------------------------------------
 ' KEEP LINE
 '------------------------------------------------------------------------------
+    'Keep the line, with the origin of its code and no link
+        AddLogLine level, source, message, SheetRow, ReferenceText, CodeText, FieldText, vbNullString, _
+            LookupSheet, vbNullString
+
+End Sub
+
+Public Sub KeepLogLine( _
+    ByVal level As String, _
+    ByVal source As String, _
+    ByVal message As String, _
+    ByVal findingRow As Long, _
+    ByVal findingReference As String, _
+    ByVal findingCode As String, _
+    ByVal findingField As String, _
+    ByVal findingOrigin As String, _
+    ByVal findingLink As String)
+
+'
+'------------------------------------------------------------------------------
+'                          KEEP A LOG LINE AS GIVEN
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Adds one line to the log kept in memory with every field given, and counts it as
+'   an error or a warning.
+'
+' WHY THIS EXISTS
+'   The validation of the staged rows (#527) logs the findings of the checks of the
+'   CSV format, whose code is a value of the reader, on a staged cell, with the origin
+'   IMPORT and a link to the cell. LogMessage derives its fields and takes a literal
+'   code, which the check of the contracts reads; the codes logged here are those of
+'   docs/csv/contract.json.
+'
+' INPUTS
+'   level
+'     ERROR or WARN; other levels are kept without a count
+'
+'   source
+'     Origin of the message, for example "Import_Delta row 12"
+'
+'   message
+'     Message text
+'
+'   findingRow
+'     Sheet row of the finding, 0 for none
+'
+'   findingReference
+'     ID or key of the finding, blank for none
+'
+'   findingCode
+'     Code of the finding
+'
+'   findingField
+'     Column of the finding, as its code; kept as the caption the sheet shows
+'
+'   findingOrigin
+'     Origin shown on the Log; blank for the part of the code before its first hyphen
+'
+'   findingLink
+'     Cell the line points to, as 'Sheet'!A1; blank for none
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Keeps the line with AddLogLine, without a sheet to look an ID up in.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   AddLogLine
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-16
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Util.KeepLogLine"
+
+'------------------------------------------------------------------------------
+' KEEP LINE
+'------------------------------------------------------------------------------
+    'Keep the line as given
+        AddLogLine level, source, message, findingRow, findingReference, findingCode, findingField, _
+            findingOrigin, vbNullString, findingLink
+
+End Sub
+
+Public Sub RewriteLogLine( _
+    ByVal lineIndex As Long, _
+    ByVal source As String, _
+    ByVal message As String, _
+    ByVal findingRow As Long, _
+    ByVal findingReference As String, _
+    ByVal findingOrigin As String, _
+    ByVal findingLink As String)
+
+'
+'------------------------------------------------------------------------------
+'                         REWRITE WHERE A LOG LINE POINTS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Changes the place a line of the log kept in memory names: its source, message,
+'   row, reference, origin and link. The level, the code and the field stay.
+'
+' WHY THIS EXISTS
+'   The validation of the staged rows (#527) runs the rules of the run on the staged
+'   rows, which log as if the rows were on the input sheet: their lines are moved to
+'   the staged cell, with the origin IMPORT.
+'
+' INPUTS
+'   lineIndex
+'     Line, from 1 to LogLineCount
+'
+'   source
+'     New source, for example "Import_Delta row 12"
+'
+'   message
+'     New message text
+'
+'   findingRow
+'     New sheet row, 0 for none
+'
+'   findingReference
+'     New ID or key, blank for none
+'
+'   findingOrigin
+'     New origin
+'
+'   findingLink
+'     Cell the line points to, as 'Sheet'!A1; blank for none
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Writes the six fields and forgets the sheet the ID of the row was to be read from;
+'   a line outside the log is left alone. The counters do not change.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-16
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Util.RewriteLogLine"
+
+'------------------------------------------------------------------------------
+' REWRITE LINE
+'------------------------------------------------------------------------------
+    'Leave a line outside the log alone
+        If lineIndex < 1 Or lineIndex > mLogCount Then Exit Sub
+    'Write the new place of the line
+        mLogLines(2, lineIndex) = source
+        mLogLines(3, lineIndex) = message
+        mLogLines(4, lineIndex) = findingRow
+        mLogLines(5, lineIndex) = findingReference
+        mLogLines(8, lineIndex) = findingOrigin
+        mLogLines(9, lineIndex) = vbNullString
+        mLogLines(11, lineIndex) = findingLink
+
+End Sub
+
+Private Sub AddLogLine( _
+    ByVal level As String, _
+    ByVal source As String, _
+    ByVal message As String, _
+    ByVal sheetRow As Long, _
+    ByVal referenceText As String, _
+    ByVal codeText As String, _
+    ByVal fieldText As String, _
+    ByVal originText As String, _
+    ByVal lookupSheet As String, _
+    ByVal linkText As String)
+
+'
+'------------------------------------------------------------------------------
+'                               ADD A LOG LINE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Appends one line to the log kept in memory and counts it as an error or a warning.
+'
+' WHY THIS EXISTS
+'   LogMessage and KeepLogLine keep their lines the same way.
+'
+' INPUTS
+'   level, source, message
+'     Level, origin of the message and its text
+'
+'   sheetRow
+'     Sheet row of the finding, 0 for none
+'
+'   referenceText
+'     ID or key of the finding, blank for none
+'
+'   codeText
+'     Code of the finding, blank for none
+'
+'   fieldText
+'     Column of the finding as its code, blank for none
+'
+'   originText
+'     Origin shown on the Log; blank for the part of the code before its first hyphen
+'
+'   lookupSheet
+'     Sheet whose first column holds the ID of the row, blank for none
+'
+'   linkText
+'     Cell the line points to, blank for none
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   In order:
+'     - makes room for the line: the first block of lines, then twice as many each
+'       time
+'     - keeps level, source, message, row, reference, code, the field as its caption
+'       (HeaderCaption), the origin, the lookup sheet, the field as given and the link
+'     - adds 1 to the error or the warning counter
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   HeaderCaption
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-16
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Util.AddLogLine"
+
+'------------------------------------------------------------------------------
+' KEEP LINE
+'------------------------------------------------------------------------------
     'Make room for the line: the first block, then twice as many lines each time
         If mLogCapacity = 0 Then
             mLogCapacity = LOG_FIRST_LINES
@@ -2284,16 +2540,19 @@ Public Sub LogMessage( _
         mLogLines(1, mLogCount) = level
         mLogLines(2, mLogCount) = source
         mLogLines(3, mLogCount) = message
-        mLogLines(4, mLogCount) = SheetRow
-        mLogLines(5, mLogCount) = ReferenceText
-    'Keep the code, the field as its caption and the origin, the part of the code before its first hyphen
-        mLogLines(6, mLogCount) = CodeText
+        mLogLines(4, mLogCount) = sheetRow
+        mLogLines(5, mLogCount) = referenceText
+    'Keep the code, the field as its caption and the origin: the one given, or the part of the code
+    'before its first hyphen
+        mLogLines(6, mLogCount) = codeText
         mLogLines(7, mLogCount) = vbNullString
-        mLogLines(8, mLogCount) = vbNullString
-        If FieldText <> vbNullString Then mLogLines(7, mLogCount) = HeaderCaption(FieldText)
-        If CodeText <> vbNullString Then mLogLines(8, mLogCount) = Split(CodeText, "-")(0)
-    'Keep the sheet that holds the ID of the row
-        mLogLines(9, mLogCount) = LookupSheet
+        mLogLines(8, mLogCount) = originText
+        If fieldText <> vbNullString Then mLogLines(7, mLogCount) = HeaderCaption(fieldText)
+        If originText = vbNullString And codeText <> vbNullString Then mLogLines(8, mLogCount) = Split(codeText, "-")(0)
+    'Keep the sheet that holds the ID of the row, the field as given and the link
+        mLogLines(9, mLogCount) = lookupSheet
+        mLogLines(10, mLogCount) = fieldText
+        mLogLines(11, mLogCount) = linkText
 
 '------------------------------------------------------------------------------
 ' COUNT LINE
@@ -2368,7 +2627,8 @@ Public Function LogLineField(ByVal lineIndex As Long, ByVal fieldIndex As Long) 
 '     Field: 1 level, 2 source, 3 message, 4 row (0 for none), 5 reference, 6 code, 7
 '     field caption, 8 origin, as the columns of the Log; 9 the sheet whose first
 '     column holds the ID of the row, for a line without a reference that names a
-'     row, blank otherwise
+'     row, blank otherwise; 10 the field as it was given, before its caption; 11 the
+'     cell the line points to, blank for none
 '
 ' RETURNS
 '   The field; a blank text for a field the line does not have, and Empty for a line
@@ -2387,7 +2647,7 @@ Public Function LogLineField(ByVal lineIndex As Long, ByVal fieldIndex As Long) 
 '   None
 '
 ' UPDATED
-'   2026-12-13
+'   2026-12-16
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------

@@ -106,13 +106,15 @@ Option Private Module
     Public Const LAYOUT_LEAD_ROW_HEIGHT As Double = 46  'Height of the first row of text on Home and README
 
     'Staging sheets (#526): a block of five rows above the table, label in column C and value in
-    'column D, then the table with the line of the file in its first column
+    'column D, then the table with the line of the file in its first column. The fingerprint row
+    'also holds the fingerprint of the last validation, label in column E and value in column F
     Public Const STAGING_PREFIX         As String = "Import_"   'Start of the name of every staging sheet
     Public Const STAGING_FILE_ROW       As Long = 5     'Name of the file loaded last
     Public Const STAGING_LOADED_ROW     As Long = 6     'When it was loaded
     Public Const STAGING_RECORDS_ROW    As Long = 7     'Records staged by that load
     Public Const STAGING_STATUS_ROW     As Long = 8     'Status of the staged rows
     Public Const STAGING_MARK_ROW       As Long = 9     'Fingerprint of the staged rows at their last load
+    Public Const STAGING_CHECK_COLUMN   As Long = 4     'Table column of the fingerprint of the last validation (#527)
     Public Const STAGING_HEADER_ROW     As Long = 11    'Table header of a staging sheet
     Public Const STAGING_FIRST_DATA_ROW As Long = 12    'First staged row
 
