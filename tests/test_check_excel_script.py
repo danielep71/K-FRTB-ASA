@@ -151,12 +151,9 @@ def test_closing_an_excel_releases_every_com_object_the_script_holds():
     sweep = close.split("Get-Variable -Scope Script", 1)[1]
     assert "-is [System.__ComObject]" in sweep and "Release-Com $variable.Value" in sweep
     assert "$variable.Value = $null" in sweep
-    assert close.count("[System.GC]::Collect()") == 3
-    assert close.count("[System.GC]::WaitForPendingFinalizers()") == 3
-    # #571: the wrappers no variable holds are released at once, not when the script next uses COM
-    cleanup = close.index("[System.Runtime.InteropServices.Marshal]::CleanupUnusedObjectsInCurrentContext()")
-    assert close.index("Get-Variable -Scope Script") < cleanup < close.rindex("[System.GC]::Collect()")
-    assert "WaitForExit(30000)" in close and 'Write-Log "EXCEL_NOT_QUIT=$Stage' in close
+    assert close.count("[System.GC]::Collect()") == 2
+    assert close.count("[System.GC]::WaitForPendingFinalizers()") == 2
+    assert "WaitForExit(10000)" in close and 'Write-Log "EXCEL_NOT_QUIT=$Stage' in close
     release = text.split("function Release-Com {", 1)[1].split("\n}", 1)[0]
     assert "FinalReleaseComObject($Object)" in release and "]::ReleaseComObject(" not in release
     process = text.split("function Get-ExcelProcessId {", 1)[1].split("\n}", 1)[0]
@@ -169,7 +166,7 @@ def test_closing_an_excel_releases_every_com_object_the_script_holds():
 
 
 def test_an_excel_that_did_not_quit_is_followed_until_it_ends():
-    # #571: an instance still running thirty seconds after Quit is kept, and the
+    # #571: an instance still running ten seconds after Quit is kept, and the
     # log says when it ended and when the next Excel started; one still running
     # at the end of the run is named before the run closes it
     text = script_text()

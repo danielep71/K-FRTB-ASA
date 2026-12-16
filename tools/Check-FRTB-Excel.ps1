@@ -130,7 +130,7 @@ $sheetPictureColumns = 26
 $pictureAttempts = 4
 $amountTolerance = 0.01
 $script:results = New-Object System.Collections.Generic.List[object]
-# Instances that had not ended thirty seconds after Quit, until they end (#571)
+# Instances that had not ended ten seconds after Quit, until they end (#571)
 $script:lateQuits = New-Object System.Collections.Generic.List[object]
 $script:lastExcelStarted = $null
 $script:lastCollection = $null
@@ -309,7 +309,7 @@ function Get-ExcelProcessId {
 }
 
 function Write-LateQuits {
-    # An instance that had not ended thirty seconds after Quit: when it ended,
+    # An instance that had not ended ten seconds after Quit: when it ended,
     # by its Exited event, and what the script did last before that, to find
     # what kept it alive (#571). A diagnostic only: it never stops the check
     try {
@@ -343,9 +343,8 @@ function Close-Excel {
     # script still held kept the instance open after Quit (#514). Only one
     # Excel at a time runs inside this script, so every COM object a script
     # variable holds is of the one that closes, and all are released. An
-    # instance still running thirty seconds later is logged with its stage;
-    # one that has just saved a large workbook can take more than ten
-    # (#569). The end of the run closes it (#509)
+    # instance still running ten seconds later is logged with its stage and
+    # followed until it ends (#571); the end of the run closes it (#509)
     param($Excel, $Workbook, [string]$Stage)
     $null = Write-LateQuits
     $processId = Get-ExcelProcessId $Excel
@@ -363,18 +362,11 @@ function Close-Excel {
     [System.GC]::WaitForPendingFinalizers()
     [System.GC]::Collect()
     [System.GC]::WaitForPendingFinalizers()
-    # A wrapper no variable holds, such as a sheet of a loop over the sheets, is
-    # released only in this thread, and the runtime defers that: Excel stayed
-    # open for up to three minutes, until the script next used COM (#571).
-    # Release them now
-    [System.Runtime.InteropServices.Marshal]::CleanupUnusedObjectsInCurrentContext()
-    [System.GC]::Collect()
-    [System.GC]::WaitForPendingFinalizers()
     $script:lastCollection = [pscustomobject]@{ Stage = $Stage; At = Get-Date }
     if ($processId -gt 0) {
         $process = Get-Process -Id $processId -ErrorAction SilentlyContinue
-        if ($null -ne $process -and -not $process.WaitForExit(30000)) {
-            Write-Log "EXCEL_NOT_QUIT=$Stage, process $processId still running thirty seconds after Quit"
+        if ($null -ne $process -and -not $process.WaitForExit(10000)) {
+            Write-Log "EXCEL_NOT_QUIT=$Stage, process $processId still running ten seconds after Quit"
             $source = "K-FRTB-ASA-ExcelExited-$processId"
             try {
                 $process.EnableRaisingEvents = $true

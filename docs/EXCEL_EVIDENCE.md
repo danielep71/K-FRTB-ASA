@@ -333,8 +333,17 @@ their instance did not end after `Quit`: one in the smoke profile and four in
 the full one on `b5186f0`. The full check of `10734ba` counted five, and the
 fifth is not explained. When the check closes an instance, it now releases every COM
 object its variables hold, and the log line `EXCEL_NOT_QUIT` names a stage whose
-instance is still running thirty seconds later (#569; ten seconds before, which
-flagged instances that were only slow to quit after saving). An instance that a tool such as
+instance is still running ten seconds later. The check then follows that instance,
+and `EXCEL_QUIT_LATE` gives the time it ended, from its exit event, with the last
+Excel the script started and the last collection of `Close-Excel` before it, or
+says that it was still running at the end of the run (#571). Two stages of the full
+profile still log it, and the cause is not known. The instance of `SHEET_PICTURES`
+ended 166 to 168 seconds after `Quit`, a few seconds after the instance of
+`RIBBON_CALLBACKS` closed. The first instance of `SYNC_DEVELOPMENT` ended 60
+seconds after `Quit`, three seconds after the instance of `SYNC_FAILURE` started.
+A wait of thirty seconds (#569) and an explicit release of the COM wrappers that
+no variable holds did not change either time. Neither instance is left at the end
+of the run. An instance that a tool such as
 `Build-Workbook.ps1` or `Sync-FRTB-VBA.ps1` leaves open gets no such line; only
 `EXCEL_LEFT_OPEN` counts it. The zip and the evidence bundle hold local paths and the
 computer's name: send them privately, not to a public issue. The validator
