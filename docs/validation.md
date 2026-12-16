@@ -68,9 +68,11 @@ macros and saves the result as `.xlsx`.
 
 ## ⚠️ Not validated
 
-* **Excel, beyond the recorded runs.** No CI check runs Excel. Two sessions
-  are recorded and validated on one host (Windows 11, Excel 16.0 64-bit,
-  comma decimal separator):
+* **Excel, beyond the recorded runs.** No hosted CI check runs Excel: the
+  Excel check workflow runs the unattended check on my Windows host through a
+  self-hosted runner ([Excel evidence](EXCEL_EVIDENCE.md#run-it-from-github-a-self-hosted-runner)).
+  These sessions are recorded and validated on that one host (Windows 11,
+  Excel 16.0 64-bit, comma decimal separator):
   * the [run](evidence/2026-10-31-excel-run-323260b.md) on `323260b` (#28):
     both builds of `tools\Build-Workbook.ps1`, **Debug → Compile VBAProject**
     with no error in both, the regression test (52 of 52), both round trips

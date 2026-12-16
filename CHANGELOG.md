@@ -497,6 +497,12 @@ Unreleased describe integrated work, not a published version.
 
 ### Fixed
 
+- The website page and the documents no longer understate the Excel evidence (#515). `index.html`
+  said that one desktop Excel run is recorded, `docs/EXCEL_EVIDENCE.md` that five sessions are,
+  without the record of `15bcf82` in its list, and `RELEASING.md`, `docs/SCOPE.md`, `docs/CI.md`
+  and `docs/validation.md` gave counts from earlier records. They now name the runs without a
+  count, and `docs/validation.md` says that the Excel check workflow runs Excel on my host through
+  a self-hosted runner.
 - A failed write of a staging sheet puts back a formula of the `CSV line` column too (#561). The
   rollback wrote the formulas back from the second column on, so a formula a user had put in the
   line column, unlocked since #541, was lost. `TEST_Staging` checks it and makes 195 checks.
