@@ -130,6 +130,10 @@ $sheetPictureColumns = 26
 $pictureAttempts = 4
 $amountTolerance = 0.01
 $script:results = New-Object System.Collections.Generic.List[object]
+# Instances that had not ended ten seconds after Quit, until they end (#571)
+$script:lateQuits = New-Object System.Collections.Generic.List[object]
+# Each Excel the script started and each collection of Close-Excel, with its time
+$script:comEvents = New-Object System.Collections.Generic.List[object]
 
 function Get-Timestamp {
     $now = [DateTimeOffset]::Now
@@ -278,6 +282,8 @@ function New-Excel {
     # A new Excel instance; Low enables the macros of the workbooks it opens
     # for this instance only, ForceDisable runs none
     param([int]$Security)
+    $null = Write-LateQuits
+    $script:comEvents.Add([pscustomobject]@{ What = 'Excel started'; At = Get-Date })
     $excel = New-Object -ComObject Excel.Application
     $excel.DisplayAlerts = $false
     $excel.AutomationSecurity = $Security
@@ -302,19 +308,53 @@ function Get-ExcelProcessId {
     }
 }
 
+function Write-LateQuits {
+    # An instance that had not ended ten seconds after Quit: when it ended,
+    # by its Exited event, and what the script did last before that, to find
+    # what kept it alive (#571). A diagnostic only: it never stops the check
+    try {
+        foreach ($late in $script:lateQuits.ToArray()) {
+            $process = $late.Process
+            if (-not $process.HasExited) { $late.Seen = Get-Date; continue }
+            $event = @(Get-Event -SourceIdentifier $late.Source -ErrorAction SilentlyContinue) | Select-Object -First 1
+            # Only what happened between the Quit and the exit can have ended it;
+            # without the exit event, the exit is known only to have come before now
+            if ($null -ne $event) {
+                $exit = $event.TimeGenerated
+                $ended = 'at ' + $exit.ToString('HH:mm:ss.fff') + (' ({0:0.0} s after Quit)' -f ($exit - $late.Quit).TotalSeconds)
+            } else {
+                $exit = Get-Date
+                $ended = 'between ' + $late.Seen.ToString('HH:mm:ss.fff') + ' and ' + $exit.ToString('HH:mm:ss.fff')
+            }
+            $before = 'none'
+            foreach ($com in $script:comEvents) {
+                if ($com.At -gt $late.Quit -and $com.At -le $exit) { $before = $com.What + ' at ' + $com.At.ToString('HH:mm:ss.fff') }
+            }
+            Write-Log "EXCEL_QUIT_LATE=$($late.Stage), process $($process.Id) ended $ended; Quit at $($late.Quit.ToString('HH:mm:ss.fff')); last COM event of the script before the exit: $before"
+            Unregister-Event -SourceIdentifier $late.Source -ErrorAction SilentlyContinue
+            Remove-Event -SourceIdentifier $late.Source -ErrorAction SilentlyContinue
+            [void]$script:lateQuits.Remove($late)
+        }
+    } catch {
+        Write-Log "EXCEL_QUIT_LATE=not followed further: $($_.Exception.Message) (line $($_.InvocationInfo.ScriptLineNumber))"
+        $script:lateQuits.Clear()
+    }
+}
+
 function Close-Excel {
     # Close the workbook and quit Excel. The process ends only once nothing
     # holds a COM object of it: a sheet or a cell that a variable of this
     # script still held kept the instance open after Quit (#514). Only one
     # Excel at a time runs inside this script, so every COM object a script
     # variable holds is of the one that closes, and all are released. An
-    # instance still running thirty seconds later is logged with its stage;
-    # one that has just saved a large workbook can take more than ten
-    # (#569). The end of the run closes it (#509)
+    # instance still running ten seconds later is logged with its stage and
+    # followed until it ends (#571); the end of the run closes it (#509)
     param($Excel, $Workbook, [string]$Stage)
+    $null = Write-LateQuits
     $processId = Get-ExcelProcessId $Excel
     if ($null -ne $Workbook) { try { $Workbook.Close($false) } catch { } }
     if ($null -ne $Excel) { try { $Excel.Quit() } catch { } }
+    $quitAt = Get-Date
     Release-Com $Workbook
     Release-Com $Excel
     foreach ($variable in @(Get-Variable -Scope Script | Where-Object { $_.Value -is [System.__ComObject] })) {
@@ -326,10 +366,17 @@ function Close-Excel {
     [System.GC]::WaitForPendingFinalizers()
     [System.GC]::Collect()
     [System.GC]::WaitForPendingFinalizers()
+    $script:comEvents.Add([pscustomobject]@{ What = "collection after $Stage"; At = Get-Date })
     if ($processId -gt 0) {
         $process = Get-Process -Id $processId -ErrorAction SilentlyContinue
-        if ($null -ne $process -and -not $process.WaitForExit(30000)) {
-            Write-Log "EXCEL_NOT_QUIT=$Stage, process $processId still running thirty seconds after Quit"
+        if ($null -ne $process -and -not $process.WaitForExit(10000)) {
+            Write-Log "EXCEL_NOT_QUIT=$Stage, process $processId still running ten seconds after Quit"
+            $source = "K-FRTB-ASA-ExcelExited-$processId"
+            try {
+                $process.EnableRaisingEvents = $true
+                [void](Register-ObjectEvent -InputObject $process -EventName Exited -SourceIdentifier $source)
+            } catch { }
+            $script:lateQuits.Add([pscustomobject]@{ Stage = $Stage; Process = $process; Quit = $quitAt; Seen = Get-Date; Source = $source })
         }
     }
 }
@@ -1091,7 +1138,7 @@ try {
     }
     } # end of the full profile
 } catch {
-    Add-Result 'RUN' 'FAIL' "stopped: $($_.Exception.Message)"
+    Add-Result 'RUN' 'FAIL' "stopped at line $($_.InvocationInfo.ScriptLineNumber): $($_.Exception.Message)"
 } finally {
     if ($printerChanged) {
         if ($printerBefore -and (Set-DefaultPrinter $printerBefore)) {
@@ -1103,6 +1150,10 @@ try {
     Stop-Job $watchdog -ErrorAction SilentlyContinue
     Remove-Job $watchdog -Force -ErrorAction SilentlyContinue
     # No Excel of the run outlives it (#509)
+    $null = Write-LateQuits
+    foreach ($late in $script:lateQuits.ToArray()) {
+        Write-Log "EXCEL_QUIT_LATE=$($late.Stage), process $($late.Process.Id) still running at the end of the run"
+    }
     try {
         $closedAtEnd = Stop-ExcelLeftOpen $excelBefore
         if ($closedAtEnd -gt 0) { Write-Log "EXCEL_LEFT_OPEN=$closedAtEnd, closed at the end of the run" }

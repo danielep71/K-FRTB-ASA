@@ -153,7 +153,7 @@ def test_closing_an_excel_releases_every_com_object_the_script_holds():
     assert "$variable.Value = $null" in sweep
     assert close.count("[System.GC]::Collect()") == 2
     assert close.count("[System.GC]::WaitForPendingFinalizers()") == 2
-    assert "WaitForExit(30000)" in close and 'Write-Log "EXCEL_NOT_QUIT=$Stage' in close
+    assert "WaitForExit(10000)" in close and 'Write-Log "EXCEL_NOT_QUIT=$Stage' in close
     release = text.split("function Release-Com {", 1)[1].split("\n}", 1)[0]
     assert "FinalReleaseComObject($Object)" in release and "]::ReleaseComObject(" not in release
     process = text.split("function Get-ExcelProcessId {", 1)[1].split("\n}", 1)[0]
@@ -163,6 +163,35 @@ def test_closing_an_excel_releases_every_com_object_the_script_holds():
     assert len(calls) == 8
     assert all(re.match(r"\s+['\"]\S", rest) for rest in calls), calls
     assert text.count("New-Excel $msoAutomation") == 7
+
+
+def test_an_excel_that_did_not_quit_is_followed_until_it_ends():
+    # #571: an instance still running ten seconds after Quit is kept, and the
+    # log says when it ended and when the next Excel started; one still running
+    # at the end of the run is named before the run closes it
+    text = script_text()
+    late = text.split("function Write-LateQuits {", 1)[1].split("\n}", 1)[0]
+    assert "$process.HasExited" in late and "$event.TimeGenerated" in late
+    assert "EXCEL_QUIT_LATE=" in late and "foreach ($com in $script:comEvents)" in late
+    # only what came between the Quit and the exit is reported as before the exit
+    assert "$com.At -gt $late.Quit -and $com.At -le $exit" in late
+    assert "Unregister-Event -SourceIdentifier $late.Source" in late
+    assert "[void]$script:lateQuits.Remove($late)" in late
+    # a diagnostic: an error in it is logged, and never stops the check
+    assert late.index("try {") < late.index("foreach ($late in")
+    assert "EXCEL_QUIT_LATE=not followed further" in late.split("} catch {")[-1]
+    assert text.count("$null = Write-LateQuits") == 3
+    new = text.split("function New-Excel {", 1)[1].split("\n}", 1)[0]
+    assert new.index("Write-LateQuits") < new.index("$script:comEvents.Add(") \
+        < new.index("New-Object -ComObject Excel.Application")
+    close = text.split("function Close-Excel {", 1)[1].split("\n}", 1)[0]
+    assert close.index("Write-LateQuits") < close.index("$Excel.Quit()") < close.index("$quitAt = Get-Date")
+    assert close.index('Write-Log "EXCEL_NOT_QUIT=$Stage') < close.index("Register-ObjectEvent -InputObject $process -EventName Exited") \
+        < close.index("$script:lateQuits.Add(")
+    assert close.index("[System.GC]::WaitForPendingFinalizers()") < close.index("$script:comEvents.Add(")
+    end = text.split("# No Excel of the run outlives it (#509)", 1)[1]
+    assert end.index("Write-LateQuits") < end.index("still running at the end of the run") \
+        < end.index("Stop-ExcelLeftOpen $excelBefore")
 
 
 def test_a_timed_out_launcher_is_stopped_with_its_processes():

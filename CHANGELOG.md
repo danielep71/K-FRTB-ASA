@@ -497,11 +497,14 @@ Unreleased describe integrated work, not a published version.
 
 ### Fixed
 
-- The Excel check waits thirty seconds after `Quit` before it logs `EXCEL_NOT_QUIT`, instead of
-  ten (#569). The full check of `3ddc37b` logged the line for `SHEET_PICTURES` and for the first
-  `SYNC_DEVELOPMENT` stage, but both instances ended by themselves before the end of the run: an
-  Excel that has just saved a large workbook can take more than ten seconds to go. The wait ends
-  as soon as the process exits; the ten-second grace at the end of the run is unchanged.
+- The Excel check follows an instance that is still running ten seconds after `Quit` until it
+  ends, and logs when it ended, from its exit event (`EXCEL_QUIT_LATE`, #571). In the full
+  profile the instance of `SHEET_PICTURES` ends 166 to 168 seconds after `Quit` and the first one
+  of `SYNC_DEVELOPMENT` 60 seconds after, each a few seconds after a later instance of the check
+  starts or closes; the cause is not known, and neither is left at the end of the run. A wait of
+  thirty seconds before `EXCEL_NOT_QUIT` (#569) did not remove the two lines, so the wait is ten
+  seconds again. An error of this diagnostic is logged and never stops the check, and a `RUN`
+  failure now names the line of the script.
 - The workflow that removes milestones from pull requests runs again on every pull request event
   (#470). Since December 4, 2026 GitHub blocks `pull_request_target` in public repositories by
   default, so each event ended in a startup failure and only the daily run removed a milestone, up
