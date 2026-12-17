@@ -56,6 +56,8 @@ BUILTINS = {
     "open", "close", "get", "put", "access", "read", "write",
     # Characters and repeated text: the staging test builds its files
     "chr$", "chrw", "string$",
+    # A file written as text: the blank CSV templates
+    "output", "print",
 }
 
 DECL_RE = re.compile(r"^\s*(?:(Public|Private|Dim|Static)\s+)?(?:(Const)\s+)?(.*)$", re.I)

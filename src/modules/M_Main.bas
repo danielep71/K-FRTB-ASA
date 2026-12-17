@@ -77,7 +77,9 @@ Option Explicit
 '   ImportCsv_Silent: reads a CSV input file and stages it on the staging sheet of
 '   its kind, without a dialog. ImportDeltaCsv, ImportVegaCsv, ImportCurvatureCsv,
 '   ImportDrcCsv, ImportDrcSecCsv, ImportRraoCsv: the same after a file dialog, with a confirmation
-'   before rows that changed are replaced.
+'   before rows that changed are replaced; ImportCsvAsked: the same for a kind.
+'   WriteCsvTemplate_Silent: writes the blank CSV template of a kind, without a
+'   dialog. WriteCsvTemplateAsked: the same after a file dialog.
 '   ValidateStaging_Silent: validates the staged rows of every kind against the format
 '   of the file and the rules of the run, without a dialog. ValidateStaging: the same,
 '   with a message.
@@ -86,7 +88,8 @@ Option Explicit
 '   confirmation.
 '   Ribbon_OnLoad, Ribbon_Run, Ribbon_Validate, Ribbon_Clear, Ribbon_LoadSample,
 '   Ribbon_ClearInputs, Ribbon_ResetParams, Ribbon_Export, Ribbon_Test, Ribbon_IsIdle, Ribbon_ToggleNav,
-'   Ribbon_GoTo,
+'   Ribbon_GoTo, Ribbon_ImportCsv, Ribbon_ValidateStaging, Ribbon_CommitImport,
+'   Ribbon_CanValidateStaging, Ribbon_CanCommit, Ribbon_Template,
 '   Ribbon_NavShown: the callbacks of the FRTB-ASA ribbon tab
 '   (src/ribbon/customUI14.xml,
 '   docs/ribbon.md). Each calls one procedure and holds no logic.
@@ -1138,6 +1141,270 @@ Public Sub Ribbon_GoTo(ByVal control As Object)
 
 End Sub
 
+Public Sub Ribbon_ImportCsv(ByVal control As Object)
+
+'
+'------------------------------------------------------------------------------
+'                          RIBBON: IMPORT A CSV FILE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Ribbon callback of the entries of the Import CSV menu.
+'
+' WHY THIS EXISTS
+'   The FRTB-ASA ribbon tab (src/ribbon/customUI14.xml, docs/ribbon.md) calls
+'   this procedure by name; it holds no logic.
+'
+' INPUTS
+'   control, ribbon, returnedVal and pressed are the arguments the ribbon
+'   passes.
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Calls ImportCsvAsked with the kind of the entry, its tag.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   See the module header.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-17
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' CALLBACK
+'------------------------------------------------------------------------------
+    'Do what the command asks
+        ImportCsvAsked control.Tag
+
+End Sub
+
+Public Sub Ribbon_ValidateStaging(ByVal control As Object)
+
+'
+'------------------------------------------------------------------------------
+'                           RIBBON: VALIDATE STAGING
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Ribbon callback of the Validate staging command.
+'
+' WHY THIS EXISTS
+'   The FRTB-ASA ribbon tab (src/ribbon/customUI14.xml, docs/ribbon.md) calls
+'   this procedure by name; it holds no logic.
+'
+' INPUTS
+'   control, ribbon, returnedVal and pressed are the arguments the ribbon
+'   passes.
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Calls ValidateStaging.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   See the module header.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-17
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' CALLBACK
+'------------------------------------------------------------------------------
+    'Do what the command asks
+        ValidateStaging
+
+End Sub
+
+Public Sub Ribbon_CommitImport(ByVal control As Object)
+
+'
+'------------------------------------------------------------------------------
+'                            RIBBON: COMMIT IMPORT
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Ribbon callback of the Commit import command.
+'
+' WHY THIS EXISTS
+'   The FRTB-ASA ribbon tab (src/ribbon/customUI14.xml, docs/ribbon.md) calls
+'   this procedure by name; it holds no logic.
+'
+' INPUTS
+'   control, ribbon, returnedVal and pressed are the arguments the ribbon
+'   passes.
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Calls CommitStaging.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   See the module header.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-17
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' CALLBACK
+'------------------------------------------------------------------------------
+    'Do what the command asks
+        CommitStaging
+
+End Sub
+
+Public Sub Ribbon_CanValidateStaging(ByVal control As Object, ByRef returnedVal As Variant)
+
+'
+'------------------------------------------------------------------------------
+'                   RIBBON: CAN THE STAGED ROWS BE VALIDATED
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Ribbon callback of the enabled state of Validate staging.
+'
+' WHY THIS EXISTS
+'   The FRTB-ASA ribbon tab (src/ribbon/customUI14.xml, docs/ribbon.md) calls
+'   this procedure by name; it holds no logic.
+'
+' INPUTS
+'   control, ribbon, returnedVal and pressed are the arguments the ribbon
+'   passes.
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Returns True while idle and some staging sheet holds rows (StagingCanValidate).
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   See the module header.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-17
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' CALLBACK
+'------------------------------------------------------------------------------
+    'Do what the command asks
+        returnedVal = Not mBusy And StagingCanValidate()
+
+End Sub
+
+Public Sub Ribbon_CanCommit(ByVal control As Object, ByRef returnedVal As Variant)
+
+'
+'------------------------------------------------------------------------------
+'                   RIBBON: CAN THE STAGED ROWS BE COMMITTED
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Ribbon callback of the enabled state of Commit import.
+'
+' WHY THIS EXISTS
+'   The FRTB-ASA ribbon tab (src/ribbon/customUI14.xml, docs/ribbon.md) calls
+'   this procedure by name; it holds no logic.
+'
+' INPUTS
+'   control, ribbon, returnedVal and pressed are the arguments the ribbon
+'   passes.
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Returns True while idle and the statuses say the validation holds (StagingCanCommit).
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   See the module header.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-17
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' CALLBACK
+'------------------------------------------------------------------------------
+    'Do what the command asks
+        returnedVal = Not mBusy And StagingCanCommit()
+
+End Sub
+
+Public Sub Ribbon_Template(ByVal control As Object)
+
+'
+'------------------------------------------------------------------------------
+'                      RIBBON: WRITE A BLANK CSV TEMPLATE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Ribbon callback of the entries of the CSV templates menu.
+'
+' WHY THIS EXISTS
+'   The FRTB-ASA ribbon tab (src/ribbon/customUI14.xml, docs/ribbon.md) calls
+'   this procedure by name; it holds no logic.
+'
+' INPUTS
+'   control, ribbon, returnedVal and pressed are the arguments the ribbon
+'   passes.
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Calls WriteCsvTemplateAsked with the kind of the entry, its tag.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   See the module header.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-17
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' CALLBACK
+'------------------------------------------------------------------------------
+    'Do what the command asks
+        WriteCsvTemplateAsked control.Tag
+
+End Sub
+
 Public Sub ValidateInputs()
 
 '
@@ -1987,25 +2254,28 @@ Public Sub ImportDeltaCsv()
 '   Nothing
 '
 ' BEHAVIOR
-'   Calls ImportCsvAsked with the kind.
+'   Shows the press of the clicked button and does nothing more while another
+'   operation holds the workbook; then calls ImportCsvAsked with the kind.
 '
 ' ERROR POLICY
 '   None of its own: ImportCsvAsked shows an error as a message.
 '
 ' DEPENDENCIES
-'   ImportCsvAsked.
+'   PressFeedback, ButtonBlocked, ImportCsvAsked.
 '
 ' NOTES
 '   None
 '
 ' UPDATED
-'   2026-12-14
+'   2026-12-17
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' RUN
 '------------------------------------------------------------------------------
-    'Import a file of the kind
+    'Show the press, then import a file of the kind
+        PressFeedback
+        If ButtonBlocked() Then Exit Sub
         ImportCsvAsked "Delta"
 
 End Sub
@@ -2029,25 +2299,28 @@ Public Sub ImportVegaCsv()
 '   Nothing
 '
 ' BEHAVIOR
-'   Calls ImportCsvAsked with the kind.
+'   Shows the press of the clicked button and does nothing more while another
+'   operation holds the workbook; then calls ImportCsvAsked with the kind.
 '
 ' ERROR POLICY
 '   None of its own: ImportCsvAsked shows an error as a message.
 '
 ' DEPENDENCIES
-'   ImportCsvAsked.
+'   PressFeedback, ButtonBlocked, ImportCsvAsked.
 '
 ' NOTES
 '   None
 '
 ' UPDATED
-'   2026-12-14
+'   2026-12-17
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' RUN
 '------------------------------------------------------------------------------
-    'Import a file of the kind
+    'Show the press, then import a file of the kind
+        PressFeedback
+        If ButtonBlocked() Then Exit Sub
         ImportCsvAsked "Vega"
 
 End Sub
@@ -2071,25 +2344,28 @@ Public Sub ImportCurvatureCsv()
 '   Nothing
 '
 ' BEHAVIOR
-'   Calls ImportCsvAsked with the kind.
+'   Shows the press of the clicked button and does nothing more while another
+'   operation holds the workbook; then calls ImportCsvAsked with the kind.
 '
 ' ERROR POLICY
 '   None of its own: ImportCsvAsked shows an error as a message.
 '
 ' DEPENDENCIES
-'   ImportCsvAsked.
+'   PressFeedback, ButtonBlocked, ImportCsvAsked.
 '
 ' NOTES
 '   None
 '
 ' UPDATED
-'   2026-12-14
+'   2026-12-17
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' RUN
 '------------------------------------------------------------------------------
-    'Import a file of the kind
+    'Show the press, then import a file of the kind
+        PressFeedback
+        If ButtonBlocked() Then Exit Sub
         ImportCsvAsked "Curvature"
 
 End Sub
@@ -2113,25 +2389,28 @@ Public Sub ImportDrcCsv()
 '   Nothing
 '
 ' BEHAVIOR
-'   Calls ImportCsvAsked with the kind.
+'   Shows the press of the clicked button and does nothing more while another
+'   operation holds the workbook; then calls ImportCsvAsked with the kind.
 '
 ' ERROR POLICY
 '   None of its own: ImportCsvAsked shows an error as a message.
 '
 ' DEPENDENCIES
-'   ImportCsvAsked.
+'   PressFeedback, ButtonBlocked, ImportCsvAsked.
 '
 ' NOTES
 '   None
 '
 ' UPDATED
-'   2026-12-14
+'   2026-12-17
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' RUN
 '------------------------------------------------------------------------------
-    'Import a file of the kind
+    'Show the press, then import a file of the kind
+        PressFeedback
+        If ButtonBlocked() Then Exit Sub
         ImportCsvAsked "DRC"
 
 End Sub
@@ -2156,25 +2435,28 @@ Public Sub ImportDrcSecCsv()
 '   Nothing
 '
 ' BEHAVIOR
-'   Calls ImportCsvAsked with the kind.
+'   Shows the press of the clicked button and does nothing more while another
+'   operation holds the workbook; then calls ImportCsvAsked with the kind.
 '
 ' ERROR POLICY
 '   None of its own: ImportCsvAsked shows an error as a message.
 '
 ' DEPENDENCIES
-'   ImportCsvAsked.
+'   PressFeedback, ButtonBlocked, ImportCsvAsked.
 '
 ' NOTES
 '   None
 '
 ' UPDATED
-'   2026-12-14
+'   2026-12-17
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' RUN
 '------------------------------------------------------------------------------
-    'Import a file of the kind
+    'Show the press, then import a file of the kind
+        PressFeedback
+        If ButtonBlocked() Then Exit Sub
         ImportCsvAsked "DRC_SEC"
 
 End Sub
@@ -2198,30 +2480,33 @@ Public Sub ImportRraoCsv()
 '   Nothing
 '
 ' BEHAVIOR
-'   Calls ImportCsvAsked with the kind.
+'   Shows the press of the clicked button and does nothing more while another
+'   operation holds the workbook; then calls ImportCsvAsked with the kind.
 '
 ' ERROR POLICY
 '   None of its own: ImportCsvAsked shows an error as a message.
 '
 ' DEPENDENCIES
-'   ImportCsvAsked.
+'   PressFeedback, ButtonBlocked, ImportCsvAsked.
 '
 ' NOTES
 '   None
 '
 ' UPDATED
-'   2026-12-14
+'   2026-12-17
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' RUN
 '------------------------------------------------------------------------------
-    'Import a file of the kind
+    'Show the press, then import a file of the kind
+        PressFeedback
+        If ButtonBlocked() Then Exit Sub
         ImportCsvAsked "RRAO"
 
 End Sub
 
-Private Sub ImportCsvAsked(ByVal kind As String)
+Public Sub ImportCsvAsked(ByVal kind As String)
 
 '
 '------------------------------------------------------------------------------
@@ -2231,8 +2516,9 @@ Private Sub ImportCsvAsked(ByVal kind As String)
 '   Asks for a CSV file of a kind, stages it and says what happened.
 '
 ' WHY THIS EXISTS
-'   The six import commands differ by the kind only. A person confirms here, and
-'   nowhere else, that rows changed since their last load are replaced (#526).
+'   The six import commands and the Import CSV menu of the ribbon differ by the kind
+'   only. A person confirms here, and nowhere else, that rows changed since their
+'   last load are replaced (#526, #529).
 '
 ' INPUTS
 '   kind
@@ -2247,7 +2533,8 @@ Private Sub ImportCsvAsked(ByVal kind As String)
 '   its last load, asks whether to replace them, with No as the default answer: on
 '   Yes it stages the file already read, on No the rows stay. Shows the staging
 '   sheet and one message: the records staged, the first ten findings of the file,
-'   or why nothing was loaded.
+'   or why nothing was loaded. Before the message, the ribbon is asked to read the
+'   state of its commands again, as the status of the sheet changed.
 '
 ' ERROR POLICY
 '   Does not raise: an error is shown as a message. The staging sheet is then as it
@@ -2262,7 +2549,7 @@ Private Sub ImportCsvAsked(ByVal kind As String)
 '   vbExclamation + the second button as the default, and 6 is vbYes.
 '
 ' UPDATED
-'   2026-12-14
+'   2026-12-17
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -2312,6 +2599,8 @@ Private Sub ImportCsvAsked(ByVal kind As String)
     'Take the first findings, then free the records of the file
         Findings = ImportFindingsText(MAX_FINDINGS)
         ClearCsvResult
+    'The status of the sheet changed: the ribbon asks again which commands can run
+        If Not mRibbon Is Nothing Then mRibbon.Invalidate
     'Show the staging sheet and the outcome
         GoToSheet SheetName
         If Left$(Outcome, Len(RESULT_LOADED)) <> RESULT_LOADED Then
@@ -2337,6 +2626,145 @@ Failed:
     'Say why the import failed and free the records of the file
         MsgBox "Import failed: " & Err.Description, vbCritical, APP_NAME
         ClearCsvResult
+
+End Sub
+
+Public Function WriteCsvTemplate_Silent(ByVal kind As String, ByVal path As String) As String
+
+'
+'------------------------------------------------------------------------------
+'                 WRITE A BLANK CSV TEMPLATE WITHOUT DIALOGS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Writes the blank CSV template of a kind to a file and returns the outcome as one
+'   text, without any dialog.
+'
+' WHY THIS EXISTS
+'   Automation and the tests write a template and take the outcome as one text
+'   (#529).
+'
+' INPUTS
+'   kind
+'     Kind of file: Delta, Vega, Curvature, DRC, DRC_SEC or RRAO
+'
+'   path
+'     Full path of the file; an existing file is replaced
+'
+' RETURNS
+'   RESULT=WRITTEN; columns=N when the file was written; RESULT=FAILED; error=TEXT
+'   otherwise.
+'
+' BEHAVIOR
+'   Calls WriteCsvTemplate. The workbook is not changed.
+'
+' ERROR POLICY
+'   Does not raise: an error is returned in the outcome.
+'
+' DEPENDENCIES
+'   WriteCsvTemplate (CORE_Staging).
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-17
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.WriteCsvTemplate_Silent"
+
+    Dim Columns                 As Long         'Columns of the template
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Write the file and return its number of columns
+        On Error GoTo Failed
+        Columns = WriteCsvTemplate(kind, path)
+        WriteCsvTemplate_Silent = "RESULT=WRITTEN; columns=" & CStr(Columns)
+        Exit Function
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+Failed:
+    'Return the error as the outcome
+        WriteCsvTemplate_Silent = "RESULT=FAILED; error=" & Err.Description
+
+End Function
+
+Public Sub WriteCsvTemplateAsked(ByVal kind As String)
+
+'
+'------------------------------------------------------------------------------
+'                 ASK WHERE TO SAVE A BLANK CSV TEMPLATE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Asks where to save the blank CSV template of a kind, writes it and says what
+'   happened.
+'
+' WHY THIS EXISTS
+'   A person starts a file of their own from the header the format expects (#529).
+'
+' INPUTS
+'   kind
+'     Kind of file: Delta, Vega, Curvature, DRC, DRC_SEC or RRAO
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Does nothing in silent mode. Proposes the name APP_NAME_<kind>_template.csv; a
+'   cancelled dialog ends the command. Writes the file with WriteCsvTemplate_Silent
+'   and shows one message. The workbook is not changed.
+'
+' ERROR POLICY
+'   Does not raise: an error is shown as a message.
+'
+' DEPENDENCIES
+'   WriteCsvTemplate_Silent; APP_NAME.
+'
+' NOTES
+'   docs/csv/templates holds the same files, and docs/csv/examples a filled example
+'   of each kind.
+'
+' UPDATED
+'   2026-12-17
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.WriteCsvTemplateAsked"
+    Const RESULT_WRITTEN        As String = "RESULT=WRITTEN"    'Start of the outcome of a written file
+
+    Dim Picked                  As Variant      'Path of the file, or False when the dialog is cancelled
+    Dim Outcome                 As String       'Outcome of the write, as one text
+
+'------------------------------------------------------------------------------
+' ASK FOR THE FILE
+'------------------------------------------------------------------------------
+    'A silent run opens no dialog
+        If mSilent Then Exit Sub
+    'Ask where to save the file; a cancelled dialog ends the command
+        Picked = Application.GetSaveAsFilename(APP_NAME & "_" & kind & "_template.csv", _
+            "CSV files (*.csv), *.csv", , "Save the blank " & kind & " CSV template")
+        If VarType(Picked) = vbBoolean Then Exit Sub
+
+'------------------------------------------------------------------------------
+' WRITE THE FILE
+'------------------------------------------------------------------------------
+    'Write the file and say what happened
+        Outcome = WriteCsvTemplate_Silent(kind, CStr(Picked))
+        If Left$(Outcome, Len(RESULT_WRITTEN)) = RESULT_WRITTEN Then
+            MsgBox "The blank " & kind & " CSV template was saved as " & CStr(Picked) & ".", _
+                vbInformation, APP_NAME
+        Else
+            MsgBox "The template was not saved: " & Mid$(Outcome, InStr(1, Outcome, "error=") + 6), _
+                vbCritical, APP_NAME
+        End If
 
 End Sub
 
@@ -2412,21 +2840,23 @@ Public Sub ValidateStaging()
 '   Nothing
 '
 ' BEHAVIOR
-'   Runs ExecuteStagingValidation. A validation that ran shows the Log sheet and a
-'   message with the counts and the first error; a refusal or a failure is a message.
-'   A silent run shows nothing.
+'   Shows the press of the clicked button and does nothing more while another
+'   operation holds the workbook. Runs ExecuteStagingValidation. A validation that ran
+'   shows the Log sheet and a message with the counts and the first error; a refusal or
+'   a failure is a message. A silent run shows nothing.
 '
 ' ERROR POLICY
 '   None of its own: ExecuteStagingValidation does not raise.
 '
 ' DEPENDENCIES
-'   ExecuteStagingValidation, OutcomeField, GoToSheet; SH_LOG (CORE_Config); APP_NAME.
+'   PressFeedback, ButtonBlocked, ExecuteStagingValidation, OutcomeField, GoToSheet;
+'   SH_LOG (CORE_Config); APP_NAME.
 '
 ' NOTES
 '   None
 '
 ' UPDATED
-'   2026-12-16
+'   2026-12-17
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -2441,7 +2871,9 @@ Public Sub ValidateStaging()
 '------------------------------------------------------------------------------
 ' VALIDATE
 '------------------------------------------------------------------------------
-    'Validate the staged rows; a silent run shows nothing
+    'Show the press, then validate the staged rows; a silent run shows nothing
+        PressFeedback
+        If ButtonBlocked() Then Exit Sub
         Outcome = ExecuteStagingValidation()
         If mSilent Then Exit Sub
     'Show the findings, then the outcome
@@ -2672,7 +3104,8 @@ Public Sub CommitStaging()
 '   Nothing
 '
 ' BEHAVIOR
-'   Refuses with a message while another operation runs, and when CommitRefusal gives a
+'   Shows the press of the clicked button and does nothing more while another
+'   operation holds the workbook. Refuses with a message when CommitRefusal gives a
 '   reason. Then asks, with Cancel as the default, naming for each input sheet the rows
 '   that the staged rows replace, or that it is left as it is (CommitPlanText). Once
 '   confirmed, runs ExecuteStagingCommit and shows the outcome. A silent run commits
@@ -2683,7 +3116,8 @@ Public Sub CommitStaging()
 '   Shows an error of the refusal in a message; ExecuteStagingCommit does not raise.
 '
 ' DEPENDENCIES
-'   ExecuteStagingCommit, OutcomeField; CommitRefusal, CommitPlanText (CORE_Staging);
+'   PressFeedback, ButtonBlocked, ExecuteStagingCommit, OutcomeField; CommitRefusal,
+'   CommitPlanText (CORE_Staging);
 '   APP_NAME.
 '
 ' NOTES
@@ -2710,12 +3144,10 @@ Public Sub CommitStaging()
 '------------------------------------------------------------------------------
 ' REFUSE
 '------------------------------------------------------------------------------
-    'One operation at a time; a silent run cannot confirm
+    'Show the press; one operation at a time; a silent run cannot confirm
+        PressFeedback
+        If ButtonBlocked() Then Exit Sub
         If mSilent Then Exit Sub
-        If mBusy Then
-            MsgBox "Nothing was committed: another operation is running.", vbExclamation, APP_NAME
-            Exit Sub
-        End If
         On Error GoTo Failed
         Refusal = CommitRefusal()
         On Error GoTo 0

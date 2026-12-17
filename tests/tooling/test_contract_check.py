@@ -670,7 +670,8 @@ class Document(unittest.TestCase):
         """main() on a copy of the files it reads, after an optional change of the contracts."""
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
-            for name in (contracts.CONTRACTS, contracts.DOCUMENT, traceability.TEMPLATE, traceability.REFERENCE):
+            for name in (contracts.CONTRACTS, contracts.DOCUMENT, contracts.CSV_CONTRACT, traceability.TEMPLATE,
+                         traceability.REFERENCE):
                 (root / name).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(ROOT / name, root / name)
             shutil.copytree(ROOT / traceability.MODULES, root / traceability.MODULES)
@@ -683,6 +684,22 @@ class Document(unittest.TestCase):
                     contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
                 code = contracts.main(arguments or [])
             return code, output.getvalue()
+
+    def test_the_csv_import_lists_its_entry_points_and_the_findings_of_a_file(self) -> None:
+        """The document names the entry points of the CSV import, which must exist, and every finding and
+        failure of docs/csv/contract.json (#529)."""
+        text = contracts.render(DATA)
+        csv_contract = json.loads((ROOT / contracts.CSV_CONTRACT).read_text(encoding="utf-8"))
+        section = text.split("## CSV import\n", 1)[1].split("## Empty and failed states", 1)[0]
+        for code in csv_contract["errors"]:
+            self.assertIn(f"| `{code}` |", section)
+        for failure in csv_contract["failures"]:
+            self.assertIn(failure["message"].replace("|", "\\|"), section)
+        bodies = contracts.procedure_bodies(ROOT)
+        self.assertEqual(contracts.import_errors(bodies), [])
+        del bodies["M_Main.CommitStaging_Silent"]
+        self.assertEqual(contracts.import_errors(bodies),
+                         ["the CSV import names M_Main.CommitStaging_Silent, which src/modules does not have"])
 
     def test_main_passes_on_the_repository(self) -> None:
         code, output = self.run_main()

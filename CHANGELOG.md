@@ -7,6 +7,18 @@ Unreleased describe integrated work, not a published version.
 
 ### Added
 
+- The commands of the CSV import, where a person finds them (#529). The ribbon tab has a **CSV import**
+  group: an **Import CSV** menu with one entry per file, **Validate staging**, enabled when a staging
+  sheet holds rows, **Commit import**, enabled when every staging sheet with rows is `VALID`, and a
+  **CSV templates** menu that saves the header line of a file (`M_Main.WriteCsvTemplate_Silent`). The
+  states follow the statuses of the staging sheets, which an import, a validation and a commit refresh;
+  a command still checks again when it runs. Each staging sheet has the buttons **Import ... file**,
+  **Validate staging** and **Commit import**, with the pressed look of the other buttons, and a note on
+  its `Status` label that says what each status means. `docs/csv/templates` holds the blank template
+  and `docs/csv/examples` the sample portfolio of each kind, written and checked by
+  `tools/csv_contract.py`; the sample test now imports the committed examples. The workbook guide has
+  the flow and the statuses, `docs/ribbon.md` the commands and `docs/contracts.md` the entry points and
+  the findings of a CSV file. Four new icons.
 - The commit of the validated staged rows, third step of the CSV import (#528). `M_Main.CommitStaging_Silent()`
   and the command `CommitStaging`, which first asks with Cancel as the default and names each input
   sheet with its rows replaced or left as it is, refuse unless the validation is current. Each staged

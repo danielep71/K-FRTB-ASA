@@ -1672,7 +1672,9 @@ Private Function ClickProblems( _
 '   shape, then compares them and what the macro promises: the sample results
 '   after RunFRTB, the empty Results and Log after ClearOutputs, a PASS result
 '   line on Test_Expected after a run and a FAIL one after a clear for
-'   Test_RunRegression, and the bar hidden or shown for the two triangles.
+'   Test_RunRegression, and the bar hidden or shown for the two triangles. The
+'   commands of a staging sheet open no dialog in silent mode and find no staged
+'   row, so its status stays EMPTY (#529).
 '
 ' ERROR POLICY
 '   An error of the macro is raised to the caller.
@@ -1680,13 +1682,13 @@ Private Function ClickProblems( _
 ' DEPENDENCIES
 '   ClickButton, MacroOf, LastRunStatus, CompareSummary,
 '   AcceptanceSampleExpected, PlaceholderProblems, TableCell, GetSheet,
-'   NavigationVisible.
+'   NavigationVisible, StagingStatus.
 '
 ' NOTES
 '   None
 '
 ' UPDATED
-'   2026-12-06
+'   2026-12-17
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1751,6 +1753,11 @@ Private Function ClickProblems( _
                     IIf(outputsFilled, "Result: PASS", "Result: FAIL") Then
                     Problems = Problems & Label & " wrote '" & ResultLine & "' after " & _
                         IIf(outputsFilled, "a run", "a clear") & "; "
+                End If
+            Case "ImportDeltaCsv", "ImportVegaCsv", "ImportCurvatureCsv", "ImportDrcCsv", "ImportDrcSecCsv", _
+                "ImportRraoCsv", "ValidateStaging", "CommitStaging"
+                If StagingStatus(Mid$(ws.Name, Len(STAGING_PREFIX) + 1)) <> STAGING_EMPTY Then
+                    Problems = Problems & Label & " changed the status of " & ws.Name & "; "
                 End If
             Case "ToggleNavigationBar"
                 If NavigationVisible() <> (shapeName = NAV_TOGGLE_SHOW) Then

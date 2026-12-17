@@ -1,0 +1,13 @@
+ID;RiskClass;Bucket;Qualifier;SubType;OptionMaturity;UnderlyingMaturity;Sensitivity;Comment
+V001;GIRR;EUR;;;1;5;400000;Swaptions
+V002;GIRR;EUR;;;5;10;-250000;Swaptions
+V003;GIRR;USD;;;3;10;200000;Swaptions
+V004;CSR_NS;1;ITALY;BOND;1;;60000;Bond options
+V005;EQ;8;BANK_A;;0.5;;300000;Single-stock options
+V006;EQ;8;BANK_A;;1;;-100000;Single-stock options
+V007;EQ;12;EUROSTOXX50;;1;;-500000;Index options
+V008;COM;2;BRENT;ROTTERDAM;1;;120000;Oil options
+V009;FX;USD;USD;;1;;150000;FX options
+V010;FX;GBP;GBP;;0.5;;-80000;FX options
+V011;CSR_SEC_NCTP;1;RMBS_A1;BOND;1;;40000;Options on a securitization tranche
+V012;CSR_SEC_CTP;4;BANK_X;BOND;1;;30000;Options on a correlation tranche, by underlying issuer

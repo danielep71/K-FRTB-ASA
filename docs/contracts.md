@@ -1345,6 +1345,63 @@ Every code the run writes to `Code` on the `Log`. The rule of a code is in the t
 | `IMPORT-PARAMETERS` | ERROR | Parameters | A parameter or a setting that would stop a run stops the rules of the run in a validation of the staged rows: every staging sheet with rows is `INVALID` | `{error}; the staged rows were not checked against the rules of the run` |
 | `PARAM-DUPLICATE-KEY` | WARN | The parameter sheet | A key repeats in the first column of a `Code \| Value` table: the first value is used. `Reference` is the key and `Field` is `Code` | `Duplicate key ignored in [{table}]: {key}` |
 
+## CSV import
+
+The input sheets can also be filled from CSV files, one file per input sheet, in three steps: a file is read and staged on the `Import_` sheet of its kind, the staged rows are validated, and only validated rows are committed to the input sheets (#526, #527, #528). A run reads the input sheets alone, so the contracts above apply to committed rows as to typed rows. The format of the files is in [docs/csv/CSV_CONTRACT.md](csv/CSV_CONTRACT.md) and `docs/csv/contract.json`, generated from this contract; `docs/csv/templates` holds the blank template of each kind and `docs/csv/examples` the sample portfolio as files (#529).
+
+### Entry points
+
+| Step | In the workbook | Without a dialog (`M_Main`) | What it writes |
+| --- | --- | --- | --- |
+| Import | **Import CSV** on the ribbon, one entry per kind; **Import Delta file** to **Import RRAO file** on the `Import_` sheet of the kind | `ImportCsv_Silent(kind, path)` | The staging sheet of the kind, after the file was read with no structural finding; the input sheets stay as they are |
+| Validate | **Validate staging**, on the ribbon and on every `Import_` sheet | `ValidateStaging_Silent()` | The status of every staging sheet with rows and the `Log` (`IMPORT-VALIDATION-*`); nothing reaches the input sheets |
+| Commit | **Commit import**, on the ribbon and on every `Import_` sheet, after a confirmation | `CommitStaging_Silent()` | The rows of the input sheets of the staged kinds, all or nothing, their statuses and the `Log` (`IMPORT-COMMIT-*`); the outputs are cleared |
+| Template | **CSV templates** on the ribbon, one entry per kind | `WriteCsvTemplate_Silent(kind, path)` | A file with the header line of the kind; the workbook is not changed |
+
+A procedure without a dialog returns its outcome as one line, `RESULT=...`, which [docs/csv/CSV_CONTRACT.md](csv/CSV_CONTRACT.md) lists.
+
+### Findings of a CSV file
+
+What the reader finds in a file, as `CODE|line|record|column`. A **structural** finding means that the file cannot be read: nothing is staged. A value finding is about one field or one record: the other records are still read and staged, and the import lists the finding. The validation of the staged rows finds it again, then applies the rules of the run, with the codes of the tables above.
+
+| Code | Structural | Message |
+| --- | --- | --- |
+| `CSV-TOO-LARGE` | Yes | `The file has {size} bytes; the limit is {limit}` |
+| `CSV-ENCODING` | Yes | `{detail}` |
+| `CSV-SYNTAX` | Yes | `{detail}` |
+| `CSV-EMPTY` | Yes | `The file has no header line` |
+| `CSV-DELIMITER` | Yes | `The header is one field that holds a comma or a tab: the delimiter must be a semicolon` |
+| `CSV-HEADER-DUPLICATE` | Yes | `Column {column} appears more than once in the header` |
+| `CSV-HEADER-UNKNOWN` | Yes | `Column {column} is not a column of the {kind} file` |
+| `CSV-HEADER-MISSING` | Yes | `Column {column} is missing from the header` |
+| `CSV-TOO-MANY-RECORDS` | Yes | `The file has {count} records; the limit is {limit}` |
+| `CSV-FIELD-COUNT` | Yes | `The record has {count} fields; the header has {expected}` |
+| `CSV-BLANK-RECORD` | No | `The record is blank` |
+| `CSV-CONTROL` | No | `The value holds a control character, such as a line break` |
+| `CSV-TOO-LONG` | No | `The value has {length} characters; the limit is {limit}` |
+| `CSV-REQUIRED` | No | `A value is required` |
+| `CSV-SPACES` | No | `The value has spaces before or after it` |
+| `CSV-FORMULA` | No | `A text cannot start with =, +, - or @` |
+| `CSV-NUMBER` | No | `'{value}' is not a number of the format: a point as decimal separator, no thousands separator, no leading zero or plus sign, at most 15 significant digits` |
+| `CSV-CODE` | No | `'{value}' is not one of {allowed}` |
+
+### Failures of the import
+
+| When | Message |
+| --- | --- |
+| The kind is not one of the files, with the same case | `Unknown kind of CSV file '{kind}': the kinds are {kinds}` |
+| The file cannot be opened or read; the reason is the message of the system or the one below | `Cannot read the file '{path}': {reason}` |
+| The read does not end at the size taken before it; it is a reason of the message above | `the file does not end where its size says: it has 4 GiB or more, or it changed while it was read` |
+| The staging step is asked for a kind that is not the kind of the file read last, or for a file with a structural finding | `No file of the kind {kind} is read: nothing can be staged` |
+| A value to stage is longer than a cell holds; nothing is written | `The value of CSV line {line}, column {column}, has {length} characters: a cell holds at most {limit}` |
+| A staged cell does not read back as the text of the file; the rows of before are put back | `{sheet} did not keep the value of CSV line {line}, column {column}, as the text of the file` |
+| A test asked the next write of a staging sheet to fail; the rows of before are put back | `A test asked this write of a staging sheet to fail` |
+| A committed cell does not read back as the value written; every input sheet written is put back | `{cell} does not read as it was written` |
+| A row below the committed rows still holds a value or a formula; every input sheet written is put back | `{sheet}: a row below the committed rows still holds a value or a formula` |
+| A test asked the next commit to fail after its first write; the input sheet written is put back | `A test asked this commit to fail after its first write` |
+| A test asked the read-back of the next commit to find a difference; every input sheet written is put back | `A test asked the read-back of {sheet} to find a difference` |
+| A test asked the write-back of a failed commit to fail; the rollback field of the outcome says so | `A test asked this write-back to fail` |
+
 ## Empty and failed states
 
 - **A new workbook and Clear outputs.** Every output sheet keeps its headers and shows `No results yet: press Run FRTB-ASA.` in its first data row.

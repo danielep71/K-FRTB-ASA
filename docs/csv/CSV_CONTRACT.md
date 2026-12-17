@@ -24,13 +24,23 @@ written, with a byte order mark and with CRLF line ends:
 
 ## Files
 
-| File | Input sheet |
-| --- | --- |
-| Delta | `In_Delta` |
-| Vega | `In_Vega` |
-| Curvature | `In_Curvature` |
-| DRC | `In_DRC` |
-| RRAO | `In_RRAO` |
+| File | Input sheet | Template | Example |
+| --- | --- | --- | --- |
+| Delta | `In_Delta` | [`K-FRTB-ASA_Delta_template.csv`](templates/K-FRTB-ASA_Delta_template.csv) | [`K-FRTB-ASA_Delta_example.csv`](examples/K-FRTB-ASA_Delta_example.csv) |
+| Vega | `In_Vega` | [`K-FRTB-ASA_Vega_template.csv`](templates/K-FRTB-ASA_Vega_template.csv) | [`K-FRTB-ASA_Vega_example.csv`](examples/K-FRTB-ASA_Vega_example.csv) |
+| Curvature | `In_Curvature` | [`K-FRTB-ASA_Curvature_template.csv`](templates/K-FRTB-ASA_Curvature_template.csv) | [`K-FRTB-ASA_Curvature_example.csv`](examples/K-FRTB-ASA_Curvature_example.csv) |
+| DRC | `In_DRC` | [`K-FRTB-ASA_DRC_template.csv`](templates/K-FRTB-ASA_DRC_template.csv) | [`K-FRTB-ASA_DRC_example.csv`](examples/K-FRTB-ASA_DRC_example.csv) |
+| DRC_SEC | `In_DRC_SEC` | [`K-FRTB-ASA_DRC_SEC_template.csv`](templates/K-FRTB-ASA_DRC_SEC_template.csv) | [`K-FRTB-ASA_DRC_SEC_example.csv`](examples/K-FRTB-ASA_DRC_SEC_example.csv) |
+| RRAO | `In_RRAO` | [`K-FRTB-ASA_RRAO_template.csv`](templates/K-FRTB-ASA_RRAO_template.csv) | [`K-FRTB-ASA_RRAO_example.csv`](examples/K-FRTB-ASA_RRAO_example.csv) |
+
+A template is the header line of the file alone, as the **CSV templates**
+menu of the ribbon writes it (`M_Main.WriteCsvTemplate_Silent(kind, path)`,
+#529). An example is the sample portfolio of the input sheet, the rows **Load
+sample data** writes, as a file: imported, validated and committed, the six
+examples give the result of the sample. `tools/csv_contract.py --write` writes
+both from the contract and from the input sheets of
+`src/workbook/FRTB_Template.xlsx`, and `tools/csv_contract.py` fails when one
+of them is not current.
 
 ## Format
 
@@ -201,8 +211,14 @@ loaded text. `CORE_Staging.RefreshStagingStatus` writes `EDITED`, or `LOADED`
 again when the edit was undone. The silent entry point never replaces edited
 rows. The six commands `ImportDeltaCsv`, `ImportVegaCsv`, `ImportCurvatureCsv`,
 `ImportDrcCsv`, `ImportDrcSecCsv` and `ImportRraoCsv` ask for a file, ask before they replace
-edited rows, with **No** as the default answer, and show the first ten findings;
-their buttons and ribbon entries are #529.
+edited rows, with **No** as the default answer, and show the first ten findings.
+They are the **Import ... file** buttons of the staging sheets, and the
+**Import CSV** menu of the ribbon does the same for each kind (#529,
+[ribbon](../ribbon.md#the-csv-import-group)).
+
+Every staging sheet also has the buttons **Validate staging** and **Commit
+import**, the next two steps, and a note on its `Status` label that says what
+each status means.
 
 A failed write puts the staging sheet back: the rows of before, their formulas
 and numbers, and the five values of the block. When the rows cannot be put
@@ -338,16 +354,16 @@ after a commit, `ERROR` `IMPORT-COMMIT-FAILED`, which starts with
 `TEST_Staging` commits staged rows in LibreOffice: the refusals, a fault at the
 write, at the read-back and at the rollback, the type of each written value,
 the statuses, the outputs, `Log`, an edit after the commit and more rows than
-the template formats. `tests/test_staging.py` also exports the sample to six
-files, imports, validates and commits them, runs and checks that the input
-sheets, `Out_Summary` and the regression test are those of the sample typed by
-hand.
+the template formats. `tests/test_staging.py` also imports, validates and
+commits the six [examples](#files), runs and checks that the input sheets,
+`Out_Summary` and the regression test are those of the sample typed by hand,
+and that the commands of the ribbon are enabled as the steps allow.
 
 ## Check
 
 ```text
-python tools/csv_contract.py                    # contract.json is current
-python tools/csv_contract.py --write            # regenerate contract.json
+python tools/csv_contract.py                    # contract.json, the templates and the examples are current
+python tools/csv_contract.py --write            # regenerate them
 python tools/csv_contract.py --read Delta a.csv # findings of one file
 python tools/build_csv_modules.py --check       # the generated VBA modules are current
 python tools/build_csv_modules.py               # regenerate them

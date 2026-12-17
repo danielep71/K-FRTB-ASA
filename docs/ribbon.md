@@ -4,7 +4,7 @@ Every workbook has an **FRTB-ASA** ribbon tab (#353, #346): the commands of the
 sheet buttons, and the commands the reference template has on its tab that this
 workbook can offer, **Validate inputs**, **Load sample data**, **Reset
 parameters**, **Export results** and a **Go to** menu of every sheet, and
-**Clear inputs** (#516). The
+**Clear inputs** (#516), and a **CSV import** group (#529). The
 buttons stay on the sheets, so a workbook still works where a policy removes
 custom UI. The committed template carries the part (`tools/ribbon_template.py`
 writes it when `tools/build_template.py` builds the template), and Excel's
@@ -28,12 +28,15 @@ the custom UI part, this table and `M_Main` disagree.
 | Load sample data | `btnSample` | button | `Ribbon_LoadSample` | `LoadSampleDataAsked` | while idle (`Ribbon_IsIdle`) | Load sample data |
 | Clear inputs | `btnClearInputs` | button | `Ribbon_ClearInputs` | `ClearInputsAsked` | while idle (`Ribbon_IsIdle`) | Clear inputs |
 | Reset parameters | `btnReset` | button | `Ribbon_ResetParams` | `ResetParametersAsked` | while idle (`Ribbon_IsIdle`) | Reset parameters |
+| Validate staging | `btnValidateStaging` | button | `Ribbon_ValidateStaging` | `ValidateStaging` | while idle and an `Import_` sheet holds rows (`Ribbon_CanValidateStaging`) | Validate staging |
+| Commit import | `btnCommitImport` | button | `Ribbon_CommitImport` | `CommitStaging` | while idle and every `Import_` sheet with rows is `VALID` (`Ribbon_CanCommit`) | Commit import |
 | Export results | `btnExport` | button | `Ribbon_Export` | `ExportResults` | while idle (`Ribbon_IsIdle`) | Export results |
 | Run regression test | `btnTest` | button | `Ribbon_Test` | `Test_RunRegression` | while idle (`Ribbon_IsIdle`) | Run regression test |
 | Navigation bar | `tglNav` | toggle button | `Ribbon_ToggleNav` | `SetNavigationVisible` | always; pressed while the bar is shown (`Ribbon_NavShown`) | Navigation bar |
 
-Two more callbacks serve the tab: `Ribbon_OnLoad` keeps the ribbon object, and
-`Ribbon_IsIdle` and `Ribbon_NavShown` return a state without changing anything.
+More callbacks serve the tab: `Ribbon_OnLoad` keeps the ribbon object, and
+`Ribbon_IsIdle`, `Ribbon_CanValidateStaging`, `Ribbon_CanCommit` and
+`Ribbon_NavShown` return a state without changing anything.
 
 What the new commands do:
 - **Validate inputs** (`ValidateInputs`) reads the parameters and every input row
@@ -57,6 +60,39 @@ What the new commands do:
   new macro-free workbook named `K-FRTB-ASA results YYYY-MM-DD HHMMSS.xlsx`
   next to this one, and says where; no shape or link of the navigation bar
   comes along. `ExportResultsTo` does the same to a given path.
+
+### The CSV import group
+
+The group `grpImport` holds the three steps of an import (#529), as the
+`Import_` sheets do with their buttons:
+- **Import CSV** (`mnuImport`, image `import`, while idle) has one entry per kind
+  of file, `Delta file...` to `RRAO file...`, in the order of `CSV_KINDS`. The
+  `tag` of an entry is the kind, and its callback, `Ribbon_ImportCsv`, calls
+  `ImportCsvAsked` with it: the file dialog, the reading, the staging on the
+  `Import_` sheet of the kind and one message, as the **Import ... file** button
+  of that sheet (`docs/csv/CSV_CONTRACT.md`). The input sheets stay as they are.
+- **Validate staging** (`btnValidateStaging`) runs `ValidateStaging`, which
+  checks the staged rows against the format of the file and the rules of the
+  run and writes the findings to `Log`.
+- **Commit import** (`btnCommitImport`) runs `CommitStaging`, which asks first
+  and then replaces the rows of the input sheets with the validated staged
+  rows, all or nothing.
+- **CSV templates** (`mnuTemplates`, image `templates`, while idle) has one entry
+  per kind, `Delta template...` to `RRAO template...`; `Ribbon_Template` calls
+  `WriteCsvTemplateAsked` with the kind, which asks where to save
+  `K-FRTB-ASA_<kind>_template.csv` and writes its header line alone
+  (`CORE_Staging.WriteCsvTemplate`). `docs/csv/templates` holds the same files
+  and `docs/csv/examples` a filled example of each kind.
+
+The two commands in the middle are enabled as they can run, from the status
+each `Import_` sheet shows in `D8`: **Validate staging** when a sheet is not
+`EMPTY` (`StagingCanValidate`), **Commit import** when at least one sheet is
+`VALID` and every sheet that is not `EMPTY` is `VALID` (`StagingCanCommit`).
+The status is the one the last command wrote, and the workbook has no event
+code, so an edit made after a validation leaves **Commit import** enabled until
+it is clicked: the commit then compares the rows with the validation, refuses
+and says why. An import, a validation and a commit ask the ribbon to read the
+states again.
 
 ### The Go to menu
 
@@ -82,6 +118,10 @@ disagree.
 | `btnSample` | `sample` | a table | `sample.svg`, `sample.png` |
 | `btnClearInputs` | `clearinputs` | a table with a cross in its rows | `clearinputs.svg`, `clearinputs.png` |
 | `btnReset` | `reset` | a circular arrow | `reset.svg`, `reset.png` |
+| `mnuImport` | `import` | an arrow into a tray | `import.svg`, `import.png` |
+| `btnValidateStaging` | `validatestaging` | a table with a tick below it | `validatestaging.svg`, `validatestaging.png` |
+| `btnCommitImport` | `commit` | an arrow into a column of rows | `commit.svg`, `commit.png` |
+| `mnuTemplates` | `templates` | a page with a folded corner and its header line | `templates.svg`, `templates.png` |
 | `btnExport` | `export` | an arrow out of a tray | `export.svg`, `export.png` |
 | `btnTest` | `test` | a checklist with three ticks | `test.svg`, `test.png` |
 | `tglNav` | `nav` | a window with its column of links | `nav.svg`, `nav.png` |
@@ -95,7 +135,10 @@ screen. To change an icon, edit the `.svg` and render it again at 64 px.
 
 - **Busy:** `M_Main` marks a run as busy when it starts and idle when it ends,
   also when it fails, and asks the ribbon to read its states again, so the
-  commands are disabled for the duration of a run; a validation does the same.
+  commands are disabled for the duration of a run; a validation, a validation
+  of the staged rows and a commit do the same.
+- **Staging:** **Validate staging** and **Commit import** also follow the
+  statuses of the `Import_` sheets, as **The CSV import group** says.
 - **Navigation bar:** the toggle shows or hides every `Nav*` shape of every
   sheet and column A with them, except that the two triangles in B1 take
   opposite states: `NavToggleHide` (points left) is shown with the bar and
@@ -161,4 +204,7 @@ runs most of this itself, in a stage after the builds:
 
 What stays with a person: build the workbook, open the file, look at the
 **FRTB-ASA** tab, click each command once, answer the two confirmations, open
-a sheet from **Go to** and watch the commands go disabled during a run.
+a sheet from **Go to** and watch the commands go disabled during a run. For the
+**CSV import** group: save a template, import a file of each kind, and watch
+**Validate staging** and **Commit import** go enabled after the import and the
+validation.
