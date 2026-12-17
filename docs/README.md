@@ -49,6 +49,7 @@ procedures. Keep root entry documents linked rather than copying them here.
 | Unattended Excel check through the self-hosted runner on main, with the securitizations, the CSV staging sheets and the Clear inputs command, on `b5186f0` | [Excel check](evidence/2026-12-16-excel-check-b5186f0.md) |
 | Prototype closeout, with the issue reconciliation | [Closeout record](evidence/2026-11-16-prototype-closeout.md) |
 | v0.3.0 closeout, the first tagged version, with the issue reconciliation | [Closeout record](evidence/2026-12-11-v0.3.0-closeout.md) |
+| v0.4.0 closeout, with the exit condition and the issue reconciliation | [Closeout record](evidence/2026-12-17-v0.4.0-closeout.md) |
 | Recorded changes | [Changelog](../CHANGELOG.md) |
 
 Durable evidence records live in [evidence](evidence/) and milestone guides in

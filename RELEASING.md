@@ -13,13 +13,20 @@ version.
 
 ## 📍 Current stage
 
+**v0.4.0 is the latest tagged version.** The annotated tag `v0.4.0` goes on
+the main commit that integrates its closeout, once that commit is validated
+with the full Excel check ([closeout](docs/evidence/2026-12-17-v0.4.0-closeout.md), #586).
+It is a prototype on the EU CRR3 profile, and its milestone, v0.4.0 —
+Calculation engine completion, closed with its roadmap exit condition reached.
+Its changelog section also holds the work of v0.5.0 and v0.7.0 done ahead of
+plan, because the tag carries the whole tree. No GitHub release or workbook is
+published.
+
 **v0.3.0 is the first tagged version.** The annotated tag `v0.3.0` is on
 `6b7148f`, the main commit that integrates its closeout (#450), validated
 before the tag ([closeout](docs/evidence/2026-12-11-v0.3.0-closeout.md), #448). It is a
-prototype: its changelog section holds every change since the setup, and no
-GitHub release or workbook is published. The milestone closed without its
-roadmap exit condition; the next milestone is v0.4.0 — Calculation engine
-completion, on `release/v0.4.0`, starting with the benchmarks (#445, #446).
+prototype on Basel MAR21-MAR23: its changelog section holds every change since
+the setup. The milestone closed without its roadmap exit condition.
 
 Before it, no version was tagged. v0.1.0, first named v0.0.1, is the
 **repository setup baseline**: labels, governance, settings, forms, CI and

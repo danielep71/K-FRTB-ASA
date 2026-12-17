@@ -3,12 +3,14 @@
 ## Current stage
 
 Repository setup (v0.1.0 — Repo setup), the ASA prototype (v0.2.0 — ASA
-prototype) and v0.3.0 — Regulatory baseline and certification scope are
-closed. v0.3.0 is the first tagged version, without its roadmap exit condition
-([closeout](evidence/2026-12-11-v0.3.0-closeout.md), #448). The open work,
-starting with the benchmarks (#445, #446), belongs to v0.4.0 — Calculation
-engine completion, on release/v0.4.0, which I approved on December 11, 2026
-and which also takes repository maintenance (#451).
+prototype), v0.3.0 — Regulatory baseline and certification scope and v0.4.0 —
+Calculation engine completion are closed. v0.3.0 is the first tagged version,
+without its roadmap exit condition
+([closeout](evidence/2026-12-11-v0.3.0-closeout.md), #448). v0.4.0 is tagged
+with its exit condition reached, and its tag also carries work of v0.5.0 and
+v0.7.0 done ahead of plan ([closeout](evidence/2026-12-17-v0.4.0-closeout.md), #586).
+The work was integrated through release/v0.4.0, which I approved on December
+11, 2026 and which also takes repository maintenance (#451).
 Main and release/v0.4.0 contain the setup controls, Excel/VBA prototype,
 committed macro-free template and independent Python reference.
 The setup branch release/v0.0.1 was deleted after the closeout; its history
