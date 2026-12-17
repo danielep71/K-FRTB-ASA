@@ -11,7 +11,7 @@
 [![Excel VBA](https://img.shields.io/badge/Excel_VBA-source_first-217346?style=for-the-badge&logo=microsoft-excel&logoColor=white)](#quick-start)
 [![Windows](https://img.shields.io/badge/Platform-Windows-0078D6?style=for-the-badge&logo=windows&logoColor=white)](#quick-start)
 [![Framework](https://img.shields.io/badge/Framework-EU_CRR3-1f3a5f?style=for-the-badge)](docs/methodology.md)
-[![Status](https://img.shields.io/badge/Status-Prototype_0.3.0-D93F0B?style=for-the-badge)](#status)
+[![Status](https://img.shields.io/badge/Status-Prototype_0.4.0-D93F0B?style=for-the-badge)](#status)
 [![Reconciliation](https://img.shields.io/badge/Reconciliation-LibreOffice_checked-2ea44f?style=for-the-badge)](docs/validation.md)
 [![Excel evidence](https://img.shields.io/badge/Excel_evidence-recorded_b5186f0-2ea44f?style=for-the-badge)](docs/evidence/2026-12-16-excel-check-b5186f0.md)
 [![License](https://img.shields.io/badge/License-MIT-2ea44f?style=for-the-badge)](LICENSE)
@@ -64,41 +64,29 @@
 <a id="status"></a>
 
 > [!IMPORTANT]
-> **Version 0.3.0 is a prototype**, and the first tagged version, `v0.3.0`.
-> It closes the
-> [v0.3.0](https://github.com/danielep71/K-FRTB-ASA/milestone/3) milestone
+> **Version 0.4.0 is a prototype**, tagged `v0.4.0`. It closes the
+> [v0.4.0 — Calculation engine completion](https://github.com/danielep71/K-FRTB-ASA/milestone/5)
+> milestone with its exit condition reached
+> ([closeout](docs/evidence/2026-12-17-v0.4.0-closeout.md), #586).
+> It implements the standardized approach for market risk of the EU CRR3 in
+> Excel VBA, with parameters checked against the CRR text
+> ([differences from Basel](docs/crr3-differences.md)), and every output is
+> reconciled with an independent Python reference. The first tagged version,
+> `v0.3.0`, follows Basel MAR21-MAR23
 > ([closeout](docs/evidence/2026-12-11-v0.3.0-closeout.md), #448).
-> It implements the standardized approach for market risk in Excel VBA, and
-> every output is reconciled with an independent Python reference. The
-> tagged version follows Basel MAR21-MAR23, with parameters checked against
-> the BIS text; since #472 the development version follows the EU CRR3, with
-> parameters checked against the CRR text
-> ([differences](docs/crr3-differences.md)).
+> v1.0 will certify the Excel/VBA workbook on the EU CRR3 profile, with
+> securitizations included since #537 (#538, #539, #540) and the COREP
+> reporting templates (#548)
+> ([scope](docs/SCOPE.md#v1-scope-decisions)).
 > **Desktop Excel runs are recorded on one host**, from the first run on `323260b`
 > ([evidence](docs/evidence/2026-10-31-excel-run-323260b.md)) to the
-> unattended check `tools\Check-FRTB-Excel.cmd` (#274), whose full run on
-> `bf3b1b1` passed 37 of 37
-> ([run](https://github.com/danielep71/K-FRTB-ASA/actions/runs/48769803367)).
-> The last recorded check is on `b5186f0` of main, 37 of 37, with the
-> securitizations and the CSV staging sheets (#564)
-> ([evidence](docs/evidence/2026-12-16-excel-check-b5186f0.md)). The one on
-> `10734ba` is the first of the EU CRR3 engine (#487)
-> ([evidence](docs/evidence/2026-12-14-excel-check-10734ba.md)), and the one
-> on `92f6bc1` the last of the Basel MAR21-MAR23 engine
-> ([evidence](docs/evidence/2026-12-11-excel-check-92f6bc1.md)); the
-> [closeout](docs/evidence/2026-12-11-v0.3.0-closeout.md#-evidence) lists the
-> earlier ones.
-> The next milestone is
-> [v0.4.0 — Calculation engine completion](https://github.com/danielep71/K-FRTB-ASA/milestone/5),
-> starting with the benchmarks against independent implementations.
-> v1.0 will certify the Excel/VBA workbook on the EU CRR3 profile, with
-> securitizations included since #537: those not in the correlation trading
-> portfolio since #538, those in it since #539, their default risk since
-> #540
-> ([scope](docs/SCOPE.md#v1-scope-decisions));
-> the engine follows the CRR since #472, the Excel check of that engine is
-> recorded on `10734ba` (#487) and with the securitizations on `b5186f0`
-> (#564), and no result is validated for regulatory use
+> unattended check `tools\Check-FRTB-Excel.cmd` (#274). The last recorded check
+> is on `b5186f0` of main, 37 of 37, with the securitizations and the CSV
+> staging sheets (#564)
+> ([evidence](docs/evidence/2026-12-16-excel-check-b5186f0.md)); the
+> [v0.4.0 closeout](docs/evidence/2026-12-17-v0.4.0-closeout.md#-evidence) lists
+> the checks of the milestone, and the tag records the full check of its own
+> commit. No result is validated for regulatory use
 > ([validation](docs/validation.md)).
 
 > [!NOTE]
@@ -179,10 +167,10 @@ need to **check** an FRTB-SA number:
 
 ## 1. Clone and check
 
-Work integrates on **`release/v0.4.0`**, for **v0.4.0 — Calculation engine
-completion** and repository maintenance, since **v0.3.0 — Regulatory baseline
-and certification scope** closed on December 11, 2026 with the tag `v0.3.0`
-(#448, #451). The earlier release branches are obsolete and their history is
+Work integrates on **`release/v0.4.0`**, with repository maintenance. It
+carried **v0.4.0 — Calculation engine completion**, tagged `v0.4.0` on December
+17, 2026 (#586), and stays the integration branch until I approve its
+successor (#451). The earlier release branches are obsolete and their history is
 on main. See [branch governance](docs/GOVERNANCE.md).
 
 ```sh
