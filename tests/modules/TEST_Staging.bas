@@ -47,7 +47,8 @@ Option Explicit
 '   file.
 '
 ' PUBLIC SURFACE
-'   Test_Staging_Silent, Test_Staging_Report.
+'   Test_Staging_Silent, Test_Staging_Report; Test_CommitSample_Report, the example files
+'   imported, validated and committed; Test_CsvTemplates_Report, the blank templates.
 '
 ' STATE OWNERSHIP
 '   Owns the count of the checks of a run (mChecks).
@@ -233,30 +234,35 @@ Public Function Test_CommitSample_Report() As String
 '                     IMPORT, VALIDATE AND COMMIT THE SAMPLE
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Stages six CSV files of the sample, validates them and commits them, and returns
+'   Stages the six example CSV files, validates them and commits them, checks at each
+'   step whether the ribbon enables Validate staging and Commit import, and returns
 '   the outcome as one text.
 '
 ' WHY THIS EXISTS
 '   The sample exported to CSV, imported, validated and committed must give the result
-'   of the rows typed by hand (#528); tests/test_staging.py writes the files, runs this
-'   macro and compares the run with the run of the sample.
+'   of the rows typed by hand (#528); tests/test_staging.py copies the examples of
+'   docs/csv/examples, runs this macro and compares the run with the run of the sample.
+'   The commands of the ribbon are enabled as the flow can go on (#529).
 '
 ' INPUTS
-'   None. The files are frtb_sample_<kind>.csv in the folder of TestFilePath.
+'   None. The files are K-FRTB-ASA_<kind>_example.csv in the folder of TestFilePath.
 '
 ' RETURNS
 '   "PASS: " and the outcome of the commit, or "FAIL: " and the first difference.
 '
 ' BEHAVIOR
 '   Stages each kind with ImportCsv_Silent, validates with ValidateStaging_Silent and
-'   commits with CommitStaging_Silent. Each step must succeed.
+'   commits with CommitStaging_Silent. Each step must succeed. Before the import neither
+'   command can run; after it only Validate staging; after the validation both; after
+'   the commit only Validate staging again.
 '
 ' ERROR POLICY
 '   Returns the error of a step as the outcome; raises nothing.
 '
 ' DEPENDENCIES
 '   ImportCsv_Silent, ValidateStaging_Silent, CommitStaging_Silent (M_Main);
-'   TestFilePath (TEST_Csv); CSV_KINDS, CSV_LIST_SEPARATOR (CORE_CsvSchema).
+'   StagingCanValidate, StagingCanCommit (CORE_Staging); TestFilePath (TEST_Csv);
+'   CSV_KINDS, CSV_LIST_SEPARATOR (CORE_CsvSchema).
 '
 ' NOTES
 '   The staging sheets keep the committed rows.
@@ -269,7 +275,8 @@ Public Function Test_CommitSample_Report() As String
 ' DECLARE
 '------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Staging.Test_CommitSample_Report"
-    Const FILE_PREFIX           As String = "frtb_sample_"
+    Const FILE_PREFIX           As String = "K-FRTB-ASA_"
+    Const FILE_SUFFIX           As String = "_example.csv"
 
     Dim Kinds                   As Variant      'Kinds of file
     Dim KindIndex               As Long         'Kind being staged
@@ -285,25 +292,44 @@ Public Function Test_CommitSample_Report() As String
         Folder = TestFilePath()
         Folder = Left$(Folder, InStrRev(Folder, "/"))
         If InStr(1, TestFilePath(), "\", BINARY_COMPARE) > 0 Then Folder = Left$(TestFilePath(), InStrRev(TestFilePath(), "\"))
-    'Stage each kind
+    'Stage each kind; before, neither command can run
+        Outcome = CommandStates("before the import", False, False)
+        If Len(Outcome) > 0 Then
+            Test_CommitSample_Report = "FAIL: " & Outcome
+            Exit Function
+        End If
         Kinds = Split(CSV_KINDS, CSV_LIST_SEPARATOR)
         For KindIndex = LBound(Kinds) To UBound(Kinds)
-            Outcome = ImportCsv_Silent(CStr(Kinds(KindIndex)), Folder & FILE_PREFIX & Kinds(KindIndex) & ".csv")
+            Outcome = ImportCsv_Silent(CStr(Kinds(KindIndex)), Folder & FILE_PREFIX & Kinds(KindIndex) & FILE_SUFFIX)
             If Left$(Outcome, Len("RESULT=LOADED;")) <> "RESULT=LOADED;" Then
                 Test_CommitSample_Report = "FAIL: import of " & Kinds(KindIndex) & ": " & Outcome
                 Exit Function
             End If
         Next KindIndex
-    'Validate
+    'Validate; before, only the validation can run
+        Outcome = CommandStates("after the import", True, False)
+        If Len(Outcome) > 0 Then
+            Test_CommitSample_Report = "FAIL: " & Outcome
+            Exit Function
+        End If
         Outcome = ValidateStaging_Silent()
         If Left$(Outcome, Len("RESULT=VALID;")) <> "RESULT=VALID;" Then
             Test_CommitSample_Report = "FAIL: validation: " & Outcome
             Exit Function
         End If
-    'Commit
+    'Commit; before, both can run, and after it only the validation
+        Outcome = CommandStates("after the validation", True, True)
+        If Len(Outcome) > 0 Then
+            Test_CommitSample_Report = "FAIL: " & Outcome
+            Exit Function
+        End If
         Outcome = CommitStaging_Silent()
         If Left$(Outcome, Len("RESULT=COMMITTED;")) <> "RESULT=COMMITTED;" Then
             Test_CommitSample_Report = "FAIL: commit: " & Outcome
+            Exit Function
+        End If
+        If Len(CommandStates("after the commit", True, False)) > 0 Then
+            Test_CommitSample_Report = "FAIL: " & CommandStates("after the commit", True, False)
             Exit Function
         End If
         Test_CommitSample_Report = "PASS: " & Outcome
@@ -317,6 +343,143 @@ Failed:
 
 End Function
 
+
+Private Function CommandStates( _
+    ByVal stage As String, _
+    ByVal canValidate As Boolean, _
+    ByVal canCommit As Boolean) As String
+
+'
+'------------------------------------------------------------------------------
+'                 CHECK WHICH STAGING COMMANDS CAN RUN
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Compares the states of Validate staging and Commit import with the expected ones.
+'
+' INPUTS
+'   stage
+'     Step of the flow, for the message
+'
+'   canValidate, canCommit
+'     Whether each command is expected to be enabled
+'
+' RETURNS
+'   Empty when both states are as expected; otherwise what differs.
+'
+' ERROR POLICY
+'   None
+'
+' UPDATED
+'   2026-12-17
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "TEST_Staging.CommandStates"
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Name each state that differs
+        If StagingCanValidate() <> canValidate Then
+            CommandStates = "Validate staging is " & IIf(canValidate, "disabled", "enabled") & " " & stage & "; "
+        End If
+        If StagingCanCommit() <> canCommit Then
+            CommandStates = CommandStates & "Commit import is " & IIf(canCommit, "disabled", "enabled") & " " & stage & "; "
+        End If
+
+End Function
+
+Public Function Test_CsvTemplates_Report() As String
+
+'
+'------------------------------------------------------------------------------
+'                     WRITE THE BLANK CSV TEMPLATES
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Writes the blank template of each kind to the folder of TestFilePath and returns
+'   the outcome as one text.
+'
+' WHY THIS EXISTS
+'   The CSV templates command of the ribbon writes the header a file of the kind starts
+'   with (#529); tests/test_staging.py compares the files with docs/csv/templates.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   "PASS: " and the number of columns of each kind, or "FAIL: " and the first
+'   difference.
+'
+' BEHAVIOR
+'   Writes K-FRTB-ASA_<kind>_template.csv for each kind with WriteCsvTemplate_Silent, then
+'   asks for a kind the format does not have, which must fail with the message of the
+'   reader.
+'
+' ERROR POLICY
+'   Returns an error as the outcome; raises nothing.
+'
+' DEPENDENCIES
+'   WriteCsvTemplate_Silent (M_Main); TestFilePath (TEST_Csv); CSV_KINDS,
+'   CSV_LIST_SEPARATOR (CORE_CsvSchema).
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-17
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "TEST_Staging.Test_CsvTemplates_Report"
+    Const RESULT_WRITTEN        As String = "RESULT=WRITTEN; columns="     'Start of the outcome of a written file
+    Const UNKNOWN_OUTCOME       As String = "RESULT=FAILED; error=Unknown kind of CSV file 'Gamma': the kinds are "
+
+    Dim Kinds                   As Variant      'Kinds of file
+    Dim KindIndex               As Long         'Kind being written
+    Dim Folder                  As String       'Folder of the files, with its separator
+    Dim Outcome                 As String       'Outcome of a write
+    Dim Columns                 As String       'Columns of each kind, separated by commas
+
+'------------------------------------------------------------------------------
+' WRITE THE TEMPLATES
+'------------------------------------------------------------------------------
+    'Route errors to the handler
+        On Error GoTo Failed
+    'The folder of the files
+        Folder = TestFilePath()
+        Folder = Left$(Folder, InStrRev(Folder, "/"))
+        If InStr(1, TestFilePath(), "\", BINARY_COMPARE) > 0 Then Folder = Left$(TestFilePath(), InStrRev(TestFilePath(), "\"))
+    'Write each kind
+        Kinds = Split(CSV_KINDS, CSV_LIST_SEPARATOR)
+        For KindIndex = LBound(Kinds) To UBound(Kinds)
+            Outcome = WriteCsvTemplate_Silent(CStr(Kinds(KindIndex)), Folder & "K-FRTB-ASA_" & Kinds(KindIndex) & "_template.csv")
+            If Left$(Outcome, Len(RESULT_WRITTEN)) <> RESULT_WRITTEN Then
+                Test_CsvTemplates_Report = "FAIL: template of " & Kinds(KindIndex) & ": " & Outcome
+                Exit Function
+            End If
+            Columns = Columns & IIf(KindIndex > LBound(Kinds), ",", "") & Mid$(Outcome, Len(RESULT_WRITTEN) + 1)
+        Next KindIndex
+    'A kind the format does not have
+        Outcome = WriteCsvTemplate_Silent("Gamma", Folder & "K-FRTB-ASA_Gamma_template.csv")
+        If Left$(Outcome, Len(UNKNOWN_OUTCOME)) <> UNKNOWN_OUTCOME Then
+            Test_CsvTemplates_Report = "FAIL: unknown kind: " & Outcome
+            Exit Function
+        End If
+        Test_CsvTemplates_Report = "PASS: columns=" & Columns
+        Exit Function
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+Failed:
+    'Return the error
+        Test_CsvTemplates_Report = "FAIL: " & Err.Description
+
+End Function
 
 '
 '------------------------------------------------------------------------------

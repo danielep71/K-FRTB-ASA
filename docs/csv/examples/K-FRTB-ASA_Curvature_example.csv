@@ -1,0 +1,13 @@
+ID;RiskClass;Bucket;Qualifier;SubType;CVR_Up;CVR_Down;RefReportingCcy;Comment
+C001;GIRR;EUR;;;-50000;30000;;Swaptions
+C002;GIRR;USD;;;10000;-20000;;Swaptions
+C003;CSR_NS;1;ITALY;BOND;-15000;5000;;Bond options
+C004;EQ;8;BANK_A;;-80000;40000;;Single-stock options
+C005;EQ;8;BANK_B;;20000;-60000;;Single-stock options
+C006;EQ;12;EUROSTOXX50;;30000;-10000;;Index options
+C007;COM;2;BRENT;ROTTERDAM;-25000;10000;;Oil options
+C008;FX;USD;USD;;-40000;-35000;TRUE;USD/EUR options
+C009;FX;GBP;GBP;;15000;12000;;GBP/USD options
+C010;CSR_SEC_NCTP;1;RMBS_A1;BOND;-9000;4000;;Options on a securitization tranche
+C011;CSR_SEC_NCTP;25;OTHER_T1;;3000;-2000;;Other sector, added outside the root
+C012;CSR_SEC_CTP;4;BANK_X;BOND;-6000;2500;;Options on a correlation tranche, by underlying issuer

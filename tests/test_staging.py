@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import math
 import re
+import shutil
 import sys
 from pathlib import Path
 
@@ -23,6 +24,9 @@ TEST_MODULE = ROOT / "tests" / "modules" / "TEST_Staging.bas"
 MACRO = "TEST_Staging.Test_Staging_Report"
 CHECKS = 353
 SAMPLE = "TEST_Staging.Test_CommitSample_Report"
+TEMPLATES_MACRO = "TEST_Staging.Test_CsvTemplates_Report"
+EXAMPLES = ROOT / "docs" / "csv" / "examples"
+TEMPLATES = ROOT / "docs" / "csv" / "templates"
 KINDS = {"Delta": "Import_Delta", "Vega": "Import_Vega", "Curvature": "Import_Curvature", "DRC": "Import_DRC",
          "DRC_SEC": "Import_DRC_SEC", "RRAO": "Import_RRAO"}
 
@@ -159,40 +163,35 @@ def csv_columns() -> dict[str, list[str]]:
     return {kind: names.split("|") for kind, names in found[:len(KINDS)]}
 
 
-def csv_text(value: object) -> str:
-    """A value of an input sheet as the text of a CSV field."""
-    if value is None:
-        return ""
-    if isinstance(value, bool):
-        return "TRUE" if value else "FALSE"
-    if isinstance(value, float):
-        return repr(value)
-    return str(value)
-
-
 def test_the_sample_imported_validated_and_committed_gives_the_result_of_the_sample(
         lo_default_run: openpyxl.Workbook, lo_default_path: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """The sample exported to CSV, staged, validated and committed fills the input sheets as typed by hand,
-    and the run gives the regression total (#528)."""
+    """The example files of docs/csv/examples, staged, validated and committed, fill the input sheets as the
+    sample typed by hand, and the run gives the regression total (#528); the commands of the ribbon are enabled
+    as the flow can go on, and the workbook writes the templates of docs/csv/templates (#529)."""
     files = tmp_path / "files"
     files.mkdir()
     columns = csv_columns()
     assert list(columns) == list(KINDS)
-    for (kind, names), sheet in zip(columns.items(), INPUT_SHEETS):
-        rows = sheet_rows(lo_default_run, sheet)
-        assert rows, sheet
-        with (files / f"frtb_sample_{kind}.csv").open("w", encoding="utf-8", newline="") as handle:
-            writer = csv.writer(handle, delimiter=";", lineterminator="\n")
-            writer.writerow(names)
-            writer.writerows([csv_text(v) for v in row[:len(names)]] for row in rows)
+    for kind, names in columns.items():
+        example = EXAMPLES / f"K-FRTB-ASA_{kind}_example.csv"
+        with example.open(encoding="utf-8", newline="") as handle:
+            assert next(csv.reader(handle, delimiter=";")) == names, kind
+        shutil.copy(example, files / example.name)
     monkeypatch.setenv("TMPDIR", str(files))
     monkeypatch.delenv("TEMP", raising=False)
     out = tmp_path / "committed.xlsx"
-    macros = ["M_Main.ClearInputs", SAMPLE, "M_Main.RunFRTB_Silent", "TEST_Regression.Test_RunRegression_Silent"]
+    macros = ["M_Main.ClearInputs", SAMPLE, TEMPLATES_MACRO, "M_Main.RunFRTB_Silent",
+              "TEST_Regression.Test_RunRegression_Silent"]
     counts = "; ".join(f"{kind.lower()}={len(sheet_rows(lo_default_run, sheet))}" for kind, sheet in zip(KINDS, INPUT_SHEETS))
+    widths = ",".join(str(len(names)) for names in columns.values())
     errors = lo_runner.run(out, macros, input_book=lo_default_path,
-                           expected_results={SAMPLE: f"PASS: RESULT=COMMITTED; {counts}"})
+                           expected_results={SAMPLE: f"PASS: RESULT=COMMITTED; {counts}", TEMPLATES_MACRO: f"PASS: columns={widths}"})
     assert errors == []
+    # The templates the workbook writes are the ones of docs/csv/templates, and nothing is left of an unknown kind
+    for kind in columns:
+        name = f"K-FRTB-ASA_{kind}_template.csv"
+        assert (files / name).read_bytes() == (TEMPLATES / name).read_bytes(), kind
+    assert not (files / "K-FRTB-ASA_Gamma_template.csv").exists()
     result = openpyxl.load_workbook(out, data_only=True)
     for name in INPUT_SHEETS:
         assert cell_values(result, name) == cell_values(lo_default_run, name), name

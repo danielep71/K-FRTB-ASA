@@ -84,6 +84,10 @@ Option Private Module
 '   CommitRefusal, CommitPlanText, CommitStagedRows: the commit of the validated rows,
 '   why it cannot run, what it would replace, and the commit itself.
 '   ImportFindingsText: the findings of the file read last, as lines of a message.
+'   StagingCanValidate, StagingCanCommit: whether the statuses allow a validation and
+'   a commit, for the state of the ribbon commands.
+'   CsvTemplateText, WriteCsvTemplate: the blank CSV template of a kind, as text and as
+'   a file.
 '   FailNextStagingWrite, FailNextCommit: make the next write or commit fail, for the
 '   tests of the rollbacks.
 '
@@ -2504,6 +2508,301 @@ Private Function ValidationFingerprint() As String
     'Return the fingerprint of the text
         Whole(1, 1) = Joined
         ValidationFingerprint = RowsFingerprint(Whole, 1, 1)
+
+End Function
+
+'
+'------------------------------------------------------------------------------
+'
+'                     THE COMMANDS OF THE IMPORT AND THE TEMPLATES
+'
+'------------------------------------------------------------------------------
+'
+
+Public Function StagingCanValidate() As Boolean
+
+'
+'------------------------------------------------------------------------------
+'                     TELL WHETHER A STAGING SHEET HOLDS ROWS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns True when the status of some staging sheet is not EMPTY.
+'
+' WHY THIS EXISTS
+'   Validate staging is enabled on the ribbon only when there is something to
+'   validate (#529).
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   True when a staging sheet says it holds rows; False otherwise, and on any error.
+'
+' BEHAVIOR
+'   Reads the six status cells; computes no fingerprint.
+'
+' ERROR POLICY
+'   Does not raise: the ribbon asks for the state at any time, also while a sheet is
+'   missing.
+'
+' DEPENDENCIES
+'   StagingStatus; CSV_KINDS, CSV_LIST_SEPARATOR (CORE_CsvSchema).
+'
+' NOTES
+'   The status is the one written by the last command; the command checks the rows
+'   again when it runs.
+'
+' UPDATED
+'   2026-12-17
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Staging.StagingCanValidate"
+
+    Dim Kinds                   As Variant      'Kinds of file
+    Dim KindIndex               As Long         'Kind being read
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Any status but EMPTY; an error is no
+        On Error GoTo Failed
+        Kinds = Split(CSV_KINDS, CSV_LIST_SEPARATOR)
+        For KindIndex = LBound(Kinds) To UBound(Kinds)
+            If StrComp(StagingStatus(CStr(Kinds(KindIndex))), STAGING_EMPTY, BINARY_COMPARE) <> 0 Then
+                StagingCanValidate = True
+                Exit Function
+            End If
+        Next KindIndex
+        Exit Function
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+Failed:
+    'An error leaves the command disabled
+        StagingCanValidate = False
+
+End Function
+
+Public Function StagingCanCommit() As Boolean
+
+'
+'------------------------------------------------------------------------------
+'                     TELL WHETHER THE STATUSES ALLOW A COMMIT
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns True when some staging sheet holds rows and every staging sheet with rows
+'   is VALID, as their statuses say.
+'
+' WHY THIS EXISTS
+'   Commit import is enabled on the ribbon only after a validation without an error
+'   (#529).
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   True when the statuses allow a commit; False otherwise, and on any error.
+'
+' BEHAVIOR
+'   Reads the six status cells; computes no fingerprint.
+'
+' ERROR POLICY
+'   Does not raise: the ribbon asks for the state at any time, also while a sheet is
+'   missing.
+'
+' DEPENDENCIES
+'   StagingStatus; CSV_KINDS, CSV_LIST_SEPARATOR (CORE_CsvSchema).
+'
+' NOTES
+'   A change after the validation is found by CommitRefusal, which the commit calls
+'   first: the statuses are not read again on every change, as the workbook has no
+'   event code.
+'
+' UPDATED
+'   2026-12-17
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Staging.StagingCanCommit"
+
+    Dim Kinds                   As Variant      'Kinds of file
+    Dim KindIndex               As Long         'Kind being read
+    Dim Status                  As String       'Its status
+    Dim AnyValid                As Boolean      'True once a sheet is VALID
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Every status EMPTY or VALID, and one VALID; an error is no
+        On Error GoTo Failed
+        Kinds = Split(CSV_KINDS, CSV_LIST_SEPARATOR)
+        For KindIndex = LBound(Kinds) To UBound(Kinds)
+            Status = StagingStatus(CStr(Kinds(KindIndex)))
+            If StrComp(Status, STAGING_VALID, BINARY_COMPARE) = 0 Then
+                AnyValid = True
+            ElseIf StrComp(Status, STAGING_EMPTY, BINARY_COMPARE) <> 0 Then
+                Exit Function
+            End If
+        Next KindIndex
+        StagingCanCommit = AnyValid
+        Exit Function
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+Failed:
+    'An error leaves the command disabled
+        StagingCanCommit = False
+
+End Function
+
+Public Function CsvTemplateText(ByVal kind As String) As String
+
+'
+'------------------------------------------------------------------------------
+'                     RETURN THE BLANK CSV TEMPLATE OF A KIND
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the text of the blank CSV template of a kind: its header line alone.
+'
+' WHY THIS EXISTS
+'   A person starts a file of their own from the header the format expects, in its
+'   order (#529).
+'
+' INPUTS
+'   kind
+'     Kind of file, as in CSV_KINDS, with the same case
+'
+' RETURNS
+'   The names of the columns of the format, separated by semicolons, and a line feed.
+'
+' BEHAVIOR
+'   Joins the names of CsvColumnNames.
+'
+' ERROR POLICY
+'   Raises vbObjectError + ERR_APP for a kind the format does not have, with the
+'   message of the reader.
+'
+' DEPENDENCIES
+'   StagingSheetName; CsvColumnNames, CSV_KINDS, CSV_LIST_SEPARATOR (CORE_CsvSchema).
+'
+' NOTES
+'   docs/csv/templates holds the same files, written by tools/csv_contract.py.
+'
+' UPDATED
+'   2026-12-17
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Staging.CsvTemplateText"
+    Const CSV_DELIMITER         As String = ";"     'Delimiter of the fields of a file
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Reject a kind the format does not have, then join the names of its columns
+        If Len(StagingSheetName(kind)) = 0 Then
+            Err.Raise vbObjectError + ERR_APP, PROC_NAME, _
+                "Unknown kind of CSV file '" & kind & "': the kinds are " & Replace(CSV_KINDS, CSV_LIST_SEPARATOR, ", ")
+        End If
+        CsvTemplateText = Join(Split(CsvColumnNames(kind), CSV_LIST_SEPARATOR), CSV_DELIMITER) & vbLf
+
+End Function
+
+Public Function WriteCsvTemplate(ByVal kind As String, ByVal path As String) As Long
+
+'
+'------------------------------------------------------------------------------
+'                     WRITE THE BLANK CSV TEMPLATE OF A KIND
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Writes the blank CSV template of a kind to a file and returns its number of
+'   columns.
+'
+' WHY THIS EXISTS
+'   The command CSV templates of the ribbon saves the header a file must start with
+'   (#529).
+'
+' INPUTS
+'   kind
+'     Kind of file, as in CSV_KINDS, with the same case
+'
+'   path
+'     Full path of the file; an existing file is replaced
+'
+' RETURNS
+'   The number of columns of the template.
+'
+' BEHAVIOR
+'   Writes CsvTemplateText in output mode, which replaces the file: the names are
+'   ASCII, so the file is UTF-8 without a byte order mark.
+'
+' ERROR POLICY
+'   Raises an error of the kind or of the file after it closed the file.
+'
+' DEPENDENCIES
+'   CsvTemplateText; CsvColumnNames, CSV_LIST_SEPARATOR (CORE_CsvSchema).
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-17
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Staging.WriteCsvTemplate"
+
+    Dim Text                    As String       'The template
+    Dim FileNumber              As Integer      'Number of the open file
+    Dim IsOpen                  As Boolean      'True while the file is open
+    Dim ErrorNumber             As Long         'Captured error number
+    Dim ErrorSource             As String       'Captured error source
+    Dim ErrorDescription        As String       'Captured error description
+
+'------------------------------------------------------------------------------
+' WRITE THE FILE
+'------------------------------------------------------------------------------
+    'Build the header line
+        Text = CsvTemplateText(kind)
+    'Replace the file with the line
+        On Error GoTo Failed
+        FileNumber = FreeFile
+        Open path For Output As #FileNumber
+        IsOpen = True
+        Print #FileNumber, Text;
+        Close #FileNumber
+        IsOpen = False
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return the number of columns
+        WriteCsvTemplate = UBound(Split(CsvColumnNames(kind), CSV_LIST_SEPARATOR)) + 1
+        Exit Function
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+Failed:
+    'Close the file and raise the error again
+        ErrorNumber = Err.Number
+        ErrorSource = Err.Source
+        ErrorDescription = Err.Description
+        On Error Resume Next
+        If IsOpen Then Close #FileNumber
+        On Error GoTo 0
+        Err.Raise ErrorNumber, ErrorSource, ErrorDescription
 
 End Function
 

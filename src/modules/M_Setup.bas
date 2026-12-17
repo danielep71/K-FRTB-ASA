@@ -2019,9 +2019,12 @@ Public Function SheetButtons(ByVal sheetName As String) As Variant
 '     - Results: Run FRTB-ASA, Clear outputs
 '     - Log and the Out_* sheets: Clear outputs
 '     - the test sheet: Run regression test
+'     - each staging sheet: Import <kind> file, Validate staging, Commit import
 '
 ' BEHAVIOR
-'   Builds the three items, then picks the list by the sheet name.
+'   Builds the three items, then picks the list by the sheet name. The items of the
+'   staging sheets are written in full, one list per sheet, so that the press
+'   feedback test finds every macro.
 '
 ' ERROR POLICY
 '   None
@@ -2030,10 +2033,11 @@ Public Function SheetButtons(ByVal sheetName As String) As Variant
 '   Sheet name constants (CORE_Config).
 '
 ' NOTES
-'   The macros are RunFRTB, ClearOutputs and Test_RunRegression.
+'   The macros are RunFRTB, ClearOutputs and Test_RunRegression; on the staging sheets
+'   the import command of the kind, ValidateStaging and CommitStaging (#529).
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-17
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -2066,6 +2070,24 @@ Public Function SheetButtons(ByVal sheetName As String) As Variant
                 SheetButtons = Array(ClearItem)
             Case sheetName = SH_TEST
                 SheetButtons = Array(TestItem)
+            Case sheetName = SH_IMP_DELTA
+                SheetButtons = Array(Array("Import Delta file", "ImportDeltaCsv"), _
+                    Array("Validate staging", "ValidateStaging"), Array("Commit import", "CommitStaging"))
+            Case sheetName = SH_IMP_VEGA
+                SheetButtons = Array(Array("Import Vega file", "ImportVegaCsv"), _
+                    Array("Validate staging", "ValidateStaging"), Array("Commit import", "CommitStaging"))
+            Case sheetName = SH_IMP_CURV
+                SheetButtons = Array(Array("Import Curvature file", "ImportCurvatureCsv"), _
+                    Array("Validate staging", "ValidateStaging"), Array("Commit import", "CommitStaging"))
+            Case sheetName = SH_IMP_DRC
+                SheetButtons = Array(Array("Import DRC file", "ImportDrcCsv"), _
+                    Array("Validate staging", "ValidateStaging"), Array("Commit import", "CommitStaging"))
+            Case sheetName = SH_IMP_DRC_SEC
+                SheetButtons = Array(Array("Import DRC_SEC file", "ImportDrcSecCsv"), _
+                    Array("Validate staging", "ValidateStaging"), Array("Commit import", "CommitStaging"))
+            Case sheetName = SH_IMP_RRAO
+                SheetButtons = Array(Array("Import RRAO file", "ImportRraoCsv"), _
+                    Array("Validate staging", "ValidateStaging"), Array("Commit import", "CommitStaging"))
             Case Else
                 SheetButtons = Empty
         End Select
@@ -3959,13 +3981,15 @@ Private Sub BuildStagingSheet(ByVal kind As String)
 '   widths from the input sheet, writes the labels of the block above the table with the
 '   status EMPTY and, on the fingerprint row, the label of the fingerprint of the last
 '   validation (#527), and writes the header: CSV line, then the columns of the file, which
-'   are those of the input sheet. Adds the autofilter.
+'   are those of the input sheet. Puts a note on the Status label that says what each
+'   status means and which command comes next (#529). Adds the autofilter.
 '
 ' ERROR POLICY
 '   Formatting is best effort (On Error Resume Next); the writes raise normally.
 '
 ' DEPENDENCIES
-'   ClearCells, ApplyFrame; GetSheet, TableCell, WriteTableHeader (CORE_Sheet);
+'   ClearCells, ApplyFrame; GetSheet, TableCell, WriteTableHeader, WriteHeaderNotes
+'   (CORE_Sheet);
 '   StagingSheetName (CORE_Staging); CsvSheetName, CsvColumnNames (CORE_CsvSchema); the
 '   STAGING_* constants (CORE_Config).
 '
@@ -3973,7 +3997,7 @@ Private Sub BuildStagingSheet(ByVal kind As String)
 '   No row is formatted here: a load formats the rows it writes.
 '
 ' UPDATED
-'   2026-12-16
+'   2026-12-17
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -3981,6 +4005,11 @@ Private Sub BuildStagingSheet(ByVal kind As String)
 '------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.BuildStagingSheet"
     Const LINE_COLUMN_WIDTH     As Double = 13  'Width of the column of the line numbers; it also holds the labels
+    Const STATUS_NOTE           As String = "EMPTY: no row; import a file. LOADED: the rows of the file loaded last. " & _
+        "EDITED: changed since the load. VALID: validated without an error; Commit import can run. " & _
+        "INVALID: validated with errors, listed on Log; correct them and validate again. " & _
+        "OUT OF DATE: changed since the validation; validate again. " & _
+        "COMMITTED: copied to the input sheet. The steps: Import, Validate staging, Commit import."
 
     Dim StagingSheet            As Object       'Staging sheet being built
     Dim InputSheet              As Object       'Input sheet the file fills
@@ -4032,6 +4061,8 @@ Private Sub BuildStagingSheet(ByVal kind As String)
         TableCell(StagingSheet, STAGING_MARK_ROW, STAGING_CHECK_COLUMN - 1).Value = "Validation"
     'Write the header row
         WriteTableHeader StagingSheet, STAGING_HEADER_ROW, Headers, COLOR_INPUT_HEADER
+    'Say on the Status label what each status means and what comes next
+        WriteHeaderNotes StagingSheet, STAGING_STATUS_ROW, Array(STATUS_NOTE)
 
 '------------------------------------------------------------------------------
 ' FORMAT
