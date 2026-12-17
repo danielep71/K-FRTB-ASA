@@ -521,7 +521,9 @@ explains, says where it stands:
 | `COMMITTED` | The rows are on the input sheet | Run FRTB-ASA |
 
 **Validate staging** is enabled when a staging sheet is not `EMPTY`, and
-**Commit import** when every staging sheet that is not `EMPTY` is `VALID`. The
+**Commit import** when one staging sheet is `VALID` and every other one is
+`EMPTY`, `VALID` or without rows, such as a sheet of a file with a header only
+(#579). The
 workbook has no event code, so a status changes when a command runs, not when
 you type: after an edit, **Commit import** stays enabled until you click it,
 and the commit then finds the change and asks for a new validation. The sheet

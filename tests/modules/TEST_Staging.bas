@@ -253,8 +253,9 @@ Public Function Test_CommitSample_Report() As String
 ' BEHAVIOR
 '   Stages each kind with ImportCsv_Silent, validates with ValidateStaging_Silent and
 '   commits with CommitStaging_Silent. Each step must succeed. Before the import neither
-'   command can run; after it only Validate staging; after the validation both; after
-'   the commit only Validate staging again.
+'   command can run; after it only Validate staging; after the validation both, also
+'   while an RRAO file with a header only is staged (#579); after the commit only
+'   Validate staging again.
 '
 ' ERROR POLICY
 '   Returns the error of a step as the outcome; raises nothing.
@@ -310,6 +311,29 @@ Public Function Test_CommitSample_Report() As String
         Outcome = CommandStates("after the import", True, False)
         If Len(Outcome) > 0 Then
             Test_CommitSample_Report = "FAIL: " & Outcome
+            Exit Function
+        End If
+        Outcome = ValidateStaging_Silent()
+        If Left$(Outcome, Len("RESULT=VALID;")) <> "RESULT=VALID;" Then
+            Test_CommitSample_Report = "FAIL: validation: " & Outcome
+            Exit Function
+        End If
+    'A file with a header only leaves its sheet LOADED without rows and does not block the commit of the others (#579)
+        WriteFile HEADER_RRAO & vbLf, vbNullString
+        Outcome = ImportCsv_Silent(KIND_RRAO, TestFilePath())
+        If Outcome <> "RESULT=LOADED; records=0; findings=0" Then
+            Test_CommitSample_Report = "FAIL: header-only import: " & Outcome
+            Exit Function
+        End If
+        Outcome = CommandStates("with an RRAO file of a header only", True, True)
+        If Len(Outcome) > 0 Then
+            Test_CommitSample_Report = "FAIL: " & Outcome
+            Exit Function
+        End If
+    'Stage the RRAO example again and validate
+        Outcome = ImportCsv_Silent(KIND_RRAO, Folder & FILE_PREFIX & KIND_RRAO & FILE_SUFFIX)
+        If Left$(Outcome, Len("RESULT=LOADED;")) <> "RESULT=LOADED;" Then
+            Test_CommitSample_Report = "FAIL: import of " & KIND_RRAO & ": " & Outcome
             Exit Function
         End If
         Outcome = ValidateStaging_Silent()
