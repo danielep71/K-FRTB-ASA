@@ -1101,7 +1101,7 @@ def test_the_reference_reports_rows_added_missing_and_matrix_cells():
         f"[DRC_BUCKETS] row {bucket} of the delivered table is missing",
     ]
     assert [f[3] for f in found] == ["PARAM-MODIFIED", "PARAM-ADDED", "PARAM-REMOVED"]
-    # Two rows of a matrix swapped whole: each keeps its values and moves (Codex review of #585)
+    # Two rows of a matrix swapped whole: each keeps its values and moves
     wb = openpyxl.load_workbook(lo_runner.TEMPLATE)
     names = [row[0] for row in ref._tables(wb["P_CSR"])["CSR_GAMMA_RATING"][1]]
     swap_matrix_rows(wb, "P_CSR", "CSR_GAMMA_RATING", 1, 2)
