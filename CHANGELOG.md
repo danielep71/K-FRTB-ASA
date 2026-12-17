@@ -7,6 +7,16 @@ Unreleased describe integrated work, not a published version.
 
 ### Added
 
+- A table of the currencies a run accepts, `CURRENCIES` on `P_General` (#532): the active currencies
+  of ISO 4217 (List One published on 2026-09-17) without fund codes, precious metals, units of account
+  and test codes, and `BGN` and `HRK`, which Annex II of Delegated Regulation (EU) 2022/2058 still
+  names among the most liquid pairs; another code is added as a row. A `GIRR` or `FX`
+  row whose bucket is not in the table is now skipped with `SBM-BUCKET-INVALID` in delta, vega and
+  curvature, where any three-character text was a bucket before, so a mistyped code no longer becomes
+  a bucket of its own. The run stops when a code of the table is not three letters, or when the
+  reporting currency or a currency of `GIRR_SPECIFIED_CCY`, `GIRR_XCCY_BASES`, `GIRR_GAMMA_PAIRS`,
+  `FX_RW_PAIRS` or `FX_SPECIFIED_PAIRS` is not in it. The reference implementation applies the same
+  rules; the contracts, the methodology and the workbook guide describe them.
 - The commands of the CSV import, where a person finds them (#529). The ribbon tab has a **CSV import**
   group: an **Import CSV** menu with one entry per file, **Validate staging**, enabled when a staging
   sheet holds rows, **Commit import**, enabled when every staging sheet with rows is `VALID`, and a

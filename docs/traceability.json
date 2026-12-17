@@ -279,7 +279,8 @@
       "mar": "MAR21.8(1)",
       "formula": "vertices 0.25, 0.5, 1, 2, 3, 5, 10, 15, 20, 30 years",
       "parameters": [
-        "P_General.VERTICES.GIRR_TENORS"
+        "P_General.VERTICES.GIRR_TENORS",
+        "P_General.CURRENCIES"
       ],
       "vba": [
         "CORE_SBM.LoadDelta",
@@ -294,7 +295,8 @@
         "tests/test_reference.py::test_girr_different_curves_inflation_and_xccy",
         "tests/test_reference.py::test_girr_and_csr_tenors_off_the_vertices_are_rejected",
         "tests/test_vba_engine.py::test_parameter_sheets_match_regulatory_defaults",
-        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference",
+        "tests/test_vba_engine.py::test_girr_and_fx_buckets_are_currencies_of_the_table"
       ],
       "expected": [],
       "status": "covered",
@@ -1479,12 +1481,14 @@
       "mar": "MAR21.14(1) and (4)",
       "formula": "the reporting currency is no risk factor",
       "parameters": [
-        "Control.SETTINGS.REPORTING_CCY"
+        "Control.SETTINGS.REPORTING_CCY",
+        "P_General.CURRENCIES"
       ],
       "vba": [
         "CORE_SBM.LoadDelta",
         "CORE_Params.ReportingCcy",
-        "CORE_SBM.ValidateCommon"
+        "CORE_SBM.ValidateCommon",
+        "CORE_Params.IsValidBucket"
       ],
       "reference": [
         "delta_risk_factors",
@@ -1493,7 +1497,8 @@
       "tests": [
         "tests/test_reference.py::test_fx_reporting_currency_is_not_a_risk_factor",
         "tests/test_reference.py::test_delta_fx_takes_no_sub_type",
-        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference"
+        "tests/test_vba_engine.py::test_default_run_reconciles_with_reference",
+        "tests/test_vba_engine.py::test_girr_and_fx_buckets_are_currencies_of_the_table"
       ],
       "expected": [],
       "status": "covered",

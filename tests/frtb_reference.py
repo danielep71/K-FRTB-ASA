@@ -72,6 +72,7 @@ class Params:
     fx_curv_divisor_on: bool = False
     fx_curv_divisor_all_on: bool = False
     market_risk_multiplier: float = 1.0  # SETTINGS, MARKET_RISK_MULTIPLIER (Article 495v)
+    currencies: set[str] = field(default_factory=set)  # CURRENCIES: the GIRR and FX buckets a run accepts (#532)
     sbm_multiplier: float = 1.0  # AGGREGATION, SBM_MULTIPLIER (Article 495s(1))
     high_mult: float = 1.25
     low_mult: float = 0.75
@@ -228,6 +229,31 @@ def _matrix(tables, tag, key) -> dict[tuple[Any, Any], float]:
     return {(key(r[0]), c): float(v) for r in rows for c, v in zip(cols, r[1:])}
 
 
+def _require_currency(p: Params, ccy: str, place: str) -> None:
+    """Stop as the VBA does when a parameter names a currency outside CURRENCIES (#532)."""
+    if ccy not in p.currencies:
+        raise ValueError(f"{place}: the currency {ccy} is not in CURRENCIES (P_General)")
+
+
+def _read_currencies(p: Params, tables) -> None:
+    """The codes of CURRENCIES on P_General, three letters each; the reporting currency is one of them."""
+    for i, r in enumerate(tables["CURRENCIES"][1], 1):
+        code = _text(r[0])
+        if not re.fullmatch("[A-Z]{3}", code):
+            raise ValueError(f"[CURRENCIES] data row {i} (P_General): the code '{code}' is not three letters")
+        p.currencies.add(code)
+    _require_currency(p, p.reporting_ccy, "[SETTINGS] (Control)")
+
+
+def _require_currencies(p: Params, tables, sheet: str, specs) -> None:
+    """Every currency of the first columns of each (tag, columns) table, a pair AAA/BBB read as two."""
+    for tag, columns in specs:
+        for i, r in enumerate(tables[tag][1], 1):
+            for cell in r[:columns]:
+                for ccy in _text(cell).split("/"):
+                    _require_currency(p, ccy.strip(), f"[{tag}] data row {i} ({sheet})")
+
+
 def params_from_workbook(wb) -> Params:
     p = Params()
     s = _kv(_tables(wb["Control"]), "SETTINGS")
@@ -246,6 +272,7 @@ def params_from_workbook(wb) -> Params:
     p.vega_weights = [(_text(r[0]), _label(r[1]), float(r[2])) for r in t["VEGA_RW"][1]]
     p.vertices = {k: [float(x) for x in str(v).split(",") if x.strip()] for k, v in _kv(t, "VERTICES").items()}
     p.sbm_multiplier = float(_kv(t, "AGGREGATION")["SBM_MULTIPLIER"])
+    _read_currencies(p, t)
 
     t = _tables(wb["P_GIRR"])
     p.girr_rw = {float(r[0]): float(r[1]) for r in t["GIRR_RW"][1]}
@@ -257,6 +284,7 @@ def params_from_workbook(wb) -> Params:
     p.girr_specified = {_text(r[0]) for r in t["GIRR_SPECIFIED_CCY"][1]}
     p.girr_xccy_bases = {_text(r[0]) for r in t["GIRR_XCCY_BASES"][1]}
     p.girr_gamma_pairs = {ccy_pair(_text(r[0]), _text(r[1])): float(r[2]) for r in t["GIRR_GAMMA_PAIRS"][1]}
+    _require_currencies(p, t, "P_GIRR", (("GIRR_SPECIFIED_CCY", 1), ("GIRR_XCCY_BASES", 1), ("GIRR_GAMMA_PAIRS", 2)))
 
     t = _tables(wb["P_CSR"])
     for r in t["CSR_BUCKETS"][1]:
@@ -293,6 +321,7 @@ def params_from_workbook(wb) -> Params:
     p.fx_first_order_crosses = _bool(kv.pop("FIRST_ORDER_CROSSES"))
     p.fx = {k: float(v) for k, v in kv.items()}
     p.fx_pairs = {_text(r[0]) for r in t["FX_SPECIFIED_PAIRS"][1]}
+    _require_currencies(p, t, "P_FX", (("FX_RW_PAIRS", 1), ("FX_SPECIFIED_PAIRS", 1)))
     for r in t["FX_RW_PAIRS"][1]:
         first, second = (c.strip() for c in _text(r[0]).split("/"))
         p.fx_rw_pairs[ccy_pair(first, second)] = (_text(r[1]), float(r[2]))
@@ -432,7 +461,7 @@ def com_rho_tenor(p: Params, bucket: str) -> float:
 
 def _bucket_valid(p: Params, rc, b) -> bool:
     if rc in ("GIRR", "FX"):
-        return len(b) == 3 and not (rc == "FX" and b == p.reporting_ccy)
+        return b in p.currencies and not (rc == "FX" and b == p.reporting_ccy)
     if rc == "CSR_NS":
         return b in p.csr_buckets or bool(csr_sub_buckets(p, b))
     if rc == "CSR_SEC_NCTP":
