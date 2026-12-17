@@ -64,6 +64,7 @@ Option Explicit
     Private Const KIND_RRAO         As String = "RRAO"      'Kind of most files of the test
     Private Const HEADER_RRAO       As String = "ID;Category;GrossNotional;Comment"   'Header of an RRAO file
     Private Const FIRST_ROW         As Long = 12            'First staged row, STAGING_FIRST_DATA_ROW
+    Private Const TEXT_FORMAT       As String = "@"         'Number format of a cell that keeps what is written as text
 
 '------------------------------------------------------------------------------
 ' PRIVATE STATE
@@ -143,6 +144,7 @@ Public Function Test_Staging_Silent() As Long
         CheckFailures
         CheckFindingsText
         CheckValidation
+        CheckCommit
     'Leave empty sheets and no file
         ClearStaging KIND_RRAO
         ClearStaging "Delta"
@@ -221,6 +223,97 @@ Public Function Test_Staging_Report() As String
 Failed:
     'Return the first difference
         Test_Staging_Report = "FAIL: " & Err.Description
+
+End Function
+
+Public Function Test_CommitSample_Report() As String
+
+'
+'------------------------------------------------------------------------------
+'                     IMPORT, VALIDATE AND COMMIT THE SAMPLE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Stages six CSV files of the sample, validates them and commits them, and returns
+'   the outcome as one text.
+'
+' WHY THIS EXISTS
+'   The sample exported to CSV, imported, validated and committed must give the result
+'   of the rows typed by hand (#528); tests/test_staging.py writes the files, runs this
+'   macro and compares the run with the run of the sample.
+'
+' INPUTS
+'   None. The files are frtb_sample_<kind>.csv in the folder of TestFilePath.
+'
+' RETURNS
+'   "PASS: " and the outcome of the commit, or "FAIL: " and the first difference.
+'
+' BEHAVIOR
+'   Stages each kind with ImportCsv_Silent, validates with ValidateStaging_Silent and
+'   commits with CommitStaging_Silent. Each step must succeed.
+'
+' ERROR POLICY
+'   Returns the error of a step as the outcome; raises nothing.
+'
+' DEPENDENCIES
+'   ImportCsv_Silent, ValidateStaging_Silent, CommitStaging_Silent (M_Main);
+'   TestFilePath (TEST_Csv); CSV_KINDS, CSV_LIST_SEPARATOR (CORE_CsvSchema).
+'
+' NOTES
+'   The staging sheets keep the committed rows.
+'
+' UPDATED
+'   2026-12-17
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "TEST_Staging.Test_CommitSample_Report"
+    Const FILE_PREFIX           As String = "frtb_sample_"
+
+    Dim Kinds                   As Variant      'Kinds of file
+    Dim KindIndex               As Long         'Kind being staged
+    Dim Folder                  As String       'Folder of the files, with its separator
+    Dim Outcome                 As String       'Outcome of a step
+
+'------------------------------------------------------------------------------
+' IMPORT, VALIDATE AND COMMIT
+'------------------------------------------------------------------------------
+    'Route errors to the handler
+        On Error GoTo Failed
+    'The folder of the files
+        Folder = TestFilePath()
+        Folder = Left$(Folder, InStrRev(Folder, "/"))
+        If InStr(1, TestFilePath(), "\", BINARY_COMPARE) > 0 Then Folder = Left$(TestFilePath(), InStrRev(TestFilePath(), "\"))
+    'Stage each kind
+        Kinds = Split(CSV_KINDS, CSV_LIST_SEPARATOR)
+        For KindIndex = LBound(Kinds) To UBound(Kinds)
+            Outcome = ImportCsv_Silent(CStr(Kinds(KindIndex)), Folder & FILE_PREFIX & Kinds(KindIndex) & ".csv")
+            If Left$(Outcome, Len("RESULT=LOADED;")) <> "RESULT=LOADED;" Then
+                Test_CommitSample_Report = "FAIL: import of " & Kinds(KindIndex) & ": " & Outcome
+                Exit Function
+            End If
+        Next KindIndex
+    'Validate
+        Outcome = ValidateStaging_Silent()
+        If Left$(Outcome, Len("RESULT=VALID;")) <> "RESULT=VALID;" Then
+            Test_CommitSample_Report = "FAIL: validation: " & Outcome
+            Exit Function
+        End If
+    'Commit
+        Outcome = CommitStaging_Silent()
+        If Left$(Outcome, Len("RESULT=COMMITTED;")) <> "RESULT=COMMITTED;" Then
+            Test_CommitSample_Report = "FAIL: commit: " & Outcome
+            Exit Function
+        End If
+        Test_CommitSample_Report = "PASS: " & Outcome
+
+    'Return the outcome
+        Exit Function
+
+Failed:
+    'Return the error
+        Test_CommitSample_Report = "FAIL: " & Err.Description
 
 End Function
 
@@ -1711,3 +1804,585 @@ Private Sub CheckTrue(ByVal what As String, ByVal condition As Boolean)
         mChecks = mChecks + 1
 
 End Sub
+
+Private Sub CheckCommit()
+
+'
+'------------------------------------------------------------------------------
+'                     CHECK THE COMMIT OF THE VALIDATED ROWS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Commits validated staged rows and checks the refusals, the rollback of a commit
+'   that fails at each stage, the rows written, the statuses, the outputs and Log.
+'
+' WHY THIS EXISTS
+'   The third step of the import (#528): a commit replaces the rows of every input sheet
+'   with staged rows and leaves the others unchanged, and a fault in the write or the
+'   read-back leaves every input sheet as it was.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   In order:
+'     - refuses with nothing staged and with staged rows that no validation holds
+'     - stages and validates three Delta rows, one Curvature row and two RRAO rows,
+'       with values a sheet would convert, and checks what the confirmation names
+'     - makes the commit fail at the write and at the read-back: the input sheets and
+'       the statuses are as they were, and the validation still holds
+'     - commits: the rows written, the other input sheets unchanged, the statuses, the
+'       outputs cleared, Log, and a second commit refused
+'     - edits a committed row: the sheet reads EDITED
+'     - commits more RRAO rows than the template formats: the rows past them get the
+'       format of an input row
+'     - makes the write-back fail too: the outcome says the input sheets could not be
+'       put back
+'     - writes the sample back to the input sheets and empties the staging sheets
+'
+' ERROR POLICY
+'   Raises at the first difference.
+'
+' DEPENDENCIES
+'   CheckSame, CheckTrue, CheckCommitLog, InputSnapshot, WriteFile, TestFilePath;
+'   CommitStaging_Silent, ValidateStaging_Silent, ImportCsv_Silent, RunFRTB_Silent
+'   (M_Main); CommitPlanText, FailNextCommit, StagingStatus, RefreshStagingStatus,
+'   StagingValidationCurrent, ClearStaging (CORE_Staging); LoadSampleData (M_Setup);
+'   GetSheet, TableCell (CORE_Sheet).
+'
+' NOTES
+'   The workbook is the one M_Setup.BuildWorkbook builds, with the sample on the input
+'   sheets; the sample is written back at the end.
+'
+' UPDATED
+'   2026-12-17
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "TEST_Staging.CheckCommit"
+    Const HEADER_DELTA          As String = "ID;RiskClass;Bucket;Qualifier;SubType;Tenor;Sensitivity;Comment"
+    Const HEADER_CURVATURE      As String = "ID;RiskClass;Bucket;Qualifier;SubType;CVR_Up;CVR_Down;RefReportingCcy;Comment"
+    Const NO_VALIDATION         As String = "RESULT=REFUSED; reason=no current VALID validation of the staged rows"
+    Const COMMITTED_OUTCOME     As String = "RESULT=COMMITTED; delta=3; vega=0; curvature=1; drc=0; drc_sec=0; rrao=2"
+    Const RESULTS_NOTE          As String = "No results yet: the input sheets changed with a commit of the import; " & _
+                                            "press Run FRTB-ASA."
+    Const LONG_COUNT            As Long = 202   'RRAO rows of the long file: two past the formatted rows
+
+    Dim Kinds                   As Variant      'Kinds of file
+    Dim KindIndex               As Long         'Kind being emptied
+    Dim DeltaSheet              As Object       'In_Delta
+    Dim RraoSheet               As Object       'In_RRAO
+    Dim Before(1 To 6)          As String       'Input sheets before the commit, as text
+    Dim SheetNames              As Variant      'The input sheets
+    Dim Outcome                 As String       'Outcome of a step
+    Dim Plan                    As String       'What the confirmation names
+    Dim FileText                As String       'Text of the long file
+    Dim RowIndex                As Long         'Row of the long file
+    Dim HasFormula              As Variant      'HasFormula of the committed rows: False, True or Null
+
+'------------------------------------------------------------------------------
+' REFUSALS
+'------------------------------------------------------------------------------
+    'Nothing staged, then staged rows that no validation holds
+        Kinds = Split(CSV_KINDS, CSV_LIST_SEPARATOR)
+        For KindIndex = LBound(Kinds) To UBound(Kinds)
+            ClearStaging CStr(Kinds(KindIndex))
+        Next KindIndex
+        CheckSame "commit: nothing staged", "RESULT=REFUSED; reason=nothing is staged", CommitStaging_Silent()
+        WriteFile HEADER_RRAO & vbLf & "R1;EXOTIC;1000;" & vbLf & "R2;OTHER;2500.5;1/2" & vbLf, vbNullString
+        CheckSame "commit: rrao staged", "RESULT=LOADED; records=2; findings=0", ImportCsv_Silent(KIND_RRAO, TestFilePath())
+        CheckSame "commit: not validated", NO_VALIDATION, CommitStaging_Silent()
+
+'------------------------------------------------------------------------------
+' STAGE AND VALIDATE
+'------------------------------------------------------------------------------
+    'Delta rows with a bucket number, a number in exponent form and texts a sheet would convert
+        WriteFile HEADER_DELTA & vbLf & "K1;GIRR;EUR;ESTR;YIELD;1;5000000;007" & vbLf & _
+            "K2;CSR_NS;1;ITALY;BOND;0.5;-1250.5;'quoted" & vbLf & "K3;EQ;8;BANK_A;SPOT;;2E3;TRUE" & vbLf, vbNullString
+        CheckSame "commit: delta staged", "RESULT=LOADED; records=3; findings=0", ImportCsv_Silent("Delta", TestFilePath())
+    'A curvature row with the flag of the reporting currency
+        WriteFile HEADER_CURVATURE & vbLf & "Q1;FX;USD;USD;;-40000;-35000;TRUE;flag" & vbLf, vbNullString
+        CheckSame "commit: curvature staged", "RESULT=LOADED; records=1; findings=0", _
+            ImportCsv_Silent("Curvature", TestFilePath())
+        Outcome = ValidateStaging_Silent()
+        CheckTrue "commit: validated " & Outcome, Left$(Outcome, Len("RESULT=VALID;")) = "RESULT=VALID;"
+    'The confirmation names each input sheet with what happens to it
+        Plan = CommitPlanText()
+        CheckTrue "commit: plan delta " & Plan, InStr(1, Plan, SH_IN_DELTA & ": its 48 rows replaced by the 3 staged rows of " & _
+            SH_IMP_DELTA, BINARY_COMPARE) = 1
+        CheckTrue "commit: plan curvature", InStr(1, Plan, SH_IN_CURV & ": its 12 rows replaced by the 1 staged row of " & _
+            SH_IMP_CURV, BINARY_COMPARE) > 0
+        CheckTrue "commit: plan vega", InStr(1, Plan, SH_IN_VEGA & ": left as it is; " & SH_IMP_VEGA & " holds no rows", _
+            BINARY_COMPARE) > 0
+    'The input sheets as they are now
+        SheetNames = Array(SH_IN_DELTA, SH_IN_VEGA, SH_IN_CURV, SH_IN_DRC, SH_IN_DRC_SEC, SH_IN_RRAO)
+        For KindIndex = 1 To 6
+            Before(KindIndex) = InputSnapshot(CStr(SheetNames(KindIndex - 1)))
+        Next KindIndex
+
+'------------------------------------------------------------------------------
+' A COMMIT THAT FAILS
+'------------------------------------------------------------------------------
+    'At the write: the first input sheet written is put back and checked
+        FailNextCommit "write"
+        CheckSame "write fault: outcome", "RESULT=FAILED; error=A test asked this commit to fail after its first write; " & _
+            "rollback=VERIFIED", CommitStaging_Silent()
+        For KindIndex = 1 To 6
+            CheckSame "write fault: " & SheetNames(KindIndex - 1), Before(KindIndex), InputSnapshot(CStr(SheetNames(KindIndex - 1)))
+        Next KindIndex
+        CheckSame "write fault: text format", TEXT_FORMAT & "|" & TEXT_FORMAT & "|General", BucketFormats()
+        CheckSame "write fault: delta status", STAGING_VALID, StagingStatus("Delta")
+        CheckTrue "write fault: still current", StagingValidationCurrent()
+        CheckCommitLog "write fault", "IMPORT-COMMIT-FAILED", "ERROR", "The commit failed: RESULT=FAILED; error=A test asked"
+    'At the read-back: every input sheet written is put back and checked
+        FailNextCommit "verify"
+        CheckSame "verify fault: outcome", "RESULT=FAILED; error=A test asked the read-back of " & SH_IN_DELTA & _
+            " to find a difference; rollback=VERIFIED", CommitStaging_Silent()
+        For KindIndex = 1 To 6
+            CheckSame "verify fault: " & SheetNames(KindIndex - 1), Before(KindIndex), InputSnapshot(CStr(SheetNames(KindIndex - 1)))
+        Next KindIndex
+        CheckSame "verify fault: rrao status", STAGING_VALID, StagingStatus(KIND_RRAO)
+        CheckTrue "verify fault: still current", StagingValidationCurrent()
+
+'------------------------------------------------------------------------------
+' A COMMIT
+'------------------------------------------------------------------------------
+    'Commit: three input sheets replaced, the other three unchanged
+        CheckSame "commit: outcome", COMMITTED_OUTCOME, CommitStaging_Silent()
+        CheckSame "commit: vega unchanged", Before(2), InputSnapshot(SH_IN_VEGA)
+        CheckSame "commit: drc unchanged", Before(4), InputSnapshot(SH_IN_DRC)
+        CheckSame "commit: drc_sec unchanged", Before(5), InputSnapshot(SH_IN_DRC_SEC)
+    'Each value as a person types it: numbers, a bucket number, and texts kept as texts
+        Set DeltaSheet = GetSheet(SH_IN_DELTA)
+        CheckSame "commit: delta row 1", "String:K1|String:GIRR|String:EUR|String:ESTR|String:YIELD|Double:1|" & _
+            "Double:5000000|String:007", CellsText(DeltaSheet, LAYOUT_FIRST_DATA_ROW, 8)
+        CheckSame "commit: delta row 2", "String:K2|String:CSR_NS|Double:1|String:ITALY|String:BOND|Double:0.5|" & _
+            "Double:-1250.5|String:'quoted", Replace(CellsText(DeltaSheet, LAYOUT_FIRST_DATA_ROW + 1, 8), ",", ".")
+        CheckSame "commit: delta row 3", "String:K3|String:EQ|Double:8|String:BANK_A|String:SPOT|Empty:|" & _
+            "Double:2000|String:TRUE", CellsText(DeltaSheet, LAYOUT_FIRST_DATA_ROW + 2, 8)
+        CheckSame "commit: delta row 4 cleared", "Empty:|Empty:|Empty:|Empty:|Empty:|Empty:|Empty:|Empty:", _
+            CellsText(DeltaSheet, LAYOUT_FIRST_DATA_ROW + 3, 8)
+    'A bucket number over a cell of the text format: that cell takes the General format
+        CheckSame "commit: bucket formats", TEXT_FORMAT & "|General|General", BucketFormats()
+        HasFormula = DeltaSheet.Range(TableCell(DeltaSheet, LAYOUT_FIRST_DATA_ROW, 1), _
+            TableCell(DeltaSheet, LAYOUT_FIRST_DATA_ROW + 50, 8)).HasFormula
+        If IsNull(HasFormula) Then HasFormula = "mixed"
+        CheckSame "commit: no formula", "Boolean:False", TypeName(HasFormula) & ":" & CStr(HasFormula)
+        CheckTrue "commit: number format kept", TableCell(DeltaSheet, LAYOUT_FIRST_DATA_ROW, 7).NumberFormat = _
+            TableCell(DeltaSheet, LAYOUT_FIRST_DATA_ROW + 10, 7).NumberFormat
+        CheckSame "commit: flag", "TRUE", UCase$(CStr(TableCell(GetSheet(SH_IN_CURV), LAYOUT_FIRST_DATA_ROW, 8).Text))
+        CheckSame "commit: rrao row 2", "String:R2|String:OTHER|Double:2500.5|String:1/2", _
+            Replace(CellsText(GetSheet(SH_IN_RRAO), LAYOUT_FIRST_DATA_ROW + 1, 4), ",", ".")
+    'The statuses, and no second commit without a new validation
+        CheckSame "commit: delta status", STAGING_COMMITTED, StagingStatus("Delta")
+        CheckSame "commit: curvature status", STAGING_COMMITTED, StagingStatus("Curvature")
+        CheckSame "commit: rrao status", STAGING_COMMITTED, StagingStatus(KIND_RRAO)
+        CheckSame "commit: vega status", STAGING_EMPTY, StagingStatus("Vega")
+        CheckSame "commit: delta refreshed", STAGING_COMMITTED, RefreshStagingStatus("Delta")
+        CheckSame "commit: second commit", NO_VALIDATION, CommitStaging_Silent()
+    'The outputs are cleared, and Log says what was committed
+        CheckTrue "commit: results note", SheetHolds(SH_RESULTS, RESULTS_NOTE)
+        CheckCommitLog "commit", "IMPORT-COMMIT-FINISHED", "INFO", COMMITTED_OUTCOME & "; the outputs were cleared"
+    'The committed rows run
+        RunFRTB_Silent
+        CheckSame "commit: run", "OK", LastRunStatus()
+    'A committed row edited: the sheet reads EDITED
+        Set RraoSheet = GetSheet(SH_IMP_RRAO)
+        TableCell(RraoSheet, FIRST_ROW, 4).Value = "1001"
+        CheckSame "commit: edited", STAGING_EDITED, RefreshStagingStatus(KIND_RRAO)
+
+'------------------------------------------------------------------------------
+' MORE ROWS THAN THE TEMPLATE FORMATS
+'------------------------------------------------------------------------------
+    'Commit RRAO rows past the formatted rows of In_RRAO
+        For KindIndex = LBound(Kinds) To UBound(Kinds)
+            ClearStaging CStr(Kinds(KindIndex))
+        Next KindIndex
+        FileText = HEADER_RRAO & vbLf
+        For RowIndex = 1 To LONG_COUNT
+            FileText = FileText & "L" & RowIndex & ";EXOTIC;" & RowIndex & ";" & vbLf
+        Next RowIndex
+        WriteFile FileText, vbNullString
+        CheckSame "long: staged", "RESULT=LOADED; records=" & LONG_COUNT & "; findings=0", _
+            ImportCsv_Silent(KIND_RRAO, TestFilePath())
+        Outcome = ValidateStaging_Silent()
+        CheckTrue "long: validated " & Outcome, Left$(Outcome, Len("RESULT=VALID;")) = "RESULT=VALID;"
+        CheckSame "long: outcome", "RESULT=COMMITTED; delta=0; vega=0; curvature=0; drc=0; drc_sec=0; rrao=" & LONG_COUNT, _
+            CommitStaging_Silent()
+        Set RraoSheet = GetSheet(SH_IN_RRAO)
+        CheckSame "long: last row", "String:L" & LONG_COUNT & "|String:EXOTIC|Double:" & LONG_COUNT & "|Empty:", _
+            CellsText(RraoSheet, LAYOUT_FIRST_DATA_ROW + LONG_COUNT - 1, 4)
+        CheckSame "long: fill", CStr(COLOR_INPUT_CELL), _
+            CStr(TableCell(RraoSheet, LAYOUT_FIRST_DATA_ROW + LONG_COUNT - 1, 3).Interior.Color)
+        CheckSame "long: number format", CStr(TableCell(RraoSheet, LAYOUT_FIRST_DATA_ROW, 3).NumberFormat), _
+            CStr(TableCell(RraoSheet, LAYOUT_FIRST_DATA_ROW + LONG_COUNT - 1, 3).NumberFormat)
+        CheckTrue "long: unlocked", Not TableCell(RraoSheet, LAYOUT_FIRST_DATA_ROW + LONG_COUNT - 1, 3).Locked
+
+'------------------------------------------------------------------------------
+' A ROLLBACK THAT FAILS
+'------------------------------------------------------------------------------
+    'The write-back fails too: the outcome says so, and the outputs are cleared
+        Outcome = ValidateStaging_Silent()
+        CheckTrue "rollback fault: validated " & Outcome, Left$(Outcome, Len("RESULT=VALID;")) = "RESULT=VALID;"
+        FailNextCommit "rollback"
+        CheckSame "rollback fault: outcome", "RESULT=FAILED; error=A test asked this commit to fail after its first write; " & _
+            "rollback=FAILED: " & SH_IN_RRAO & ": A test asked this write-back to fail", CommitStaging_Silent()
+        CheckTrue "rollback fault: results note", SheetHolds(SH_RESULTS, RESULTS_NOTE)
+        CheckSame "rollback fault: rrao status", STAGING_VALID, StagingStatus(KIND_RRAO)
+
+'------------------------------------------------------------------------------
+' CLEAN UP
+'------------------------------------------------------------------------------
+    'Write the sample back and empty every staging sheet
+        LoadSampleData
+        For KindIndex = 1 To 6
+            CheckSame "clean up: " & SheetNames(KindIndex - 1), Before(KindIndex), InputSnapshot(CStr(SheetNames(KindIndex - 1)))
+        Next KindIndex
+        For KindIndex = LBound(Kinds) To UBound(Kinds)
+            ClearStaging CStr(Kinds(KindIndex))
+        Next KindIndex
+        CheckSame "commit: emptied", STAGING_EMPTY, StagingStatus(KIND_RRAO)
+
+End Sub
+
+Private Sub CheckCommitLog( _
+    ByVal stepName As String, _
+    ByVal code As String, _
+    ByVal level As String, _
+    ByVal messageStart As String)
+
+'
+'------------------------------------------------------------------------------
+'                     CHECK A LINE OF LOG OF A COMMIT
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Finds the first line of Log with a code and checks its level, its source and the
+'   start of its message.
+'
+' WHY THIS EXISTS
+'   A commit writes its outcome to Log (#528).
+'
+' INPUTS
+'   stepName
+'     Name of the step, for the message of a difference
+'
+'   code, level
+'     Code and level of the line
+'
+'   messageStart
+'     Start of its message
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Looks at the first lines of Log below the header.
+'
+' ERROR POLICY
+'   Raises at the first difference.
+'
+' DEPENDENCIES
+'   CheckSame, CheckTrue; GetSheet, TableCell (CORE_Sheet).
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-17
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "TEST_Staging.CheckCommitLog"
+    Const MAX_LINES             As Long = 20        'Lines of Log looked at
+
+    Dim LogSheet                As Object       'Log
+    Dim SheetRow                As Long         'Row of the line
+    Dim Found                   As Boolean      'True once the line is found
+
+'------------------------------------------------------------------------------
+' CHECK
+'------------------------------------------------------------------------------
+    'Find the first line with the code
+        Set LogSheet = GetSheet(SH_LOG)
+        For SheetRow = LAYOUT_HEADER_ROW + 1 To LAYOUT_HEADER_ROW + MAX_LINES
+            If CStr(TableCell(LogSheet, SheetRow, 6).Value) = code Then
+                Found = True
+                Exit For
+            End If
+        Next SheetRow
+        CheckTrue stepName & ": " & code & " found", Found
+    'Level, source and message
+        CheckSame stepName & ": level", level, CStr(TableCell(LogSheet, SheetRow, 1).Value)
+        CheckSame stepName & ": source", "CommitStaging", CStr(TableCell(LogSheet, SheetRow, 2).Value)
+        CheckSame stepName & ": message", messageStart, Left$(CStr(TableCell(LogSheet, SheetRow, 3).Value), Len(messageStart))
+
+End Sub
+
+Private Function InputSnapshot(ByVal sheetName As String) As String
+
+'
+'------------------------------------------------------------------------------
+'                     AN INPUT SHEET AS ONE TEXT
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the cells of the input columns of an input sheet, from the first data row
+'   past the formatted rows, as one text: the type and the text of each value, and each
+'   formula.
+'
+' WHY THIS EXISTS
+'   A failed commit must leave every input sheet as it was, and a commit the sheets it
+'   does not replace (#528).
+'
+' INPUTS
+'   sheetName
+'     Input sheet
+'
+' RETURNS
+'   One line per row, the cells separated by "|".
+'
+' BEHAVIOR
+'   Reads the values and the formulas of a fixed block in one call each.
+'
+' ERROR POLICY
+'   An error of the sheet propagates.
+'
+' DEPENDENCIES
+'   GetSheet, TableCell (CORE_Sheet).
+'
+' NOTES
+'   Twelve columns cover the widest input sheet.
+'
+' UPDATED
+'   2026-12-17
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "TEST_Staging.InputSnapshot"
+    Const SNAPSHOT_ROWS         As Long = 220       'Rows read: past the formatted rows
+    Const SNAPSHOT_COLUMNS      As Long = 12        'Columns read
+
+    Dim ws                      As Object       'The sheet
+    Dim Values                  As Variant      'Values of the block
+    Dim Formulas                As Variant      'Formulas of the block
+    Dim RowIndex                As Long         'Row being read
+    Dim ColumnIndex             As Long         'Column being read
+    Dim Lines                   As String       'The text so far
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Each cell as its type, its text and its formula
+        Set ws = GetSheet(sheetName)
+        With ws.Range(TableCell(ws, LAYOUT_FIRST_DATA_ROW, 1), _
+            TableCell(ws, LAYOUT_FIRST_DATA_ROW + SNAPSHOT_ROWS - 1, SNAPSHOT_COLUMNS))
+            Values = .Value
+            Formulas = .Formula
+        End With
+        For RowIndex = 1 To SNAPSHOT_ROWS
+            For ColumnIndex = 1 To SNAPSHOT_COLUMNS
+                Lines = Lines & TypeName(Values(RowIndex, ColumnIndex)) & ":" & CStr(Values(RowIndex, ColumnIndex)) & _
+                    "=" & CStr(Formulas(RowIndex, ColumnIndex)) & "|"
+            Next ColumnIndex
+            Lines = Lines & vbLf
+        Next RowIndex
+        InputSnapshot = Lines
+
+End Function
+
+Private Function CellsText(ByVal ws As Object, ByVal sheetRow As Long, ByVal columnCount As Long) As String
+
+'
+'------------------------------------------------------------------------------
+'                     A ROW OF AN INPUT SHEET AS ONE TEXT
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the type and the text of each cell of a row, separated by "|".
+'
+' WHY THIS EXISTS
+'   The commit writes each value as a person types it (#528): the type is checked with
+'   the value.
+'
+' INPUTS
+'   ws
+'     The sheet
+'
+'   sheetRow
+'     Row of the sheet
+'
+'   columnCount
+'     Columns read, from the first column of the table
+'
+' RETURNS
+'   Such as "String:K1|Double:1|Empty:".
+'
+' BEHAVIOR
+'   Reads each cell.
+'
+' ERROR POLICY
+'   An error of the sheet propagates.
+'
+' DEPENDENCIES
+'   TableCell (CORE_Sheet).
+'
+' NOTES
+'   A number is written as CStr writes it; the caller replaces a decimal comma.
+'
+' UPDATED
+'   2026-12-17
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "TEST_Staging.CellsText"
+
+    Dim ColumnIndex             As Long         'Column being read
+    Dim Value                   As Variant      'Its value
+    Dim Text                    As String       'The text so far
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Each cell as its type and its text
+        For ColumnIndex = 1 To columnCount
+            Value = TableCell(ws, sheetRow, ColumnIndex).Value
+            If ColumnIndex > 1 Then Text = Text & "|"
+            Text = Text & TypeName(Value) & ":" & CStr(Value)
+        Next ColumnIndex
+        CellsText = Text
+
+End Function
+
+Private Function BucketFormats() As String
+
+'
+'------------------------------------------------------------------------------
+'                     THE FORMATS OF THREE BUCKETS OF IN_DELTA
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the number formats of the buckets of the first, the second and the
+'   eleventh row of In_Delta, separated by "|".
+'
+' WHY THIS EXISTS
+'   The sample writes a currency bucket in a cell of the text format, and Excel keeps a
+'   number written there as a text: a commit gives such a cell the General format when
+'   it takes a number, and a rollback puts the format back (#528).
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Such as "@|@|General".
+'
+' BEHAVIOR
+'   Reads three cells.
+'
+' ERROR POLICY
+'   An error of the sheet propagates.
+'
+' DEPENDENCIES
+'   GetSheet, TableCell (CORE_Sheet).
+'
+' NOTES
+'   The sample writes its first ten buckets, currencies, in the text format and its
+'   eleventh, a number, in the General format.
+'
+' UPDATED
+'   2026-12-17
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "TEST_Staging.BucketFormats"
+    Const BUCKET_COLUMN         As Long = 3         'Bucket of In_Delta
+
+    Dim ws                      As Object       'In_Delta
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'The formats of the buckets of three rows
+        Set ws = GetSheet(SH_IN_DELTA)
+        BucketFormats = CStr(TableCell(ws, LAYOUT_FIRST_DATA_ROW, BUCKET_COLUMN).NumberFormat) & "|" & _
+            CStr(TableCell(ws, LAYOUT_FIRST_DATA_ROW + 1, BUCKET_COLUMN).NumberFormat) & "|" & _
+            CStr(TableCell(ws, LAYOUT_FIRST_DATA_ROW + 10, BUCKET_COLUMN).NumberFormat)
+
+End Function
+
+Private Function SheetHolds(ByVal sheetName As String, ByVal text As String) As Boolean
+
+'
+'------------------------------------------------------------------------------
+'                     TELL WHETHER A SHEET SHOWS A TEXT
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns True when a cell of the first rows of a sheet holds the text.
+'
+' WHY THIS EXISTS
+'   A commit leaves a note on Results (#528).
+'
+' INPUTS
+'   sheetName
+'     The sheet
+'
+'   text
+'     The text, compared with case
+'
+' RETURNS
+'   True when a cell holds it.
+'
+' BEHAVIOR
+'   Reads a fixed block of the first rows in one call.
+'
+' ERROR POLICY
+'   An error of the sheet propagates.
+'
+' DEPENDENCIES
+'   GetSheet (CORE_Sheet).
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-17
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "TEST_Staging.SheetHolds"
+    Const LOOKED_ROWS           As Long = 30        'Rows looked at
+    Const LOOKED_COLUMNS        As Long = 12        'Columns looked at
+
+    Dim Values                  As Variant      'Values of the block
+    Dim RowIndex                As Long         'Row being looked at
+    Dim ColumnIndex             As Long         'Column being looked at
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Look at each cell
+        With GetSheet(sheetName)
+            Values = .Range(.Cells(1, 1), .Cells(LOOKED_ROWS, LOOKED_COLUMNS)).Value
+        End With
+        For RowIndex = 1 To LOOKED_ROWS
+            For ColumnIndex = 1 To LOOKED_COLUMNS
+                If VarType(Values(RowIndex, ColumnIndex)) = vbString Then
+                    If StrComp(Values(RowIndex, ColumnIndex), text, BINARY_COMPARE) = 0 Then
+                        SheetHolds = True
+                        Exit Function
+                    End If
+                End If
+            Next ColumnIndex
+        Next RowIndex
+
+End Function

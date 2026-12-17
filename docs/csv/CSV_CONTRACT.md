@@ -136,6 +136,17 @@ The staging step fails in these cases, also listed under `failures`:
 | A staged cell does not read back as the text of the file; the rows of before are put back | `{sheet} did not keep the value of CSV line {line}, column {column}, as the text of the file` |
 | A test asked the next write to fail (`FailNextStagingWrite`); the rows of before are put back | `A test asked this write of a staging sheet to fail` |
 
+The [commit](#commit) fails in these cases, also listed under `failures`; its
+outcome line carries the message after `error=`:
+
+| When | Message |
+| --- | --- |
+| A committed cell does not read back as the value written; every input sheet written is put back | `{cell} does not read as it was written` |
+| A row below the committed rows still holds a value or a formula; every input sheet written is put back | `{sheet}: a row below the committed rows still holds a value or a formula` |
+| A test asked the commit to fail after its first write (`FailNextCommit "write"`) | `A test asked this commit to fail after its first write` |
+| A test asked the read-back to find a difference (`FailNextCommit "verify"`) | `A test asked the read-back of {sheet} to find a difference` |
+| A test asked the write-back of a failed commit to fail (`FailNextCommit "rollback"`); the rollback field says so | `A test asked this write-back to fail` |
+
 ## Staging
 
 `M_Main.ImportCsv_Silent(kind, path)` reads one file and writes its records on
@@ -158,8 +169,8 @@ its table and the table from row 11:
 | 5 | File | Name of the file loaded last, without its folder |
 | 6 | Loaded | Time of the load, `yyyy-mm-dd hh:mm:ss`, from the clock of the computer |
 | 7 | Records | Records staged by that load |
-| 8 | Status | `EMPTY`, `LOADED` or `EDITED`; `VALID`, `INVALID` and `OUT OF DATE` after a [validation](#validation); `COMMITTED` belongs to the next step |
-| 9 | Fingerprint | Sixteen hexadecimal digits that change with any staged value, its type or its place; columns E and F, `Validation`, hold the fingerprint of the last [validation](#validation) |
+| 8 | Status | `EMPTY`, `LOADED` or `EDITED`; `VALID`, `INVALID` and `OUT OF DATE` after a [validation](#validation); `COMMITTED` after a [commit](#commit) |
+| 9 | Fingerprint | Sixteen hexadecimal digits that change with any staged value, its type or its place; columns E and F, `Validation`, hold the fingerprint of the last [validation](#validation), or of the committed rows after a [commit](#commit) |
 
 The first column of the table, `CSV line`, holds the physical line of each
 record in the file. It is unlocked with the other columns of the table, so
@@ -213,7 +224,7 @@ the replacement and two rollbacks.
 `M_Main.ValidateStaging_Silent()` checks the staged rows of the six staging
 sheets together, without a dialog (#527); the command `ValidateStaging` does the
 same and shows the counts and the `Log` sheet. Nothing reaches an input sheet:
-that is the commit (#528).
+that is the [commit](#commit) (#528).
 
 It refuses, and writes nothing, while another operation runs, when no staging
 sheet holds a row and when a staged cell holds a formula. Otherwise, in order:
@@ -266,6 +277,71 @@ The outcome is one line, also the last `INFO` line of `Log`,
 warning, the four changes that make a validation out of date, a value
 corrected into one the format refuses, a row added by hand with a tenor the run
 rejects, an obligor in two buckets and a setting that stops a run.
+
+## Commit
+
+`M_Main.CommitStaging_Silent()` replaces the rows of the input sheets with the
+validated staged rows, all or nothing, without a dialog (#528); the command
+`CommitStaging` first asks, with **Cancel** as the default answer, and names
+each input sheet with what happens to it: `In_Delta: its 48 rows replaced by
+the 3 staged rows of Import_Delta`, or `In_Vega: left as it is; Import_Vega
+holds no rows`.
+
+It refuses, and writes nothing, while another operation runs, when no staging
+sheet holds a row and unless the [validation](#validation) is current
+(`CORE_Staging.StagingValidationCurrent`): every staging sheet with rows still
+`VALID`. A sheet `INVALID`, `OUT OF DATE`, `LOADED`, `EDITED` or already
+`COMMITTED` needs a new validation first. Otherwise, in order:
+
+1. The rows, the formulas and the count of the filled rows of each input sheet
+   whose staging sheet has rows are kept.
+2. Each staged text becomes the value a person types in its column: a number
+   column takes a number, read with the format of a file and not with the
+   regional settings; the flag `RefReportingCcy` of `Curvature` takes `TRUE` or
+   `FALSE`; a numeric bucket of `Delta`, `Vega` or `Curvature` takes a number,
+   as the data validation of that column asks (#348); every other code and
+   text is written as text, after an apostrophe, so `007`, `1/2` or `TRUE`
+   stay texts and no value becomes a formula. A blank is an empty cell.
+3. The rows of each such input sheet are cleared and the staged rows written in
+   one call; the rows below them that held values are cleared. A filter is
+   shown in full first. The format and the data validation of the input rows
+   stay, but a cell of the text format that takes a number or a flag gets the
+   General format first: Excel keeps a number written into a text cell as a
+   text, and the sample writes a currency bucket in such a cell. Rows past the
+   200 rows of the template take the format of an input row, but no data
+   validation.
+4. Every written cell is read back and compared with the staged value; the
+   rows below the committed rows must hold neither a value nor a formula.
+5. Each committed staging sheet becomes `COMMITTED` and keeps the fingerprint
+   of its committed rows in `F9`: an edit of those rows makes it `EDITED`.
+6. The outputs are cleared, as **Clear inputs** does, with the note
+   `No results yet: the input sheets changed with a commit of the import;
+   press Run FRTB-ASA.` on `Results`.
+
+An error at the write or the read-back puts the kept rows, formulas and number
+formats of every input sheet written back, reads the rows back, and puts the statuses of the
+staging sheets back: a second commit needs no new validation when the first
+one failed and the rollback was verified. When the rollback cannot be
+verified, the outputs are cleared too and the command says which sheet to
+check.
+
+The outcome is one line, also a line of `Log`: `INFO` `IMPORT-COMMIT-FINISHED`
+after a commit, `ERROR` `IMPORT-COMMIT-FAILED`, which starts with
+`The commit failed: `, after a failure.
+
+| Line | When |
+| --- | --- |
+| `RESULT=COMMITTED; delta=N; vega=N; curvature=N; drc=N; drc_sec=N; rrao=N` | The rows are on the input sheets; each count is the rows committed to that sheet, `0` for a sheet left as it is |
+| `RESULT=REFUSED; reason=...` | `another operation is running`, `nothing is staged` or `no current VALID validation of the staged rows` |
+| `RESULT=FAILED; error=message; rollback=R` | The commit failed; `R` is `VERIFIED` when every input sheet written reads as it was, `NONE` when none was written, or `FAILED: <sheet>: message` |
+
+`TEST_Staging` commits staged rows in LibreOffice: the refusals, a fault at the
+write, at the read-back and at the rollback, the type of each written value,
+the statuses, the outputs, `Log`, an edit after the commit and more rows than
+the template formats. `tests/test_staging.py` also exports the sample to six
+files, imports, validates and commits them, runs and checks that the input
+sheets, `Out_Summary` and the regression test are those of the sample typed by
+hand.
 
 ## Check
 

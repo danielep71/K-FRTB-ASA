@@ -58,7 +58,7 @@ Option Explicit
 '   navigation toggle of
 '   the ribbon (SetNavigationVisible) and for the commands on the input sheets
 '   (LoadSampleData, ClearInputData); CORE_CsvReader to read a CSV input file;
-'   CORE_Staging to stage it and to validate the staged rows.
+'   CORE_Staging to stage it, to validate the staged rows and to commit them.
 '
 ' NOTES
 '   The module also runs in LibreOffice Calc with VBA support for the automated
@@ -81,6 +81,9 @@ Option Explicit
 '   ValidateStaging_Silent: validates the staged rows of every kind against the format
 '   of the file and the rules of the run, without a dialog. ValidateStaging: the same,
 '   with a message.
+'   CommitStaging_Silent: replaces the rows of the input sheets with the validated
+'   staged rows, all or nothing, without a dialog. CommitStaging: the same, after a
+'   confirmation.
 '   Ribbon_OnLoad, Ribbon_Run, Ribbon_Validate, Ribbon_Clear, Ribbon_LoadSample,
 '   Ribbon_ClearInputs, Ribbon_ResetParams, Ribbon_Export, Ribbon_Test, Ribbon_IsIdle, Ribbon_ToggleNav,
 '   Ribbon_GoTo,
@@ -115,7 +118,7 @@ Option Explicit
 '   yet.
 '
 ' UPDATED
-'   2026-12-16
+'   2026-12-17
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -2581,6 +2584,331 @@ CleanUp:
 '------------------------------------------------------------------------------
     'Return the outcome
         ExecuteStagingValidation = Outcome
+        Exit Function
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+Failed:
+    'Capture the error and resume at the cleanup
+        ErrorNumber = Err.Number
+        ErrorDescription = Err.Description
+        Resume CleanUp
+
+End Function
+
+Public Function CommitStaging_Silent() As String
+
+'
+'------------------------------------------------------------------------------
+'                  COMMIT THE VALIDATED ROWS WITHOUT DIALOGS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Replaces the rows of the input sheets with the validated staged rows and returns
+'   the outcome as one text, without a confirmation or any other dialog.
+'
+' WHY THIS EXISTS
+'   Automation and the tests commit the staged rows and take the outcome as one text
+'   (#528).
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   RESULT=COMMITTED; delta=N; vega=N; curvature=N; drc=N; drc_sec=N; rrao=N, the rows
+'   written to each input sheet, 0 for a sheet left as it is;
+'   RESULT=REFUSED; reason=... when another operation runs, when no row is staged, when
+'   a staged cell holds a formula and when the staged rows have no current VALID
+'   validation;
+'   RESULT=FAILED; error=...; rollback=NONE, VERIFIED or FAILED: ... when the commit
+'   failed, with whether the input sheets were put back as they were.
+'
+' BEHAVIOR
+'   Calls ExecuteStagingCommit.
+'
+' ERROR POLICY
+'   Does not raise and shows no dialog.
+'
+' DEPENDENCIES
+'   ExecuteStagingCommit.
+'
+' NOTES
+'   The commit step is docs/csv/CSV_CONTRACT.md.
+'
+' UPDATED
+'   2026-12-17
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.CommitStaging_Silent"
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Commit the staged rows and return the outcome
+        CommitStaging_Silent = ExecuteStagingCommit()
+
+End Function
+
+Public Sub CommitStaging()
+
+'
+'------------------------------------------------------------------------------
+'                        COMMIT THE VALIDATED ROWS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Replaces the rows of the input sheets with the validated staged rows, after a
+'   confirmation, and shows the outcome.
+'
+' WHY THIS EXISTS
+'   The third step of the import, as a command (#528).
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Refuses with a message while another operation runs, and when CommitRefusal gives a
+'   reason. Then asks, with Cancel as the default, naming for each input sheet the rows
+'   that the staged rows replace, or that it is left as it is (CommitPlanText). Once
+'   confirmed, runs ExecuteStagingCommit and shows the outcome. A silent run commits
+'   nothing: a commit is confirmed in a dialog, which silent mode does not show;
+'   automation calls CommitStaging_Silent.
+'
+' ERROR POLICY
+'   Shows an error of the refusal in a message; ExecuteStagingCommit does not raise.
+'
+' DEPENDENCIES
+'   ExecuteStagingCommit, OutcomeField; CommitRefusal, CommitPlanText (CORE_Staging);
+'   APP_NAME.
+'
+' NOTES
+'   Undo cannot take a commit back; the staged rows stay on the staging sheets.
+'
+' UPDATED
+'   2026-12-17
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.CommitStaging"
+    Const RESULT_COMMITTED      As String = "RESULT=COMMITTED"  'Start of the outcome of a commit
+    Const RESULT_FAILED         As String = "RESULT=FAILED"     'Start of the outcome of a failed commit
+    Const BUTTONS_OK_CANCEL     As Long = 1                     'vbOKCancel
+    Const DEFAULT_SECOND        As Long = 256                   'vbDefaultButton2: Cancel is the default
+    Const ANSWER_OK             As Long = 1                     'vbOK
+
+    Dim Refusal                 As String       'Why the commit cannot run, or empty
+    Dim Outcome                 As String       'Outcome of the commit, as one text
+    Dim Rollback                As String       'Whether a failed commit was put back
+
+'------------------------------------------------------------------------------
+' REFUSE
+'------------------------------------------------------------------------------
+    'One operation at a time; a silent run cannot confirm
+        If mSilent Then Exit Sub
+        If mBusy Then
+            MsgBox "Nothing was committed: another operation is running.", vbExclamation, APP_NAME
+            Exit Sub
+        End If
+        On Error GoTo Failed
+        Refusal = CommitRefusal()
+        On Error GoTo 0
+        If Len(Refusal) > 0 Then
+            MsgBox "Nothing was committed: " & Refusal & "." & vbCrLf & vbCrLf & _
+                "Validate the staged rows, correct any error, then commit.", vbExclamation, APP_NAME
+            Exit Sub
+        End If
+
+'------------------------------------------------------------------------------
+' CONFIRM, COMMIT AND REPORT
+'------------------------------------------------------------------------------
+    'Ask, with Cancel as the default
+        If MsgBox("Commit replaces the rows of the input sheets with the validated staged rows:" & vbCrLf & vbCrLf & _
+            Replace(CommitPlanText(), vbLf, vbCrLf) & vbCrLf & vbCrLf & _
+            "The outputs are cleared until the next run. Undo cannot take the commit back; the staged rows stay " & _
+            "on the staging sheets." & vbCrLf & vbCrLf & "Commit?", _
+            BUTTONS_OK_CANCEL + vbExclamation + DEFAULT_SECOND, APP_NAME) <> ANSWER_OK Then Exit Sub
+    'Commit, then say what happened
+        Outcome = ExecuteStagingCommit()
+        If Left$(Outcome, Len(RESULT_COMMITTED)) = RESULT_COMMITTED Then
+            MsgBox "The staged rows were committed to the input sheets." & vbCrLf & _
+                "The outputs were cleared: press Run FRTB-ASA.", vbInformation, APP_NAME
+        ElseIf Left$(Outcome, Len(RESULT_FAILED)) = RESULT_FAILED Then
+            Rollback = OutcomeField(Outcome, "rollback")
+            If Left$(Rollback, Len("FAILED")) = "FAILED" Then
+                MsgBox "The commit failed: " & OutcomeField(Outcome, "error") & vbCrLf & vbCrLf & _
+                    "The input sheets could not be put back as they were: " & Mid$(Rollback, Len("FAILED: ") + 1) & _
+                    vbCrLf & "Check the input sheets before any run.", vbCritical, APP_NAME
+            Else
+                MsgBox "Nothing was committed: " & OutcomeField(Outcome, "error") & vbCrLf & _
+                    "The input sheets are as they were.", vbCritical, APP_NAME
+            End If
+        Else
+            MsgBox "Nothing was committed: " & Mid$(Outcome, InStr(1, Outcome, "=") + 1), vbExclamation, APP_NAME
+        End If
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+        Exit Sub
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+Failed:
+    'Say why the staged rows could not be checked
+        MsgBox "Nothing was committed: " & Err.Description, vbCritical, APP_NAME
+
+End Sub
+
+Private Function ExecuteStagingCommit() As String
+
+'
+'------------------------------------------------------------------------------
+'                     EXECUTE A COMMIT OF THE VALIDATED ROWS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Commits the validated staged rows to the input sheets, clears the outputs and
+'   writes the outcome to Log, with Excel prepared as for a run.
+'
+' WHY THIS EXISTS
+'   CommitStaging and CommitStaging_Silent share one commit, with one place that
+'   restores the Excel settings and the protection (#528).
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   The outcome of CommitStagedRows; RESULT=REFUSED; reason=... when another operation
+'   runs or CommitRefusal gives a reason; RESULT=FAILED; error=...; rollback=NONE for an
+'   error before any input sheet was written. An error after the commit returned, such
+'   as one of the clearing of the outputs, is added to its outcome as error=....
+'
+' BEHAVIOR
+'   In order:
+'     - refuses, writing nothing, while another operation runs and when CommitRefusal
+'       gives a reason: nothing staged, a formula among the staged cells, or no current
+'       VALID validation
+'     - marks the workbook busy and captures the screen updating and calculation
+'       settings
+'     - opens a write window and empties the log kept in memory
+'     - logs the start and commits (CommitStagedRows)
+'     - after a commit, and after a failed one whose rollback was not verified, clears
+'       the output sheets as Clear inputs does, so that no result is left for rows that
+'       changed; a failed commit whose input sheets were put back leaves the outputs
+'     - logs the outcome, or the error that stopped it, and writes the lines of the log
+'       to the Log sheet (WriteLog)
+'     - closes the write window, restores the settings and marks the workbook idle
+'
+' ERROR POLICY
+'   Does not raise. The error is logged and returned.
+'
+' DEPENDENCIES
+'   SetBusy, CaptureSettings, RestoreSettings, ClearResultSheets, BeginWrite, EndWrite,
+'   ResetLog, LogMessage, WriteLog; CommitRefusal, CommitStagedRows (CORE_Staging).
+'
+' NOTES
+'   The commit writes the input sheets as a person would type the rows; the next run
+'   reads them.
+'
+' UPDATED
+'   2026-12-17
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.ExecuteStagingCommit"
+    Const RESULT_COMMITTED      As String = "RESULT=COMMITTED"  'Start of the outcome of a commit
+    Const RESULTS_NOTE          As String = "No results yet: the input sheets changed with a commit of the import; " & _
+                                            "press Run FRTB-ASA."    'Note on Results after a commit
+
+    Dim SavedScreen             As Boolean       'ScreenUpdating before the commit
+    Dim SavedCalculation        As Long          'Calculation mode before the commit
+    Dim Captured                As Boolean       'True once both were read
+    Dim Opened                  As Boolean       'True once the write window is open
+    Dim Marked                  As Boolean       'True once the workbook is marked busy
+    Dim ErrorNumber             As Long          'Primary error; 0 for none
+    Dim ErrorDescription        As String        'Description of the primary error
+    Dim Refusal                 As String        'Why the commit cannot run, or empty
+    Dim Outcome                 As String        'Outcome of the commit
+    Dim Rollback                As String        'Whether a failed commit was put back
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Route errors to the handler
+        On Error GoTo Failed
+    'Refuse while another operation runs, and without a current VALID validation
+        If mBusy Then
+            ExecuteStagingCommit = "RESULT=REFUSED; reason=another operation is running"
+            Exit Function
+        End If
+        Refusal = CommitRefusal()
+        If Len(Refusal) > 0 Then
+            ExecuteStagingCommit = "RESULT=REFUSED; reason=" & Refusal
+            Exit Function
+        End If
+
+'------------------------------------------------------------------------------
+' COMMIT
+'------------------------------------------------------------------------------
+    'Mark the workbook busy and capture the Excel settings
+        SetBusy True
+        Marked = True
+        CaptureSettings SavedScreen, SavedCalculation, Captured
+    'Open the write window; the sheets are protected (#349)
+        BeginWrite
+        Opened = True
+    'Log the start and commit the staged rows
+        ResetLog
+        LogMessage "INFO", "CommitStaging", APP_NAME & " " & APP_VERSION & " commit of the staged rows started", _
+            findingCode:="IMPORT-COMMIT-STARTED"
+        Outcome = CommitStagedRows()
+    'Clear the outputs when an input sheet may have changed, and log the outcome
+        If Left$(Outcome, Len(RESULT_COMMITTED)) = RESULT_COMMITTED Then
+            ClearResultSheets RESULTS_NOTE, False
+            LogMessage "INFO", "CommitStaging", Outcome & "; the outputs were cleared", _
+                findingCode:="IMPORT-COMMIT-FINISHED"
+        Else
+            Rollback = OutcomeField(Outcome, "rollback")
+            If Len(Rollback) > 0 And Rollback <> "NONE" And Rollback <> "VERIFIED" Then ClearResultSheets RESULTS_NOTE, True
+            LogMessage "ERROR", "CommitStaging", "The commit failed: " & Outcome, findingCode:="IMPORT-COMMIT-FAILED"
+        End If
+    'Write the lines of the log to the Log sheet
+        WriteLog
+
+'------------------------------------------------------------------------------
+' CLEAN UP
+'------------------------------------------------------------------------------
+CleanUp:
+    'Log an error, close the window, restore the settings and mark the workbook idle
+        On Error Resume Next
+        If ErrorNumber <> 0 Then
+            If Len(Outcome) = 0 Then
+                Outcome = "RESULT=FAILED; error=" & ErrorDescription & "; rollback=NONE"
+            Else
+                Outcome = Outcome & "; error=" & ErrorDescription
+            End If
+            LogMessage "ERROR", "CommitStaging", "The commit failed: " & Outcome, findingCode:="IMPORT-COMMIT-FAILED"
+            If Opened Then WriteLog
+        End If
+        If Opened Then EndWrite
+        If Captured Then RestoreSettings SavedScreen, SavedCalculation
+        If Marked Then SetBusy False
+        On Error GoTo 0
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Return the outcome
+        ExecuteStagingCommit = Outcome
         Exit Function
 
 '------------------------------------------------------------------------------

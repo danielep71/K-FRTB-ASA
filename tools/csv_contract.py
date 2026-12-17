@@ -94,6 +94,17 @@ FAILURES: list[dict[str, str]] = [
      "message": "{sheet} did not keep the value of CSV line {line}, column {column}, as the text of the file"},
     {"when": "A test asked the next write of a staging sheet to fail; the rows of before are put back",
      "message": "A test asked this write of a staging sheet to fail"},
+    {"when": "A committed cell does not read back as the value written; every input sheet written is put back",
+     "message": "{cell} does not read as it was written"},
+    {"when": "A row below the committed rows still holds a value or a formula; every input sheet written is put back",
+     "message": "{sheet}: a row below the committed rows still holds a value or a formula"},
+    {"when": "A test asked the next commit to fail after its first write; the input sheet written is put back",
+     "message": "A test asked this commit to fail after its first write"},
+    {"when": "A test asked the read-back of the next commit to find a difference; every input sheet written is put "
+             "back",
+     "message": "A test asked the read-back of {sheet} to find a difference"},
+    {"when": "A test asked the write-back of a failed commit to fail; the rollback field of the outcome says so",
+     "message": "A test asked this write-back to fail"},
 ]
 
 NUMBER_FORM = re.compile(r"-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?")
