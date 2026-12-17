@@ -1336,11 +1336,13 @@ def _compare_table(sheet, tag, keys, compared, current, delivered) -> list[tuple
         return ", ".join(value(_cell(row, k)) for k in keys)
 
     index: dict[str, list[Any]] = {}
-    for row in copy:
+    positions: dict[str, int] = {}
+    for number, row in enumerate(copy, start=1):
         index.setdefault(key(row), row)
+        positions.setdefault(key(row), number)
     found: list[tuple[str, str, str, str, str]] = []
     seen: set[str] = set()
-    for row in rows:
+    for position, row in enumerate(rows, start=1):
         k = key(row)
         if k in seen or (tag, k) in EXCLUDED_KEYS:
             continue
@@ -1355,6 +1357,10 @@ def _compare_table(sheet, tag, keys, compared, current, delivered) -> list[tuple
         else:
             columns = list(compared)
         details, first = [], ""
+        # A matrix gives the column of each group by the position of its row: a moved row counts
+        if compared == "*" and position != positions[k]:
+            details.append(f"position is {position} (delivered {positions[k]})")
+            first = key_field
         for column in columns:
             value, delivered_value = _cell(row, column), _cell(index[k], column)
             if not same_parameter_value(delivered_value, value):

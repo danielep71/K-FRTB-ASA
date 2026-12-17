@@ -701,6 +701,11 @@ Private Function CompareTable( _
 '   The field of a warning is the caption of the first column that differs, or of the
 '   first key column for a row that is added or missing.
 '
+'   A matrix gives the column of each group by the position of its row (LoadCsr,
+'   LoadCsrCtp, LoadCommodity), so a row of a matrix at another position than in the
+'   delivered copy differs too: its warning starts with the two positions, and its field
+'   is the first key column.
+'
 ' UPDATED
 '   2026-12-17
 '------------------------------------------------------------------------------
@@ -767,6 +772,12 @@ Private Function CompareTable( _
                 Else
                     Detail = RowDifferences(Current, RowIndex, CurrentColumns, CopyData, CLng(CopyIndex.Item(KeyText)), _
                         CopyColumns, Captions, comparedColumns, DetailField)
+                    'A matrix gives the column of each group by the position of its row: a moved row counts
+                    If comparedColumns = "*" And CLng(CopyIndex.Item(KeyText)) <> RowIndex Then
+                        If Detail <> vbNullString Then Detail = "; " & Detail
+                        Detail = "position is " & RowIndex & " (delivered " & CLng(CopyIndex.Item(KeyText)) & ")" & Detail
+                        DetailField = KeyField
+                    End If
                     If Detail <> vbNullString Then
                         LogMessage "WARN", SheetName, "[" & Tag & "] row " & KeyShown & ": " & Detail, _
                             findingReference:=KeyShown, findingCode:="PARAM-MODIFIED", findingField:=DetailField

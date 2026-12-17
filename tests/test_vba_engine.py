@@ -1044,6 +1044,29 @@ def test_parameters_that_differ_from_the_delivered_values_warn(lo_default_path, 
     assert parameter_warnings(openpyxl.load_workbook(out, data_only=True)) == expected
 
 
+def swap_matrix_rows(wb, sheet, tag, first, second):
+    """Swap two whole rows of a matrix, first column included."""
+    ws = wb[sheet]
+    tag_row = next(c.row for c in ws["C"] if isinstance(c.value, str) and c.value.startswith(f"[{tag}]"))
+    width = len(ref._tables(ws)[tag][0])
+    a, b = tag_row + 1 + first, tag_row + 1 + second
+    for column in range(FIRST_COL, FIRST_COL + width):
+        ws.cell(a, column).value, ws.cell(b, column).value = ws.cell(b, column).value, ws.cell(a, column).value
+
+
+def test_a_matrix_row_at_another_position_differs_from_the_delivered_matrix(lo_default_path, tmp_path):
+    # #534: the columns of CSR_GAMMA_RATING follow the order of its rows, so two whole rows swapped
+    # change the correlations even though each row keeps its values: both rows warn, with positions
+    result = run_rows(lo_default_path, tmp_path, "swapped", {},
+                      lambda wb: swap_matrix_rows(wb, "P_CSR", "CSR_GAMMA_RATING", 1, 2))
+    status, expected = ref.parameter_findings(result)
+    assert status == "MODIFIED" and len(expected) == 2
+    assert all("position is" in message and code == "PARAM-MODIFIED" for _, message, _, code, _ in expected), expected
+    assert parameter_warnings(result) == expected
+    summary = {r[0]: r[1] for r in sheet_rows(result, "Out_Summary")}
+    assert summary["PARAMETERS"] == "MODIFIED"
+
+
 def test_a_workbook_without_its_delivered_parameters_is_not_compared(lo_default_path, tmp_path):
     # #534: a workbook that lost the hidden sheet runs, with one warning, and Out_Summary says NOT COMPARED
     result = run_rows(lo_default_path, tmp_path, "no-delivered", {}, lambda wb: wb.remove(wb["Delivered"]))
@@ -1078,6 +1101,17 @@ def test_the_reference_reports_rows_added_missing_and_matrix_cells():
         f"[DRC_BUCKETS] row {bucket} of the delivered table is missing",
     ]
     assert [f[3] for f in found] == ["PARAM-MODIFIED", "PARAM-ADDED", "PARAM-REMOVED"]
+    # Two rows of a matrix swapped whole: each keeps its values and moves (Codex review of #585)
+    wb = openpyxl.load_workbook(lo_runner.TEMPLATE)
+    names = [row[0] for row in ref._tables(wb["P_CSR"])["CSR_GAMMA_RATING"][1]]
+    swap_matrix_rows(wb, "P_CSR", "CSR_GAMMA_RATING", 1, 2)
+    caption = ref._tables(wb["Delivered"])["CSR_GAMMA_RATING"][0][0]
+    status, found = ref.parameter_findings(wb)
+    assert status == "MODIFIED"
+    assert [(f[1].split(":")[0], f[1].split(": ")[1].split(";")[0], f[4]) for f in found] == [
+        (f"[CSR_GAMMA_RATING] row {names[1]}", "position is 1 (delivered 2)", caption),
+        (f"[CSR_GAMMA_RATING] row {names[0]}", "position is 2 (delivered 1)", caption),
+    ]
     # A table without its delivered copy is named, and not compared
     wb = openpyxl.load_workbook(lo_runner.TEMPLATE)
     tag = next(c for c in wb["Delivered"]["C"] if c.value == "[RRAO_RW]")

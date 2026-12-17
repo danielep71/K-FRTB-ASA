@@ -500,6 +500,9 @@ compares the tables with that copy once the parameters are loaded (#534):
   `[SETTINGS] row MARKET_RISK_MULTIPLIER: Value is 1.5 (delivered 1)`;
 * a row whose key the delivered table does not have gives `PARAM-ADDED`, and a
   delivered row that is missing gives `PARAM-REMOVED`;
+* the columns of a correlation matrix follow the order of its rows, so a row of
+  a matrix at another position than delivered differs too, even with the same
+  values: its warning starts with `position is 1 (delivered 2)`;
 * only the columns the run reads are compared: descriptions and references are
   not. Numbers are compared by value, flags by their meaning (`yes` is `TRUE`)
   and texts in upper case without the spaces around them;

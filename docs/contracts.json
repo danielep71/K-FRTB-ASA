@@ -6768,7 +6768,7 @@
       "level": "WARN",
       "source": "The sheet of the table",
       "procedure": "CORE_Params.CompareTable",
-      "when": "A value the run reads in a row of a setting or parameter table differs from its delivered value on the hidden sheet `Delivered`, which the build of the template writes. The run goes on, and `PARAMETERS` on `Out_Summary` is `MODIFIED` (#534). Numbers are compared by value, flags by their meaning and texts in upper case without the spaces around them; `REPORTING_CCY` is not compared. The message names each column that differs, with both values; a column of a correlation matrix is `column {caption}`. `Reference` is the key of the row and `Field` the first column that differs",
+      "when": "A value the run reads in a row of a setting or parameter table differs from its delivered value on the hidden sheet `Delivered`, which the build of the template writes. The run goes on, and `PARAMETERS` on `Out_Summary` is `MODIFIED` (#534). Numbers are compared by value, flags by their meaning and texts in upper case without the spaces around them; `REPORTING_CCY` is not compared. The message names each column that differs, with both values; a column of a correlation matrix is `column {caption}`, and a row of a matrix at another position than in the delivered matrix starts with `position is {position} (delivered {position})`, since the columns of a matrix follow the order of its rows. `Reference` is the key of the row and `Field` the first column that differs",
       "messages": [
         "[{table}] row {key}: {column} is {value} (delivered {delivered})"
       ]
