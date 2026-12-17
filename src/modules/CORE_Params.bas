@@ -69,7 +69,7 @@ Option Private Module
 '------------------------------------------------------------------------------
 ' PRIVATE CONSTANTS
 '------------------------------------------------------------------------------
-    Private Const PARAMETER_TABLES  As Long = 36    'Tables that LoadAllParameters loads
+    Private Const PARAMETER_TABLES  As Long = 37    'Tables that LoadAllParameters loads
 
 '------------------------------------------------------------------------------
 ' PRIVATE STATE
@@ -86,6 +86,7 @@ Option Private Module
     Private mHighMult       As Double   'Multiplier of the high correlation scenario
     Private mLowMult        As Double   'Multiplier of the low correlation scenario
     Private mSbmMult        As Double   'Multiplier of the sensitivities-based method (SBM_MULTIPLIER)
+    Private mCurrencies     As Collection   'Currencies of CURRENCIES, the GIRR and FX buckets a run accepts
     Private mVegaAlpha      As Double   'Vega alpha
     Private mVegaRWCount    As Long     'Number of vega risk weight rows
     Private mVegaRWClass()  As String   'Risk class of each vega risk weight row
@@ -365,6 +366,7 @@ Public Function ParameterTableNames() As Variant
         NameTable TableNames, TableCount, SH_P_GENERAL, "VEGA_RW"
         NameTable TableNames, TableCount, SH_P_GENERAL, "VERTICES"
         NameTable TableNames, TableCount, SH_P_GENERAL, "AGGREGATION"
+        NameTable TableNames, TableCount, SH_P_GENERAL, "CURRENCIES"
         NameTable TableNames, TableCount, SH_P_GIRR, "GIRR_RW"
         NameTable TableNames, TableCount, SH_P_GIRR, "GIRR_PARAMS"
         NameTable TableNames, TableCount, SH_P_GIRR, "GIRR_SPECIFIED_CCY"
@@ -440,6 +442,75 @@ Private Sub NameTable( _
         tableCount = tableCount + 1
         tableNames(tableCount, 1) = sheetName
         tableNames(tableCount, 2) = tag
+
+End Sub
+
+Private Sub RequireCurrency( _
+    ByVal ccy As String, _
+    ByVal source As String, _
+    ByVal tableName As String, _
+    ByVal sheetName As String, _
+    ByVal rowIndex As Long)
+'
+'------------------------------------------------------------------------------
+'                     REQUIRE A CURRENCY OF THE CURRENCY TABLE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Stops the run when a currency that a parameter table names is not in CURRENCIES.
+'
+' WHY THIS EXISTS
+'   A GIRR or FX row whose bucket is not in CURRENCIES is skipped, so a parameter that
+'   names such a currency would never apply; a mistyped code stops the run instead (#532).
+'
+' INPUTS
+'   ccy
+'     Currency to test, upper case
+'
+'   source
+'     Source of the error, the loader that reads the table
+'
+'   tableName, sheetName
+'     Tag and sheet of the table that names the currency
+'
+'   rowIndex
+'     Data row of the table, 0 for a key of a Code | Value table
+'
+' RETURNS
+'   Nothing
+'
+' ERROR POLICY
+'   Raises vbObjectError + ERR_APP when the currency is not in CURRENCIES.
+'
+' DEPENDENCIES
+'   KeyExists (CORE_Util); SH_P_GENERAL (CORE_Config); ERR_APP (CORE_Util).
+'
+' NOTES
+'   LoadGeneral reads CURRENCIES before the loaders that call this procedure.
+'
+' UPDATED
+'   2026-12-17
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Params.RequireCurrency"
+
+    Dim Place                   As String   'Table, row and sheet that name the currency
+
+'------------------------------------------------------------------------------
+' TEST THE CURRENCY
+'------------------------------------------------------------------------------
+    'Stop the run when the table of currencies does not list the currency
+        If Not KeyExists(mCurrencies, ccy) Then
+            If rowIndex > 0 Then
+                Place = "[" & tableName & "] data row " & rowIndex & " (" & sheetName & ")"
+            Else
+                Place = "[" & tableName & "] (" & sheetName & ")"
+            End If
+            Err.Raise vbObjectError + ERR_APP, source, _
+                Place & ": the currency " & ccy & " is not in CURRENCIES (" & SH_P_GENERAL & ")"
+        End If
 
 End Sub
 
@@ -531,13 +602,13 @@ Private Sub LoadGeneral(ByRef tables As Variant)
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Reads the general parameters of P_General: the correlation scenario multipliers, the
-'   vega parameters, the vega risk weights, the vertex lists and the multiplier of the
-'   sensitivities-based method.
+'   vega parameters, the vega risk weights, the vertex lists, the multiplier of the
+'   sensitivities-based method and the currencies a run accepts.
 '
 ' WHY THIS EXISTS
-'   ScenarioCorrelation, VegaRiskWeight, SbmMultiplier and the vertex checks
-'   (IsValidGirrTenor, IsValidCsrTenor, IsValidComTenor, IsValidVegaMaturity) answer from
-'   these values.
+'   ScenarioCorrelation, VegaRiskWeight, SbmMultiplier, the vertex checks
+'   (IsValidGirrTenor, IsValidCsrTenor, IsValidComTenor, IsValidVegaMaturity) and the
+'   GIRR and FX bucket check (IsValidBucket) answer from these values.
 '
 ' INPUTS
 '   tables
@@ -555,22 +626,26 @@ Private Sub LoadGeneral(ByRef tables As Variant)
 '     - reads the GIRR, CSR and commodity tenor lists and the vega maturity list from
 '       VERTICES
 '     - reads SBM_MULTIPLIER from AGGREGATION
+'     - rebuilds the currencies from CURRENCIES, adding each code once, and checks that
+'       the reporting currency is one of them
 '
 ' ERROR POLICY
 '   Raises (CORE_Util) when a table or a required key is missing, a value is blank or not
 '   a number, or a vertex list is empty or has a blank or non-numeric entry. Raises
-'   vbObjectError + ERR_APP when a risk class and bucket are on two rows of VEGA_RW, or
-'   SBM_MULTIPLIER is zero or negative.
+'   vbObjectError + ERR_APP when a risk class and bucket are on two rows of VEGA_RW,
+'   SBM_MULTIPLIER is zero or negative, a code of CURRENCIES is not three letters, or
+'   REPORTING_CCY is not in CURRENCIES.
 '
 ' DEPENDENCIES
 '   ParameterKeyValues, ParameterTable, KVNumber, KVText, TableNumber, ToText, BucketLabel,
-'   KeyExists, AddKey, ParseNumberList (CORE_Util); SH_P_GENERAL, ERR_APP (CORE_Config).
+'   KeyExists, AddKey, ParseNumberList (CORE_Util); RequireCurrency; SH_P_GENERAL,
+'   SH_CONTROL, ERR_APP (CORE_Config).
 '
 ' NOTES
-'   None
+'   LoadSettings runs first: the reporting currency is the one it read.
 '
 ' UPDATED
-'   2026-12-13
+'   2026-12-17
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -585,6 +660,8 @@ Private Sub LoadGeneral(ByRef tables As Variant)
     Dim RowIndex                As Long         'Row being read
     Dim SeenRows                As Collection   'Row of each risk class and bucket read so far
     Dim RowKey                  As String       'Risk class and bucket of the row
+    Dim Ccy                     As String       'Currency code of a row of CURRENCIES
+    Dim CharIndex               As Long         'Character of the code being tested
 
 '------------------------------------------------------------------------------
 ' READ CORRELATION SCENARIOS
@@ -652,6 +729,27 @@ Private Sub LoadGeneral(ByRef tables As Variant)
                 "[AGGREGATION] (" & SH_P_GENERAL & "): SBM_MULTIPLIER must be greater than zero"
         End If
 
+'------------------------------------------------------------------------------
+' READ CURRENCIES
+'------------------------------------------------------------------------------
+    'Rebuild the currencies, keeping each code once and rejecting a code that is not three letters
+        Set mCurrencies = New Collection
+        TableData = ParameterTable(tables, SH_P_GENERAL, "CURRENCIES", RowCount, ColumnCount)
+        For RowIndex = 1 To RowCount
+            Ccy = ToText(TableData(RowIndex, 1))
+            For CharIndex = 1 To Len(Ccy)
+                If Mid$(Ccy, CharIndex, 1) < "A" Or Mid$(Ccy, CharIndex, 1) > "Z" Then Exit For
+            Next CharIndex
+            If Len(Ccy) <> 3 Or CharIndex <= Len(Ccy) Then
+                Err.Raise vbObjectError + ERR_APP, "LoadGeneral", _
+                    "[CURRENCIES] data row " & RowIndex & " (" & SH_P_GENERAL & "): the code '" & Ccy & _
+                    "' is not three letters"
+            End If
+            If Not KeyExists(mCurrencies, Ccy) Then AddKey mCurrencies, Ccy, True
+        Next RowIndex
+    'Stop the run when the reporting currency is not one of them
+        RequireCurrency mReportingCcy, "LoadGeneral", "SETTINGS", SH_CONTROL, 0
+
 End Sub
 
 Private Sub LoadGirr(ByRef tables As Variant)
@@ -690,6 +788,7 @@ Private Sub LoadGirr(ByRef tables As Variant)
 '       currency once; a table without rows admits every basis
 '     - rebuilds the currency pairs of GIRR_GAMMA_PAIRS, each with the gamma that replaces
 '       GAMMA between its two currencies
+'     - checks that each currency of the three tables is in CURRENCIES
 '
 ' ERROR POLICY
 '   Raises (CORE_Util) when a table or a required key is missing or a value is blank or
@@ -697,11 +796,12 @@ Private Sub LoadGirr(ByRef tables As Variant)
 '   GIRR_RW has no rows, a negative risk weight or a tenor on two rows, or leaves a
 '   vertex of GIRR_TENORS without a row; when INFLATION_RISK_FACTOR is neither CURRENCY
 '   nor CURVE; or when a row of GIRR_GAMMA_PAIRS does not name two different currencies
-'   or repeats a pair.
+'   or repeats a pair. RequireCurrency raises when a currency of GIRR_SPECIFIED_CCY,
+'   GIRR_XCCY_BASES or GIRR_GAMMA_PAIRS is not in CURRENCIES.
 '
 ' DEPENDENCIES
 '   ParameterKeyValues, ParameterTable, KVNumber, KVText, TableNumber, ToText, KeyExists, AddKey,
-'   InNumberList (CORE_Util); SH_P_GIRR (CORE_Config); ERR_APP (CORE_Util).
+'   InNumberList (CORE_Util); RequireCurrency; SH_P_GIRR (CORE_Config); ERR_APP (CORE_Util).
 '
 ' NOTES
 '   The tables carry the CRR values as parameters: Article 325l(5) and (6) for the
@@ -711,7 +811,7 @@ Private Sub LoadGirr(ByRef tables As Variant)
 '   are the same when they differ by less than 0.000001, as in GirrRiskWeight.
 '
 ' UPDATED
-'   2026-12-13
+'   2026-12-17
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -797,6 +897,7 @@ Private Sub LoadGirr(ByRef tables As Variant)
         Set mGirrSpecCcy = New Collection
         TableData = ParameterTable(tables, SH_P_GIRR, "GIRR_SPECIFIED_CCY", RowCount, ColumnCount)
         For RowIndex = 1 To RowCount
+            RequireCurrency ToText(TableData(RowIndex, 1)), "LoadGirr", "GIRR_SPECIFIED_CCY", SH_P_GIRR, RowIndex
             If Not KeyExists(mGirrSpecCcy, ToText(TableData(RowIndex, 1))) Then
                 AddKey mGirrSpecCcy, ToText(TableData(RowIndex, 1)), True
             End If
@@ -811,6 +912,7 @@ Private Sub LoadGirr(ByRef tables As Variant)
         TableData = ParameterTable(tables, SH_P_GIRR, "GIRR_XCCY_BASES", RowCount, ColumnCount)
         For RowIndex = 1 To RowCount
             CcyA = ToText(TableData(RowIndex, 1))
+            RequireCurrency CcyA, "LoadGirr", "GIRR_XCCY_BASES", SH_P_GIRR, RowIndex
             If Not KeyExists(mGirrXccyBases, CcyA) Then
                 AddKey mGirrXccyBases, CcyA, True
                 If mGirrXccyBaseList <> vbNullString Then mGirrXccyBaseList = mGirrXccyBaseList & ", "
@@ -833,6 +935,8 @@ Private Sub LoadGirr(ByRef tables As Variant)
                 Err.Raise vbObjectError + ERR_APP, "LoadGirr", _
                     "[GIRR_GAMMA_PAIRS] data row " & RowIndex & " (" & SH_P_GIRR & "): a row names two different currencies"
             End If
+            RequireCurrency CcyA, "LoadGirr", "GIRR_GAMMA_PAIRS", SH_P_GIRR, RowIndex
+            RequireCurrency CcyB, "LoadGirr", "GIRR_GAMMA_PAIRS", SH_P_GIRR, RowIndex
             If KeyExists(mGirrGammaPairIdx, CcyA & "|" & CcyB) Then
                 Err.Raise vbObjectError + ERR_APP, "LoadGirr", _
                     "[GIRR_GAMMA_PAIRS] data row " & RowIndex & " (" & SH_P_GIRR & "): the pair " & CcyA & _
@@ -1718,24 +1822,27 @@ Private Sub LoadFx(ByRef tables As Variant)
 '     - rebuilds the currency pairs of FX_RW_PAIRS, each with the method RW (the value is
 '       the risk weight) or DIVISOR (the value divides RW)
 '     - rebuilds the specified pairs from FX_SPECIFIED_PAIRS, adding each pair once
+'     - checks that each currency of the two pair tables is in CURRENCIES; a specified
+'       pair without a slash is tested as one code
 '
 ' ERROR POLICY
 '   Raises (CORE_Util) when a table or a required key is missing or a value is blank or
 '   not a number. Raises vbObjectError + ERR_APP, with the source "LoadFx", when
 '   FIRST_ORDER_CROSSES is missing, or a row of FX_RW_PAIRS is not a pair of two different
 '   currencies written AAA/BBB, repeats a pair, has a method other than RW or DIVISOR, a
-'   negative risk weight or a divisor that is not positive.
+'   negative risk weight or a divisor that is not positive. RequireCurrency raises when a
+'   currency of FX_RW_PAIRS or FX_SPECIFIED_PAIRS is not in CURRENCIES.
 '
 ' DEPENDENCIES
 '   ParameterKeyValues, ParameterTable, KVNumber, KVBool, TableNumber, ToText, KeyExists, AddKey
-'   (CORE_Util); SH_P_FX (CORE_Config); ERR_APP (CORE_Util).
+'   (CORE_Util); RequireCurrency; SH_P_FX (CORE_Config); ERR_APP (CORE_Util).
 '
 ' NOTES
 '   The tables carry the CRR values as parameters: Article 325av(2), (3) and (5) for the
 '   pairs with a risk weight of their own, Article 325av(4) for the specified pairs.
 '
 ' UPDATED
-'   2026-12-13
+'   2026-12-17
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1794,6 +1901,8 @@ Private Sub LoadFx(ByRef tables As Variant)
                     "[FX_RW_PAIRS] data row " & RowIndex & " (" & SH_P_FX & "): the pair '" & PairText & _
                     "' is not two different currencies written AAA/BBB"
             End If
+            RequireCurrency CcyA, "LoadFx", "FX_RW_PAIRS", SH_P_FX, RowIndex
+            RequireCurrency CcyB, "LoadFx", "FX_RW_PAIRS", SH_P_FX, RowIndex
             If KeyExists(mFxPairIdx, CcyA & "/" & CcyB) Then
                 Err.Raise vbObjectError + ERR_APP, "LoadFx", _
                     "[FX_RW_PAIRS] data row " & RowIndex & " (" & SH_P_FX & "): the pair " & PairText & " repeats"
@@ -1827,6 +1936,14 @@ Private Sub LoadFx(ByRef tables As Variant)
         Set mFxSpecPairs = New Collection
         TableData = ParameterTable(tables, SH_P_FX, "FX_SPECIFIED_PAIRS", RowCount, ColumnCount)
         For RowIndex = 1 To RowCount
+            PairText = ToText(TableData(RowIndex, 1))
+            SlashAt = InStr(PairText, "/")
+            If SlashAt > 0 Then
+                RequireCurrency Trim$(Left$(PairText, SlashAt - 1)), "LoadFx", "FX_SPECIFIED_PAIRS", SH_P_FX, RowIndex
+                RequireCurrency Trim$(Mid$(PairText, SlashAt + 1)), "LoadFx", "FX_SPECIFIED_PAIRS", SH_P_FX, RowIndex
+            Else
+                RequireCurrency PairText, "LoadFx", "FX_SPECIFIED_PAIRS", SH_P_FX, RowIndex
+            End If
             If Not KeyExists(mFxSpecPairs, ToText(TableData(RowIndex, 1))) Then
                 AddKey mFxSpecPairs, ToText(TableData(RowIndex, 1)), True
             End If
@@ -2735,7 +2852,7 @@ Public Function IsValidBucket(ByVal rc As String, ByVal bucket As String) As Boo
 '
 ' BEHAVIOR
 '   By risk class:
-'     - GIRR and FX: the label is three characters long
+'     - GIRR and FX: the label is a currency of CURRENCIES (#532)
 '     - CSR: the label is a row of CSR_BUCKETS (a bucket number or a sub-bucket such as
 '       10A), or the number of a bucket that has sub-buckets; the delta load then asks for
 '       the sub-bucket, because the risk weight depends on it
@@ -2751,14 +2868,15 @@ Public Function IsValidBucket(ByVal rc As String, ByVal bucket As String) As Boo
 '   None
 '
 ' DEPENDENCIES
-'   IsNumber, KeyIndex (CORE_Util); RC_GIRR, RC_FX, RC_CSR, RC_CSR_SEC, RC_CSR_CTP, RC_EQ,
-'   RC_COM (CORE_Config).
+'   IsNumber, KeyIndex, KeyExists (CORE_Util); RC_GIRR, RC_FX, RC_CSR, RC_CSR_SEC,
+'   RC_CSR_CTP, RC_EQ, RC_COM (CORE_Config).
 '
 ' NOTES
-'   None
+'   CURRENCIES holds the codes as LoadGeneral reads them, in upper case; the bucket label
+'   is in upper case too (BucketLabel).
 '
 ' UPDATED
-'   2026-12-14
+'   2026-12-17
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -2780,7 +2898,7 @@ Public Function IsValidBucket(ByVal rc As String, ByVal bucket As String) As Boo
     'Validate the label according to the risk class
         Select Case rc
             Case RC_GIRR, RC_FX
-                IsValidBucket = (Len(bucket) = 3)
+                IsValidBucket = KeyExists(mCurrencies, bucket)
             Case RC_CSR_SEC
                 IsValidBucket = (KeyIndex(mCsrSecIdx, bucket) > 0)
             Case RC_CSR_CTP

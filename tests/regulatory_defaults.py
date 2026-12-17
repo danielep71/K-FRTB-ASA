@@ -48,6 +48,20 @@ MOST_LIQUID_PAIRS = """
 ERM2_BANDS = {"DKK": 0.0225}
 ERM2_STANDARD_BAND = 0.15
 
+# The currencies a GIRR or FX bucket may name (CURRENCIES on P_General, #532): the active
+# currencies of ISO 4217, List One published on 2026-09-17, without fund codes, precious
+# metals, units of account and test codes, and BGN and HRK, which Annex II above still names.
+CURRENCIES = set("""
+    AED AFN ALL AMD AOA ARS AUD AWG AZN BAM BBD BDT BGN BHD BIF BMD BND BOB BRL BSD BTN
+    BWP BYN BZD CAD CDF CHF CLP CNY COP CRC CUP CVE CZK DJF DKK DOP DZD EGP ERN ETB
+    EUR FJD FKP GBP GEL GHS GIP GMD GNF GTQ GYD HKD HNL HRK HTG HUF IDR ILS INR IQD
+    IRR ISK JMD JOD JPY KES KGS KHR KMF KPW KRW KWD KYD KZT LAK LBP LKR LRD LSL LYD
+    MAD MDL MGA MKD MMK MNT MOP MRU MUR MVR MWK MXN MYR MZN NAD NGN NIO NOK NPR NZD
+    OMR PAB PEN PGK PHP PKR PLN PYG QAR RON RSD RUB RWF SAR SBD SCR SDG SEK SGD SHP
+    SLE SOS SRD SSP STN SVC SYP SZL THB TJS TMT TND TOP TRY TTD TWD TZS UAH UGX USD
+    UYU UZS VED VES VND VUV WST XAF XCD XCG XOF XPF YER ZAR ZMW ZWG
+""".split())
+
 
 def most_liquid_pairs() -> set[str]:
     return {pair.strip() for pair in MOST_LIQUID_PAIRS.split(",")}
@@ -261,6 +275,7 @@ def build_params() -> Params:
     # CRR Articles 325ae(3) and 325av(4): the division by sqrt(2) is not a discretion
     p.girr_specified_on = True
     p.fx_specified_on = True
+    p.currencies = set(CURRENCIES)
     # Delegated Regulation (EU) 2026/1221: Article 495s(1), 0.9 on the SBM until December 31, 2029;
     # Article 495v, the optional bank-specific multiplier, is 1 unless the institution applies it
     p.sbm_multiplier = 0.9

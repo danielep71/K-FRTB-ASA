@@ -8,7 +8,6 @@ show that the engine logic is right, not that Excel compiles or runs it.
 
 from __future__ import annotations
 
-import itertools
 import math
 from typing import Any
 
@@ -356,6 +355,7 @@ def test_parameter_sheets_match_regulatory_defaults(lo_default_run):
     assert (got.girr_specified_on, got.fx_specified_on) == (exp.girr_specified_on, exp.fx_specified_on)
     assert (got.sbm_multiplier, got.market_risk_multiplier) == (0.9, 1.0)
     assert (got.sbm_multiplier, got.market_risk_multiplier) == (exp.sbm_multiplier, exp.market_risk_multiplier)
+    assert got.currencies == exp.currencies
     assert got.girr_rw == pytest.approx(exp.girr_rw)
     assert got.girr == pytest.approx(exp.girr)
     assert got.girr_specified == exp.girr_specified
@@ -544,6 +544,56 @@ def test_girr_and_fx_parameters_carry_other_values(lo_default_path, tmp_path):
     fx = bucket_rows(result, "FX", "DELTA")
     assert fx["EUR"][0] == pytest.approx(0.05 * 2_000_000)
     assert fx["AUD"][0] == pytest.approx(0.15 / s2 * 1_000_000) and fx["PLN"][0] == pytest.approx(0.15 * 1_000_000)
+
+
+def append_table_row(wb, sheet, tag, values):
+    """Write values on the first blank row below the data rows of table [tag]."""
+    ws = wb[sheet]
+    start = next(row[0].row for row in ws.iter_rows(min_col=FIRST_COL, max_col=FIRST_COL)
+                 if isinstance(row[0].value, str) and row[0].value.startswith(f"[{tag}]"))
+    row = start + 2
+    while ws.cell(row, FIRST_COL).value not in (None, ""):
+        row += 1
+    for offset, value in enumerate(values):
+        ws.cell(row, FIRST_COL + offset).value = value
+
+
+def test_girr_and_fx_buckets_are_currencies_of_the_table(lo_default_path, tmp_path):
+    # #532: a GIRR or FX bucket must be a currency of CURRENCIES on P_General. A mistyped code
+    # is skipped with SBM-BUCKET-INVALID in delta, vega and curvature; a market code added
+    # as a row, CNH, is accepted as its own bucket
+    rows = {
+        "In_Delta": [["K1", "GIRR", "CNH", "CNH_OIS", "YIELD", 5, 1_000_000],
+                     ["K2", "GIRR", "EUT", "ESTR", "YIELD", 5, 1_000_000],
+                     ["K3", "FX", "cnh", "CNH", None, None, 1_000_000],
+                     ["K4", "FX", "USX", "USX", None, None, 1_000_000]],
+        "In_Vega": [["K5", "GIRR", "CNH", "CNH_OIS", None, 1, 5, 100_000],
+                    ["K6", "FX", "XAU", "XAU", None, 1, None, 100_000]],
+        "In_Curvature": [["K7", "FX", "CNH", "CNH", None, 1000, 800, None],
+                         ["K8", "GIRR", "EUT", "ESTR", None, 1000, 800, None]],
+    }
+
+    def edit(wb):
+        append_table_row(wb, "P_General", "CURRENCIES", ["CNH", "Offshore yuan"])
+
+    result = run_rows(lo_default_path, tmp_path, "currencies", rows, edit)
+    assert reconcile(result) == []
+    found = [(r[4], r[5], r[6]) for r in log_rows(result, "ERROR")]
+    assert found == [(ref_id, "SBM-BUCKET-INVALID", "Bucket") for ref_id in ("K2", "K4", "K6", "K8")]
+    assert set(bucket_rows(result, "GIRR", "DELTA")) == {"CNH"}
+    assert set(bucket_rows(result, "FX", "DELTA")) == {"CNH"}
+    assert set(bucket_rows(result, "GIRR", "VEGA")) == {"CNH"}
+    assert set(bucket_rows(result, "FX", "CURVATURE")) == {"CNH"}
+    assert bucket_rows(result, "GIRR", "CURVATURE") == {} and bucket_rows(result, "FX", "VEGA") == {}
+
+
+def test_the_reference_takes_girr_and_fx_buckets_from_the_currency_table():
+    p = reg.build_params()
+    assert ref._bucket_valid(p, "GIRR", "EUR") and ref._bucket_valid(p, "FX", "USD")
+    assert not ref._bucket_valid(p, "GIRR", "EUT") and not ref._bucket_valid(p, "FX", "CNH")
+    assert not ref._bucket_valid(p, "FX", "EUR")  # the reporting currency is not an FX bucket
+    p.currencies.add("CNH")
+    assert ref._bucket_valid(p, "GIRR", "CNH") and ref._bucket_valid(p, "FX", "CNH")
 
 
 # --------------------------------------------------------------------------
@@ -1080,8 +1130,9 @@ def test_branches_outside_the_sample_reconcile(lo_default_path, tmp_path):
 def test_more_bucket_rows_than_the_first_block_are_all_written(lo_default_path, tmp_path):
     # CORE_SBM keeps the bucket rows of a run in memory and the output layer writes them in one pass
     # (#475). The module makes room for 256 rows at first and doubles the room when it is full: 100
-    # FX buckets give 300 delta rows and 300 curvature rows, which cross that limit twice
-    codes = ["".join(parts) for parts in itertools.product("QXZ", "ABCDEFGHIJ", "KLMN")][:100]
+    # FX buckets give 300 delta rows and 300 curvature rows, which cross that limit twice. The
+    # buckets are currencies of CURRENCIES other than the reporting currency (#532)
+    codes = sorted(reg.CURRENCIES - {"EUR"})[:100]
     rows = {
         "In_Delta": [[f"M{i}", "FX", code, code, None, None, (-1) ** i * 1000 * (i + 1)]
                      for i, code in enumerate(codes)],

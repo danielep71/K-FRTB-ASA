@@ -140,6 +140,22 @@ deliverable and non-deliverable variants of a currency are one risk factor
 (Article 325q(4) for onshore and offshore; MAR21.14(4) and its FAQ for the
 deliverable variants): enter KRW, not KRO, for every Korean won sensitivity.
 
+A GIRR or FX bucket is a currency of the table `CURRENCIES` on `P_General`
+(#532). The table holds the active currencies of ISO 4217 (List One
+published on 2026-09-17), without fund codes, precious metals, units of
+account and test codes, and `BGN` and `HRK`, which Annex II of Delegated
+Regulation (EU) 2022/2058 still names among the most liquid pairs. A row
+whose bucket is not in the table, such as a mistyped `EUT`, is rejected and
+logged (`SBM-BUCKET-INVALID`) in delta, vega and curvature instead of
+becoming a bucket of its own. A code the run must accept and ISO 4217 does
+not assign is added as a row; an offshore code such as `CNH` added this way
+becomes a bucket of its own, while the paragraph above makes it one risk
+factor with its onshore currency. The reporting
+currency and every currency of `GIRR_SPECIFIED_CCY`, `GIRR_XCCY_BASES`,
+`GIRR_GAMMA_PAIRS`, `FX_RW_PAIRS` and `FX_SPECIFIED_PAIRS` must be in the
+table, or the run stops, since a parameter about a currency the run rejects
+would never apply.
+
 GIRR inflation is one risk factor per currency (CRR Article 325l(5)): the
 run does not read the qualifier of an `INFLATION` row, and all inflation
 sensitivities of a currency net into one. `INFLATION_RISK_FACTOR` on `P_GIRR`

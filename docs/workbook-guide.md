@@ -400,6 +400,11 @@ A cell rule is narrower or wider than the run in these places:
   number of 1 or more or a text label of the class on its parameter sheet. A
   number that is not a bucket of the class passes the rule, and the run
   rejects the row. A bucket number must be typed as a number, not as text.
+  A `GIRR` or `FX` bucket must also be a currency of `CURRENCIES` on
+  `P_General` (#532): a three-letter text outside the table passes the rule,
+  and the run rejects the row. Add a code that ISO 4217 does not assign as a
+  row of the table; the reporting currency and the currencies of the GIRR and FX
+  parameter tables must be in it too, or the run stops.
 - Text lists are case-sensitive in Excel while the run ignores case.
 - A value of the `In_DRC` bucket, credit quality and seniority, of the
   `In_DRC_SEC` bucket and credit quality and of the `In_RRAO` category that

@@ -76,7 +76,7 @@ the contracts.
 > rule in another way, and they run in LibreOffice, not in Excel
 > ([validation](validation.md#not-validated)).
 
-The contracts cover 6 input sheets with 64 rules, 139 example rows that break them and 21 examples of accepted rows; 36 tables of settings and parameters with 83 rules that stop the run, 123 examples that break them and 16 accepted shapes; and 7 output sheets.
+The contracts cover 6 input sheets with 64 rules, 145 example rows that break them and 21 examples of accepted rows; 37 tables of settings and parameters with 90 rules that stop the run, 133 examples that break them and 18 accepted shapes; and 7 output sheets.
 
 ## Inputs
 
@@ -88,7 +88,7 @@ CRR Articles 325f(5) and 325r. Read by `CORE_SBM.LoadDelta`; in the reference, `
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | C | ID | `ID` | Text | Optional | — | — | Any label. The run copies it to `Reference` on the `Log`; it does not use it otherwise | — | None |
 | D | Risk class | `RiskClass` | Code | Required | — | — | `GIRR`, `CSR_NS`, `CSR_SEC_NCTP`, `CSR_SEC_CTP`, `EQ`, `COM` or `FX` | — | A drop-down; another value is refused |
-| E | Bucket | `Bucket` | Label | Required | — | — | `GIRR` and `FX`: a currency code of three characters; `FX`: not the reporting currency. `CSR_NS`: a label of `CSR_BUCKETS` on `P_CSR`, or the number of a bucket that has sub-buckets. `CSR_SEC_NCTP`: a bucket number of `CSR_SEC_NCTP_BUCKETS` on `P_CSR_SEC`. `CSR_SEC_CTP`: a bucket number of `CSR_SEC_CTP_BUCKETS` on `P_CSR_SEC`. `EQ`: a bucket number of `EQ_BUCKETS` on `P_EQ`. `COM`: a label of `COM_BUCKETS` on `P_COM`. A whole number may be typed as a number or as text | — | Checked as typed; another value is refused |
+| E | Bucket | `Bucket` | Label | Required | — | — | `GIRR` and `FX`: a currency of `CURRENCIES` on `P_General`; `FX`: not the reporting currency. `CSR_NS`: a label of `CSR_BUCKETS` on `P_CSR`, or the number of a bucket that has sub-buckets. `CSR_SEC_NCTP`: a bucket number of `CSR_SEC_NCTP_BUCKETS` on `P_CSR_SEC`. `CSR_SEC_CTP`: a bucket number of `CSR_SEC_CTP_BUCKETS` on `P_CSR_SEC`. `EQ`: a bucket number of `EQ_BUCKETS` on `P_EQ`. `COM`: a label of `COM_BUCKETS` on `P_COM`. A whole number may be typed as a number or as text | — | Checked as typed; another value is refused |
 | F | Qualifier | `Qualifier` | Text | Required, except `GIRR` `INFLATION` and `FX` | — | — | `GIRR` `YIELD`: the curve name. `GIRR` `XCCY`: the currency the basis is over, one of `GIRR_XCCY_BASES` on `P_GIRR` (a table without rows accepts every text). `CSR_NS` and `EQ`: the issuer or index. `CSR_SEC_NCTP`: the tranche. `CSR_SEC_CTP`: the issuer of an underlying exposure. `COM`: the commodity. `GIRR` `INFLATION`: not read while `INFLATION_RISK_FACTOR` on `P_GIRR` is `CURRENCY`; the inflation curve when it is `CURVE`. `FX`: not read | — | None |
 | G | Sub-type | `SubType` | Code | Optional | — | — | `GIRR`: `YIELD`, `INFLATION` or `XCCY`. `CSR_NS`, `CSR_SEC_NCTP` and `CSR_SEC_CTP`: `BOND` or `CDS`. `EQ`: `SPOT` or `REPO`. `COM`: the delivery location, free text. `FX`: blank | `GIRR`: `YIELD`. `CSR_NS`, `CSR_SEC_NCTP` and `CSR_SEC_CTP`: `BOND`. `EQ`: `SPOT` | Checked as typed; another value is refused |
 | H | Tenor | `Tenor` | Number | Required for `GIRR` `YIELD`, `CSR_NS`, `CSR_SEC_NCTP` and `CSR_SEC_CTP`; optional for `COM` | Years | Zero or more | A number or blank on every row. `GIRR` `YIELD`: a vertex of `GIRR_TENORS`. `CSR_NS`, `CSR_SEC_NCTP` and `CSR_SEC_CTP`: a vertex of `CSR_TENORS`. `COM`: a vertex of `COM_TENORS`, or 0 or blank for a spot sensitivity. `GIRR` `INFLATION` and `XCCY`, `EQ` and `FX`: not read | `COM`: 0, which goes to `SPOT_VERTEX` on `P_COM` with a warning | Checked as typed; another value is refused |
@@ -100,7 +100,7 @@ Rules, in the order the run applies them; `Field` is the caption the `Log` shows
 | Code | Level | Field | When | Effect | Message |
 | --- | --- | --- | --- | --- | --- |
 | `SBM-CLASS-UNKNOWN` | ERROR | Risk class | The risk class is blank or any other text | Row skipped | `Unknown risk class '{value}'; row skipped` |
-| `SBM-BUCKET-INVALID` | ERROR | Bucket | The bucket is not one the risk class accepts; a number that is not whole matches no bucket | Row skipped | `Invalid bucket '{bucket}' for {class}; row skipped` |
+| `SBM-BUCKET-INVALID` | ERROR | Bucket | The bucket is not one the risk class accepts; a number that is not whole matches no bucket; a `GIRR` or `FX` bucket that is not in `CURRENCIES` on `P_General`, such as a mistyped code | Row skipped | `Invalid bucket '{bucket}' for {class}; row skipped` |
 | `SBM-FX-REPORTING-CCY` | ERROR | Bucket | An `FX` row whose bucket is `REPORTING_CCY` of `Control` | Row skipped | `FX bucket equals the reporting currency {currency}; row skipped` |
 | `SBM-DELTA-NOT-NUMERIC` | ERROR | Sensitivity | The sensitivity is blank or not a number | Row skipped | `Sensitivity is not numeric; row skipped` |
 | `SBM-TENOR-NOT-NUMERIC` | ERROR | Tenor | The tenor is neither blank nor a number, on a row of any risk class | Row skipped | `Tenor is not numeric; row skipped` |
@@ -133,7 +133,7 @@ CRR Article 325s. Read by `CORE_SBM.LoadVega`; in the reference, `vega_risk_fact
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | C | ID | `ID` | Text | Optional | — | — | Any label. The run copies it to `Reference` on the `Log`; it does not use it otherwise | — | None |
 | D | Risk class | `RiskClass` | Code | Required | — | — | `GIRR`, `CSR_NS`, `CSR_SEC_NCTP`, `CSR_SEC_CTP`, `EQ`, `COM` or `FX` | — | A drop-down; another value is refused |
-| E | Bucket | `Bucket` | Label | Required | — | — | `GIRR` and `FX`: a currency code of three characters; `FX`: not the reporting currency. `CSR_NS`: a label of `CSR_BUCKETS` on `P_CSR`, or the number of a bucket that has sub-buckets. `CSR_SEC_NCTP`: a bucket number of `CSR_SEC_NCTP_BUCKETS` on `P_CSR_SEC`. `CSR_SEC_CTP`: a bucket number of `CSR_SEC_CTP_BUCKETS` on `P_CSR_SEC`. `EQ`: a bucket number of `EQ_BUCKETS` on `P_EQ`. `COM`: a label of `COM_BUCKETS` on `P_COM`. A whole number may be typed as a number or as text | — | Checked as typed; another value is refused |
+| E | Bucket | `Bucket` | Label | Required | — | — | `GIRR` and `FX`: a currency of `CURRENCIES` on `P_General`; `FX`: not the reporting currency. `CSR_NS`: a label of `CSR_BUCKETS` on `P_CSR`, or the number of a bucket that has sub-buckets. `CSR_SEC_NCTP`: a bucket number of `CSR_SEC_NCTP_BUCKETS` on `P_CSR_SEC`. `CSR_SEC_CTP`: a bucket number of `CSR_SEC_CTP_BUCKETS` on `P_CSR_SEC`. `EQ`: a bucket number of `EQ_BUCKETS` on `P_EQ`. `COM`: a label of `COM_BUCKETS` on `P_COM`. A whole number may be typed as a number or as text | — | Checked as typed; another value is refused |
 | F | Qualifier | `Qualifier` | Text | Required for `CSR_NS`, `CSR_SEC_NCTP`, `EQ` and `COM` | — | — | `CSR_NS` and `EQ`: the issuer or index. `CSR_SEC_NCTP`: the tranche. `CSR_SEC_CTP`: the issuer of an underlying exposure. `COM`: the commodity. `GIRR` `XCCY`: the currency the basis is over, one of `GIRR_XCCY_BASES`. `GIRR` `INFLATION`: as on `In_Delta`. `GIRR` `YIELD` and `FX`: not read | — | None |
 | G | Sub-type | `SubType` | Code | Optional | — | — | `GIRR`: `YIELD`, `INFLATION` or `XCCY`. `CSR_NS`, `CSR_SEC_NCTP` and `CSR_SEC_CTP`: `BOND` or `CDS`, merged into one risk factor per name. `EQ`: `SPOT`. `COM`: the delivery location, free text, merged per commodity. `FX`: blank | `GIRR`: `YIELD` | Checked as typed; another value is refused |
 | H | Option maturity (years) | `OptionMaturity` | Number | Required | Years | Zero or more | A vertex of `VEGA_MATURITIES` on `P_General` | — | Checked as typed; another value is refused |
@@ -146,7 +146,7 @@ Rules, in the order the run applies them; `Field` is the caption the `Log` shows
 | Code | Level | Field | When | Effect | Message |
 | --- | --- | --- | --- | --- | --- |
 | `SBM-CLASS-UNKNOWN` | ERROR | Risk class | The risk class is blank or any other text | Row skipped | `Unknown risk class '{value}'; row skipped` |
-| `SBM-BUCKET-INVALID` | ERROR | Bucket | The bucket is not one the risk class accepts; a number that is not whole matches no bucket | Row skipped | `Invalid bucket '{bucket}' for {class}; row skipped` |
+| `SBM-BUCKET-INVALID` | ERROR | Bucket | The bucket is not one the risk class accepts; a number that is not whole matches no bucket; a `GIRR` or `FX` bucket that is not in `CURRENCIES` on `P_General`, such as a mistyped code | Row skipped | `Invalid bucket '{bucket}' for {class}; row skipped` |
 | `SBM-FX-REPORTING-CCY` | ERROR | Bucket | An `FX` row whose bucket is `REPORTING_CCY` of `Control` | Row skipped | `FX bucket equals the reporting currency {currency}; row skipped` |
 | `SBM-VEGA-NOT-NUMERIC` | ERROR | Sensitivity | The sensitivity is blank or not a number | Row skipped | `Vega sensitivity is not numeric; row skipped` |
 | `SBM-MATURITY-NOT-NUMERIC` | ERROR | Option maturity (years), Underlying maturity (years) | The option maturity or the underlying maturity is neither blank nor a number, on a row of any risk class; the field is the option maturity when it is the one at fault | Row skipped | `Option or underlying maturity is not numeric; row skipped` |
@@ -174,7 +174,7 @@ CRR Articles 325g and 325ax(5)-(6). Read by `CORE_SBM.LoadCurvature`; in the ref
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | C | ID | `ID` | Text | Optional | — | — | Any label. The run copies it to `Reference` on the `Log`; it does not use it otherwise | — | None |
 | D | Risk class | `RiskClass` | Code | Required | — | — | `GIRR`, `CSR_NS`, `CSR_SEC_NCTP`, `CSR_SEC_CTP`, `EQ`, `COM` or `FX` | — | A drop-down; another value is refused |
-| E | Bucket | `Bucket` | Label | Required | — | — | `GIRR` and `FX`: a currency code of three characters; `FX`: not the reporting currency. `CSR_NS`: a label of `CSR_BUCKETS` on `P_CSR`, or the number of a bucket that has sub-buckets. `CSR_SEC_NCTP`: a bucket number of `CSR_SEC_NCTP_BUCKETS` on `P_CSR_SEC`. `CSR_SEC_CTP`: a bucket number of `CSR_SEC_CTP_BUCKETS` on `P_CSR_SEC`. `EQ`: a bucket number of `EQ_BUCKETS` on `P_EQ`. `COM`: a label of `COM_BUCKETS` on `P_COM`. A whole number may be typed as a number or as text | — | Checked as typed; another value is refused |
+| E | Bucket | `Bucket` | Label | Required | — | — | `GIRR` and `FX`: a currency of `CURRENCIES` on `P_General`; `FX`: not the reporting currency. `CSR_NS`: a label of `CSR_BUCKETS` on `P_CSR`, or the number of a bucket that has sub-buckets. `CSR_SEC_NCTP`: a bucket number of `CSR_SEC_NCTP_BUCKETS` on `P_CSR_SEC`. `CSR_SEC_CTP`: a bucket number of `CSR_SEC_CTP_BUCKETS` on `P_CSR_SEC`. `EQ`: a bucket number of `EQ_BUCKETS` on `P_EQ`. `COM`: a label of `COM_BUCKETS` on `P_COM`. A whole number may be typed as a number or as text | — | Checked as typed; another value is refused |
 | F | Qualifier | `Qualifier` | Text | Required for `CSR_NS`, `CSR_SEC_NCTP`, `EQ` and `COM` | — | — | `CSR_NS` and `EQ`: the issuer or index. `CSR_SEC_NCTP`: the tranche. `CSR_SEC_CTP`: the issuer of an underlying exposure. `COM`: the commodity. `GIRR` and `FX`: not read | — | None |
 | G | Sub-type | `SubType` | Code | Optional | — | — | `GIRR`: `YIELD`. `CSR_NS`, `CSR_SEC_NCTP` and `CSR_SEC_CTP`: `BOND` or `CDS`, merged into one risk factor per issuer. `EQ`: `SPOT`. `COM`: the delivery location, free text, merged per commodity. `FX`: blank | — | Checked as typed; another value is refused |
 | H | CVR up | `CVR_Up` | Number | Required | Reporting currency | Signed, positive for a loss | A number: the curvature risk position after the upward shock, net across instruments, before any FX divisor (CRR Article 325g(2)) | — | Checked as typed; another value is refused |
@@ -187,7 +187,7 @@ Rules, in the order the run applies them; `Field` is the caption the `Log` shows
 | Code | Level | Field | When | Effect | Message |
 | --- | --- | --- | --- | --- | --- |
 | `SBM-CLASS-UNKNOWN` | ERROR | Risk class | The risk class is blank or any other text | Row skipped | `Unknown risk class '{value}'; row skipped` |
-| `SBM-BUCKET-INVALID` | ERROR | Bucket | The bucket is not one the risk class accepts; a number that is not whole matches no bucket | Row skipped | `Invalid bucket '{bucket}' for {class}; row skipped` |
+| `SBM-BUCKET-INVALID` | ERROR | Bucket | The bucket is not one the risk class accepts; a number that is not whole matches no bucket; a `GIRR` or `FX` bucket that is not in `CURRENCIES` on `P_General`, such as a mistyped code | Row skipped | `Invalid bucket '{bucket}' for {class}; row skipped` |
 | `SBM-FX-REPORTING-CCY` | ERROR | Bucket | An `FX` row whose bucket is `REPORTING_CCY` of `Control` | Row skipped | `FX bucket equals the reporting currency {currency}; row skipped` |
 | `SBM-CVR-NOT-NUMERIC` | ERROR | CVR up, CVR down | CVR up or CVR down is blank or not a number; the field is CVR up when it is the one at fault | Row skipped | `CVR up and CVR down must both be numeric; row skipped` |
 | `SBM-REF-REPORTING-CCY` | ERROR | References reporting ccy | The flag is anything but `TRUE`, `FALSE` or blank, on a row of any risk class: `YES`, `NO`, `Y`, `N`, and 1 or 0 in a number format are rejected | Row skipped | `References reporting ccy (RefReportingCcy) must be TRUE, FALSE or blank; row skipped` |
@@ -381,7 +381,7 @@ A `Code | Value` table, read by `CORE_Params.LoadSettings`. One row per key. The
 
 | Key | Type | Unit | Row | Default | Accepts | Cell rule |
 | --- | --- | --- | --- | --- | --- | --- |
-| `REPORTING_CCY` | Code | — | Optional | `EUR`, when the table has no row for the key | The reporting currency, compared in upper case and without the spaces around it; a row with a blank value stops the run | Checked as typed; another value warns |
+| `REPORTING_CCY` | Code | — | Optional | `EUR`, when the table has no row for the key | The reporting currency, compared in upper case and without the spaces around it; a row with a blank value, or a currency that is not in `CURRENCIES` on `P_General`, stops the run | Checked as typed; another value warns |
 | `GIRR_SPECIFIED_CCY_DISCRETION` | Flag | — | Optional | `FALSE` | `TRUE` or `FALSE`: a Boolean cell, or the text in any case; `YES`, `Y`, `1` and `-1` read as `TRUE`, `NO`, `N` and `0` as `FALSE`; any other value stops the run | A drop-down; another value is refused |
 | `FX_SPECIFIED_PAIR_DISCRETION` | Flag | — | Optional | `FALSE` | `TRUE` or `FALSE`: a Boolean cell, or the text in any case; `YES`, `Y`, `1` and `-1` read as `TRUE`, `NO`, `N` and `0` as `FALSE`; any other value stops the run | A drop-down; another value is refused |
 | `FX_CURVATURE_DIVISOR` | Flag | — | Optional | `FALSE` | `TRUE` or `FALSE`: a Boolean cell, or the text in any case; `YES`, `Y`, `1` and `-1` read as `TRUE`, `NO`, `N` and `0` as `FALSE`; any other value stops the run | A drop-down; another value is refused |
@@ -394,6 +394,7 @@ Stops the run:
 | --- | --- |
 | `MARKET_RISK_MULTIPLIER` is zero or less | `[SETTINGS] ({sheet}): MARKET_RISK_MULTIPLIER must be greater than zero` |
 | The row of `REPORTING_CCY` has a blank value | `[SETTINGS] ({sheet}): REPORTING_CCY is blank` |
+| `REPORTING_CCY` is not a currency of `CURRENCIES` on `P_General` | `[SETTINGS] ({sheet}): the currency {currency} is not in CURRENCIES (P_General)` |
 
 Accepted as well:
 
@@ -492,6 +493,26 @@ Accepted as well:
 - A number typed as text with a decimal point.
 - A key in lower case with spaces around it.
 
+### `P_General` `[CURRENCIES]`: Currencies a GIRR or FX bucket may name
+
+A list, read by `CORE_Params.LoadGeneral`. One row per currency; a code on two rows counts once. The defaults are the active currencies of ISO 4217 (List One published on 2026-09-17) without fund codes, precious metals, units of account and test codes, and `BGN` and `HRK`, which `FX_SPECIFIED_PAIRS` names. Another code is added as a row; an offshore code such as `CNH` then becomes a bucket of its own, while CRR Article 325q(4) makes it one risk factor with its onshore currency. A `GIRR` or `FX` row whose bucket is not in the table is skipped with `SBM-BUCKET-INVALID`, and the reporting currency and every currency of `GIRR_SPECIFIED_CCY`, `GIRR_XCCY_BASES`, `GIRR_GAMMA_PAIRS`, `FX_RW_PAIRS` and `FX_SPECIFIED_PAIRS` must be in it.
+
+| Column | Caption | Type | Unit | Accepts |
+| --- | --- | --- | --- | --- |
+| C | Currency | Code | — | Three letters, such as `EUR`, compared in upper case and without the spaces around them |
+| D | Name | Text | — | The name of the currency; the run does not read it |
+
+Stops the run:
+
+| When | Message |
+| --- | --- |
+| A code is not three letters from A to Z | `[CURRENCIES] data row {row} ({sheet}): the code '{code}' is not three letters` |
+
+Accepted as well:
+
+- A code that ISO 4217 does not assign added as a row, `CNH`.
+- A code in lower case with spaces around it.
+
 ### `P_GIRR` `[GIRR_RW]`: Delta risk weights by tenor
 
 A table, read by `CORE_Params.LoadGirr`. One row per vertex of `GIRR_TENORS`, each tenor once; at least one row.
@@ -550,7 +571,13 @@ A list, read by `CORE_Params.LoadGirr`. One row per currency; a currency on two 
 
 | Column | Caption | Type | Unit | Accepts |
 | --- | --- | --- | --- | --- |
-| C | Currency | Code | — | A currency code |
+| C | Currency | Code | — | A currency of `CURRENCIES` on `P_General` |
+
+Stops the run:
+
+| When | Message |
+| --- | --- |
+| A currency is not in `CURRENCIES` on `P_General` | `[GIRR_SPECIFIED_CCY] data row {row} ({sheet}): the currency {currency} is not in CURRENCIES (P_General)` |
 
 Accepted as well:
 
@@ -562,7 +589,13 @@ A list, read by `CORE_Params.LoadGirr`. One row per currency a cross-currency ba
 
 | Column | Caption | Type | Unit | Accepts |
 | --- | --- | --- | --- | --- |
-| C | Currency | Code | — | A currency code |
+| C | Currency | Code | — | A currency of `CURRENCIES` on `P_General` |
+
+Stops the run:
+
+| When | Message |
+| --- | --- |
+| A currency is not in `CURRENCIES` on `P_General` | `[GIRR_XCCY_BASES] data row {row} ({sheet}): the currency {currency} is not in CURRENCIES (P_General)` |
 
 Accepted as well:
 
@@ -574,8 +607,8 @@ A table, read by `CORE_Params.LoadGirr`. One row per pair of currencies whose co
 
 | Column | Caption | Type | Unit | Accepts |
 | --- | --- | --- | --- | --- |
-| C | CurrencyA | Code | — | A currency code |
-| D | CurrencyB | Code | — | Another currency code |
+| C | CurrencyA | Code | — | A currency of `CURRENCIES` on `P_General` |
+| D | CurrencyB | Code | — | Another currency of `CURRENCIES` |
 | E | Gamma | Number | — | A number, a correlation as a fraction: 0.35 is 35% |
 | F | AsOf | Text | — | The date the row was checked on; the run does not read it |
 | G | Reference | Text | — | The article the value comes from; the run does not read it |
@@ -586,6 +619,7 @@ Stops the run:
 | --- | --- |
 | The second currency of a row is blank or is the first one | `[GIRR_GAMMA_PAIRS] data row {row} ({sheet}): a row names two different currencies` |
 | A pair is on two rows, in the same or in the other order | `[GIRR_GAMMA_PAIRS] data row {row} ({sheet}): the pair {first} and {second} repeats` |
+| A currency of a row is not in `CURRENCIES` on `P_General` | `[GIRR_GAMMA_PAIRS] data row {row} ({sheet}): the currency {currency} is not in CURRENCIES (P_General)` |
 
 Accepted as well:
 
@@ -922,7 +956,7 @@ A table, read by `CORE_Params.LoadFx`. One row per pair, in either order. The ta
 
 | Column | Caption | Type | Unit | Accepts |
 | --- | --- | --- | --- | --- |
-| C | Pair | Code | — | Two different currency codes with a slash between them, such as `EUR/DKK` |
+| C | Pair | Code | — | Two different currencies of `CURRENCIES` on `P_General` with a slash between them, such as `EUR/DKK` |
 | D | Method | Code | — | `RW`: the value is the risk weight. `DIVISOR`: `RW` of `FX_PARAMS` is divided by the value |
 | E | Value | Number | — | `RW`: zero or more. `DIVISOR`: greater than zero |
 | F | AsOf | Text | — | The date the row was checked on; the run does not read it |
@@ -937,6 +971,7 @@ Stops the run:
 | A row with the method `RW` has a value below zero | `[FX_RW_PAIRS] data row {row} ({sheet}): the risk weight is negative` |
 | A row with the method `DIVISOR` has a value of zero or less | `[FX_RW_PAIRS] data row {row} ({sheet}): the divisor is not positive` |
 | The method is blank or any other text | `[FX_RW_PAIRS] data row {row} ({sheet}): the method must be RW or DIVISOR` |
+| A currency of a pair is not in `CURRENCIES` on `P_General` | `[FX_RW_PAIRS] data row {row} ({sheet}): the currency {currency} is not in CURRENCIES (P_General)` |
 
 Accepted as well:
 
@@ -949,7 +984,13 @@ A list, read by `CORE_Params.LoadFx`. One row per pair; a pair on two rows count
 
 | Column | Caption | Type | Unit | Accepts |
 | --- | --- | --- | --- | --- |
-| C | Pair | Code | — | Two currency codes with a slash between them, such as `EUR/USD` |
+| C | Pair | Code | — | Two currencies of `CURRENCIES` on `P_General` with a slash between them, such as `EUR/USD`; a text without a slash is tested as one currency |
+
+Stops the run:
+
+| When | Message |
+| --- | --- |
+| A currency of a pair is not in `CURRENCIES` on `P_General` | `[FX_SPECIFIED_PAIRS] data row {row} ({sheet}): the currency {currency} is not in CURRENCIES (P_General)` |
 
 ### `P_DRC` `[DRC_RW]`: Risk weights by credit quality
 
