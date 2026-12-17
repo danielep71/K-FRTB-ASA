@@ -2312,7 +2312,7 @@ Private Sub BuildReadme()
         RowIndex = WriteGuideRows(ReadmeSheet, RowIndex + 1, Array( _
             "Risk classes", "GIRR, CSR_NS (credit spread, non-securitization), CSR_SEC_NCTP (credit spread, securitization not in the correlation trading portfolio), CSR_SEC_CTP (credit spread, securitization in the alternative correlation trading portfolio, ACTP), EQ, COM, FX. An ACTP position also goes to In_RRAO as OTHER (CRR Article 325u(2)(b)(ii)); its hedges do not.", _
             "Buckets", "GIRR and FX: ISO currency code, one for all variants of a currency (KRW, not KRO). CSR_NS 1-20 as in CRR Article 325ah (delta: bucket 10 as 10A, credit quality step 1, or 10B, steps 2 to 3), CSR_SEC_NCTP 1-25 as in CRR Article 325am (SEC-ERBA credit quality), CSR_SEC_CTP 1-18 as in CRR Article 325ak, EQ 1-13 as in CRR Article 325ap, COM 1-11 with 3A and 3B as in CRR Article 325as (see the P_* sheets).", _
-            "Qualifier", "GIRR: curve name; XCCY: the currency the basis is over, EUR or USD; INFLATION: not read, one risk factor per currency. CSR_NS and EQ: issuer or index. CSR_SEC_NCTP: tranche. CSR_SEC_CTP: issuer of an underlying exposure. COM: commodity. FX: the currency.", _
+            "Qualifier", "GIRR: curve name; XCCY: the currency the basis is over, EUR or USD, not the bucket's own; INFLATION: not read, one risk factor per currency. CSR_NS and EQ: issuer or index. CSR_SEC_NCTP: tranche. CSR_SEC_CTP: issuer of an underlying exposure. COM: commodity. FX: the currency.", _
             "Sub-type", "GIRR: YIELD, INFLATION or XCCY; curvature YIELD only. CSR_NS, CSR_SEC_NCTP and CSR_SEC_CTP: BOND or CDS. EQ: SPOT or REPO; vega and curvature SPOT only. COM: delivery location. FX: none.", _
             "Tenors", "GIRR 0.25-30y, CSR 0.5-10y, COM 0.25-30y (0, spot, goes to 0.25y); vega option and GIRR underlying maturities 0.5, 1, 3, 5, 10y. GIRR INFLATION and XCCY vega: option maturity only.", _
             "Amounts", "Sensitivities as defined in CRR Articles 325r and 325s (for example GIRR: PV change for 1bp / 0.0001). Vega: vega x implied volatility. Curvature: CVR up and CVR down per risk factor; References reporting ccy TRUE marks FX options that reference the reporting currency (CRR Article 325q(5)).", _
@@ -3765,7 +3765,8 @@ Private Function InputNotes(ByVal sheetName As String) As Variant
             "1-20 (CRR Article 325ah; delta: bucket 10 as 10A, credit quality step 1, or 10B, steps 2 to " & _
             "3), CSR_SEC_NCTP 1-25 (CRR Article 325am, Table 7, with the SEC-ERBA credit quality), CSR_SEC_CTP 1-18 (CRR Article 325ak, Table 6), EQ 1-13 (CRR Article 325ap), COM 1-11 with 3A (EU ETS carbon trading) and 3B (other carbon trading) " & _
             "(CRR Article 325as; see the P_* sheets)."
-        QualifierNote = "GIRR: curve name; XCCY: the currency the basis is over, EUR or USD (P_GIRR); INFLATION: not " & _
+        QualifierNote = "GIRR: curve name; XCCY: the currency the basis is over, EUR or USD (P_GIRR), not the " & _
+            "bucket's own; INFLATION: not " & _
             "read, one risk factor per currency. CSR_NS and EQ: issuer or index. CSR_SEC_NCTP: the tranche; two " & _
             "rows with the same qualifier are the same tranche (more than 80% overlap in notional terms, CRR " & _
             "Article 325an(1)). CSR_SEC_CTP: the issuer of an underlying exposure (CRR Article 325n(3)). COM: the commodity; two " & _

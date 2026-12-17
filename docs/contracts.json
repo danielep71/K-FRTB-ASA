@@ -72,7 +72,7 @@
           "presence": "Required, except `GIRR` `INFLATION` and `FX`",
           "unit": "",
           "sign": "",
-          "accepts": "`GIRR` `YIELD`: the curve name. `GIRR` `XCCY`: the currency the basis is over, one of `GIRR_XCCY_BASES` on `P_GIRR` (a table without rows accepts every text). `CSR_NS` and `EQ`: the issuer or index. `CSR_SEC_NCTP`: the tranche. `CSR_SEC_CTP`: the issuer of an underlying exposure. `COM`: the commodity. `GIRR` `INFLATION`: not read while `INFLATION_RISK_FACTOR` on `P_GIRR` is `CURRENCY`; the inflation curve when it is `CURVE`. `FX`: not read",
+          "accepts": "`GIRR` `YIELD`: the curve name. `GIRR` `XCCY`: the currency the basis is over, one of `GIRR_XCCY_BASES` on `P_GIRR` (a table without rows accepts every text) and not the currency of its own bucket. `CSR_NS` and `EQ`: the issuer or index. `CSR_SEC_NCTP`: the tranche. `CSR_SEC_CTP`: the issuer of an underlying exposure. `COM`: the commodity. `GIRR` `INFLATION`: not read while `INFLATION_RISK_FACTOR` on `P_GIRR` is `CURRENCY`; the inflation curve when it is `CURVE`. `FX`: not read",
           "default": "",
           "values": null,
           "validation": {
@@ -723,6 +723,58 @@
                 "reference": "E-D22",
                 "field": "Qualifier",
                 "message": "GIRR cross-currency basis takes the currency its basis is over as qualifier (EUR, USD); row skipped"
+              }
+            }
+          ]
+        },
+        {
+          "code": "SBM-GIRR-XCCY-OWN",
+          "level": "ERROR",
+          "fields": [
+            "Qualifier"
+          ],
+          "when": "A `GIRR` `XCCY` row whose qualifier is the currency of its own bucket",
+          "effect": "row-skipped",
+          "messages": [
+            "GIRR cross-currency basis of {bucket} is over its own currency; row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-D48",
+                  "GIRR",
+                  "EUR",
+                  "EUR",
+                  "XCCY",
+                  null,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-D48",
+                "field": "Qualifier",
+                "message": "GIRR cross-currency basis of EUR is over its own currency; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-D49",
+                  "GIRR",
+                  "USD",
+                  "USD",
+                  "XCCY",
+                  null,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-D49",
+                "field": "Qualifier",
+                "message": "GIRR cross-currency basis of USD is over its own currency; row skipped"
               }
             }
           ]
@@ -1614,7 +1666,7 @@
           "presence": "Required for `CSR_NS`, `CSR_SEC_NCTP`, `EQ` and `COM`",
           "unit": "",
           "sign": "",
-          "accepts": "`CSR_NS` and `EQ`: the issuer or index. `CSR_SEC_NCTP`: the tranche. `CSR_SEC_CTP`: the issuer of an underlying exposure. `COM`: the commodity. `GIRR` `XCCY`: the currency the basis is over, one of `GIRR_XCCY_BASES`. `GIRR` `INFLATION`: as on `In_Delta`. `GIRR` `YIELD` and `FX`: not read",
+          "accepts": "`CSR_NS` and `EQ`: the issuer or index. `CSR_SEC_NCTP`: the tranche. `CSR_SEC_CTP`: the issuer of an underlying exposure. `COM`: the commodity. `GIRR` `XCCY`: the currency the basis is over, one of `GIRR_XCCY_BASES` and not the currency of its own bucket. `GIRR` `INFLATION`: as on `In_Delta`. `GIRR` `YIELD` and `FX`: not read",
           "default": "",
           "values": null,
           "validation": {
@@ -2338,6 +2390,60 @@
                 "reference": "E-V23",
                 "field": "Qualifier",
                 "message": "GIRR cross-currency basis takes the currency its basis is over as qualifier (EUR, USD); row skipped"
+              }
+            }
+          ]
+        },
+        {
+          "code": "SBM-GIRR-XCCY-OWN",
+          "level": "ERROR",
+          "fields": [
+            "Qualifier"
+          ],
+          "when": "A `GIRR` `XCCY` row whose qualifier is the currency of its own bucket",
+          "effect": "row-skipped",
+          "messages": [
+            "GIRR cross-currency basis of {bucket} is over its own currency; row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-V38",
+                  "GIRR",
+                  "EUR",
+                  "EUR",
+                  "XCCY",
+                  1,
+                  null,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-V38",
+                "field": "Qualifier",
+                "message": "GIRR cross-currency basis of EUR is over its own currency; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-V39",
+                  "GIRR",
+                  "USD",
+                  "USD",
+                  "XCCY",
+                  1,
+                  null,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-V39",
+                "field": "Qualifier",
+                "message": "GIRR cross-currency basis of USD is over its own currency; row skipped"
               }
             }
           ]
