@@ -86,8 +86,9 @@
 > ([evidence](docs/evidence/2026-12-16-excel-check-b5186f0.md)); the
 > [v0.4.0 closeout](docs/evidence/2026-12-17-v0.4.0-closeout.md#-evidence) lists
 > the checks of the milestone, and the tag records the full check of its own
-> commit. No result is validated for regulatory use
-> ([validation](docs/validation.md)).
+> commit. The [v0.4.0 release](https://github.com/danielep71/K-FRTB-ASA/releases/tag/v0.4.0) carries the
+> production workbook built on the tagged commit and its user manual. No result
+> is validated for regulatory use ([validation](docs/validation.md)).
 
 > [!NOTE]
 > The macro-enabled workbook is **not stored in the repository**.
@@ -164,6 +165,20 @@ need to **check** an FRTB-SA number:
 <a id="quick-start"></a>
 
 # ⚡ Quick start
+
+To use the released workbook without building it, download
+`K-FRTB-ASA_0.4.0.xlsm` and `SHA256SUMS.txt` from the
+[0.4.0 release](https://github.com/danielep71/K-FRTB-ASA/releases/tag/v0.4.0), compare the hash and unblock the
+file, then go to [section 3](#3-run):
+
+```powershell
+(Get-FileHash .\K-FRTB-ASA_0.4.0.xlsm -Algorithm SHA256).Hash.ToLower()
+Unblock-File .\K-FRTB-ASA_0.4.0.xlsm
+```
+
+It is a production workbook, without the test modules. The user manual of the
+release, `K-FRTB-ASA_User_Manual_0.4.0.pdf`, describes it. The steps below
+build the workbook from source.
 
 ## 1. Clone and check
 

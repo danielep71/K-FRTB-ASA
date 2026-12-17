@@ -11,6 +11,20 @@ Unreleased describe integrated work, not a published version.
   workbook ([`docs/user-manual/v0.4.0/`](docs/user-manual/v0.4.0/README.md), #590). Its PDF is
   attached to the 0.4.0 release with a checksum file of its own; the tag does not hold it.
 
+### Changed
+
+- The documents name the published v0.4.0 release, with its workbook, its checksum and its user
+  manual: the current stage of `RELEASING.md`, whose release step now describes the assets and
+  the rule that a published asset is never replaced, `docs/SCOPE.md`, the README status and a
+  quick start for the released workbook, and an addendum to the v0.4.0 closeout record (#592).
+
+### Fixed
+
+- `docs/contracts.md` lists `CSR_SEC_CTP` among the risk classes of `[VEGA_RW]`, `Results`,
+  `Out_RiskClass` and `Out_Buckets`, counts twenty-one rows on `Results` and sixty-three on
+  `Out_RiskClass`, and gives `TOTAL_BEFORE_MULTIPLIER` as the SBM after its multiplier plus the
+  whole `DRC` plus `RRAO`, as the code computes it (#592).
+
 ## [0.4.0] - 2026-12-17
 
 The second tagged version. It closes v0.4.0 — Calculation engine completion: the engine on the EU

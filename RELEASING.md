@@ -1,7 +1,7 @@
 # 🚀 Releasing
 
 [![Versioning: SemVer](https://img.shields.io/badge/versioning-SemVer-1f3a5f)](#version-convention)
-[![Published releases: none](https://img.shields.io/badge/published%20releases-none-6E7781)](#current-stage)
+[![Published release: v0.4.0](https://img.shields.io/badge/published%20release-v0.4.0-217346)](https://github.com/danielep71/K-FRTB-ASA/releases/tag/v0.4.0)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 This procedure covers versions, the changelog, integration into main, tags
@@ -19,8 +19,17 @@ with the full Excel check ([closeout](docs/evidence/2026-12-17-v0.4.0-closeout.m
 It is a prototype on the EU CRR3 profile, and its milestone, v0.4.0 —
 Calculation engine completion, closed with its roadmap exit condition reached.
 Its changelog section also holds the work of v0.5.0 and v0.7.0 done ahead of
-plan, because the tag carries the whole tree. No GitHub release or workbook is
-published.
+plan, because the tag carries the whole tree. Its tag message, written before
+the release, says that no GitHub release or workbook is published.
+
+**The [v0.4.0 GitHub release](https://github.com/danielep71/K-FRTB-ASA/releases/tag/v0.4.0) is the first published
+release**, on December 17, 2026. It carries the production workbook
+`K-FRTB-ASA_0.4.0.xlsm`, built from the tagged commit by the
+[recorded run](docs/EXCEL_EVIDENCE.md#recorded-run), with `SHA256SUMS.txt`.
+The user manual `K-FRTB-ASA_User_Manual_0.4.0.pdf` was added after
+publication with a checksum file of its own, `SHA256SUMS-manual.txt`
+([source](docs/user-manual/v0.4.0/README.md), #590). The tag and its sources
+are unchanged.
 
 **v0.3.0 is the first tagged version.** The annotated tag `v0.3.0` is on
 `6b7148f`, the main commit that integrates its closeout (#450), validated
@@ -130,9 +139,24 @@ milestone and leave the others under `[Unreleased]`.
    git push origin v0.2.0
    ```
 
-7. **GitHub release** (optional, on request): notes that link the closeout
-   issue and evidence. Attach no workbook binary unless the version's
-   evidence covers it.
+7. **GitHub release** (on request): create it from the tag as a **draft**,
+   attach the assets, then publish it. Attach a workbook only when the
+   version's evidence covers it. For v0.4.0 the assets were:
+   * `K-FRTB-ASA_X.Y.Z.xlsm`: the production workbook
+     `dist\K-FRTB-ASA-production.xlsm` of the
+     [recorded run](docs/EXCEL_EVIDENCE.md#recorded-run) on the tagged
+     commit, renamed, after its round trip gave `RESULT=PASS` with
+     `binding=VERIFIED`;
+   * `SHA256SUMS.txt`: its SHA-256, in `sha256sum` format;
+   * `K-FRTB-ASA_User_Manual_X.Y.Z.pdf`: built from `docs/user-manual/vX.Y.Z/`
+     with the command of that folder's README.
+
+   The notes link the closeout issue and evidence, give the totals of the
+   sample portfolio, the evidence on the tagged commit and the known limits.
+   Once a release is published, an asset is never replaced: a file added
+   later, as the manual of 0.4.0, gets a checksum file of its own and a line
+   in the notes. Download the published workbook, check it against
+   `SHA256SUMS.txt` and run the sample portfolio once before announcing it.
 
 **The setup milestone has no tag candidate.** Main carried the prototype
 (#39) before the setup closeout:
