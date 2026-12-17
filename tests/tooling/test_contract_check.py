@@ -474,7 +474,7 @@ class ParameterShape(unittest.TestCase):
 class ParameterTables(unittest.TestCase):
     def test_every_tagged_table_of_the_template_has_a_contract(self) -> None:
         shown = contracts.template_tables(KNOWN["template"])
-        self.assertEqual(len(shown), 36)
+        self.assertEqual(len(shown), 37)
         self.assertEqual(set(shown), {(item["sheet"], item["table"]) for item in DATA["parameters"]["tables"]})
         self.assertEqual({sheet for sheet, _ in shown}, set(traceability.PARAMETER_SHEETS))
 
@@ -556,13 +556,13 @@ class Stops(unittest.TestCase):
     def test_every_error_the_source_raises_is_a_rule(self) -> None:
         written = [item for item in contracts.raised(KNOWN["bodies"])
                    if item["procedure"].split(".")[0] not in contracts.OTHER_CONTRACTS]
-        self.assertEqual(len(written), 88)
+        self.assertEqual(len(written), 90)
         self.assertTrue(all(item["message"] for item in written))
         parameters = DATA["parameters"]
         rules = parameters["stops"] + parameters["other_stops"] + [
             found for item in parameters["tables"] for found in item["rules"]]
         self.assertEqual({item["procedure"] for item in written}, {found["procedure"] for found in rules})
-        self.assertEqual(sum(len(found["messages"]) for found in rules), 88)
+        self.assertEqual(sum(len(found["messages"]) for found in rules), 95)
 
     def test_a_rule_the_source_does_not_raise_fails(self) -> None:
         def change(data: dict[str, Any]) -> None:
@@ -670,7 +670,8 @@ class Document(unittest.TestCase):
         """main() on a copy of the files it reads, after an optional change of the contracts."""
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
-            for name in (contracts.CONTRACTS, contracts.DOCUMENT, traceability.TEMPLATE, traceability.REFERENCE):
+            for name in (contracts.CONTRACTS, contracts.DOCUMENT, contracts.CSV_CONTRACT, traceability.TEMPLATE,
+                         traceability.REFERENCE):
                 (root / name).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(ROOT / name, root / name)
             shutil.copytree(ROOT / traceability.MODULES, root / traceability.MODULES)
@@ -683,6 +684,22 @@ class Document(unittest.TestCase):
                     contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
                 code = contracts.main(arguments or [])
             return code, output.getvalue()
+
+    def test_the_csv_import_lists_its_entry_points_and_the_findings_of_a_file(self) -> None:
+        """The document names the entry points of the CSV import, which must exist, and every finding and
+        failure of docs/csv/contract.json (#529)."""
+        text = contracts.render(DATA)
+        csv_contract = json.loads((ROOT / contracts.CSV_CONTRACT).read_text(encoding="utf-8"))
+        section = text.split("## CSV import\n", 1)[1].split("## Empty and failed states", 1)[0]
+        for code in csv_contract["errors"]:
+            self.assertIn(f"| `{code}` |", section)
+        for failure in csv_contract["failures"]:
+            self.assertIn(failure["message"].replace("|", "\\|"), section)
+        bodies = contracts.procedure_bodies(ROOT)
+        self.assertEqual(contracts.import_errors(bodies), [])
+        del bodies["M_Main.CommitStaging_Silent"]
+        self.assertEqual(contracts.import_errors(bodies),
+                         ["the CSV import names M_Main.CommitStaging_Silent, which src/modules does not have"])
 
     def test_main_passes_on_the_repository(self) -> None:
         code, output = self.run_main()

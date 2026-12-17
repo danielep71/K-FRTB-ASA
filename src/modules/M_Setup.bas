@@ -2019,9 +2019,12 @@ Public Function SheetButtons(ByVal sheetName As String) As Variant
 '     - Results: Run FRTB-ASA, Clear outputs
 '     - Log and the Out_* sheets: Clear outputs
 '     - the test sheet: Run regression test
+'     - each staging sheet: Import <kind> file, Validate staging, Commit import
 '
 ' BEHAVIOR
-'   Builds the three items, then picks the list by the sheet name.
+'   Builds the three items, then picks the list by the sheet name. The items of the
+'   staging sheets are written in full, one list per sheet, so that the press
+'   feedback test finds every macro.
 '
 ' ERROR POLICY
 '   None
@@ -2030,10 +2033,11 @@ Public Function SheetButtons(ByVal sheetName As String) As Variant
 '   Sheet name constants (CORE_Config).
 '
 ' NOTES
-'   The macros are RunFRTB, ClearOutputs and Test_RunRegression.
+'   The macros are RunFRTB, ClearOutputs and Test_RunRegression; on the staging sheets
+'   the import command of the kind, ValidateStaging and CommitStaging (#529).
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-17
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -2066,6 +2070,24 @@ Public Function SheetButtons(ByVal sheetName As String) As Variant
                 SheetButtons = Array(ClearItem)
             Case sheetName = SH_TEST
                 SheetButtons = Array(TestItem)
+            Case sheetName = SH_IMP_DELTA
+                SheetButtons = Array(Array("Import Delta file", "ImportDeltaCsv"), _
+                    Array("Validate staging", "ValidateStaging"), Array("Commit import", "CommitStaging"))
+            Case sheetName = SH_IMP_VEGA
+                SheetButtons = Array(Array("Import Vega file", "ImportVegaCsv"), _
+                    Array("Validate staging", "ValidateStaging"), Array("Commit import", "CommitStaging"))
+            Case sheetName = SH_IMP_CURV
+                SheetButtons = Array(Array("Import Curvature file", "ImportCurvatureCsv"), _
+                    Array("Validate staging", "ValidateStaging"), Array("Commit import", "CommitStaging"))
+            Case sheetName = SH_IMP_DRC
+                SheetButtons = Array(Array("Import DRC file", "ImportDrcCsv"), _
+                    Array("Validate staging", "ValidateStaging"), Array("Commit import", "CommitStaging"))
+            Case sheetName = SH_IMP_DRC_SEC
+                SheetButtons = Array(Array("Import DRC_SEC file", "ImportDrcSecCsv"), _
+                    Array("Validate staging", "ValidateStaging"), Array("Commit import", "CommitStaging"))
+            Case sheetName = SH_IMP_RRAO
+                SheetButtons = Array(Array("Import RRAO file", "ImportRraoCsv"), _
+                    Array("Validate staging", "ValidateStaging"), Array("Commit import", "CommitStaging"))
             Case Else
                 SheetButtons = Empty
         End Select
@@ -2600,7 +2622,7 @@ Private Function NavEntry(ByVal i As Long) As Variant
             Case 14
                 NavEntry = Array("CSV IMPORT", SH_IMP_RRAO, "Staging", "Records of an imported RRAO CSV file, as text, before they reach In_RRAO.")
             Case 15
-                NavEntry = Array("PARAMETERS", SH_P_GENERAL, "Parameters", "Correlation scenarios, vega parameters and regulatory vertices.")
+                NavEntry = Array("PARAMETERS", SH_P_GENERAL, "Parameters", "Correlation scenarios, vega parameters, regulatory vertices and the currencies a run accepts.")
             Case 16
                 NavEntry = Array("PARAMETERS", SH_P_GIRR, "Parameters", "General interest rate risk: delta risk weights and correlations.")
             Case 17
@@ -3957,14 +3979,17 @@ Private Sub BuildStagingSheet(ByVal kind As String)
 '   converted and can be corrected on the protected sheet; the rows above the first staged
 '   row and the column of the line numbers stay locked. Writes the frame, takes the column
 '   widths from the input sheet, writes the labels of the block above the table with the
-'   status EMPTY, and writes the header: CSV line, then the columns of the file, which are
-'   those of the input sheet. Adds the autofilter.
+'   status EMPTY and, on the fingerprint row, the label of the fingerprint of the last
+'   validation (#527), and writes the header: CSV line, then the columns of the file, which
+'   are those of the input sheet. Puts a note on the Status label that says what each
+'   status means and which command comes next (#529). Adds the autofilter.
 '
 ' ERROR POLICY
 '   Formatting is best effort (On Error Resume Next); the writes raise normally.
 '
 ' DEPENDENCIES
-'   ClearCells, ApplyFrame; GetSheet, TableCell, WriteTableHeader (CORE_Sheet);
+'   ClearCells, ApplyFrame; GetSheet, TableCell, WriteTableHeader, WriteHeaderNotes
+'   (CORE_Sheet);
 '   StagingSheetName (CORE_Staging); CsvSheetName, CsvColumnNames (CORE_CsvSchema); the
 '   STAGING_* constants (CORE_Config).
 '
@@ -3972,7 +3997,7 @@ Private Sub BuildStagingSheet(ByVal kind As String)
 '   No row is formatted here: a load formats the rows it writes.
 '
 ' UPDATED
-'   2026-12-14
+'   2026-12-17
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -3980,6 +4005,11 @@ Private Sub BuildStagingSheet(ByVal kind As String)
 '------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.BuildStagingSheet"
     Const LINE_COLUMN_WIDTH     As Double = 13  'Width of the column of the line numbers; it also holds the labels
+    Const STATUS_NOTE           As String = "EMPTY: no row; import a file. LOADED: the rows of the file loaded last. " & _
+        "EDITED: changed since the load. VALID: validated without an error; Commit import can run. " & _
+        "INVALID: validated with errors, listed on Log; correct them and validate again. " & _
+        "OUT OF DATE: changed since the validation; validate again. " & _
+        "COMMITTED: copied to the input sheet. The steps: Import, Validate staging, Commit import."
 
     Dim StagingSheet            As Object       'Staging sheet being built
     Dim InputSheet              As Object       'Input sheet the file fills
@@ -4027,8 +4057,12 @@ Private Sub BuildStagingSheet(ByVal kind As String)
             TableCell(StagingSheet, STAGING_FILE_ROW + LabelIndex, 1).Value = CStr(Labels(LabelIndex))
         Next LabelIndex
         TableCell(StagingSheet, STAGING_STATUS_ROW, 2).Value = STAGING_EMPTY
+    'Write the label of the fingerprint of the last validation, beside the fingerprint of the load
+        TableCell(StagingSheet, STAGING_MARK_ROW, STAGING_CHECK_COLUMN - 1).Value = "Validation"
     'Write the header row
         WriteTableHeader StagingSheet, STAGING_HEADER_ROW, Headers, COLOR_INPUT_HEADER
+    'Say on the Status label what each status means and what comes next
+        WriteHeaderNotes StagingSheet, STAGING_STATUS_ROW, Array(STATUS_NOTE)
 
 '------------------------------------------------------------------------------
 ' FORMAT
@@ -4046,8 +4080,13 @@ Private Sub BuildStagingSheet(ByVal kind As String)
             .Font.Bold = True
             .Font.Color = COLOR_INPUT_HEADER
         End With
+        With TableCell(StagingSheet, STAGING_MARK_ROW, STAGING_CHECK_COLUMN - 1)
+            .Font.Bold = True
+            .Font.Color = COLOR_INPUT_HEADER
+        End With
         StagingSheet.Range(TableCell(StagingSheet, STAGING_FILE_ROW, 2), _
             TableCell(StagingSheet, STAGING_MARK_ROW, 2)).HorizontalAlignment = -4131  'xlLeft
+        TableCell(StagingSheet, STAGING_MARK_ROW, STAGING_CHECK_COLUMN).HorizontalAlignment = -4131  'xlLeft
     'The count of records is a number
         TableCell(StagingSheet, STAGING_RECORDS_ROW, 2).NumberFormat = "0"
     'Give the row between the block and the header the height of the spacer of the frame
@@ -4168,7 +4207,8 @@ Private Sub WriteParamGeneral()
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes the P_General sheet: correlation scenarios, vega parameters, vega risk
-'   weights and regulatory vertices.
+'   weights, regulatory vertices, the multiplier of the sensitivities-based method and the
+'   currencies a run accepts.
 '
 ' WHY THIS EXISTS
 '   The engine reads these tagged tables from the sheet; the defaults are written here.
@@ -4180,7 +4220,7 @@ Private Sub WriteParamGeneral()
 '   Nothing
 '
 ' BEHAVIOR
-'   Writes five tagged tables:
+'   Writes six tagged tables:
 '     - CORR_SCENARIOS: the high and low correlation multipliers (CRR Article 325h(2))
 '     - VEGA: the option maturity correlation parameter (CRR Article 325ay(1))
 '     - VEGA_RW: the vega risk weights by risk class and bucket (CRR Article 325ax(2),
@@ -4190,18 +4230,24 @@ Private Sub WriteParamGeneral()
 '       Articles 325l(7), 325m(2), 325o(3), 325p(3) and 325q(2))
 '     - AGGREGATION: the multiplier of the sensitivities-based method (Delegated
 '       Regulation (EU) 2026/1221, Article 495s(1))
+'     - CURRENCIES: the currencies a GIRR or FX bucket may name, with their names: the
+'       active currencies of ISO 4217 (list published on September 17, 2026), without fund
+'       codes, precious metals, units of account and test codes, and BGN and HRK, which Annex
+'       II of Delegated Regulation (EU) 2022/2058 still names in FX_SPECIFIED_PAIRS (#532)
 '
 ' ERROR POLICY
 '   Formatting is best effort inside the helpers; the cell writes raise normally.
 '
 ' DEPENDENCIES
-'   ParamSheet, SetWidths, PutTable, PutRow, FormatParamRows.
+'   ParamSheet, SetWidths, PutTable, PutRow, FormatParamRows; TableCell (CORE_Sheet).
 '
 ' NOTES
-'   None
+'   A code that ISO 4217 does not assign is added as a row. An offshore code such as
+'   CNH then becomes a bucket of its own, while CRR Article 325q(4) makes the onshore and
+'   offshore variants one risk factor.
 '
 ' UPDATED
-'   2026-12-14
+'   2026-12-17
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -4211,12 +4257,16 @@ Private Sub WriteParamGeneral()
 
     Dim GeneralSheet            As Object       'P_General sheet
     Dim RowIndex                As Long         'Row being written
+    Dim Entries                 As String       'Currencies as code:name entries separated by semicolons
+    Dim Currencies              As Variant      'Entries of the currency list
+    Dim Parts                   As Variant      'Code and name of an entry
+    Dim Index                   As Long         'Loop counter
 
 '------------------------------------------------------------------------------
 ' WRITE THE FRAME
 '------------------------------------------------------------------------------
     'Write the frame of the sheet and set the column widths
-        Set GeneralSheet = ParamSheet(SH_P_GENERAL, "Correlation scenarios, vega parameters, regulatory vertices and aggregation. Codes in column C are read by the engine.", 7)
+        Set GeneralSheet = ParamSheet(SH_P_GENERAL, "Correlation scenarios, vega parameters, regulatory vertices, aggregation and currencies. Codes in column C are read by the engine.", 7)
         SetWidths GeneralSheet, Array(22, 30, 10, 60)
 
 '------------------------------------------------------------------------------
@@ -4271,6 +4321,52 @@ Private Sub WriteParamGeneral()
         RowIndex = PutTable(GeneralSheet, RowIndex + 5, "AGGREGATION", "Aggregation", Array("Code", "Value", "Reference"))
         PutRow GeneralSheet, RowIndex, Array("SBM_MULTIPLIER", 0.9, "Article 495s(1) of Delegated Regulation (EU) 2026/1221: 0.9 until 2029-12-31, then 1")
         FormatParamRows GeneralSheet, RowIndex, RowIndex, 3, 2, 2, "", True
+
+'------------------------------------------------------------------------------
+' CURRENCIES
+'------------------------------------------------------------------------------
+    'Define the currencies with their names, in code order
+        Entries = "AED:UAE Dirham;AFN:Afghani;ALL:Lek;AMD:Armenian Dram;AOA:Kwanza;ARS:Argentine Peso"
+        Entries = Entries & ";AUD:Australian Dollar;AWG:Aruban Florin;AZN:Azerbaijan Manat;BAM:Convertible Mark"
+        Entries = Entries & ";BBD:Barbados Dollar;BDT:Taka"
+        Entries = Entries & ";BGN:Bulgarian Lev (withdrawn, named by Annex II of Delegated Regulation (EU) 2022/2058)"
+        Entries = Entries & ";BHD:Bahraini Dinar;BIF:Burundi Franc;BMD:Bermudian Dollar;BND:Brunei Dollar;BOB:Boliviano"
+        Entries = Entries & ";BRL:Brazilian Real;BSD:Bahamian Dollar;BTN:Ngultrum;BWP:Pula;BYN:Belarusian Ruble;BZD:Belize Dollar"
+        Entries = Entries & ";CAD:Canadian Dollar;CDF:Congolese Franc;CHF:Swiss Franc;CLP:Chilean Peso;CNY:Yuan Renminbi"
+        Entries = Entries & ";COP:Colombian Peso;CRC:Costa Rican Colon;CUP:Cuban Peso;CVE:Cabo Verde Escudo;CZK:Czech Koruna"
+        Entries = Entries & ";DJF:Djibouti Franc;DKK:Danish Krone;DOP:Dominican Peso;DZD:Algerian Dinar;EGP:Egyptian Pound"
+        Entries = Entries & ";ERN:Nakfa;ETB:Ethiopian Birr;EUR:Euro;FJD:Fiji Dollar;FKP:Falkland Islands Pound;GBP:Pound Sterling"
+        Entries = Entries & ";GEL:Lari;GHS:Ghana Cedi;GIP:Gibraltar Pound;GMD:Dalasi;GNF:Guinean Franc;GTQ:Quetzal"
+        Entries = Entries & ";GYD:Guyana Dollar;HKD:Hong Kong Dollar;HNL:Lempira"
+        Entries = Entries & ";HRK:Kuna (withdrawn, named by Annex II of Delegated Regulation (EU) 2022/2058);HTG:Gourde;HUF:Forint"
+        Entries = Entries & ";IDR:Rupiah;ILS:New Israeli Sheqel;INR:Indian Rupee;IQD:Iraqi Dinar;IRR:Iranian Rial"
+        Entries = Entries & ";ISK:Iceland Krona;JMD:Jamaican Dollar;JOD:Jordanian Dinar;JPY:Yen;KES:Kenyan Shilling;KGS:Som"
+        Entries = Entries & ";KHR:Riel;KMF:Comorian Franc;KPW:North Korean Won;KRW:Won;KWD:Kuwaiti Dinar;KYD:Cayman Islands Dollar"
+        Entries = Entries & ";KZT:Tenge;LAK:Lao Kip;LBP:Lebanese Pound;LKR:Sri Lanka Rupee;LRD:Liberian Dollar;LSL:Loti"
+        Entries = Entries & ";LYD:Libyan Dinar;MAD:Moroccan Dirham;MDL:Moldovan Leu;MGA:Malagasy Ariary;MKD:Denar;MMK:Kyat"
+        Entries = Entries & ";MNT:Tugrik;MOP:Pataca;MRU:Ouguiya;MUR:Mauritius Rupee;MVR:Rufiyaa;MWK:Malawi Kwacha;MXN:Mexican Peso"
+        Entries = Entries & ";MYR:Malaysian Ringgit;MZN:Mozambique Metical;NAD:Namibia Dollar;NGN:Naira;NIO:Cordoba Oro"
+        Entries = Entries & ";NOK:Norwegian Krone;NPR:Nepalese Rupee;NZD:New Zealand Dollar;OMR:Rial Omani;PAB:Balboa;PEN:Sol"
+        Entries = Entries & ";PGK:Kina;PHP:Philippine Peso;PKR:Pakistan Rupee;PLN:Zloty;PYG:Guarani;QAR:Qatari Rial"
+        Entries = Entries & ";RON:Romanian Leu;RSD:Serbian Dinar;RUB:Russian Ruble;RWF:Rwanda Franc;SAR:Saudi Riyal"
+        Entries = Entries & ";SBD:Solomon Islands Dollar;SCR:Seychelles Rupee;SDG:Sudanese Pound;SEK:Swedish Krona"
+        Entries = Entries & ";SGD:Singapore Dollar;SHP:Saint Helena Pound;SLE:Leone;SOS:Somali Shilling;SRD:Surinam Dollar"
+        Entries = Entries & ";SSP:South Sudanese Pound;STN:Dobra;SVC:El Salvador Colon;SYP:Syrian Pound;SZL:Lilangeni;THB:Baht"
+        Entries = Entries & ";TJS:Somoni;TMT:Turkmenistan New Manat;TND:Tunisian Dinar;TOP:Pa'anga;TRY:Turkish Lira"
+        Entries = Entries & ";TTD:Trinidad and Tobago Dollar;TWD:New Taiwan Dollar;TZS:Tanzanian Shilling;UAH:Hryvnia"
+        Entries = Entries & ";UGX:Uganda Shilling;USD:US Dollar;UYU:Peso Uruguayo;UZS:Uzbekistan Sum;VED:Bolivar Soberano"
+        Entries = Entries & ";VES:Bolivar Soberano;VND:Dong;VUV:Vatu;WST:Tala;XAF:CFA Franc BEAC;XCD:East Caribbean Dollar"
+        Entries = Entries & ";XCG:Caribbean Guilder;XOF:CFA Franc BCEAO;XPF:CFP Franc;YER:Yemeni Rial;ZAR:Rand;ZMW:Zambian Kwacha"
+        Entries = Entries & ";ZWG:Zimbabwe Gold"
+    'Write one row per currency
+        Currencies = Split(Entries, ";")
+        RowIndex = PutTable(GeneralSheet, RowIndex + 2, "CURRENCIES", "Currencies a GIRR or FX bucket may name (ISO 4217, list of 2026-09-17; add another code as a row)", Array("Currency", "Name"))
+        For Index = 0 To UBound(Currencies)
+            Parts = Split(Currencies(Index), ":")
+            TableCell(GeneralSheet, RowIndex + Index, 1).Value = Parts(0)
+            TableCell(GeneralSheet, RowIndex + Index, 2).Value = Parts(1)
+        Next Index
+        FormatParamRows GeneralSheet, RowIndex, RowIndex + UBound(Currencies), 2, 1, 2, ""
 
 End Sub
 

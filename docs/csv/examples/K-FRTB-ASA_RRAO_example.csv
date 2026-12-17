@@ -1,0 +1,4 @@
+ID;Category;GrossNotional;Comment
+R001;EXOTIC;5000000;Weather derivative
+R002;OTHER;20000000;Correlation basket option
+R003;OTHER;7500000;Behavioral prepayment option

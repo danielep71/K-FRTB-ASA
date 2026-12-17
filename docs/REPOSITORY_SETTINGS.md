@@ -21,11 +21,11 @@ not with individual checkboxes preselected inside the ruleset editor. In
 particular, deletion protection may be preselected when creating a ruleset;
 creating and activating that targeted ruleset is still a customization.
 
-Reference documentation checked: **2026-10-29**. Repository-specific evidence,
+Reference documentation checked: **2026-10-29**; Actions policy references: **2026-12-16**. Repository-specific evidence,
 observation dates and rule IDs belong in the local evidence record, not in this
 portable file. Copying this file does not apply settings or verify another repository.
 
-[General differences](#general) · [Custom protection](#rulesets) · [Security features](#security) · [Reuse](#reuse) · [Sources](#sources)
+[General differences](#general) · [Custom protection](#rulesets) · [Actions policy](#actions-policy) · [Security features](#security) · [Reuse](#reuse) · [Sources](#sources)
 
 <a id="general"></a>
 
@@ -83,6 +83,30 @@ The check name and branch patterns are reusable conventions, not built-in
 GitHub jobs or automatically existing branches. Confirm that the required job
 reports on every relevant PR before adopting these rules.
 
+<a id="actions-policy"></a>
+
+## 🚦 Actions policy
+
+GitHub blocks the `pull_request_target` event in public repositories by
+default; a repository Actions policy lifts the block for chosen workflows.
+The baseline has no custom policy. One is an explicit addition:
+
+| Setting | Configured value | Effect |
+| --- | --- | --- |
+| Enforcement | **Active** | The policy applies to every run of the targeted workflow |
+| Target | Include by pattern: path `.github/workflows/pr-milestones.yml` | No other workflow is matched, so the default block stays for every other workflow |
+| Restrict events | **On**: `pull_request_target`, `push`, `schedule`, `workflow_dispatch` | The allowlist holds every event the workflow declares; an event left out would block that trigger |
+| Restrict actors | Off | Any actor who can trigger these events can run the workflow |
+| Require lockfile | Off | The workflow uses no action |
+
+The targeted workflow suits the exception: it never checks out or runs a
+pull request's code, its code is inline in the copy on the default branch,
+it uses no custom secret and its token can only write pull requests. Keep the
+allowlist in step with the workflow's `on:` block, and add a workflow to the
+target only when it meets the same conditions. Source: [Governing execution of
+GitHub Actions workflows][actions-policy] and [Securely using
+`pull_request_target`][prt-default].
+
 <a id="security"></a>
 
 ## 🔐 Security features
@@ -129,11 +153,15 @@ review and reaches main with the next integration I request.
 | [Repository REST API][repo-api] | Declared option defaults and parameter meanings |
 | [Creating rulesets][ruleset-create] | Custom targets, bypass configuration and activation; the editor initially uses Disabled enforcement |
 | [Available rules][ruleset-rules] | Meaning of selected protection rules, including editor defaults |
+| [Governing execution of GitHub Actions workflows][actions-policy] | Policy targets, event and actor allowlists, lockfile requirement and enforcement status |
+| [Securely using `pull_request_target`][prt-default] | The default block of `pull_request_target` in public repositories and when to lift it |
 | [Security configuration defaults][security-defaults] | Why organization-applied defaults must be distinguished from a standalone baseline |
 
 [repo-api]: https://docs.github.com/en/rest/repos/repos
 [ruleset-create]: https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository
 [ruleset-rules]: https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets
+[actions-policy]: https://docs.github.com/en/actions/how-tos/administer/control-workflow-execution
+[prt-default]: https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target#default-policy-for-pull_request_target
 [security-defaults]: https://docs.github.com/en/enterprise-cloud@latest/code-security/how-tos/secure-at-scale/configure-enterprise-security/establish-complete-coverage/create-custom-configuration
 
 ---

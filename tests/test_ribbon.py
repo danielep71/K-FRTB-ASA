@@ -25,11 +25,13 @@ CALLBACK_ATTRIBUTES = ("onLoad", "onAction", "getEnabled", "getPressed")
 ICON_DIR = REPO_ROOT / "src" / "ribbon" / "icons"
 ICONS = {"btnRun": "run", "btnValidate": "validate", "btnClear": "clear", "btnSample": "sample",
          "btnClearInputs": "clearinputs", "btnReset": "reset",
+         "mnuImport": "import", "btnValidateStaging": "validatestaging", "btnCommitImport": "commit",
+         "mnuTemplates": "templates",
          "btnExport": "export", "btnTest": "test", "tglNav": "nav", "mnuGoTo": "goto"}
 
 
 def controls() -> list[ET.Element]:
-    """The commands of the tab: its buttons and toggle, without the entries of the Go to menu."""
+    """The commands of the tab: its buttons and toggle, without the entries of its menus."""
     root = ET.parse(PART).getroot()
     entries = {id(c) for menu in root.iter(f"{NS}menu") for c in menu}
     return [c for c in root.iter() if c.tag in (f"{NS}button", f"{NS}toggleButton") and id(c) not in entries]
@@ -64,9 +66,9 @@ def test_the_part_is_valid_and_every_control_has_a_screen_tip():
     assert root.tag == f"{NS}customUI"
     assert root.get("onLoad") == "Ribbon_OnLoad"
     found = controls()
-    assert [c.get("id") for c in found] == ["btnRun", "btnValidate", "btnClear", "btnSample", "btnClearInputs", "btnReset", "btnExport", "btnTest",
-                                             "tglNav"]
-    for control in found:
+    assert [c.get("id") for c in found] == ["btnRun", "btnValidate", "btnClear", "btnSample", "btnClearInputs", "btnReset",
+                                             "btnValidateStaging", "btnCommitImport", "btnExport", "btnTest", "tglNav"]
+    for control in [*found, *root.iter(f"{NS}menu")]:
         assert control.get("screentip") and control.get("supertip"), control.get("id")
     ids = [e.get("id") for e in root.iter() if e.get("id")]
     assert len(ids) == len(set(ids))
@@ -81,7 +83,7 @@ def test_the_contract_and_the_part_agree_on_every_control_and_callback():
         assert (kind == "toggle button") == (control.tag == f"{NS}toggleButton"), identifier
         assert control.get("onAction") == callback, identifier
         assert control.get("screentip") == tip, identifier
-        assert ("Ribbon_IsIdle" in enabled) == (control.get("getEnabled") == "Ribbon_IsIdle"), identifier
+        assert str(control.get("getEnabled", "always")) in enabled, identifier
 
 
 def test_every_callback_exists_in_m_main_and_calls_only_what_the_contract_names():
@@ -95,6 +97,8 @@ def test_every_callback_exists_in_m_main_and_calls_only_what_the_contract_names(
         assert len(body) == 1 and calls in body[0], (control.get("id"), body)
     # The state callbacks return a state and nothing else; the load callback keeps the object
     assert bodies["Ribbon_IsIdle"] == ["returnedVal = Not mBusy"]
+    assert bodies["Ribbon_CanValidateStaging"] == ["returnedVal = Not mBusy And StagingCanValidate()"]
+    assert bodies["Ribbon_CanCommit"] == ["returnedVal = Not mBusy And StagingCanCommit()"]
     assert bodies["Ribbon_NavShown"] == ["returnedVal = NavigationVisible()"]
     assert bodies["Ribbon_OnLoad"] == ["Set mRibbon = ribbon"]
     assert "SetNavigationVisible" in procedure_bodies(SETUP) and "NavigationVisible" in procedure_bodies(SETUP)
@@ -186,6 +190,33 @@ def test_the_go_to_menu_lists_every_sheet_of_the_bar_in_its_order_and_sections()
     assert found == expected and len(bar) == 32
     body = procedure_bodies(MAIN)["Ribbon_GoTo"]
     assert body == ["GoToSheet control.Tag"]
+
+
+def test_the_import_and_template_menus_have_one_entry_per_kind_of_file():
+    """The Import CSV and CSV templates menus of the CSV import group list the kinds of the format, in
+    its order, and pass the kind as the tag; the commands are enabled as they can run (#529)."""
+    schema = (REPO_ROOT / "src" / "modules" / "CORE_CsvSchema.bas").read_text(encoding="cp1252")
+    match = re.search(r'Public Const CSV_KINDS\s+As String = "([^"]+)"', schema)
+    assert match
+    kinds = match.group(1).split("|")
+    root = ET.parse(PART).getroot()
+    group = root.find(f".//{NS}group[@id='grpImport']")
+    assert group is not None and group.get("label") == "CSV import"
+    assert [c.get("id") for c in group] == ["mnuImport", "btnValidateStaging", "btnCommitImport", "mnuTemplates"]
+    bodies = procedure_bodies(MAIN)
+    for menu_id, callback, label, call in (("mnuImport", "Ribbon_ImportCsv", "{} file...", "ImportCsvAsked control.Tag"),
+                                           ("mnuTemplates", "Ribbon_Template", "{} template...", "WriteCsvTemplateAsked control.Tag")):
+        menu = group.find(f"{NS}menu[@id='{menu_id}']")
+        assert menu is not None and menu.get("getEnabled") == "Ribbon_IsIdle"
+        assert [e.get("tag") for e in menu] == kinds, menu_id
+        assert all(e.get("onAction") == callback and e.get("label") == label.format(e.get("tag")) for e in menu), menu_id
+        assert bodies[callback] == [call]
+    # Validate staging needs staged rows; Commit import needs every staged sheet VALID
+    staging = procedure_bodies(REPO_ROOT / "src" / "modules" / "CORE_Staging.bas")
+    assert "STAGING_EMPTY" in " ".join(staging["StagingCanValidate"])
+    assert "STAGING_VALID" in " ".join(staging["StagingCanCommit"])
+    # A command re-checks when it runs, and a busy workbook refreshes the states
+    assert bodies["Ribbon_ValidateStaging"] == ["ValidateStaging"] and bodies["Ribbon_CommitImport"] == ["CommitStaging"]
 
 
 def test_the_tab_is_called_frtb_asa_in_the_part_and_in_the_documents():

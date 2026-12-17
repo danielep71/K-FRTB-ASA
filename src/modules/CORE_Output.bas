@@ -58,7 +58,7 @@ Option Private Module
 '   row that a line names.
 '
 ' UPDATED
-'   2026-12-13
+'   2026-12-16
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -93,10 +93,14 @@ Public Sub WriteLog()
 '       Message, Row, Reference, Code, Field, Origin)
 '     - builds the block of the lines: level, source, message, row, reference, code,
 '       field and origin; a line that names a row of a sheet and has no reference
-'       takes the ID in the first column of that row
-'     - formats the cell of each reference as text, so that an ID such as 00123
+'       takes the ID in the first column of that row; a line with a link gets a
+'       HYPERLINK formula to its cell in Reference, which shows the reference, or the
+'       address of the cell when the line has none or a long one (#527); the formulas
+'       are written after the block, by WriteLinks
+'     - formats the cell of each other reference as text, so that an ID such as 00123
 '       stays text
 '     - writes the block at once; when the host refuses it, writes it cell by cell
+'     - writes the HYPERLINK formulas (WriteLinks)
 '     - formats the lines, with the fail colors for the level of an ERROR and the
 '       warn colors for the level of a WARN
 '
@@ -107,21 +111,22 @@ Public Sub WriteLog()
 '
 ' DEPENDENCIES
 '   LogLineCount, LogLineField, GetSheet, ClearTableArea, WriteTableHeader, TableCell,
-'   FormatDataRows (CORE_Sheet), RowReference, WriteBlock, SH_LOG, LOG_COLUMNS and the
-'   COLOR_* constants (CORE_Config)
+'   FormatDataRows (CORE_Sheet), RowReference, WriteBlock, WriteLinks, SH_LOG,
+'   LOG_COLUMNS and the COLOR_* constants (CORE_Config)
 '
 ' NOTES
 '   The sheet shows what LogMessage wrote line by line before #475: the same cells,
 '   formats and order.
 '
 ' UPDATED
-'   2026-12-13
+'   2026-12-16
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_Output.WriteLog"
+    Const MAX_LINK_TEXT         As Long = 200       'Longest reference a link shows; a text in a formula holds 255 characters
 
     Dim LogSheet                As Object   'Log sheet
     Dim Block()                 As Variant  'Values of the lines, one row per line
@@ -133,6 +138,10 @@ Public Sub WriteLog()
     Dim LevelText               As String   'Level of the line
     Dim ReferenceText           As String   'ID or key of the line
     Dim LookupSheet             As String   'Sheet that holds the ID of the line, blank for none
+    Dim LinkText                As String   'Cell the line points to, as 'Sheet'!A1; blank for none
+    Dim ShownText               As String   'What the link of the line shows
+    Dim Links()                 As String   'HYPERLINK formula of each line, blank for none
+    Dim LinkCount               As Long     'Lines with a link
 
 '------------------------------------------------------------------------------
 ' RESET LOG SHEET
@@ -152,6 +161,7 @@ Public Sub WriteLog()
     'Size the block: one row per line, one column per column of the Log
         FirstRow = LAYOUT_HEADER_ROW + 1
         ReDim Block(1 To LineCount, 1 To LOG_COLUMNS)
+        ReDim Links(1 To LineCount)
     'Fill the block line by line
         For LineIndex = 1 To LineCount
             'Level, source and message
@@ -167,8 +177,19 @@ Public Sub WriteLog()
                 If ReferenceText = vbNullString And LookupSheet <> vbNullString Then
                     ReferenceText = RowReference(LookupSheet, SheetRow)
                 End If
-            'Keep the reference as text, so that an ID such as 00123 stays text
-                If ReferenceText <> vbNullString Then
+            'A line with a link shows its cell as a link; a formula, unlike a hyperlink
+            'object, goes with the value when the next run clears the Log
+                LinkText = CStr(LogLineField(LineIndex, 11))
+                If LinkText <> vbNullString Then
+                    ShownText = ReferenceText
+                    If ShownText = vbNullString Or Len(ShownText) > MAX_LINK_TEXT Then
+                        ShownText = Mid$(LinkText, InStrRev(LinkText, "!") + 1)
+                    End If
+                    Links(LineIndex) = "=HYPERLINK(""#" & LinkText & """,""" & _
+                        Replace(ShownText, """", """""") & """)"
+                    LinkCount = LinkCount + 1
+            'Keep any other reference as text, so that an ID such as 00123 stays text
+                ElseIf ReferenceText <> vbNullString Then
                     On Error Resume Next
                     TableCell(LogSheet, FirstRow + LineIndex - 1, 5).NumberFormat = "@"
                     On Error GoTo 0
@@ -187,6 +208,8 @@ Public Sub WriteLog()
 '------------------------------------------------------------------------------
     'Write the block at once, or cell by cell when the host refuses it
         WriteBlock LogSheet, FirstRow, 1, Block, LineCount, LOG_COLUMNS
+    'Write the links as formulas
+        If LinkCount > 0 Then WriteLinks LogSheet, FirstRow, Links, LineCount
 
 '------------------------------------------------------------------------------
 ' FORMAT LINES
@@ -1201,6 +1224,106 @@ Private Sub StyleNote(ByVal cell As Object, ByVal isAlert As Boolean)
             cell.Font.Color = COLOR_NOTE
         End If
         On Error GoTo 0
+
+End Sub
+
+Private Sub WriteLinks( _
+    ByVal logSheet As Object, _
+    ByVal firstRow As Long, _
+    ByRef links() As String, _
+    ByVal lineCount As Long)
+
+'
+'------------------------------------------------------------------------------
+'                        WRITE THE LINKS OF THE LOG LINES
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Writes the HYPERLINK formula of each Log line that has one in its Reference cell.
+'
+' WHY THIS EXISTS
+'   A finding of a validation of the staged rows links to its staged cell (#527). A
+'   formula written with the values of a block is not read as a formula by every host
+'   of the tests; written as a formula, it is.
+'
+' INPUTS
+'   logSheet
+'     Log sheet
+'
+'   firstRow
+'     Sheet row of the first line
+'
+'   links
+'     Formula of each line (1 To lineCount), blank for a line without a link
+'
+'   lineCount
+'     Number of lines
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Finds each run of consecutive lines with a link and writes its formulas in one
+'   call; when the host refuses the run, writes its formulas cell by cell.
+'
+' ERROR POLICY
+'   An error of the cell by cell write is raised.
+'
+' DEPENDENCIES
+'   TableCell (CORE_Sheet).
+'
+' NOTES
+'   The findings of a validation are consecutive lines, so a validation writes few
+'   runs.
+'
+' UPDATED
+'   2026-12-16
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Output.WriteLinks"
+    Const REFERENCE_COLUMN      As Long = 5         'Table column of Reference
+
+    Dim RunStart                As Long         'First line of the run
+    Dim RunEnd                  As Long         'Last line of the run
+    Dim RunFormulas()           As Variant      'Formulas of the run, one row per line
+    Dim LineIndex               As Long         'Line being taken
+    Dim RunRefused              As Boolean      'True when the host refused the run
+
+'------------------------------------------------------------------------------
+' WRITE
+'------------------------------------------------------------------------------
+    'Take each run of lines with a link
+        RunStart = 1
+        Do While RunStart <= lineCount
+            If Len(links(RunStart)) = 0 Then
+                RunStart = RunStart + 1
+            Else
+                RunEnd = RunStart
+                Do While RunEnd < lineCount
+                    If Len(links(RunEnd + 1)) = 0 Then Exit Do
+                    RunEnd = RunEnd + 1
+                Loop
+    'Write the run in one call, or cell by cell when the host refuses it
+                ReDim RunFormulas(1 To RunEnd - RunStart + 1, 1 To 1)
+                For LineIndex = RunStart To RunEnd
+                    RunFormulas(LineIndex - RunStart + 1, 1) = links(LineIndex)
+                Next LineIndex
+                On Error Resume Next
+                Err.Clear
+                logSheet.Range(TableCell(logSheet, firstRow + RunStart - 1, REFERENCE_COLUMN), _
+                    TableCell(logSheet, firstRow + RunEnd - 1, REFERENCE_COLUMN)).Formula = RunFormulas
+                RunRefused = (Err.Number <> 0)
+                On Error GoTo 0
+                If RunRefused Then
+                    For LineIndex = RunStart To RunEnd
+                        TableCell(logSheet, firstRow + LineIndex - 1, REFERENCE_COLUMN).Formula = links(LineIndex)
+                    Next LineIndex
+                End If
+                RunStart = RunEnd + 1
+            End If
+        Loop
 
 End Sub
 

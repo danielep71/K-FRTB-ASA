@@ -259,7 +259,8 @@ class RepositoryTests(unittest.TestCase):
         self.assertIn("CORE_Output.WriteLog", access.reaching)
         self.assertLessEqual({"CORE_Util.LogLineCount", "CORE_Util.LogLineField"}, access.calls["CORE_Output.WriteLog"])
         writers = {key for key, called in access.calls.items() if "CORE_Output.WriteLog" in called}
-        self.assertEqual(writers, {"M_Main.ExecuteRun", "M_Main.ExecuteValidation"})
+        self.assertEqual(writers, {"M_Main.ExecuteRun", "M_Main.ExecuteValidation", "M_Main.ExecuteStagingValidation",
+                                   "M_Main.ExecuteStagingCommit"})
 
     def test_the_rrao_works_on_the_rows_the_input_layer_reads(self) -> None:
         loaded = sheet_access.load(ROOT)
@@ -293,7 +294,8 @@ class RepositoryTests(unittest.TestCase):
         self.assertIn("CORE_Input.ShownFlag", access.calls["CORE_Input.ReadInputRows"])
         self.assertIn(".Text", access.names["CORE_Input.ShownFlag"])
         readers = {key for key, called in access.calls.items() if "CORE_Input.ReadInputRows" in called}
-        self.assertEqual(readers, {"M_Main.ExecuteRun", "M_Main.ExecuteValidation"})
+        # The validation of the staged rows reads the input sheets for its fingerprint alone (#527)
+        self.assertEqual(readers, {"M_Main.ExecuteRun", "M_Main.ExecuteValidation", "CORE_Staging.ValidationFingerprint"})
 
     def test_the_sensitivities_keep_their_rows_and_the_output_layer_writes_them(self) -> None:
         loaded = sheet_access.load(ROOT)
@@ -332,12 +334,15 @@ class RepositoryTests(unittest.TestCase):
         self.assertEqual([key for key in access.reaching if key.startswith("CORE_Params.")], [])
         for name in ("ParameterTable", "ParameterKeyValues"):
             self.assertNotIn(f"CORE_Util.{name}", access.reaching)
-        # The input layer reads the tables, and the run and the validation alone ask for them
+        # The input layer reads the tables, and the run and the two validations alone ask for them;
+        # the validation of the staged rows also reads them for its fingerprint (#527)
         self.assertIn("CORE_Input.ReadParameterTables", access.reaching)
-        runners = {"M_Main.ExecuteRun", "M_Main.ExecuteValidation"}
-        for name in ("CORE_Input.ReadParameterTables", "CORE_Params.ParameterTableNames",
-                     "CORE_Params.LoadAllParameters"):
-            self.assertEqual({key for key, called in access.calls.items() if name in called}, runners)
+        runners = {"M_Main.ExecuteRun", "M_Main.ExecuteValidation", "CORE_Staging.ParameterProblem"}
+        fingerprint = {"CORE_Staging.ValidationFingerprint"}
+        for name, callers in (("CORE_Input.ReadParameterTables", runners | fingerprint),
+                              ("CORE_Params.ParameterTableNames", runners | fingerprint),
+                              ("CORE_Params.LoadAllParameters", runners)):
+            self.assertEqual({key for key, called in access.calls.items() if name in called}, callers)
         # The tables read are the tables the loaders ask for, in load order
         source = (ROOT / "src/modules/CORE_Params.bas").read_bytes().decode("ascii")
         named = re.findall(r'NameTable TableNames, TableCount, (SH_\w+), "(\w+)"', source)

@@ -58,7 +58,7 @@ Option Explicit
 '   navigation toggle of
 '   the ribbon (SetNavigationVisible) and for the commands on the input sheets
 '   (LoadSampleData, ClearInputData); CORE_CsvReader to read a CSV input file;
-'   CORE_Staging to stage it.
+'   CORE_Staging to stage it, to validate the staged rows and to commit them.
 '
 ' NOTES
 '   The module also runs in LibreOffice Calc with VBA support for the automated
@@ -77,10 +77,19 @@ Option Explicit
 '   ImportCsv_Silent: reads a CSV input file and stages it on the staging sheet of
 '   its kind, without a dialog. ImportDeltaCsv, ImportVegaCsv, ImportCurvatureCsv,
 '   ImportDrcCsv, ImportDrcSecCsv, ImportRraoCsv: the same after a file dialog, with a confirmation
-'   before rows that changed are replaced.
+'   before rows that changed are replaced; ImportCsvAsked: the same for a kind.
+'   WriteCsvTemplate_Silent: writes the blank CSV template of a kind, without a
+'   dialog. WriteCsvTemplateAsked: the same after a file dialog.
+'   ValidateStaging_Silent: validates the staged rows of every kind against the format
+'   of the file and the rules of the run, without a dialog. ValidateStaging: the same,
+'   with a message.
+'   CommitStaging_Silent: replaces the rows of the input sheets with the validated
+'   staged rows, all or nothing, without a dialog. CommitStaging: the same, after a
+'   confirmation.
 '   Ribbon_OnLoad, Ribbon_Run, Ribbon_Validate, Ribbon_Clear, Ribbon_LoadSample,
 '   Ribbon_ClearInputs, Ribbon_ResetParams, Ribbon_Export, Ribbon_Test, Ribbon_IsIdle, Ribbon_ToggleNav,
-'   Ribbon_GoTo,
+'   Ribbon_GoTo, Ribbon_ImportCsv, Ribbon_ValidateStaging, Ribbon_CommitImport,
+'   Ribbon_CanValidateStaging, Ribbon_CanCommit, Ribbon_Template,
 '   Ribbon_NavShown: the callbacks of the FRTB-ASA ribbon tab
 '   (src/ribbon/customUI14.xml,
 '   docs/ribbon.md). Each calls one procedure and holds no logic.
@@ -112,7 +121,7 @@ Option Explicit
 '   yet.
 '
 ' UPDATED
-'   2026-12-14
+'   2026-12-17
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1132,6 +1141,270 @@ Public Sub Ribbon_GoTo(ByVal control As Object)
 
 End Sub
 
+Public Sub Ribbon_ImportCsv(ByVal control As Object)
+
+'
+'------------------------------------------------------------------------------
+'                          RIBBON: IMPORT A CSV FILE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Ribbon callback of the entries of the Import CSV menu.
+'
+' WHY THIS EXISTS
+'   The FRTB-ASA ribbon tab (src/ribbon/customUI14.xml, docs/ribbon.md) calls
+'   this procedure by name; it holds no logic.
+'
+' INPUTS
+'   control, ribbon, returnedVal and pressed are the arguments the ribbon
+'   passes.
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Calls ImportCsvAsked with the kind of the entry, its tag.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   See the module header.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-17
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' CALLBACK
+'------------------------------------------------------------------------------
+    'Do what the command asks
+        ImportCsvAsked control.Tag
+
+End Sub
+
+Public Sub Ribbon_ValidateStaging(ByVal control As Object)
+
+'
+'------------------------------------------------------------------------------
+'                           RIBBON: VALIDATE STAGING
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Ribbon callback of the Validate staging command.
+'
+' WHY THIS EXISTS
+'   The FRTB-ASA ribbon tab (src/ribbon/customUI14.xml, docs/ribbon.md) calls
+'   this procedure by name; it holds no logic.
+'
+' INPUTS
+'   control, ribbon, returnedVal and pressed are the arguments the ribbon
+'   passes.
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Calls ValidateStaging.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   See the module header.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-17
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' CALLBACK
+'------------------------------------------------------------------------------
+    'Do what the command asks
+        ValidateStaging
+
+End Sub
+
+Public Sub Ribbon_CommitImport(ByVal control As Object)
+
+'
+'------------------------------------------------------------------------------
+'                            RIBBON: COMMIT IMPORT
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Ribbon callback of the Commit import command.
+'
+' WHY THIS EXISTS
+'   The FRTB-ASA ribbon tab (src/ribbon/customUI14.xml, docs/ribbon.md) calls
+'   this procedure by name; it holds no logic.
+'
+' INPUTS
+'   control, ribbon, returnedVal and pressed are the arguments the ribbon
+'   passes.
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Calls CommitStaging.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   See the module header.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-17
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' CALLBACK
+'------------------------------------------------------------------------------
+    'Do what the command asks
+        CommitStaging
+
+End Sub
+
+Public Sub Ribbon_CanValidateStaging(ByVal control As Object, ByRef returnedVal As Variant)
+
+'
+'------------------------------------------------------------------------------
+'                   RIBBON: CAN THE STAGED ROWS BE VALIDATED
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Ribbon callback of the enabled state of Validate staging.
+'
+' WHY THIS EXISTS
+'   The FRTB-ASA ribbon tab (src/ribbon/customUI14.xml, docs/ribbon.md) calls
+'   this procedure by name; it holds no logic.
+'
+' INPUTS
+'   control, ribbon, returnedVal and pressed are the arguments the ribbon
+'   passes.
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Returns True while idle and some staging sheet holds rows (StagingCanValidate).
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   See the module header.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-17
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' CALLBACK
+'------------------------------------------------------------------------------
+    'Do what the command asks
+        returnedVal = Not mBusy And StagingCanValidate()
+
+End Sub
+
+Public Sub Ribbon_CanCommit(ByVal control As Object, ByRef returnedVal As Variant)
+
+'
+'------------------------------------------------------------------------------
+'                   RIBBON: CAN THE STAGED ROWS BE COMMITTED
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Ribbon callback of the enabled state of Commit import.
+'
+' WHY THIS EXISTS
+'   The FRTB-ASA ribbon tab (src/ribbon/customUI14.xml, docs/ribbon.md) calls
+'   this procedure by name; it holds no logic.
+'
+' INPUTS
+'   control, ribbon, returnedVal and pressed are the arguments the ribbon
+'   passes.
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Returns True while idle and the statuses say the validation holds (StagingCanCommit).
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   See the module header.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-17
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' CALLBACK
+'------------------------------------------------------------------------------
+    'Do what the command asks
+        returnedVal = Not mBusy And StagingCanCommit()
+
+End Sub
+
+Public Sub Ribbon_Template(ByVal control As Object)
+
+'
+'------------------------------------------------------------------------------
+'                      RIBBON: WRITE A BLANK CSV TEMPLATE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Ribbon callback of the entries of the CSV templates menu.
+'
+' WHY THIS EXISTS
+'   The FRTB-ASA ribbon tab (src/ribbon/customUI14.xml, docs/ribbon.md) calls
+'   this procedure by name; it holds no logic.
+'
+' INPUTS
+'   control, ribbon, returnedVal and pressed are the arguments the ribbon
+'   passes.
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Calls WriteCsvTemplateAsked with the kind of the entry, its tag.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   See the module header.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-17
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' CALLBACK
+'------------------------------------------------------------------------------
+    'Do what the command asks
+        WriteCsvTemplateAsked control.Tag
+
+End Sub
+
 Public Sub ValidateInputs()
 
 '
@@ -1981,25 +2254,28 @@ Public Sub ImportDeltaCsv()
 '   Nothing
 '
 ' BEHAVIOR
-'   Calls ImportCsvAsked with the kind.
+'   Shows the press of the clicked button and does nothing more while another
+'   operation holds the workbook; then calls ImportCsvAsked with the kind.
 '
 ' ERROR POLICY
 '   None of its own: ImportCsvAsked shows an error as a message.
 '
 ' DEPENDENCIES
-'   ImportCsvAsked.
+'   PressFeedback, ButtonBlocked, ImportCsvAsked.
 '
 ' NOTES
 '   None
 '
 ' UPDATED
-'   2026-12-14
+'   2026-12-17
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' RUN
 '------------------------------------------------------------------------------
-    'Import a file of the kind
+    'Show the press, then import a file of the kind
+        PressFeedback
+        If ButtonBlocked() Then Exit Sub
         ImportCsvAsked "Delta"
 
 End Sub
@@ -2023,25 +2299,28 @@ Public Sub ImportVegaCsv()
 '   Nothing
 '
 ' BEHAVIOR
-'   Calls ImportCsvAsked with the kind.
+'   Shows the press of the clicked button and does nothing more while another
+'   operation holds the workbook; then calls ImportCsvAsked with the kind.
 '
 ' ERROR POLICY
 '   None of its own: ImportCsvAsked shows an error as a message.
 '
 ' DEPENDENCIES
-'   ImportCsvAsked.
+'   PressFeedback, ButtonBlocked, ImportCsvAsked.
 '
 ' NOTES
 '   None
 '
 ' UPDATED
-'   2026-12-14
+'   2026-12-17
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' RUN
 '------------------------------------------------------------------------------
-    'Import a file of the kind
+    'Show the press, then import a file of the kind
+        PressFeedback
+        If ButtonBlocked() Then Exit Sub
         ImportCsvAsked "Vega"
 
 End Sub
@@ -2065,25 +2344,28 @@ Public Sub ImportCurvatureCsv()
 '   Nothing
 '
 ' BEHAVIOR
-'   Calls ImportCsvAsked with the kind.
+'   Shows the press of the clicked button and does nothing more while another
+'   operation holds the workbook; then calls ImportCsvAsked with the kind.
 '
 ' ERROR POLICY
 '   None of its own: ImportCsvAsked shows an error as a message.
 '
 ' DEPENDENCIES
-'   ImportCsvAsked.
+'   PressFeedback, ButtonBlocked, ImportCsvAsked.
 '
 ' NOTES
 '   None
 '
 ' UPDATED
-'   2026-12-14
+'   2026-12-17
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' RUN
 '------------------------------------------------------------------------------
-    'Import a file of the kind
+    'Show the press, then import a file of the kind
+        PressFeedback
+        If ButtonBlocked() Then Exit Sub
         ImportCsvAsked "Curvature"
 
 End Sub
@@ -2107,25 +2389,28 @@ Public Sub ImportDrcCsv()
 '   Nothing
 '
 ' BEHAVIOR
-'   Calls ImportCsvAsked with the kind.
+'   Shows the press of the clicked button and does nothing more while another
+'   operation holds the workbook; then calls ImportCsvAsked with the kind.
 '
 ' ERROR POLICY
 '   None of its own: ImportCsvAsked shows an error as a message.
 '
 ' DEPENDENCIES
-'   ImportCsvAsked.
+'   PressFeedback, ButtonBlocked, ImportCsvAsked.
 '
 ' NOTES
 '   None
 '
 ' UPDATED
-'   2026-12-14
+'   2026-12-17
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' RUN
 '------------------------------------------------------------------------------
-    'Import a file of the kind
+    'Show the press, then import a file of the kind
+        PressFeedback
+        If ButtonBlocked() Then Exit Sub
         ImportCsvAsked "DRC"
 
 End Sub
@@ -2150,25 +2435,28 @@ Public Sub ImportDrcSecCsv()
 '   Nothing
 '
 ' BEHAVIOR
-'   Calls ImportCsvAsked with the kind.
+'   Shows the press of the clicked button and does nothing more while another
+'   operation holds the workbook; then calls ImportCsvAsked with the kind.
 '
 ' ERROR POLICY
 '   None of its own: ImportCsvAsked shows an error as a message.
 '
 ' DEPENDENCIES
-'   ImportCsvAsked.
+'   PressFeedback, ButtonBlocked, ImportCsvAsked.
 '
 ' NOTES
 '   None
 '
 ' UPDATED
-'   2026-12-14
+'   2026-12-17
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' RUN
 '------------------------------------------------------------------------------
-    'Import a file of the kind
+    'Show the press, then import a file of the kind
+        PressFeedback
+        If ButtonBlocked() Then Exit Sub
         ImportCsvAsked "DRC_SEC"
 
 End Sub
@@ -2192,30 +2480,33 @@ Public Sub ImportRraoCsv()
 '   Nothing
 '
 ' BEHAVIOR
-'   Calls ImportCsvAsked with the kind.
+'   Shows the press of the clicked button and does nothing more while another
+'   operation holds the workbook; then calls ImportCsvAsked with the kind.
 '
 ' ERROR POLICY
 '   None of its own: ImportCsvAsked shows an error as a message.
 '
 ' DEPENDENCIES
-'   ImportCsvAsked.
+'   PressFeedback, ButtonBlocked, ImportCsvAsked.
 '
 ' NOTES
 '   None
 '
 ' UPDATED
-'   2026-12-14
+'   2026-12-17
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' RUN
 '------------------------------------------------------------------------------
-    'Import a file of the kind
+    'Show the press, then import a file of the kind
+        PressFeedback
+        If ButtonBlocked() Then Exit Sub
         ImportCsvAsked "RRAO"
 
 End Sub
 
-Private Sub ImportCsvAsked(ByVal kind As String)
+Public Sub ImportCsvAsked(ByVal kind As String)
 
 '
 '------------------------------------------------------------------------------
@@ -2225,8 +2516,9 @@ Private Sub ImportCsvAsked(ByVal kind As String)
 '   Asks for a CSV file of a kind, stages it and says what happened.
 '
 ' WHY THIS EXISTS
-'   The six import commands differ by the kind only. A person confirms here, and
-'   nowhere else, that rows changed since their last load are replaced (#526).
+'   The six import commands and the Import CSV menu of the ribbon differ by the kind
+'   only. A person confirms here, and nowhere else, that rows changed since their
+'   last load are replaced (#526, #529).
 '
 ' INPUTS
 '   kind
@@ -2241,7 +2533,8 @@ Private Sub ImportCsvAsked(ByVal kind As String)
 '   its last load, asks whether to replace them, with No as the default answer: on
 '   Yes it stages the file already read, on No the rows stay. Shows the staging
 '   sheet and one message: the records staged, the first ten findings of the file,
-'   or why nothing was loaded.
+'   or why nothing was loaded. Before the message, the ribbon is asked to read the
+'   state of its commands again, as the status of the sheet changed.
 '
 ' ERROR POLICY
 '   Does not raise: an error is shown as a message. The staging sheet is then as it
@@ -2256,7 +2549,7 @@ Private Sub ImportCsvAsked(ByVal kind As String)
 '   vbExclamation + the second button as the default, and 6 is vbYes.
 '
 ' UPDATED
-'   2026-12-14
+'   2026-12-17
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -2306,6 +2599,8 @@ Private Sub ImportCsvAsked(ByVal kind As String)
     'Take the first findings, then free the records of the file
         Findings = ImportFindingsText(MAX_FINDINGS)
         ClearCsvResult
+    'The status of the sheet changed: the ribbon asks again which commands can run
+        If Not mRibbon Is Nothing Then mRibbon.Invalidate
     'Show the staging sheet and the outcome
         GoToSheet SheetName
         If Left$(Outcome, Len(RESULT_LOADED)) <> RESULT_LOADED Then
@@ -2333,6 +2628,793 @@ Failed:
         ClearCsvResult
 
 End Sub
+
+Public Function WriteCsvTemplate_Silent(ByVal kind As String, ByVal path As String) As String
+
+'
+'------------------------------------------------------------------------------
+'                 WRITE A BLANK CSV TEMPLATE WITHOUT DIALOGS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Writes the blank CSV template of a kind to a file and returns the outcome as one
+'   text, without any dialog.
+'
+' WHY THIS EXISTS
+'   Automation and the tests write a template and take the outcome as one text
+'   (#529).
+'
+' INPUTS
+'   kind
+'     Kind of file: Delta, Vega, Curvature, DRC, DRC_SEC or RRAO
+'
+'   path
+'     Full path of the file; an existing file is replaced
+'
+' RETURNS
+'   RESULT=WRITTEN; columns=N when the file was written; RESULT=FAILED; error=TEXT
+'   otherwise.
+'
+' BEHAVIOR
+'   Calls WriteCsvTemplate. The workbook is not changed.
+'
+' ERROR POLICY
+'   Does not raise: an error is returned in the outcome.
+'
+' DEPENDENCIES
+'   WriteCsvTemplate (CORE_Staging).
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-17
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.WriteCsvTemplate_Silent"
+
+    Dim Columns                 As Long         'Columns of the template
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Write the file and return its number of columns
+        On Error GoTo Failed
+        Columns = WriteCsvTemplate(kind, path)
+        WriteCsvTemplate_Silent = "RESULT=WRITTEN; columns=" & CStr(Columns)
+        Exit Function
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+Failed:
+    'Return the error as the outcome
+        WriteCsvTemplate_Silent = "RESULT=FAILED; error=" & Err.Description
+
+End Function
+
+Public Sub WriteCsvTemplateAsked(ByVal kind As String)
+
+'
+'------------------------------------------------------------------------------
+'                 ASK WHERE TO SAVE A BLANK CSV TEMPLATE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Asks where to save the blank CSV template of a kind, writes it and says what
+'   happened.
+'
+' WHY THIS EXISTS
+'   A person starts a file of their own from the header the format expects (#529).
+'
+' INPUTS
+'   kind
+'     Kind of file: Delta, Vega, Curvature, DRC, DRC_SEC or RRAO
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Does nothing in silent mode. Proposes the name APP_NAME_<kind>_template.csv; a
+'   cancelled dialog ends the command. Writes the file with WriteCsvTemplate_Silent
+'   and shows one message. The workbook is not changed.
+'
+' ERROR POLICY
+'   Does not raise: an error is shown as a message.
+'
+' DEPENDENCIES
+'   WriteCsvTemplate_Silent; APP_NAME.
+'
+' NOTES
+'   docs/csv/templates holds the same files, and docs/csv/examples a filled example
+'   of each kind.
+'
+' UPDATED
+'   2026-12-17
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.WriteCsvTemplateAsked"
+    Const RESULT_WRITTEN        As String = "RESULT=WRITTEN"    'Start of the outcome of a written file
+
+    Dim Picked                  As Variant      'Path of the file, or False when the dialog is cancelled
+    Dim Outcome                 As String       'Outcome of the write, as one text
+
+'------------------------------------------------------------------------------
+' ASK FOR THE FILE
+'------------------------------------------------------------------------------
+    'A silent run opens no dialog
+        If mSilent Then Exit Sub
+    'Ask where to save the file; a cancelled dialog ends the command
+        Picked = Application.GetSaveAsFilename(APP_NAME & "_" & kind & "_template.csv", _
+            "CSV files (*.csv), *.csv", , "Save the blank " & kind & " CSV template")
+        If VarType(Picked) = vbBoolean Then Exit Sub
+
+'------------------------------------------------------------------------------
+' WRITE THE FILE
+'------------------------------------------------------------------------------
+    'Write the file and say what happened
+        Outcome = WriteCsvTemplate_Silent(kind, CStr(Picked))
+        If Left$(Outcome, Len(RESULT_WRITTEN)) = RESULT_WRITTEN Then
+            MsgBox "The blank " & kind & " CSV template was saved as " & CStr(Picked) & ".", _
+                vbInformation, APP_NAME
+        Else
+            MsgBox "The template was not saved: " & Mid$(Outcome, InStr(1, Outcome, "error=") + 6), _
+                vbCritical, APP_NAME
+        End If
+
+End Sub
+
+Public Function ValidateStaging_Silent() As String
+
+'
+'------------------------------------------------------------------------------
+'                 VALIDATE THE STAGED ROWS WITHOUT DIALOGS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Validates the rows of every staging sheet and returns the outcome as one text,
+'   without any dialog.
+'
+' WHY THIS EXISTS
+'   Automation and the tests validate the staged rows and take the outcome as one text
+'   (#527).
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   RESULT=VALID; errors=0; warnings=W; rows=N when no staged row has an error;
+'   RESULT=INVALID; errors=K; warnings=W; rows=N; first=CODE|Sheet!Cell otherwise;
+'   RESULT=REFUSED; reason=... when another operation runs, when no row is staged and
+'   when a staged cell holds a formula;
+'   RESULT=FAILED; error=... for an error of the validation.
+'
+' BEHAVIOR
+'   Calls ExecuteStagingValidation.
+'
+' ERROR POLICY
+'   Does not raise and shows no dialog.
+'
+' DEPENDENCIES
+'   ExecuteStagingValidation.
+'
+' NOTES
+'   The validation step is docs/csv/CSV_CONTRACT.md.
+'
+' UPDATED
+'   2026-12-16
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.ValidateStaging_Silent"
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Validate the staged rows and return the outcome
+        ValidateStaging_Silent = ExecuteStagingValidation()
+
+End Function
+
+Public Sub ValidateStaging()
+
+'
+'------------------------------------------------------------------------------
+'                         VALIDATE THE STAGED ROWS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Validates the rows of every staging sheet and shows the outcome.
+'
+' WHY THIS EXISTS
+'   The second step of the import, as a command (#527).
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Shows the press of the clicked button and does nothing more while another
+'   operation holds the workbook. Runs ExecuteStagingValidation. A validation that ran
+'   shows the Log sheet and a message with the counts and the first error; a refusal or
+'   a failure is a message. A silent run shows nothing.
+'
+' ERROR POLICY
+'   None of its own: ExecuteStagingValidation does not raise.
+'
+' DEPENDENCIES
+'   PressFeedback, ButtonBlocked, ExecuteStagingValidation, OutcomeField, GoToSheet;
+'   SH_LOG (CORE_Config); APP_NAME.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-17
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.ValidateStaging"
+    Const RESULT_VALID          As String = "RESULT=VALID"      'Start of the outcome without an error
+    Const RESULT_INVALID        As String = "RESULT=INVALID"    'Start of the outcome with an error
+
+    Dim Outcome                 As String       'Outcome of the validation, as one text
+
+'------------------------------------------------------------------------------
+' VALIDATE
+'------------------------------------------------------------------------------
+    'Show the press, then validate the staged rows; a silent run shows nothing
+        PressFeedback
+        If ButtonBlocked() Then Exit Sub
+        Outcome = ExecuteStagingValidation()
+        If mSilent Then Exit Sub
+    'Show the findings, then the outcome
+        If Left$(Outcome, Len(RESULT_VALID)) = RESULT_VALID Then
+            GoToSheet SH_LOG
+            MsgBox "The staged rows are valid." & vbCrLf & _
+                "Warnings: " & OutcomeField(Outcome, "warnings") & vbCrLf & "See the Log sheet.", _
+                vbInformation, APP_NAME
+        ElseIf Left$(Outcome, Len(RESULT_INVALID)) = RESULT_INVALID Then
+            GoToSheet SH_LOG
+            MsgBox "The staged rows have errors to correct before they are committed." & vbCrLf & _
+                "Errors: " & OutcomeField(Outcome, "errors") & "   Warnings: " & OutcomeField(Outcome, "warnings") & _
+                vbCrLf & "First: " & OutcomeField(Outcome, "first") & vbCrLf & "See the Log sheet.", _
+                vbExclamation, APP_NAME
+        Else
+            MsgBox "The staged rows were not validated: " & Mid$(Outcome, InStr(1, Outcome, "=") + 1), _
+                vbCritical, APP_NAME
+        End If
+
+End Sub
+
+Private Function ExecuteStagingValidation() As String
+
+'
+'------------------------------------------------------------------------------
+'                      EXECUTE A VALIDATION OF THE STAGED ROWS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Validates the rows of every staging sheet, writing the findings to Log, with Excel
+'   prepared as for a run.
+'
+' WHY THIS EXISTS
+'   ValidateStaging and ValidateStaging_Silent share one validation, with one place that
+'   restores the Excel settings and the protection (#527).
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   The outcome of ValidateStagedRows; RESULT=REFUSED; reason=... when another operation
+'   runs or StagingRefusal gives a reason; RESULT=FAILED; error=... for an error.
+'
+' BEHAVIOR
+'   In order:
+'     - refuses, writing nothing, while another operation runs, when no row is staged
+'       and when a staged cell holds a formula
+'     - marks the workbook busy and captures the screen updating and calculation
+'       settings
+'     - opens a write window and empties the log kept in memory
+'     - logs the start, validates the staged rows (ValidateStagedRows) and logs the
+'       outcome, or the error that stopped it, and writes the lines of the log to the
+'       Log sheet (WriteLog), in both cases
+'     - closes the write window, restores the settings and marks the workbook idle
+'
+' ERROR POLICY
+'   Does not raise. The error is logged and returned.
+'
+' DEPENDENCIES
+'   SetBusy, CaptureSettings, RestoreSettings, BeginWrite, EndWrite, ResetLog,
+'   LogMessage, WriteLog; StagingRefusal, ValidateStagedRows (CORE_Staging).
+'
+' NOTES
+'   Nothing is copied to the input sheets: that is the commit (#528).
+'
+' UPDATED
+'   2026-12-16
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.ExecuteStagingValidation"
+
+    Dim SavedScreen             As Boolean       'ScreenUpdating before the validation
+    Dim SavedCalculation        As Long          'Calculation mode before the validation
+    Dim Captured                As Boolean       'True once both were read
+    Dim Opened                  As Boolean       'True once the write window is open
+    Dim Marked                  As Boolean       'True once the workbook is marked busy
+    Dim ErrorNumber             As Long          'Primary error; 0 for none
+    Dim ErrorDescription        As String        'Description of the primary error
+    Dim Refusal                 As String        'Why the validation cannot run, or empty
+    Dim Outcome                 As String        'Outcome of the validation
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Route errors to the handler
+        On Error GoTo Failed
+    'Refuse while another operation runs, and when there is nothing to judge
+        If mBusy Then
+            ExecuteStagingValidation = "RESULT=REFUSED; reason=another operation is running"
+            Exit Function
+        End If
+        Refusal = StagingRefusal()
+        If Len(Refusal) > 0 Then
+            ExecuteStagingValidation = "RESULT=REFUSED; reason=" & Refusal
+            Exit Function
+        End If
+
+'------------------------------------------------------------------------------
+' VALIDATE
+'------------------------------------------------------------------------------
+    'Mark the workbook busy and capture the Excel settings
+        SetBusy True
+        Marked = True
+        CaptureSettings SavedScreen, SavedCalculation, Captured
+    'Open the write window; the sheets are protected (#349)
+        BeginWrite
+        Opened = True
+    'Log the start and validate the staged rows
+        ResetLog
+        LogMessage "INFO", "ValidateStaging", APP_NAME & " " & APP_VERSION & " validation of the staged rows started", _
+            findingCode:="IMPORT-VALIDATION-STARTED"
+        Outcome = ValidateStagedRows()
+    'Log the outcome
+        LogMessage "INFO", "ValidateStaging", Outcome & "; nothing was copied to the input sheets", _
+            findingCode:="IMPORT-VALIDATION-FINISHED"
+    'Write the lines of the log to the Log sheet
+        WriteLog
+
+'------------------------------------------------------------------------------
+' CLEAN UP
+'------------------------------------------------------------------------------
+CleanUp:
+    'Log an error, close the window, restore the settings and mark the workbook idle
+        On Error Resume Next
+        If ErrorNumber <> 0 Then
+            Outcome = "RESULT=FAILED; error=" & ErrorDescription
+            LogMessage "ERROR", "ValidateStaging", "Error " & ErrorNumber & ": " & ErrorDescription, _
+                findingCode:="IMPORT-VALIDATION-FAILED"
+            If Opened Then WriteLog
+        End If
+        If Opened Then EndWrite
+        If Captured Then RestoreSettings SavedScreen, SavedCalculation
+        If Marked Then SetBusy False
+        On Error GoTo 0
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Return the outcome
+        ExecuteStagingValidation = Outcome
+        Exit Function
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+Failed:
+    'Capture the error and resume at the cleanup
+        ErrorNumber = Err.Number
+        ErrorDescription = Err.Description
+        Resume CleanUp
+
+End Function
+
+Public Function CommitStaging_Silent() As String
+
+'
+'------------------------------------------------------------------------------
+'                  COMMIT THE VALIDATED ROWS WITHOUT DIALOGS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Replaces the rows of the input sheets with the validated staged rows and returns
+'   the outcome as one text, without a confirmation or any other dialog.
+'
+' WHY THIS EXISTS
+'   Automation and the tests commit the staged rows and take the outcome as one text
+'   (#528).
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   RESULT=COMMITTED; delta=N; vega=N; curvature=N; drc=N; drc_sec=N; rrao=N, the rows
+'   written to each input sheet, 0 for a sheet left as it is;
+'   RESULT=REFUSED; reason=... when another operation runs, when no row is staged, when
+'   a staged cell holds a formula and when the staged rows have no current VALID
+'   validation;
+'   RESULT=FAILED; error=...; rollback=NONE, VERIFIED or FAILED: ... when the commit
+'   failed, with whether the input sheets were put back as they were.
+'
+' BEHAVIOR
+'   Calls ExecuteStagingCommit.
+'
+' ERROR POLICY
+'   Does not raise and shows no dialog.
+'
+' DEPENDENCIES
+'   ExecuteStagingCommit.
+'
+' NOTES
+'   The commit step is docs/csv/CSV_CONTRACT.md.
+'
+' UPDATED
+'   2026-12-17
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.CommitStaging_Silent"
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Commit the staged rows and return the outcome
+        CommitStaging_Silent = ExecuteStagingCommit()
+
+End Function
+
+Public Sub CommitStaging()
+
+'
+'------------------------------------------------------------------------------
+'                        COMMIT THE VALIDATED ROWS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Replaces the rows of the input sheets with the validated staged rows, after a
+'   confirmation, and shows the outcome.
+'
+' WHY THIS EXISTS
+'   The third step of the import, as a command (#528).
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Shows the press of the clicked button and does nothing more while another
+'   operation holds the workbook. Refuses with a message when CommitRefusal gives a
+'   reason. Then asks, with Cancel as the default, naming for each input sheet the rows
+'   that the staged rows replace, or that it is left as it is (CommitPlanText). Once
+'   confirmed, runs ExecuteStagingCommit and shows the outcome. A silent run commits
+'   nothing: a commit is confirmed in a dialog, which silent mode does not show;
+'   automation calls CommitStaging_Silent.
+'
+' ERROR POLICY
+'   Shows an error of the refusal in a message; ExecuteStagingCommit does not raise.
+'
+' DEPENDENCIES
+'   PressFeedback, ButtonBlocked, ExecuteStagingCommit, OutcomeField; CommitRefusal,
+'   CommitPlanText (CORE_Staging);
+'   APP_NAME.
+'
+' NOTES
+'   Undo cannot take a commit back; the staged rows stay on the staging sheets.
+'
+' UPDATED
+'   2026-12-17
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.CommitStaging"
+    Const RESULT_COMMITTED      As String = "RESULT=COMMITTED"  'Start of the outcome of a commit
+    Const RESULT_FAILED         As String = "RESULT=FAILED"     'Start of the outcome of a failed commit
+    Const BUTTONS_OK_CANCEL     As Long = 1                     'vbOKCancel
+    Const DEFAULT_SECOND        As Long = 256                   'vbDefaultButton2: Cancel is the default
+    Const ANSWER_OK             As Long = 1                     'vbOK
+
+    Dim Refusal                 As String       'Why the commit cannot run, or empty
+    Dim Outcome                 As String       'Outcome of the commit, as one text
+    Dim Rollback                As String       'Whether a failed commit was put back
+
+'------------------------------------------------------------------------------
+' REFUSE
+'------------------------------------------------------------------------------
+    'Show the press; one operation at a time; a silent run cannot confirm
+        PressFeedback
+        If ButtonBlocked() Then Exit Sub
+        If mSilent Then Exit Sub
+        On Error GoTo Failed
+        Refusal = CommitRefusal()
+        On Error GoTo 0
+        If Len(Refusal) > 0 Then
+            MsgBox "Nothing was committed: " & Refusal & "." & vbCrLf & vbCrLf & _
+                "Validate the staged rows, correct any error, then commit.", vbExclamation, APP_NAME
+            Exit Sub
+        End If
+
+'------------------------------------------------------------------------------
+' CONFIRM, COMMIT AND REPORT
+'------------------------------------------------------------------------------
+    'Ask, with Cancel as the default
+        If MsgBox("Commit replaces the rows of the input sheets with the validated staged rows:" & vbCrLf & vbCrLf & _
+            Replace(CommitPlanText(), vbLf, vbCrLf) & vbCrLf & vbCrLf & _
+            "The outputs are cleared until the next run. Undo cannot take the commit back; the staged rows stay " & _
+            "on the staging sheets." & vbCrLf & vbCrLf & "Commit?", _
+            BUTTONS_OK_CANCEL + vbExclamation + DEFAULT_SECOND, APP_NAME) <> ANSWER_OK Then Exit Sub
+    'Commit, then say what happened
+        Outcome = ExecuteStagingCommit()
+        If Left$(Outcome, Len(RESULT_COMMITTED)) = RESULT_COMMITTED Then
+            MsgBox "The staged rows were committed to the input sheets." & vbCrLf & _
+                "The outputs were cleared: press Run FRTB-ASA.", vbInformation, APP_NAME
+        ElseIf Left$(Outcome, Len(RESULT_FAILED)) = RESULT_FAILED Then
+            Rollback = OutcomeField(Outcome, "rollback")
+            If Left$(Rollback, Len("FAILED")) = "FAILED" Then
+                MsgBox "The commit failed: " & OutcomeField(Outcome, "error") & vbCrLf & vbCrLf & _
+                    "The input sheets could not be put back as they were: " & Mid$(Rollback, Len("FAILED: ") + 1) & _
+                    vbCrLf & "Check the input sheets before any run.", vbCritical, APP_NAME
+            Else
+                MsgBox "Nothing was committed: " & OutcomeField(Outcome, "error") & vbCrLf & _
+                    "The input sheets are as they were.", vbCritical, APP_NAME
+            End If
+        Else
+            MsgBox "Nothing was committed: " & Mid$(Outcome, InStr(1, Outcome, "=") + 1), vbExclamation, APP_NAME
+        End If
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+        Exit Sub
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+Failed:
+    'Say why the staged rows could not be checked
+        MsgBox "Nothing was committed: " & Err.Description, vbCritical, APP_NAME
+
+End Sub
+
+Private Function ExecuteStagingCommit() As String
+
+'
+'------------------------------------------------------------------------------
+'                     EXECUTE A COMMIT OF THE VALIDATED ROWS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Commits the validated staged rows to the input sheets, clears the outputs and
+'   writes the outcome to Log, with Excel prepared as for a run.
+'
+' WHY THIS EXISTS
+'   CommitStaging and CommitStaging_Silent share one commit, with one place that
+'   restores the Excel settings and the protection (#528).
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   The outcome of CommitStagedRows; RESULT=REFUSED; reason=... when another operation
+'   runs or CommitRefusal gives a reason; RESULT=FAILED; error=...; rollback=NONE for an
+'   error before any input sheet was written. An error after the commit returned, such
+'   as one of the clearing of the outputs, is added to its outcome as error=....
+'
+' BEHAVIOR
+'   In order:
+'     - refuses, writing nothing, while another operation runs and when CommitRefusal
+'       gives a reason: nothing staged, a formula among the staged cells, or no current
+'       VALID validation
+'     - marks the workbook busy and captures the screen updating and calculation
+'       settings
+'     - opens a write window and empties the log kept in memory
+'     - logs the start and commits (CommitStagedRows)
+'     - after a commit, and after a failed one whose rollback was not verified, clears
+'       the output sheets as Clear inputs does, so that no result is left for rows that
+'       changed; a failed commit whose input sheets were put back leaves the outputs
+'     - logs the outcome, or the error that stopped it, and writes the lines of the log
+'       to the Log sheet (WriteLog)
+'     - closes the write window, restores the settings and marks the workbook idle
+'
+' ERROR POLICY
+'   Does not raise. The error is logged and returned.
+'
+' DEPENDENCIES
+'   SetBusy, CaptureSettings, RestoreSettings, ClearResultSheets, BeginWrite, EndWrite,
+'   ResetLog, LogMessage, WriteLog; CommitRefusal, CommitStagedRows (CORE_Staging).
+'
+' NOTES
+'   The commit writes the input sheets as a person would type the rows; the next run
+'   reads them.
+'
+' UPDATED
+'   2026-12-17
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.ExecuteStagingCommit"
+    Const RESULT_COMMITTED      As String = "RESULT=COMMITTED"  'Start of the outcome of a commit
+    Const RESULTS_NOTE          As String = "No results yet: the input sheets changed with a commit of the import; " & _
+                                            "press Run FRTB-ASA."    'Note on Results after a commit
+
+    Dim SavedScreen             As Boolean       'ScreenUpdating before the commit
+    Dim SavedCalculation        As Long          'Calculation mode before the commit
+    Dim Captured                As Boolean       'True once both were read
+    Dim Opened                  As Boolean       'True once the write window is open
+    Dim Marked                  As Boolean       'True once the workbook is marked busy
+    Dim ErrorNumber             As Long          'Primary error; 0 for none
+    Dim ErrorDescription        As String        'Description of the primary error
+    Dim Refusal                 As String        'Why the commit cannot run, or empty
+    Dim Outcome                 As String        'Outcome of the commit
+    Dim Rollback                As String        'Whether a failed commit was put back
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Route errors to the handler
+        On Error GoTo Failed
+    'Refuse while another operation runs, and without a current VALID validation
+        If mBusy Then
+            ExecuteStagingCommit = "RESULT=REFUSED; reason=another operation is running"
+            Exit Function
+        End If
+        Refusal = CommitRefusal()
+        If Len(Refusal) > 0 Then
+            ExecuteStagingCommit = "RESULT=REFUSED; reason=" & Refusal
+            Exit Function
+        End If
+
+'------------------------------------------------------------------------------
+' COMMIT
+'------------------------------------------------------------------------------
+    'Mark the workbook busy and capture the Excel settings
+        SetBusy True
+        Marked = True
+        CaptureSettings SavedScreen, SavedCalculation, Captured
+    'Open the write window; the sheets are protected (#349)
+        BeginWrite
+        Opened = True
+    'Log the start and commit the staged rows
+        ResetLog
+        LogMessage "INFO", "CommitStaging", APP_NAME & " " & APP_VERSION & " commit of the staged rows started", _
+            findingCode:="IMPORT-COMMIT-STARTED"
+        Outcome = CommitStagedRows()
+    'Clear the outputs when an input sheet may have changed, and log the outcome
+        If Left$(Outcome, Len(RESULT_COMMITTED)) = RESULT_COMMITTED Then
+            ClearResultSheets RESULTS_NOTE, False
+            LogMessage "INFO", "CommitStaging", Outcome & "; the outputs were cleared", _
+                findingCode:="IMPORT-COMMIT-FINISHED"
+        Else
+            Rollback = OutcomeField(Outcome, "rollback")
+            If Len(Rollback) > 0 And Rollback <> "NONE" And Rollback <> "VERIFIED" Then ClearResultSheets RESULTS_NOTE, True
+            LogMessage "ERROR", "CommitStaging", "The commit failed: " & Outcome, findingCode:="IMPORT-COMMIT-FAILED"
+        End If
+    'Write the lines of the log to the Log sheet
+        WriteLog
+
+'------------------------------------------------------------------------------
+' CLEAN UP
+'------------------------------------------------------------------------------
+CleanUp:
+    'Log an error, close the window, restore the settings and mark the workbook idle
+        On Error Resume Next
+        If ErrorNumber <> 0 Then
+            If Len(Outcome) = 0 Then
+                Outcome = "RESULT=FAILED; error=" & ErrorDescription & "; rollback=NONE"
+            Else
+                Outcome = Outcome & "; error=" & ErrorDescription
+            End If
+            LogMessage "ERROR", "CommitStaging", "The commit failed: " & Outcome, findingCode:="IMPORT-COMMIT-FAILED"
+            If Opened Then WriteLog
+        End If
+        If Opened Then EndWrite
+        If Captured Then RestoreSettings SavedScreen, SavedCalculation
+        If Marked Then SetBusy False
+        On Error GoTo 0
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Return the outcome
+        ExecuteStagingCommit = Outcome
+        Exit Function
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+Failed:
+    'Capture the error and resume at the cleanup
+        ErrorNumber = Err.Number
+        ErrorDescription = Err.Description
+        Resume CleanUp
+
+End Function
+
+Private Function OutcomeField(ByVal outcome As String, ByVal fieldName As String) As String
+
+'
+'------------------------------------------------------------------------------
+'                      READ A FIELD OF AN OUTCOME LINE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the value of a field of an outcome line such as
+'   RESULT=INVALID; errors=2; first=CODE|Sheet!A1.
+'
+' WHY THIS EXISTS
+'   The message of a command shows the counts of the outcome its silent twin returns.
+'
+' INPUTS
+'   outcome
+'     Outcome line, fields separated by "; "
+'
+'   fieldName
+'     Name of the field, without the equals sign
+'
+' RETURNS
+'   The value, or an empty text when the field is absent.
+'
+' BEHAVIOR
+'   Splits the line on "; " and returns the text after the first equals sign of the
+'   field with that name.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-16
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.OutcomeField"
+
+    Dim Fields                  As Variant      'Fields of the line
+    Dim FieldIndex              As Long         'Field being compared
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Find the field by its name
+        Fields = Split(outcome, "; ")
+        For FieldIndex = LBound(Fields) To UBound(Fields)
+            If Left$(CStr(Fields(FieldIndex)), Len(fieldName) + 1) = fieldName & "=" Then
+                OutcomeField = Mid$(CStr(Fields(FieldIndex)), Len(fieldName) + 2)
+                Exit Function
+            End If
+        Next FieldIndex
+
+End Function
 
 Public Sub GoToSheet(ByVal sheetName As String)
 

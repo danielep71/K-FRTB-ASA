@@ -9,6 +9,12 @@ docs/contracts.json, so the columns of a file are the columns of its input
 sheet, in the same order and with the same keys. Run without arguments, the
 module checks that the file is current; with --write it writes it.
 
+docs/csv/templates holds the blank template of each kind, its header line
+alone, as the CSV templates command of the workbook writes it, and
+docs/csv/examples a filled example of each kind: the sample portfolio of the
+input sheets of src/workbook/FRTB_Template.xlsx (#529). They are written and
+checked with the contract.
+
 read_bytes is the reference reader: it returns the findings of a file and the
 raw text of its records. The VBA reader must return exactly the same findings.
 It checks the form of every field (encoding, quoting, header, numbers, codes
@@ -20,6 +26,8 @@ to the validation of the staged rows, with the codes the run logs.
 from __future__ import annotations
 
 import argparse
+import csv
+import io
 import json
 import math
 import re
@@ -31,6 +39,12 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 CONTRACTS = ROOT / "docs" / "contracts.json"
 OUTPUT = ROOT / "docs" / "csv" / "contract.json"
+TEMPLATE_BOOK = ROOT / "src" / "workbook" / "FRTB_Template.xlsx"
+TEMPLATES = ROOT / "docs" / "csv" / "templates"
+EXAMPLES = ROOT / "docs" / "csv" / "examples"
+APP_NAME = "K-FRTB-ASA"
+# The tables of the input sheets: the header in row 5 and the rows from row 6, from column C
+SHEET_HEADER_ROW, SHEET_FIRST_COLUMN = 5, 3
 
 # One file per input sheet, in the order of the workbook
 FILES = (("Delta", "In_Delta"), ("Vega", "In_Vega"), ("Curvature", "In_Curvature"),
@@ -94,6 +108,17 @@ FAILURES: list[dict[str, str]] = [
      "message": "{sheet} did not keep the value of CSV line {line}, column {column}, as the text of the file"},
     {"when": "A test asked the next write of a staging sheet to fail; the rows of before are put back",
      "message": "A test asked this write of a staging sheet to fail"},
+    {"when": "A committed cell does not read back as the value written; every input sheet written is put back",
+     "message": "{cell} does not read as it was written"},
+    {"when": "A row below the committed rows still holds a value or a formula; every input sheet written is put back",
+     "message": "{sheet}: a row below the committed rows still holds a value or a formula"},
+    {"when": "A test asked the next commit to fail after its first write; the input sheet written is put back",
+     "message": "A test asked this commit to fail after its first write"},
+    {"when": "A test asked the read-back of the next commit to find a difference; every input sheet written is put "
+             "back",
+     "message": "A test asked the read-back of {sheet} to find a difference"},
+    {"when": "A test asked the write-back of a failed commit to fail; the rollback field of the outcome says so",
+     "message": "A test asked this write-back to fail"},
 ]
 
 NUMBER_FORM = re.compile(r"-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?")
@@ -446,9 +471,56 @@ def read_file(path: Path, kind: str, contract: dict[str, Any] | None = None) -> 
     return read_bytes(path.read_bytes(), kind, contract)
 
 
+def template_text(contract: dict[str, Any], kind: str) -> str:
+    """The blank template of a kind: the names of its columns, separated by semicolons, and a line feed."""
+    return ";".join(column["name"] for column in file_spec(contract, kind)["columns"]) + "\n"
+
+
+def _field_text(value: object) -> str:
+    """A value of an input sheet as the text of a CSV field."""
+    if value is None:
+        return ""
+    if isinstance(value, bool):
+        return "TRUE" if value else "FALSE"
+    if isinstance(value, float):
+        return str(int(value)) if value.is_integer() and abs(value) < 1e15 else repr(value)
+    return str(value)
+
+
+def example_text(contract: dict[str, Any], kind: str, book: Any) -> str:
+    """The example of a kind: the template, then the rows of the sample on its input sheet."""
+    spec = file_spec(contract, kind)
+    columns = spec["columns"]
+    sheet = book[spec["sheet"]]
+    header = [sheet.cell(SHEET_HEADER_ROW, SHEET_FIRST_COLUMN + i).value for i in range(len(columns))]
+    if header != [column["sheet_header"] for column in columns]:
+        raise ValueError(f"{spec['sheet']}: the header of the sheet is not the one of the contract: {header}")
+    out = io.StringIO()
+    writer = csv.writer(out, delimiter=";", lineterminator="\n")
+    writer.writerow(column["name"] for column in columns)
+    for row in sheet.iter_rows(min_row=SHEET_HEADER_ROW + 1, min_col=SHEET_FIRST_COLUMN,
+                               max_col=SHEET_FIRST_COLUMN + len(columns) - 1, values_only=True):
+        if row[0] not in (None, ""):
+            writer.writerow(_field_text(value) for value in row)
+    return out.getvalue()
+
+
+def sample_files(contract: dict[str, Any]) -> dict[Path, str]:
+    """The templates and the examples, by path."""
+    import openpyxl
+
+    book = openpyxl.load_workbook(TEMPLATE_BOOK, data_only=True)
+    files: dict[Path, str] = {}
+    for kind, _ in FILES:
+        files[TEMPLATES / f"{APP_NAME}_{kind}_template.csv"] = template_text(contract, kind)
+        files[EXAMPLES / f"{APP_NAME}_{kind}_example.csv"] = example_text(contract, kind, book)
+    return files
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--write", action="store_true", help="write docs/csv/contract.json")
+    parser.add_argument("--write", action="store_true",
+                        help="write docs/csv/contract.json, the templates and the examples")
     parser.add_argument("--read", nargs=2, metavar=("KIND", "FILE"), help="print the findings of a file")
     args = parser.parse_args(argv)
     if args.read:
@@ -458,17 +530,27 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{finding.text()}  {finding.message}")
         print(f"accepted={result.accepted} readable={result.readable} records={len(result.records)}")
         return 0 if result.accepted else 1
-    expected = contract_text(build_contract(json.loads(CONTRACTS.read_text(encoding="utf-8"))))
+    contract = build_contract(json.loads(CONTRACTS.read_text(encoding="utf-8")))
+    files = {OUTPUT: contract_text(contract), **sample_files(contract)}
     if args.write:
-        OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-        OUTPUT.write_text(expected, encoding="utf-8", newline="\n")
-        print(f"Wrote {OUTPUT.relative_to(ROOT).as_posix()}")
+        for folder in (TEMPLATES, EXAMPLES):
+            folder.mkdir(parents=True, exist_ok=True)
+            for old in folder.glob("*.csv"):
+                if old not in files:
+                    old.unlink()
+        for path, text in files.items():
+            path.write_text(text, encoding="utf-8", newline="\n")
+            print(f"Wrote {path.relative_to(ROOT).as_posix()}")
         return 0
-    if not OUTPUT.is_file() or OUTPUT.read_text(encoding="utf-8") != expected:
-        print(f"{OUTPUT.relative_to(ROOT).as_posix()} is not current: run python tools/csv_contract.py --write",
-              file=sys.stderr)
+    stale = [path for path, text in files.items()
+             if not path.is_file() or path.read_bytes() != text.encode("utf-8")]
+    stale += [path for folder in (TEMPLATES, EXAMPLES) for path in sorted(folder.glob("*")) if path not in files]
+    if stale:
+        names = ", ".join(path.relative_to(ROOT).as_posix() for path in stale)
+        print(f"{names}: not current: run python tools/csv_contract.py --write", file=sys.stderr)
         return 1
-    print(f"PASS: {OUTPUT.relative_to(ROOT).as_posix()} matches docs/contracts.json")
+    print(f"PASS: {OUTPUT.relative_to(ROOT).as_posix()}, the templates and the examples match docs/contracts.json "
+          "and the template workbook")
     return 0
 
 

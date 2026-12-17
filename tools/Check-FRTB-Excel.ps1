@@ -29,6 +29,11 @@
     5. builds the workbook from source with the regression test, and the
        template from source, and records the SHA-256 of that template and of
        the committed one, with their differences (tools\compare_templates.py);
+       then the ribbon tab (#353) and the CSV import (#529): in a copy of the
+       development workbook, the example files of docs\csv\examples are
+       staged, validated and committed after Clear inputs, a run must give the
+       sample total, and the templates the workbook writes must equal
+       docs\csv\templates;
     6. when you answered Y in step 2, checks the build's Trust Center error
        path: it turns the VBA project access off for one build and restores
        your setting as it was. When a group policy sets the access, it reports
@@ -70,8 +75,9 @@
 .PARAMETER Quick
     The quick profile: one development build with the regression test, then
     the acceptance checks. It leaves out the production build, the round
-    trips, the pictures, the build from source and as a template, the Trust
-    Center check and the synchronization, which the summary lists as NOT_RUN.
+    trips, the pictures, the build from source and as a template, the ribbon
+    tab, the CSV import, the Trust Center check and the synchronization, which
+    the summary lists as NOT_RUN.
     It asks nothing: with the VBA project access off it stops with exit code 2.
     It is for a change to the workbook's sheets, not evidence: record a full
     run before an integration.
@@ -130,6 +136,10 @@ $sheetPictureColumns = 26
 $pictureAttempts = 4
 $amountTolerance = 0.01
 $script:results = New-Object System.Collections.Generic.List[object]
+# Instances that had not ended ten seconds after Quit, until they end (#571)
+$script:lateQuits = New-Object System.Collections.Generic.List[object]
+# Each Excel the script started and each collection of Close-Excel, with its time
+$script:comEvents = New-Object System.Collections.Generic.List[object]
 
 function Get-Timestamp {
     $now = [DateTimeOffset]::Now
@@ -158,9 +168,11 @@ function Stop-NotStarted {
 }
 
 function Release-Com {
+    # Every reference the wrapper holds, not one: the same sheet read twice
+    # is one wrapper that counts two (#514)
     param($Object)
     if ($null -ne $Object) {
-        try { [void][System.Runtime.InteropServices.Marshal]::ReleaseComObject($Object) } catch { }
+        try { [void][System.Runtime.InteropServices.Marshal]::FinalReleaseComObject($Object) } catch { }
     }
 }
 
@@ -276,6 +288,8 @@ function New-Excel {
     # A new Excel instance; Low enables the macros of the workbooks it opens
     # for this instance only, ForceDisable runs none
     param([int]$Security)
+    $null = Write-LateQuits
+    $script:comEvents.Add([pscustomobject]@{ What = 'Excel started'; At = Get-Date })
     $excel = New-Object -ComObject Excel.Application
     $excel.DisplayAlerts = $false
     $excel.AutomationSecurity = $Security
@@ -283,12 +297,94 @@ function New-Excel {
     return $excel
 }
 
+function Get-ExcelProcessId {
+    # The process of an Excel instance, from its main window; 0 when unknown
+    param($Excel)
+    if ($null -eq $Excel) { return 0 }
+    try {
+        if (-not ('KFrtbAsa.ExcelWindow' -as [type])) {
+            Add-Type -Namespace KFrtbAsa -Name ExcelWindow -MemberDefinition `
+                '[DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);'
+        }
+        $processId = [uint32]0
+        [void][KFrtbAsa.ExcelWindow]::GetWindowThreadProcessId([IntPtr][long]$Excel.Hwnd, [ref]$processId)
+        return [int]$processId
+    } catch {
+        return 0
+    }
+}
+
+function Write-LateQuits {
+    # An instance that had not ended ten seconds after Quit: when it ended,
+    # by its Exited event, and what the script did last before that, to find
+    # what kept it alive (#571). A diagnostic only: it never stops the check
+    try {
+        foreach ($late in $script:lateQuits.ToArray()) {
+            $process = $late.Process
+            if (-not $process.HasExited) { $late.Seen = Get-Date; continue }
+            $event = @(Get-Event -SourceIdentifier $late.Source -ErrorAction SilentlyContinue) | Select-Object -First 1
+            # Only what happened between the Quit and the exit can have ended it;
+            # without the exit event, the exit is known only to have come before now
+            if ($null -ne $event) {
+                $exit = $event.TimeGenerated
+                $ended = 'at ' + $exit.ToString('HH:mm:ss.fff') + (' ({0:0.0} s after Quit)' -f ($exit - $late.Quit).TotalSeconds)
+            } else {
+                $exit = Get-Date
+                $ended = 'between ' + $late.Seen.ToString('HH:mm:ss.fff') + ' and ' + $exit.ToString('HH:mm:ss.fff')
+            }
+            $before = 'none'
+            foreach ($com in $script:comEvents) {
+                if ($com.At -gt $late.Quit -and $com.At -le $exit) { $before = $com.What + ' at ' + $com.At.ToString('HH:mm:ss.fff') }
+            }
+            Write-Log "EXCEL_QUIT_LATE=$($late.Stage), process $($process.Id) ended $ended; Quit at $($late.Quit.ToString('HH:mm:ss.fff')); last COM event of the script before the exit: $before"
+            Unregister-Event -SourceIdentifier $late.Source -ErrorAction SilentlyContinue
+            Remove-Event -SourceIdentifier $late.Source -ErrorAction SilentlyContinue
+            [void]$script:lateQuits.Remove($late)
+        }
+    } catch {
+        Write-Log "EXCEL_QUIT_LATE=not followed further: $($_.Exception.Message) (line $($_.InvocationInfo.ScriptLineNumber))"
+        $script:lateQuits.Clear()
+    }
+}
+
 function Close-Excel {
-    param($Excel, $Workbook)
-    if ($null -ne $Workbook) { try { $Workbook.Close($false) } catch { }; Release-Com $Workbook }
-    if ($null -ne $Excel) { try { $Excel.Quit() } catch { }; Release-Com $Excel }
+    # Close the workbook and quit Excel. The process ends only once nothing
+    # holds a COM object of it: a sheet or a cell that a variable of this
+    # script still held kept the instance open after Quit (#514). Only one
+    # Excel at a time runs inside this script, so every COM object a script
+    # variable holds is of the one that closes, and all are released. An
+    # instance still running ten seconds later is logged with its stage and
+    # followed until it ends (#571); the end of the run closes it (#509)
+    param($Excel, $Workbook, [string]$Stage)
+    $null = Write-LateQuits
+    $processId = Get-ExcelProcessId $Excel
+    if ($null -ne $Workbook) { try { $Workbook.Close($false) } catch { } }
+    if ($null -ne $Excel) { try { $Excel.Quit() } catch { } }
+    $quitAt = Get-Date
+    Release-Com $Workbook
+    Release-Com $Excel
+    foreach ($variable in @(Get-Variable -Scope Script | Where-Object { $_.Value -is [System.__ComObject] })) {
+        Release-Com $variable.Value
+        $variable.Value = $null
+    }
+    # Twice: a wrapper whose finalizer runs in the first pass is collected in the second
     [System.GC]::Collect()
     [System.GC]::WaitForPendingFinalizers()
+    [System.GC]::Collect()
+    [System.GC]::WaitForPendingFinalizers()
+    $script:comEvents.Add([pscustomobject]@{ What = "collection after $Stage"; At = Get-Date })
+    if ($processId -gt 0) {
+        $process = Get-Process -Id $processId -ErrorAction SilentlyContinue
+        if ($null -ne $process -and -not $process.WaitForExit(10000)) {
+            Write-Log "EXCEL_NOT_QUIT=$Stage, process $processId still running ten seconds after Quit"
+            $source = "K-FRTB-ASA-ExcelExited-$processId"
+            try {
+                $process.EnableRaisingEvents = $true
+                [void](Register-ObjectEvent -InputObject $process -EventName Exited -SourceIdentifier $source)
+            } catch { }
+            $script:lateQuits.Add([pscustomobject]@{ Stage = $Stage; Process = $process; Quit = $quitAt; Seen = Get-Date; Source = $source })
+        }
+    }
 }
 
 function Invoke-Macro {
@@ -384,6 +480,15 @@ function Get-ExpectedTotal {
         if ([string]$ws.Cells.Item($r, 3).Value2 -eq 'TOTAL') { return [double]$ws.Cells.Item($r, 4).Value2 }
     }
     throw 'Test_Expected has no TOTAL row'
+}
+
+function Get-StagingStatuses {
+    # The status in D8 of the staging sheet of each kind, as one text: the single status
+    # when all of them have it, else each sheet with its status
+    param($Workbook, [string[]]$Kinds)
+    $statuses = @($Kinds | ForEach-Object { [string]$Workbook.Worksheets.Item("Import_$_").Range('D8').Value2 })
+    if (@($statuses | Select-Object -Unique).Count -eq 1) { return $statuses[0] }
+    return (@(for ($i = 0; $i -lt $Kinds.Count; $i++) { "Import_$($Kinds[$i])=$($statuses[$i])" }) -join ', ')
 }
 
 function Export-SheetPicture {
@@ -574,7 +679,7 @@ try {
     $probe = New-Object -ComObject Excel.Application
     $excelVersion = [string]$probe.Version
     Write-Log "EXCEL=$excelVersion $([string]$probe.Build)"
-    Close-Excel $probe $null
+    Close-Excel $probe $null 'EXCEL_VERSION'
 } catch {
     Stop-NotStarted "Excel could not be started: $($_.Exception.Message)"
 }
@@ -705,12 +810,12 @@ try {
     } catch {
         Add-Result 'ACCEPTANCE' 'FAIL' "stopped: $($_.Exception.Message)"
     } finally {
-        Close-Excel $excel $workbook
+        Close-Excel $excel $workbook 'ACCEPTANCE'
     }
 
     # The full profile only: the pictures, the builds, the Trust Center check and the synchronization
     if ($Quick) {
-        Add-Result 'NOT_RUN_IN_QUICK' 'NOT_RUN' 'production build, round trips, pictures, builds from source and as a template, ribbon tab, Trust Center check, synchronization'
+        Add-Result 'NOT_RUN_IN_QUICK' 'NOT_RUN' 'production build, round trips, pictures, builds from source and as a template, ribbon tab, CSV import, Trust Center check, synchronization'
     }
     if (-not $Quick) {
     # Pictures of the states #85 and #203 are about, for the record
@@ -741,7 +846,7 @@ try {
     } catch {
         Add-Result 'PICTURES' 'FAIL' "stopped: $($_.Exception.Message)"
     } finally {
-        Close-Excel $excel $workbook
+        Close-Excel $excel $workbook 'PICTURES'
     }
 
     # Every sheet, before and after a sample run, for the review of #206.
@@ -772,7 +877,7 @@ try {
     } catch {
         Add-Result 'SHEET_PICTURES' 'FAIL' "stopped: $($_.Exception.Message)"
     } finally {
-        Close-Excel $excel $workbook
+        Close-Excel $excel $workbook 'SHEET_PICTURES'
     }
 
     # ------------------------------------------------------------ 3. builds
@@ -889,7 +994,7 @@ try {
         } catch {
             Add-Result 'RIBBON_CALLBACKS' 'FAIL' "stopped: $($_.Exception.Message)"
         } finally {
-            Close-Excel $excel $workbook
+            Close-Excel $excel $workbook 'RIBBON_CALLBACKS'
         }
         if (Test-Path -LiteralPath $savedCopy) {
             $check = Test-RibbonPart $savedCopy $ribbonIds $ribbonImages
@@ -925,6 +1030,78 @@ try {
         Add-Result 'RIBBON_SYNC' $(if ($code -eq 0 -and $check.Ok) { 'PASS' } else { 'FAIL' }) "exit code $code; $($check.Detail)"
     }
     Add-Result 'RIBBON_TAB_SHOWN' 'NOT_RUN' 'the tab on the screen and a click on each command need a person: see docs/ribbon.md'
+
+    # ------------------------------------------------------ 3c. CSV import
+    # The three steps of the CSV import (#526, #527, #528) on the example files of docs\csv\examples, through
+    # the procedures the ribbon and the buttons of the staging sheets call (#529): after Clear inputs, each file
+    # is staged, the staged rows are validated and committed, and a run must give the total of the sample. The
+    # statuses the commands are enabled by are read on each staging sheet. Then the workbook writes the blank
+    # template of each kind, which must be the file of docs\csv\templates byte for byte. The file dialogs and
+    # the confirmation of the commit need a person.
+    Assert-TimeLeft
+    Write-Host '== CSV import: the example files'
+    $copy = Join-Path $script:bundle 'csv-import.xlsm'
+    Copy-Item -LiteralPath $development -Destination $copy -Force
+    $csvKinds = @('Delta', 'Vega', 'Curvature', 'DRC', 'DRC_SEC', 'RRAO')
+    $templateOut = Join-Path $script:bundle 'csv-templates'
+    [void](New-Item -ItemType Directory -Path $templateOut -Force)
+    $excel = $null; $workbook = $null
+    try {
+        $excel = New-Excel $msoAutomationSecurityLow
+        $workbook = $excel.Workbooks.Open($copy)
+        $expectedTotal = Get-ExpectedTotal $workbook
+        [void](Invoke-Macro $excel $workbook 'M_Main.ClearInputs')
+        $imported = 0
+        $outcomes = New-Object System.Collections.Generic.List[string]
+        foreach ($kind in $csvKinds) {
+            $file = Join-Path $repoRoot "docs\csv\examples\K-FRTB-ASA_$($kind)_example.csv"
+            $outcome = [string](Invoke-Macro $excel $workbook 'M_Main.ImportCsv_Silent' @($kind, $file))
+            if ($outcome.StartsWith('RESULT=LOADED;') -and $outcome.EndsWith('findings=0')) { $imported++ } else { $outcomes.Add("$($kind): $outcome") }
+        }
+        $afterImport = Get-StagingStatuses $workbook $csvKinds
+        $validation = [string](Invoke-Macro $excel $workbook 'M_Main.ValidateStaging_Silent')
+        $afterValidation = Get-StagingStatuses $workbook $csvKinds
+        $commit = [string](Invoke-Macro $excel $workbook 'M_Main.CommitStaging_Silent')
+        $afterCommit = Get-StagingStatuses $workbook $csvKinds
+        [void](Invoke-Macro $excel $workbook 'M_Main.RunFRTB_Silent')
+        $total = [double](Invoke-Macro $excel $workbook 'M_Main.OutSummaryValue' @('TOTAL'))
+        $totalFound = ($expectedTotal -gt 0) -and ([math]::Abs($total - $expectedTotal) -lt $amountTolerance)
+        $stepsOk = ($imported -eq $csvKinds.Count) -and ($afterImport -eq 'LOADED') -and
+                   $validation.StartsWith('RESULT=VALID;') -and ($afterValidation -eq 'VALID') -and
+                   $commit.StartsWith('RESULT=COMMITTED;') -and ($afterCommit -eq 'COMMITTED')
+        $detail = "imported $imported of $($csvKinds.Count) without a finding; statuses after the import: $afterImport; " +
+                  "validation: $validation, then $afterValidation; commit: $commit, then $afterCommit; " +
+                  ('total {0:N2} against the sample total {1:N2}' -f $total, $expectedTotal)
+        if ($outcomes.Count -gt 0) { $detail += '; ' + ($outcomes -join '; ') }
+        Add-Result 'CSV_IMPORT' $(if ($stepsOk -and $totalFound) { 'PASS' } else { 'FAIL' }) $detail
+        try {
+            $sameTemplates = 0
+            $differences = New-Object System.Collections.Generic.List[string]
+            foreach ($kind in $csvKinds) {
+                $name = "K-FRTB-ASA_$($kind)_template.csv"
+                $written = Join-Path $templateOut $name
+                $outcome = [string](Invoke-Macro $excel $workbook 'M_Main.WriteCsvTemplate_Silent' @($kind, $written))
+                $committed = Join-Path $repoRoot "docs\csv\templates\$name"
+                if ($outcome.StartsWith('RESULT=WRITTEN;') -and (Test-Path -LiteralPath $written) -and
+                    ([Convert]::ToBase64String([System.IO.File]::ReadAllBytes($written)) -eq
+                     [Convert]::ToBase64String([System.IO.File]::ReadAllBytes($committed)))) {
+                    $sameTemplates++
+                } else {
+                    $differences.Add("$($kind): $outcome")
+                }
+            }
+            $detail = "$sameTemplates of $($csvKinds.Count) templates written by the workbook equal docs\csv\templates"
+            if ($differences.Count -gt 0) { $detail += '; ' + ($differences -join '; ') }
+            Add-Result 'CSV_TEMPLATES' $(if ($sameTemplates -eq $csvKinds.Count) { 'PASS' } else { 'FAIL' }) $detail
+        } catch {
+            Add-Result 'CSV_TEMPLATES' 'FAIL' "stopped: $($_.Exception.Message)"
+        }
+    } catch {
+        Add-Result 'CSV_IMPORT' 'FAIL' "stopped: $($_.Exception.Message)"
+    } finally {
+        Close-Excel $excel $workbook 'CSV_IMPORT'
+    }
+    Add-Result 'CSV_IMPORT_DIALOGS' 'NOT_RUN' 'the file dialogs, the confirmation of the commit and the enabled state of the commands on the screen need a person: see docs/ribbon.md'
 
     # ------------------------------------------------- 4. Trust Center path
     if ($access.Policy) {
@@ -965,7 +1142,7 @@ try {
             $excel = New-Excel $msoAutomationSecurityForceDisable
             $workbook = $excel.Workbooks.Open($copy, 0, $true)
             $calculationBefore = [int]$excel.Calculation
-        } finally { Close-Excel $excel $workbook }
+        } finally { Close-Excel $excel $workbook "SYNC_$($mode.ToUpperInvariant()) (calculation mode before)" }
         $code = Invoke-Tool "sync-$($mode.ToLowerInvariant()).log" @('-File', 'tools\Sync-FRTB-VBA.ps1',
                             '-WorkbookPath', $copy, '-RepoRoot', $repoRoot, '-Mode', $mode)
         $excel = $null; $workbook = $null
@@ -988,7 +1165,7 @@ try {
             Add-Result "SYNC_$($mode.ToUpperInvariant())" $(if ($ok) { 'PASS' } else { 'FAIL' }) $detail
         } catch {
             Add-Result "SYNC_$($mode.ToUpperInvariant())" 'FAIL' "exit code $code; check stopped: $($_.Exception.Message)"
-        } finally { Close-Excel $excel $workbook }
+        } finally { Close-Excel $excel $workbook "SYNC_$($mode.ToUpperInvariant())" }
     }
 
     Assert-TimeLeft
@@ -1011,7 +1188,7 @@ try {
         $stamp = (Get-Item -LiteralPath $copy).LastWriteTimeUtc
         $code = Invoke-Tool 'sync-failure.log' @('-File', 'tools\Sync-FRTB-VBA.ps1', '-WorkbookPath', $copy,
                                                 '-RepoRoot', $repoRoot, '-Mode', 'Development')
-    } finally { Close-Excel $locker $locked }
+    } finally { Close-Excel $locker $locked 'SYNC_FAILURE' }
     $safety = @(Get-ChildItem -LiteralPath $syncDir -Filter 'sync-development.pre-vba-sync.*.xlsm' -ErrorAction SilentlyContinue)
     $unchanged = ((Get-Item -LiteralPath $copy).LastWriteTimeUtc -eq $stamp)
     $ok = ($code -eq 1) -and ($safety.Count -ge 1) -and $unchanged
@@ -1048,7 +1225,7 @@ try {
     }
     } # end of the full profile
 } catch {
-    Add-Result 'RUN' 'FAIL' "stopped: $($_.Exception.Message)"
+    Add-Result 'RUN' 'FAIL' "stopped at line $($_.InvocationInfo.ScriptLineNumber): $($_.Exception.Message)"
 } finally {
     if ($printerChanged) {
         if ($printerBefore -and (Set-DefaultPrinter $printerBefore)) {
@@ -1060,6 +1237,10 @@ try {
     Stop-Job $watchdog -ErrorAction SilentlyContinue
     Remove-Job $watchdog -Force -ErrorAction SilentlyContinue
     # No Excel of the run outlives it (#509)
+    $null = Write-LateQuits
+    foreach ($late in $script:lateQuits.ToArray()) {
+        Write-Log "EXCEL_QUIT_LATE=$($late.Stage), process $($late.Process.Id) still running at the end of the run"
+    }
     try {
         $closedAtEnd = Stop-ExcelLeftOpen $excelBefore
         if ($closedAtEnd -gt 0) { Write-Log "EXCEL_LEFT_OPEN=$closedAtEnd, closed at the end of the run" }

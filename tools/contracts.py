@@ -17,7 +17,8 @@ committed template, and writes them as docs/contracts.md:
   are those the template shows and the loaders of CORE_Params read, and the
   message of every error src/modules raises is a rule that stops the run, in
   both directions;
-* every procedure and reference function a contract names exists.
+* every procedure and reference function a contract names exists, and so does
+  every entry point of the CSV import the document lists (#529).
 
 What a sheet or a table accepts and rejects at run time is not read from the
 source: the examples of the contract run through the engine and the reference
@@ -42,6 +43,7 @@ import traceability
 
 ROOT = Path(__file__).resolve().parents[1]
 CONTRACTS = "docs/contracts.json"
+CSV_CONTRACT = "docs/csv/contract.json"
 DOCUMENT = "docs/contracts.md"
 CONFIG = "CORE_Config"
 HEADER_ROW = 5
@@ -70,7 +72,7 @@ CELL_RULE = {
 PARAMETER_TYPE_TEXT = TYPE_TEXT | {"value": "Value", "list": "List"}
 KEY_TYPES = ("number", "flag", "code", "list")
 KIND_TEXT = {"key-value": "A `Code | Value` table", "table": "A table", "matrix": "A matrix", "list": "A list"}
-ORIGINS = ("SBM", "DRC", "RRAO", "PARAM", "RUN")
+ORIGINS = ("SBM", "DRC", "RRAO", "PARAM", "RUN", "IMPORT")
 CODE = re.compile(r"[A-Z]+(-[A-Z0-9]+)+")
 PLACEHOLDER = re.compile(r"\{[^{}]*\}")
 STRING = re.compile(r'"((?:[^"]|"")*)"')
@@ -99,6 +101,24 @@ PARAMETER_COLUMN_KEYS = ("caption", "type", "unit", "accepts", "read")
 PARAMETER_KEY_KEYS = ("key", "type", "unit", "required", "default", "accepts")
 STOP_KEYS = ("procedure", "when", "messages", "cases")
 LOGGED_KEYS = ("level", "source", "message", "reference", "code", "field")
+# The steps of the CSV import (#529): the step, the command of the workbook, the procedure without a dialog and
+# what the step writes
+IMPORT_ENTRIES = (
+    ("Import", "**Import CSV** on the ribbon, one entry per kind; **Import Delta file** to **Import RRAO file** on "
+     "the `Import_` sheet of the kind",
+     "ImportCsv_Silent", "(kind, path)",
+     "The staging sheet of the kind, after the file was read with no structural finding; the input sheets stay "
+     "as they are"),
+    ("Validate", "**Validate staging**, on the ribbon and on every `Import_` sheet", "ValidateStaging_Silent", "()",
+     "The status of every staging sheet with rows and the `Log` (`IMPORT-VALIDATION-*`); nothing reaches the "
+     "input sheets"),
+    ("Commit", "**Commit import**, on the ribbon and on every `Import_` sheet, after a confirmation",
+     "CommitStaging_Silent", "()",
+     "The rows of the input sheets of the staged kinds, all or nothing, their statuses and the `Log` "
+     "(`IMPORT-COMMIT-*`); the outputs are cleared"),
+    ("Template", "**CSV templates** on the ribbon, one entry per kind", "WriteCsvTemplate_Silent", "(kind, path)",
+     "A file with the header line of the kind; the workbook is not changed"),
+)
 
 
 # --------------------------------------------------------------------------
@@ -940,7 +960,14 @@ def validate(data: dict[str, Any], known: dict[str, Any]) -> list[str]:
     if errors:
         return errors
     return (name_errors(data, known) + finding_errors(data, known["bodies"]) + header_errors(data, known)
-            + table_errors(data, known) + stop_errors(data, known["bodies"]) + output_errors(data, known))
+            + table_errors(data, known) + stop_errors(data, known["bodies"]) + output_errors(data, known)
+            + import_errors(known["bodies"]))
+
+
+def import_errors(bodies: dict[str, list[str]]) -> list[str]:
+    """An entry point of the CSV import the document lists and M_Main does not have."""
+    return [f"the CSV import names M_Main.{entry[2]}, which src/modules does not have"
+            for entry in IMPORT_ENTRIES if f"M_Main.{entry[2]}" not in bodies]
 
 
 # --------------------------------------------------------------------------
@@ -1224,6 +1251,36 @@ def _render_empty(data: dict[str, Any]) -> list[str]:
     ]
 
 
+def _render_import(csv_contract: dict[str, Any]) -> list[str]:
+    lines = ["## CSV import\n",
+             "The input sheets can also be filled from CSV files, one file per input sheet, in three steps: a file "
+             "is read and staged on the `Import_` sheet of its kind, the staged rows are validated, and only "
+             "validated rows are committed to the input sheets (#526, #527, #528). A run reads the input sheets "
+             "alone, so the contracts above apply to committed rows as to typed rows. The format of the files is "
+             "in [docs/csv/CSV_CONTRACT.md](csv/CSV_CONTRACT.md) and `docs/csv/contract.json`, generated from this "
+             "contract; `docs/csv/templates` holds the blank template of each kind and `docs/csv/examples` the "
+             "sample portfolio as files (#529).\n",
+             "### Entry points\n"]
+    lines += _table(["Step", "In the workbook", "Without a dialog (`M_Main`)", "What it writes"], [
+        [step, command, _code(f"{procedure}{arguments}"), writes]
+        for step, command, procedure, arguments, writes in IMPORT_ENTRIES])
+    lines += ["A procedure without a dialog returns its outcome as one line, `RESULT=...`, which "
+              "[docs/csv/CSV_CONTRACT.md](csv/CSV_CONTRACT.md) lists.\n",
+              "### Findings of a CSV file\n",
+              "What the reader finds in a file, as `CODE|line|record|column`. A **structural** finding means that "
+              "the file cannot be read: nothing is staged. A value finding is about one field or one record: the "
+              "other records are still read and staged, and the import lists the finding. The validation of the "
+              "staged rows finds it again, then applies the rules of the run, with the codes of the tables "
+              "above.\n"]
+    lines += _table(["Code", "Structural", "Message"], [
+        [_code(code), "Yes" if error["structural"] else "No", _code(error["message"])]
+        for code, error in csv_contract["errors"].items()])
+    lines.append("### Failures of the import\n")
+    lines += _table(["When", "Message"], [
+        [_cell(failure["when"]), _code(failure["message"])] for failure in csv_contract["failures"]])
+    return lines
+
+
 def render(data: dict[str, Any]) -> str:
     """docs/contracts.md for the contracts."""
     rules = sum(len(sheet["rules"]) for sheet in data["inputs"])
@@ -1243,6 +1300,7 @@ def render(data: dict[str, Any]) -> str:
     for output in data["outputs"]:
         lines += _render_output(output)
     lines += _render_codes(data)
+    lines += _render_import(json.loads((ROOT / CSV_CONTRACT).read_text(encoding="utf-8")))
     lines += _render_empty(data)
     return "\n".join(lines)
 

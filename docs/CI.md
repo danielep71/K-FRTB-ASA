@@ -320,6 +320,14 @@ Offline fixtures exercise pagination, actual issue refusal, idempotence, the
 read-back, the summary and error propagation against the workflow's inline
 implementation.
 
+GitHub blocks `pull_request_target` in public repositories by default. From
+December 4, 2026 every PR event of this workflow ended in a startup failure
+before any job ran, and only the daily run removed PR milestones (#470). A
+repository [Actions policy](REPOSITORY_SETTINGS.md#actions-policy) now allows
+this workflow, and only this one, its four events: `pull_request_target`,
+`push`, `schedule` and `workflow_dispatch`. A trigger added to the workflow
+needs the same event in that policy, or its runs fail at startup.
+
 Default-branch activation is required. My October 27 instruction
 to apply this rule to past and future PRs is recorded in #104; focused policy
 PRs activated it on main and synchronized release/v0.1.0. This activation does
@@ -347,9 +355,10 @@ This gate checks repository maintenance. It does not execute Excel, run the
 FRTB engine, validate formulas, certify regulation, or substitute for runtime
 and independent numerical evidence. The prototype's separate checks already
 cover VBA lint, Python reference tests and LibreOffice reconciliation on its
-branch. Two desktop Excel sessions are recorded under #28
+branch. Desktop Excel sessions are recorded on one host, the first two under #28
 ([Excel run](evidence/2026-10-31-excel-run-323260b.md),
-[Excel check](evidence/2026-11-12-excel-check-1badef1.md)); #206 keeps the remaining
+[Excel check](evidence/2026-11-12-excel-check-1badef1.md)) and every one in the
+[Excel evidence](EXCEL_EVIDENCE.md); #206 keeps the remaining
 Excel review; the methodology readings decided in #29 are
 reviewed for the certified scope in v0.3.0; prototype synchronization was
 completed in #31. Future engine gates

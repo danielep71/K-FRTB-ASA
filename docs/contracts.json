@@ -56,7 +56,7 @@
           "presence": "Required",
           "unit": "",
           "sign": "",
-          "accepts": "`GIRR` and `FX`: a currency code of three characters; `FX`: not the reporting currency. `CSR_NS`: a label of `CSR_BUCKETS` on `P_CSR`, or the number of a bucket that has sub-buckets. `CSR_SEC_NCTP`: a bucket number of `CSR_SEC_NCTP_BUCKETS` on `P_CSR_SEC`. `CSR_SEC_CTP`: a bucket number of `CSR_SEC_CTP_BUCKETS` on `P_CSR_SEC`. `EQ`: a bucket number of `EQ_BUCKETS` on `P_EQ`. `COM`: a label of `COM_BUCKETS` on `P_COM`. A whole number may be typed as a number or as text",
+          "accepts": "`GIRR` and `FX`: a currency of `CURRENCIES` on `P_General`; `FX`: not the reporting currency. `CSR_NS`: a label of `CSR_BUCKETS` on `P_CSR`, or the number of a bucket that has sub-buckets. `CSR_SEC_NCTP`: a bucket number of `CSR_SEC_NCTP_BUCKETS` on `P_CSR_SEC`. `CSR_SEC_CTP`: a bucket number of `CSR_SEC_CTP_BUCKETS` on `P_CSR_SEC`. `EQ`: a bucket number of `EQ_BUCKETS` on `P_EQ`. `COM`: a label of `COM_BUCKETS` on `P_COM`. A whole number may be typed as a number or as text",
           "default": "",
           "values": null,
           "validation": {
@@ -229,7 +229,7 @@
           "fields": [
             "Bucket"
           ],
-          "when": "The bucket is not one the risk class accepts; a number that is not whole matches no bucket",
+          "when": "The bucket is not one the risk class accepts; a number that is not whole matches no bucket; a `GIRR` or `FX` bucket that is not in `CURRENCIES` on `P_General`, such as a mistyped code",
           "effect": "row-skipped",
           "messages": [
             "Invalid bucket '{bucket}' for {class}; row skipped"
@@ -385,6 +385,44 @@
                 "reference": "E-D42",
                 "field": "Bucket",
                 "message": "Invalid bucket '19' for CSR_SEC_CTP; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-D46",
+                  "GIRR",
+                  "EUT",
+                  "ESTR",
+                  "YIELD",
+                  5,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-D46",
+                "field": "Bucket",
+                "message": "Invalid bucket 'EUT' for GIRR; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-D47",
+                  "FX",
+                  "USX",
+                  "USX",
+                  null,
+                  null,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-D47",
+                "field": "Bucket",
+                "message": "Invalid bucket 'USX' for FX; row skipped"
               }
             }
           ]
@@ -1560,7 +1598,7 @@
           "presence": "Required",
           "unit": "",
           "sign": "",
-          "accepts": "`GIRR` and `FX`: a currency code of three characters; `FX`: not the reporting currency. `CSR_NS`: a label of `CSR_BUCKETS` on `P_CSR`, or the number of a bucket that has sub-buckets. `CSR_SEC_NCTP`: a bucket number of `CSR_SEC_NCTP_BUCKETS` on `P_CSR_SEC`. `CSR_SEC_CTP`: a bucket number of `CSR_SEC_CTP_BUCKETS` on `P_CSR_SEC`. `EQ`: a bucket number of `EQ_BUCKETS` on `P_EQ`. `COM`: a label of `COM_BUCKETS` on `P_COM`. A whole number may be typed as a number or as text",
+          "accepts": "`GIRR` and `FX`: a currency of `CURRENCIES` on `P_General`; `FX`: not the reporting currency. `CSR_NS`: a label of `CSR_BUCKETS` on `P_CSR`, or the number of a bucket that has sub-buckets. `CSR_SEC_NCTP`: a bucket number of `CSR_SEC_NCTP_BUCKETS` on `P_CSR_SEC`. `CSR_SEC_CTP`: a bucket number of `CSR_SEC_CTP_BUCKETS` on `P_CSR_SEC`. `EQ`: a bucket number of `EQ_BUCKETS` on `P_EQ`. `COM`: a label of `COM_BUCKETS` on `P_COM`. A whole number may be typed as a number or as text",
           "default": "",
           "values": null,
           "validation": {
@@ -1750,7 +1788,7 @@
           "fields": [
             "Bucket"
           ],
-          "when": "The bucket is not one the risk class accepts; a number that is not whole matches no bucket",
+          "when": "The bucket is not one the risk class accepts; a number that is not whole matches no bucket; a `GIRR` or `FX` bucket that is not in `CURRENCIES` on `P_General`, such as a mistyped code",
           "effect": "row-skipped",
           "messages": [
             "Invalid bucket '{bucket}' for {class}; row skipped"
@@ -1914,6 +1952,46 @@
                 "reference": "E-V33",
                 "field": "Bucket",
                 "message": "Invalid bucket '19' for CSR_SEC_CTP; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-V36",
+                  "GIRR",
+                  "EUT",
+                  "ESTR",
+                  null,
+                  1,
+                  5,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-V36",
+                "field": "Bucket",
+                "message": "Invalid bucket 'EUT' for GIRR; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-V37",
+                  "FX",
+                  "XAU",
+                  "XAU",
+                  null,
+                  1,
+                  null,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-V37",
+                "field": "Bucket",
+                "message": "Invalid bucket 'XAU' for FX; row skipped"
               }
             }
           ]
@@ -2722,7 +2800,7 @@
           "presence": "Required",
           "unit": "",
           "sign": "",
-          "accepts": "`GIRR` and `FX`: a currency code of three characters; `FX`: not the reporting currency. `CSR_NS`: a label of `CSR_BUCKETS` on `P_CSR`, or the number of a bucket that has sub-buckets. `CSR_SEC_NCTP`: a bucket number of `CSR_SEC_NCTP_BUCKETS` on `P_CSR_SEC`. `CSR_SEC_CTP`: a bucket number of `CSR_SEC_CTP_BUCKETS` on `P_CSR_SEC`. `EQ`: a bucket number of `EQ_BUCKETS` on `P_EQ`. `COM`: a label of `COM_BUCKETS` on `P_COM`. A whole number may be typed as a number or as text",
+          "accepts": "`GIRR` and `FX`: a currency of `CURRENCIES` on `P_General`; `FX`: not the reporting currency. `CSR_NS`: a label of `CSR_BUCKETS` on `P_CSR`, or the number of a bucket that has sub-buckets. `CSR_SEC_NCTP`: a bucket number of `CSR_SEC_NCTP_BUCKETS` on `P_CSR_SEC`. `CSR_SEC_CTP`: a bucket number of `CSR_SEC_CTP_BUCKETS` on `P_CSR_SEC`. `EQ`: a bucket number of `EQ_BUCKETS` on `P_EQ`. `COM`: a label of `COM_BUCKETS` on `P_COM`. A whole number may be typed as a number or as text",
           "default": "",
           "values": null,
           "validation": {
@@ -2915,7 +2993,7 @@
           "fields": [
             "Bucket"
           ],
-          "when": "The bucket is not one the risk class accepts; a number that is not whole matches no bucket",
+          "when": "The bucket is not one the risk class accepts; a number that is not whole matches no bucket; a `GIRR` or `FX` bucket that is not in `CURRENCIES` on `P_General`, such as a mistyped code",
           "effect": "row-skipped",
           "messages": [
             "Invalid bucket '{bucket}' for {class}; row skipped"
@@ -3079,6 +3157,46 @@
                 "reference": "E-C28",
                 "field": "Bucket",
                 "message": "Invalid bucket '19' for CSR_SEC_CTP; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-C31",
+                  "FX",
+                  "EUT",
+                  "EUT",
+                  null,
+                  1000,
+                  800,
+                  null
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-C31",
+                "field": "Bucket",
+                "message": "Invalid bucket 'EUT' for FX; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-C32",
+                  "GIRR",
+                  "EUT",
+                  "ESTR",
+                  null,
+                  1000,
+                  800,
+                  null
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-C32",
+                "field": "Bucket",
+                "message": "Invalid bucket 'EUT' for GIRR; row skipped"
               }
             }
           ]
@@ -6334,7 +6452,7 @@
               "caption": "Source",
               "type": "text",
               "unit": "",
-              "meaning": "The sheet and row of the finding, such as `In_Delta row 7`; the sheet alone for a finding about an obligor or a parameter table; `RunFRTB` or `ValidateInputs` for the lines of the run",
+              "meaning": "The sheet and row of the finding, such as `In_Delta row 7` or, in a validation of the staged rows, `Import_Delta row 12`; the sheet alone for a finding about an obligor or a parameter table; `RunFRTB`, `ValidateInputs` or `ValidateStaging` for the lines of the run",
               "blank": "Never"
             },
             {
@@ -6358,7 +6476,7 @@
               "caption": "Reference",
               "type": "text",
               "unit": "",
-              "meaning": "The `ID` of the row; the obligor for a finding about an obligor; the key for a key that a parameter table repeats",
+              "meaning": "The `ID` of the row; the obligor for a finding about an obligor; the key for a key that a parameter table repeats. In a validation of the staged rows, a finding about a staged row is a link to its cell, shown as the `ID` of the row, or as the address of the cell when the row has no `ID`",
               "blank": "When the row has no `ID`, and on the lines of the run"
             },
             {
@@ -6374,7 +6492,7 @@
               "caption": "Field",
               "type": "text",
               "unit": "",
-              "meaning": "The caption of the input column the finding is about",
+              "meaning": "The caption of the input column the finding is about, which is also its column in the CSV file",
               "blank": "On the lines of the run"
             },
             {
@@ -6382,11 +6500,11 @@
               "caption": "Origin",
               "type": "code",
               "unit": "",
-              "meaning": "The part of the code before its first hyphen: `SBM`, `DRC`, `RRAO`, `PARAM` or `RUN`",
+              "meaning": "`IMPORT` for a finding of a validation of the staged rows, whatever its code; otherwise the part of the code before its first hyphen: `SBM`, `DRC`, `RRAO`, `PARAM` or `RUN`",
               "blank": "Never"
             }
           ],
-          "rows": "One line per finding, in the order the run meets them: the start of the run, the parameter tables, `In_Delta`, `In_Vega`, `In_Curvature`, `In_DRC` row by row and then obligor by obligor, `In_RRAO`, and the end of the run",
+          "rows": "One line per finding, in the order the run meets them: the start of the run, the parameter tables, `In_Delta`, `In_Vega`, `In_Curvature`, `In_DRC` row by row and then obligor by obligor, `In_RRAO`, and the end of the run. A validation of the staged rows lists the findings of the fields of every staging sheet first, then those of the rules in the same order",
           "items": []
         }
       ]
@@ -6451,6 +6569,76 @@
       "when": "The validation stopped, as a run would",
       "messages": [
         "Error {number}: {description}"
+      ]
+    },
+    {
+      "code": "IMPORT-VALIDATION-STARTED",
+      "level": "INFO",
+      "source": "ValidateStaging",
+      "procedure": "M_Main.ExecuteStagingValidation",
+      "when": "First line of a validation of the staged rows",
+      "messages": [
+        "{product} {version} validation of the staged rows started"
+      ]
+    },
+    {
+      "code": "IMPORT-VALIDATION-FINISHED",
+      "level": "INFO",
+      "source": "ValidateStaging",
+      "procedure": "M_Main.ExecuteStagingValidation",
+      "when": "Last line of a validation of the staged rows that reached the end, with its outcome line (`docs/csv/CSV_CONTRACT.md`). Nothing reaches the input sheets",
+      "messages": [
+        "{outcome}; nothing was copied to the input sheets"
+      ]
+    },
+    {
+      "code": "IMPORT-VALIDATION-FAILED",
+      "level": "ERROR",
+      "source": "ValidateStaging",
+      "procedure": "M_Main.ExecuteStagingValidation",
+      "when": "The validation of the staged rows stopped: a sheet could not be read or written. No status was changed",
+      "messages": [
+        "Error {number}: {description}"
+      ]
+    },
+    {
+      "code": "IMPORT-COMMIT-STARTED",
+      "level": "INFO",
+      "source": "CommitStaging",
+      "procedure": "M_Main.ExecuteStagingCommit",
+      "when": "First line of a commit of the validated staged rows",
+      "messages": [
+        "{product} {version} commit of the staged rows started"
+      ]
+    },
+    {
+      "code": "IMPORT-COMMIT-FINISHED",
+      "level": "INFO",
+      "source": "CommitStaging",
+      "procedure": "M_Main.ExecuteStagingCommit",
+      "when": "Last line of a commit that replaced the rows of the input sheets, with its outcome line (`docs/csv/CSV_CONTRACT.md`). The outputs were cleared",
+      "messages": [
+        "{outcome}; the outputs were cleared"
+      ]
+    },
+    {
+      "code": "IMPORT-COMMIT-FAILED",
+      "level": "ERROR",
+      "source": "CommitStaging",
+      "procedure": "M_Main.ExecuteStagingCommit",
+      "when": "The commit failed, with its outcome line (`docs/csv/CSV_CONTRACT.md`): the input sheets were put back and the rollback field says whether they read as they were. A rollback that was not verified also clears the outputs",
+      "messages": [
+        "The commit failed: {outcome}"
+      ]
+    },
+    {
+      "code": "IMPORT-PARAMETERS",
+      "level": "ERROR",
+      "source": "Parameters",
+      "procedure": "CORE_Staging.ValidateStagedRows",
+      "when": "A parameter or a setting that would stop a run stops the rules of the run in a validation of the staged rows: every staging sheet with rows is `INVALID`",
+      "messages": [
+        "{error}; the staged rows were not checked against the rules of the run"
       ]
     },
     {
@@ -6931,7 +7119,7 @@
             "unit": "—",
             "required": false,
             "default": "`EUR`, when the table has no row for the key",
-            "accepts": "The reporting currency, compared in upper case and without the spaces around it; a row with a blank value stops the run",
+            "accepts": "The reporting currency, compared in upper case and without the spaces around it; a row with a blank value, or a currency that is not in `CURRENCIES` on `P_General`, stops the run",
             "validation": {
               "kind": "custom",
               "alert": "warning"
@@ -7054,6 +7242,25 @@
                   }
                 ],
                 "message": "[SETTINGS] (Control): REPORTING_CCY is blank"
+              }
+            ]
+          },
+          {
+            "procedure": "CORE_Params.RequireCurrency",
+            "when": "`REPORTING_CCY` is not a currency of `CURRENCIES` on `P_General`",
+            "messages": [
+              "[SETTINGS] ({sheet}): the currency {currency} is not in CURRENCIES (P_General)"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "row": 1,
+                    "column": 2,
+                    "value": "EUT"
+                  }
+                ],
+                "message": "[SETTINGS] (Control): the currency EUT is not in CURRENCIES (P_General)"
               }
             ]
           }
@@ -7483,6 +7690,106 @@
         ]
       },
       {
+        "sheet": "P_General",
+        "table": "CURRENCIES",
+        "title": "Currencies a GIRR or FX bucket may name",
+        "kind": "list",
+        "procedure": "CORE_Params.LoadGeneral",
+        "rows": "One row per currency; a code on two rows counts once. The defaults are the active currencies of ISO 4217 (List One published on 2026-09-17) without fund codes, precious metals, units of account and test codes, and `BGN` and `HRK`, which `FX_SPECIFIED_PAIRS` names. Another code is added as a row; an offshore code such as `CNH` then becomes a bucket of its own, while CRR Article 325q(4) makes it one risk factor with its onshore currency. A `GIRR` or `FX` row whose bucket is not in the table is skipped with `SBM-BUCKET-INVALID`, and the reporting currency and every currency of `GIRR_SPECIFIED_CCY`, `GIRR_XCCY_BASES`, `GIRR_GAMMA_PAIRS`, `FX_RW_PAIRS` and `FX_SPECIFIED_PAIRS` must be in it",
+        "columns": [
+          {
+            "caption": "Currency",
+            "type": "code",
+            "unit": "—",
+            "accepts": "Three letters, such as `EUR`, compared in upper case and without the spaces around them",
+            "read": true
+          },
+          {
+            "caption": "Name",
+            "type": "text",
+            "unit": "—",
+            "accepts": "The name of the currency; the run does not read it",
+            "read": false
+          }
+        ],
+        "keys": [],
+        "rules": [
+          {
+            "procedure": "CORE_Params.LoadGeneral",
+            "when": "A code is not three letters from A to Z",
+            "messages": [
+              "[CURRENCIES] data row {row} ({sheet}): the code '{code}' is not three letters"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "row": 1,
+                    "column": 1,
+                    "value": "AE"
+                  }
+                ],
+                "message": "[CURRENCIES] data row 1 (P_General): the code 'AE' is not three letters"
+              },
+              {
+                "edits": [
+                  {
+                    "row": 2,
+                    "column": 1,
+                    "value": "AF1"
+                  }
+                ],
+                "message": "[CURRENCIES] data row 2 (P_General): the code 'AF1' is not three letters"
+              },
+              {
+                "edits": [
+                  {
+                    "row": 3,
+                    "column": 1,
+                    "value": 978
+                  }
+                ],
+                "message": "[CURRENCIES] data row 3 (P_General): the code '978' is not three letters"
+              }
+            ]
+          }
+        ],
+        "accepted": [
+          {
+            "what": "A code that ISO 4217 does not assign added as a row, `CNH`",
+            "edits": [
+              {
+                "row": 158,
+                "column": 1,
+                "value": "CNH"
+              },
+              {
+                "row": 158,
+                "column": 2,
+                "value": "Offshore yuan"
+              }
+            ]
+          },
+          {
+            "what": "A code in lower case with spaces around it",
+            "edits": [
+              {
+                "row": 1,
+                "column": 1,
+                "value": " aed "
+              }
+            ],
+            "same_as": [
+              {
+                "row": 1,
+                "column": 1,
+                "value": "AED"
+              }
+            ]
+          }
+        ]
+      },
+      {
         "sheet": "P_GIRR",
         "table": "GIRR_RW",
         "title": "Delta risk weights by tenor",
@@ -7793,12 +8100,32 @@
             "caption": "Currency",
             "type": "code",
             "unit": "—",
-            "accepts": "A currency code",
+            "accepts": "A currency of `CURRENCIES` on `P_General`",
             "read": true
           }
         ],
         "keys": [],
-        "rules": [],
+        "rules": [
+          {
+            "procedure": "CORE_Params.RequireCurrency",
+            "when": "A currency is not in `CURRENCIES` on `P_General`",
+            "messages": [
+              "[GIRR_SPECIFIED_CCY] data row {row} ({sheet}): the currency {currency} is not in CURRENCIES (P_General)"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "row": 1,
+                    "column": 1,
+                    "value": "EUT"
+                  }
+                ],
+                "message": "[GIRR_SPECIFIED_CCY] data row 1 (P_GIRR): the currency EUT is not in CURRENCIES (P_General)"
+              }
+            ]
+          }
+        ],
         "accepted": [
           {
             "what": "A table without rows",
@@ -7825,12 +8152,32 @@
             "caption": "Currency",
             "type": "code",
             "unit": "—",
-            "accepts": "A currency code",
+            "accepts": "A currency of `CURRENCIES` on `P_General`",
             "read": true
           }
         ],
         "keys": [],
-        "rules": [],
+        "rules": [
+          {
+            "procedure": "CORE_Params.RequireCurrency",
+            "when": "A currency is not in `CURRENCIES` on `P_General`",
+            "messages": [
+              "[GIRR_XCCY_BASES] data row {row} ({sheet}): the currency {currency} is not in CURRENCIES (P_General)"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "row": 2,
+                    "column": 1,
+                    "value": "USX"
+                  }
+                ],
+                "message": "[GIRR_XCCY_BASES] data row 2 (P_GIRR): the currency USX is not in CURRENCIES (P_General)"
+              }
+            ]
+          }
+        ],
         "accepted": [
           {
             "what": "A table without rows",
@@ -7857,14 +8204,14 @@
             "caption": "CurrencyA",
             "type": "code",
             "unit": "—",
-            "accepts": "A currency code",
+            "accepts": "A currency of `CURRENCIES` on `P_General`",
             "read": true
           },
           {
             "caption": "CurrencyB",
             "type": "code",
             "unit": "—",
-            "accepts": "Another currency code",
+            "accepts": "Another currency of `CURRENCIES`",
             "read": true
           },
           {
@@ -7946,6 +8293,25 @@
                   }
                 ],
                 "message": "[GIRR_GAMMA_PAIRS] data row 2 (P_GIRR): the pair DKK and EUR repeats"
+              }
+            ]
+          },
+          {
+            "procedure": "CORE_Params.RequireCurrency",
+            "when": "A currency of a row is not in `CURRENCIES` on `P_General`",
+            "messages": [
+              "[GIRR_GAMMA_PAIRS] data row {row} ({sheet}): the currency {currency} is not in CURRENCIES (P_General)"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "row": 1,
+                    "column": 2,
+                    "value": "DKX"
+                  }
+                ],
+                "message": "[GIRR_GAMMA_PAIRS] data row 1 (P_GIRR): the currency DKX is not in CURRENCIES (P_General)"
               }
             ]
           }
@@ -9800,7 +10166,7 @@
             "caption": "Pair",
             "type": "code",
             "unit": "—",
-            "accepts": "Two different currency codes with a slash between them, such as `EUR/DKK`",
+            "accepts": "Two different currencies of `CURRENCIES` on `P_General` with a slash between them, such as `EUR/DKK`",
             "read": true
           },
           {
@@ -9963,6 +10329,25 @@
                 "message": "[FX_RW_PAIRS] data row 1 (P_FX): the method must be RW or DIVISOR"
               }
             ]
+          },
+          {
+            "procedure": "CORE_Params.RequireCurrency",
+            "when": "A currency of a pair is not in `CURRENCIES` on `P_General`",
+            "messages": [
+              "[FX_RW_PAIRS] data row {row} ({sheet}): the currency {currency} is not in CURRENCIES (P_General)"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "row": 1,
+                    "column": 1,
+                    "value": "EUR/DKX"
+                  }
+                ],
+                "message": "[FX_RW_PAIRS] data row 1 (P_FX): the currency DKX is not in CURRENCIES (P_General)"
+              }
+            ]
           }
         ],
         "accepted": [
@@ -10018,12 +10403,42 @@
             "caption": "Pair",
             "type": "code",
             "unit": "—",
-            "accepts": "Two currency codes with a slash between them, such as `EUR/USD`",
+            "accepts": "Two currencies of `CURRENCIES` on `P_General` with a slash between them, such as `EUR/USD`; a text without a slash is tested as one currency",
             "read": true
           }
         ],
         "keys": [],
-        "rules": [],
+        "rules": [
+          {
+            "procedure": "CORE_Params.RequireCurrency",
+            "when": "A currency of a pair is not in `CURRENCIES` on `P_General`",
+            "messages": [
+              "[FX_SPECIFIED_PAIRS] data row {row} ({sheet}): the currency {currency} is not in CURRENCIES (P_General)"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "row": 1,
+                    "column": 1,
+                    "value": "EUR/USX"
+                  }
+                ],
+                "message": "[FX_SPECIFIED_PAIRS] data row 1 (P_FX): the currency USX is not in CURRENCIES (P_General)"
+              },
+              {
+                "edits": [
+                  {
+                    "row": 2,
+                    "column": 1,
+                    "value": "EURJPY"
+                  }
+                ],
+                "message": "[FX_SPECIFIED_PAIRS] data row 2 (P_FX): the currency EURJPY is not in CURRENCIES (P_General)"
+              }
+            ]
+          }
+        ],
         "accepted": []
       },
       {

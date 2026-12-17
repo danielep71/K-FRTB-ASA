@@ -31,6 +31,38 @@
                   screentip="Reset parameters"
                   supertip="After a confirmation, rewrites the P_ sheets with the regulatory parameters; changes made to them are lost."/>
         </group>
+        <group id="grpImport" label="CSV import">
+          <menu id="mnuImport" label="Import CSV" size="large" image="import" itemSize="normal"
+                getEnabled="Ribbon_IsIdle"
+                screentip="Import CSV"
+                supertip="Reads a CSV file of a kind and puts its rows on the Import_ sheet of the kind, with the findings of the file; the input sheets stay as they are.">
+            <button id="impCsvDelta" label="Delta file..." tag="Delta" onAction="Ribbon_ImportCsv"/>
+            <button id="impCsvVega" label="Vega file..." tag="Vega" onAction="Ribbon_ImportCsv"/>
+            <button id="impCsvCurvature" label="Curvature file..." tag="Curvature" onAction="Ribbon_ImportCsv"/>
+            <button id="impCsvDRC" label="DRC file..." tag="DRC" onAction="Ribbon_ImportCsv"/>
+            <button id="impCsvDRCSEC" label="DRC_SEC file..." tag="DRC_SEC" onAction="Ribbon_ImportCsv"/>
+            <button id="impCsvRRAO" label="RRAO file..." tag="RRAO" onAction="Ribbon_ImportCsv"/>
+          </menu>
+          <button id="btnValidateStaging" label="Validate staging" size="large" image="validatestaging"
+                  onAction="Ribbon_ValidateStaging" getEnabled="Ribbon_CanValidateStaging"
+                  screentip="Validate staging"
+                  supertip="Checks the rows of every Import_ sheet against the format of the file and the rules of the run, and lists every error on Log. Enabled when an Import_ sheet holds rows."/>
+          <button id="btnCommitImport" label="Commit import" size="large" image="commit"
+                  onAction="Ribbon_CommitImport" getEnabled="Ribbon_CanCommit"
+                  screentip="Commit import"
+                  supertip="After a confirmation, replaces the rows of the input sheets with the validated rows of the Import_ sheets, all or nothing, and empties the outputs. Enabled when every Import_ sheet with rows is VALID."/>
+          <menu id="mnuTemplates" label="CSV templates" size="large" image="templates" itemSize="normal"
+                getEnabled="Ribbon_IsIdle"
+                screentip="CSV templates"
+                supertip="Saves the blank CSV template of a kind: the header line a file of the kind starts with.">
+            <button id="tplCsvDelta" label="Delta template..." tag="Delta" onAction="Ribbon_Template"/>
+            <button id="tplCsvVega" label="Vega template..." tag="Vega" onAction="Ribbon_Template"/>
+            <button id="tplCsvCurvature" label="Curvature template..." tag="Curvature" onAction="Ribbon_Template"/>
+            <button id="tplCsvDRC" label="DRC template..." tag="DRC" onAction="Ribbon_Template"/>
+            <button id="tplCsvDRCSEC" label="DRC_SEC template..." tag="DRC_SEC" onAction="Ribbon_Template"/>
+            <button id="tplCsvRRAO" label="RRAO template..." tag="RRAO" onAction="Ribbon_Template"/>
+          </menu>
+        </group>
         <group id="grpResults" label="Results">
           <button id="btnExport" label="Export results" size="large" image="export"
                   onAction="Ribbon_Export" getEnabled="Ribbon_IsIdle"

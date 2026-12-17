@@ -14,20 +14,23 @@ authoritative for:
 
 The [workbook guide](workbook-guide.md) owns building, updating and the round
 trip. [Validation](validation.md) owns what the other checks show. The remaining
-Excel review of the ASA prototype (v0.2.0) was #206. Five sessions are
-recorded: a run on `323260b`
+Excel review of the ASA prototype (v0.2.0) was #206. These sessions are
+recorded under `docs/evidence`: a run on `323260b`
 ([record](evidence/2026-10-31-excel-run-323260b.md)) and the unattended check
 on `1badef1` ([record](evidence/2026-11-12-excel-check-1badef1.md)), on
 `308cbc6` ([record](evidence/2026-11-15-excel-check-308cbc6.md)) and on
 `27eb55a` ([record](evidence/2026-11-20-excel-check-27eb55a.md)), on
 `a7fa207` ([record](evidence/2026-11-20-excel-check-a7fa207.md)), on
+`15bcf82` ([record](evidence/2026-11-20-excel-check-15bcf82.md)), the only one
+with a failed check, on
 `6777292` ([record](evidence/2026-11-26-excel-check-6777292.md)), on
 `6b10581` ([record](evidence/2026-11-28-excel-check-6b10581.md)), on
 `425b49a` ([record](evidence/2026-12-04-excel-check-425b49a.md)), on
 `bc73dd9` ([record](evidence/2026-12-06-excel-check-bc73dd9.md)), on
-`92f6bc1` ([record](evidence/2026-12-11-excel-check-92f6bc1.md)) and on
+`92f6bc1` ([record](evidence/2026-12-11-excel-check-92f6bc1.md)), on
 `10734ba` ([record](evidence/2026-12-14-excel-check-10734ba.md)), the first of
-the EU CRR3 engine.
+the EU CRR3 engine, and on `b5186f0` ([record](evidence/2026-12-16-excel-check-b5186f0.md)),
+the first with the securitizations.
 
 > [!IMPORTANT]
 > The validator never runs Excel. It checks three things:
@@ -156,8 +159,9 @@ first argument (#274). It passed 21 of 21 on `1badef1`
 ribbon stage, on `6b10581` ([record](evidence/2026-11-28-excel-check-6b10581.md)), 35 of 35
 on `425b49a` ([record](evidence/2026-12-04-excel-check-425b49a.md)), 35 of 35 on `bc73dd9`
 ([record](evidence/2026-12-06-excel-check-bc73dd9.md)) and 37 of 37, through the self-hosted
-runner, on `92f6bc1` ([record](evidence/2026-12-11-excel-check-92f6bc1.md)) and on `10734ba`
-([record](evidence/2026-12-14-excel-check-10734ba.md)). It needs what the
+runner, on `92f6bc1` ([record](evidence/2026-12-11-excel-check-92f6bc1.md)), on `10734ba`
+([record](evidence/2026-12-14-excel-check-10734ba.md)) and on `b5186f0`
+([record](evidence/2026-12-16-excel-check-b5186f0.md)). It needs what the
 recorded run needs. It asks at most two questions, at the start:
 * whether to turn on the VBA project access, when it is off; if you agree,
   it stays on after the run, and the evidence records the change;
@@ -259,7 +263,7 @@ integration.
 development build with the regression test and then the acceptance checks
 above, which takes a few minutes instead of about ten. It leaves out the
 production build, the round trips, the pictures, the builds from source and as a
-template, the ribbon tab, the Trust Center check and the synchronization, and the summary lists
+template, the ribbon tab, the CSV import, the Trust Center check and the synchronization, and the summary lists
 them as one `NOT_RUN_IN_QUICK` line. It asks nothing: with the VBA project
 access off it stops with exit code 2 instead of offering to turn it on, and it
 skips the Trust Center check. Its bundle is `excel-check-SHORTSHA-quick-TIME`,
@@ -294,7 +298,13 @@ The full profile runs unattended:
    `sheets` (up to its first 60 rows and 26 columns), for the review of #206;
 4. builds the workbook from source with the regression test, and the
    template from source, then records the template digests and their
-   differences from the committed template;
+   differences from the committed template; then checks the
+   [ribbon tab](ribbon.md#feasibility) and the
+   [CSV import](csv/CSV_CONTRACT.md#check) (#529): in a copy of the development
+   workbook it clears the inputs, imports, validates and commits the six
+   example files, runs and compares the total with the sample's (`CSV_IMPORT`),
+   and compares the templates the workbook writes with the committed ones
+   (`CSV_TEMPLATES`);
 5. checks the Trust Center error path, if asked: it turns the access off for
    one build and restores your setting as it was. When a group policy sets
    the access, it does not ask and reports the check as not run, because
@@ -322,7 +332,26 @@ Each Excel it starts is its own instance. After 60 minutes, a watchdog
 closes the Excel instances started by automation during the run. When the run
 ends, also after a failure, it forces the instances it started that are still
 open to close, and the log line `EXCEL_LEFT_OPEN` counts them (#509). An Excel
-the operator opens is never closed. The zip and the evidence bundle hold local paths and the
+the operator opens is never closed. Excel ends only once nothing holds a COM
+object of it: until #514 the stages `ACCEPTANCE`, `PICTURES`, `SHEET_PICTURES`
+and `RIBBON_CALLBACKS` kept a sheet or a cell in a variable of the script, so
+their instance did not end after `Quit`: one in the smoke profile and four in
+the full one on `b5186f0`. The full check of `10734ba` counted five, and the
+fifth is not explained. When the check closes an instance, it now releases every COM
+object its variables hold, and the log line `EXCEL_NOT_QUIT` names a stage whose
+instance is still running ten seconds later. The check then follows that instance,
+and `EXCEL_QUIT_LATE` gives the time it ended, from its exit event, with the last
+Excel start or `Close-Excel` collection of the script between the `Quit` and the exit, or
+says that it was still running at the end of the run (#571). Two stages of the full
+profile still log it, and the cause is not known. The instance of `SHEET_PICTURES`
+ended 166 to 168 seconds after `Quit`, a few seconds after the instance of
+`RIBBON_CALLBACKS` closed. The first instance of `SYNC_DEVELOPMENT` ended 60
+seconds after `Quit`, three seconds after the instance of `SYNC_FAILURE` started.
+A wait of thirty seconds (#569) and an explicit release of the COM wrappers that
+no variable holds did not change either time. Neither instance is left at the end
+of the run. An instance that a tool such as
+`Build-Workbook.ps1` or `Sync-FRTB-VBA.ps1` leaves open gets no such line; only
+`EXCEL_LEFT_OPEN` counts it. The zip and the evidence bundle hold local paths and the
 computer's name: send them privately, not to a public issue. The validator
 covers the recorded bundle only. The acceptance results are the operator's
 evidence for #28, #72 and #85, and a dated record cites them.

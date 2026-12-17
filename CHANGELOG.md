@@ -7,6 +7,55 @@ Unreleased describe integrated work, not a published version.
 
 ### Added
 
+- A table of the currencies a run accepts, `CURRENCIES` on `P_General` (#532): the active currencies
+  of ISO 4217 (List One published on 2026-09-17) without fund codes, precious metals, units of account
+  and test codes, and `BGN` and `HRK`, which Annex II of Delegated Regulation (EU) 2022/2058 still
+  names among the most liquid pairs; another code is added as a row. A `GIRR` or `FX`
+  row whose bucket is not in the table is now skipped with `SBM-BUCKET-INVALID` in delta, vega and
+  curvature, where any three-character text was a bucket before, so a mistyped code no longer becomes
+  a bucket of its own. The run stops when a code of the table is not three letters, or when the
+  reporting currency or a currency of `GIRR_SPECIFIED_CCY`, `GIRR_XCCY_BASES`, `GIRR_GAMMA_PAIRS`,
+  `FX_RW_PAIRS` or `FX_SPECIFIED_PAIRS` is not in it. The reference implementation applies the same
+  rules; the contracts, the methodology and the workbook guide describe them.
+- The commands of the CSV import, where a person finds them (#529). The ribbon tab has a **CSV import**
+  group: an **Import CSV** menu with one entry per file, **Validate staging**, enabled when a staging
+  sheet holds rows, **Commit import**, enabled when every staging sheet with rows is `VALID`, and a
+  **CSV templates** menu that saves the header line of a file (`M_Main.WriteCsvTemplate_Silent`). The
+  states follow the statuses of the staging sheets, which an import, a validation and a commit refresh;
+  a command still checks again when it runs. Each staging sheet has the buttons **Import ... file**,
+  **Validate staging** and **Commit import**, with the pressed look of the other buttons, and a note on
+  its `Status` label that says what each status means. `docs/csv/templates` holds the blank template
+  and `docs/csv/examples` the sample portfolio of each kind, written and checked by
+  `tools/csv_contract.py`; the sample test now imports the committed examples. The workbook guide has
+  the flow and the statuses, `docs/ribbon.md` the commands and `docs/contracts.md` the entry points and
+  the findings of a CSV file. Four new icons. The full profile of the Excel check has a CSV import stage:
+  in a copy of the development workbook it imports, validates and commits the six examples after Clear
+  inputs and requires the sample total (`CSV_IMPORT`), and compares the templates the workbook writes with
+  `docs/csv/templates` (`CSV_TEMPLATES`).
+- The commit of the validated staged rows, third step of the CSV import (#528). `M_Main.CommitStaging_Silent()`
+  and the command `CommitStaging`, which first asks with Cancel as the default and names each input
+  sheet with its rows replaced or left as it is, refuse unless the validation is current. Each staged
+  text becomes the value a person types in its column: a number, a flag, a numeric bucket as a number,
+  or a text after an apostrophe, never a formula. The rows of each input sheet with staged rows are
+  replaced in one write that keeps the format and the data validation, except that a cell of the text
+  format that takes a number gets the General format, then read back; an error at the write or the
+  read-back puts every input sheet back, formats included, and verifies it. The committed staging sheets become
+  `COMMITTED`, and an edit of their rows makes them `EDITED`; a second commit needs a new validation. The
+  outputs are cleared. The outcome is `RESULT=COMMITTED`, `REFUSED` or `FAILED; rollback=...`, with the
+  `Log` codes `IMPORT-COMMIT-*`. `TEST_Staging` now makes 353 checks, and a test commits the sample
+  exported to CSV and gets the regression total.
+- The validation of the staged rows, second step of the CSV import (#527). `M_Main.ValidateStaging_Silent()`
+  and the command `ValidateStaging` check the rows of every staging sheet with the checks of a field
+  of a file, since a cell may have been corrected by hand, then give the rows without such a finding
+  to the rules of the run, with the parameters and the settings of the workbook: a staged row the
+  run would skip is an error with the code the run logs. Each finding is a line of `Log` with the
+  new origin `IMPORT`, the staging sheet and its row, the CSV line, a link to the staged cell and the
+  field; the cell is marked with the fail or the warning color. A warning does not block the commit.
+  Each staging sheet with rows becomes `VALID` or `INVALID` and keeps a fingerprint of the
+  validation, which covers the staged rows, the input sheets, the parameters and the settings: any
+  change after it makes the status `OUT OF DATE`. A parameter that would stop a run is one
+  `IMPORT-PARAMETERS` error. The outcome is `RESULT=VALID`, `INVALID`, `REFUSED` or `FAILED`; nothing
+  reaches an input sheet. `TEST_Staging` now makes 277 checks.
 - The credit spread risk of securitizations not in the alternative correlation trading portfolio,
   the risk class `CSR_SEC_NCTP`, for delta, vega and curvature (#538; CRR Articles 325am to 325ao).
   The new sheet `P_CSR_SEC` holds the 25 buckets and risk weights of Table 7
@@ -133,6 +182,13 @@ Unreleased describe integrated work, not a published version.
   the floored and capped maturity (`--diagnostic`), the sample matches at every level but that
   `S_b`. On the invalid-row variant, the engine divides only the GIRR tenor weights by sqrt(2)
   (MAR21.44) and takes the first credit quality of BANK_A (#142): two interpretations I keep.
+- The full Excel check of `b5186f0`, the merge of #560 into main, through the self-hosted runner
+  ([record](docs/evidence/2026-12-16-excel-check-b5186f0.md), #564): 37 of 37 PASS, with
+  `RIBBON_TAB_SHOWN` not run by design and the Trust Center error path not requested. Excel
+  reproduces the sample total 3,308,488.78 and the variant's 3,491,900.75 of the reference with
+  the securitizations, the regression test passes its 76 items, and both round trips find the 24
+  and 16 modules of the commit, with the CSV and staging modules. The run does not import a CSV
+  file (#529).
 - The full Excel check of `10734ba` through the self-hosted runner, the first of the EU CRR3
   engine ([record](docs/evidence/2026-12-14-excel-check-10734ba.md), #487): 37 of 37 PASS, with
   `RIBBON_TAB_SHOWN` not run by design and the Trust Center error path not requested. Excel
@@ -490,6 +546,40 @@ Unreleased describe integrated work, not a published version.
 
 ### Fixed
 
+- **Commit import** on the ribbon stays enabled when a staging sheet holds a CSV file with a header only
+  (#579). Such a file leaves its sheet `LOADED` without rows; `CORE_Staging.StagingCanCommit` now skips a
+  sheet without rows, as the commit itself does, so a valid file of another kind can be committed.
+  `TEST_Staging` stages a header-only RRAO file after the validation and checks the command. The
+  automated review of the integration PR #578 found it.
+- The Excel check follows an instance that is still running ten seconds after `Quit` until it
+  ends, and logs when it ended, from its exit event (`EXCEL_QUIT_LATE`, #571). In the full
+  profile the instance of `SHEET_PICTURES` ends 166 to 168 seconds after `Quit` and the first one
+  of `SYNC_DEVELOPMENT` 60 seconds after, each a few seconds after a later instance of the check
+  starts or closes; the cause is not known, and neither is left at the end of the run. A wait of
+  thirty seconds before `EXCEL_NOT_QUIT` (#569) did not remove the two lines, so the wait is ten
+  seconds again. An error of this diagnostic is logged and never stops the check, and a `RUN`
+  failure now names the line of the script.
+- The workflow that removes milestones from pull requests runs again on every pull request event
+  (#470). Since December 4, 2026 GitHub blocks `pull_request_target` in public repositories by
+  default, so each event ended in a startup failure and only the daily run removed a milestone, up
+  to a day later. A repository Actions policy now allows `pull_request_target`, `push`, `schedule`
+  and `workflow_dispatch` for `.github/workflows/pr-milestones.yml` only;
+  `docs/REPOSITORY_SETTINGS.md` records it and `docs/CI.md` explains the cause.
+- The Excel check no longer leaves an Excel instance open after `ACCEPTANCE`, `PICTURES`,
+  `SHEET_PICTURES` and `RIBBON_CALLBACKS` (#514). Each of these stages kept a sheet or a cell in a
+  variable of `tools/Check-FRTB-Excel.ps1` (`$ws`; `$girr` and `$cell`; `$sheet`; `$resultsSheet`,
+  `$logSheet` and `$inputSheet`), and Excel does not end while a COM object of it is held, so `Quit`
+  left the instance running: one in the smoke profile, which runs only the acceptance stage in the
+  script, and four in the full profile on `b5186f0`, until the end of the run closed them (#509).
+  The full check of `10734ba` counted five; the fifth is not explained. `Close-Excel`
+  now releases every COM object a variable of the script holds, wholly, collects twice, and logs
+  `EXCEL_NOT_QUIT` with the stage when the instance is still running ten seconds after `Quit`.
+- The website page and the documents no longer understate the Excel evidence (#515). `index.html`
+  said that one desktop Excel run is recorded, `docs/EXCEL_EVIDENCE.md` that five sessions are,
+  without the record of `15bcf82` in its list, and `RELEASING.md`, `docs/SCOPE.md`, `docs/CI.md`
+  and `docs/validation.md` gave counts from earlier records. They now name the runs without a
+  count, and `docs/validation.md` says that the Excel check workflow runs Excel on my host through
+  a self-hosted runner.
 - A failed write of a staging sheet puts back a formula of the `CSV line` column too (#561). The
   rollback wrote the formulas back from the second column on, so a formula a user had put in the
   line column, unlocked since #541, was lost. `TEST_Staging` checks it and makes 195 checks.
