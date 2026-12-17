@@ -414,7 +414,8 @@ A cell rule is narrower or wider than the run in these places:
 - The `ID`, `Qualifier`, `Obligor` and `Comment` columns have no rule: the
   run does not read the ID and the comment, and it reports a blank qualifier
   or obligor itself, as well as a GIRR cross-currency basis whose qualifier
-  is not a currency of `GIRR_XCCY_BASES` on `P_GIRR`.
+  is not a currency of `GIRR_XCCY_BASES` on `P_GIRR` or is the currency of
+  its own bucket.
 - A commodity tenor of 0 passes the rule: the run moves it to the vertex
   `SPOT_VERTEX` names and logs a warning.
 

@@ -507,8 +507,8 @@ def delta_risk_factors(  # noqa: C901 -- follows the CRR steps in order, to be r
                 continue
             if sub == "INFLATION":
                 q = inflation_qualifier(p, b, q)
-            if sub == "XCCY" and not xccy_base_admitted(p, q):
-                continue
+            if sub == "XCCY" and (not xccy_base_admitted(p, q) or q == b):
+                continue  # a basis outside GIRR_XCCY_BASES, or over its own currency
         elif rc == "CSR_NS":
             sub = sub or "BOND"
             if sub not in ("BOND", "CDS") or not _in(t, p.vertices["CSR_TENORS"]):
@@ -637,7 +637,7 @@ def _girr_vega_factor(p: Params, r, b: str, q: str, sub: str, tund: float) -> tu
     # the qualifier of the delta risk factor
     if sub == "INFLATION":
         return inflation_qualifier(p, b, q), sub, 0.0
-    return (q, sub, 0.0) if xccy_base_admitted(p, q) else None
+    return (q, sub, 0.0) if xccy_base_admitted(p, q) and q != b else None
 
 
 def vega_risk_factors(p: Params, rows):

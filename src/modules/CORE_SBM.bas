@@ -880,6 +880,11 @@ Private Sub LoadDelta( _
                                         GirrXccyBases() & "); row skipped", _
                                         findingReference:=Reference, findingCode:="SBM-GIRR-XCCY-BASE", findingField:="Qualifier"
                                     RowIsValid = False
+                                ElseIf Qualifier = Bucket Then
+                                    ' A basis of a currency over itself has no meaning
+                                    LogMessage "ERROR", Source, "GIRR cross-currency basis of " & Bucket & " is over its own currency; row skipped", _
+                                        findingReference:=Reference, findingCode:="SBM-GIRR-XCCY-OWN", findingField:="Qualifier"
+                                    RowIsValid = False
                                 End If
                             Case Else
                                 LogMessage "ERROR", Source, "GIRR sub-type must be YIELD, INFLATION or XCCY; row skipped", _
@@ -1261,6 +1266,11 @@ Private Sub LoadVega( _
                                         LogMessage "ERROR", Source, "GIRR cross-currency basis takes the currency its basis is over as qualifier (" & _
                                             GirrXccyBases() & "); row skipped", _
                                             findingReference:=Reference, findingCode:="SBM-GIRR-XCCY-BASE", findingField:="Qualifier"
+                                        RowIsValid = False
+                                    ElseIf Qualifier = Bucket Then
+                                        ' A basis of a currency over itself has no meaning
+                                        LogMessage "ERROR", Source, "GIRR cross-currency basis of " & Bucket & " is over its own currency; row skipped", _
+                                            findingReference:=Reference, findingCode:="SBM-GIRR-XCCY-OWN", findingField:="Qualifier"
                                         RowIsValid = False
                                     End If
                                 End If
