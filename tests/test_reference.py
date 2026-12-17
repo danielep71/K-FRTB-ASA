@@ -166,6 +166,22 @@ def test_girr_cross_currency_basis_is_over_an_admitted_base(p):
     assert [f.qual for f in ref.delta_risk_factors(p, rows)] == ["EUR", "USD", "JPY", "GBP-USD"]
 
 
+def test_girr_cross_currency_basis_over_its_own_currency_is_rejected(p):
+    # #533: EUR over EUR and USD over USD have no meaning, with or without admitted bases
+    rows = [["1", "GIRR", "EUR", "EUR", "XCCY", None, 1_000_000],
+            ["2", "GIRR", "USD", "USD", "XCCY", None, 1_000_000],
+            ["3", "GIRR", "GBP", "EUR", "XCCY", None, 500_000],
+            ["4", "GIRR", "GBP", "USD", "XCCY", None, 300_000],
+            ["5", "GIRR", "EUR", "USD", "XCCY", None, 200_000]]
+    vega = [[r[0], r[1], r[2], r[3], r[4], 1, None, r[6]] for r in rows]
+    for bases in ({"EUR", "USD"}, set()):
+        p.girr_xccy_bases = bases
+        assert [(f.bucket, f.qual) for f in ref.delta_risk_factors(p, rows)] == [
+            ("GBP", "EUR"), ("GBP", "USD"), ("EUR", "USD")]
+        assert [(f.bucket, f.qual) for f in ref.vega_risk_factors(p, vega)] == [
+            ("GBP", "EUR"), ("GBP", "USD"), ("EUR", "USD")]
+
+
 def test_girr_gamma_between_the_euro_and_an_erm2_currency(p):
     # CRR Article 325ag(2): 80% between the euro and an ERM II currency with a narrower band (DKK)
     assert ref.gamma(p, "GIRR", "EUR", "DKK") == ref.gamma(p, "GIRR", "DKK", "EUR") == 0.80

@@ -166,8 +166,11 @@ dollar (Article 325l(6)): the qualifier of an `XCCY` row is one of the
 currencies of the table `GIRR_XCCY_BASES`. A basis over another currency has
 to be re-expressed before it reaches the workbook, so a row with another
 qualifier is rejected and logged (`SBM-GIRR-XCCY-BASE`); a table without rows
-accepts every qualifier. Both rules apply to the delta rows and to the vega
-sub-types below.
+accepts every qualifier. A basis of a currency over itself (`EUR` over `EUR`,
+`USD` over `USD`) has no meaning and is most likely a mapping error: such a
+row is rejected and logged (`SBM-GIRR-XCCY-OWN`), whatever the table holds.
+This is a fixed input check, not a parameter. The rules apply to the delta
+rows and to the vega sub-types below.
 
 The commodity buckets are those of CRR Article 325as, Table 9: 1 to 11,
 with `3A` for EU ETS carbon trading and `3B` for other carbon trading next

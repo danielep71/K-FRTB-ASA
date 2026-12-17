@@ -513,6 +513,36 @@ def test_girr_and_fx_crr_parameters_reconcile(lo_default_path, tmp_path):
     assert capital(result, "FX", "DELTA") == pytest.approx(math.sqrt(a * a + b * b + 2 * 0.60 * a * b))
 
 
+XCCY_OWN_ROWS: dict[str, list[list[Any]]] = {
+    "In_Delta": [["X1", "GIRR", "EUR", "EUR", "XCCY", None, 1_000_000],
+                 ["X2", "GIRR", "USD", "USD", "XCCY", None, 1_000_000],
+                 ["X3", "GIRR", "GBP", "EUR", "XCCY", None, 500_000],
+                 ["X4", "GIRR", "GBP", "USD", "XCCY", None, 300_000]],
+    "In_Vega": [["W1", "GIRR", "EUR", "EUR", "XCCY", 1, None, 50_000],
+                ["W2", "GIRR", "USD", "USD", "XCCY", 1, None, 50_000],
+                ["W3", "GIRR", "GBP", "USD", "XCCY", 1, None, 20_000]],
+}
+
+
+@pytest.mark.parametrize("bases", ["listed", "none"])
+def test_girr_cross_currency_basis_over_its_own_currency_is_rejected(lo_default_path, tmp_path, bases):
+    # #533: a basis of a currency over itself is a mapping error, whatever GIRR_XCCY_BASES holds
+    def edit(wb):
+        if bases == "none":
+            for base in ("EUR", "USD"):
+                set_table_value(wb, "P_GIRR", "GIRR_XCCY_BASES", base, 1, None)
+
+    result = run_rows(lo_default_path, tmp_path, f"xccy-own-{bases}", XCCY_OWN_ROWS, edit)
+    assert reconcile(result) == []
+    errors = log_rows(result, "ERROR")
+    assert sorted(str(r[4]) for r in errors) == ["W1", "W2", "X1", "X2"], errors
+    assert all("SBM-GIRR-XCCY-OWN" in r and "is over its own currency" in str(r[2]) for r in errors), errors
+    # the pound over the euro and over the US dollar: two risk factors at 0%
+    a, b = 0.016 / math.sqrt(2) * 500_000, 0.016 / math.sqrt(2) * 300_000
+    assert capital(result, "GIRR", "DELTA") == pytest.approx(math.sqrt(a * a + b * b))
+    assert capital(result, "GIRR", "VEGA") == pytest.approx(20_000.0)
+
+
 def test_girr_and_fx_parameters_carry_other_values(lo_default_path, tmp_path):
     # The same tables hold another regime: one inflation risk factor per curve, any
     # cross-currency basis, first-order crosses, and a pair weight given as a divisor

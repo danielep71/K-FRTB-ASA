@@ -7,6 +7,13 @@ Unreleased describe integrated work, not a published version.
 
 ### Added
 
+- A check of the GIRR cross-currency basis over its own currency (#533). A `GIRR` `XCCY` row of
+  `In_Delta` or `In_Vega` whose qualifier is the currency of its own bucket, such as `EUR` over `EUR`,
+  is now skipped with the ERROR finding `SBM-GIRR-XCCY-OWN`, whatever `GIRR_XCCY_BASES` holds; before,
+  it entered the charge as a basis at 0% with every other risk factor. It is a fixed input check, not a
+  parameter. A basis of another currency over `EUR` or `USD` is unchanged. The reference implementation
+  applies the same rule; the contracts, the methodology, the workbook guide and the notes of the
+  `Qualifier` column describe it.
 - A table of the currencies a run accepts, `CURRENCIES` on `P_General` (#532): the active currencies
   of ISO 4217 (List One published on 2026-09-17) without fund codes, precious metals, units of account
   and test codes, and `BGN` and `HRK`, which Annex II of Delegated Regulation (EU) 2022/2058 still
