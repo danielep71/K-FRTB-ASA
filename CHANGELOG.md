@@ -546,6 +546,11 @@ Unreleased describe integrated work, not a published version.
 
 ### Fixed
 
+- **Commit import** on the ribbon stays enabled when a staging sheet holds a CSV file with a header only
+  (#579). Such a file leaves its sheet `LOADED` without rows; `CORE_Staging.StagingCanCommit` now skips a
+  sheet without rows, as the commit itself does, so a valid file of another kind can be committed.
+  `TEST_Staging` stages a header-only RRAO file after the validation and checks the command. The
+  automated review of the integration PR #578 found it.
 - The Excel check follows an instance that is still running ten seconds after `Quit` until it
   ends, and logs when it ended, from its exit event (`EXCEL_QUIT_LATE`, #571). In the full
   profile the instance of `SHEET_PICTURES` ends 166 to 168 seconds after `Quit` and the first one

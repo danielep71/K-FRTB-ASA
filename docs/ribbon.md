@@ -87,7 +87,9 @@ The group `grpImport` holds the three steps of an import (#529), as the
 The two commands in the middle are enabled as they can run, from the status
 each `Import_` sheet shows in `D8`: **Validate staging** when a sheet is not
 `EMPTY` (`StagingCanValidate`), **Commit import** when at least one sheet is
-`VALID` and every sheet that is not `EMPTY` is `VALID` (`StagingCanCommit`).
+`VALID` and every sheet with rows that is not `EMPTY` is `VALID`
+(`StagingCanCommit`): a file with a header only leaves its sheet `LOADED`
+without rows, which does not block the commit of the others (#579).
 The status is the one the last command wrote, and the workbook has no event
 code, so an edit made after a validation leaves **Commit import** enabled until
 it is clicked: the commit then compares the rows with the validation, refuses

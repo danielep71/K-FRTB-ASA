@@ -2615,9 +2615,13 @@ Public Function StagingCanCommit() As Boolean
 '   missing.
 '
 ' DEPENDENCIES
-'   StagingStatus; CSV_KINDS, CSV_LIST_SEPARATOR (CORE_CsvSchema).
+'   StagingStatus, StagedRowCount; CSV_KINDS, CSV_LIST_SEPARATOR (CORE_CsvSchema).
 '
 ' NOTES
+'   A sheet that is neither EMPTY nor VALID counts only when it holds rows, as in
+'   StagingValidationCurrent: a file with a header only leaves its sheet LOADED without
+'   rows (#579). The rows are counted only for such a sheet.
+'
 '   A change after the validation is found by CommitRefusal, which the commit calls
 '   first: the statuses are not read again on every change, as the workbook has no
 '   event code.
@@ -2639,7 +2643,7 @@ Public Function StagingCanCommit() As Boolean
 '------------------------------------------------------------------------------
 ' RETURN VALUE
 '------------------------------------------------------------------------------
-    'Every status EMPTY or VALID, and one VALID; an error is no
+    'Every sheet with rows EMPTY or VALID, and one VALID; an error is no
         On Error GoTo Failed
         Kinds = Split(CSV_KINDS, CSV_LIST_SEPARATOR)
         For KindIndex = LBound(Kinds) To UBound(Kinds)
@@ -2647,7 +2651,7 @@ Public Function StagingCanCommit() As Boolean
             If StrComp(Status, STAGING_VALID, BINARY_COMPARE) = 0 Then
                 AnyValid = True
             ElseIf StrComp(Status, STAGING_EMPTY, BINARY_COMPARE) <> 0 Then
-                Exit Function
+                If StagedRowCount(CStr(Kinds(KindIndex))) > 0 Then Exit Function
             End If
         Next KindIndex
         StagingCanCommit = AnyValid
