@@ -5863,7 +5863,7 @@
               "caption": "Risk class",
               "type": "code",
               "unit": "",
-              "meaning": "`GIRR`, `CSR_NS`, `CSR_SEC_NCTP`, `EQ`, `COM` or `FX`; `SBM total` on the last row",
+              "meaning": "`GIRR`, `CSR_NS`, `CSR_SEC_NCTP`, `CSR_SEC_CTP`, `EQ`, `COM` or `FX`; `SBM total` on the last row",
               "blank": "Never"
             },
             {
@@ -5899,7 +5899,7 @@
               "blank": "Never"
             }
           ],
-          "rows": "Fifteen rows, one per risk class and component in that order, then `SBM total`, the sum of each scenario. A risk class without valid rows shows 0",
+          "rows": "Twenty-one rows, one per risk class and component in that order, then `SBM total`, the sum of each scenario. A risk class without valid rows shows 0",
           "items": []
         },
         {
@@ -6076,7 +6076,7 @@
               "key": "TOTAL_BEFORE_MULTIPLIER",
               "type": "number",
               "unit": "Reporting currency",
-              "meaning": "`SBM_AFTER_MULTIPLIER` + `DRC_NONSEC` + `RRAO`"
+              "meaning": "`SBM_AFTER_MULTIPLIER` + `DRC` + `RRAO`"
             },
             {
               "key": "TOTAL",
@@ -6120,7 +6120,7 @@
               "caption": "Risk class",
               "type": "code",
               "unit": "",
-              "meaning": "`GIRR`, `CSR_NS`, `CSR_SEC_NCTP`, `EQ`, `COM` or `FX`",
+              "meaning": "`GIRR`, `CSR_NS`, `CSR_SEC_NCTP`, `CSR_SEC_CTP`, `EQ`, `COM` or `FX`",
               "blank": "Never"
             },
             {
@@ -6164,7 +6164,7 @@
               "blank": "Never"
             }
           ],
-          "rows": "Forty-five rows: one per risk class, component and scenario, in that order. A risk class without valid rows shows a capital of 0 and 0 buckets",
+          "rows": "Sixty-three rows: one per risk class, component and scenario, in that order. A risk class without valid rows shows a capital of 0 and 0 buckets",
           "items": []
         }
       ]
@@ -6183,7 +6183,7 @@
               "caption": "Risk class",
               "type": "code",
               "unit": "",
-              "meaning": "`GIRR`, `CSR_NS`, `CSR_SEC_NCTP`, `EQ`, `COM` or `FX`",
+              "meaning": "`GIRR`, `CSR_NS`, `CSR_SEC_NCTP`, `CSR_SEC_CTP`, `EQ`, `COM` or `FX`",
               "blank": "Never"
             },
             {
@@ -7609,7 +7609,7 @@
             "caption": "Risk class",
             "type": "code",
             "unit": "—",
-            "accepts": "`GIRR`, `CSR_NS`, `CSR_SEC_NCTP`, `EQ`, `COM` or `FX`",
+            "accepts": "`GIRR`, `CSR_NS`, `CSR_SEC_NCTP`, `CSR_SEC_CTP`, `EQ`, `COM` or `FX`",
             "read": true
           },
           {
