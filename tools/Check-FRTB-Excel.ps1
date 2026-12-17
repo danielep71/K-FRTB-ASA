@@ -29,6 +29,11 @@
     5. builds the workbook from source with the regression test, and the
        template from source, and records the SHA-256 of that template and of
        the committed one, with their differences (tools\compare_templates.py);
+       then the ribbon tab (#353) and the CSV import (#529): in a copy of the
+       development workbook, the example files of docs\csv\examples are
+       staged, validated and committed after Clear inputs, a run must give the
+       sample total, and the templates the workbook writes must equal
+       docs\csv\templates;
     6. when you answered Y in step 2, checks the build's Trust Center error
        path: it turns the VBA project access off for one build and restores
        your setting as it was. When a group policy sets the access, it reports
@@ -70,8 +75,9 @@
 .PARAMETER Quick
     The quick profile: one development build with the regression test, then
     the acceptance checks. It leaves out the production build, the round
-    trips, the pictures, the build from source and as a template, the Trust
-    Center check and the synchronization, which the summary lists as NOT_RUN.
+    trips, the pictures, the build from source and as a template, the ribbon
+    tab, the CSV import, the Trust Center check and the synchronization, which
+    the summary lists as NOT_RUN.
     It asks nothing: with the VBA project access off it stops with exit code 2.
     It is for a change to the workbook's sheets, not evidence: record a full
     run before an integration.
@@ -476,6 +482,15 @@ function Get-ExpectedTotal {
     throw 'Test_Expected has no TOTAL row'
 }
 
+function Get-StagingStatuses {
+    # The status in D8 of the staging sheet of each kind, as one text: the single status
+    # when all of them have it, else each sheet with its status
+    param($Workbook, [string[]]$Kinds)
+    $statuses = @($Kinds | ForEach-Object { [string]$Workbook.Worksheets.Item("Import_$_").Range('D8').Value2 })
+    if (@($statuses | Select-Object -Unique).Count -eq 1) { return $statuses[0] }
+    return (@(for ($i = 0; $i -lt $Kinds.Count; $i++) { "Import_$($Kinds[$i])=$($statuses[$i])" }) -join ', ')
+}
+
 function Export-SheetPicture {
     # Best effort: a picture of the top of a sheet, as Excel shows it.
     # Chart.Paste right after CopyPicture sometimes pastes nothing, and the
@@ -800,7 +815,7 @@ try {
 
     # The full profile only: the pictures, the builds, the Trust Center check and the synchronization
     if ($Quick) {
-        Add-Result 'NOT_RUN_IN_QUICK' 'NOT_RUN' 'production build, round trips, pictures, builds from source and as a template, ribbon tab, Trust Center check, synchronization'
+        Add-Result 'NOT_RUN_IN_QUICK' 'NOT_RUN' 'production build, round trips, pictures, builds from source and as a template, ribbon tab, CSV import, Trust Center check, synchronization'
     }
     if (-not $Quick) {
     # Pictures of the states #85 and #203 are about, for the record
@@ -1015,6 +1030,78 @@ try {
         Add-Result 'RIBBON_SYNC' $(if ($code -eq 0 -and $check.Ok) { 'PASS' } else { 'FAIL' }) "exit code $code; $($check.Detail)"
     }
     Add-Result 'RIBBON_TAB_SHOWN' 'NOT_RUN' 'the tab on the screen and a click on each command need a person: see docs/ribbon.md'
+
+    # ------------------------------------------------------ 3c. CSV import
+    # The three steps of the CSV import (#526, #527, #528) on the example files of docs\csv\examples, through
+    # the procedures the ribbon and the buttons of the staging sheets call (#529): after Clear inputs, each file
+    # is staged, the staged rows are validated and committed, and a run must give the total of the sample. The
+    # statuses the commands are enabled by are read on each staging sheet. Then the workbook writes the blank
+    # template of each kind, which must be the file of docs\csv\templates byte for byte. The file dialogs and
+    # the confirmation of the commit need a person.
+    Assert-TimeLeft
+    Write-Host '== CSV import: the example files'
+    $copy = Join-Path $script:bundle 'csv-import.xlsm'
+    Copy-Item -LiteralPath $development -Destination $copy -Force
+    $csvKinds = @('Delta', 'Vega', 'Curvature', 'DRC', 'DRC_SEC', 'RRAO')
+    $templateOut = Join-Path $script:bundle 'csv-templates'
+    [void](New-Item -ItemType Directory -Path $templateOut -Force)
+    $excel = $null; $workbook = $null
+    try {
+        $excel = New-Excel $msoAutomationSecurityLow
+        $workbook = $excel.Workbooks.Open($copy)
+        $expectedTotal = Get-ExpectedTotal $workbook
+        [void](Invoke-Macro $excel $workbook 'M_Main.ClearInputs')
+        $imported = 0
+        $outcomes = New-Object System.Collections.Generic.List[string]
+        foreach ($kind in $csvKinds) {
+            $file = Join-Path $repoRoot "docs\csv\examples\K-FRTB-ASA_$($kind)_example.csv"
+            $outcome = [string](Invoke-Macro $excel $workbook 'M_Main.ImportCsv_Silent' @($kind, $file))
+            if ($outcome.StartsWith('RESULT=LOADED;') -and $outcome.EndsWith('findings=0')) { $imported++ } else { $outcomes.Add("$($kind): $outcome") }
+        }
+        $afterImport = Get-StagingStatuses $workbook $csvKinds
+        $validation = [string](Invoke-Macro $excel $workbook 'M_Main.ValidateStaging_Silent')
+        $afterValidation = Get-StagingStatuses $workbook $csvKinds
+        $commit = [string](Invoke-Macro $excel $workbook 'M_Main.CommitStaging_Silent')
+        $afterCommit = Get-StagingStatuses $workbook $csvKinds
+        [void](Invoke-Macro $excel $workbook 'M_Main.RunFRTB_Silent')
+        $total = [double](Invoke-Macro $excel $workbook 'M_Main.OutSummaryValue' @('TOTAL'))
+        $totalFound = ($expectedTotal -gt 0) -and ([math]::Abs($total - $expectedTotal) -lt $amountTolerance)
+        $stepsOk = ($imported -eq $csvKinds.Count) -and ($afterImport -eq 'LOADED') -and
+                   $validation.StartsWith('RESULT=VALID;') -and ($afterValidation -eq 'VALID') -and
+                   $commit.StartsWith('RESULT=COMMITTED;') -and ($afterCommit -eq 'COMMITTED')
+        $detail = "imported $imported of $($csvKinds.Count) without a finding; statuses after the import: $afterImport; " +
+                  "validation: $validation, then $afterValidation; commit: $commit, then $afterCommit; " +
+                  ('total {0:N2} against the sample total {1:N2}' -f $total, $expectedTotal)
+        if ($outcomes.Count -gt 0) { $detail += '; ' + ($outcomes -join '; ') }
+        Add-Result 'CSV_IMPORT' $(if ($stepsOk -and $totalFound) { 'PASS' } else { 'FAIL' }) $detail
+        try {
+            $sameTemplates = 0
+            $differences = New-Object System.Collections.Generic.List[string]
+            foreach ($kind in $csvKinds) {
+                $name = "K-FRTB-ASA_$($kind)_template.csv"
+                $written = Join-Path $templateOut $name
+                $outcome = [string](Invoke-Macro $excel $workbook 'M_Main.WriteCsvTemplate_Silent' @($kind, $written))
+                $committed = Join-Path $repoRoot "docs\csv\templates\$name"
+                if ($outcome.StartsWith('RESULT=WRITTEN;') -and (Test-Path -LiteralPath $written) -and
+                    ([Convert]::ToBase64String([System.IO.File]::ReadAllBytes($written)) -eq
+                     [Convert]::ToBase64String([System.IO.File]::ReadAllBytes($committed)))) {
+                    $sameTemplates++
+                } else {
+                    $differences.Add("$($kind): $outcome")
+                }
+            }
+            $detail = "$sameTemplates of $($csvKinds.Count) templates written by the workbook equal docs\csv\templates"
+            if ($differences.Count -gt 0) { $detail += '; ' + ($differences -join '; ') }
+            Add-Result 'CSV_TEMPLATES' $(if ($sameTemplates -eq $csvKinds.Count) { 'PASS' } else { 'FAIL' }) $detail
+        } catch {
+            Add-Result 'CSV_TEMPLATES' 'FAIL' "stopped: $($_.Exception.Message)"
+        }
+    } catch {
+        Add-Result 'CSV_IMPORT' 'FAIL' "stopped: $($_.Exception.Message)"
+    } finally {
+        Close-Excel $excel $workbook 'CSV_IMPORT'
+    }
+    Add-Result 'CSV_IMPORT_DIALOGS' 'NOT_RUN' 'the file dialogs, the confirmation of the commit and the enabled state of the commands on the screen need a person: see docs/ribbon.md'
 
     # ------------------------------------------------- 4. Trust Center path
     if ($access.Policy) {
