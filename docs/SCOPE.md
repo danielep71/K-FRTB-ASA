@@ -9,9 +9,10 @@ without its roadmap exit condition
 ([closeout](evidence/2026-12-11-v0.3.0-closeout.md), #448). v0.4.0 is tagged
 with its exit condition reached, and its tag also carries work of v0.5.0 and
 v0.7.0 done ahead of plan ([closeout](evidence/2026-12-17-v0.4.0-closeout.md), #586).
-The work was integrated through release/v0.4.0, which I approved on December
-11, 2026 and which also takes repository maintenance (#451).
-Main and release/v0.4.0 contain the setup controls, Excel/VBA prototype,
+The work of v0.4.0 was integrated through release/v0.4.0, approved on
+December 11, 2026 (#451); release/v0.5.0, which I approved on December 17,
+2026, takes v0.5.0 and repository maintenance (#601).
+Main and release/v0.5.0 contain the setup controls, Excel/VBA prototype,
 committed macro-free template and independent Python reference.
 The setup branch release/v0.0.1 was deleted after the closeout; its history
 is on main. The [v0.4.0 GitHub release](https://github.com/danielep71/K-FRTB-ASA/releases/tag/v0.4.0)
@@ -127,8 +128,8 @@ Maintenance tooling uses Node built-ins and Python with a pinned CI parser;
 the prototype test environment has its own packages. These are documented in
 [Repository checks](CI.md) and do not select the long-term engine platform.
 [Governance](GOVERNANCE.md) assigns current work and repository maintenance
-to release/v0.4.0, milestone v0.4.0 (#451); release/v0.1.0, release/v0.2.0
-and release/v0.3.0 are obsolete since their milestones closed, and the setup branch release/v0.0.1 was
+to release/v0.5.0, milestone v0.5.0 (#601); release/v0.1.0, release/v0.2.0,
+release/v0.3.0 and release/v0.4.0 are obsolete since their milestones closed, and the setup branch release/v0.0.1 was
 deleted (#62). Source and evidence placement follow the
 [structure policy](REPOSITORY_STRUCTURE.md).
 
