@@ -451,11 +451,16 @@ INPUT_SHEETS = ("In_Delta", "In_Vega", "In_Curvature", "In_DRC", "In_DRC_SEC", "
 
 
 def test_every_input_header_explains_its_field_in_a_note():
-    """Each column header of an input sheet carries a note, as in the reference template (#346),
-    and no other sheet has one."""
+    """Each column header of an input sheet carries a note, as in the reference template (#346); the
+    Status label of a staging sheet explains the statuses (#529); no other sheet has one."""
     wb = openpyxl.load_workbook(build_template.TEMPLATE)
     for ws in wb:
         notes = {cell.coordinate: cell.comment.text for row in ws.iter_rows() for cell in row if cell.comment}
+        if ws.title.startswith("Import_"):
+            assert list(notes) == ["C8"] and ws["C8"].value == "Status", ws.title
+            assert all(status in notes["C8"] for status in
+                       ("EMPTY", "LOADED", "EDITED", "VALID", "INVALID", "OUT OF DATE", "COMMITTED")), ws.title
+            continue
         if ws.title not in INPUT_SHEETS:
             assert notes == {}, ws.title
             continue

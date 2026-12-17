@@ -303,7 +303,9 @@ so **Load sample data** writes them again; a protected sheet is opened for the
 notes and protected again. LibreOffice saves notes without their boxes, so
 `tools/template_presentation.py` writes a box for each note into the template.
 The Excel check `HEADER_NOTES` reads every note after **Load sample data**. The
-README sheet keeps the same conventions in one place.
+README sheet keeps the same conventions in one place. The `Status` label of
+each staging sheet carries one more note, which says what each status means
+([CSV import](#-csv-import), #529).
 
 ### 🧭 Navigation
 
