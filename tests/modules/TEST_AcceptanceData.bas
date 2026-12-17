@@ -67,7 +67,7 @@ Option Explicit
 ' PUBLIC CONSTANTS
 '------------------------------------------------------------------------------
     Public Const ACCEPTANCE_VARIANT_ERRORS      As Long = 22    'Errors the Log shows after the variant run
-    Public Const ACCEPTANCE_VARIANT_WARNINGS    As Long = 1     'Warnings the Log shows after the variant run
+    Public Const ACCEPTANCE_VARIANT_WARNINGS    As Long = 2     'Warnings the Log shows after the variant run
 
 
 '

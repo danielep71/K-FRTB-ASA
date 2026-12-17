@@ -5,14 +5,21 @@ from __future__ import annotations
 import re
 import zipfile
 from pathlib import Path
+from typing import Any
 
 import openpyxl
 from openpyxl.styles import Protection
 
 import build_template
+import frtb_reference as ref
 import lo_runner
 from conftest import require_libreoffice
 from test_vba_engine import FIRST_COL, FIRST_DATA_ROW, log_rows, reconcile
+
+
+def shown(wb: openpyxl.Workbook) -> list[Any]:
+    """The sheets a person sees: every sheet but the hidden copy of the delivered parameters (#534)."""
+    return [ws for ws in wb if ws.sheet_state == "visible"]
 
 
 def test_template_is_current_and_macro_free():
@@ -27,14 +34,14 @@ def test_source_build_print_areas_match_template(tmp_path):
     assert lo_runner.run(out, ["M_Setup.BuildWorkbook"]) == []
     source = openpyxl.load_workbook(out)
     template = openpyxl.load_workbook(build_template.TEMPLATE)
-    for ws in source:
+    for ws in shown(source):
         assert str(ws.print_area) == str(template[ws.title].print_area), ws.title
 
 
 def test_template_saved_presentation():
     """The XLSX must look complete before any macro can run."""
     wb = openpyxl.load_workbook(build_template.TEMPLATE)
-    for ws in wb:
+    for ws in shown(wb):
         assert ws.sheet_view.showGridLines is False, ws.title
         expected_tab = "FF1F3864" if ws.title in ("README", "Home") else "FF548235" if ws.title == "Test_Expected" else "FF2E75B6" if ws.title in ("Results", "Log") or ws.title.startswith("Out_") else "FF7030A0" if ws.title.startswith("Import_") else "FFBF9000"
         assert ws.sheet_properties.tabColor is not None, ws.title
@@ -70,7 +77,7 @@ def test_template_type_sizes():
     """Table headers are 11 pt bold, data rows 10 pt, subtitles 30 pt high, zoom unset (#351)."""
     wb = openpyxl.load_workbook(build_template.TEMPLATE)
     headers = 0
-    for ws in wb:
+    for ws in shown(wb):
         assert ws.sheet_view.zoomScale in (None, 100), ws.title
         assert ws.row_dimensions[3].height == 30, ws.title
         for row in ws.iter_rows():
@@ -96,7 +103,8 @@ def test_home_lists_every_sheet_once_and_links_to_it():
     """The start sheet is the first sheet and lists every sheet once, as a link to cell A1 (#347)."""
     wb = openpyxl.load_workbook(build_template.TEMPLATE)
     values = openpyxl.load_workbook(build_template.TEMPLATE, data_only=True)
-    assert wb.sheetnames[0] == "Home" and wb.sheetnames[-1] == "README"
+    names = [ws.title for ws in shown(wb)]
+    assert names[0] == "Home" and names[-1] == "README"
     ws = wb["Home"]
     listed = []
     for row in range(1, ws.max_row + 1):
@@ -105,14 +113,14 @@ def test_home_lists_every_sheet_once_and_links_to_it():
             name = str(values["Home"].cell(row, 3).value)
             assert formula == f'=HYPERLINK("#\'{name}\'!A1","{name}")', (row, formula)
             listed.append(name)
-    assert sorted(listed) == sorted(wb.sheetnames) and len(listed) == len(set(listed))
+    assert sorted(listed) == sorted(names) and len(listed) == len(set(listed))
 
 
 def test_every_sheet_leaves_room_for_the_navigation_bar():
     """Column A is 18 wide, column B is a gutter 2 wide, and the brand and title bars
     start in column A (#347). The product name and the title sit in column C with the subtitle and the tables."""
     wb = openpyxl.load_workbook(build_template.TEMPLATE)
-    for ws in wb:
+    for ws in shown(wb):
         assert round(ws.column_dimensions["A"].width) == 19, ws.title      # 18 plus Excel's padding
         assert round(ws.column_dimensions["B"].width) == 3, ws.title       # 2 plus Excel's padding
         assert ws["C1"].value == "K-FRTB-ASA" and ws["B1"].value is None, ws.title
@@ -377,6 +385,8 @@ def test_a_workbook_with_every_cell_locked_gets_its_input_cells_unlocked(tmp_pat
     no protection; the first command unlocks the cells in the input fill and protects it (#349)."""
     require_libreoffice()
     old = openpyxl.load_workbook(build_template.TEMPLATE)
+    # A workbook made before the protection has no delivered parameters either (#534)
+    old.remove(old["Delivered"])
     for ws in old:
         ws.protection.sheet = False
         for row in ws.iter_rows():
@@ -402,7 +412,7 @@ def test_a_workbook_with_every_cell_locked_gets_its_input_cells_unlocked(tmp_pat
 def test_every_sheet_has_a_black_navigation_column():
     """Column A holds the navigation bar on a black column (#347)."""
     wb = openpyxl.load_workbook(build_template.TEMPLATE)
-    for ws in wb:
+    for ws in shown(wb):
         fill = ws.column_dimensions["A"].fill
         assert fill.fill_type == "solid" and fill.fgColor.rgb == "FF000000", ws.title
 
@@ -430,7 +440,7 @@ def test_the_normal_style_is_aptos_11_and_the_text_sheets_start_at_46_points():
                 assert 'defaultRowHeight="15"' in archive.read(part).decode("utf-8"), part
     wb = openpyxl.load_workbook(build_template.TEMPLATE)
     assert wb["Home"].row_dimensions[6].height == 46 and wb["README"].row_dimensions[6].height == 46
-    assert all(round(ws.row_dimensions[4].height, 2) == 9.95 for ws in wb)
+    assert all(round(ws.row_dimensions[4].height, 2) == 9.95 for ws in shown(wb))
 
 
 def test_table_headers_are_30_points_high_like_the_reference_template():
@@ -495,3 +505,19 @@ def test_the_tenor_notes_list_the_vertices_the_run_accepts():
     for key in ("GIRR_TENORS", "CSR_TENORS"):
         assert ", ".join(str(general[key]).split(",")) in tenor_note, key
     assert ", ".join(str(general["VEGA_MATURITIES"]).split(",")[:-1]) in wb["In_Vega"]["H5"].comment.text
+
+
+def test_the_template_keeps_the_delivered_parameters_on_a_hidden_protected_sheet():
+    """The build copies [SETTINGS] and every parameter table, as delivered, to the sheet Delivered: hidden,
+    protected, after README, and equal to the tables of the template (#534)."""
+    wb = openpyxl.load_workbook(build_template.TEMPLATE)
+    ws = wb["Delivered"]
+    assert wb.sheetnames[-1] == "Delivered" and ws.sheet_state == "hidden" and ws.protection.sheet
+    tags = [str(c.value)[1:-1] for c in ws["C"] if isinstance(c.value, str) and c.value.startswith("[")]
+    assert tags == [tag for _, tag, _, _ in ref.PARAMETER_TABLES]
+    copies = ref._tables(ws)
+    for sheet, tag, _, _ in ref.PARAMETER_TABLES:
+        header, rows = ref._tables(wb[sheet])[tag]
+        assert copies[tag][0] == [str(caption).strip() for caption in header], tag
+        assert len(copies[tag][1]) == len(rows), tag
+    assert ref.parameter_findings(wb) == ("AS DELIVERED", [])

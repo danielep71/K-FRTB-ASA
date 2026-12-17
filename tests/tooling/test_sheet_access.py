@@ -335,13 +335,22 @@ class RepositoryTests(unittest.TestCase):
         for name in ("ParameterTable", "ParameterKeyValues"):
             self.assertNotIn(f"CORE_Util.{name}", access.reaching)
         # The input layer reads the tables, and the run and the two validations alone ask for them;
-        # the validation of the staged rows also reads them for its fingerprint (#527)
+        # the validation of the staged rows also reads them for its fingerprint (#527). The build
+        # copies them to the hidden sheet Delivered, and the run and Validate inputs compare them with
+        # those copies (#534)
         self.assertIn("CORE_Input.ReadParameterTables", access.reaching)
         runners = {"M_Main.ExecuteRun", "M_Main.ExecuteValidation", "CORE_Staging.ParameterProblem"}
         fingerprint = {"CORE_Staging.ValidationFingerprint"}
-        for name, callers in (("CORE_Input.ReadParameterTables", runners | fingerprint),
-                              ("CORE_Params.ParameterTableNames", runners | fingerprint),
-                              ("CORE_Params.LoadAllParameters", runners)):
+        build = {"M_Setup.WriteDeliveredParameters"}
+        compared = {"M_Main.ExecuteRun", "M_Main.ExecuteValidation"}
+        for name, callers in (("CORE_Input.ReadParameterTables", runners | fingerprint | build),
+                              ("CORE_Params.ParameterTableNames",
+                               runners | fingerprint | build
+                               | {"CORE_Params.DeliveredTableNames", "CORE_Params.CompareDeliveredParameters"}),
+                              ("CORE_Params.LoadAllParameters", runners),
+                              ("CORE_Params.DeliveredTableNames", compared),
+                              ("CORE_Params.CompareDeliveredParameters", compared),
+                              ("CORE_Params.ParametersStatus", {"CORE_Output.WriteSummaryOutput"})):
             self.assertEqual({key for key, called in access.calls.items() if name in called}, callers)
         # The tables read are the tables the loaders ask for, in load order
         source = (ROOT / "src/modules/CORE_Params.bas").read_bytes().decode("ascii")

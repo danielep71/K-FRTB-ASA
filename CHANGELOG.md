@@ -5,8 +5,32 @@ Unreleased describe integrated work, not a published version.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-17
+
+The second tagged version. It closes v0.4.0 — Calculation engine completion: the engine on the EU
+CRR3 profile, securitizations, the benchmarks against independent implementations, the
+traceability matrix, the input and output contracts and the calculation separated from worksheet
+access. The tag carries the whole tree, so this section also holds the work done ahead of plan for
+v0.5.0 — Workbook and user workflow (the CSV import, the table of currencies) and v0.7.0 —
+Operational hardening (#534) ([closeout record](docs/evidence/2026-12-17-v0.4.0-closeout.md), #586).
+
 ### Added
 
+- The closeout record of v0.4.0 — Calculation engine completion
+  ([`docs/evidence/2026-12-17-v0.4.0-closeout.md`](docs/evidence/2026-12-17-v0.4.0-closeout.md),
+  #586): it reconciles the milestone's issues and the v0.5.0 and v0.7.0 issues the tag carries,
+  lists the Excel and hosted evidence, and states the exit condition of the roadmap.
+- A report, on every run, of the parameters that differ from the delivered CRR3 values (#534). The
+  build keeps a copy of `[SETTINGS]` and of every parameter table on a hidden, protected sheet,
+  `Delivered`. Every run and every **Validate inputs** compare the tables with it, on the columns the
+  run reads, and log one `WARN` line for each row that differs (`PARAM-MODIFIED`, with the key, the
+  value and the delivered value), is not delivered (`PARAM-ADDED`) or is missing (`PARAM-REMOVED`);
+  `REPORTING_CCY` is not compared. A new `Out_Summary` item, `PARAMETERS`, is `AS DELIVERED`,
+  `MODIFIED` or `NOT COMPARED`. The run goes on. A workbook without the sheet runs with one
+  `PARAM-DELIVERED-MISSING` warning. The reference implementation applies the same comparison, and
+  the tests compare its findings with the Log line by line; the contracts, the methodology and the
+  workbook guide describe it. The invalid-row variant of the acceptance checks now has two warnings:
+  it switches on `FX_CURVATURE_DIVISOR`, off in the template.
 - A check of the GIRR cross-currency basis over its own currency (#533). A `GIRR` `XCCY` row of
   `In_Delta` or `In_Vega` whose qualifier is the currency of its own bucket, such as `EUR` over `EUR`,
   is now skipped with the ERROR finding `SBM-GIRR-XCCY-OWN`, whatever `GIRR_XCCY_BASES` holds; before,
@@ -273,6 +297,8 @@ Unreleased describe integrated work, not a published version.
 
 ### Changed
 
+- The workbook reports version `0.4.0` (`APP_VERSION`, the README sheet, the Log start lines and the
+  preview image), the version of the tag (#586).
 - The COREP reporting templates of the alternative standardized approach are in the v1.0 scope
   (#548), and milestone v0.8.0, until now a reserve, brings them by April 30, 2027; the due dates
   of v0.9.0 and v1.0.0 do not change. The roadmap lists the new milestone and the new name of
@@ -628,6 +654,10 @@ Unreleased describe integrated work, not a published version.
   bucket 16 (one of them where it removes the alternative `S_b`) and curvature with bucket 11. Found
   by the benchmark of #445; run again after the fix, the sample matches the independent
   implementation at every level ([record](docs/evidence/2026-12-11-benchmark-python-mit.md)).
+
+v0.4.0 is a prototype. Its LibreOffice reconciliation with the independent reference, its
+benchmarks and its desktop Excel checks on one host are recorded; no workbook is published, and
+regulatory certification is not claimed.
 
 ## [0.3.0] - 2026-12-11
 

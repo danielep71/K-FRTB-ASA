@@ -241,6 +241,10 @@ closed on December 11, 2026 without its exit condition; its
 its issues, and its open benchmarks moved to
 [v0.4.0 — Calculation engine completion](https://github.com/danielep71/K-FRTB-ASA/milestone/5), which I created that day with its integration branch
 `release/v0.4.0`.
+[v0.4.0 — Calculation engine completion](https://github.com/danielep71/K-FRTB-ASA/milestone/5)
+closes on December 17, 2026 with its exit condition reached; its
+[closeout record](evidence/2026-12-17-v0.4.0-closeout.md) (#586) reconciles
+its issues and those of v0.5.0 and v0.7.0 that its tag carries.
 The methodology readings of #29 are decided and implemented, not yet
 independently reviewed ([milestone plan](ROADMAP.md)). The live issue tracker
 owns progress; a guide is not a substitute for completed acceptance criteria.

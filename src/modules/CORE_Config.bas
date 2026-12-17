@@ -48,7 +48,7 @@ Option Private Module
 '   None: constants and pure functions only.
 '
 ' UPDATED
-'   2026-12-14
+'   2026-12-17
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -57,7 +57,7 @@ Option Private Module
     'Product
     Public Const APP_NAME       As String = "K-FRTB-ASA"                    'Product name in the brand bar
     Public Const APP_TITLE      As String = "FRTB standardized approach"    'Product title
-    Public Const APP_VERSION    As String = "0.3.0"                         'Version the workbook reports
+    Public Const APP_VERSION    As String = "0.4.0"                         'Version the workbook reports
 
     'Sheet names
     Public Const SH_README      As String = "README"        'README sheet
@@ -92,6 +92,7 @@ Option Private Module
     Public Const SH_OUT_SUMMARY As String = "Out_Summary"   'Summary output sheet
     Public Const SH_LOG         As String = "Log"           'Log sheet
     Public Const SH_TEST        As String = "Test_Expected" 'Expected values and tests sheet
+    Public Const SH_DELIVERED   As String = "Delivered"     'Hidden copy of the delivered parameter tables (#534)
 
     'Sheet layout shared by every sheet: brand bar (row 1), title bar (row 2), subtitle (row 3),
     'spacer (row 4); the product name and the title sit in column C with the subtitle and the
@@ -220,10 +221,11 @@ Public Function ManagedSheets() As Variant
 '   None
 '
 ' NOTES
-'   None
+'   The hidden sheet Delivered (SH_DELIVERED) is not in the list: only the build writes
+'   it, and it stays protected and hidden (#534).
 '
 ' UPDATED
-'   2026-12-14
+'   2026-12-17
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------

@@ -380,7 +380,11 @@ off. The two FX curvature divisors are discretions, off by default. The
 multiplier of the total is 1 unless the institution applies its own. The
 [contract of `[SETTINGS]`](contracts.md#control-settings-run-settings) has
 the values each setting accepts, its default and what stops the run; the
-table below says what a setting does to the calculation.
+table below says what a setting does to the calculation. Each run compares
+the settings, except `REPORTING_CCY`, and every parameter table with their
+delivered values and logs one warning for each that differs; `PARAMETERS`
+on `Out_Summary` says whether the run used the delivered CRR3 profile
+([delivered parameters](workbook-guide.md#delivered-parameters), #534).
 
 | Setting | Effect |
 | --- | --- |
