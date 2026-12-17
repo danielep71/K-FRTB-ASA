@@ -18,7 +18,10 @@ Unreleased describe integrated work, not a published version.
   and `docs/csv/examples` the sample portfolio of each kind, written and checked by
   `tools/csv_contract.py`; the sample test now imports the committed examples. The workbook guide has
   the flow and the statuses, `docs/ribbon.md` the commands and `docs/contracts.md` the entry points and
-  the findings of a CSV file. Four new icons.
+  the findings of a CSV file. Four new icons. The full profile of the Excel check has a CSV import stage:
+  in a copy of the development workbook it imports, validates and commits the six examples after Clear
+  inputs and requires the sample total (`CSV_IMPORT`), and compares the templates the workbook writes with
+  `docs/csv/templates` (`CSV_TEMPLATES`).
 - The commit of the validated staged rows, third step of the CSV import (#528). `M_Main.CommitStaging_Silent()`
   and the command `CommitStaging`, which first asks with Cancel as the default and names each input
   sheet with its rows replaced or left as it is, refuse unless the validation is current. Each staged

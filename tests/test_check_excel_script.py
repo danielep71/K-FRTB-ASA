@@ -160,9 +160,9 @@ def test_closing_an_excel_releases_every_com_object_the_script_holds():
     assert "GetWindowThreadProcessId" in process and "$Excel.Hwnd" in process
     # every instance the script starts is closed with the name of its stage
     calls = re.findall(r"Close-Excel \$\w+ \$\w+(.*)", text)
-    assert len(calls) == 8
+    assert len(calls) == 9
     assert all(re.match(r"\s+['\"]\S", rest) for rest in calls), calls
-    assert text.count("New-Excel $msoAutomation") == 7
+    assert text.count("New-Excel $msoAutomation") == 8
 
 
 def test_an_excel_that_did_not_quit_is_followed_until_it_ends():
@@ -521,6 +521,55 @@ def test_the_macros_the_ribbon_stage_runs_exist_with_the_signatures_it_passes():
     for call in ("'M_Main.ValidateInputs_Silent'", "'M_Main.ExportResultsTo' @($exportPath)", "'M_Main.GoToSheet' @('P_COM')"):
         assert call in flat, call
 
+
+
+def test_the_csv_import_stage_commits_the_examples_and_finds_the_sample_total():
+    """The full profile imports, validates and commits the committed examples in Excel, through the procedures
+    the commands call, reads the statuses after each step and requires the total of the sample; the templates the
+    workbook writes must be the committed ones (#529)."""
+    flat = script_text().replace("\r\n", "\n")
+    full = flat.split("    if (-not $Quick) {", 1)[1].split("    } # end of the full profile", 1)[0]
+    stage = full.split("# ------------------------------------------------------ 3c. CSV import", 1)[1].split(
+        "# ------------------------------------------------- 4. Trust Center path", 1)[0]
+    # The kinds are those of the format, and the files those of docs/csv
+    schema = (ROOT / "src" / "modules" / "CORE_CsvSchema.bas").read_text(encoding="cp1252")
+    match = re.search(r'Public Const CSV_KINDS\s+As String = "([^"]+)"', schema)
+    assert match
+    kinds = match.group(1).split("|")
+    assert "$csvKinds = @(" + ", ".join(f"'{k}'" for k in kinds) + ")" in stage
+    for kind in kinds:
+        assert (ROOT / "docs" / "csv" / "examples" / f"K-FRTB-ASA_{kind}_example.csv").is_file(), kind
+        assert (ROOT / "docs" / "csv" / "templates" / f"K-FRTB-ASA_{kind}_template.csv").is_file(), kind
+    assert 'docs\\csv\\examples\\K-FRTB-ASA_$($kind)_example.csv' in stage
+    assert 'docs\\csv\\templates\\$name' in stage
+    # The steps in order, from empty input sheets, each judged by its outcome and the statuses it leaves
+    order = ["'M_Main.ClearInputs'", "'M_Main.ImportCsv_Silent' @($kind, $file)", "'M_Main.ValidateStaging_Silent'",
+             "'M_Main.CommitStaging_Silent'", "'M_Main.RunFRTB_Silent'", "'M_Main.OutSummaryValue' @('TOTAL')",
+             "'M_Main.WriteCsvTemplate_Silent' @($kind, $written)"]
+    assert [stage.index(call) for call in order] == sorted(stage.index(call) for call in order)
+    for status in ("($afterImport -eq 'LOADED')", "($afterValidation -eq 'VALID')", "($afterCommit -eq 'COMMITTED')"):
+        assert status in stage, status
+    assert "$expectedTotal = Get-ExpectedTotal $workbook" in stage
+    assert "[math]::Abs($total - $expectedTotal) -lt $amountTolerance" in stage
+    assert "'CSV_IMPORT' $(if ($stepsOk -and $totalFound) { 'PASS' } else { 'FAIL' })" in stage
+    assert "'CSV_TEMPLATES' $(if ($sameTemplates -eq $csvKinds.Count) { 'PASS' } else { 'FAIL' })" in stage
+    # What needs a person is never reported as passed, and the workbook is closed in every case
+    assert "'CSV_IMPORT_DIALOGS' 'NOT_RUN'" in stage
+    assert "Close-Excel $excel $workbook 'CSV_IMPORT'" in stage.split("} finally {", 2)[-1]
+    # The procedures exist with the arguments the stage passes
+    main = (ROOT / "src" / "modules" / "M_Main.bas").read_text(encoding="cp1252")
+    for signature in ("Public Function ImportCsv_Silent(ByVal kind As String, ByVal path As String) As String",
+                      "Public Function ValidateStaging_Silent() As String", "Public Function CommitStaging_Silent() As String",
+                      "Public Function WriteCsvTemplate_Silent(ByVal kind As String, ByVal path As String) As String",
+                      "Public Sub ClearInputs()", "Public Function OutSummaryValue(ByVal item As String) As Variant"):
+        assert signature in main, signature
+    # The statuses are read where the staging sheets keep them
+    config = (ROOT / "src" / "modules" / "CORE_Config.bas").read_text(encoding="cp1252")
+    assert re.search(r"STAGING_STATUS_ROW\s+As Long = 8\b", config)
+    assert "Worksheets.Item(\"Import_$_\").Range('D8').Value2" in flat
+    # The quick profile has none of it, and says so
+    assert "CSV_IMPORT" not in flat.split("    if (-not $Quick) {", 1)[0].split("== Acceptance checks in Excel", 1)[1].split("NOT_RUN_IN_QUICK", 1)[0]
+    assert "ribbon tab, CSV import, Trust Center check" in flat
 
 
 def test_the_export_pastes_the_formats_before_the_values():

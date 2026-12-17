@@ -370,3 +370,13 @@ python tools/build_csv_modules.py               # regenerate them
 ```
 
 `check_repository.py` runs the first and the fourth command.
+
+The full profile of the unattended Excel check (`tools\Check-FRTB-Excel.ps1`,
+[Excel evidence](../EXCEL_EVIDENCE.md#-unattended-check)) runs the import in
+desktop Excel, in a copy of the development workbook (#529):
+
+| Result | What it shows |
+| --- | --- |
+| `CSV_IMPORT` | After `ClearInputs`, `ImportCsv_Silent` stages each of the six [examples](#files) with no finding and every staging sheet reads `LOADED`; `ValidateStaging_Silent` returns `RESULT=VALID` and every sheet reads `VALID`; `CommitStaging_Silent` returns `RESULT=COMMITTED` and every sheet reads `COMMITTED`; a run then gives the `TOTAL` of `Test_Expected` |
+| `CSV_TEMPLATES` | `WriteCsvTemplate_Silent` writes the template of each kind, equal byte for byte to the file of `docs/csv/templates` |
+| `CSV_IMPORT_DIALOGS` | Always `NOT_RUN`: the file dialogs, the confirmation of the commit and the enabled state of the commands on the screen need a person |

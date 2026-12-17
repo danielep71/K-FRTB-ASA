@@ -263,7 +263,7 @@ integration.
 development build with the regression test and then the acceptance checks
 above, which takes a few minutes instead of about ten. It leaves out the
 production build, the round trips, the pictures, the builds from source and as a
-template, the ribbon tab, the Trust Center check and the synchronization, and the summary lists
+template, the ribbon tab, the CSV import, the Trust Center check and the synchronization, and the summary lists
 them as one `NOT_RUN_IN_QUICK` line. It asks nothing: with the VBA project
 access off it stops with exit code 2 instead of offering to turn it on, and it
 skips the Trust Center check. Its bundle is `excel-check-SHORTSHA-quick-TIME`,
@@ -298,7 +298,13 @@ The full profile runs unattended:
    `sheets` (up to its first 60 rows and 26 columns), for the review of #206;
 4. builds the workbook from source with the regression test, and the
    template from source, then records the template digests and their
-   differences from the committed template;
+   differences from the committed template; then checks the
+   [ribbon tab](ribbon.md#feasibility) and the
+   [CSV import](csv/CSV_CONTRACT.md#check) (#529): in a copy of the development
+   workbook it clears the inputs, imports, validates and commits the six
+   example files, runs and compares the total with the sample's (`CSV_IMPORT`),
+   and compares the templates the workbook writes with the committed ones
+   (`CSV_TEMPLATES`);
 5. checks the Trust Center error path, if asked: it turns the access off for
    one build and restores your setting as it was. When a group policy sets
    the access, it does not ask and reports the check as not run, because
