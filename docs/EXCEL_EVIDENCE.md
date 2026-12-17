@@ -311,7 +311,9 @@ The full profile runs unattended:
    only the policy could turn the access off;
 6. checks the synchronization (#72) on copies:
    * Production and Development, each followed by a compile, a run and, for
-     Development, the regression, with the calculation mode kept;
+     Development, the regression, with the calculation mode kept; then
+     `REGRESSION_COMMAND_PRODUCTION` and `_DEVELOPMENT` check that only the
+     development workbook has the regression test and its two buttons (#597);
    * a folder of modules;
    * the failure path while the workbook is open elsewhere;
    * both launchers;

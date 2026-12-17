@@ -37,8 +37,9 @@
     src\workbook\FRTB_Template.xlsx. Cannot be combined with -RunTests.
 
 .PARAMETER Production
-    Leave out the test modules of tests\modules (the "Run regression test"
-    button then has no macro). Cannot be combined with -RunTests.
+    Leave out the test modules of tests\modules: the workbook then has no
+    "Run regression test" button and its ribbon hides the Test group (#597).
+    Cannot be combined with -RunTests.
 
 .PARAMETER Ribbon
     Kept for the launchers and the check that pass it. Every build has the FRTB-ASA
