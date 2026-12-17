@@ -27,9 +27,12 @@ Option Private Module
 ' BEHAVIOR
 '   LoadAllParameters loads the settings, the general tables, the GIRR, CSR, CSR
 '   securitization, equity, commodity and FX tables, and the DRC and RRAO tables into module variables, from
-'   the tables it is given. ParameterTableNames names those tables for the input layer.
-'   The accessors return the values, and the validity and classification checks answer
-'   from them.
+'   the tables it is given. ParameterTableNames names those tables for the input layer,
+'   with the columns that key and that matter in each row, and DeliveredTableNames names
+'   their delivered copies on the hidden sheet Delivered. CompareDeliveredParameters
+'   logs one warning for each key or row that differs from its delivered copy and keeps
+'   the result for ParametersStatus (#534). The accessors return the values, and the
+'   validity and classification checks answer from them.
 '
 ' ERROR POLICY
 '   A missing table, or a required key, table value or vertex list entry that is blank or
@@ -51,7 +54,8 @@ Option Private Module
 '   needs no references beyond the defaults.
 '
 ' PUBLIC SURFACE
-'   LoadAllParameters; ParameterTableNames; ReportingCcy, FxCurvatureDivisor,
+'   LoadAllParameters; ParameterTableNames, DeliveredTableNames;
+'   CompareDeliveredParameters, ParametersStatus; ReportingCcy, FxCurvatureDivisor,
 '   MarketRiskMultiplier,
 '   ScenarioCorrelation, SbmMultiplier, VegaAlpha, VegaRiskWeight; IsValid* vertex and
 '   bucket checks, IsOtherBucket, IsAddedBucket; *RiskWeight; correlation accessors; BucketGamma; Drc*,
@@ -59,21 +63,28 @@ Option Private Module
 '
 ' STATE OWNERSHIP
 '   Owns the parameters of the current run (module variables m*), replaced by every
-'   LoadAllParameters call. Parameters are never hard-coded here: the P_* sheets are the
+'   LoadAllParameters call, and the result of the last comparison with the delivered
+'   values (mParametersStatus). Parameters are never hard-coded here: the P_* sheets are the
 '   source, and M_Setup only writes their defaults.
 '
 ' UPDATED
-'   2026-12-14
+'   2026-12-17
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' PRIVATE CONSTANTS
 '------------------------------------------------------------------------------
     Private Const PARAMETER_TABLES  As Long = 37    'Tables that LoadAllParameters loads
+    Private Const PARAMETERS_AS_DELIVERED   As String = "AS DELIVERED"  'Every compared value as delivered
+    Private Const PARAMETERS_MODIFIED       As String = "MODIFIED"      'A key or row differs from the delivered table
+    Private Const PARAMETERS_NOT_COMPARED   As String = "NOT COMPARED"  'A table has no delivered copy
 
 '------------------------------------------------------------------------------
 ' PRIVATE STATE
 '------------------------------------------------------------------------------
+    'Comparison with the delivered tables (#534)
+    Private mParametersStatus   As String   'Result of the last CompareDeliveredParameters call
+
     'Settings
     Private mReportingCcy       As String   'Reporting currency, upper case
     Private mGirrSpecifiedOn    As Boolean  'True when the GIRR specified-currency discretion is on
@@ -327,8 +338,11 @@ Public Function ParameterTableNames() As Variant
 '   None
 '
 ' RETURNS
-'   An array (1 To PARAMETER_TABLES, 1 To 2) with the sheet name in column 1 and the
-'   tag, without brackets, in column 2, in the order the loaders take the tables.
+'   An array (1 To PARAMETER_TABLES, 1 To 4) with the sheet name in column 1, the tag,
+'   without brackets, in column 2, the key columns in column 3 and the columns that
+'   CompareDeliveredParameters compares in column 4, in the order the loaders take the
+'   tables. Columns are numbered from 1 and separated by commas; * stands for every
+'   column after the first (a matrix), and an empty text for none (a list).
 '
 ' BEHAVIOR
 '   Names the table of Control and the tables of the nine P_* sheets.
@@ -344,7 +358,7 @@ Public Function ParameterTableNames() As Variant
 '   (CORE_Util.ParameterTable); a repository test compares the two.
 '
 ' UPDATED
-'   2026-12-14
+'   2026-12-17
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -359,44 +373,44 @@ Public Function ParameterTableNames() As Variant
 ' NAME TABLES
 '------------------------------------------------------------------------------
     'Name each table by its sheet and its tag
-        ReDim TableNames(1 To PARAMETER_TABLES, 1 To 2)
-        NameTable TableNames, TableCount, SH_CONTROL, "SETTINGS"
-        NameTable TableNames, TableCount, SH_P_GENERAL, "CORR_SCENARIOS"
-        NameTable TableNames, TableCount, SH_P_GENERAL, "VEGA"
-        NameTable TableNames, TableCount, SH_P_GENERAL, "VEGA_RW"
-        NameTable TableNames, TableCount, SH_P_GENERAL, "VERTICES"
-        NameTable TableNames, TableCount, SH_P_GENERAL, "AGGREGATION"
-        NameTable TableNames, TableCount, SH_P_GENERAL, "CURRENCIES"
-        NameTable TableNames, TableCount, SH_P_GIRR, "GIRR_RW"
-        NameTable TableNames, TableCount, SH_P_GIRR, "GIRR_PARAMS"
-        NameTable TableNames, TableCount, SH_P_GIRR, "GIRR_SPECIFIED_CCY"
-        NameTable TableNames, TableCount, SH_P_GIRR, "GIRR_XCCY_BASES"
-        NameTable TableNames, TableCount, SH_P_GIRR, "GIRR_GAMMA_PAIRS"
-        NameTable TableNames, TableCount, SH_P_CSR, "CSR_BUCKETS"
-        NameTable TableNames, TableCount, SH_P_CSR, "CSR_PARAMS"
-        NameTable TableNames, TableCount, SH_P_CSR, "CSR_GAMMA_SECTOR"
-        NameTable TableNames, TableCount, SH_P_CSR, "CSR_GAMMA_RATING"
-        NameTable TableNames, TableCount, SH_P_CSR_SEC, "CSR_SEC_NCTP_BUCKETS"
-        NameTable TableNames, TableCount, SH_P_CSR_SEC, "CSR_SEC_NCTP_PARAMS"
-        NameTable TableNames, TableCount, SH_P_CSR_SEC, "CSR_SEC_CTP_BUCKETS"
-        NameTable TableNames, TableCount, SH_P_CSR_SEC, "CSR_SEC_CTP_PARAMS"
-        NameTable TableNames, TableCount, SH_P_CSR_SEC, "CSR_SEC_CTP_GAMMA_RATING"
-        NameTable TableNames, TableCount, SH_P_EQ, "EQ_BUCKETS"
-        NameTable TableNames, TableCount, SH_P_EQ, "EQ_GAMMA"
-        NameTable TableNames, TableCount, SH_P_EQ, "EQ_PARAMS"
-        NameTable TableNames, TableCount, SH_P_COM, "COM_BUCKETS"
-        NameTable TableNames, TableCount, SH_P_COM, "COM_PARAMS"
-        NameTable TableNames, TableCount, SH_P_COM, "COM_GAMMA"
-        NameTable TableNames, TableCount, SH_P_FX, "FX_PARAMS"
-        NameTable TableNames, TableCount, SH_P_FX, "FX_RW_PAIRS"
-        NameTable TableNames, TableCount, SH_P_FX, "FX_SPECIFIED_PAIRS"
-        NameTable TableNames, TableCount, SH_P_DRC, "DRC_RW"
-        NameTable TableNames, TableCount, SH_P_DRC, "DRC_SENIORITY"
-        NameTable TableNames, TableCount, SH_P_DRC, "DRC_BUCKETS"
-        NameTable TableNames, TableCount, SH_P_DRC, "DRC_PARAMS"
-        NameTable TableNames, TableCount, SH_P_DRC, "DRC_SEC_PARAMS"
-        NameTable TableNames, TableCount, SH_P_DRC, "DRC_SEC_BUCKETS"
-        NameTable TableNames, TableCount, SH_P_RRAO, "RRAO_RW"
+        ReDim TableNames(1 To PARAMETER_TABLES, 1 To 4)
+        NameTable TableNames, TableCount, SH_CONTROL, "SETTINGS", "1", "2"
+        NameTable TableNames, TableCount, SH_P_GENERAL, "CORR_SCENARIOS", "1", "2"
+        NameTable TableNames, TableCount, SH_P_GENERAL, "VEGA", "1", "2"
+        NameTable TableNames, TableCount, SH_P_GENERAL, "VEGA_RW", "1,2", "3"
+        NameTable TableNames, TableCount, SH_P_GENERAL, "VERTICES", "1", "2"
+        NameTable TableNames, TableCount, SH_P_GENERAL, "AGGREGATION", "1", "2"
+        NameTable TableNames, TableCount, SH_P_GENERAL, "CURRENCIES", "1", ""
+        NameTable TableNames, TableCount, SH_P_GIRR, "GIRR_RW", "1", "2"
+        NameTable TableNames, TableCount, SH_P_GIRR, "GIRR_PARAMS", "1", "2"
+        NameTable TableNames, TableCount, SH_P_GIRR, "GIRR_SPECIFIED_CCY", "1", ""
+        NameTable TableNames, TableCount, SH_P_GIRR, "GIRR_XCCY_BASES", "1", ""
+        NameTable TableNames, TableCount, SH_P_GIRR, "GIRR_GAMMA_PAIRS", "1,2", "3"
+        NameTable TableNames, TableCount, SH_P_CSR, "CSR_BUCKETS", "1", "3,4,5,6"
+        NameTable TableNames, TableCount, SH_P_CSR, "CSR_PARAMS", "1", "2"
+        NameTable TableNames, TableCount, SH_P_CSR, "CSR_GAMMA_SECTOR", "1", "*"
+        NameTable TableNames, TableCount, SH_P_CSR, "CSR_GAMMA_RATING", "1", "*"
+        NameTable TableNames, TableCount, SH_P_CSR_SEC, "CSR_SEC_NCTP_BUCKETS", "1", "4,5"
+        NameTable TableNames, TableCount, SH_P_CSR_SEC, "CSR_SEC_NCTP_PARAMS", "1", "2"
+        NameTable TableNames, TableCount, SH_P_CSR_SEC, "CSR_SEC_CTP_BUCKETS", "1", "3,4,5,6"
+        NameTable TableNames, TableCount, SH_P_CSR_SEC, "CSR_SEC_CTP_PARAMS", "1", "2"
+        NameTable TableNames, TableCount, SH_P_CSR_SEC, "CSR_SEC_CTP_GAMMA_RATING", "1", "*"
+        NameTable TableNames, TableCount, SH_P_EQ, "EQ_BUCKETS", "1", "3,4,5,6"
+        NameTable TableNames, TableCount, SH_P_EQ, "EQ_GAMMA", "1", "*"
+        NameTable TableNames, TableCount, SH_P_EQ, "EQ_PARAMS", "1", "2"
+        NameTable TableNames, TableCount, SH_P_COM, "COM_BUCKETS", "1", "3,4,5"
+        NameTable TableNames, TableCount, SH_P_COM, "COM_PARAMS", "1", "2"
+        NameTable TableNames, TableCount, SH_P_COM, "COM_GAMMA", "1", "*"
+        NameTable TableNames, TableCount, SH_P_FX, "FX_PARAMS", "1", "2"
+        NameTable TableNames, TableCount, SH_P_FX, "FX_RW_PAIRS", "1", "2,3"
+        NameTable TableNames, TableCount, SH_P_FX, "FX_SPECIFIED_PAIRS", "1", ""
+        NameTable TableNames, TableCount, SH_P_DRC, "DRC_RW", "1", "2"
+        NameTable TableNames, TableCount, SH_P_DRC, "DRC_SENIORITY", "1", "2,3"
+        NameTable TableNames, TableCount, SH_P_DRC, "DRC_BUCKETS", "1", ""
+        NameTable TableNames, TableCount, SH_P_DRC, "DRC_PARAMS", "1", "2"
+        NameTable TableNames, TableCount, SH_P_DRC, "DRC_SEC_PARAMS", "1", "2"
+        NameTable TableNames, TableCount, SH_P_DRC, "DRC_SEC_BUCKETS", "1", ""
+        NameTable TableNames, TableCount, SH_P_RRAO, "RRAO_RW", "1", "2,3"
 
 '------------------------------------------------------------------------------
 ' RETURN VALUE
@@ -410,7 +424,9 @@ Private Sub NameTable( _
     ByRef tableNames As Variant, _
     ByRef tableCount As Long, _
     ByVal sheetName As String, _
-    ByVal tag As String)
+    ByVal tag As String, _
+    ByVal keyColumns As String, _
+    ByVal comparedColumns As String)
 '
 '------------------------------------------------------------------------------
 '                           NAME A PARAMETER TABLE
@@ -428,11 +444,16 @@ Private Sub NameTable( _
 '   sheetName, tag
 '     Sheet and tag of the table
 '
+'   keyColumns, comparedColumns
+'     Columns that name a row and columns the run reads in a row, as
+'     CompareDeliveredParameters compares them (#534); a repository test checks them
+'     against the read columns of docs/contracts.json
+'
 ' RETURNS
 '   Nothing
 '
 ' UPDATED
-'   2026-12-13
+'   2026-12-17
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -442,8 +463,704 @@ Private Sub NameTable( _
         tableCount = tableCount + 1
         tableNames(tableCount, 1) = sheetName
         tableNames(tableCount, 2) = tag
+        tableNames(tableCount, 3) = keyColumns
+        tableNames(tableCount, 4) = comparedColumns
 
 End Sub
+
+Public Function DeliveredTableNames() As Variant
+'
+'------------------------------------------------------------------------------
+'                       NAME THE DELIVERED COPIES OF THE TABLES
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the list of ParameterTableNames with the hidden sheet Delivered in place of
+'   the sheet of each table.
+'
+' WHY THIS EXISTS
+'   The build of the template copies every parameter table, under its own tag, to the
+'   hidden sheet Delivered (#534). The input layer reads the copies with this list, and
+'   CompareDeliveredParameters compares them with the tables of the run.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   An array with the bounds and the columns of ParameterTableNames, column 1 holding
+'   SH_DELIVERED.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   ParameterTableNames; SH_DELIVERED (CORE_Config).
+'
+' UPDATED
+'   2026-12-17
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Dim TableNames              As Variant  'Sheet, tag and columns of each table
+    Dim TableIndex              As Long     'Table being renamed
+
+'------------------------------------------------------------------------------
+' NAME COPIES
+'------------------------------------------------------------------------------
+    'Name the hidden sheet in place of the sheet of each table
+        TableNames = ParameterTableNames()
+        For TableIndex = LBound(TableNames, 1) To UBound(TableNames, 1)
+            TableNames(TableIndex, 1) = SH_DELIVERED
+        Next TableIndex
+        DeliveredTableNames = TableNames
+
+End Function
+
+Public Function CompareDeliveredParameters( _
+    ByRef tables As Variant, _
+    ByRef delivered As Variant) As String
+'
+'------------------------------------------------------------------------------
+'               COMPARE THE PARAMETERS WITH THE DELIVERED VALUES
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Compares every setting and parameter table of the run with its delivered copy,
+'   logs one warning for each key or row that differs, and returns whether the
+'   parameters are as delivered.
+'
+' WHY THIS EXISTS
+'   Every regulatory value is an editable parameter, so a run can leave the delivered
+'   CRR3 treatment without any sign in its outputs. The comparison makes each change
+'   visible on Log and Out_Summary (#534). A modified profile is a legitimate use:
+'   the run goes on.
+'
+' INPUTS
+'   tables
+'     Tables of the run, as CORE_Input.ReadParameterTables returned them for
+'     ParameterTableNames
+'
+'   delivered
+'     Delivered copies, as CORE_Input.ReadParameterTables returned them for
+'     DeliveredTableNames
+'
+' RETURNS
+'   PARAMETERS_MODIFIED when a key or row differs, else PARAMETERS_NOT_COMPARED when
+'   a table has no delivered copy, else PARAMETERS_AS_DELIVERED.
+'
+' BEHAVIOR
+'   For each table, in the order of ParameterTableNames, compares the rows by their
+'   key columns and, in each row, the columns the run reads, as ParameterTableNames
+'   lists them:
+'     - a row whose compared values differ: one warning naming the key, each column,
+'       its value and the delivered value
+'     - a row that the delivered copy does not have: one warning
+'     - a row of the delivered copy that the table does not have: one warning
+'   A key on two rows counts once, at its first row. REPORTING_CCY on SETTINGS is a
+'   choice of the run and is not compared. A table without a delivered copy is
+'   logged and not compared; when no table has one, one warning says so.
+'   Keeps the result for ParametersStatus.
+'
+' ERROR POLICY
+'   None: a difference is a warning (PARAM-MODIFIED, PARAM-ADDED, PARAM-REMOVED,
+'   PARAM-TABLE-NOT-DELIVERED, PARAM-DELIVERED-MISSING).
+'
+' DEPENDENCIES
+'   ParameterTableNames, CompareTable; LogMessage (CORE_Util); TABLE_FIELD_* (CORE_Util);
+'   SH_DELIVERED (CORE_Config).
+'
+' NOTES
+'   The tables of the run are valid: the caller compares them after LoadAllParameters.
+'   The values are compared as the run reads them: numbers by value, flags by their
+'   meaning, texts in upper case without the spaces around them.
+'
+' UPDATED
+'   2026-12-17
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Dim TableNames              As Variant  'Sheet, tag and columns of each table
+    Dim TableIndex              As Long     'Table being compared
+    Dim Modified                As Long     'Keys and rows that differ
+    Dim Missing                 As Long     'Tables without a delivered copy
+
+'------------------------------------------------------------------------------
+' COMPARE TABLES
+'------------------------------------------------------------------------------
+    'Compare each table that has a delivered copy, and count the tables that have none
+        TableNames = ParameterTableNames()
+        For TableIndex = LBound(TableNames, 1) To UBound(TableNames, 1)
+            If delivered(TableIndex, TABLE_FIELD_ERROR) <> 0 Then
+                Missing = Missing + 1
+            Else
+                Modified = Modified + CompareTable(tables, delivered, TableIndex, _
+                    CStr(TableNames(TableIndex, 3)), CStr(TableNames(TableIndex, 4)))
+            End If
+        Next TableIndex
+    'Log the tables without a delivered copy: one warning when no table has one
+        If Missing = UBound(TableNames, 1) - LBound(TableNames, 1) + 1 Then
+            LogMessage "WARN", SH_DELIVERED, "The workbook keeps no delivered parameters (sheet " & SH_DELIVERED & _
+                "); the parameters were not compared", findingCode:="PARAM-DELIVERED-MISSING", findingField:=SH_DELIVERED
+        ElseIf Missing > 0 Then
+            For TableIndex = LBound(TableNames, 1) To UBound(TableNames, 1)
+                If delivered(TableIndex, TABLE_FIELD_ERROR) <> 0 Then
+                    LogMessage "WARN", CStr(TableNames(TableIndex, 1)), "[" & TableNames(TableIndex, 2) & _
+                        "] has no delivered copy on " & SH_DELIVERED & "; not compared", _
+                        findingReference:=TableNames(TableIndex, 2), findingCode:="PARAM-TABLE-NOT-DELIVERED", _
+                        findingField:=SH_DELIVERED
+                End If
+            Next TableIndex
+        End If
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Keep and return the result
+        If Modified > 0 Then
+            mParametersStatus = PARAMETERS_MODIFIED
+        ElseIf Missing > 0 Then
+            mParametersStatus = PARAMETERS_NOT_COMPARED
+        Else
+            mParametersStatus = PARAMETERS_AS_DELIVERED
+        End If
+        CompareDeliveredParameters = mParametersStatus
+
+End Function
+
+Public Function ParametersStatus() As String
+'
+'------------------------------------------------------------------------------
+'                  TELL WHETHER THE PARAMETERS ARE AS DELIVERED
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the result of the last CompareDeliveredParameters call.
+'
+' RETURNS
+'   PARAMETERS_AS_DELIVERED, PARAMETERS_MODIFIED or PARAMETERS_NOT_COMPARED; the last
+'   one before any comparison.
+'
+' DEPENDENCIES
+'   None
+'
+' UPDATED
+'   2026-12-17
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return the result kept by the last comparison
+        If mParametersStatus = vbNullString Then
+            ParametersStatus = PARAMETERS_NOT_COMPARED
+        Else
+            ParametersStatus = mParametersStatus
+        End If
+
+End Function
+
+Private Function CompareTable( _
+    ByRef tables As Variant, _
+    ByRef delivered As Variant, _
+    ByVal tableIndex As Long, _
+    ByVal keyColumns As String, _
+    ByVal comparedColumns As String) As Long
+'
+'------------------------------------------------------------------------------
+'                  COMPARE ONE TABLE WITH ITS DELIVERED COPY
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Logs one warning for each row of a table that differs from its delivered copy, is
+'   not in it, or is missing from the table, and returns their number.
+'
+' INPUTS
+'   tables, delivered
+'     Tables of the run and their delivered copies, in the same order
+'
+'   tableIndex
+'     Row of the table in both arrays
+'
+'   keyColumns
+'     Columns that name a row, separated by commas
+'
+'   comparedColumns
+'     Columns compared in each row, separated by commas; * for every column after the
+'     first (a matrix); empty for a list, whose rows are only present or missing
+'
+' RETURNS
+'   The number of warnings logged.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   DeliveredRowKey, RowDifferences, ColumnCaption; KeyExists, LogMessage, TABLE_FIELD_* (CORE_Util).
+'
+' NOTES
+'   The field of a warning is the caption of the first column that differs, or of the
+'   first key column for a row that is added or missing.
+'
+' UPDATED
+'   2026-12-17
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Dim SheetName               As String       'Sheet of the table
+    Dim Tag                     As String       'Tag of the table
+    Dim Current                 As Variant      'Rows of the table
+    Dim CurrentRows             As Long         'Number of rows of the table
+    Dim CurrentColumns          As Long         'Number of columns of the table
+    Dim CopyData                As Variant      'Rows of the delivered copy
+    Dim CopyRows                As Long         'Number of rows of the delivered copy
+    Dim CopyColumns             As Long         'Number of columns of the delivered copy
+    Dim Captions                As Variant      'Captions of the header of the delivered copy
+    Dim Keys                    As Variant      'Key columns
+    Dim CopyIndex               As Collection   'Row of the delivered copy by key
+    Dim Seen                    As Collection   'Keys of the table met so far
+    Dim RowIndex                As Long         'Row being compared
+    Dim KeyText                 As String       'Key of the row, to match the rows
+    Dim KeyShown                As String       'Key of the row, as the Log shows it
+    Dim Detail                  As String       'Differences of the row
+    Dim DetailField             As String       'Caption of the first column that differs
+    Dim KeyField                As String       'Caption of the first key column
+    Dim Logged                  As Long         'Warnings logged
+
+'------------------------------------------------------------------------------
+' READ TABLES
+'------------------------------------------------------------------------------
+    'Take the rows of the table and of its copy
+        SheetName = CStr(tables(tableIndex, TABLE_FIELD_SHEET))
+        Tag = CStr(tables(tableIndex, TABLE_FIELD_TAG))
+        Current = tables(tableIndex, TABLE_FIELD_DATA)
+        CurrentRows = CLng(tables(tableIndex, TABLE_FIELD_ROWS))
+        CurrentColumns = CLng(tables(tableIndex, TABLE_FIELD_COLUMNS))
+        CopyData = delivered(tableIndex, TABLE_FIELD_DATA)
+        CopyRows = CLng(delivered(tableIndex, TABLE_FIELD_ROWS))
+        CopyColumns = CLng(delivered(tableIndex, TABLE_FIELD_COLUMNS))
+        Captions = delivered(tableIndex, TABLE_FIELD_HEADER)
+        Keys = Split(keyColumns, ",")
+        KeyField = ColumnCaption(Captions, CLng(Keys(0)))
+    'Index the rows of the copy by their key, the first row of a key only
+        Set CopyIndex = New Collection
+        For RowIndex = 1 To CopyRows
+            KeyText = DeliveredRowKey(CopyData, RowIndex, CopyColumns, Keys, False)
+            If Not KeyExists(CopyIndex, KeyText) Then CopyIndex.Add RowIndex, KeyText
+        Next RowIndex
+
+'------------------------------------------------------------------------------
+' COMPARE ROWS
+'------------------------------------------------------------------------------
+    'Log each row of the table that differs from the copy or is not in it
+        Set Seen = New Collection
+        For RowIndex = 1 To CurrentRows
+            KeyText = DeliveredRowKey(Current, RowIndex, CurrentColumns, Keys, False)
+            If Not KeyExists(Seen, KeyText) And Not IsExcludedKey(Tag, KeyText) Then
+                Seen.Add RowIndex, KeyText
+                KeyShown = DeliveredRowKey(Current, RowIndex, CurrentColumns, Keys, True)
+                If Not KeyExists(CopyIndex, KeyText) Then
+                    LogMessage "WARN", SheetName, "[" & Tag & "] row " & KeyShown & " is not in the delivered table", _
+                        findingReference:=KeyShown, findingCode:="PARAM-ADDED", findingField:=KeyField
+                    Logged = Logged + 1
+                Else
+                    Detail = RowDifferences(Current, RowIndex, CurrentColumns, CopyData, CLng(CopyIndex.Item(KeyText)), _
+                        CopyColumns, Captions, comparedColumns, DetailField)
+                    If Detail <> vbNullString Then
+                        LogMessage "WARN", SheetName, "[" & Tag & "] row " & KeyShown & ": " & Detail, _
+                            findingReference:=KeyShown, findingCode:="PARAM-MODIFIED", findingField:=DetailField
+                        Logged = Logged + 1
+                    End If
+                End If
+            End If
+        Next RowIndex
+    'Log each row of the copy that the table does not have
+        For RowIndex = 1 To CopyRows
+            KeyText = DeliveredRowKey(CopyData, RowIndex, CopyColumns, Keys, False)
+            If CLng(CopyIndex.Item(KeyText)) = RowIndex And Not KeyExists(Seen, KeyText) And _
+                Not IsExcludedKey(Tag, KeyText) Then
+                KeyShown = DeliveredRowKey(CopyData, RowIndex, CopyColumns, Keys, True)
+                LogMessage "WARN", SheetName, "[" & Tag & "] row " & KeyShown & " of the delivered table is missing", _
+                    findingReference:=KeyShown, findingCode:="PARAM-REMOVED", findingField:=KeyField
+                Logged = Logged + 1
+            End If
+        Next RowIndex
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return the number of warnings
+        CompareTable = Logged
+
+End Function
+
+Private Function IsExcludedKey(ByVal tag As String, ByVal keyText As String) As Boolean
+'
+'------------------------------------------------------------------------------
+'                          TELL A KEY THAT IS NOT COMPARED
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns True for REPORTING_CCY on SETTINGS: a choice of the run, not a parameter.
+'
+' UPDATED
+'   2026-12-17
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Leave out the reporting currency
+        IsExcludedKey = (tag = "SETTINGS" And keyText = "REPORTING_CCY")
+
+End Function
+
+Private Function DeliveredRowKey( _
+    ByRef tableData As Variant, _
+    ByVal rowIndex As Long, _
+    ByVal columnCount As Long, _
+    ByRef keys As Variant, _
+    ByVal shown As Boolean) As String
+'
+'------------------------------------------------------------------------------
+'                              NAME A ROW BY ITS KEY
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the key of a row: the values of its key columns, separated by a comma and
+'   a space.
+'
+' INPUTS
+'   tableData, rowIndex, columnCount
+'     Rows of a table, the row and the number of columns
+'
+'   keys
+'     Key columns, as texts
+'
+'   shown
+'     True for the key as the Log shows it, False for the key that matches the rows
+'
+' RETURNS
+'   The key.
+'
+' DEPENDENCIES
+'   CellOf, ValueKey, ValueShown
+'
+' UPDATED
+'   2026-12-17
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Dim KeyIndex                As Long     'Key column being read
+    Dim Part                    As String   'Value of the key column
+
+'------------------------------------------------------------------------------
+' BUILD KEY
+'------------------------------------------------------------------------------
+    'Join the values of the key columns
+        For KeyIndex = LBound(keys) To UBound(keys)
+            If shown Then
+                Part = ValueShown(CellOf(tableData, rowIndex, CLng(keys(KeyIndex)), columnCount))
+            Else
+                Part = ValueKey(CellOf(tableData, rowIndex, CLng(keys(KeyIndex)), columnCount))
+            End If
+            If KeyIndex > LBound(keys) Then DeliveredRowKey = DeliveredRowKey & ", "
+            DeliveredRowKey = DeliveredRowKey & Part
+        Next KeyIndex
+
+End Function
+
+Private Function RowDifferences( _
+    ByRef tableRows As Variant, _
+    ByVal tableRow As Long, _
+    ByVal tableColumns As Long, _
+    ByRef copyRows As Variant, _
+    ByVal copyRow As Long, _
+    ByVal copyColumns As Long, _
+    ByRef captions As Variant, _
+    ByVal comparedColumns As String, _
+    ByRef firstField As String) As String
+'
+'------------------------------------------------------------------------------
+'                     DESCRIBE HOW A ROW DIFFERS FROM ITS COPY
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns, for each compared column whose value differs from the delivered one, the
+'   column, the value and the delivered value; an empty text when none differs.
+'
+' INPUTS
+'   tableRows, tableRow, tableColumns
+'     Rows of the table, the row and the number of columns
+'
+'   copyRows, copyRow, copyColumns
+'     Rows of the delivered copy, the row with the same key and the number of columns
+'
+'   captions
+'     Captions of the header of the copy
+'
+'   comparedColumns
+'     Columns compared, separated by commas; * for every column after the first
+'
+'   firstField
+'     Set to the caption of the first column that differs, the field of the warning;
+'     empty when none differs
+'
+' RETURNS
+'   "<column> is <value> (delivered <value>)" for each column that differs, separated
+'   by a semicolon and a space; a column of a matrix is named "column <caption>".
+'
+' DEPENDENCIES
+'   CellOf, ColumnCaption, SameParameterValue, ValueShown
+'
+' UPDATED
+'   2026-12-17
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Dim ComparedList            As Variant  'Columns compared
+    Dim ListIndex               As Long     'Position in the list
+    Dim LastColumn              As Long     'Last column of a matrix
+    Dim ColumnNumber            As Long     'Number of the column
+    Dim ColumnName              As String   'Name of the column
+    Dim TableValue              As Variant  'Value of the table
+    Dim CopyValue               As Variant  'Value of the copy
+
+'------------------------------------------------------------------------------
+' LIST COLUMNS
+'------------------------------------------------------------------------------
+    'Take every column after the first for a matrix, none for a list
+        firstField = vbNullString
+        If comparedColumns = vbNullString Then Exit Function
+        If comparedColumns = "*" Then
+            LastColumn = tableColumns
+            If copyColumns > LastColumn Then LastColumn = copyColumns
+            If LastColumn < 2 Then Exit Function
+            ReDim ComparedList(2 To LastColumn)
+            For ColumnNumber = 2 To LastColumn
+                ComparedList(ColumnNumber) = ColumnNumber
+            Next ColumnNumber
+        Else
+            ComparedList = Split(comparedColumns, ",")
+        End If
+
+'------------------------------------------------------------------------------
+' COMPARE COLUMNS
+'------------------------------------------------------------------------------
+    'Describe each column whose value differs
+        For ListIndex = LBound(ComparedList) To UBound(ComparedList)
+            ColumnNumber = CLng(ComparedList(ListIndex))
+            TableValue = CellOf(tableRows, tableRow, ColumnNumber, tableColumns)
+            CopyValue = CellOf(copyRows, copyRow, ColumnNumber, copyColumns)
+            If Not SameParameterValue(CopyValue, TableValue) Then
+                ColumnName = ColumnCaption(captions, ColumnNumber)
+                If firstField = vbNullString Then firstField = ColumnName
+                If comparedColumns = "*" Then ColumnName = "column " & ColumnName
+                If RowDifferences <> vbNullString Then RowDifferences = RowDifferences & "; "
+                RowDifferences = RowDifferences & ColumnName & " is " & ValueShown(TableValue) & _
+                    " (delivered " & ValueShown(CopyValue) & ")"
+            End If
+        Next ListIndex
+
+End Function
+
+Private Function ColumnCaption(ByRef captions As Variant, ByVal columnNumber As Long) As String
+'
+'------------------------------------------------------------------------------
+'                          NAME A COLUMN OF A TABLE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the caption of a column of the delivered header, or its number when the
+'   header has no such column.
+'
+' DEPENDENCIES
+'   None
+'
+' UPDATED
+'   2026-12-17
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Take the caption, else the number
+        ColumnCaption = CStr(columnNumber)
+        If IsArray(captions) Then
+            If columnNumber >= LBound(captions) And columnNumber <= UBound(captions) Then
+                ColumnCaption = CStr(captions(columnNumber))
+            End If
+        End If
+
+End Function
+
+Private Function CellOf( _
+    ByRef tableData As Variant, _
+    ByVal rowIndex As Long, _
+    ByVal columnNumber As Long, _
+    ByVal columnCount As Long) As Variant
+'
+'------------------------------------------------------------------------------
+'                          TAKE ONE CELL OF A TABLE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the value of a cell of a table, or Empty for a column the table does not have.
+'
+' UPDATED
+'   2026-12-17
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return Empty beyond the last column
+        If columnNumber <= columnCount And IsArray(tableData) Then
+            CellOf = tableData(rowIndex, columnNumber)
+        Else
+            CellOf = Empty
+        End If
+
+End Function
+
+Private Function SameParameterValue(ByVal deliveredValue As Variant, ByVal currentValue As Variant) As Boolean
+'
+'------------------------------------------------------------------------------
+'                    TELL WHETHER A VALUE IS THE DELIVERED ONE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns True when a value means what the delivered value means, as the run reads it.
+'
+' INPUTS
+'   deliveredValue
+'     Value of the delivered copy
+'
+'   currentValue
+'     Value of the table
+'
+' RETURNS
+'   True when both are blank; when the delivered value is a flag and the value reads
+'   as the same flag (TRUE, YES, Y, 1 or -1; FALSE, NO, N or 0); when the delivered
+'   value is a number and the value is the same number within a relative 1E-12; else
+'   when both have the same text in upper case without the spaces around it.
+'
+' DEPENDENCIES
+'   IsBlank, IsNumber, ToDouble, ToText (CORE_Util)
+'
+' UPDATED
+'   2026-12-17
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Dim Flag                    As String   'Value read as a flag: TRUE, FALSE or empty
+    Dim DeliveredNumber         As Double   'Delivered number
+    Dim CurrentNumber           As Double   'Number of the table
+    Dim Magnitude               As Double   'Magnitude for the tolerance
+
+'------------------------------------------------------------------------------
+' COMPARE
+'------------------------------------------------------------------------------
+    'Compare blanks, then flags, numbers and texts
+        If IsError(deliveredValue) Or IsError(currentValue) Then
+            SameParameterValue = False
+        ElseIf IsBlank(deliveredValue) Or IsBlank(currentValue) Then
+            SameParameterValue = (IsBlank(deliveredValue) And IsBlank(currentValue))
+        ElseIf VarType(deliveredValue) = vbBoolean Then
+            If VarType(currentValue) = vbBoolean Then
+                Flag = IIf(CBool(currentValue), "TRUE", "FALSE")
+            Else
+                Select Case ToText(currentValue)
+                    Case "TRUE", "YES", "Y", "1", "-1"
+                        Flag = "TRUE"
+                    Case "FALSE", "NO", "N", "0"
+                        Flag = "FALSE"
+                End Select
+            End If
+            SameParameterValue = (Flag = IIf(CBool(deliveredValue), "TRUE", "FALSE"))
+        ElseIf IsNumber(deliveredValue) And IsNumber(currentValue) And VarType(currentValue) <> vbBoolean Then
+            DeliveredNumber = ToDouble(deliveredValue, 0#)
+            CurrentNumber = ToDouble(currentValue, 0#)
+            Magnitude = Abs(DeliveredNumber)
+            If Abs(CurrentNumber) > Magnitude Then Magnitude = Abs(CurrentNumber)
+            If Magnitude < 1# Then Magnitude = 1#
+            SameParameterValue = (Abs(CurrentNumber - DeliveredNumber) <= 0.000000000001 * Magnitude)
+        Else
+            SameParameterValue = (ToText(deliveredValue) = ToText(currentValue))
+        End If
+
+End Function
+
+Private Function ValueKey(ByVal v As Variant) As String
+'
+'------------------------------------------------------------------------------
+'                        WRITE A VALUE AS PART OF A KEY
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the text that matches a key value: a number by its value, a flag as TRUE or
+'   FALSE, any other value in upper case without the spaces around it.
+'
+' DEPENDENCIES
+'   IsNumber, ToDouble, ToText (CORE_Util)
+'
+' UPDATED
+'   2026-12-17
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Write the value
+        If IsError(v) Then
+            ValueKey = "#ERROR"
+        ElseIf VarType(v) = vbBoolean Then
+            ValueKey = IIf(CBool(v), "TRUE", "FALSE")
+        ElseIf IsNumber(v) Then
+            ValueKey = CStr(ToDouble(v, 0#))
+        Else
+            ValueKey = ToText(v)
+        End If
+
+End Function
+
+Private Function ValueShown(ByVal v As Variant) As String
+'
+'------------------------------------------------------------------------------
+'                          WRITE A VALUE FOR THE LOG
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns a value as a warning shows it: (blank), TRUE or FALSE, a number as text, or
+'   the text without the spaces around it.
+'
+' BEHAVIOR
+'   A number keeps up to 15 significant digits and a dot as decimal mark, whatever the
+'   regional settings, so that the Log reads the same on every computer.
+'
+' DEPENDENCIES
+'   IsBlank (CORE_Util)
+'
+' UPDATED
+'   2026-12-17
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Write the value
+        If IsError(v) Then
+            ValueShown = "(error)"
+        ElseIf IsBlank(v) Then
+            ValueShown = "(blank)"
+        ElseIf VarType(v) = vbBoolean Then
+            ValueShown = IIf(CBool(v), "TRUE", "FALSE")
+        ElseIf VarType(v) <> vbString And VarType(v) <> vbDate And IsNumeric(v) Then
+            ValueShown = Replace(CStr(CDbl(v)), Mid$(CStr(1.5), 2, 1), ".")
+        Else
+            ValueShown = Trim$(CStr(v))
+        End If
+
+End Function
 
 Private Sub RequireCurrency( _
     ByVal ccy As String, _

@@ -7,6 +7,17 @@ Unreleased describe integrated work, not a published version.
 
 ### Added
 
+- A report, on every run, of the parameters that differ from the delivered CRR3 values (#534). The
+  build keeps a copy of `[SETTINGS]` and of every parameter table on a hidden, protected sheet,
+  `Delivered`. Every run and every **Validate inputs** compare the tables with it, on the columns the
+  run reads, and log one `WARN` line for each row that differs (`PARAM-MODIFIED`, with the key, the
+  value and the delivered value), is not delivered (`PARAM-ADDED`) or is missing (`PARAM-REMOVED`);
+  `REPORTING_CCY` is not compared. A new `Out_Summary` item, `PARAMETERS`, is `AS DELIVERED`,
+  `MODIFIED` or `NOT COMPARED`. The run goes on. A workbook without the sheet runs with one
+  `PARAM-DELIVERED-MISSING` warning. The reference implementation applies the same comparison, and
+  the tests compare its findings with the Log line by line; the contracts, the methodology and the
+  workbook guide describe it. The invalid-row variant of the acceptance checks now has two warnings:
+  it switches on `FX_CURVATURE_DIVISOR`, off in the template.
 - A check of the GIRR cross-currency basis over its own currency (#533). A `GIRR` `XCCY` row of
   `In_Delta` or `In_Vega` whose qualifier is the currency of its own bucket, such as `EUR` over `EUR`,
   is now skipped with the ERROR finding `SBM-GIRR-XCCY-OWN`, whatever `GIRR_XCCY_BASES` holds; before,

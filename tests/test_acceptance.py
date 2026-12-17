@@ -68,7 +68,7 @@ def test_the_log_names_the_row_and_the_reference_of_every_finding(lo_default_pat
     header = [c.value for c in wb["Log"][5]][2:7]
     assert header == ["Level", "Source", "Message", "Row", "Reference"]
     findings = [r for r in wb["Log"].iter_rows(min_row=6, min_col=3, max_col=7, values_only=True) if r[0] in ("ERROR", "WARN")]
-    assert len(findings) == 23, findings  # 22 errors and 1 warning
+    assert len(findings) == 24, findings  # 22 errors and 2 warnings, one of them a parameter (#534)
     for level, source, message, row, reference in findings:
         if " row " in str(source):
             sheet, _, number = str(source).rpartition(" row ")
@@ -92,7 +92,7 @@ def test_every_finding_has_a_code_a_field_and_an_origin(lo_default_path, tmp_pat
     assert [c.value for c in wb["Log"][5]][7:10] == ["Code", "Field", "Origin"]
     rows = list(wb["Log"].iter_rows(min_row=6, min_col=3, max_col=10, values_only=True))
     findings = [r for r in rows if r[0] in ("ERROR", "WARN")]
-    assert len(findings) == 23, findings
+    assert len(findings) == 24, findings
     for _level, source, message, _row, _reference, code, field, origin in findings:
         assert code and origin == str(code).split("-")[0] and origin in ("SBM", "DRC", "RRAO", "PARAM"), (message, code)
         assert field, (message, code)
@@ -110,14 +110,15 @@ def test_every_log_call_names_its_code():
     Validate inputs. CSR_SEC_CTP (#539) removed the code of a risk class not implemented, and the
     securitization DRC (#540) added 15: 13 for its rows and 2 for its groups. The validation of the
     staged rows (#527) added 3 with the origin IMPORT, and their commit (#528) 4 more. The check of a
-    cross-currency basis over its own currency (#533) added 2, in delta and in vega."""
+    cross-currency basis over its own currency (#533) added 2, in delta and in vega. The comparison of
+    the parameters with their delivered values (#534) added 5 in CORE_Params."""
     import re
     calls = []
-    for module in ("CORE_SBM", "CORE_DRC", "CORE_RRAO", "M_Main", "CORE_Util"):
+    for module in ("CORE_SBM", "CORE_DRC", "CORE_RRAO", "M_Main", "CORE_Util", "CORE_Params"):
         text = (REPO_ROOT / "src" / "modules" / f"{module}.bas").read_text(encoding="cp1252").replace("\r", "")
         text = re.sub(r" _\n\s*", " ", text)
         calls += [line for line in text.splitlines() if re.match(r"\s*(If .* Then )?LogMessage \"", line.strip())]
-    assert len(calls) == 78
+    assert len(calls) == 83
     codes = [re.search(r'findingCode:="([A-Z-]+)"', call) for call in calls]
     assert all(codes), [c for c, m in zip(calls, codes) if not m]
     assert all(m.group(1).split("-")[0] in ("SBM", "DRC", "RRAO", "RUN", "PARAM", "IMPORT") for m in codes if m)

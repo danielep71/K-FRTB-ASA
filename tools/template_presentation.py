@@ -192,6 +192,16 @@ def _note_shapes(parts: dict[str, bytes], target: str, map_id: int) -> None:
         + "".join(shapes) + "</xml>").encode("utf-8")
 
 
+def _prepare_sheet(root: ET.Element, name: str, styles: ET.Element) -> None:
+    """The borders of the guide, the actions of the input sheets and the default row height of a sheet."""
+    if name == "README":
+        _guide_borders(root, styles)
+    _allow_input_actions(root, name)
+    # The default row height follows the Normal style: Aptos 11 pt is 15 pt high, Arial 10 pt 12.8
+    for default in root.findall(_tag("sheetFormatPr")):
+        default.set("defaultRowHeight", "15")
+
+
 def normalize(path: Path) -> None:
     """Restore presentation only; never change cell values or formulas."""
     palette = _palette()
@@ -212,12 +222,11 @@ def normalize(path: Path) -> None:
         target = relations[sheet.attrib[f"{{{REL}}}id"]]
         target = "xl/" + target.lstrip("/").removeprefix("xl/")
         root = ET.fromstring(parts[target])
-        if name == "README":
-            _guide_borders(root, styles)
-        _allow_input_actions(root, name)
-        # The default row height follows the Normal style: Aptos 11 pt is 15 pt high, Arial 10 pt 12.8
-        for default in root.findall(_tag("sheetFormatPr")):
-            default.set("defaultRowHeight", "15")
+        _prepare_sheet(root, name, styles)
+        if sheet.attrib.get("state") in ("hidden", "veryHidden"):
+            # A hidden sheet, such as the delivered parameters (#534), is data: no tab, view or print setup
+            parts[target] = ET.tostring(root, encoding="utf-8", xml_declaration=True)
+            continue
         props = root.find(_tag("sheetPr"))
         if props is None:
             props = ET.Element(_tag("sheetPr"))

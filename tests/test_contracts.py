@@ -420,20 +420,29 @@ def test_every_table_has_examples_of_what_stops_it_or_says_why_not():
     assert len({example["name"] for example in EXAMPLES}) == len(EXAMPLES)
 
 
+# The warnings of the comparison with the delivered parameters (#534)
+DELIVERED_CODES = ("PARAM-MODIFIED", "PARAM-ADDED", "PARAM-REMOVED", "PARAM-TABLE-NOT-DELIVERED",
+                   "PARAM-DELIVERED-MISSING")
+
+
 @pytest.mark.parametrize("example", examples("stop"), ids=example_name)
 def test_a_table_that_breaks_a_rule_stops_the_run_with_its_message(parameter_runs, example):
     record = parameter_runs[example["name"]]
     message = STOPPED + example["message"]
-    assert [line[5] for line in record["log"]] == ["RUN-STARTED", "RUN-FAILED"]
-    assert record["log"][1] == ("ERROR", "RunFRTB", message, None, None, "RUN-FAILED", None, "RUN")
+    # A rule checked once the parameters are loaded stops the run after the comparison with the
+    # delivered values, whose warnings stay on the Log (#534)
+    log = [line for line in record["log"] if line[5] not in DELIVERED_CODES]
+    validation = [line for line in record["validation"] if line[5] not in DELIVERED_CODES]
+    assert [line[5] for line in log] == ["RUN-STARTED", "RUN-FAILED"]
+    assert log[1] == ("ERROR", "RunFRTB", message, None, None, "RUN-FAILED", None, "RUN")
     # The outputs of the run before it do not stay behind
     note = DATA["empty"]["no_results"]
     assert record["outputs"] == {"Results": (DATA["empty"]["failed"] + example["message"], ""),
                                  **{name: (note, "") for name in RUN_OUTPUTS[1:]}}
-    assert [line[5] for line in record["validation"]] == ["RUN-VALIDATION-STARTED", "RUN-VALIDATION-FAILED"]
-    assert record["validation"][1] == ("ERROR", "ValidateInputs", message, None, None, "RUN-VALIDATION-FAILED", None,
-                                       "RUN")
+    assert [line[5] for line in validation] == ["RUN-VALIDATION-STARTED", "RUN-VALIDATION-FAILED"]
+    assert validation[1] == ("ERROR", "ValidateInputs", message, None, None, "RUN-VALIDATION-FAILED", None, "RUN")
     assert record["validated"] == record["before"], "Validate inputs changed an output"
+
 
 
 @pytest.mark.parametrize("example", examples("accepted"), ids=example_name)
@@ -443,8 +452,13 @@ def test_an_accepted_shape_runs_and_agrees_with_the_reference(parameter_runs, lo
     logged = example.get("logged")
     expected = [(logged["level"], logged["source"], logged["message"], None, logged["reference"], logged["code"],
                  logged["field"], "PARAM")] if logged else []
-    assert [line for line in record["log"] if line[7] == "PARAM"] == expected
-    assert reconcile(openpyxl.load_workbook(record["path"], data_only=True)) == []
+    assert [line for line in record["log"] if line[7] == "PARAM" and line[5] not in DELIVERED_CODES] == expected
+    result = openpyxl.load_workbook(record["path"], data_only=True)
+    assert reconcile(result) == []
+    # The edit differs from the delivered values as the reference says, line by line (#534)
+    _, differences = ref.parameter_findings(result)
+    assert [(line[1], line[2], line[4] or "", line[5], line[6])
+            for line in record["log"] if line[5] in DELIVERED_CODES] == differences
     if "same_as" in example:
         results = [ref.run(ref.params_from_workbook(wb), ref.inputs_from_workbook(wb))
                    for wb in (edited(lo_default_path, edits, example["place"])
@@ -504,7 +518,36 @@ def test_out_summary_has_the_items_of_the_contract(lo_default_run):
     for row, item in zip(rows, items):
         assert isinstance(row[1], str if item["type"] == "code" else (int, float)), item["key"]
     result = ref.run(ref.params_from_workbook(lo_default_run), ref.inputs_from_workbook(lo_default_run))
-    assert list(result["summary"]) == [item["key"] for item in items if item["key"] not in ("ERRORS", "WARNINGS")]
+    assert list(result["summary"]) == [item["key"] for item in items
+                                       if item["key"] not in ("ERRORS", "WARNINGS", "PARAMETERS")]
+    # The status of the parameters is that of the comparison with the delivered values (#534)
+    assert dict(row[:2] for row in rows)["PARAMETERS"] == ref.parameter_findings(lo_default_run)[0]
+
+
+def test_the_delivered_comparison_covers_the_columns_the_run_reads():
+    # #534: each table the comparison walks is a table of the contract, keyed by its first columns, and
+    # compares every other column the run reads; a list compares no column and a matrix every column
+    import re
+    source = (contracts.ROOT / "src" / "modules" / "CORE_Params.bas").read_text(encoding="cp1252")
+    config = (contracts.ROOT / "src" / "modules" / "CORE_Config.bas").read_text(encoding="cp1252")
+    sheets = dict(re.findall(r'Public Const (SH_\w+)\s+As String = "(\w+)"', config))
+    registry = []
+    for name, tag, keys, compared in re.findall(
+            r'NameTable TableNames, TableCount, (SH_\w+), "(\w+)", "([\d,]*)", "([\d,*]*)"', source):
+        columns = compared if compared == "*" else tuple(int(c) for c in compared.split(",") if c)
+        registry.append((sheets[name], tag, tuple(int(k) for k in keys.split(",")), columns))
+    assert registry == list(ref.PARAMETER_TABLES)
+    tables = {(table["sheet"], table["table"]): table for table in DATA["parameters"]["tables"]}
+    assert sorted(entry[:2] for entry in registry) == sorted(tables)
+    for sheet, tag, keys, compared in registry:
+        table = tables[(sheet, tag)]
+        read = tuple(number for number, column in enumerate(table["columns"], start=1) if column["read"])
+        if table["kind"] == "matrix":
+            assert (keys, compared, read) == ((1,), "*", (1, 2)), tag
+        elif table["kind"] == "list":
+            assert (keys, compared, read) == ((1,), (), (1,)), tag
+        else:
+            assert tuple(sorted(keys + compared)) == read, tag
 
 
 def test_results_has_the_rows_of_the_contract(lo_default_run):

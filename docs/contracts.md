@@ -1178,7 +1178,7 @@ Written by `CORE_Output.WriteSummaryOutput`.
 | C | Item | `Item` | Code | — | The key of the result | Never |
 | D | Value | `Value` | Number or code | — | The result | Never |
 
-Sixteen rows, in this order.
+Seventeen rows, in this order.
 
 | Row | Type | Unit | Meaning |
 | --- | --- | --- | --- |
@@ -1198,6 +1198,7 @@ Sixteen rows, in this order.
 | `TOTAL` | Number | Reporting currency | `TOTAL_BEFORE_MULTIPLIER` times `MARKET_RISK_MULTIPLIER` of `Control` |
 | `ERRORS` | Number | Lines | The `ERROR` lines on `Log` |
 | `WARNINGS` | Number | Lines | The `WARN` lines on `Log` |
+| `PARAMETERS` | Code | — | `AS DELIVERED` when every setting and parameter the run reads is its delivered value on the hidden sheet `Delivered`, `MODIFIED` when one differs (a `PARAM-MODIFIED` warning on `Log` for each), `NOT COMPARED` when the workbook has no delivered copy of a table (#534) |
 
 ### `Out_RiskClass`: Capital by risk class
 
@@ -1388,6 +1389,11 @@ Every code the run writes to `Code` on the `Log`. The rule of a code is in the t
 | `IMPORT-COMMIT-FAILED` | ERROR | CommitStaging | The commit failed, with its outcome line (`docs/csv/CSV_CONTRACT.md`): the input sheets were put back and the rollback field says whether they read as they were. A rollback that was not verified also clears the outputs | `The commit failed: {outcome}` |
 | `IMPORT-PARAMETERS` | ERROR | Parameters | A parameter or a setting that would stop a run stops the rules of the run in a validation of the staged rows: every staging sheet with rows is `INVALID` | `{error}; the staged rows were not checked against the rules of the run` |
 | `PARAM-DUPLICATE-KEY` | WARN | The parameter sheet | A key repeats in the first column of a `Code \| Value` table: the first value is used. `Reference` is the key and `Field` is `Code` | `Duplicate key ignored in [{table}]: {key}` |
+| `PARAM-MODIFIED` | WARN | The sheet of the table | A value the run reads in a row of a setting or parameter table differs from its delivered value on the hidden sheet `Delivered`, which the build of the template writes. The run goes on, and `PARAMETERS` on `Out_Summary` is `MODIFIED` (#534). Numbers are compared by value, flags by their meaning and texts in upper case without the spaces around them; `REPORTING_CCY` is not compared. The message names each column that differs, with both values; a column of a correlation matrix is `column {caption}`. `Reference` is the key of the row and `Field` the first column that differs | `[{table}] row {key}: {column} is {value} (delivered {delivered})` |
+| `PARAM-ADDED` | WARN | The sheet of the table | A row of a setting or parameter table has a key that the delivered table on the hidden sheet `Delivered`, which the build of the template writes. The run goes on, and `PARAMETERS` on `Out_Summary` is `MODIFIED` (#534). `Reference` is the key and `Field` the first key column | `[{table}] row {key} is not in the delivered table` |
+| `PARAM-REMOVED` | WARN | The sheet of the table | A row of the delivered table is not in the setting or parameter table; the delivered table is on the hidden sheet `Delivered`, which the build of the template writes. The run goes on, and `PARAMETERS` on `Out_Summary` is `MODIFIED` (#534). `Reference` is the key and `Field` the first key column | `[{table}] row {key} of the delivered table is missing` |
+| `PARAM-TABLE-NOT-DELIVERED` | WARN | The sheet of the table | The hidden sheet `Delivered` has no copy of a table that the run reads: the table is not compared, and `PARAMETERS` on `Out_Summary` is `NOT COMPARED` unless another table differs. The run goes on. `Reference` is the tag and `Field` is `Delivered` (#534) | `[{table}] has no delivered copy on {sheet}; not compared` |
+| `PARAM-DELIVERED-MISSING` | WARN | Delivered | The workbook has no delivered parameters at all, for example a workbook built before #534 or one whose sheet `Delivered` was removed: nothing is compared, `PARAMETERS` on `Out_Summary` is `NOT COMPARED`, and the run goes on. `Field` is `Delivered` (#534) | `The workbook keeps no delivered parameters (sheet {sheet}); the parameters were not compared` |
 
 ## CSV import
 

@@ -70,7 +70,7 @@ Option Explicit
 '   them against the regulation that applies to you before relying on any result.
 '
 ' UPDATED
-'   2026-12-14
+'   2026-12-17
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -203,7 +203,7 @@ Private Sub BuildAllSheets()
 '   None
 '
 ' UPDATED
-'   2026-12-14
+'   2026-12-17
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -241,8 +241,9 @@ Private Sub BuildAllSheets()
 '------------------------------------------------------------------------------
 ' WRITE THE CONTENT
 '------------------------------------------------------------------------------
-    'Write the default parameters, the sample portfolio and the expected results
+    'Write the default parameters and their delivered copy, the sample portfolio and the expected results
         WriteParameters
+        WriteDeliveredParameters
         WriteSampleData
         WriteExpectedResults
 
@@ -4144,6 +4145,121 @@ Private Sub WriteParameters()
         WriteParamFx
         WriteParamDrc
         WriteParamRrao
+
+End Sub
+
+Private Sub WriteDeliveredParameters()
+'
+'------------------------------------------------------------------------------
+'                     KEEP A COPY OF THE DELIVERED PARAMETERS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Copies every setting and parameter table, as the run reads it, to the hidden sheet
+'   Delivered, under its own tag.
+'
+' WHY THIS EXISTS
+'   A run compares its tables with these copies and reports each difference (#534).
+'   The build writes the copies from the tables it has just written, so that they
+'   cannot drift from the template.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   In order:
+'     - reads the tables of ParameterTableNames as a run does
+'     - adds the sheet Delivered after the last sheet, or clears it
+'     - writes each table, in the order of ParameterTableNames, from the first row: the
+'       tag in brackets, the header and the data rows, then a blank row; a text keeps its
+'       type, so that a code such as 1 stays a text
+'     - protects the sheet and hides it
+'
+' ERROR POLICY
+'   Raises the error of a table that cannot be read: the template would be broken.
+'
+' DEPENDENCIES
+'   EnsureSheet; ReadParameterTables (CORE_Input); ParameterTableNames (CORE_Params);
+'   GetSheet, SheetExists, TableCell (CORE_Sheet); TABLE_FIELD_* (CORE_Util);
+'   SH_DELIVERED (CORE_Config).
+'
+' NOTES
+'   The sheet is not among ManagedSheets: the commands never write it, and it stays
+'   protected and hidden.
+'
+' UPDATED
+'   2026-12-17
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Setup.WriteDeliveredParameters"
+
+    Dim Tables                  As Variant      'Tables as the run reads them
+    Dim DeliveredSheet          As Object       'Sheet Delivered
+    Dim TableIndex              As Long         'Table being copied
+    Dim RowIndex                As Long         'Data row being copied
+    Dim ColumnIndex             As Long         'Column being copied
+    Dim TargetRow               As Long         'Row of the tag of the table
+    Dim Captions                As Variant      'Captions of the header
+    Dim TableData               As Variant      'Data rows of the table
+    Dim CellValue               As Variant      'Value being copied
+    Dim TargetCell              As Object       'Cell being written
+
+'------------------------------------------------------------------------------
+' READ TABLES
+'------------------------------------------------------------------------------
+    'Read the tables and stop on a table that cannot be read
+        Tables = ReadParameterTables(ParameterTableNames())
+        For TableIndex = LBound(Tables, 1) To UBound(Tables, 1)
+            If Tables(TableIndex, TABLE_FIELD_ERROR) <> 0 Then
+                Err.Raise Tables(TableIndex, TABLE_FIELD_ERROR), Tables(TableIndex, TABLE_FIELD_ERROR_SOURCE), _
+                    Tables(TableIndex, TABLE_FIELD_ERROR_TEXT)
+            End If
+        Next TableIndex
+
+'------------------------------------------------------------------------------
+' PREPARE SHEET
+'------------------------------------------------------------------------------
+    'Unprotect the sheet of an earlier build, then add it or clear it
+        If SheetExists(SH_DELIVERED) Then GetSheet(SH_DELIVERED).Unprotect vbNullString
+        EnsureSheet SH_DELIVERED
+        Set DeliveredSheet = GetSheet(SH_DELIVERED)
+
+'------------------------------------------------------------------------------
+' WRITE TABLES
+'------------------------------------------------------------------------------
+    'Write the tag, the header and the data rows of each table, then a blank row
+        TargetRow = 1
+        For TableIndex = LBound(Tables, 1) To UBound(Tables, 1)
+            TableCell(DeliveredSheet, TargetRow, 1).Value = "[" & Tables(TableIndex, TABLE_FIELD_TAG) & "]"
+            Captions = Tables(TableIndex, TABLE_FIELD_HEADER)
+            For ColumnIndex = 1 To CLng(Tables(TableIndex, TABLE_FIELD_COLUMNS))
+                Set TargetCell = TableCell(DeliveredSheet, TargetRow + 1, ColumnIndex)
+                TargetCell.NumberFormat = "@"
+                TargetCell.Value = CStr(Captions(ColumnIndex))
+            Next ColumnIndex
+            TableData = Tables(TableIndex, TABLE_FIELD_DATA)
+            For RowIndex = 1 To CLng(Tables(TableIndex, TABLE_FIELD_ROWS))
+                For ColumnIndex = 1 To CLng(Tables(TableIndex, TABLE_FIELD_COLUMNS))
+                    CellValue = TableData(RowIndex, ColumnIndex)
+                    Set TargetCell = TableCell(DeliveredSheet, TargetRow + 1 + RowIndex, ColumnIndex)
+                    If VarType(CellValue) = vbString Then TargetCell.NumberFormat = "@"
+                    TargetCell.Value = CellValue
+                Next ColumnIndex
+            Next RowIndex
+            TargetRow = TargetRow + CLng(Tables(TableIndex, TABLE_FIELD_ROWS)) + 3
+        Next TableIndex
+
+'------------------------------------------------------------------------------
+' PROTECT AND HIDE
+'------------------------------------------------------------------------------
+    'Protect the sheet and hide it
+        DeliveredSheet.Protect DrawingObjects:=True, Contents:=True, Scenarios:=True
+        DeliveredSheet.Visible = False
 
 End Sub
 

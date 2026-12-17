@@ -31,7 +31,7 @@ Option Private Module
 '   Out_Buckets and Out_RiskClass and write their tables with their formats.
 '   WriteDrcOutput clears Out_DRC and writes the obligor table and the bucket table
 '   with their formats. The rows of these tables are written in one pass.
-'   WriteSummaryOutput writes the thirteen items of Out_Summary, and
+'   WriteSummaryOutput writes the seventeen items of Out_Summary, and
 '   WriteResultsOutput the Results sheet: the capital table, the capital requirement
 '   block and the notes of the run.
 '
@@ -58,7 +58,7 @@ Option Private Module
 '   row that a line names.
 '
 ' UPDATED
-'   2026-12-16
+'   2026-12-17
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -643,7 +643,7 @@ Public Sub WriteSummaryOutput()
 '   Nothing
 '
 ' BEHAVIOR
-'   Clears the table area of Out_Summary, writes the header and the sixteen
+'   Clears the table area of Out_Summary, writes the header and the seventeen
 '   summary rows and formats them.
 '
 ' ERROR POLICY
@@ -654,8 +654,8 @@ Public Sub WriteSummaryOutput()
 '   SbmScenarioTotal (CORE_SBM), DrcTotal, DrcSecTotal (CORE_DRC), RraoTotal,
 '   RraoBeforeMultiplier (CORE_RRAO), TotalScenario, TotalSbm,
 '   TotalSbmAfterMultiplier, TotalDrc, TotalBeforeMultiplier, TotalRequirement
-'   (CORE_Total), LogErrorCount, LogWarningCount (CORE_Util), the table helpers
-'   (CORE_Sheet), PutSummary.
+'   (CORE_Total), LogErrorCount, LogWarningCount (CORE_Util), ParametersStatus
+'   (CORE_Params), the table helpers (CORE_Sheet), PutSummary.
 '
 ' NOTES
 '   RunTotal must have run: the figures are those of its last call.
@@ -664,7 +664,7 @@ Public Sub WriteSummaryOutput()
 '   order.
 '
 ' UPDATED
-'   2026-12-13
+'   2026-12-17
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -681,7 +681,7 @@ Public Sub WriteSummaryOutput()
         Set SummarySheet = GetSheet(SH_OUT_SUMMARY)
         ClearTableArea SummarySheet
         WriteTableHeader SummarySheet, LAYOUT_HEADER_ROW, Array("Item", "Value"), COLOR_OUTPUT_HEADER
-    'Write the sixteen summary rows
+    'Write the seventeen summary rows
         PutSummary SummarySheet, 1, "SBM_LOW", SbmScenarioTotal(SCEN_LOW)
         PutSummary SummarySheet, 2, "SBM_MEDIUM", SbmScenarioTotal(SCEN_MEDIUM)
         PutSummary SummarySheet, 3, "SBM_HIGH", SbmScenarioTotal(SCEN_HIGH)
@@ -698,11 +698,13 @@ Public Sub WriteSummaryOutput()
         PutSummary SummarySheet, 14, "TOTAL", TotalRequirement()
         PutSummary SummarySheet, 15, "ERRORS", LogErrorCount()
         PutSummary SummarySheet, 16, "WARNINGS", LogWarningCount()
+        PutSummary SummarySheet, 17, "PARAMETERS", ParametersStatus()
     'Format the rows
-        FormatDataRows SummarySheet, LAYOUT_FIRST_DATA_ROW, LAYOUT_HEADER_ROW + 16, 2, 2, "#,##0", False
-    'Align the scenario name with the numbers (#206)
+        FormatDataRows SummarySheet, LAYOUT_FIRST_DATA_ROW, LAYOUT_HEADER_ROW + 17, 2, 2, "#,##0", False
+    'Align the scenario name and the parameter status with the numbers (#206, #534)
         On Error Resume Next
         TableCell(SummarySheet, LAYOUT_HEADER_ROW + 4, 2).HorizontalAlignment = -4152
+        TableCell(SummarySheet, LAYOUT_HEADER_ROW + 17, 2).HorizontalAlignment = -4152
         On Error GoTo 0
 
 End Sub

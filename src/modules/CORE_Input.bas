@@ -59,7 +59,7 @@ Option Private Module
 '   Owns no state. Reads the input sheets and the parameter sheets.
 '
 ' UPDATED
-'   2026-12-13
+'   2026-12-17
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -239,8 +239,9 @@ Public Function ReadParameterTables(ByRef tableNames As Variant) As Variant
 ' RETURNS
 '   An array with the bounds of the rows of tableNames and TABLE_FIELDS columns: the
 '   sheet, the tag, the data rows as a 1-based 2D array (Empty for a table without
-'   rows), the numbers of rows and columns, and the number, source and message of the
-'   error met when the table was read (0 and empty texts for none).
+'   rows), the numbers of rows and columns, the number, source and message of the
+'   error met when the table was read (0 and empty texts for none), and the captions
+'   of the header row (Empty when the table could not be read).
 '
 ' BEHAVIOR
 '   Reads each table with ReadTaggedTable, in the order of tableNames. An error of a
@@ -260,7 +261,7 @@ Public Function ReadParameterTables(ByRef tableNames As Variant) As Variant
 '   are small, and a cell read alone gives the same value on every host.
 '
 ' UPDATED
-'   2026-12-13
+'   2026-12-17
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -276,6 +277,7 @@ Public Function ReadParameterTables(ByRef tableNames As Variant) As Variant
     Dim ErrorNumber             As Long     'Error met when the table was read; 0 for none
     Dim ErrorSource             As String   'Source of that error
     Dim ErrorText               As String   'Message of that error
+    Dim HeaderCaptions          As Variant  'Captions of the header row of the table
 
 '------------------------------------------------------------------------------
 ' READ TABLES
@@ -286,11 +288,12 @@ Public Function ReadParameterTables(ByRef tableNames As Variant) As Variant
         ReDim Tables(LBound(tableNames, 1) To UBound(tableNames, 1), 1 To TABLE_FIELDS)
         For TableIndex = LBound(tableNames, 1) To UBound(tableNames, 1)
             TableData = Empty
+            HeaderCaptions = Empty
             RowCount = 0
             ColumnCount = 0
             On Error Resume Next
             TableData = ReadTaggedTable(CStr(tableNames(TableIndex, 1)), CStr(tableNames(TableIndex, 2)), _
-                RowCount, ColumnCount)
+                RowCount, ColumnCount, HeaderCaptions)
             ErrorNumber = Err.Number
             ErrorSource = Err.Source
             ErrorText = Err.Description
@@ -298,6 +301,7 @@ Public Function ReadParameterTables(ByRef tableNames As Variant) As Variant
             On Error GoTo 0
             If ErrorNumber <> 0 Then
                 TableData = Empty
+                HeaderCaptions = Empty
                 RowCount = 0
                 ColumnCount = 0
             End If
@@ -309,6 +313,7 @@ Public Function ReadParameterTables(ByRef tableNames As Variant) As Variant
             Tables(TableIndex, TABLE_FIELD_ERROR) = ErrorNumber
             Tables(TableIndex, TABLE_FIELD_ERROR_SOURCE) = ErrorSource
             Tables(TableIndex, TABLE_FIELD_ERROR_TEXT) = ErrorText
+            Tables(TableIndex, TABLE_FIELD_HEADER) = HeaderCaptions
         Next TableIndex
 
 '------------------------------------------------------------------------------
@@ -450,7 +455,8 @@ Private Function ReadTaggedTable( _
     ByVal sheetName As String, _
     ByVal tag As String, _
     ByRef nRows As Long, _
-    ByRef nCols As Long) As Variant
+    ByRef nCols As Long, _
+    ByRef headerCaptions As Variant) As Variant
 '
 '------------------------------------------------------------------------------
 '                             READ A TAGGED TABLE
@@ -476,13 +482,18 @@ Private Function ReadTaggedTable( _
 '   nCols
 '     Receives the number of columns of the header row
 '
+'   headerCaptions
+'     Receives the captions of the header row as a 1-based array, or Empty when the
+'     header has no caption
+'
 ' RETURNS
 '   The array of cell values, or Empty when the table has no data rows or no columns.
 '
 ' BEHAVIOR
 '   In order:
 '     - gets the sheet and the row of the tag
-'     - counts the header cells in the row below the tag until the first blank
+'     - counts the header cells in the row below the tag until the first blank, and
+'       keeps their captions
 '     - walks the rows below the header to the next row whose first cell starts with
 '       "[" or to the end of the used range, counting the rows that have data
 '     - copies the data rows into the array
@@ -500,7 +511,7 @@ Private Function ReadTaggedTable( _
 '   CORE_Util.ParameterTable raises it again when a loader asks for the table.
 '
 ' UPDATED
-'   2026-12-13
+'   2026-12-17
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -516,6 +527,7 @@ Private Function ReadTaggedTable( _
     Dim FirstBlankRow           As Long     'Data row number of the first blank row, 0 when none
     Dim RowHasData              As Boolean  'True when the row has a non-blank cell
     Dim TableData()             As Variant  'Data rows to return
+    Dim Captions()              As Variant  'Captions of the header row
 
 '------------------------------------------------------------------------------
 ' LOCATE TABLE
@@ -537,6 +549,15 @@ Private Function ReadTaggedTable( _
         Do While Trim$(CStr(TableCell(SourceSheet, TagRow + 1, nCols + 1).Value)) <> vbNullString
             nCols = nCols + 1
         Loop
+    'Keep the captions of the header cells
+        headerCaptions = Empty
+        If nCols > 0 Then
+            ReDim Captions(1 To nCols)
+            For ColumnIndex = 1 To nCols
+                Captions(ColumnIndex) = Trim$(CStr(TableCell(SourceSheet, TagRow + 1, ColumnIndex).Value))
+            Next ColumnIndex
+            headerCaptions = Captions
+        End If
 
 '------------------------------------------------------------------------------
 ' COUNT ROWS
