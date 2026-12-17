@@ -1,7 +1,9 @@
-"""The staging step of the CSV import (#526) and the validation of the staged rows (#527)."""
+"""The staging step of the CSV import (#526), the validation of the staged rows (#527) and their commit (#528)."""
 
 from __future__ import annotations
 
+import csv
+import math
 import re
 import sys
 from pathlib import Path
@@ -19,7 +21,8 @@ from conftest import require_libreoffice  # noqa: E402
 STAGING = ROOT / "src" / "modules" / "CORE_Staging.bas"
 TEST_MODULE = ROOT / "tests" / "modules" / "TEST_Staging.bas"
 MACRO = "TEST_Staging.Test_Staging_Report"
-CHECKS = 277
+CHECKS = 353
+SAMPLE = "TEST_Staging.Test_CommitSample_Report"
 KINDS = {"Delta": "Import_Delta", "Vega": "Import_Vega", "Curvature": "Import_Curvature", "DRC": "Import_DRC",
          "DRC_SEC": "Import_DRC_SEC", "RRAO": "Import_RRAO"}
 
@@ -69,10 +72,30 @@ def test_the_silent_validation_shows_no_dialog() -> None:
     assert "MsgBox" not in body
 
 
+def test_the_silent_commit_shows_no_dialog() -> None:
+    """CommitStaging_Silent returns the outcome as one text; the command alone asks and shows messages (#528)."""
+    main = (ROOT / "src" / "modules" / "M_Main.bas").read_text(encoding="cp1252")
+    body = main[main.index("Public Function CommitStaging_Silent("):main.index("Public Sub CommitStaging(")]
+    assert "ExecuteStagingCommit()" in body
+    assert "MsgBox" not in body
+    # The command asks first, with Cancel as the default button
+    command = main[main.index("Public Sub CommitStaging("):main.index("Private Function ExecuteStagingCommit(")]
+    assert "CommitPlanText()" in command and "DEFAULT_SECOND" in command
+
+
+def test_the_commit_writes_no_formula_and_converts_no_value() -> None:
+    """A committed value is a number, a flag or a text after its mark, never a formula (#528)."""
+    text = STAGING.read_text(encoding="cp1252")
+    commit = text[text.index("Private Function CommitValue("):text.index("Private Function FilledInputRows(")]
+    assert ".Formula" not in commit
+    assert "TEXT_MARK & text" in commit
+
+
 def test_the_staging_sheets_are_built_and_the_staging_is_checked(tmp_path: Path,
                                                                  monkeypatch: pytest.MonkeyPatch) -> None:
     """TEST_Staging stages small files in LibreOffice and checks every cell, the block, the status and the rollback,
-    then validates staged rows: the outcome, the statuses, the lines of Log, the marks and what makes it out of date."""
+    then validates staged rows: the outcome, the statuses, the lines of Log, the marks and what makes it out of date,
+    and commits them: the refusals, the rollback of each fault, the rows written, the statuses and the outputs."""
     require_libreoffice()
     files = tmp_path / "files"
     files.mkdir()
@@ -97,3 +120,88 @@ def test_the_staging_sheets_are_built_and_the_staging_is_checked(tmp_path: Path,
         # A cleared row keeps the text format of its cells, and no value
         assert all(cell.value is None for row in ws.iter_rows(min_row=12) for cell in row), sheet
         assert ws.protection.sheet, sheet
+
+
+INPUT_SHEETS = ("In_Delta", "In_Vega", "In_Curvature", "In_DRC", "In_DRC_SEC", "In_RRAO")
+
+
+def sheet_rows(book: openpyxl.Workbook, name: str) -> list[tuple[object, ...]]:
+    """The rows of a table from its first data row (row 6, column C) that hold an ID."""
+    rows = book[name].iter_rows(min_row=6, min_col=3, values_only=True)
+    return [row for row in rows if row and row[0] not in (None, "")]
+
+
+def cell_values(book: openpyxl.Workbook, name: str) -> list[list[object]]:
+    """The values of a sheet from column C, without the empty cells at the end of a row and the empty rows at the end."""
+    rows: list[list[object]] = []
+    for row in book[name].iter_rows(min_col=3, values_only=True):
+        values: list[object] = list(row)
+        while values and values[-1] in (None, ""):
+            values.pop()
+        rows.append(values)
+    while rows and not rows[-1]:
+        rows.pop()
+    return rows
+
+
+def same_value(actual: object, expected: object) -> bool:
+    """A text is the same text; a number is the same within the tolerance of the regression."""
+    if isinstance(expected, (int, float)) and isinstance(actual, (int, float)):
+        return math.isclose(float(actual), float(expected), rel_tol=1e-9, abs_tol=1e-6)
+    return actual == expected
+
+
+def csv_columns() -> dict[str, list[str]]:
+    """The columns of each kind of file, in the order of CsvColumnNames."""
+    schema = (ROOT / "src" / "modules" / "CORE_CsvSchema.bas").read_text(encoding="cp1252")
+    body = schema[schema.index("Public Function CsvColumnNames("):]
+    found = re.findall(r'Case "(\w+)"\s+CsvColumnNames = "([^"]+)"', body)
+    return {kind: names.split("|") for kind, names in found[:len(KINDS)]}
+
+
+def csv_text(value: object) -> str:
+    """A value of an input sheet as the text of a CSV field."""
+    if value is None:
+        return ""
+    if isinstance(value, bool):
+        return "TRUE" if value else "FALSE"
+    if isinstance(value, float):
+        return repr(value)
+    return str(value)
+
+
+def test_the_sample_imported_validated_and_committed_gives_the_result_of_the_sample(
+        lo_default_run: openpyxl.Workbook, lo_default_path: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The sample exported to CSV, staged, validated and committed fills the input sheets as typed by hand,
+    and the run gives the regression total (#528)."""
+    files = tmp_path / "files"
+    files.mkdir()
+    columns = csv_columns()
+    assert list(columns) == list(KINDS)
+    for (kind, names), sheet in zip(columns.items(), INPUT_SHEETS):
+        rows = sheet_rows(lo_default_run, sheet)
+        assert rows, sheet
+        with (files / f"frtb_sample_{kind}.csv").open("w", encoding="utf-8", newline="") as handle:
+            writer = csv.writer(handle, delimiter=";", lineterminator="\n")
+            writer.writerow(names)
+            writer.writerows([csv_text(v) for v in row[:len(names)]] for row in rows)
+    monkeypatch.setenv("TMPDIR", str(files))
+    monkeypatch.delenv("TEMP", raising=False)
+    out = tmp_path / "committed.xlsx"
+    macros = ["M_Main.ClearInputs", SAMPLE, "M_Main.RunFRTB_Silent", "TEST_Regression.Test_RunRegression_Silent"]
+    counts = "; ".join(f"{kind.lower()}={len(sheet_rows(lo_default_run, sheet))}" for kind, sheet in zip(KINDS, INPUT_SHEETS))
+    errors = lo_runner.run(out, macros, input_book=lo_default_path,
+                           expected_results={SAMPLE: f"PASS: RESULT=COMMITTED; {counts}"})
+    assert errors == []
+    result = openpyxl.load_workbook(out, data_only=True)
+    for name in INPUT_SHEETS:
+        assert cell_values(result, name) == cell_values(lo_default_run, name), name
+    expected = {r[0]: r[1] for r in sheet_rows(lo_default_run, "Out_Summary")}
+    actual = {r[0]: r[1] for r in sheet_rows(result, "Out_Summary")}
+    assert set(actual) == set(expected)
+    assert all(same_value(actual[k], v) for k, v in expected.items())
+    statuses = {r[4] for r in sheet_rows(result, "Test_Expected") if r[4] in ("PASS", "FAIL")}
+    assert statuses == {"PASS"}
+    # The staging sheets say the rows were committed
+    for sheet in KINDS.values():
+        assert result[sheet]["D8"].value == "COMMITTED", sheet

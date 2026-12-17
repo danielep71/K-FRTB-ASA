@@ -6484,6 +6484,36 @@
       ]
     },
     {
+      "code": "IMPORT-COMMIT-STARTED",
+      "level": "INFO",
+      "source": "CommitStaging",
+      "procedure": "M_Main.ExecuteStagingCommit",
+      "when": "First line of a commit of the validated staged rows",
+      "messages": [
+        "{product} {version} commit of the staged rows started"
+      ]
+    },
+    {
+      "code": "IMPORT-COMMIT-FINISHED",
+      "level": "INFO",
+      "source": "CommitStaging",
+      "procedure": "M_Main.ExecuteStagingCommit",
+      "when": "Last line of a commit that replaced the rows of the input sheets, with its outcome line (`docs/csv/CSV_CONTRACT.md`). The outputs were cleared",
+      "messages": [
+        "{outcome}; the outputs were cleared"
+      ]
+    },
+    {
+      "code": "IMPORT-COMMIT-FAILED",
+      "level": "ERROR",
+      "source": "CommitStaging",
+      "procedure": "M_Main.ExecuteStagingCommit",
+      "when": "The commit failed, with its outcome line (`docs/csv/CSV_CONTRACT.md`): the input sheets were put back and the rollback field says whether they read as they were. A rollback that was not verified also clears the outputs",
+      "messages": [
+        "The commit failed: {outcome}"
+      ]
+    },
+    {
       "code": "IMPORT-PARAMETERS",
       "level": "ERROR",
       "source": "Parameters",

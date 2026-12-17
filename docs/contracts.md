@@ -1339,6 +1339,9 @@ Every code the run writes to `Code` on the `Log`. The rule of a code is in the t
 | `IMPORT-VALIDATION-STARTED` | INFO | ValidateStaging | First line of a validation of the staged rows | `{product} {version} validation of the staged rows started` |
 | `IMPORT-VALIDATION-FINISHED` | INFO | ValidateStaging | Last line of a validation of the staged rows that reached the end, with its outcome line (`docs/csv/CSV_CONTRACT.md`). Nothing reaches the input sheets | `{outcome}; nothing was copied to the input sheets` |
 | `IMPORT-VALIDATION-FAILED` | ERROR | ValidateStaging | The validation of the staged rows stopped: a sheet could not be read or written. No status was changed | `Error {number}: {description}` |
+| `IMPORT-COMMIT-STARTED` | INFO | CommitStaging | First line of a commit of the validated staged rows | `{product} {version} commit of the staged rows started` |
+| `IMPORT-COMMIT-FINISHED` | INFO | CommitStaging | Last line of a commit that replaced the rows of the input sheets, with its outcome line (`docs/csv/CSV_CONTRACT.md`). The outputs were cleared | `{outcome}; the outputs were cleared` |
+| `IMPORT-COMMIT-FAILED` | ERROR | CommitStaging | The commit failed, with its outcome line (`docs/csv/CSV_CONTRACT.md`): the input sheets were put back and the rollback field says whether they read as they were. A rollback that was not verified also clears the outputs | `The commit failed: {outcome}` |
 | `IMPORT-PARAMETERS` | ERROR | Parameters | A parameter or a setting that would stop a run stops the rules of the run in a validation of the staged rows: every staging sheet with rows is `INVALID` | `{error}; the staged rows were not checked against the rules of the run` |
 | `PARAM-DUPLICATE-KEY` | WARN | The parameter sheet | A key repeats in the first column of a `Code \| Value` table: the first value is used. `Reference` is the key and `Field` is `Code` | `Duplicate key ignored in [{table}]: {key}` |
 

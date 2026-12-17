@@ -259,7 +259,8 @@ class RepositoryTests(unittest.TestCase):
         self.assertIn("CORE_Output.WriteLog", access.reaching)
         self.assertLessEqual({"CORE_Util.LogLineCount", "CORE_Util.LogLineField"}, access.calls["CORE_Output.WriteLog"])
         writers = {key for key, called in access.calls.items() if "CORE_Output.WriteLog" in called}
-        self.assertEqual(writers, {"M_Main.ExecuteRun", "M_Main.ExecuteValidation", "M_Main.ExecuteStagingValidation"})
+        self.assertEqual(writers, {"M_Main.ExecuteRun", "M_Main.ExecuteValidation", "M_Main.ExecuteStagingValidation",
+                                   "M_Main.ExecuteStagingCommit"})
 
     def test_the_rrao_works_on_the_rows_the_input_layer_reads(self) -> None:
         loaded = sheet_access.load(ROOT)

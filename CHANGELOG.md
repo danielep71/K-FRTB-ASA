@@ -7,6 +7,18 @@ Unreleased describe integrated work, not a published version.
 
 ### Added
 
+- The commit of the validated staged rows, third step of the CSV import (#528). `M_Main.CommitStaging_Silent()`
+  and the command `CommitStaging`, which first asks with Cancel as the default and names each input
+  sheet with its rows replaced or left as it is, refuse unless the validation is current. Each staged
+  text becomes the value a person types in its column: a number, a flag, a numeric bucket as a number,
+  or a text after an apostrophe, never a formula. The rows of each input sheet with staged rows are
+  replaced in one write that keeps the format and the data validation, except that a cell of the text
+  format that takes a number gets the General format, then read back; an error at the write or the
+  read-back puts every input sheet back, formats included, and verifies it. The committed staging sheets become
+  `COMMITTED`, and an edit of their rows makes them `EDITED`; a second commit needs a new validation. The
+  outputs are cleared. The outcome is `RESULT=COMMITTED`, `REFUSED` or `FAILED; rollback=...`, with the
+  `Log` codes `IMPORT-COMMIT-*`. `TEST_Staging` now makes 353 checks, and a test commits the sample
+  exported to CSV and gets the regression total.
 - The validation of the staged rows, second step of the CSV import (#527). `M_Main.ValidateStaging_Silent()`
   and the command `ValidateStaging` check the rows of every staging sheet with the checks of a field
   of a file, since a cell may have been corrected by hand, then give the rows without such a finding
