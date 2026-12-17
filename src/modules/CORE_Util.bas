@@ -53,7 +53,7 @@ Option Private Module
 '
 ' PUBLIC SURFACE
 '   Parameter tables: ParameterTable, ParameterKeyValues, KVNumber, KVText, KVBool,
-'   TableNumber; TABLE_FIELD_SHEET to TABLE_FIELD_ERROR_TEXT and TABLE_FIELDS.
+'   TableNumber; TABLE_FIELD_SHEET to TABLE_FIELD_HEADER and TABLE_FIELDS.
 '   Keyed lookups on Collections: KeyExists, KeyIndex, AddKey.
 '   Conversions: IsBlank, IsBlankOrNumber, IsBlankOrBool, ToDouble, IsNumber, ToBool,
 '   ToText, BucketLabel, MaxD, MinD, NearlyEqual, TenorKey, ParseNumberList, InNumberList.
@@ -68,7 +68,7 @@ Option Private Module
 '   them, and CORE_Output.WriteLog writes the lines to the Log sheet (#475).
 '
 ' UPDATED
-'   2026-12-16
+'   2026-12-17
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -92,7 +92,8 @@ Option Private Module
     Public Const TABLE_FIELD_ERROR          As Long = 6 'Number of the error met when the table was read; 0 for none
     Public Const TABLE_FIELD_ERROR_SOURCE   As Long = 7 'Source of that error
     Public Const TABLE_FIELD_ERROR_TEXT     As Long = 8 'Message of that error
-    Public Const TABLE_FIELDS               As Long = 8 'Number of fields
+    Public Const TABLE_FIELD_HEADER         As Long = 9 'Captions of the header row as a 1-based array, or Empty
+    Public Const TABLE_FIELDS               As Long = 9 'Number of fields
 
 '------------------------------------------------------------------------------
 ' PRIVATE STATE

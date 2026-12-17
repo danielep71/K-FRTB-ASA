@@ -86,9 +86,10 @@ UNDEFINED_SUB_TYPE_ERRORS = sorted(
 )
 
 # Every invalid row is logged, BANK_B adds one error for its split buckets,
-# and BANK_A's two credit qualities give the one warning.
+# and BANK_A's two credit qualities give one warning. The FX curvature divisor,
+# off in the template, gives the other: it differs from its delivered value (#534).
 EXPECTED_ERRORS = 22
-EXPECTED_WARNINGS = 1
+EXPECTED_WARNINGS = 2
 
 
 def first_free_row(ws: Any) -> int:

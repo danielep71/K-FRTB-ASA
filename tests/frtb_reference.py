@@ -192,9 +192,26 @@ FIRST_COL = 2  # tables start in column C (0-based index 2)
 FIRST_DATA_ROW = 6  # input and output tables: header in row 5, data from row 6
 
 
-def _tables(ws) -> dict[str, tuple[list[Any], list[list[Any]]]]:
-    """Return {TAG: (header, rows)} for every block whose heading starts with "[TAG]"."""
-    rows = [list(r) + [None] * 40 for r in ws.iter_rows(values_only=True)]
+def _flag_cell(cell) -> Any:
+    """The value of a cell as the run reads it: a number under a TRUE/FALSE format is a flag.
+
+    LibreOffice saves a Boolean cell as 1 or 0 with its number format, and the run reads it as
+    TRUE or FALSE.
+    """
+    value = cell.value
+    fmt = str(getattr(cell, "number_format", "")).upper()
+    if not isinstance(value, bool) and isinstance(value, (int, float)) and "TRUE" in fmt and "FALSE" in fmt:
+        return value != 0
+    return value
+
+
+def _tables(ws, flags: bool = False) -> dict[str, tuple[list[Any], list[list[Any]]]]:
+    """Return {TAG: (header, rows)} for every block whose heading starts with "[TAG]"; with flags, a
+    number under a TRUE/FALSE format reads as a flag."""
+    if flags:
+        rows = [[_flag_cell(c) for c in r] + [None] * 40 for r in ws.iter_rows()]
+    else:
+        rows = [list(r) + [None] * 40 for r in ws.iter_rows(values_only=True)]
     out = {}
     for i, r in enumerate(rows):
         c0 = r[FIRST_COL]
@@ -1208,3 +1225,178 @@ def run(p: Params, inputs: dict[str, Any]) -> dict[str, Any]:
         "drc_sec_groups": sec["groups"],
         "drc_sec_buckets": sec["buckets"],
     }
+
+
+# --------------------------------------------------------------------------
+# Parameters against their delivered values (#534)
+# --------------------------------------------------------------------------
+# Each table the run reads: sheet, tag, key columns and compared columns (1-based). "*" compares
+# every column after the first (a matrix); an empty tuple compares no column (a list, whose rows are
+# only present or missing). The order is that of CORE_Params.ParameterTableNames.
+PARAMETER_TABLES: tuple[tuple[str, str, tuple[int, ...], tuple[int, ...] | str], ...] = (
+    ("Control", "SETTINGS", (1,), (2,)),
+    ("P_General", "CORR_SCENARIOS", (1,), (2,)),
+    ("P_General", "VEGA", (1,), (2,)),
+    ("P_General", "VEGA_RW", (1, 2), (3,)),
+    ("P_General", "VERTICES", (1,), (2,)),
+    ("P_General", "AGGREGATION", (1,), (2,)),
+    ("P_General", "CURRENCIES", (1,), ()),
+    ("P_GIRR", "GIRR_RW", (1,), (2,)),
+    ("P_GIRR", "GIRR_PARAMS", (1,), (2,)),
+    ("P_GIRR", "GIRR_SPECIFIED_CCY", (1,), ()),
+    ("P_GIRR", "GIRR_XCCY_BASES", (1,), ()),
+    ("P_GIRR", "GIRR_GAMMA_PAIRS", (1, 2), (3,)),
+    ("P_CSR", "CSR_BUCKETS", (1,), (3, 4, 5, 6)),
+    ("P_CSR", "CSR_PARAMS", (1,), (2,)),
+    ("P_CSR", "CSR_GAMMA_SECTOR", (1,), "*"),
+    ("P_CSR", "CSR_GAMMA_RATING", (1,), "*"),
+    ("P_CSR_SEC", "CSR_SEC_NCTP_BUCKETS", (1,), (4, 5)),
+    ("P_CSR_SEC", "CSR_SEC_NCTP_PARAMS", (1,), (2,)),
+    ("P_CSR_SEC", "CSR_SEC_CTP_BUCKETS", (1,), (3, 4, 5, 6)),
+    ("P_CSR_SEC", "CSR_SEC_CTP_PARAMS", (1,), (2,)),
+    ("P_CSR_SEC", "CSR_SEC_CTP_GAMMA_RATING", (1,), "*"),
+    ("P_EQ", "EQ_BUCKETS", (1,), (3, 4, 5, 6)),
+    ("P_EQ", "EQ_GAMMA", (1,), "*"),
+    ("P_EQ", "EQ_PARAMS", (1,), (2,)),
+    ("P_COM", "COM_BUCKETS", (1,), (3, 4, 5)),
+    ("P_COM", "COM_PARAMS", (1,), (2,)),
+    ("P_COM", "COM_GAMMA", (1,), "*"),
+    ("P_FX", "FX_PARAMS", (1,), (2,)),
+    ("P_FX", "FX_RW_PAIRS", (1,), (2, 3)),
+    ("P_FX", "FX_SPECIFIED_PAIRS", (1,), ()),
+    ("P_DRC", "DRC_RW", (1,), (2,)),
+    ("P_DRC", "DRC_SENIORITY", (1,), (2, 3)),
+    ("P_DRC", "DRC_BUCKETS", (1,), ()),
+    ("P_DRC", "DRC_PARAMS", (1,), (2,)),
+    ("P_DRC", "DRC_SEC_PARAMS", (1,), (2,)),
+    ("P_DRC", "DRC_SEC_BUCKETS", (1,), ()),
+    ("P_RRAO", "RRAO_RW", (1,), (2, 3)),
+)
+DELIVERED_SHEET = "Delivered"
+# The reporting currency is a choice of the run, not a parameter
+EXCLUDED_KEYS = {("SETTINGS", "REPORTING_CCY")}
+_FLAGS = {"TRUE": True, "YES": True, "Y": True, "1": True, "-1": True,
+          "FALSE": False, "NO": False, "N": False, "0": False}
+
+
+def _blank(v) -> bool:
+    return v is None or (isinstance(v, str) and v.strip(" ") == "")
+
+
+def _number_shown(x: float) -> str:
+    """A number as the Log shows it: 15 significant digits and a dot, as CStr writes it."""
+    return format(x, ".15g").upper()
+
+
+def _value_key(v) -> str:
+    if isinstance(v, bool):
+        return "TRUE" if v else "FALSE"
+    x = _number(v)
+    return _number_shown(x) if x is not None else _text(v)
+
+
+def _value_shown(v) -> str:
+    if _blank(v):
+        return "(blank)"
+    if isinstance(v, bool):
+        return "TRUE" if v else "FALSE"
+    if isinstance(v, (int, float)):
+        return _number_shown(float(v))
+    return str(v).strip(" ")
+
+
+def same_parameter_value(delivered, current) -> bool:
+    """Whether a value is its delivered value as the run reads it: numbers by value, flags by
+    their meaning, texts in upper case without the spaces around them."""
+    if _blank(delivered) or _blank(current):
+        return _blank(delivered) and _blank(current)
+    if isinstance(delivered, bool):
+        flag = current if isinstance(current, bool) else _FLAGS.get(_text(current))
+        return flag is delivered
+    d, c = _number(delivered), _number(current)
+    if d is not None and c is not None and not isinstance(current, bool):
+        return bool(abs(c - d) <= 1e-12 * max(1.0, abs(d), abs(c)))
+    return _text(delivered) == _text(current)
+
+
+def _cell(row: list[Any], column: int) -> Any:
+    return row[column - 1] if column <= len(row) else None
+
+
+def _caption(header: list[Any], column: int) -> str:
+    return str(header[column - 1]).strip(" ") if column <= len(header) else str(column)
+
+
+def _compare_table(sheet, tag, keys, compared, current, delivered) -> list[tuple[str, str, str, str, str]]:
+    (_, rows), (header, copy) = current, delivered
+    key_field = _caption(header, keys[0])
+
+    def key(row, shown=False):
+        value = _value_shown if shown else _value_key
+        return ", ".join(value(_cell(row, k)) for k in keys)
+
+    index: dict[str, list[Any]] = {}
+    positions: dict[str, int] = {}
+    for number, row in enumerate(copy, start=1):
+        index.setdefault(key(row), row)
+        positions.setdefault(key(row), number)
+    found: list[tuple[str, str, str, str, str]] = []
+    seen: set[str] = set()
+    for position, row in enumerate(rows, start=1):
+        k = key(row)
+        if k in seen or (tag, k) in EXCLUDED_KEYS:
+            continue
+        seen.add(k)
+        shown = key(row, True)
+        if k not in index:
+            found.append((sheet, f"[{tag}] row {shown} is not in the delivered table", shown, "PARAM-ADDED",
+                          key_field))
+            continue
+        if compared == "*":
+            columns = list(range(2, max(len(row), len(header)) + 1))
+        else:
+            columns = list(compared)
+        details, first = [], ""
+        # A matrix gives the column of each group by the position of its row: a moved row counts
+        if compared == "*" and position != positions[k]:
+            details.append(f"position is {position} (delivered {positions[k]})")
+            first = key_field
+        for column in columns:
+            value, delivered_value = _cell(row, column), _cell(index[k], column)
+            if not same_parameter_value(delivered_value, value):
+                caption = _caption(header, column)
+                first = first or caption
+                name = f"column {caption}" if compared == "*" else caption
+                details.append(f"{name} is {_value_shown(value)} (delivered {_value_shown(delivered_value)})")
+        if details:
+            found.append((sheet, f"[{tag}] row {shown}: " + "; ".join(details), shown, "PARAM-MODIFIED", first))
+    for row in copy:
+        k = key(row)
+        if index[k] is row and k not in seen and (tag, k) not in EXCLUDED_KEYS:
+            shown = key(row, True)
+            found.append((sheet, f"[{tag}] row {shown} of the delivered table is missing", shown, "PARAM-REMOVED",
+                          key_field))
+    return found
+
+
+def parameter_findings(wb) -> tuple[str, list[tuple[str, str, str, str, str]]]:
+    """The status of the parameters against their delivered copies on the hidden sheet Delivered,
+    and one finding (source, message, reference, code, field) per key or row that differs, in the
+    order of the run: AS DELIVERED, MODIFIED or NOT COMPARED."""
+    copies = _tables(wb[DELIVERED_SHEET], flags=True) if DELIVERED_SHEET in wb.sheetnames else {}
+    found: list[tuple[str, str, str, str, str]] = []
+    missing = []
+    for sheet, tag, keys, compared in PARAMETER_TABLES:
+        if tag not in copies:
+            missing.append((sheet, tag))
+            continue
+        found += _compare_table(sheet, tag, keys, compared, _tables(wb[sheet], flags=True)[tag], copies[tag])
+    if len(missing) == len(PARAMETER_TABLES):
+        found.append((DELIVERED_SHEET, f"The workbook keeps no delivered parameters (sheet {DELIVERED_SHEET}); "
+                      "the parameters were not compared", "", "PARAM-DELIVERED-MISSING", DELIVERED_SHEET))
+    else:
+        found += [(sheet, f"[{tag}] has no delivered copy on {DELIVERED_SHEET}; not compared", tag,
+                   "PARAM-TABLE-NOT-DELIVERED", DELIVERED_SHEET) for sheet, tag in missing]
+    modified = any(f[3] in ("PARAM-MODIFIED", "PARAM-ADDED", "PARAM-REMOVED") for f in found)
+    status = "MODIFIED" if modified else "NOT COMPARED" if missing else "AS DELIVERED"
+    return status, found

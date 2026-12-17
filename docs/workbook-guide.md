@@ -251,13 +251,14 @@ empty template's extent.
 | Purple | `Import_Delta`, `Import_Vega`, `Import_Curvature`, `Import_DRC`, `Import_DRC_SEC`, `Import_RRAO` | Staging sheets of the CSV import: the records of the file loaded last, as text, under a block with the file, the time, the count, the status and the fingerprint of the load; a run does not read them ([format](csv/CSV_CONTRACT.md#staging)); `ValidateStaging` checks them and marks the cells of its findings ([validation](csv/CSV_CONTRACT.md#validation)); `CommitStaging` copies validated rows to the input sheets ([commit](csv/CSV_CONTRACT.md#commit)) |
 | Gold | `P_General`, `P_GIRR`, `P_CSR`, `P_CSR_SEC`, `P_EQ`, `P_COM`, `P_FX`, `P_DRC`, `P_RRAO` | Regulatory parameters in tagged tables (`[TAG]` heading, header row, data rows), with CRR article references; the [contracts](contracts.md#settings-and-parameters) have the columns, the keys and the rules of each table |
 | Blue | `Results` | Capital by risk class, component and scenario; the binding correlation scenario, SBM, DRC, the RRAO before and after the multipliers of its categories, and the total; the run note, and a note when scenarios tie (#138) |
-| Blue | `Out_Summary` | Key/value results used by tests |
+| Blue | `Out_Summary` | Key/value results used by tests, and `PARAMETERS`: whether the settings and parameters of the run are the delivered values |
 | Blue | `Out_RiskClass` | Capital per risk class, component and scenario |
 | Blue | `Out_Buckets` | The aggregation of each bucket |
 | Blue | `Out_DRC` | Net long and short per obligor; hedge benefit ratio and requirement per bucket |
 | Blue | `Out_DRC_SEC` | Net long and short per securitization tranche, its weight and its cap; hedge benefit ratio and requirement per bucket outside the ACTP and per index in it |
 | Blue | `Log` | Every rejected input row with the reason, warnings and run status |
 | Green | `Test_Expected` | Expected sample results, actual values and PASS/FAIL per item, with the area, description, source and source status of each |
+| Hidden | `Delivered` | A copy of `[SETTINGS]` and of every parameter table as delivered, under the same tags, which the build writes and each run compares with ([delivered parameters](#delivered-parameters)); protected, and not listed on `Home` |
 
 The [input and output contracts](contracts.md) name every column of the
 input and output sheets, the rows of `Results` and `Out_Summary`, which rows
@@ -443,6 +444,7 @@ or changed by accident. It is not a security control: anyone can remove it.
 | Cells in the input fill (cream) | Unlocked on every sheet: the `Control` settings, the six input sheets and the values of the `P_*` sheets |
 | Input sheets below the input fill | Unlocked in the table columns down to the last row of the sheet, so a portfolio longer than the 200 pre-formatted rows can be typed or pasted; those rows have no fill and no data validation, and the run reads them all (#517) |
 | Headers, tags, outputs, `Log`, `Test_Expected`, `Home` and `README` | Locked |
+| `Delivered` | Every cell locked, and the sheet hidden: only the build writes it |
 | `In_*` sheets | Also allow inserted rows, sorting and the autofilter |
 | `Import_*` sheets | Every column of the table, `CSV line` included, is unlocked from the first staged row down, so a sort moves whole records; the block above the table and the header are locked; inserted rows, sorting and the autofilter are allowed (#526, #541). A sort or a changed line number is an edit |
 | Workbook structure | Locked: a sheet cannot be added, deleted, renamed or moved |
@@ -481,6 +483,37 @@ input cell; typing and filtering by a person are not part of a run.
   `Test_Expected`. It is meaningful only with the sample data and default
   parameters and settings: run `LoadSampleData` and `RunFRTB` first.
 * `ResetParameters` rewrites the `P_*` sheets with the defaults.
+
+<a id="delivered-parameters"></a>
+
+### Delivered parameters
+
+Every regulatory value is a cell that can be edited, so a run can leave the
+delivered CRR3 values without any sign in its results. The build therefore
+keeps a copy of `[SETTINGS]` and of every parameter table on the hidden,
+protected sheet `Delivered`, and every run and every **Validate inputs**
+compares the tables with that copy once the parameters are loaded (#534):
+
+* each row whose values differ gives one `WARN` line on `Log`,
+  `PARAM-MODIFIED`, with the key, each column that differs, its value and the
+  delivered value, for example
+  `[SETTINGS] row MARKET_RISK_MULTIPLIER: Value is 1.5 (delivered 1)`;
+* a row whose key the delivered table does not have gives `PARAM-ADDED`, and a
+  delivered row that is missing gives `PARAM-REMOVED`;
+* the columns of a correlation matrix follow the order of its rows, so a row of
+  a matrix at another position than delivered differs too, even with the same
+  values: its warning starts with `position is 1 (delivered 2)`;
+* only the columns the run reads are compared: descriptions and references are
+  not. Numbers are compared by value, flags by their meaning (`yes` is `TRUE`)
+  and texts in upper case without the spaces around them;
+* `REPORTING_CCY` is a choice of the run, not a parameter, and is not compared.
+
+`PARAMETERS` on `Out_Summary` is `AS DELIVERED`, `MODIFIED` or `NOT
+COMPARED`. A modified profile is a legitimate use: the warnings do not stop
+the run. A workbook without the sheet, such as one built before #534 and
+updated by the sync, runs with one `PARAM-DELIVERED-MISSING` warning and
+`NOT COMPARED`; a new build adds the sheet. `ResetParameters` writes the
+defaults again and leaves `Delivered` as it is.
 
 ## 📥 CSV import
 

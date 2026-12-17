@@ -325,7 +325,9 @@ def test_workbook_layout(lo_default_run):
         "Import_Delta", "Import_Vega", "Import_Curvature", "Import_DRC", "Import_DRC_SEC", "Import_RRAO", "Out_Summary", "Out_RiskClass", "Out_Buckets", "Out_DRC", "Out_DRC_SEC", "Log", "P_General", "P_GIRR", "P_CSR", "P_CSR_SEC",
         "P_EQ", "P_COM", "P_FX", "P_DRC", "P_RRAO", "Test_Expected", "README",
     ]
-    assert lo_default_run.sheetnames == expected
+    # The delivered parameters follow, on a hidden sheet (#534)
+    assert lo_default_run.sheetnames == [*expected, "Delivered"]
+    assert lo_default_run["Delivered"].sheet_state == "hidden"
 
 
 def test_rewritten_outputs_keep_the_workbook_style(lo_default_run):
@@ -430,7 +432,10 @@ def test_variant_run_logs_every_invalid_row(lo_variant_run):
     # BANK_B, split across CORP and SOV, is skipped; BANK_A takes its worst quality (#142)
     assert any("BANK_B has positions in several buckets" in r[2] for r in errors)
     warnings = log_rows(lo_variant_run, "WARN")
-    assert len(warnings) == cases.EXPECTED_WARNINGS and "the worst, CQS3, is used" in warnings[0][2]
+    assert len(warnings) == cases.EXPECTED_WARNINGS
+    assert any("the worst, CQS3, is used" in r[2] for r in warnings), warnings
+    # The variant switches on the FX curvature divisor, which the template leaves off (#534)
+    assert [r[5] for r in warnings if r[5].startswith("PARAM-")] == ["PARAM-MODIFIED"]
     drc = {r[0]: r for r in sheet_rows(lo_variant_run, "Out_DRC")}
     assert "BANK_B" not in drc and drc["BANK_A"][2] == "CQS3"
 
@@ -679,7 +684,9 @@ def test_commodity_parameters_carry_other_values(lo_default_path, tmp_path):
 
     result = run_rows(lo_default_path, tmp_path, "commodity-other", COM_ROWS, edit)
     assert reconcile(result) == []
-    assert len(log_rows(result, "ERROR")) == 1 and log_rows(result, "WARN") == []
+    # Only the three parameters that differ from the delivered values warn (#534)
+    assert len(log_rows(result, "ERROR")) == 1
+    assert [r[5] for r in log_rows(result, "WARN")] == ["PARAM-MODIFIED"] * 3
     buckets = bucket_rows(result, "COM", "DELTA")
     assert buckets["3A"][0] == pytest.approx(math.sqrt(2 * 400_000.0**2 * (1 - 0.99)))
     a, b = 200_000.0, -80_000.0
@@ -981,7 +988,9 @@ def test_aggregation_multipliers_on_the_sample(lo_default_run):
     summary = {r[0]: r[1] for r in sheet_rows(lo_default_run, "Out_Summary")}
     assert list(summary) == ["SBM_LOW", "SBM_MEDIUM", "SBM_HIGH", "SBM_SCENARIO", "SBM", "SBM_AFTER_MULTIPLIER",
                              "DRC_NONSEC", "DRC_SEC_NCTP", "DRC_SEC_CTP", "DRC", "RRAO_BEFORE_MULTIPLIER", "RRAO",
-                             "TOTAL_BEFORE_MULTIPLIER", "TOTAL", "ERRORS", "WARNINGS"]
+                             "TOTAL_BEFORE_MULTIPLIER", "TOTAL", "ERRORS", "WARNINGS", "PARAMETERS"]
+    # The template carries the delivered parameters (#534)
+    assert summary["PARAMETERS"] == "AS DELIVERED"
     # CRR Articles 325v(2) and 325ab(1): the three DRC parts, added with no diversification
     assert summary["DRC"] == pytest.approx(summary["DRC_NONSEC"] + summary["DRC_SEC_NCTP"] + summary["DRC_SEC_CTP"])
     assert summary["SBM"] == pytest.approx(max(summary[f"SBM_{name}"] for name in ("LOW", "MEDIUM", "HIGH")))
@@ -994,6 +1003,123 @@ def test_aggregation_multipliers_on_the_sample(lo_default_run):
     assert labels["SBM capital after the multiplier"] == pytest.approx(summary["SBM_AFTER_MULTIPLIER"])
     assert labels["Total before the multiplier"] == pytest.approx(total)
     assert labels["Total capital requirement"] == pytest.approx(summary["TOTAL"])
+
+
+def modify_parameters(wb):
+    """One setting, one risk weight and one row of a bucket table away from the delivered values, and
+    another reporting currency, which is a choice of the run and not a parameter."""
+    set_table_value(wb, "Control", "SETTINGS", "MARKET_RISK_MULTIPLIER", 2, 1.5)
+    set_table_value(wb, "Control", "SETTINGS", "REPORTING_CCY", 2, "USD")
+    set_table_value(wb, "P_GIRR", "GIRR_RW", "0.25", 2, 0.02)
+    set_table_value(wb, "P_CSR", "CSR_BUCKETS", "1", 6, 0.01)
+
+
+def parameter_warnings(wb):
+    return [(r[1], r[2], r[4], r[5], r[6]) for r in log_rows(wb, "WARN") if str(r[5]).startswith("PARAM-")]
+
+
+def test_parameters_that_differ_from_the_delivered_values_warn(lo_default_path, tmp_path):
+    # #534: one warning for each key or row that differs, with both values, and the run goes on;
+    # Out_Summary says the parameters are modified, and the reference reports the same
+    result = run_rows(lo_default_path, tmp_path, "modified", {}, modify_parameters)
+    status, expected = ref.parameter_findings(result)
+    assert expected == [
+        ("Control", "[SETTINGS] row MARKET_RISK_MULTIPLIER: Value is 1.5 (delivered 1)", "MARKET_RISK_MULTIPLIER",
+         "PARAM-MODIFIED", "Value"),
+        ("P_GIRR", "[GIRR_RW] row 0.25: RW is 0.02 (delivered 0.017)", "0.25", "PARAM-MODIFIED", "RW"),
+        ("P_CSR", "[CSR_BUCKETS] row 1: RW is 0.01 (delivered 0.005)", "1", "PARAM-MODIFIED", "RW"),
+    ]
+    assert parameter_warnings(result) == expected
+    assert log_rows(result, "ERROR") == [] and len(log_rows(result, "WARN")) == 3
+    summary = {r[0]: r[1] for r in sheet_rows(result, "Out_Summary")}
+    assert summary["PARAMETERS"] == status == "MODIFIED" and summary["WARNINGS"] == 3
+    assert reconcile(result) == []
+    # Validate inputs reports them too
+    wb = openpyxl.load_workbook(lo_default_path)
+    modify_parameters(wb)
+    source = tmp_path / "modified-validate-in.xlsx"
+    wb.save(source)
+    out = tmp_path / "modified-validate-out.xlsx"
+    assert lo_runner.run(out, ["M_Main.ValidateInputs_Silent"], input_book=source) == []
+    assert parameter_warnings(openpyxl.load_workbook(out, data_only=True)) == expected
+
+
+def swap_matrix_rows(wb, sheet, tag, first, second):
+    """Swap two whole rows of a matrix, first column included."""
+    ws = wb[sheet]
+    tag_row = next(c.row for c in ws["C"] if isinstance(c.value, str) and c.value.startswith(f"[{tag}]"))
+    width = len(ref._tables(ws)[tag][0])
+    a, b = tag_row + 1 + first, tag_row + 1 + second
+    for column in range(FIRST_COL, FIRST_COL + width):
+        ws.cell(a, column).value, ws.cell(b, column).value = ws.cell(b, column).value, ws.cell(a, column).value
+
+
+def test_a_matrix_row_at_another_position_differs_from_the_delivered_matrix(lo_default_path, tmp_path):
+    # #534: the columns of CSR_GAMMA_RATING follow the order of its rows, so two whole rows swapped
+    # change the correlations even though each row keeps its values: both rows warn, with positions
+    result = run_rows(lo_default_path, tmp_path, "swapped", {},
+                      lambda wb: swap_matrix_rows(wb, "P_CSR", "CSR_GAMMA_RATING", 1, 2))
+    status, expected = ref.parameter_findings(result)
+    assert status == "MODIFIED" and len(expected) == 2
+    assert all("position is" in message and code == "PARAM-MODIFIED" for _, message, _, code, _ in expected), expected
+    assert parameter_warnings(result) == expected
+    summary = {r[0]: r[1] for r in sheet_rows(result, "Out_Summary")}
+    assert summary["PARAMETERS"] == "MODIFIED"
+
+
+def test_a_workbook_without_its_delivered_parameters_is_not_compared(lo_default_path, tmp_path):
+    # #534: a workbook that lost the hidden sheet runs, with one warning, and Out_Summary says NOT COMPARED
+    result = run_rows(lo_default_path, tmp_path, "no-delivered", {}, lambda wb: wb.remove(wb["Delivered"]))
+    status, expected = ref.parameter_findings(result)
+    assert expected == [("Delivered", "The workbook keeps no delivered parameters (sheet Delivered); the parameters "
+                         "were not compared", "", "PARAM-DELIVERED-MISSING", "Delivered")]
+    assert [(s, m, r or "", c, f) for s, m, r, c, f in parameter_warnings(result)] == expected
+    summary = {r[0]: r[1] for r in sheet_rows(result, "Out_Summary")}
+    assert summary["PARAMETERS"] == status == "NOT COMPARED"
+    assert reconcile(result) == []
+
+
+def test_the_reference_reports_rows_added_missing_and_matrix_cells():
+    # The comparison of #534 on the cases the engine tests leave out: a row that is not delivered, a
+    # delivered row that is missing, a matrix cell, a flag written as text and a number written as text
+    wb = openpyxl.load_workbook(lo_runner.TEMPLATE)
+    assert ref.parameter_findings(wb) == ("AS DELIVERED", [])
+    # The same values written another way are the delivered values
+    set_table_value(wb, "Control", "SETTINGS", "FX_SPECIFIED_PAIR_DISCRETION", 2, "yes")
+    set_table_value(wb, "Control", "SETTINGS", "MARKET_RISK_MULTIPLIER", 2, " 1.0 ")
+    set_table_value(wb, "P_CSR", "CSR_BUCKETS", "1", 5, " name ")
+    assert ref.parameter_findings(wb) == ("AS DELIVERED", [])
+    header, rows = ref._tables(wb["P_EQ"])["EQ_GAMMA"]
+    set_table_value(wb, "P_EQ", "EQ_GAMMA", rows[0][0], 3, 0.5)
+    bucket = ref._tables(wb["P_DRC"])["DRC_BUCKETS"][1][0][0]
+    set_table_value(wb, "P_DRC", "DRC_BUCKETS", bucket, 1, "OTHER_BUCKET")
+    status, found = ref.parameter_findings(wb)
+    assert status == "MODIFIED"
+    assert [f[1] for f in found] == [
+        f"[EQ_GAMMA] row {rows[0][0]}: column {header[2]} is 0.5 (delivered {ref._value_shown(rows[0][2])})",
+        "[DRC_BUCKETS] row OTHER_BUCKET is not in the delivered table",
+        f"[DRC_BUCKETS] row {bucket} of the delivered table is missing",
+    ]
+    assert [f[3] for f in found] == ["PARAM-MODIFIED", "PARAM-ADDED", "PARAM-REMOVED"]
+    # Two rows of a matrix swapped whole: each keeps its values and moves
+    wb = openpyxl.load_workbook(lo_runner.TEMPLATE)
+    names = [row[0] for row in ref._tables(wb["P_CSR"])["CSR_GAMMA_RATING"][1]]
+    swap_matrix_rows(wb, "P_CSR", "CSR_GAMMA_RATING", 1, 2)
+    caption = ref._tables(wb["Delivered"])["CSR_GAMMA_RATING"][0][0]
+    status, found = ref.parameter_findings(wb)
+    assert status == "MODIFIED"
+    assert [(f[1].split(":")[0], f[1].split(": ")[1].split(";")[0], f[4]) for f in found] == [
+        (f"[CSR_GAMMA_RATING] row {names[1]}", "position is 1 (delivered 2)", caption),
+        (f"[CSR_GAMMA_RATING] row {names[0]}", "position is 2 (delivered 1)", caption),
+    ]
+    # A table without its delivered copy is named, and not compared
+    wb = openpyxl.load_workbook(lo_runner.TEMPLATE)
+    tag = next(c for c in wb["Delivered"]["C"] if c.value == "[RRAO_RW]")
+    tag.value = None
+    assert ref.parameter_findings(wb) == ("NOT COMPARED", [
+        ("P_RRAO", "[RRAO_RW] has no delivered copy on Delivered; not compared", "RRAO_RW", "PARAM-TABLE-NOT-DELIVERED",
+         "Delivered")])
+
 
 
 def test_aggregation_multipliers_carry_other_values(lo_default_path, tmp_path):

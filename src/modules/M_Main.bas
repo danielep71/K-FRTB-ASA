@@ -1552,7 +1552,7 @@ Private Function ExecuteValidation() As Boolean
 '   write is an error of the validation.
 '
 ' UPDATED
-'   2026-12-13
+'   2026-12-17
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1597,6 +1597,8 @@ Private Function ExecuteValidation() As Boolean
             findingCode:="RUN-VALIDATION-STARTED"
         ParameterTables = ReadParameterTables(ParameterTableNames())
         LoadAllParameters ParameterTables
+    'Report each parameter that differs from its delivered value (#534)
+        CompareDeliveredParameters ParameterTables, ReadParameterTables(DeliveredTableNames())
         DeltaRows = ReadInputRows(SH_IN_DELTA, SBM_DELTA_COLUMNS, DeltaCount)
         VegaRows = ReadInputRows(SH_IN_VEGA, SBM_VEGA_COLUMNS, VegaCount)
         CurvatureRows = ReadInputRows(SH_IN_CURV, SBM_CURV_COLUMNS, CurvatureCount, SBM_CURV_FLAG_COLUMN)
@@ -4402,7 +4404,7 @@ Private Function ExecuteRun() As Boolean
 '   that write is an error of the run.
 '
 ' UPDATED
-'   2026-12-13
+'   2026-12-17
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -4448,6 +4450,8 @@ Private Function ExecuteRun() As Boolean
         LogMessage "INFO", "RunFRTB", APP_NAME & " " & APP_VERSION & " started", findingCode:="RUN-STARTED"
         ParameterTables = ReadParameterTables(ParameterTableNames())
         LoadAllParameters ParameterTables
+    'Report each parameter that differs from its delivered value (#534)
+        CompareDeliveredParameters ParameterTables, ReadParameterTables(DeliveredTableNames())
         DeltaRows = ReadInputRows(SH_IN_DELTA, SBM_DELTA_COLUMNS, DeltaCount)
         VegaRows = ReadInputRows(SH_IN_VEGA, SBM_VEGA_COLUMNS, VegaCount)
         CurvatureRows = ReadInputRows(SH_IN_CURV, SBM_CURV_COLUMNS, CurvatureCount, SBM_CURV_FLAG_COLUMN)

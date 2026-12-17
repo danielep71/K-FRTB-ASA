@@ -5998,7 +5998,7 @@
               "blank": "Never"
             }
           ],
-          "rows": "Sixteen rows, in this order",
+          "rows": "Seventeen rows, in this order",
           "items": [
             {
               "key": "SBM_LOW",
@@ -6095,6 +6095,12 @@
               "type": "number",
               "unit": "Lines",
               "meaning": "The `WARN` lines on `Log`"
+            },
+            {
+              "key": "PARAMETERS",
+              "type": "code",
+              "unit": "",
+              "meaning": "`AS DELIVERED` when every setting and parameter the run reads is its delivered value on the hidden sheet `Delivered`, `MODIFIED` when one differs (a `PARAM-MODIFIED` warning on `Log` for each), `NOT COMPARED` when the workbook has no delivered copy of a table (#534)"
             }
           ]
         }
@@ -6755,6 +6761,56 @@
       "when": "A key repeats in the first column of a `Code | Value` table: the first value is used. `Reference` is the key and `Field` is `Code`",
       "messages": [
         "Duplicate key ignored in [{table}]: {key}"
+      ]
+    },
+    {
+      "code": "PARAM-MODIFIED",
+      "level": "WARN",
+      "source": "The sheet of the table",
+      "procedure": "CORE_Params.CompareTable",
+      "when": "A value the run reads in a row of a setting or parameter table differs from its delivered value on the hidden sheet `Delivered`, which the build of the template writes. The run goes on, and `PARAMETERS` on `Out_Summary` is `MODIFIED` (#534). Numbers are compared by value, flags by their meaning and texts in upper case without the spaces around them; `REPORTING_CCY` is not compared. The message names each column that differs, with both values; a column of a correlation matrix is `column {caption}`, and a row of a matrix at another position than in the delivered matrix starts with `position is {position} (delivered {position})`, since the columns of a matrix follow the order of its rows. `Reference` is the key of the row and `Field` the first column that differs",
+      "messages": [
+        "[{table}] row {key}: {column} is {value} (delivered {delivered})"
+      ]
+    },
+    {
+      "code": "PARAM-ADDED",
+      "level": "WARN",
+      "source": "The sheet of the table",
+      "procedure": "CORE_Params.CompareTable",
+      "when": "A row of a setting or parameter table has a key that the delivered table on the hidden sheet `Delivered`, which the build of the template writes. The run goes on, and `PARAMETERS` on `Out_Summary` is `MODIFIED` (#534). `Reference` is the key and `Field` the first key column",
+      "messages": [
+        "[{table}] row {key} is not in the delivered table"
+      ]
+    },
+    {
+      "code": "PARAM-REMOVED",
+      "level": "WARN",
+      "source": "The sheet of the table",
+      "procedure": "CORE_Params.CompareTable",
+      "when": "A row of the delivered table is not in the setting or parameter table; the delivered table is on the hidden sheet `Delivered`, which the build of the template writes. The run goes on, and `PARAMETERS` on `Out_Summary` is `MODIFIED` (#534). `Reference` is the key and `Field` the first key column",
+      "messages": [
+        "[{table}] row {key} of the delivered table is missing"
+      ]
+    },
+    {
+      "code": "PARAM-TABLE-NOT-DELIVERED",
+      "level": "WARN",
+      "source": "The sheet of the table",
+      "procedure": "CORE_Params.CompareDeliveredParameters",
+      "when": "The hidden sheet `Delivered` has no copy of a table that the run reads: the table is not compared, and `PARAMETERS` on `Out_Summary` is `NOT COMPARED` unless another table differs. The run goes on. `Reference` is the tag and `Field` is `Delivered` (#534)",
+      "messages": [
+        "[{table}] has no delivered copy on {sheet}; not compared"
+      ]
+    },
+    {
+      "code": "PARAM-DELIVERED-MISSING",
+      "level": "WARN",
+      "source": "Delivered",
+      "procedure": "CORE_Params.CompareDeliveredParameters",
+      "when": "The workbook has no delivered parameters at all, for example a workbook built before #534 or one whose sheet `Delivered` was removed: nothing is compared, `PARAMETERS` on `Out_Summary` is `NOT COMPARED`, and the run goes on. `Field` is `Delivered` (#534)",
+      "messages": [
+        "The workbook keeps no delivered parameters (sheet {sheet}); the parameters were not compared"
       ]
     }
   ],
