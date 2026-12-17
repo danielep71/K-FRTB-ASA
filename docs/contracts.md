@@ -441,7 +441,7 @@ A table, read by `CORE_Params.LoadGeneral`. One row per risk class and bucket, e
 
 | Column | Caption | Type | Unit | Accepts |
 | --- | --- | --- | --- | --- |
-| C | Risk class | Code | — | `GIRR`, `CSR_NS`, `CSR_SEC_NCTP`, `EQ`, `COM` or `FX` |
+| C | Risk class | Code | — | `GIRR`, `CSR_NS`, `CSR_SEC_NCTP`, `CSR_SEC_CTP`, `EQ`, `COM` or `FX` |
 | D | Bucket | Label | — | A bucket of the risk class, or `*` for every bucket without a row of its own |
 | E | RW | Number | Fraction | A number, a risk weight as a fraction: 0.015 is 1.5% |
 | F | Reference | Text | — | The article the value comes from; the run does not read it |
@@ -1144,13 +1144,13 @@ Written by `CORE_Output.WriteResultsOutput`.
 
 | Column | Caption | Key | Type | Unit | Meaning | Blank |
 | --- | --- | --- | --- | --- | --- | --- |
-| C | Risk class | `Risk class` | Code | — | `GIRR`, `CSR_NS`, `CSR_SEC_NCTP`, `EQ`, `COM` or `FX`; `SBM total` on the last row | Never |
+| C | Risk class | `Risk class` | Code | — | `GIRR`, `CSR_NS`, `CSR_SEC_NCTP`, `CSR_SEC_CTP`, `EQ`, `COM` or `FX`; `SBM total` on the last row | Never |
 | D | Component | `Component` | Code | — | `DELTA`, `VEGA` or `CURVATURE` | On the `SBM total` row |
 | E | Low | `Low` | Number | Reporting currency | The requirement in the low correlation scenario | Never |
 | F | Medium | `Medium` | Number | Reporting currency | The requirement in the medium correlation scenario | Never |
 | G | High | `High` | Number | Reporting currency | The requirement in the high correlation scenario | Never |
 
-Fifteen rows, one per risk class and component in that order, then `SBM total`, the sum of each scenario. A risk class without valid rows shows 0.
+Twenty-one rows, one per risk class and component in that order, then `SBM total`, the sum of each scenario. A risk class without valid rows shows 0.
 
 **Capital requirement**, from column C.
 
@@ -1194,7 +1194,7 @@ Seventeen rows, in this order.
 | `DRC` | Number | Reporting currency | `DRC_NONSEC` + `DRC_SEC_NCTP` + `DRC_SEC_CTP`, with no diversification (CRR Article 325ab(1)) |
 | `RRAO_BEFORE_MULTIPLIER` | Number | Reporting currency | Gross notional times the risk weight of its category, before the multipliers of the categories |
 | `RRAO` | Number | Reporting currency | The residual risk add-on, after the multipliers of the categories |
-| `TOTAL_BEFORE_MULTIPLIER` | Number | Reporting currency | `SBM_AFTER_MULTIPLIER` + `DRC_NONSEC` + `RRAO` |
+| `TOTAL_BEFORE_MULTIPLIER` | Number | Reporting currency | `SBM_AFTER_MULTIPLIER` + `DRC` + `RRAO` |
 | `TOTAL` | Number | Reporting currency | `TOTAL_BEFORE_MULTIPLIER` times `MARKET_RISK_MULTIPLIER` of `Control` |
 | `ERRORS` | Number | Lines | The `ERROR` lines on `Log` |
 | `WARNINGS` | Number | Lines | The `WARN` lines on `Log` |
@@ -1206,14 +1206,14 @@ Written by `CORE_Output.WriteSbmRiskClassOutput`.
 
 | Column | Caption | Key | Type | Unit | Meaning | Blank |
 | --- | --- | --- | --- | --- | --- | --- |
-| C | Risk class | `RiskClass` | Code | — | `GIRR`, `CSR_NS`, `CSR_SEC_NCTP`, `EQ`, `COM` or `FX` | Never |
+| C | Risk class | `RiskClass` | Code | — | `GIRR`, `CSR_NS`, `CSR_SEC_NCTP`, `CSR_SEC_CTP`, `EQ`, `COM` or `FX` | Never |
 | D | Component | `Component` | Code | — | `DELTA`, `VEGA` or `CURVATURE` | Never |
 | E | Scenario | `Scenario` | Code | — | `LOW`, `MEDIUM` or `HIGH` | Never |
 | F | Capital | `Capital` | Number | Reporting currency | The requirement of the risk class and component in the scenario; zero or more | Never |
 | G | Buckets | `Buckets` | Number | Buckets | The buckets of the risk class and component that hold a risk factor | Never |
 | H | Alternative Sb used | `AltSbUsed` | Code | — | `Y` when the sum across buckets was negative and the alternative S_b of CRR Article 325f(8) applied, otherwise `N` | Never |
 
-Forty-five rows: one per risk class, component and scenario, in that order. A risk class without valid rows shows a capital of 0 and 0 buckets.
+Sixty-three rows: one per risk class, component and scenario, in that order. A risk class without valid rows shows a capital of 0 and 0 buckets.
 
 ### `Out_Buckets`: Bucket aggregation
 
@@ -1221,7 +1221,7 @@ Written by `CORE_Output.WriteSbmBucketOutput`.
 
 | Column | Caption | Key | Type | Unit | Meaning | Blank |
 | --- | --- | --- | --- | --- | --- | --- |
-| C | Risk class | `RiskClass` | Code | — | `GIRR`, `CSR_NS`, `CSR_SEC_NCTP`, `EQ`, `COM` or `FX` | Never |
+| C | Risk class | `RiskClass` | Code | — | `GIRR`, `CSR_NS`, `CSR_SEC_NCTP`, `CSR_SEC_CTP`, `EQ`, `COM` or `FX` | Never |
 | D | Component | `Component` | Code | — | `DELTA`, `VEGA` or `CURVATURE` | Never |
 | E | Scenario | `Scenario` | Code | — | `LOW`, `MEDIUM` or `HIGH` | Never |
 | F | Bucket | `Bucket` | Label | — | The bucket: a currency, a bucket number or a commodity label. A `CSR_NS` sub-bucket appears as its bucket number | Never |

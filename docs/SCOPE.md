@@ -14,8 +14,10 @@ The work was integrated through release/v0.4.0, which I approved on December
 Main and release/v0.4.0 contain the setup controls, Excel/VBA prototype,
 committed macro-free template and independent Python reference.
 The setup branch release/v0.0.1 was deleted after the closeout; its history
-is on main. No functional release or regulatory certification has been
-published. The prototype has run in LibreOffice Calc VBA-compatibility mode,
+is on main. The [v0.4.0 GitHub release](https://github.com/danielep71/K-FRTB-ASA/releases/tag/v0.4.0)
+publishes the prototype workbook, built on the tagged commit, and its user
+manual (#590); it is not a functional release, and no regulatory certification
+has been published. The prototype has run in LibreOffice Calc VBA-compatibility mode,
 and desktop Excel sessions are recorded on one host. The run on
 `323260b` ([Excel run](evidence/2026-10-31-excel-run-323260b.md)) covers both
 builds, both compilations, the regression test and both round trips. The
