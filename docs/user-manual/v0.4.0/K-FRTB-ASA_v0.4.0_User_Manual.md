@@ -495,7 +495,7 @@ The columns of `In_Delta`, with `Option maturity (years)` and `Underlying maturi
 
 ## In_Curvature
 
-The columns `Risk class`, `Bucket`, `Qualifier`, `Sub-type`, `CVR up`, `CVR down` and `References reporting ccy`. Enter **one row per curvature risk factor, net across instruments**: one per currency for GIRR (all curves shifted together; no inflation or basis curvature), one per issuer for the CSR classes (bond and CDS curves together), one per issuer for EQ, one per commodity (all delivery locations together), one per currency for FX.
+The columns `Risk class`, `Bucket`, `Qualifier`, `Sub-type`, `CVR up`, `CVR down` and `References reporting ccy`. Enter **one row per curvature risk factor, net across instruments**: one per currency for GIRR (all curves shifted together; no inflation or basis curvature), one per issuer for `CSR_NS` and `CSR_SEC_CTP` and one per tranche for `CSR_SEC_NCTP` (bond and CDS curves together; rows with the same qualifier net into one), one per issuer for EQ, one per commodity (all delivery locations together), one per currency for FX.
 
 CVRs are **positive for a loss**, after the prescribed shock and with the delta effect removed (Article 325g):
 
