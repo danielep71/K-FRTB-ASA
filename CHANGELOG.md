@@ -5,6 +5,12 @@ Unreleased describe integrated work, not a published version.
 
 ## [Unreleased]
 
+### Added
+
+- The user manual of 0.4.0, in pandoc Markdown, for someone who receives only the released
+  workbook ([`docs/user-manual/v0.4.0/`](docs/user-manual/v0.4.0/README.md), #590). Its PDF is
+  attached to the 0.4.0 release with a checksum file of its own; the tag does not hold it.
+
 ## [0.4.0] - 2026-12-17
 
 The second tagged version. It closes v0.4.0 — Calculation engine completion: the engine on the EU
