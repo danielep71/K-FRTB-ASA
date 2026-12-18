@@ -5494,7 +5494,7 @@ Private Function RowsFingerprint( _
                 ElseIf IsNumeric(rowValues(RowIndex, ColumnIndex)) Then
                     FeedItem SumA, SumB, FEED_NUMBER
                     If exactNumbers Then
-                        FeedNumber SumA, SumB, CDbl(rowValues(RowIndex, ColumnIndex))
+                        FeedNumber SumA, SumB, rowValues(RowIndex, ColumnIndex)
                     Else
                         FeedText SumA, SumB, CStr(CDbl(rowValues(RowIndex, ColumnIndex)))
                     End If
