@@ -1436,3 +1436,75 @@ def test_clear_inputs_empties_the_outputs_and_load_sample_data_brings_the_sample
     assert all(actual[k] == v if isinstance(v, str) else close(actual[k], v) for k, v in expected.items())
     statuses = {r[4] for r in sheet_rows(result, "Test_Expected") if r[4] in ("PASS", "FAIL")}
     assert statuses == {"PASS"}
+
+
+# --------------------------------------------------------------------------
+# The state of the outputs (#596)
+# --------------------------------------------------------------------------
+def shown_states(wb):
+    """The state written on each sheet that shows it, without its prefix."""
+    return {sheet: str(wb[sheet][cell].value).removeprefix("Outputs: ")
+            for sheet, cell in ref.OUTPUTS_STATE_CELLS.items()}
+
+
+def test_a_run_marks_its_outputs_current(lo_default_run):
+    sheet, cell = ref.RUN_FINGERPRINT_CELL
+    assert lo_default_run[sheet][cell].value == "FP" + ref.run_fingerprint(lo_default_run)
+    assert lo_default_run[sheet][cell].number_format == ";;;"
+    assert shown_states(lo_default_run) == {"Results": "CURRENT", "Out_Summary": "CURRENT"}
+    assert ref.outputs_state(lo_default_run) == "CURRENT"
+
+
+def change_first_delta(wb):
+    wb["In_Delta"].cell(FIRST_DATA_ROW, FIRST_COL + 6).value = 5000001
+
+
+def undo_a_change(wb):
+    set_table_value(wb, "P_GIRR", "GIRR_RW", 0.25, 2, 0.02)
+    set_table_value(wb, "P_GIRR", "GIRR_RW", 0.25, 2, 0.017)
+
+
+STATE_EDITS = {
+    "input row": (change_first_delta, "OUT OF DATE"),
+    "setting": (lambda wb: set_table_value(wb, "Control", "SETTINGS", "MARKET_RISK_MULTIPLIER", 2, 1.5),
+                "OUT OF DATE"),
+    "parameter": (lambda wb: set_table_value(wb, "P_GIRR", "GIRR_RW", 0.25, 2, 0.02), "OUT OF DATE"),
+    "undone change": (undo_a_change, "CURRENT"),
+    "description": (lambda wb: set_table_value(wb, "Control", "SETTINGS", "REPORTING_CCY", 3, "Edited text"),
+                    "CURRENT"),
+    "reference": (lambda wb: set_table_value(wb, "Control", "SETTINGS", "REPORTING_CCY", 4, "Edited text"),
+                  "CURRENT"),
+}
+
+
+@pytest.mark.parametrize("change", list(STATE_EDITS))
+def test_a_change_after_the_run_makes_the_outputs_out_of_date(lo_default_path, tmp_path, change):
+    edit, state = STATE_EDITS[change]
+    wb = openpyxl.load_workbook(lo_default_path)
+    edit(wb)
+    assert ref.outputs_state(wb) == state
+    source = tmp_path / "state-in.xlsx"
+    wb.save(source)
+    out = tmp_path / "state-out.xlsx"
+    refresh = "M_Main.RefreshOutputsState"
+    assert lo_runner.run(out, [refresh], input_book=source, expected_results={refresh: state}) == []
+    assert shown_states(openpyxl.load_workbook(out)) == {"Results": state, "Out_Summary": state}
+
+
+@pytest.mark.parametrize("macros, edit", [
+    (("M_Main.ClearOutputs",), None),
+    (("M_Main.RunFRTB_Silent",), lambda wb: set_table_value(wb, "Control", "SETTINGS", "REPORTING_CCY", 2, None)),
+], ids=["clear", "failed run"])
+def test_cleared_outputs_have_no_state(lo_default_path, tmp_path, macros, edit):
+    wb = openpyxl.load_workbook(lo_default_path)
+    if edit is not None:
+        edit(wb)
+    source = tmp_path / "none-in.xlsx"
+    wb.save(source)
+    out = tmp_path / "none-out.xlsx"
+    lo_runner.run(out, list(macros), input_book=source)
+    result = openpyxl.load_workbook(out)
+    sheet, cell = ref.RUN_FINGERPRINT_CELL
+    assert result[sheet][cell].value is None
+    assert shown_states(result) == {"Results": "NONE", "Out_Summary": "NONE"}
+    assert ref.outputs_state(result) == "NONE"

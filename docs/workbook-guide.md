@@ -370,7 +370,8 @@ Every workbook has an **FRTB-ASA** tab: the template carries it and
 data**, **Clear inputs**, which deletes every row of the six input sheets and
 empties the outputs, and **Reset parameters**, each after a confirmation); **Results**
 (**Export results**, a new macro-free workbook with `Results`, the `Out_*`
-sheets and `Log` next to this one); **Test** (**Run regression test**, shown only
+sheets and `Log` next to this one, after a question when the outputs are
+[out of date](#the-state-of-the-outputs)); **Test** (**Run regression test**, shown only
 in the development workbook, #597); and
 **CSV import** (an **Import CSV** menu with one entry per file, **Validate
 staging**, **Commit import** and a **CSV templates** menu,
@@ -522,6 +523,32 @@ the run. A workbook without the sheet, such as one built before #534 and
 updated by the sync, runs with one `PARAM-DELIVERED-MISSING` warning and
 `NOT COMPARED`; a new build adds the sheet. `ResetParameters` writes the
 delivered values again and leaves `Delivered` as it is.
+
+<a id="the-state-of-the-outputs"></a>
+
+### The state of the outputs
+
+A run writes its results once; an input row, a setting or a parameter changed
+after it leaves them as they were. `Results` (I1) and `Out_Summary` (E1)
+therefore show the state of the outputs (#596):
+
+* `Outputs: CURRENT` after a run that reaches the end, while the workbook
+  still holds what that run read;
+* `Outputs: OUT OF DATE` once a row of the six input sheets, a setting or a
+  parameter differs from that run. Only what the run reads counts: the
+  descriptions and references of the tables do not, and a change undone is
+  current again;
+* `Outputs: NONE` in a new workbook, after **Clear outputs**, **Clear inputs**
+  or a run that stops.
+
+A run keeps a fingerprint of what it read in a hidden cell, D1 of `Results`.
+**Validate inputs**, **Load sample data**, **Reset parameters** and **Export
+results** compare it with the workbook and update the state; a change typed in
+a cell is seen at the next of these commands. **Export results** asks before
+it exports outputs that are out of date, with **No** as the default button. A
+workbook run before #596 has no fingerprint: its outputs show
+`OUT OF DATE` until the next run (`M_Main.OutputsState`,
+`M_Main.RefreshOutputsState`).
 
 <a id="restore-the-delivered-values"></a>
 

@@ -1400,3 +1400,129 @@ def parameter_findings(wb) -> tuple[str, list[tuple[str, str, str, str, str]]]:
     modified = any(f[3] in ("PARAM-MODIFIED", "PARAM-ADDED", "PARAM-REMOVED") for f in found)
     status = "MODIFIED" if modified else "NOT COMPARED" if missing else "AS DELIVERED"
     return status, found
+
+
+# ---------------------------------------------------------------------------
+# The state of the outputs (#596)
+# ---------------------------------------------------------------------------
+# A run keeps on Results the fingerprint of what it read; CORE_Staging.RunFingerprint
+# computes it and the functions below compute the same text for a workbook saved by
+# LibreOffice, whose Boolean cells are numbers in a TRUE/FALSE format and whose numbers keep
+# fifteen significant digits.
+_HASH = ((131, 2147483647), (257, 2147483629))
+_FEED_BLANK, _FEED_TEXT, _FEED_NUMBER, _FEED_BOOLEAN, _FEED_ROW_END = 1, 2, 3, 4, 6
+# Input sheets in the order of the run, the columns the run reads and the flag column (0 for none)
+RUN_INPUTS = (("In_Delta", 7, 0), ("In_Vega", 8, 0), ("In_Curvature", 8, 8), ("In_DRC", 9, 0),
+              ("In_DRC_SEC", 11, 0), ("In_RRAO", 3, 0))
+OUTPUTS_STATE_CELLS = {"Results": "I1", "Out_Summary": "E1"}
+RUN_FINGERPRINT_CELL = ("Results", "D1")
+
+
+class _Fingerprint:
+    """The two sums of CORE_Staging.RowsFingerprint."""
+
+    def __init__(self) -> None:
+        self.sums = [0, 0]
+
+    def item(self, number: int) -> None:
+        for index, (base, prime) in enumerate(_HASH):
+            self.sums[index] = (self.sums[index] * base + number) % prime
+
+    def text(self, value: str) -> None:
+        units = value.encode("utf-16-le")
+        self.item(len(units) // 2)
+        for byte in units:
+            self.item(byte)
+
+    def number(self, value: float) -> None:
+        """FeedNumber: the sign, the decimal exponent and the fifteen significant digits."""
+        value = float(value)
+        if value == 0:
+            self.item(0)
+            return
+        self.item(1 if value > 0 else 2)
+        magnitude = abs(value)
+        exponent = math.floor(math.log(magnitude) / math.log(10.0))
+        scaled = magnitude * 10.0 ** (14 - exponent)
+        while scaled >= 1e15:
+            exponent += 1
+            scaled = magnitude * 10.0 ** (14 - exponent)
+        while scaled < 1e14:
+            exponent -= 1
+            scaled = magnitude * 10.0 ** (14 - exponent)
+        digits = float(round(scaled))
+        if digits >= 1e15:
+            digits /= 10.0
+            exponent += 1
+        high = math.floor(digits / 2**25)
+        self.item(exponent + 2000)
+        self.item(int(high))
+        self.item(int(digits - high * 2**25))
+
+    def digits(self) -> str:
+        return f"{self.sums[0]:08X}{self.sums[1]:08X}"
+
+
+def rows_fingerprint(rows: list[list[Any]], exact_numbers: bool = True) -> str:
+    """CORE_Staging.RowsFingerprint: sixteen hexadecimal digits, or an empty text for no row."""
+    if not rows:
+        return ""
+    sums = _Fingerprint()
+    for row in rows:
+        for value in row:
+            if value is None or value == "":
+                sums.item(_FEED_BLANK)
+            elif isinstance(value, str):
+                sums.item(_FEED_TEXT)
+                sums.text(value)
+            elif isinstance(value, bool) and exact_numbers:
+                sums.item(_FEED_NUMBER)
+                sums.number(1 if value else 0)
+            elif isinstance(value, bool):
+                sums.item(_FEED_BOOLEAN)
+                sums.item(1 if value else 0)
+            elif isinstance(value, (int, float)) and exact_numbers:
+                sums.item(_FEED_NUMBER)
+                sums.number(value)
+            else:
+                raise ValueError(f"no fingerprint for {value!r}")
+        sums.item(_FEED_ROW_END)
+    return sums.digits()
+
+
+def _run_input_rows(ws, ncols: int, flag_column: int) -> list[list[Any]]:
+    """The rows of an input sheet as CORE_Input.ReadInputRows returns them."""
+    width = max(ncols, 2)
+    out = []
+    for cells in ws.iter_rows(min_row=FIRST_DATA_ROW, min_col=FIRST_COL + 1, max_col=FIRST_COL + width):
+        values = [c.value for c in cells]
+        if _blank(values[0]) and _blank(values[1]):
+            break
+        if flag_column:
+            values[flag_column - 1] = _cell_value(cells[flag_column - 1])
+        out.append(values[:width])
+    return out
+
+
+def run_fingerprint(wb) -> str:
+    """CORE_Staging.RunFingerprint for a workbook whose tables all read without an error: the
+    tables on their key and compared columns, as TableKeptColumns keeps them."""
+    joined = "R1"
+    for sheet, ncols, flag_column in RUN_INPUTS:
+        joined += f"|{sheet}!{rows_fingerprint(_run_input_rows(wb[sheet], ncols, flag_column))}"
+    for sheet, tag, keys, compared in PARAMETER_TABLES:
+        header, rows = _tables(wb[sheet])[tag]
+        kept = range(2, len(header) + 1) if isinstance(compared, str) else compared
+        columns = [*keys, *kept]
+        picked = [[row[c - 1] if c <= len(header) else None for c in columns] for row in rows]
+        joined += f"|{sheet}!{tag}!0!!{rows_fingerprint(picked)}"
+    return rows_fingerprint([[joined]], exact_numbers=False)
+
+
+def outputs_state(wb) -> str:
+    """M_Main.OutputsState: CURRENT, OUT OF DATE or NONE."""
+    sheet, cell = RUN_FINGERPRINT_CELL
+    stored = str(wb[sheet][cell].value or "").strip()
+    if not stored.startswith("FP"):
+        return "NONE"
+    return "CURRENT" if run_fingerprint(wb) == stored[2:] else "OUT OF DATE"
