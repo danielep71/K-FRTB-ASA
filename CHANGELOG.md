@@ -25,6 +25,11 @@ Unreleased describe integrated work, not a published version.
   missing for 72 hours or unsuccessful. The integrity check enforces the standard and rejects any
   workflow on `pull_request_target`, and `docs/CI.md`, `docs/REPOSITORY_SETTINGS.md` and
   `docs/GOVERNANCE.md` describe it with the migration that retires the custom Actions policy of #568.
+- `release/v0.5.0`, created from main at the merge of #594, is the active integration branch for
+  v0.5.0 — Workbook and user workflow and repository maintenance (#601): the Dependabot entries and
+  the integrity check that requires them, the default branch of the Excel check launchers and of
+  the branch verifier, the PR template, the current documents and the website name it, and
+  `release/v0.4.0` is obsolete.
 
 ### Fixed
 

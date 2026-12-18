@@ -182,14 +182,14 @@ build the workbook from source.
 
 ## 1. Clone and check
 
-Work integrates on **`release/v0.4.0`**, with repository maintenance. It
-carried **v0.4.0 — Calculation engine completion**, tagged `v0.4.0` on December
-17, 2026 (#586), and stays the integration branch until I approve its
-successor (#451). The earlier release branches are obsolete and their history is
+Work integrates on **`release/v0.5.0`**, for **v0.5.0 — Workbook and user
+workflow** and repository maintenance, which I approved on December 17, 2026
+(#601). `release/v0.4.0` carried v0.4.0 — Calculation engine completion,
+tagged `v0.4.0` on December 17, 2026 (#586). The earlier release branches are obsolete and their history is
 on main. See [branch governance](docs/GOVERNANCE.md).
 
 ```sh
-git clone --branch release/v0.4.0 https://github.com/danielep71/K-FRTB-ASA.git
+git clone --branch release/v0.5.0 https://github.com/danielep71/K-FRTB-ASA.git
 cd K-FRTB-ASA
 python3 tools/vba_lint.py
 ```
