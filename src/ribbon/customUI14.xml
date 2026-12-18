@@ -29,7 +29,7 @@
           <button id="btnReset" label="Reset parameters" size="large" image="reset"
                   onAction="Ribbon_ResetParams" getEnabled="Ribbon_IsIdle"
                   screentip="Reset parameters"
-                  supertip="After a confirmation, rewrites the P_ sheets with the regulatory parameters; changes made to them are lost."/>
+                  supertip="After a confirmation, rewrites the P_ sheets and the settings of Control with the delivered values; the reporting currency stays. Changes made to them are lost."/>
         </group>
         <group id="grpImport" label="CSV import">
           <menu id="mnuImport" label="Import CSV" size="large" image="import" itemSize="normal"

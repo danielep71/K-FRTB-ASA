@@ -1968,7 +1968,8 @@ Public Sub ResetParametersAsked()
 '                  RESET THE PARAMETERS AFTER A CONFIRMATION
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Rewrites the parameter sheets with the regulatory values after the person confirms.
+'   Rewrites the parameter sheets and the settings of Control with the delivered values
+'   after the person confirms.
 '
 ' WHY THIS EXISTS
 '   The command overwrites what a person may have typed, so the ribbon asks first,
@@ -1981,19 +1982,20 @@ Public Sub ResetParametersAsked()
 '   Nothing
 '
 ' BEHAVIOR
-'   Asks for a confirmation and runs ResetParameters when it is given.
+'   Asks for a confirmation that names what is rewritten, with Cancel as the default
+'   button, runs RestoreParameters when it is given and shows its note, if any (#598).
 '
 ' ERROR POLICY
-'   Raises what ResetParameters raises.
+'   Raises what RestoreParameters raises.
 '
 ' DEPENDENCIES
-'   ResetParameters (M_Setup), APP_NAME.
+'   RestoreParameters (M_Setup), APP_NAME.
 '
 ' NOTES
 '   None
 '
 ' UPDATED
-'   2026-12-04
+'   2026-12-18
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -2001,11 +2003,17 @@ Public Sub ResetParametersAsked()
 '------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Main.ResetParametersAsked"
 
+    Dim RestoreNote             As String       'Note of the restore
+
 '------------------------------------------------------------------------------
 ' ASK AND RUN
 '------------------------------------------------------------------------------
-    'Ask first: vbOKCancel + vbExclamation, and 1 is vbOK
-        If MsgBox("Reset parameters rewrites the P_ sheets with the regulatory parameters; changes made to them are lost. Continue?", 49, APP_NAME) = 1 Then ResetParameters
+    'Ask first: vbOKCancel + vbExclamation + vbDefaultButton2, so Cancel is the default, and 1 is vbOK
+        If MsgBox("Reset parameters rewrites the P_ sheets and the settings of Control with the delivered values; " & _
+            "the reporting currency stays. Changes made to them are lost. Continue?", 305, APP_NAME) <> 1 Then Exit Sub
+    'Restore and show the note, if any
+        RestoreNote = RestoreParameters()
+        If Len(RestoreNote) > 0 Then MsgBox RestoreNote, vbInformation, APP_NAME
 
 End Sub
 

@@ -134,8 +134,9 @@ def set_table_value(wb, sheet, tag, key, column, value):
     raise KeyError((sheet, tag, key))
 
 
-def run_rows(lo_default_path, tmp_path, name, rows, edit=None):
-    """Run the engine on the given sensitivity rows alone, after edit(wb) has changed the parameters."""
+def run_rows(lo_default_path, tmp_path, name, rows, edit=None, macros=("M_Main.RunFRTB_Silent",), expected=None):
+    """Run the engine on the given sensitivity rows alone, after edit(wb) has changed the parameters;
+    macros run in order, and expected maps a macro to the value it must return."""
     wb = openpyxl.load_workbook(lo_default_path)
     for sheet in ("In_Delta", "In_Vega", "In_Curvature"):
         ws = wb[sheet]
@@ -148,7 +149,7 @@ def run_rows(lo_default_path, tmp_path, name, rows, edit=None):
     source = tmp_path / f"{name}-in.xlsx"
     wb.save(source)
     out = tmp_path / f"{name}-out.xlsx"
-    assert lo_runner.run(out, ["M_Main.RunFRTB_Silent"], input_book=source) == []
+    assert lo_runner.run(out, list(macros), input_book=source, expected_results=expected) == []
     return openpyxl.load_workbook(out, data_only=True)
 
 
@@ -1042,6 +1043,48 @@ def test_parameters_that_differ_from_the_delivered_values_warn(lo_default_path, 
     out = tmp_path / "modified-validate-out.xlsx"
     assert lo_runner.run(out, ["M_Main.ValidateInputs_Silent"], input_book=source) == []
     assert parameter_warnings(openpyxl.load_workbook(out, data_only=True)) == expected
+
+
+def settings(wb):
+    return {r[0]: r[1] for r in sheet_rows(wb, "Control") if r[0] not in ("Code",) and not str(r[0]).startswith("[")}
+
+
+def modify_every_setting(wb):
+    """The parameters of modify_parameters, every flag the other way and a setting row deleted."""
+    modify_parameters(wb)
+    for key in ("GIRR_SPECIFIED_CCY_DISCRETION", "FX_SPECIFIED_PAIR_DISCRETION", "FX_CURVATURE_DIVISOR"):
+        set_table_value(wb, "Control", "SETTINGS", key, 2, key != "FX_CURVATURE_DIVISOR")
+    set_table_value(wb, "Control", "SETTINGS", "FX_CURVATURE_DIVISOR_ALL", 1, None)
+
+
+def test_the_restore_writes_the_delivered_settings_and_keeps_the_reporting_currency(lo_default_path, tmp_path):
+    # #598: the restore rewrites the P_ sheets and the settings of Control, a deleted setting row
+    # included, keeps the reporting currency of the run, and the run then reports AS DELIVERED
+    restore = "M_Setup.RestoreParameters"
+    result = run_rows(lo_default_path, tmp_path, "restored", {}, modify_every_setting,
+                      macros=(restore, "M_Main.RunFRTB_Silent"), expected={restore: ""})
+    assert settings(result) == {"REPORTING_CCY": "USD", "GIRR_SPECIFIED_CCY_DISCRETION": True,
+                                "FX_SPECIFIED_PAIR_DISCRETION": True, "FX_CURVATURE_DIVISOR": False,
+                                "FX_CURVATURE_DIVISOR_ALL": False, "MARKET_RISK_MULTIPLIER": 1}
+    assert ref.parameter_findings(result) == ("AS DELIVERED", [])
+    assert parameter_warnings(result) == [] and log_rows(result, "ERROR") == []
+    summary = {r[0]: r[1] for r in sheet_rows(result, "Out_Summary")}
+    assert summary["PARAMETERS"] == "AS DELIVERED"
+    assert reconcile(result) == []
+
+
+def test_the_restore_says_when_the_reporting_currency_is_not_delivered(lo_default_path, tmp_path):
+    # #598: a reporting currency that the delivered currency table does not list goes back to EUR,
+    # and the restore returns the note that says so
+    restore = "M_Setup.RestoreParameters"
+    note = ("The reporting currency XTS is not in the delivered currency table of P_General, "
+            "so REPORTING_CCY is EUR again.")
+    result = run_rows(lo_default_path, tmp_path, "restored-xts", {},
+                      lambda wb: set_table_value(wb, "Control", "SETTINGS", "REPORTING_CCY", 2, "XTS"),
+                      macros=(restore, "M_Main.RunFRTB_Silent"), expected={restore: note})
+    assert settings(result)["REPORTING_CCY"] == "EUR"
+    summary = {r[0]: r[1] for r in sheet_rows(result, "Out_Summary")}
+    assert summary["PARAMETERS"] == "AS DELIVERED" and log_rows(result, "ERROR") == []
 
 
 def swap_matrix_rows(wb, sheet, tag, first, second):
