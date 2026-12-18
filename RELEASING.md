@@ -68,7 +68,7 @@ keep the names and versions in effect when they were written.
 | Version number | [Semantic Versioning](https://semver.org/) `MAJOR.MINOR.PATCH`; before 1.0.0, MINOR marks a functional stage and PATCH a maintenance increment | `0.2.0`, `0.2.1` |
 | Pre-release | SemVer pre-release identifier | `0.2.0-prototype` |
 | Milestone | Version plus a short title | `v0.2.0 — ASA prototype` |
-| Integration branch | `release/` plus the tag name; `release/v0.2.0` superseded `release/v0.1.0`, named before the renumbering (#117), and is obsolete since milestone 2 closed (#342), as is `release/v0.3.0` since milestone 3 closed (#451) | `release/v0.4.0` |
+| Integration branch | `release/` plus the tag name; `release/v0.2.0` superseded `release/v0.1.0`, named before the renumbering (#117), and is obsolete since milestone 2 closed (#342), as are `release/v0.3.0` since milestone 3 closed (#451) and `release/v0.4.0` since milestone 5 closed (#601) | `release/v0.5.0` |
 | Tag | `v` plus the version, annotated, on a main commit | `v0.2.0` |
 | Archive tag | A name that says which frozen state it keeps, annotated, on a main commit; it marks a state that later work replaces, not a version | `basel-mar-final` |
 | Changelog section | Version and release date | `## [0.2.0] - YYYY-MM-DD` |
