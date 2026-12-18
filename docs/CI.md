@@ -38,8 +38,10 @@ after installation and all maintenance fixtures are offline.
   `labels-sync.yml` `reconcile` (`issues`), `traffic-export.yml` `export`
   (`contents`) and `alert` (`issues`), and `pr-milestones.yml` `reconcile`
   (`pull-requests`).
-  Workflow-level permissions and `write-all` count too. The label and PR
-  milestone reconciliations must keep their default-branch conditions.
+  Workflow-level permissions and `write-all` count too. The label
+  reconciliation must keep its default-branch condition, and the PR milestone
+  workflow must follow its [standard](#issue-only-milestones). No workflow may
+  start on `pull_request_target`.
 - Tracked text has a final newline and no accidental trailing whitespace or
   extra EOF blank lines. Intentional Markdown hard breaks are allowed. VBA
   exports may use CRLF and Windows-1252. Binary assets are excluded according
@@ -146,8 +148,8 @@ gets the check before it merges into that branch. Pushes run only where they
 land, so a task-branch push does not repeat its PR run; the push run on `main`
 is the one [Releasing](../RELEASING.md) reads on a tag candidate (#320).
 `tools/check_repository.py` keeps these triggers, keeps the job unconditional
-(a skipped run would count as passing), and fails when any workflow's `push`,
-`pull_request` or `pull_request_target` branch filter leaves out `main`. It
+(a skipped run would count as passing), and fails when any workflow's `push`
+or `pull_request` branch filter leaves out `main`. It
 reads the patterns in order, as GitHub does, so a later `!` pattern excludes
 what an earlier one included; `*` stops at `/` and `**` does not, and other
 glob characters are rejected. Manual dispatch is also available after
@@ -296,46 +298,98 @@ review. See the [official options reference](https://docs.github.com/en/code-sec
 ## Issue-only milestones
 
 [Keep milestones issue-only](../.github/workflows/pr-milestones.yml) removes
-milestone assignments from PRs only (#104). It handles `opened`, `reopened`,
-`edited` and `milestoned` PR activity, plus a daily full reconciliation at
-03:17 UTC, manual dispatch and reviewed workflow changes pushed to main.
-PR events and the schedule always run the reconciliation; a push or manual
-dispatch runs it only from the default branch, so no other branch's copy of
-the workflow gets the write token. `tools/check_repository.py` requires this
-condition. The full scan includes open, closed and merged
-PRs. It uses unfiltered creation-order pagination so removing assignments does
-not shift the collection. A 100-page bound, malformed response, API error or
-failed removal fails the run rather than claiming success.
+milestone assignments from PRs only (#104). Since #604 it follows this
+standard:
 
-The workflow runs trusted inline Python without checkout, third-party actions,
-PR code, PR text interpolation or custom secrets. Its token has only
-`pull-requests: write` for PR metadata updates and listing; all other
-permissions are absent. Each mutation first reads the live issues endpoint and
-refuses to modify an object without a `pull_request` marker. After each
-removal it reads the PR back with an independent GET and fails if a milestone
-remains; the PATCH response alone is not taken as proof. The job summary lists
-each PR changed with the title of the removed milestone, as data: backslashes,
-pipes and line breaks are neutralized (#330). An unset milestone is a no-op.
-Offline fixtures exercise pagination, actual issue refusal, idempotence, the
-read-back, the summary and error propagation against the workflow's inline
-implementation.
+| Part | Rule |
+| --- | --- |
+| PR event | `pull_request`, types `opened`, `reopened`, `edited` and `milestoned`. Never `pull_request_target`. |
+| Same repository | The run removes the milestone of that PR at once. |
+| Fork | The job condition skips the run. The daily scan removes the milestone. |
+| Dependabot | The run starts, and GitHub gives it a read-only token. Its refusal is the one error the job accepts; the daily scan removes the milestone. |
+| Scan | Every PR, open, closed and merged, once a day at 03:17 UTC, on a manual run, and on a push to main that changes the workflow file. A manual run or push runs only from the default branch. |
+| Permissions | `permissions: {}` for the workflow; `pull-requests: write` for the job that changes PRs; `actions: read` for the job that watches the schedule. |
+| Code | One inline Python script per job, standard library only. No checkout, no other action, no secret but the run's own `github.token`, no interpolation of event data. |
+| Checks | The script reads the live object before changing it, refuses an issue, reads the PR again after the change and fails if the milestone is still there. A second run changes nothing. |
+| Concurrency | One group per PR, and one for the scans, with `cancel-in-progress: false`: a group keeps one pending run, so a shared group would drop the events of other PRs. |
+| Report | The job summary names the scope and lists each PR and the milestone removed, as data, or says that nothing was removed. |
 
-GitHub blocks `pull_request_target` in public repositories by default. From
-December 4, 2026 every PR event of this workflow ended in a startup failure
-before any job ran, and only the daily run removed PR milestones (#470). A
-repository [Actions policy](REPOSITORY_SETTINGS.md#actions-policy) now allows
-this workflow, and only this one, its four events: `pull_request_target`,
-`push`, `schedule` and `workflow_dispatch`. A trigger added to the workflow
-needs the same event in that policy, or its runs fail at startup.
+The job that changes PRs has no `issues: read`: the repository is public, so
+the issues endpoint it reads needs no issues scope. If the repository becomes
+private, the job needs `issues: read` as well.
 
-Default-branch activation is required. My October 27 instruction
-to apply this rule to past and future PRs is recorded in #104; focused policy
-PRs activated it on main and synchronized release/v0.1.0. This activation does
-not integrate unrelated release work. The activation push performs the historical
-cleanup; daily runs also cover changes by bots whose events may not trigger
-another workflow. Event delivery and scheduled runs can be delayed or blocked
-by GitHub Actions policies or outages. If a run fails, inspect it and rerun the
-trusted workflow; do not claim synchronous assignment prevention. The query
+### Why `pull_request`
+
+`pull_request_target` runs the workflow from the default branch with a write
+token and access to secrets, for code that a stranger controls, so GitHub
+blocks it by default in a public repository: from December 4, 2026 every PR
+event of this workflow ended in `startup_failure` before any job ran, and only
+the daily scan removed PR milestones (#470). #568 lifted the block with a
+custom [Actions policy](REPOSITORY_SETTINGS.md#actions-policy) for this
+workflow only. The job needs neither: it needs no secret and never reads the
+contents of a PR, and it changes one field of the PR through the API, so the
+write token of `pull_request` is enough wherever GitHub gives the run one.
+
+GitHub gives a `pull_request` run a read-only token for a PR from a fork and
+for a run that Dependabot started. I do not work around that with a personal
+access token or an App secret, which would add a credential to the
+repository; a delay of up to a day is the price, and the scan pays it. The
+script never runs PR code, so a branch name, title or milestone name is data:
+milestone titles are escaped in the summary, and an error body is reduced to
+one line before it is printed as an annotation.
+
+### Which refusals are expected
+
+A run that cannot write gets HTTP 403 with `Resource not accessible by
+integration`. The job accepts that answer only when the event is
+`pull_request` and the PR comes from another repository or the sender is
+`dependabot[bot]`. It then records a notice and a summary that defers the
+removal to the scan, and passes. Anything else fails the job after it prints
+the status, the URL and the body as an error annotation, whose title tells the
+kinds apart: *rate limit* (status 429, a body that says so, or no request left
+in the response headers), *authorization failure* (any other 401 or 403, for
+example a PR of this repository whose token cannot write because the workflow
+permissions or an Actions policy changed) and *request failure* (anything
+else, such as a 5xx answer). A scan has no expected refusal: its token can
+write, so it fails on every error.
+
+### Watching the schedule
+
+The scan is the only repair for a PR that its event could not change, and a
+stopped schedule leaves no run to fail: GitHub disables the schedules of a
+public repository after 60 days without activity, and a scheduled run can
+start late or be dropped. The **Check the scheduled scan** job runs on each
+PR event of this repository and on each manual run, with a token that can
+only read Actions. It fails, with the cause and a link, when the workflow is
+disabled, when no scheduled run exists and the workflow is more than 72 hours
+old, when the newest scheduled run started more than 72 hours ago (GitHub can
+start a daily run many hours late, so the limit tolerates that and one dropped
+run), or when the newest finished scheduled run did not succeed. It is not a
+required check, so it does not block a merge. A workflow that GitHub disabled
+may start no job at all; then the notification of the disabled workflow and
+the Actions tab are the signals.
+
+### Tests and integrity
+
+`tests/tooling/test_pr_milestones.py` runs both inline scripts offline
+against fakes of the API: one PR per event, the full scan over every page,
+closed and merged PRs, idempotence, the refusal of an issue, the read-back,
+the summary, the accepted refusal for a fork or Dependabot PR and its
+rejection for a PR of this repository or any other status or body, the kinds
+of failure, and each condition of the watch. `tools/check_repository.py`
+fails when the triggers, the schedule, the job conditions, the permissions,
+the concurrency or the inline steps differ from the standard, and when any
+workflow starts on `pull_request_target`.
+
+### Activation and limits
+
+A schedule and a manual run start from the copy on the default branch, so the
+workflow works only once it is on main. My October 27 instruction to apply
+this rule to past and future PRs is recorded in #104; the activation push
+performs the historical cleanup, and the daily scan also covers changes by
+bots whose events do not start another workflow. Event delivery and scheduled
+runs can be delayed by GitHub; if a run fails, inspect it and rerun the
+workflow, and do not claim synchronous prevention. The query
 `repo:danielep71/K-FRTB-ASA is:pr has:milestone` should return zero.
 
 ## Issue triage

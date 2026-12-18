@@ -308,8 +308,7 @@ class RepositoryIntegrityTests(unittest.TestCase):
             integrity.write_text(original)
             milestones = root / ".github/workflows/pr-milestones.yml"
             milestones.write_text(milestones.read_text().replace(
-                "github.event_name == 'pull_request_target' && format('pr-milestones-pr-{0}', "
-                "github.event.pull_request.number) || ", "").replace("${{ 'pr-milestones-scan' }}", "pr-milestones"))
+                "group: pr-milestones-${{ github.event.pull_request.number || 'scan' }}", "group: pr-milestones"))
             with self.assertRaisesRegex(ValueError, "one concurrency group per PR"):
                 checker.validate_controls(root)
             milestones.write_text((source / ".github/workflows/pr-milestones.yml").read_text())
