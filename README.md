@@ -231,7 +231,8 @@ The workbook ships with a synthetic sample portfolio. On **Control**, click
 **Run FRTB-ASA**: Results, the `Out_*` sheets and Log are rewritten. Then click
 **Run regression test**: `Test_Expected` compares 55 results with the values
 of the independent reference and shows PASS or FAIL per item. The regression
-test is in development builds only; a `-Production` build leaves it out.
+test is in development builds only; a `-Production` build leaves out the
+test modules, the button and the **Test** group of the ribbon (#597).
 
 <a id="how-a-run-works"></a>
 

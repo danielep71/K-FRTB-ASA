@@ -27,7 +27,7 @@ no remediation time. If I cannot meet one, I tell you in the report.
 
 | Entry point | Reads | Writes or deletes |
 | --- | --- | --- |
-| Workbook macros: **Run FRTB-ASA**, **Clear outputs**, **Run regression test** | `Control`, the `In_*` and `P_*` sheets, `Test_Expected` | Clear and rewrite `Results`, the `Out_*` sheets, `Log` and the result cells of `Test_Expected`. No file, network or registry access |
+| Workbook macros: **Run FRTB-ASA**, **Clear outputs**, **Run regression test** (development workbook only) | `Control`, the `In_*` and `P_*` sheets, `Test_Expected` | Clear and rewrite `Results`, the `Out_*` sheets, `Log` and the result cells of `Test_Expected`. No file, network or registry access |
 | `M_Dev.Dev_ExportModules` (development workbook only) | The workbook's standard modules | Overwrites the `.bas` files of `src/modules` and `tests/modules` next to or above the workbook |
 | `tools/Build-Workbook.ps1` | The template and the modules of the checkout | Writes the output workbook (`dist\` by default), replacing it with `-Force` |
 | `tools/Sync-FRTB-VBA.ps1` and its launchers | The repository modules, or the `.bas` files of a chosen folder | Replaces the standard modules of the target workbook and saves it. A safety copy `*.pre-vba-sync.<time>.xlsm` is deleted after a successful save and kept after a failure |

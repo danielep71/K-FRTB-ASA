@@ -31,12 +31,22 @@ the custom UI part, this table and `M_Main` disagree.
 | Validate staging | `btnValidateStaging` | button | `Ribbon_ValidateStaging` | `ValidateStaging` | while idle and an `Import_` sheet holds rows (`Ribbon_CanValidateStaging`) | Validate staging |
 | Commit import | `btnCommitImport` | button | `Ribbon_CommitImport` | `CommitStaging` | while idle and every `Import_` sheet with rows is `VALID` (`Ribbon_CanCommit`) | Commit import |
 | Export results | `btnExport` | button | `Ribbon_Export` | `ExportResults` | while idle (`Ribbon_IsIdle`) | Export results |
-| Run regression test | `btnTest` | button | `Ribbon_Test` | `Test_RunRegression` | while idle (`Ribbon_IsIdle`) | Run regression test |
+| Run regression test | `btnTest` | button | `Ribbon_Test` | `RegressionTestCommand` | while idle (`Ribbon_IsIdle`) | Run regression test |
 | Navigation bar | `tglNav` | toggle button | `Ribbon_ToggleNav` | `SetNavigationVisible` | always; pressed while the bar is shown (`Ribbon_NavShown`) | Navigation bar |
 
 More callbacks serve the tab: `Ribbon_OnLoad` keeps the ribbon object, and
-`Ribbon_IsIdle`, `Ribbon_CanValidateStaging`, `Ribbon_CanCommit` and
-`Ribbon_NavShown` return a state without changing anything.
+`Ribbon_IsIdle`, `Ribbon_CanValidateStaging`, `Ribbon_CanCommit`,
+`Ribbon_NavShown` and `Ribbon_HasRegressionTest` return a state without
+changing anything.
+
+The **Test** group shows only in a workbook with the regression test
+(`getVisible="Ribbon_HasRegressionTest"`, which returns
+`RegressionTestAvailable`, #597). A production workbook has no test modules, so
+the group is hidden there. If the command is reached anyway,
+`RegressionTestCommand` says that the regression test is in the development
+workbook and that `Test_Expected` holds the values to compare by eye, instead of
+raising a Visual Basic error. With the regression test, it runs
+`Test_RunRegression`.
 
 What the new commands do:
 - **Validate inputs** (`ValidateInputs`) reads the parameters and every input row

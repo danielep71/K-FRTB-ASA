@@ -243,7 +243,7 @@ empty template's extent.
 | --- | --- | --- |
 | Navy | `Home` | The start sheet, where the workbook opens: what it does, the steps of a run and every sheet with its role and a link |
 | Navy | `README` | How to use and the input conventions; the last sheet |
-| Gold | `Control` | Run settings (`[SETTINGS]`, [contract](contracts.md#control-settings-run-settings)) and the buttons Run FRTB-ASA, Clear outputs and Run regression test (development builds only: `-Production` leaves out `TEST_Regression`) |
+| Gold | `Control` | Run settings (`[SETTINGS]`, [contract](contracts.md#control-settings-run-settings)) and the buttons Run FRTB-ASA, Clear outputs and Run regression test (development builds only: `-Production` leaves out `TEST_Regression`, and with it the button, #597) |
 | Gold | `In_Delta`, `In_Vega`, `In_Curvature` | Sensitivity inputs: the [contracts](contracts.md#inputs) have the columns and the rules, the [methodology](methodology.md#-inputs) the risk factors |
 | Gold | `In_DRC` | Default risk positions, one row per position of an obligor ([contract](contracts.md#in_drc-default-risk-positions)) |
 | Gold | `In_DRC_SEC` | Securitization default risk positions, one row per position of a tranche or, in the ACTP, of an index, with the risk weight of the tranche ([contract](contracts.md#in_drc_sec-securitization-default-risk-positions)) |
@@ -340,7 +340,8 @@ blue with navy text for the others. It moves with its cells, so it follows the
 navigation bar when you hide it. They are **Run FRTB-ASA**, **Clear outputs** and **Run
 regression test** on `Control`; **Run FRTB-ASA** and **Clear outputs** on
 `Results`; **Clear outputs** on `Out_Summary`, `Out_RiskClass`, `Out_Buckets`,
-`Out_DRC`, `Out_DRC_SEC` and `Log`; **Run regression test** on `Test_Expected`;
+`Out_DRC`, `Out_DRC_SEC` and `Log`; **Run regression test** on `Test_Expected`, it
+and the one of `Control` in the development workbook only (#597);
 **Import Delta file** (and so on for each kind), **Validate staging** and
 **Commit import** on each staging sheet ([CSV import](#-csv-import)). `Load sample
 data`, `Clear inputs` and `Reset parameters` have no button, because each
@@ -369,7 +370,8 @@ Every workbook has an **FRTB-ASA** tab: the template carries it and
 data**, **Clear inputs**, which deletes every row of the six input sheets and
 empties the outputs, and **Reset parameters**, each after a confirmation); **Results**
 (**Export results**, a new macro-free workbook with `Results`, the `Out_*`
-sheets and `Log` next to this one); **Test** (**Run regression test**); and
+sheets and `Log` next to this one); **Test** (**Run regression test**, shown only
+in the development workbook, #597); and
 **CSV import** (an **Import CSV** menu with one entry per file, **Validate
 staging**, **Commit import** and a **CSV templates** menu,
 [CSV import](#-csv-import)); **View** (the navigation bar toggle and a **Go to**
@@ -481,7 +483,12 @@ input cell; typing and filtering by a person are not part of a run.
   sheets and the log.
 * **Run regression test** (`Test_RunRegression`) compares the last run with
   `Test_Expected`. It is meaningful only with the sample data and default
-  parameters and settings: run `LoadSampleData` and `RunFRTB` first.
+  parameters and settings: run `LoadSampleData` and `RunFRTB` first. It is in
+  the development workbook only. A production workbook has no test modules:
+  its build adds no **Run regression test** button, its ribbon hides the
+  **Test** group, and the command, if reached, says so instead of raising a
+  Visual Basic error. There, compare the outputs with `Test_Expected` by eye
+  (`M_Main.RegressionTestAvailable`, #597).
 * `ResetParameters` rewrites the `P_*` sheets with the defaults.
 
 <a id="delivered-parameters"></a>
