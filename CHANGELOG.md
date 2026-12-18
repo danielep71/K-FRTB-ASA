@@ -30,8 +30,22 @@ Unreleased describe integrated work, not a published version.
   missing for 72 hours or unsuccessful. The integrity check enforces the standard and rejects any
   workflow on `pull_request_target`, and `docs/CI.md`, `docs/REPOSITORY_SETTINGS.md` and
   `docs/GOVERNANCE.md` describe it with the migration that retires the custom Actions policy of #568.
+- **Reset parameters** also writes the delivered settings of `Control` (#598): the four switches
+  and the multiplier go back to their delivered values, as the nine `P_*` sheets and their
+  `[CURRENCIES]` table do, so a run after it reports `PARAMETERS` = `AS DELIVERED`.
+  `REPORTING_CCY` is a choice of the run and stays, unless the delivered `[CURRENCIES]` does not
+  list it: then it is `EUR` again and a message says so. The confirmation names what is rewritten
+  and has **Cancel** as its default button. `M_Setup.RestoreParameters` does the work and returns
+  the message.
 
 ### Fixed
+
+- The row *Does not cover* of `Home` no longer lists CSR securitization, the correlation trading
+  portfolio and the securitization DRC, which the engine calculates since #538, #539 and #540
+  (#598). It lists the profiles other than the EU CRR3, the pricing of sensitivities and of the
+  risk weight of a tranche, and the COREP reporting templates; *Calculates* says that
+  securitizations are included, and a test checks the row against the risk classes of the
+  contracts.
 
 - The production workbook no longer offers a regression test it does not have (#597). It has no
   test modules, so **Run regression test** on `Control`, on `Test_Expected` and on the ribbon raised

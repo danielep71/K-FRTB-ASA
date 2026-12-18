@@ -55,7 +55,9 @@ What the new commands do:
   without calculating: `Results` and the `Out_*` sheets are left as they are.
 - **Load sample data** and **Reset parameters** overwrite what a person may
   have typed, so they ask first (`LoadSampleDataAsked`, `ResetParametersAsked`)
-  and then run `M_Setup.LoadSampleData` or `M_Setup.ResetParameters`.
+  and then run `M_Setup.LoadSampleData` or `M_Setup.RestoreParameters`. The
+  confirmation of **Reset parameters** names the `P_*` sheets and the settings
+  of `Control` and has **Cancel** as its default button (#598).
 - **Clear inputs** (`ClearInputsAsked`, #516) asks first and then runs
   `ClearInputs`: `M_Setup.ClearInputData` rebuilds the six input sheets
   without a row, so every row below the headers goes, also below the 200

@@ -46,7 +46,8 @@ Option Explicit
 '   template.
 '   AddNavigationBars: add the bar of links in column A of every sheet; Excel only, because
 '   the bar is made of shapes (#347).
-'   ResetParameters: rewrite the P_* sheets with the defaults.
+'   ResetParameters, RestoreParameters: rewrite the P_* sheets and the settings of Control
+'   with the delivered values; RestoreParameters returns a note for the person.
 '   LoadSampleData: rewrite the In_* sheets with the sample portfolio.
 '   ClearInputData: empty the data rows of the In_* sheets.
 '   SetNavigationVisible, NavigationVisible: show, hide and read the navigation bar, for the
@@ -385,11 +386,11 @@ Public Sub ResetParameters()
 '                             RESET THE PARAMETERS
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Rewrites the P_* sheets with the default regulatory parameters.
+'   Rewrites the P_* sheets and the settings of Control with the delivered values.
 '
 ' WHY THIS EXISTS
-'   The parameter sheets hold values that can be edited; this command writes the defaults
-'   again.
+'   The parameter sheets and the settings hold values that can be edited; this command
+'   writes the delivered values again, so a run reports PARAMETERS = AS DELIVERED (#598).
 '
 ' INPUTS
 '   None
@@ -398,21 +399,20 @@ Public Sub ResetParameters()
 '   Nothing
 '
 ' BEHAVIOR
-'   Opens a write window, turns alerts off, runs WriteParameters, turns alerts on, closes
-'   the write window and raises again the error of the run, if any.
+'   Runs RestoreParameters and leaves its note aside: the macro list and the acceptance
+'   checks call it without a message.
 '
 ' ERROR POLICY
-'   The error is captured, alerts are turned on and the write window is closed, then the
-'   same number, source and description are raised again.
+'   Raises what RestoreParameters raises.
 '
 ' DEPENDENCIES
-'   BeginWrite, EndWrite (CORE_Sheet); SetAlerts, WriteParameters.
+'   RestoreParameters.
 '
 ' NOTES
-'   None
+'   ResetParametersAsked of M_Main calls RestoreParameters and shows the note.
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-18
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -420,19 +420,74 @@ Public Sub ResetParameters()
 '------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.ResetParameters"
 
+    Dim RestoreNote             As String       'Note of the restore, not shown here
+
+'------------------------------------------------------------------------------
+' RUN THE RESET
+'------------------------------------------------------------------------------
+    'Restore the delivered values
+        RestoreNote = RestoreParameters()
+
+End Sub
+
+Public Function RestoreParameters() As String
+
+'
+'------------------------------------------------------------------------------
+'                 RESTORE THE DELIVERED PARAMETERS AND SETTINGS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Rewrites the P_* sheets and the settings of Control with the delivered values and
+'   keeps the reporting currency.
+'
+' WHY THIS EXISTS
+'   After a restore of everything a run reports PARAMETERS = AS DELIVERED (#598).
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   A note for the person, or an empty string: the note says when the reporting currency
+'   went back to the delivered one because the delivered currency table does not list it.
+'
+' BEHAVIOR
+'   Opens a write window, turns alerts off, runs RestoreDelivered, turns alerts on, closes
+'   the write window and raises again the error of the run, if any.
+'
+' ERROR POLICY
+'   The error is captured, alerts are turned on and the write window is closed, then the
+'   same number, source and description are raised again.
+'
+' DEPENDENCIES
+'   BeginWrite, EndWrite (CORE_Sheet); SetAlerts, RestoreDelivered.
+'
+' NOTES
+'   REPORTING_CCY is a choice of the run, which the comparison with Delivered leaves out,
+'   so it stays; the currency table is a parameter table of P_General and is restored.
+'
+' UPDATED
+'   2026-12-18
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Setup.RestoreParameters"
+
+    Dim RestoreNote             As String       'Note of the restore
     Dim ErrorNumber             As Long         'Captured error number
     Dim ErrorSource             As String       'Captured error source
     Dim ErrorDescription        As String       'Captured error description
 
 '------------------------------------------------------------------------------
-' RUN THE RESET
+' RUN THE RESTORE
 '------------------------------------------------------------------------------
     'Open the write window
         BeginWrite
-    'Rewrite the parameters with alerts off and keep the error, if any
+    'Rewrite the parameters and the settings with alerts off and keep the error, if any
         On Error Resume Next
         SetAlerts False
-        WriteParameters
+        RestoreDelivered RestoreNote
         ErrorNumber = Err.Number
         ErrorSource = Err.Source
         ErrorDescription = Err.Description
@@ -448,8 +503,163 @@ Public Sub ResetParameters()
         EndWrite
     'Raise the error of the run again
         If ErrorNumber <> 0 Then Err.Raise ErrorNumber, ErrorSource, ErrorDescription
+    'Return the note
+        RestoreParameters = RestoreNote
+
+End Function
+
+Private Sub RestoreDelivered(ByRef note As String)
+
+'
+'------------------------------------------------------------------------------
+'                    WRITE THE DELIVERED PARAMETERS AND SETTINGS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Rewrites the P_* sheets and Control as the build writes them and writes the reporting
+'   currency back.
+'
+' WHY THIS EXISTS
+'   RestoreParameters runs it inside its write window and keeps its error.
+'
+' INPUTS
+'   note
+'     Set to the note for the person when the reporting currency is not kept
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Reads REPORTING_CCY of Control, runs WriteParameters, clears the cells of Control and
+'   runs BuildControl, then writes the reporting currency back when the delivered
+'   [CURRENCIES] of P_General lists it. A blank one stays the delivered EUR; one that the
+'   table does not list stays EUR too, and note says so.
+'
+' ERROR POLICY
+'   Not handled here; RestoreParameters captures the error.
+'
+' DEPENDENCIES
+'   GetSheet (CORE_Sheet); WriteParameters, ClearCells, BuildControl, TableKeyCell;
+'   SH_CONTROL, SH_P_GENERAL (CORE_Config).
+'
+' NOTES
+'   ClearCells leaves the buttons and the validation rules of Control, as on the P_*
+'   sheets.
+'
+' UPDATED
+'   2026-12-18
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Setup.RestoreDelivered"
+
+    Dim ControlSheet            As Object       'Control sheet
+    Dim KeyCell                 As Object       'Key cell of REPORTING_CCY
+    Dim KeptCurrency            As String       'Reporting currency before the restore
+
+'------------------------------------------------------------------------------
+' READ THE REPORTING CURRENCY
+'------------------------------------------------------------------------------
+    'Read the reporting currency typed on Control, if the row is there
+        Set ControlSheet = GetSheet(SH_CONTROL)
+        Set KeyCell = TableKeyCell(ControlSheet, "SETTINGS", "REPORTING_CCY")
+        If Not KeyCell Is Nothing Then KeptCurrency = Trim$(CStr(KeyCell.Offset(0, 1).Value))
+
+'------------------------------------------------------------------------------
+' WRITE THE DELIVERED VALUES
+'------------------------------------------------------------------------------
+    'Rewrite the P_* sheets, the currency table included
+        WriteParameters
+    'Rewrite Control with the delivered settings
+        ClearCells ControlSheet
+        BuildControl
+
+'------------------------------------------------------------------------------
+' KEEP THE REPORTING CURRENCY
+'------------------------------------------------------------------------------
+    'Write the reporting currency back when the delivered currency table lists it
+        If Len(KeptCurrency) > 0 Then
+            If TableKeyCell(GetSheet(SH_P_GENERAL), "CURRENCIES", KeptCurrency) Is Nothing Then
+                note = "The reporting currency " & KeptCurrency & " is not in the delivered currency table of " & _
+                    SH_P_GENERAL & ", so REPORTING_CCY is EUR again."
+            Else
+                TableKeyCell(ControlSheet, "SETTINGS", "REPORTING_CCY").Offset(0, 1).Value = KeptCurrency
+            End If
+        End If
 
 End Sub
+
+Private Function TableKeyCell(ByVal ws As Object, ByVal tag As String, ByVal key As String) As Object
+
+'
+'------------------------------------------------------------------------------
+'                        FIND THE KEY CELL OF A TABLE ROW
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the first cell of the data row of a tagged table whose key is key.
+'
+' WHY THIS EXISTS
+'   RestoreDelivered reads and writes the reporting currency, and looks it up in the
+'   currency table, by key and not by a fixed row.
+'
+' INPUTS
+'   ws
+'     Sheet of the table
+'
+'   tag
+'     Tag of the table without brackets
+'
+'   key
+'     Key to find; the case and the spaces around it are ignored
+'
+' RETURNS
+'   The key cell, or Nothing when the tag or the key is not there.
+'
+' BEHAVIOR
+'   Starts below the header row of the tag and stops at the first blank key.
+'
+' ERROR POLICY
+'   Not handled here.
+'
+' DEPENDENCIES
+'   FindTagRow (CORE_Input); TableCell (CORE_Sheet).
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-18
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Setup.TableKeyCell"
+
+    Dim RowIndex                As Long         'Row being tested
+    Dim KeyText                 As String       'Key of the row being tested
+
+'------------------------------------------------------------------------------
+' FIND THE ROW
+'------------------------------------------------------------------------------
+    'Assume the key is absent and find the tag
+        Set TableKeyCell = Nothing
+        RowIndex = FindTagRow(ws, tag)
+        If RowIndex = 0 Then Exit Function
+    'Test each data row below the header until the first blank key
+        RowIndex = RowIndex + 2
+        Do
+            KeyText = UCase$(Trim$(CStr(TableCell(ws, RowIndex, 1).Value)))
+            If Len(KeyText) = 0 Then Exit Function
+            If KeyText = UCase$(Trim$(key)) Then
+                Set TableKeyCell = TableCell(ws, RowIndex, 1)
+                Exit Function
+            End If
+            RowIndex = RowIndex + 1
+        Loop
+
+End Function
 
 Public Sub LoadSampleData()
 
@@ -2486,7 +2696,7 @@ Private Sub BuildHome()
 '   None
 '
 ' UPDATED
-'   2026-12-12
+'   2026-12-18
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -2517,8 +2727,8 @@ Private Sub BuildHome()
         WriteSectionHeading HomeSheet, RowIndex, "What " & APP_NAME & " does", 3
         WriteTableHeader HomeSheet, RowIndex + 1, Array("Topic", "Kind", "Description"), COLOR_INPUT_HEADER
         RowIndex = RowIndex + 2
-        PutRow HomeSheet, RowIndex, Array("Calculates", "Capital", "The own funds requirement for market risk under the alternative standardized approach of the CRR (Articles 325c-325ay): SBM, the default risk charge and the RRAO.")
-        PutRow HomeSheet, RowIndex + 1, Array("Does not cover", "Out of scope", "CSR securitization, the correlation trading portfolio, securitization DRC, jurisdiction profiles and the pricing of sensitivities.")
+        PutRow HomeSheet, RowIndex, Array("Calculates", "Capital", "The own funds requirement for market risk under the alternative standardized approach of the CRR (Articles 325c-325ay): SBM, DRC and RRAO, securitizations included.")
+        PutRow HomeSheet, RowIndex + 1, Array("Does not cover", "Out of scope", "Profiles other than the EU CRR3; the pricing of sensitivities and the risk weight of a tranche, which are inputs; the COREP reporting templates.")
         PutRow HomeSheet, RowIndex + 2, Array("Status", "Prototype", "Results are not validated for regulatory use. The README sheet has the input conventions.")
         FormatDataRows HomeSheet, RowIndex, RowIndex + 2, 3, 0, "", False
     'Write the table of the steps of a run

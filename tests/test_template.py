@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 import zipfile
 from pathlib import Path
@@ -114,6 +115,47 @@ def test_home_lists_every_sheet_once_and_links_to_it():
             assert formula == f'=HYPERLINK("#\'{name}\'!A1","{name}")', (row, formula)
             listed.append(name)
     assert sorted(listed) == sorted(names) and len(listed) == len(set(listed))
+
+
+# The words that name each risk class and charge the engine calculates (#598): Home must not list
+# any of them under "Does not cover". A risk class added to the inputs needs its words here.
+CALCULATED_SCOPE = {
+    "GIRR": (r"GIRR", r"interest rate"),
+    "CSR_NS": (r"CSR", r"credit spread"),
+    "CSR_SEC_NCTP": (r"securiti[sz]ations?",),
+    "CSR_SEC_CTP": (r"A?CTP", r"correlation trading"),
+    "EQ": (r"equit(?:y|ies)",),
+    "COM": (r"commodit(?:y|ies)",),
+    "FX": (r"FX", r"foreign exchange"),
+    "DRC": (r"DRC", r"default risk"),
+    "RRAO": (r"RRAO", r"residual risk"),
+}
+
+
+def home_scope_rows() -> dict[str, str]:
+    """The Description of each row of the table of what the workbook does, by its Topic."""
+    ws = openpyxl.load_workbook(build_template.TEMPLATE)["Home"]
+    rows: dict[str, str] = {}
+    for row in range(FIRST_DATA_ROW, ws.max_row + 1):
+        topic = str(ws.cell(row, FIRST_COL).value)
+        if topic in ("Calculates", "Does not cover", "Status"):
+            rows[topic] = str(ws.cell(row, FIRST_COL + 2).value)
+    return rows
+
+
+def test_home_describes_the_scope_the_engine_calculates():
+    """Home names no calculated risk class as out of scope and says that securitizations are in (#598)."""
+    contracts = json.loads((Path(__file__).resolve().parents[1] / "docs" / "contracts.json").read_text("utf-8"))
+    lists = [(column.get("values") or {}).get("list") or [] for column in contracts["inputs"][0]["columns"]]
+    risk_classes = next(values for values in lists if "CSR_SEC_CTP" in values)
+    assert set(risk_classes) | {"DRC", "RRAO"} == set(CALCULATED_SCOPE)
+    rows = home_scope_rows()
+    assert set(rows) == {"Calculates", "Does not cover", "Status"}
+    named = [name for name, words in CALCULATED_SCOPE.items()
+             if any(re.search(rf"\b{word}\b", rows["Does not cover"], re.IGNORECASE) for word in words)]
+    assert named == [], rows["Does not cover"]
+    for word in (r"SBM", r"DRC", r"RRAO", r"securitizations"):
+        assert re.search(rf"\b{word}\b", rows["Calculates"]), (word, rows["Calculates"])
 
 
 def test_every_sheet_leaves_room_for_the_navigation_bar():
