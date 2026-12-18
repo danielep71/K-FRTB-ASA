@@ -22,6 +22,14 @@ Unreleased describe integrated work, not a published version.
   the integrity check that requires them, the default branch of the Excel check launchers and of
   the branch verifier, the PR template, the current documents and the website name it, and
   `release/v0.4.0` is obsolete.
+- Keep milestones issue-only starts on `pull_request` instead of `pull_request_target` (#604): a
+  PR of this repository loses its milestone in its own run, a PR from a fork or from Dependabot,
+  whose run gets a read-only token, is left to the daily scan, and that HTTP 403 is the only
+  refusal the job accepts; every other error fails it with a rate-limit, authorization or request
+  annotation. A second job, with `actions: read` only, fails when the scheduled scan is disabled,
+  missing for 72 hours or unsuccessful. The integrity check enforces the standard and rejects any
+  workflow on `pull_request_target`, and `docs/CI.md`, `docs/REPOSITORY_SETTINGS.md` and
+  `docs/GOVERNANCE.md` describe it with the migration that retires the custom Actions policy of #568.
 
 ### Fixed
 
