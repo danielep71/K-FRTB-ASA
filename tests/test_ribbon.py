@@ -21,7 +21,7 @@ SETUP = REPO_ROOT / "src" / "modules" / "M_Setup.bas"
 SCRIPT = REPO_ROOT / "tools" / "Add-RibbonTab.ps1"
 NS = "{http://schemas.microsoft.com/office/2009/07/customui}"
 PWSH = os.environ.get("PWSH") or shutil.which("pwsh")
-CALLBACK_ATTRIBUTES = ("onLoad", "onAction", "getEnabled", "getPressed")
+CALLBACK_ATTRIBUTES = ("onLoad", "onAction", "getEnabled", "getPressed", "getVisible")
 ICON_DIR = REPO_ROOT / "src" / "ribbon" / "icons"
 ICONS = {"btnRun": "run", "btnValidate": "validate", "btnClear": "clear", "btnSample": "sample",
          "btnClearInputs": "clearinputs", "btnReset": "reset",
@@ -100,6 +100,7 @@ def test_every_callback_exists_in_m_main_and_calls_only_what_the_contract_names(
     assert bodies["Ribbon_CanValidateStaging"] == ["returnedVal = Not mBusy And StagingCanValidate()"]
     assert bodies["Ribbon_CanCommit"] == ["returnedVal = Not mBusy And StagingCanCommit()"]
     assert bodies["Ribbon_NavShown"] == ["returnedVal = NavigationVisible()"]
+    assert bodies["Ribbon_HasRegressionTest"] == ["returnedVal = RegressionTestAvailable()"]
     assert bodies["Ribbon_OnLoad"] == ["Set mRibbon = ribbon"]
     assert "SetNavigationVisible" in procedure_bodies(SETUP) and "NavigationVisible" in procedure_bodies(SETUP)
 

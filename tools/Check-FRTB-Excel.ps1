@@ -41,7 +41,8 @@
     7. checks the synchronization (#72) on copies of both workbooks: Production
        and Development from the checkout, each followed by a compile and a
        run (and the regression for Development), with the workbook's
-       calculation mode kept; a folder of downloaded modules; the failure path
+       calculation mode kept, and the regression test and its buttons in
+       Development only (#597); a folder of downloaded modules; the failure path
        while the workbook is open in another Excel; and both launchers;
     8. writes summary.txt, zips the folder test-results\excel-check-SHORTSHA-
        TIME, copies the summary to the clipboard and shows the zip in Explorer.
@@ -1163,6 +1164,21 @@ try {
                 $ok = $ok -and ($regression -like 'Result: PASS*')
             }
             Add-Result "SYNC_$($mode.ToUpperInvariant())" $(if ($ok) { 'PASS' } else { 'FAIL' }) $detail
+            # The regression test is in the development workbook only: a production workbook has
+            # no button for it and its command explains instead of raising an error (#597)
+            $available = [bool](Invoke-Macro $excel $workbook 'M_Main.RegressionTestAvailable')
+            $testButtons = 0
+            foreach ($sheetName in @('Control', 'Test_Expected')) {
+                foreach ($shape in $workbook.Worksheets.Item($sheetName).Shapes) {
+                    $action = ''
+                    try { $action = [string]$shape.OnAction } catch { $action = '' }
+                    if ($action -like '*Test_RunRegression') { $testButtons++ }
+                }
+            }
+            $wanted = if ($mode -eq 'Production') { 0 } else { 2 }
+            $commandOk = ($available -eq ($mode -ne 'Production')) -and ($testButtons -eq $wanted)
+            Add-Result "REGRESSION_COMMAND_$($mode.ToUpperInvariant())" $(if ($commandOk) { 'PASS' } else { 'FAIL' }) `
+                "regression test available: $available; buttons of the regression test on Control and Test_Expected: $testButtons (expected $wanted)"
         } catch {
             Add-Result "SYNC_$($mode.ToUpperInvariant())" 'FAIL' "exit code $code; check stopped: $($_.Exception.Message)"
         } finally { Close-Excel $excel $workbook "SYNC_$($mode.ToUpperInvariant())" }

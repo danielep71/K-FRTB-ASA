@@ -46,6 +46,8 @@ Option Explicit
 '   references beyond the defaults.
 '
 ' PUBLIC SURFACE
+'   Test_RegressionProbe: does nothing; M_Main.RegressionTestAvailable runs it to
+'   tell a development workbook from a production one (#597).
 '   Test_RunRegression: compare and report in a message box.
 '   Test_RunRegression_Silent: compare without dialogs; the result line is
 '   written to the
@@ -74,6 +76,43 @@ Option Explicit
 '
 '------------------------------------------------------------------------------
 '
+
+Public Sub Test_RegressionProbe()
+
+'
+'------------------------------------------------------------------------------
+'                       ANSWER THE PROBE OF THE TEST MODULES
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Does nothing: that it runs is the answer.
+'
+' WHY THIS EXISTS
+'   M_Main.RegressionTestAvailable runs it through Application.Run; it runs only where
+'   the test modules are, so a production workbook answers False (#597).
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   None
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-17
+'------------------------------------------------------------------------------
+
+End Sub
 
 Public Sub Test_RunRegression()
 

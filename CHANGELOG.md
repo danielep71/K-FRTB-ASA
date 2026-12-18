@@ -33,6 +33,12 @@ Unreleased describe integrated work, not a published version.
 
 ### Fixed
 
+- The production workbook no longer offers a regression test it does not have (#597). It has no
+  test modules, so **Run regression test** on `Control`, on `Test_Expected` and on the ribbon raised
+  a Visual Basic error. `M_Main.RegressionTestAvailable` runs a probe of `TEST_Regression`: without
+  it, the build adds no test button, the ribbon hides the **Test** group, and the command says that
+  the test is in the development workbook. `Control` and `Test_Expected` say so too, and the Excel
+  check verifies both workbooks.
 - `docs/contracts.md` lists `CSR_SEC_CTP` among the risk classes of `[VEGA_RW]`, `Results`,
   `Out_RiskClass` and `Out_Buckets`, counts twenty-one rows on `Results` and sixty-three on
   `Out_RiskClass`, and gives `TOTAL_BEFORE_MULTIPLIER` as the SBM after its multiplier plus the

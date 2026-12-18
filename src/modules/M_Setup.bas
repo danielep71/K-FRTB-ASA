@@ -2020,10 +2020,13 @@ Public Function SheetButtons(ByVal sheetName As String) As Variant
 '     - Results: Run FRTB-ASA, Clear outputs
 '     - Log and the Out_* sheets: Clear outputs
 '     - the test sheet: Run regression test
+'   In a production workbook, without the regression test, Control has no Run
+'   regression test and the test sheet no button (#597).
 '     - each staging sheet: Import <kind> file, Validate staging, Commit import
 '
 ' BEHAVIOR
-'   Builds the three items, then picks the list by the sheet name. The items of the
+'   Builds the three items, then picks the list by the sheet name, with the test item
+'   only when RegressionTestAvailable (M_Main). The items of the
 '   staging sheets are written in full, one list per sheet, so that the press
 '   feedback test finds every macro.
 '
@@ -2031,7 +2034,7 @@ Public Function SheetButtons(ByVal sheetName As String) As Variant
 '   None
 '
 ' DEPENDENCIES
-'   Sheet name constants (CORE_Config).
+'   Sheet name constants (CORE_Config); RegressionTestAvailable (M_Main).
 '
 ' NOTES
 '   The macros are RunFRTB, ClearOutputs and Test_RunRegression; on the staging sheets
@@ -2049,6 +2052,7 @@ Public Function SheetButtons(ByVal sheetName As String) As Variant
     Dim RunItem                 As Variant      'Caption and macro of the run button
     Dim ClearItem               As Variant      'Caption and macro of the clear button
     Dim TestItem                As Variant      'Caption and macro of the test button
+    Dim HasTest                 As Boolean      'True when the workbook has the regression test
 
 '------------------------------------------------------------------------------
 ' DEFINE THE BUTTONS
@@ -2057,20 +2061,26 @@ Public Function SheetButtons(ByVal sheetName As String) As Variant
         RunItem = Array("Run FRTB-ASA", "RunFRTB")
         ClearItem = Array("Clear outputs", "ClearOutputs")
         TestItem = Array("Run regression test", "Test_RunRegression")
+    'Leave the test button out of a production workbook, which has no test modules
+        HasTest = RegressionTestAvailable()
 
 '------------------------------------------------------------------------------
 ' RETURN VALUE
 '------------------------------------------------------------------------------
     'Choose the list of buttons by the name of the sheet
         Select Case True
-            Case sheetName = SH_CONTROL
+            Case sheetName = SH_CONTROL And HasTest
                 SheetButtons = Array(RunItem, ClearItem, TestItem)
+            Case sheetName = SH_CONTROL
+                SheetButtons = Array(RunItem, ClearItem)
             Case sheetName = SH_RESULTS
                 SheetButtons = Array(RunItem, ClearItem)
             Case sheetName = SH_LOG, Left$(sheetName, 4) = "Out_"
                 SheetButtons = Array(ClearItem)
-            Case sheetName = SH_TEST
+            Case sheetName = SH_TEST And HasTest
                 SheetButtons = Array(TestItem)
+            Case sheetName = SH_TEST
+                SheetButtons = Empty
             Case sheetName = SH_IMP_DELTA
                 SheetButtons = Array(Array("Import Delta file", "ImportDeltaCsv"), _
                     Array("Validate staging", "ValidateStaging"), Array("Commit import", "CommitStaging"))
@@ -2597,7 +2607,7 @@ Private Function NavEntry(ByVal i As Long) As Variant
             Case 1
                 NavEntry = Array("START", SH_HOME, "Start", "This sheet: what the workbook does, how to run it and where every sheet is.")
             Case 2
-                NavEntry = Array("INPUTS", SH_CONTROL, "Inputs", "Run settings and the buttons Run FRTB-ASA, Clear outputs and Run regression test.")
+                NavEntry = Array("INPUTS", SH_CONTROL, "Inputs", "Run settings and the buttons Run FRTB-ASA, Clear outputs and, in the development workbook, Run regression test.")
             Case 3
                 NavEntry = Array("INPUTS", SH_IN_DELTA, "Inputs", "Delta sensitivities in the reporting currency, one row per risk factor and tenor.")
             Case 4
@@ -5987,7 +5997,8 @@ Private Sub WriteExpectedResults()
         TestSheet.Cells.Clear
     'Write the frame and set the column widths
         ApplyFrame TestSheet, "Test_Expected", "Expected results of the sample portfolio with default parameters and settings. " & _
-            "Press Run FRTB-ASA, then Run regression test. Agreement with the reference does not prove the reading of the regulation.", 12
+            "Press Run FRTB-ASA, then Run regression test in the development workbook; in the production workbook, compare the outputs with these values by eye. " & _
+            "Agreement with the reference does not prove the reading of the regulation.", 12
         SetWidths TestSheet, Array(28, 18, 18, 12, 10, 24, 62, 54, 70)
 
 '------------------------------------------------------------------------------

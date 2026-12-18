@@ -90,9 +90,12 @@ Option Explicit
 '   Ribbon_ClearInputs, Ribbon_ResetParams, Ribbon_Export, Ribbon_Test, Ribbon_IsIdle, Ribbon_ToggleNav,
 '   Ribbon_GoTo, Ribbon_ImportCsv, Ribbon_ValidateStaging, Ribbon_CommitImport,
 '   Ribbon_CanValidateStaging, Ribbon_CanCommit, Ribbon_Template,
-'   Ribbon_NavShown: the callbacks of the FRTB-ASA ribbon tab
+'   Ribbon_NavShown, Ribbon_HasRegressionTest: the callbacks of the FRTB-ASA ribbon tab
 '   (src/ribbon/customUI14.xml,
 '   docs/ribbon.md). Each calls one procedure and holds no logic.
+'   RegressionTestAvailable: True when the workbook has the regression test, False in a
+'   production workbook, which has no test modules (#597). RegressionTestCommand: runs
+'   the regression test, or says that it is in the development workbook only.
 '   ToggleNavigationBar: what the two triangles in B1 of every sheet run.
 '   PressFeedback: the pressed look of the clicked button, the first statement
 '   of every button macro. PressShape, ReleaseShape: press and release one
@@ -722,7 +725,7 @@ Public Sub Ribbon_Test(ByVal control As Object)
 '   Nothing
 '
 ' BEHAVIOR
-'   Runs the regression test through Application.Run.
+'   Runs RegressionTestCommand.
 '
 ' ERROR POLICY
 '   None
@@ -734,14 +737,173 @@ Public Sub Ribbon_Test(ByVal control As Object)
 '   None
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-17
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' CALLBACK
 '------------------------------------------------------------------------------
     'Do what the command asks
-        Application.Run "Test_RunRegression"
+        RegressionTestCommand
+
+End Sub
+
+Public Sub Ribbon_HasRegressionTest(ByVal control As Object, ByRef returnedVal As Variant)
+
+'
+'------------------------------------------------------------------------------
+'                      RIBBON: VISIBILITY OF THE TEST GROUP
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Ribbon callback that shows the Test group only in a workbook with the regression
+'   test.
+'
+' WHY THIS EXISTS
+'   The FRTB-ASA ribbon tab (src/ribbon/customUI14.xml, docs/ribbon.md) calls
+'   this procedure by name; it holds no logic.
+'
+' INPUTS
+'   control, ribbon, returnedVal and pressed are the arguments the ribbon
+'   passes.
+'
+' RETURNS
+'   Nothing. The value goes back through returnedVal.
+'
+' BEHAVIOR
+'   Returns RegressionTestAvailable.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   See the module header.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-17
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' CALLBACK
+'------------------------------------------------------------------------------
+    'Return the state
+        returnedVal = RegressionTestAvailable()
+
+End Sub
+
+Public Function RegressionTestAvailable() As Boolean
+
+'
+'------------------------------------------------------------------------------
+'                    TELL WHETHER THE REGRESSION TEST IS HERE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns True when the workbook has the regression test of TEST_Regression.
+'
+' WHY THIS EXISTS
+'   A production workbook has no test modules (tools/Build-Workbook.ps1 -Production):
+'   its build adds no Run regression test button, its ribbon hides the Test group, and
+'   the command says why instead of raising a Visual Basic error (#597).
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   True when TEST_Regression.Test_RegressionProbe runs, otherwise False.
+'
+' BEHAVIOR
+'   Runs the probe of TEST_Regression, which does nothing, through Application.Run, by
+'   its name in this workbook, so that another open workbook cannot answer for it.
+'
+' ERROR POLICY
+'   The error of a missing macro is the answer False and is cleared.
+'
+' DEPENDENCIES
+'   TEST_Regression.Test_RegressionProbe, when the test modules are present.
+'
+' NOTES
+'   Application.Run, and not a direct call, so that the module compiles without the
+'   test modules.
+'
+' UPDATED
+'   2026-12-17
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.RegressionTestAvailable"
+
+'------------------------------------------------------------------------------
+' PROBE
+'------------------------------------------------------------------------------
+    'Run the probe of this workbook; a missing macro raises an error
+        On Error Resume Next
+        Application.Run "'" & Replace(ThisWorkbook.Name, "'", "''") & "'!Test_RegressionProbe"
+        RegressionTestAvailable = (Err.Number = 0)
+        Err.Clear
+        On Error GoTo 0
+
+End Function
+
+Public Sub RegressionTestCommand()
+
+'
+'------------------------------------------------------------------------------
+'                         RUN THE REGRESSION TEST COMMAND
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Runs the regression test, or says that this workbook does not have it.
+'
+' WHY THIS EXISTS
+'   The command of the ribbon reaches it in every workbook, and a production workbook
+'   has no Test_RunRegression: calling it there raised a Visual Basic error (#597).
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   With the regression test, runs Test_RunRegression of this workbook through
+'   Application.Run.
+'   Without it, shows a message that the regression test is in the development
+'   workbook and that Test_Expected holds the expected values to compare by eye, and
+'   writes nothing.
+'
+' ERROR POLICY
+'   None: Test_RunRegression handles its own errors.
+'
+' DEPENDENCIES
+'   RegressionTestAvailable, ShowMessageLater.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-17
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.RegressionTestCommand"
+
+'------------------------------------------------------------------------------
+' RUN OR EXPLAIN
+'------------------------------------------------------------------------------
+    'Run the test where the workbook has it
+        If RegressionTestAvailable() Then
+            Application.Run "'" & Replace(ThisWorkbook.Name, "'", "''") & "'!Test_RunRegression"
+            Exit Sub
+        End If
+    'Explain why a production workbook does not run it
+        ShowMessageLater "This workbook has no regression test: it is a production workbook, " & _
+            "without the test modules. The regression test is in the development workbook." & vbCrLf & vbCrLf & _
+            "To check a run here, compare the outputs with the expected values on " & SH_TEST & ".", vbInformation
 
 End Sub
 

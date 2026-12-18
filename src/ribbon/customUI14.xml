@@ -69,11 +69,11 @@
                   screentip="Export results"
                   supertip="Saves Results, the Out sheets and Log, as values, in a new workbook next to this one."/>
         </group>
-        <group id="grpTest" label="Test">
+        <group id="grpTest" label="Test" getVisible="Ribbon_HasRegressionTest">
           <button id="btnTest" label="Run regression test" size="large" image="test"
                   onAction="Ribbon_Test" getEnabled="Ribbon_IsIdle"
                   screentip="Run regression test"
-                  supertip="Compares the results of the last run with the expected values of the sample portfolio on Test_Expected."/>
+                  supertip="Compares the results of the last run with the expected values of the sample portfolio on Test_Expected. In the development workbook only."/>
         </group>
         <group id="grpView" label="View">
           <toggleButton id="tglNav" label="Navigation bar" size="large" image="nav"
