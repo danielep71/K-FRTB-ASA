@@ -1418,6 +1418,13 @@ OUTPUTS_STATE_CELLS = {"Results": "I1", "Out_Summary": "E1"}
 RUN_FINGERPRINT_CELL = ("Results", "D1")
 
 
+def _times_power_of_ten(magnitude: float, power: int) -> float:
+    """CORE_Staging.TimesPowerOfTen: in two steps above 10^300, which would overflow alone."""
+    if power <= 300:
+        return magnitude * 10.0 ** power
+    return (magnitude * 10.0 ** 150) * 10.0 ** (power - 150)
+
+
 class _Fingerprint:
     """The two sums of CORE_Staging.RowsFingerprint."""
 
@@ -1443,13 +1450,13 @@ class _Fingerprint:
         self.item(1 if value > 0 else 2)
         magnitude = abs(value)
         exponent = math.floor(math.log(magnitude) / math.log(10.0))
-        scaled = magnitude * 10.0 ** (14 - exponent)
+        scaled = _times_power_of_ten(magnitude, 14 - exponent)
         while scaled >= 1e15:
             exponent += 1
-            scaled = magnitude * 10.0 ** (14 - exponent)
+            scaled = _times_power_of_ten(magnitude, 14 - exponent)
         while scaled < 1e14:
             exponent -= 1
-            scaled = magnitude * 10.0 ** (14 - exponent)
+            scaled = _times_power_of_ten(magnitude, 14 - exponent)
         digits = float(round(scaled))
         if digits >= 1e15:
             digits /= 10.0

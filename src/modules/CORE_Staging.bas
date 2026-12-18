@@ -5599,7 +5599,7 @@ Private Sub FeedNumber(ByRef sumA As Double, ByRef sumB As Double, ByVal value A
 '   None
 '
 ' DEPENDENCIES
-'   FeedItem.
+'   FeedItem, TimesPowerOfTen.
 '
 ' NOTES
 '   The two loops correct a logarithm that rounds across a power of ten. Two numbers that
@@ -5640,14 +5640,14 @@ Private Sub FeedNumber(ByRef sumA As Double, ByRef sumB As Double, ByVal value A
     'Find the exponent, then correct it to 10^14 <= Scaled < 10^15
         Magnitude = Abs(value)
         Exponent = Int(Log(Magnitude) / Log(10#))
-        Scaled = Magnitude * (10# ^ (14 - Exponent))
+        Scaled = TimesPowerOfTen(Magnitude, 14 - Exponent)
         Do While Scaled >= HIGH_DIGITS
             Exponent = Exponent + 1
-            Scaled = Magnitude * (10# ^ (14 - Exponent))
+            Scaled = TimesPowerOfTen(Magnitude, 14 - Exponent)
         Loop
         Do While Scaled < LOW_DIGITS
             Exponent = Exponent - 1
-            Scaled = Magnitude * (10# ^ (14 - Exponent))
+            Scaled = TimesPowerOfTen(Magnitude, 14 - Exponent)
         Loop
     'Round to fifteen digits; a rounding up to 10^15 is one more decimal place
         Digits = Round(Scaled)
@@ -5662,6 +5662,66 @@ Private Sub FeedNumber(ByRef sumA As Double, ByRef sumB As Double, ByVal value A
         FeedItem sumA, sumB, CLng(Digits - HighPart * TWO_25)
 
 End Sub
+
+Private Function TimesPowerOfTen(ByVal magnitude As Double, ByVal power As Long) As Double
+
+'
+'------------------------------------------------------------------------------
+'                     MULTIPLY A NUMBER BY A POWER OF TEN
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns magnitude times 10^power.
+'
+' WHY THIS EXISTS
+'   FeedNumber scales a number to fifteen digits. For a number below about 1E-294
+'   the power is above 10^308 and overflows, although the product does not (#596).
+'
+' INPUTS
+'   magnitude
+'     A positive number
+'
+'   power
+'     The power of ten, at most 340
+'
+' RETURNS
+'   magnitude * 10^power.
+'
+' BEHAVIOR
+'   Multiplies by 10^power in one step up to a power of 300, and above it by 10^150
+'   first and by the rest of the power after.
+'
+' ERROR POLICY
+'   Raises an overflow only for a product above the largest Double.
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   tests/frtb_reference.py (_times_power_of_ten) does the same steps, so both give the
+'   same Double.
+'
+' UPDATED
+'   2026-12-18
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Staging.TimesPowerOfTen"
+    Const ONE_STEP              As Long = 300   'Largest power multiplied in one step
+    Const FIRST_STEP            As Long = 150   'Power of the first step above it
+
+'------------------------------------------------------------------------------
+' MULTIPLY
+'------------------------------------------------------------------------------
+    'One step, or two for a power whose 10^power would overflow
+        If power <= ONE_STEP Then
+            TimesPowerOfTen = magnitude * (10# ^ power)
+        Else
+            TimesPowerOfTen = (magnitude * (10# ^ FIRST_STEP)) * (10# ^ (power - FIRST_STEP))
+        End If
+
+End Function
 
 Private Sub FeedText(ByRef sumA As Double, ByRef sumB As Double, ByVal value As String)
 

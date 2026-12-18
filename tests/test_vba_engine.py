@@ -1508,3 +1508,12 @@ def test_cleared_outputs_have_no_state(lo_default_path, tmp_path, macros, edit):
     assert result[sheet][cell].value is None
     assert shown_states(result) == {"Results": "NONE", "Out_Summary": "NONE"}
     assert ref.outputs_state(result) == "NONE"
+
+
+def test_a_tiny_number_keeps_the_fingerprint_of_the_run(lo_default_path, tmp_path):
+    # 10^(14 - exponent) alone overflows below about 1E-294; the run must still end (#596)
+    rows = {"In_Delta": [["D001", "GIRR", "EUR", "ESTR", "YIELD", 1, 1e-300, "Tiny"]]}
+    wb = run_rows(lo_default_path, tmp_path, "tiny", rows)
+    sheet, cell = ref.RUN_FINGERPRINT_CELL
+    assert wb[sheet][cell].value == "FP" + ref.run_fingerprint(wb)
+    assert shown_states(wb) == {"Results": "CURRENT", "Out_Summary": "CURRENT"}
