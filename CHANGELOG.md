@@ -17,6 +17,11 @@ Unreleased describe integrated work, not a published version.
   manual: the current stage of `RELEASING.md`, whose release step now describes the assets and
   the rule that a published asset is never replaced, `docs/SCOPE.md`, the README status and a
   quick start for the released workbook, and an addendum to the v0.4.0 closeout record (#592).
+- `release/v0.5.0`, created from main at the merge of #594, is the active integration branch for
+  v0.5.0 — Workbook and user workflow and repository maintenance (#601): the Dependabot entries and
+  the integrity check that requires them, the default branch of the Excel check launchers and of
+  the branch verifier, the PR template, the current documents and the website name it, and
+  `release/v0.4.0` is obsolete.
 
 ### Fixed
 
