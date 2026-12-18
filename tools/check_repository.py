@@ -317,6 +317,10 @@ def validate_workflow(document: dict[str, Any], name: str | None = None) -> None
     if "permissions" not in document:
         raise ValueError("workflow must declare top-level permissions")
     validate_branch_filters(document["on"])
+    # GitHub blocks pull_request_target by default in a public repository, and
+    # no workflow here needs a secret on a pull request (#604).
+    if "pull_request_target" in document["on"]:
+        raise ValueError("workflow must not start on pull_request_target")
     for job_id, job in document["jobs"].items():
         if not isinstance(job, dict):
             raise ValueError("workflow job must be a mapping")
@@ -392,9 +396,6 @@ def validate_controls(root: Path) -> None:
     if workflow["permissions"] != {"contents": "read"} or job["permissions"] != {"contents": "read"}:
         raise ValueError("integrity must use read-only contents permission")
     validate_integrity_reproducibility(workflow)
-    milestone_group = milestone_workflow.get("concurrency", {}).get("group", "")
-    if "github.event.pull_request.number" not in milestone_group:
-        raise ValueError("PR milestone events need one concurrency group per PR")
     for name in (".github/requirements.txt", ".github/requirements-quality.txt", "tests/requirements.txt"):
         validate_hashed_requirements((root / name).read_text(encoding="utf-8"), name)
     updates = load_yaml((root / ".github/dependabot.yml").read_text())
@@ -465,24 +466,42 @@ def validate_hashed_requirements(text: str, name: str) -> None:
             raise ValueError(f"{name}: every requirement needs an exact pin and a hash: {requirement.split()[0]}")
 
 
-MILESTONE_RECONCILE_CONDITION = (
-    "github.event_name == 'pull_request_target' || "
-    "github.event_name == 'schedule' || " + DEFAULT_BRANCH_ONLY
+# The pull-request event handles a pull request of this repository only: one
+# from a fork gets a read-only token and is left to the scan (#604).
+MILESTONE_SAME_REPOSITORY = (
+    "(github.event_name == 'pull_request' && "
+    "github.event.pull_request.head.repo.full_name == github.repository)"
 )
+MILESTONE_RECONCILE_CONDITION = (
+    MILESTONE_SAME_REPOSITORY + " || github.event_name == 'schedule' || " + DEFAULT_BRANCH_ONLY
+)
+MILESTONE_WATCH_CONDITION = (
+    "github.event_name != 'schedule' && ( " + MILESTONE_SAME_REPOSITORY + " || " + DEFAULT_BRANCH_ONLY + ")"
+)
+MILESTONE_JOB_PERMISSIONS = {"reconcile": {"pull-requests": "write"}, "watch": {"actions": "read"}}
 
 
 def validate_milestone_workflow(document: dict[str, Any]) -> None:
+    """The milestone workflow follows the standard in docs/CI.md (#604)."""
     events = document["on"]
-    if set(events) != {"push", "pull_request_target", "schedule", "workflow_dispatch"} or events["push"] != {"branches": ["main"], "paths": [".github/workflows/pr-milestones.yml"]} or events["pull_request_target"] != {"types": ["opened", "reopened", "edited", "milestoned"]} or events["schedule"] != [{"cron": "17 3 * * *"}]:
-        raise ValueError("PR milestone workflow requires event and full-scan coverage")
-    job = document["jobs"]["reconcile"]
-    if job.get("if") != MILESTONE_RECONCILE_CONDITION:
-        raise ValueError("PR milestone reconcile must run only on pull_request_target, schedule or the default branch")
-    if document["permissions"] != {} or job["permissions"] != {"pull-requests": "write"}:
+    if set(events) != {"push", "pull_request", "schedule", "workflow_dispatch"} or events["push"] != {"branches": ["main"], "paths": [".github/workflows/pr-milestones.yml"]} or events["pull_request"] != {"types": ["opened", "reopened", "edited", "milestoned"]} or events["schedule"] != [{"cron": "17 3 * * *"}]:
+        raise ValueError("PR milestone workflow requires pull_request, push to main, the daily scan and manual runs")
+    jobs = document["jobs"]
+    if set(jobs) != set(MILESTONE_JOB_PERMISSIONS):
+        raise ValueError("PR milestone workflow must have exactly the reconcile and watch jobs")
+    conditions = {"reconcile": MILESTONE_RECONCILE_CONDITION, "watch": MILESTONE_WATCH_CONDITION}
+    for job_id, job in jobs.items():
+        if " ".join(str(job.get("if", "")).split()) != " ".join(conditions[job_id].split()):
+            raise ValueError(f"PR milestone {job_id} must skip fork pull requests and run elsewhere only on the default branch")
+    if document["permissions"] != {} or any(jobs[job_id]["permissions"] != scopes for job_id, scopes in MILESTONE_JOB_PERMISSIONS.items()):
         raise ValueError("PR milestone workflow permissions must be limited to metadata")
-    steps = job["steps"]
-    if len(steps) != 1 or set(steps[0]) != {"name", "env", "run"} or steps[0]["env"] != {"GH_TOKEN": "${{ github.token }}"} or "${{" in steps[0]["run"]:
-        raise ValueError("PR milestone workflow must use trusted inline code without checkout or event interpolation")
+    for job in jobs.values():
+        steps = job["steps"]
+        if len(steps) != 1 or set(steps[0]) != {"name", "env", "run"} or steps[0]["env"] != {"GH_TOKEN": "${{ github.token }}"} or "${{" in steps[0]["run"]:
+            raise ValueError("PR milestone workflow must use trusted inline code without checkout or event interpolation")
+    concurrency = document.get("concurrency", {})
+    if "github.event.pull_request.number" not in concurrency.get("group", "") or concurrency.get("cancel-in-progress") is not False:
+        raise ValueError("PR milestone events need one concurrency group per PR")
 
 
 # The quality gates (#219), with the configuration of pyproject.toml. actionlint

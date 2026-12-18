@@ -269,8 +269,12 @@ human-created or bot-created. My decision of October 27, 2026
 (#104) supersedes earlier requirements to copy the issue milestone onto a PR.
 Dated closeout records retain the policy and names in effect at that time.
 The [metadata workflow](../.github/workflows/pr-milestones.yml) removes PR
-milestones on PR events and reconciles all PRs daily or by manual dispatch.
-It never changes an issue's milestone. See [Repository checks](CI.md) for
+milestones on `pull_request` events of PRs from this repository and reconciles
+all PRs daily or by manual dispatch; the daily scan handles PRs from forks and
+from Dependabot, whose runs get a read-only token, and a second job fails when
+that scan is missing, late or unsuccessful. It never changes an issue's
+milestone, and no workflow starts on `pull_request_target` (#604). See
+[Repository checks](CI.md#issue-only-milestones) for the standard, its
 permissions, activation and operating limits.
 
 Milestone scope and any next integration branch require explicit approval. Before a
