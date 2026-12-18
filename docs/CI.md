@@ -299,8 +299,8 @@ review. See the [official options reference](https://docs.github.com/en/code-sec
 ## Issue-only milestones
 
 [Keep milestones issue-only](../.github/workflows/pr-milestones.yml) removes
-milestone assignments from PRs only (#104). Since #604 it follows the standard
-below, the same in every repository of mine that holds a copy of it.
+milestone assignments from PRs only (#104). Since #604 it follows this
+standard:
 
 | Part | Rule |
 | --- | --- |
@@ -316,8 +316,8 @@ below, the same in every repository of mine that holds a copy of it.
 | Report | The job summary names the scope and lists each PR and the milestone removed, as data, or says that nothing was removed. |
 
 The job that changes PRs has no `issues: read`: the repository is public, so
-the issues endpoint it reads needs no issues scope. A copy of the workflow in
-a private repository needs it.
+the issues endpoint it reads needs no issues scope. If the repository becomes
+private, the job needs `issues: read` as well.
 
 ### Why `pull_request`
 
