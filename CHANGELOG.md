@@ -10,7 +10,8 @@ Unreleased describe integrated work, not a published version.
 - A cover sheet (#611): `Cover` is the first sheet and the one the workbook opens on, with the
   name, the version and the scope, the state of the last run (reporting currency, state of the
   outputs, time, total, errors and warnings, parameters) as formulas, links to `Home`, `Results`,
-  `Out_Summary` and `README`, a fixed mosaic, and the entity and classification typed in the new
+  `Out_Summary` and `README`, a fixed mosaic of steel-blue tiles that fades to white on the left,
+  and the entity and classification typed in the new
   `[IDENTITY]` table of `Control`, which the run does not read and Reset parameters keeps. A file
   opened without macros shows a notice to enable them: the workbook module keeps the workbook name
   `FRTB_MacrosEnabled` `TRUE` while macros run and saves it `FALSE`, without marking the file
