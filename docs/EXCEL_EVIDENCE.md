@@ -263,7 +263,7 @@ integration.
 development build with the regression test and then the acceptance checks
 above, which takes a few minutes instead of about ten. It leaves out the
 production build, the round trips, the pictures, the cover, the builds from source and as a
-template, the ribbon tab, the CSV import, the Trust Center check and the synchronization, and the summary lists
+template, the ribbon tab, the CSV import, the user flow, the Trust Center check and the synchronization, and the summary lists
 them as one `NOT_RUN_IN_QUICK` line. It asks nothing: with the VBA project
 access off it stops with exit code 2 instead of offering to turn it on, and it
 skips the Trust Center check. Its bundle is `excel-check-SHORTSHA-quick-TIME`,
@@ -308,7 +308,19 @@ The full profile runs unattended:
    workbook it clears the inputs, imports, validates and commits the six
    example files, runs and compares the total with the sample's (`CSV_IMPORT`),
    and compares the templates the workbook writes with the committed ones
-   (`CSV_TEMPLATES`);
+   (`CSV_TEMPLATES`); then follows the flow of a user as one sequence in
+   another copy (`USER_FLOW`, #600): it loads the sample and runs, changes a
+   parameter and runs (`PARAMETERS` = `MODIFIED`), restores the delivered
+   values, clears the inputs, imports, validates and commits the six example
+   files and runs (the total of the sample), changes an input (`OUT OF DATE`),
+   runs a run that fails and a commit that is refused, runs again, exports the
+   results and clears the portfolio data. After each command it checks the
+   state of the outputs and the status on `Cover`, `PARAMETERS`, that no
+   command is held busy, that screen updating, events and calculation are as
+   before and that every sheet and the structure are protected. The questions
+   the ribbon asks first and the file dialogs need a person, so the stage runs
+   the commands they run once answered; `tests/test_acceptance.py` runs the
+   same flow in LibreOffice without the Excel-only checks;
 5. checks the Trust Center error path, if asked: it turns the access off for
    one build and restores your setting as it was. When a group policy sets
    the access, it does not ask and reports the check as not run, because
