@@ -807,13 +807,21 @@ Private Function FlowProblems( _
     Dim ExpectedCover           As String       'What Cover should show
     Dim SheetNames              As Variant      'Names of the managed sheets
     Dim SheetIndex              As Long         'Sheet being checked
+    Dim MarkCell                As Object       'Hidden cell of the fingerprint on Results
+    Dim CurrentPrint            As String       'Fingerprint of the workbook now
 
 '------------------------------------------------------------------------------
 ' THE STATE OF THE OUTPUTS
 '------------------------------------------------------------------------------
     'The state, as showing an output sheet or Cover checks it
         State = RefreshOutputsState()
-        If State <> expectedState Then Problems = Problems & stepLabel & ": the outputs are " & State & ", not " & expectedState & "; "
+        If State <> expectedState Then
+            Set MarkCell = GetSheet(SH_RESULTS).Cells(OUTPUTS_STATE_ROW, RESULTS_MARK_COLUMN)
+            CurrentPrint = RunFingerprint(ReadParameterTables(ParameterTableNames()), ParameterTableNames())
+            Problems = Problems & stepLabel & ": the outputs are " & State & ", not " & expectedState & _
+                " (kept: value '" & CStr(MarkCell.Value) & "', formula '" & CStr(MarkCell.Formula) & _
+                "'; workbook FP" & CurrentPrint & "); "
+        End If
     'In Excel, the status of Cover, which reads the state of Out_Summary; LibreOffice does not
     'calculate the formula while a macro runs, and tests/test_cover.py reads it after a run
         If inExcel Then

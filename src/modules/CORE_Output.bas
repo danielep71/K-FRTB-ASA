@@ -1713,9 +1713,10 @@ Public Function StoredRunFingerprint() As String
 '   RESULTS_MARK_COLUMN, RUN_MARK_PREFIX (CORE_Config).
 '
 ' NOTES
-'   A cell without the prefix holds no fingerprint. The cell is read by its Formula:
-'   LibreOffice returns no Value for a text whose number format hides it, once the
-'   workbook is saved and opened again.
+'   A cell without the prefix holds no fingerprint. The cell is read by its Value, then
+'   by its Formula: LibreOffice returns no Value for a text whose number format hides
+'   it, once the workbook is saved and opened again, and Excel may return no Formula
+'   for a cell whose formula is hidden on a protected sheet.
 '
 ' UPDATED
 '   2026-12-18
@@ -1726,6 +1727,7 @@ Public Function StoredRunFingerprint() As String
 '------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_Output.StoredRunFingerprint"
 
+    Dim MarkCell                As Object       'Cell of the fingerprint
     Dim Stored                  As String       'Text of the hidden cell
 
 '------------------------------------------------------------------------------
@@ -1734,7 +1736,9 @@ Public Function StoredRunFingerprint() As String
     'Read the cell, ignoring a missing sheet
         On Error Resume Next
         If SheetExists(SH_RESULTS) Then
-            Stored = Trim$(CStr(GetSheet(SH_RESULTS).Cells(OUTPUTS_STATE_ROW, RESULTS_MARK_COLUMN).Formula))
+            Set MarkCell = GetSheet(SH_RESULTS).Cells(OUTPUTS_STATE_ROW, RESULTS_MARK_COLUMN)
+            Stored = Trim$(CStr(MarkCell.Value))
+            If Left$(Stored, Len(RUN_MARK_PREFIX)) <> RUN_MARK_PREFIX Then Stored = Trim$(CStr(MarkCell.Formula))
         End If
         On Error GoTo 0
         If Left$(Stored, Len(RUN_MARK_PREFIX)) = RUN_MARK_PREFIX Then

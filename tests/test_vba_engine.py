@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import math
 import re
+from pathlib import Path
 from typing import Any
 
 import openpyxl
@@ -1462,6 +1463,18 @@ def test_a_run_marks_its_outputs_current(lo_default_run):
     assert lo_default_run[sheet][cell].number_format == ";;;"
     assert shown_states(lo_default_run) == {"Results": "CURRENT", "Out_Summary": "CURRENT"}
     assert ref.outputs_state(lo_default_run) == "CURRENT"
+
+
+def test_the_stored_fingerprint_is_read_by_its_value_then_by_its_formula():
+    # LibreOffice returns no Value for the hidden text once the workbook is saved again, and
+    # Excel may return no Formula for a hidden formula on a protected sheet: the run then
+    # looked out of date at once in Excel (#600)
+    source = (Path(__file__).resolve().parents[1] / "src" / "modules" / "CORE_Output.bas").read_text("cp1252")
+    body = source[source.index("Public Function StoredRunFingerprint"):]
+    body = body[:body.index("End Function")]
+    value, formula = body.index("CStr(MarkCell.Value)"), body.index("CStr(MarkCell.Formula)")
+    assert value < formula
+    assert "If Left$(Stored, Len(RUN_MARK_PREFIX)) <> RUN_MARK_PREFIX Then Stored = Trim$(CStr(MarkCell.Formula))" in body
 
 
 def change_first_delta(wb):
