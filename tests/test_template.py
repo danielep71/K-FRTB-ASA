@@ -23,6 +23,12 @@ def shown(wb: openpyxl.Workbook) -> list[Any]:
     return [ws for ws in wb if ws.sheet_state == "visible"]
 
 
+def framed(wb: openpyxl.Workbook) -> list[Any]:
+    """The sheets with the frame and the navigation bar: every shown sheet but Cover, which has a
+    layout of its own (#611, tests/test_cover.py)."""
+    return [ws for ws in shown(wb) if ws.title != "Cover"]
+
+
 def test_template_is_current_and_macro_free():
     require_libreoffice()
     assert build_template.check() == []
@@ -42,7 +48,7 @@ def test_source_build_print_areas_match_template(tmp_path):
 def test_template_saved_presentation():
     """The XLSX must look complete before any macro can run."""
     wb = openpyxl.load_workbook(build_template.TEMPLATE)
-    for ws in shown(wb):
+    for ws in framed(wb):
         assert ws.sheet_view.showGridLines is False, ws.title
         expected_tab = "FF1F3864" if ws.title in ("README", "Home") else "FF548235" if ws.title == "Test_Expected" else "FF2E75B6" if ws.title in ("Results", "Log") or ws.title.startswith("Out_") else "FF7030A0" if ws.title.startswith("Import_") else "FFBF9000"
         assert ws.sheet_properties.tabColor is not None, ws.title
@@ -78,7 +84,7 @@ def test_template_type_sizes():
     """Table headers are 11 pt bold, data rows 10 pt, subtitles 30 pt high, zoom unset (#351)."""
     wb = openpyxl.load_workbook(build_template.TEMPLATE)
     headers = 0
-    for ws in shown(wb):
+    for ws in framed(wb):
         assert ws.sheet_view.zoomScale in (None, 100), ws.title
         assert ws.row_dimensions[3].height == 30, ws.title
         for row in ws.iter_rows():
@@ -105,7 +111,7 @@ def test_home_lists_every_sheet_once_and_links_to_it():
     wb = openpyxl.load_workbook(build_template.TEMPLATE)
     values = openpyxl.load_workbook(build_template.TEMPLATE, data_only=True)
     names = [ws.title for ws in shown(wb)]
-    assert names[0] == "Home" and names[-1] == "README"
+    assert names[:2] == ["Cover", "Home"] and names[-1] == "README"
     ws = wb["Home"]
     listed = []
     for row in range(1, ws.max_row + 1):
@@ -162,7 +168,7 @@ def test_every_sheet_leaves_room_for_the_navigation_bar():
     """Column A is 18 wide, column B is a gutter 2 wide, and the brand and title bars
     start in column A (#347). The product name and the title sit in column C with the subtitle and the tables."""
     wb = openpyxl.load_workbook(build_template.TEMPLATE)
-    for ws in shown(wb):
+    for ws in framed(wb):
         assert round(ws.column_dimensions["A"].width) == 19, ws.title      # 18 plus Excel's padding
         assert round(ws.column_dimensions["B"].width) == 3, ws.title       # 2 plus Excel's padding
         assert ws["C1"].value == "K-FRTB-ASA" and ws["B1"].value is None, ws.title
@@ -381,8 +387,9 @@ def test_template_protects_sheets_and_structure_without_a_password():
     assert problems == []
     # The cells to edit are where the guide says they are
     unlocked = {ws.title: sum(not c.protection.locked for r in ws.iter_rows() for c in r) for ws in wb}
-    assert unlocked["Control"] == 6 and unlocked["In_Delta"] > 0
-    assert all(unlocked[name] == 0 for name in ("Home", "Results", "Log", "Test_Expected", "README")
+    # Control: the six settings and the entity and classification of the cover (#611)
+    assert unlocked["Control"] == 8 and unlocked["In_Delta"] > 0
+    assert all(unlocked[name] == 0 for name in ("Cover", "Home", "Results", "Log", "Test_Expected", "README")
                + tuple(n for n in unlocked if n.startswith("Out_")))
 
 
@@ -454,7 +461,7 @@ def test_a_workbook_with_every_cell_locked_gets_its_input_cells_unlocked(tmp_pat
 def test_every_sheet_has_a_black_navigation_column():
     """Column A holds the navigation bar on a black column (#347)."""
     wb = openpyxl.load_workbook(build_template.TEMPLATE)
-    for ws in shown(wb):
+    for ws in framed(wb):
         fill = ws.column_dimensions["A"].fill
         assert fill.fill_type == "solid" and fill.fgColor.rgb == "FF000000", ws.title
 
@@ -482,7 +489,7 @@ def test_the_normal_style_is_aptos_11_and_the_text_sheets_start_at_46_points():
                 assert 'defaultRowHeight="15"' in archive.read(part).decode("utf-8"), part
     wb = openpyxl.load_workbook(build_template.TEMPLATE)
     assert wb["Home"].row_dimensions[6].height == 46 and wb["README"].row_dimensions[6].height == 46
-    assert all(round(ws.row_dimensions[4].height, 2) == 9.95 for ws in shown(wb))
+    assert all(round(ws.row_dimensions[4].height, 2) == 9.95 for ws in framed(wb))
 
 
 def test_table_headers_are_30_points_high_like_the_reference_template():

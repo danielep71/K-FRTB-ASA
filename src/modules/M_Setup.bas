@@ -7,8 +7,9 @@ Option Explicit
 ' MODULE: M_Setup
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Builds the workbook from an empty one: every sheet with the K-FRTB-ASA frame (brand bar,
-'   title bar, subtitle, tab color), the default regulatory parameters (CRR, EU profile),
+'   Builds the workbook from an empty one: the cover (#611), every other sheet with the
+'   K-FRTB-ASA frame (brand bar, title bar, subtitle, tab color), the default regulatory
+'   parameters (CRR, EU profile),
 '   a synthetic sample portfolio, the empty staging sheets of the CSV import, the buttons
 '   and the expected results of the regression test.
 '
@@ -44,8 +45,9 @@ Option Explicit
 '   BuildWorkbook: rebuild every sheet (overwrites the inputs), then FinishWorkbook.
 '   FinishWorkbook: add the sheet buttons and window settings to a workbook opened from the
 '   template.
-'   AddNavigationBars: add the bar of links in column A of every sheet; Excel only, because
-'   the bar is made of shapes (#347).
+'   AddNavigationBars: add the bar of links in column A of every sheet but Cover; Excel
+'   only, because the bar is made of shapes (#347).
+'   ActivateFirstSheet: activate Cover, or Home in a workbook built before it (#611).
 '   ResetParameters, RestoreParameters: rewrite the P_* sheets and the settings of Control
 '   with the delivered values; RestoreParameters returns a note for the person.
 '   LoadSampleData: rewrite the In_* sheets with the sample portfolio.
@@ -79,7 +81,17 @@ Option Explicit
 '------------------------------------------------------------------------------
 ' PRIVATE CONSTANTS
 '------------------------------------------------------------------------------
-    Private Const NAV_COUNT     As Long = 32            'Entries of NavEntry: every managed sheet once (#347)
+    Private Const NAV_COUNT     As Long = 33            'Entries of NavEntry: every managed sheet once (#347)
+
+    'The mosaic of the Cover sheet (#611): tools/cover_mosaic.py holds the same values
+    Private Const COVER_SEED            As Long = 611       'Seed of the generator
+    Private Const COVER_FIRST_ROW       As Long = 1         'First row of the mosaic
+    Private Const COVER_ROWS            As Long = 24        'Rows of the mosaic
+    Private Const COVER_FIRST_COLUMN    As Long = 5         'First column of the mosaic (E)
+    Private Const COVER_COLUMNS         As Long = 30        'Columns of the mosaic
+    Private Const COVER_FADE            As Long = 4         'Cells over which the mosaic fades at its edges
+    Private Const COVER_ROW_HEIGHT      As Double = 18      'Height of the rows of the cover, in points
+    Private Const COVER_COLUMN_WIDTH    As Double = 2.71    'Width of the columns of the mosaic: square cells
 
     'Input number formats. A format such as #,##0.#### ends a whole number with the decimal
     'separator in Excel ("5.000.000,"), so amounts show two decimals and years one to three (#206).
@@ -190,8 +202,8 @@ Private Sub BuildAllSheets()
 '     - turns alerts and screen updating off
 '     - adds each managed sheet that is missing and clears the others
 '     - deletes the blank sheets that are not managed
-'     - builds Home, the ReadMe sheet, Control, the output sheets, the input sheets and
-'       the staging sheets
+'     - builds Cover, Home, the ReadMe sheet, Control, the output sheets, the input sheets
+'       and the staging sheets
 '     - writes the parameters, the sample data and the expected results
 '     - turns alerts back on and runs FinishWorkbook
 '
@@ -233,7 +245,8 @@ Private Sub BuildAllSheets()
 '------------------------------------------------------------------------------
 ' BUILD THE SHEETS
 '------------------------------------------------------------------------------
-    'Build the start, ReadMe, Control, output, input and staging sheets
+    'Build the cover, start, ReadMe, Control, output, input and staging sheets
+        BuildCover
         BuildHome
         BuildReadme
         BuildControl
@@ -339,16 +352,16 @@ Private Sub FinishAllSheets()
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Applies the tab color to every managed sheet that exists, adds the buttons, applies the
-'   window settings and activates Home.
+'   window settings and activates Cover, or Home in a workbook without it.
 '
 ' BEHAVIOR
 '   Turns alerts and screen updating off while it works and back on at the end.
 '
 ' ERROR POLICY
-'   Activating Home is best effort (On Error Resume Next).
+'   Activating the first sheet is best effort (On Error Resume Next).
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-19
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -372,12 +385,59 @@ Private Sub FinishAllSheets()
     'Add the buttons and apply the window settings
         AddWorkbookButtons
         ApplyWindowSettings
-    'Activate Home; ignore a host that refuses
+    'Activate the first sheet; ignore a host that refuses
         On Error Resume Next
-        ThisWorkbook.Worksheets(SH_HOME).Activate
+        ActivateFirstSheet
         On Error GoTo 0
     'Turn alerts and screen updating back on
         SetAlerts True
+
+End Sub
+
+Public Sub ActivateFirstSheet()
+
+'
+'------------------------------------------------------------------------------
+'                          ACTIVATE THE FIRST SHEET
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Activates Cover, or Home in a workbook built before the cover (#611).
+'
+' WHY THIS EXISTS
+'   The build, the navigation bars and the opening of the workbook end on the same sheet.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Activates Cover when it exists, otherwise Home when it exists.
+'
+' ERROR POLICY
+'   None here: the callers ignore a host that refuses.
+'
+' DEPENDENCIES
+'   SheetExists, GetSheet (CORE_Sheet); SH_COVER, SH_HOME (CORE_Config).
+'
+' NOTES
+'   The synchronization adds no sheet, so a workbook synchronized from an older one has no
+'   cover until it is built again.
+'
+' UPDATED
+'   2026-12-19
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' ACTIVATE
+'------------------------------------------------------------------------------
+    'Activate the cover, or Home without it
+        If SheetExists(SH_COVER) Then
+            GetSheet(SH_COVER).Activate
+        ElseIf SheetExists(SH_HOME) Then
+            GetSheet(SH_HOME).Activate
+        End If
 
 End Sub
 
@@ -518,7 +578,7 @@ Private Sub RestoreDelivered(ByRef note As String)
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Rewrites the P_* sheets and Control as the build writes them and writes the reporting
-'   currency back.
+'   currency and the identity of the cover back.
 '
 ' WHY THIS EXISTS
 '   RestoreParameters runs it inside its write window and keeps its error.
@@ -534,21 +594,22 @@ Private Sub RestoreDelivered(ByRef note As String)
 '   Reads REPORTING_CCY of Control, runs WriteParameters, clears the cells of Control and
 '   runs BuildControl, then writes the reporting currency back when the delivered
 '   [CURRENCIES] of P_General lists it. A blank one stays the delivered EUR; one that the
-'   table does not list stays EUR too, and note says so.
+'   table does not list stays EUR too, and note says so. ENTITY and CLASSIFICATION of
+'   [IDENTITY] are written back as they were (#611).
 '
 ' ERROR POLICY
 '   Not handled here; RestoreParameters captures the error.
 '
 ' DEPENDENCIES
 '   GetSheet (CORE_Sheet); WriteParameters, ClearCells, BuildControl, TableKeyCell;
-'   SH_CONTROL, SH_P_GENERAL (CORE_Config).
+'   SH_CONTROL, SH_P_GENERAL, TAG_IDENTITY (CORE_Config).
 '
 ' NOTES
 '   ClearCells leaves the buttons and the validation rules of Control, as on the P_*
 '   sheets.
 '
 ' UPDATED
-'   2026-12-18
+'   2026-12-19
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -559,6 +620,9 @@ Private Sub RestoreDelivered(ByRef note As String)
     Dim ControlSheet            As Object       'Control sheet
     Dim KeyCell                 As Object       'Key cell of REPORTING_CCY
     Dim KeptCurrency            As String       'Reporting currency before the restore
+    Dim IdentityKeys            As Variant      'Keys of the identity table
+    Dim KeptIdentity(0 To 1)    As Variant      'Identity values before the restore
+    Dim Index                   As Long         'Loop counter
 
 '------------------------------------------------------------------------------
 ' READ THE REPORTING CURRENCY
@@ -567,6 +631,12 @@ Private Sub RestoreDelivered(ByRef note As String)
         Set ControlSheet = GetSheet(SH_CONTROL)
         Set KeyCell = TableKeyCell(ControlSheet, "SETTINGS", "REPORTING_CCY")
         If Not KeyCell Is Nothing Then KeptCurrency = Trim$(CStr(KeyCell.Offset(0, 1).Value))
+    'Read the identity of the cover, if the rows are there
+        IdentityKeys = Array("ENTITY", "CLASSIFICATION")
+        For Index = 0 To 1
+            Set KeyCell = TableKeyCell(ControlSheet, TAG_IDENTITY, CStr(IdentityKeys(Index)))
+            If Not KeyCell Is Nothing Then KeptIdentity(Index) = KeyCell.Offset(0, 1).Value
+        Next Index
 
 '------------------------------------------------------------------------------
 ' WRITE THE DELIVERED VALUES
@@ -589,6 +659,12 @@ Private Sub RestoreDelivered(ByRef note As String)
                 TableKeyCell(ControlSheet, "SETTINGS", "REPORTING_CCY").Offset(0, 1).Value = KeptCurrency
             End If
         End If
+    'Write the identity of the cover back
+        For Index = 0 To 1
+            If Not IsEmpty(KeptIdentity(Index)) Then
+                TableKeyCell(ControlSheet, TAG_IDENTITY, CStr(IdentityKeys(Index))).Offset(0, 1).Value = KeptIdentity(Index)
+            End If
+        Next Index
 
 End Sub
 
@@ -1421,12 +1497,12 @@ Private Function RoleColor(ByVal sheetName As String) As Long
 '     Name of the sheet
 '
 ' RETURNS
-'   TAB_REFERENCE for README and Home, TAB_TEST for the test sheet, TAB_OUTPUT for Results,
-'   Log and the Out_* sheets, TAB_STAGING for the Import_* sheets, TAB_INPUT for every other
-'   sheet.
+'   TAB_REFERENCE for Cover, Home and README, TAB_TEST for the test sheet, TAB_OUTPUT for
+'   Results, Log and the Out_* sheets, TAB_STAGING for the Import_* sheets, TAB_INPUT for
+'   every other sheet.
 '
 ' UPDATED
-'   2026-12-14
+'   2026-12-19
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1434,7 +1510,7 @@ Private Function RoleColor(ByVal sheetName As String) As Long
 '------------------------------------------------------------------------------
     'Choose the color by the name of the sheet
         Select Case True
-            Case sheetName = SH_README, sheetName = SH_HOME
+            Case sheetName = SH_README, sheetName = SH_HOME, sheetName = SH_COVER
                 RoleColor = TAB_REFERENCE
             Case sheetName = SH_TEST
                 RoleColor = TAB_TEST
@@ -2460,6 +2536,7 @@ Private Sub ApplyWindowSettings()
 '     - the Import_* sheets: the rows above the first staged row and columns A and B
 '     - Control, the test sheet and the P_* sheets: rows 1 to 6, the header row and the row
 '       below it, and columns A and B
+'     - Cover: no panes, and the row and column headings hidden too (#611)
 '     - any other sheet: rows 1 to 3 and columns A and B
 '   Then selects A1.
 '
@@ -2473,7 +2550,7 @@ Private Sub ApplyWindowSettings()
 '   None
 '
 ' UPDATED
-'   2026-12-14
+'   2026-12-19
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -2502,7 +2579,10 @@ Private Sub ApplyWindowSettings()
             CurrentSheet.Activate
             Application.ActiveWindow.DisplayGridlines = False
             Application.ActiveWindow.FreezePanes = False
-            If Left$(CurrentSheet.Name, 3) = "In_" Or Left$(CurrentSheet.Name, 4) = "Out_" Or CurrentSheet.Name = SH_LOG Then
+            Application.ActiveWindow.DisplayHeadings = (CurrentSheet.Name <> SH_COVER)
+            If CurrentSheet.Name = SH_COVER Then
+                'One screen with nothing to scroll to: no panes
+            ElseIf Left$(CurrentSheet.Name, 3) = "In_" Or Left$(CurrentSheet.Name, 4) = "Out_" Or CurrentSheet.Name = SH_LOG Then
                 CurrentSheet.Cells(LAYOUT_FIRST_DATA_ROW, LAYOUT_FIRST_COL).Select
                 Application.ActiveWindow.FreezePanes = True
             ElseIf CurrentSheet.Name = SH_RESULTS Then
@@ -2621,8 +2701,9 @@ Private Sub BuildReadme()
         RowIndex = RowIndex + 1
         WriteSectionHeading ReadmeSheet, RowIndex, "Sheet map", 2
         RowIndex = WriteGuideRows(ReadmeSheet, RowIndex + 1, Array( _
-            "Where is a sheet", "Home lists every sheet with its role and links to it. On every other sheet the bar in column A does the same.", _
-            "Tab colors", "Navy: Home and README. Gold: inputs and parameters (Control, In_*, P_*); parameter codes in column C are read by the engine, and only cream cells are meant to be changed. Blue: outputs (Results, Out_*, Log). Green: Test_Expected."))
+            "Cover", "The first sheet: what the file is, the state of its last run and links to start from. The entity and the classification at its foot come from [IDENTITY] on Control.", _
+            "Where is a sheet", "Home lists every sheet with its role and links to it. On every other sheet but Cover the bar in column A does the same.", _
+            "Tab colors", "Navy: Cover, Home and README. Gold: inputs and parameters (Control, In_*, P_*); parameter codes in column C are read by the engine, and only cream cells are meant to be changed. Blue: outputs (Results, Out_*, Log). Green: Test_Expected."))
     'Give the first row of text the height Home has, whatever it wraps to
         ReadmeSheet.Rows(LAYOUT_FIRST_DATA_ROW).RowHeight = LAYOUT_LEAD_ROW_HEIGHT
 
@@ -2725,6 +2806,453 @@ Private Function WriteGuideRows(ByVal ws As Object, ByVal r As Long, ByVal pairs
 '------------------------------------------------------------------------------
     'Return the row after the block
         WriteGuideRows = r
+
+End Function
+
+'
+'------------------------------------------------------------------------------
+'
+'                              COVER SHEET (#611)
+'
+'------------------------------------------------------------------------------
+'
+
+Private Sub BuildCover()
+
+'
+'------------------------------------------------------------------------------
+'                             BUILD THE COVER SHEET
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Writes the first sheet of the workbook: what the file is, the state of its last run,
+'   links to the sheets to start from and a mosaic of filled cells on the right.
+'
+' WHY THIS EXISTS
+'   The cover tells a reader what the file is and whether its results can be read, before
+'   any table (#611).
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Sets the widths of the columns and the heights of the rows, then writes:
+'     - the label with the version, the product name, the subtitle and the scope
+'     - the status block: formulas that find each value by its key on Control and
+'       Out_Summary, with a text of their own when the value is missing
+'     - the links to Home, Results, Out_Summary and README
+'     - the notice for a workbook opened with macros disabled, a formula on the workbook
+'       name NAME_MACROS_ENABLED, which the build sets to FALSE
+'     - the footer with the entity and the classification of [IDENTITY] on Control
+'     - the mosaic, from CoverMosaicFills
+'   The sheet has no input cell; SetProtection locks it like every other sheet.
+'
+' ERROR POLICY
+'   The writes raise normally; the formatting and the name are best effort (On Error
+'   Resume Next).
+'
+' DEPENDENCIES
+'   GetSheet (CORE_Sheet); CoverMosaicFills, CoverKeyValue; APP_NAME, APP_VERSION, the
+'   sheet names, NAME_MACROS_ENABLED, TAG_IDENTITY, the OUTPUTS_* states and the palette
+'   (CORE_Config).
+'
+' NOTES
+'   tools/cover_mosaic.py computes the same mosaic and tests/test_cover.py compares the
+'   two. The text uses ChrW for the middle dot and the dash, so the module stays ASCII.
+'
+' UPDATED
+'   2026-12-19
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Setup.BuildCover"
+
+    Dim CoverSheet              As Object       'Cover sheet
+    Dim Fills                   As Variant      'Fill of each cell of the mosaic, -1 for none
+    Dim RowIndex                As Long         'Row of the mosaic
+    Dim ColumnIndex             As Long         'Column of the mosaic
+    Dim CurrencyValue           As String       'Formula of the reporting currency
+    Dim StateText               As String       'Formula of the state shown on Out_Summary
+    Dim Entity                  As String       'Formula of the entity
+    Dim Classification          As String       'Formula of the classification
+    Dim Errors                  As String       'Formula of the number of errors
+    Dim Warnings                As String       'Formula of the number of warnings
+    Dim NoIdentity              As String       'Footer when no identity is set
+    Dim Links                   As Variant      'Sheets the cover links to
+    Dim Index                   As Long         'Loop counter
+
+'------------------------------------------------------------------------------
+' LAY OUT THE GRID
+'------------------------------------------------------------------------------
+    'Locate the Cover sheet
+        Set CoverSheet = GetSheet(SH_COVER)
+    'Ignore formatting errors
+        On Error Resume Next
+    'Set the font, the rows and the columns: a margin, the label column, the value column,
+    'a gap and the square cells of the mosaic
+        CoverSheet.Cells.Font.Name = FONT_NAME
+        CoverSheet.Cells.Font.Size = 10
+        CoverSheet.Cells.VerticalAlignment = -4108  'xlCenter
+        CoverSheet.Rows("1:" & CStr(COVER_FIRST_ROW + COVER_ROWS - 1)).RowHeight = COVER_ROW_HEIGHT
+        CoverSheet.Columns(1).ColumnWidth = 4
+        CoverSheet.Columns(2).ColumnWidth = 26
+        CoverSheet.Columns(3).ColumnWidth = 34
+        CoverSheet.Columns(4).ColumnWidth = 3
+        CoverSheet.Range(CoverSheet.Columns(COVER_FIRST_COLUMN), _
+            CoverSheet.Columns(COVER_FIRST_COLUMN + COVER_COLUMNS - 1)).ColumnWidth = COVER_COLUMN_WIDTH
+    'Print the cover on one landscape page, centered
+        With CoverSheet.PageSetup
+            .PrintArea = CoverSheet.Range(CoverSheet.Cells(1, 1), CoverSheet.Cells(COVER_FIRST_ROW + COVER_ROWS - 1, _
+                COVER_FIRST_COLUMN + COVER_COLUMNS - 1)).Address
+            .PrintTitleRows = vbNullString
+            .Orientation = 2  'xlLandscape
+            .PaperSize = 9  'xlPaperA4
+            .Zoom = False
+            .FitToPagesWide = 1
+            .FitToPagesTall = 1
+            .CenterHorizontally = True
+            .CenterVertically = True
+            .CenterHeader = vbNullString
+            .CenterFooter = vbNullString
+        End With
+    'Restore normal error handling
+        On Error GoTo 0
+
+'------------------------------------------------------------------------------
+' WRITE THE TITLE
+'------------------------------------------------------------------------------
+    'Write the label, the product name, the subtitle and the scope
+        CoverSheet.Cells(3, 2).Value = UCase$(APP_NAME) & " " & ChrW(183) & " VERSION " & APP_VERSION
+        CoverSheet.Cells(4, 2).Value = APP_NAME
+        CoverSheet.Cells(7, 2).Value = "FRTB standardized approach: own funds requirements for market risk"
+        CoverSheet.Cells(9, 2).Value = "EU CRR3: sensitivities-based method, default risk charge and residual risk add-on"
+    'Style them; ignore formatting errors
+        On Error Resume Next
+        With CoverSheet.Cells(3, 2).Font
+            .Size = 9
+            .Bold = True
+            .Color = COLOR_TITLE_BAR
+        End With
+        With CoverSheet.Range("B4:C6")
+            .Merge
+            .Font.Size = 40
+            .Font.Bold = True
+            .Font.Color = COLOR_INPUT_HEADER
+        End With
+        With CoverSheet.Range("B7:C8")
+            .Merge
+            .WrapText = True
+            .Font.Size = 12
+            .Font.Color = COLOR_INPUT_HEADER
+        End With
+        With CoverSheet.Range("B9:C10")
+            .Merge
+            .WrapText = True
+            .Font.Size = 10
+            .Font.Italic = True
+            .Font.Color = COLOR_SUBTITLE
+        End With
+        CoverSheet.Range("B3:C10").HorizontalAlignment = -4131  'xlLeft
+        On Error GoTo 0
+
+'------------------------------------------------------------------------------
+' WRITE THE STATUS
+'------------------------------------------------------------------------------
+    'Build the formulas that find the values by their key
+        CurrencyValue = CoverKeyValue(SH_CONTROL, "REPORTING_CCY")
+        StateText = "MID('" & SH_OUT_SUMMARY & "'!$" & Chr$(64 + SUMMARY_STATE_COLUMN) & "$" & _
+            CStr(OUTPUTS_STATE_ROW) & "," & CStr(Len(OUTPUTS_STATE_PREFIX) + 1) & ",40)"
+        Errors = CoverKeyValue(SH_OUT_SUMMARY, "ERRORS")
+        Warnings = CoverKeyValue(SH_OUT_SUMMARY, "WARNINGS")
+    'Write the heading and the labels
+        CoverSheet.Cells(12, 2).Value = "STATUS"
+        CoverSheet.Cells(13, 2).Value = "Reporting currency"
+        CoverSheet.Cells(14, 2).Value = "Outputs"
+        CoverSheet.Cells(15, 2).Value = "Last run"
+        CoverSheet.Cells(16, 2).Formula = "=""Total capital requirement""&IF(LEN($C$13)=3,"" (""&$C$13&"")"","""")"
+        CoverSheet.Cells(17, 2).Value = "Errors and warnings"
+        CoverSheet.Cells(18, 2).Value = "Parameters"
+    'Write the values: each formula has a text of its own when the value is missing
+        CoverSheet.Cells(13, 3).Formula = "=IFERROR(IF(LEN(" & CurrencyValue & ")=0,""Not set""," & CurrencyValue & "&""""),""Not set"")"
+        CoverSheet.Cells(14, 3).Formula = "=IF(" & StateText & "=""" & OUTPUTS_CURRENT & """,""Current: the outputs match the workbook""," & _
+            "IF(" & StateText & "=""" & OUTPUTS_OUT_OF_DATE & """,""Out of date: run again"",""No run yet""))"
+        CoverSheet.Cells(15, 3).Formula = "=IFERROR(" & CoverKeyValue(SH_OUT_SUMMARY, "LAST_RUN") & "&"""",""No run yet"")"
+        CoverSheet.Cells(16, 3).Formula = "=IFERROR(" & CoverKeyValue(SH_OUT_SUMMARY, "TOTAL") & "+0,""" & ChrW(8211) & """)"
+        CoverSheet.Cells(17, 3).Formula = "=IFERROR(" & Errors & "&IF(" & Errors & "=1,"" error, "","" errors, "")&" & _
+            Warnings & "&IF(" & Warnings & "=1,"" warning"","" warnings""),""No run yet"")"
+        CoverSheet.Cells(18, 3).Formula = "=IFERROR(" & CoverKeyValue(SH_OUT_SUMMARY, "PARAMETERS") & "&"""",""No run yet"")"
+    'Style the block; ignore formatting errors
+        On Error Resume Next
+        With CoverSheet.Range("B12:C12")
+            .Font.Size = 9
+            .Font.Bold = True
+            .Font.Color = COLOR_TITLE_BAR
+            .Borders(9).LineStyle = 1   'xlEdgeBottom, xlContinuous
+            .Borders(9).Color = COLOR_TITLE_BAR
+        End With
+        With CoverSheet.Range("B13:B18").Font
+            .Color = COLOR_SUBTITLE
+        End With
+        With CoverSheet.Range("C13:C18")
+            .Font.Bold = True
+            .Font.Color = COLOR_INPUT_HEADER
+            .HorizontalAlignment = -4131  'xlLeft
+        End With
+        CoverSheet.Cells(16, 3).NumberFormat = "#,##0"
+        With CoverSheet.Range("B18:C18").Borders(9)
+            .LineStyle = 1
+            .Color = COLOR_GRID
+        End With
+        On Error GoTo 0
+
+'------------------------------------------------------------------------------
+' WRITE THE LINKS, THE NOTICE AND THE FOOTER
+'------------------------------------------------------------------------------
+    'Write the heading and one link per sheet to start from, two per row
+        CoverSheet.Cells(20, 2).Value = "START HERE"
+        Links = Array(SH_HOME, SH_RESULTS, SH_OUT_SUMMARY, SH_README)
+        For Index = LBound(Links) To UBound(Links)
+            CoverSheet.Cells(21 + Index \ 2, 2 + Index Mod 2).Formula = _
+                "=HYPERLINK(""#'" & CStr(Links(Index)) & "'!A1"",""" & CStr(Links(Index)) & """)"
+        Next Index
+    'Write the notice: empty while the workbook module runs, so it shows in a file opened
+    'with macros disabled. LibreOffice without a view refuses the name, which its runner
+    'defines before the build (tools/lo_runner.py)
+        On Error Resume Next
+        ThisWorkbook.Names.Add Name:=NAME_MACROS_ENABLED, RefersTo:="=FALSE"
+        On Error GoTo 0
+        CoverSheet.Cells(23, 2).Formula = "=IF(" & NAME_MACROS_ENABLED & ","""",""Macros are disabled: open the file again and click Enable Content."")"
+    'Write the footer: the entity and the classification, or where to set them
+        Entity = CoverKeyValue(SH_CONTROL, "ENTITY") & "&"""""
+        Classification = CoverKeyValue(SH_CONTROL, "CLASSIFICATION") & "&"""""
+        NoIdentity = """Entity and classification: set them in [" & TAG_IDENTITY & "] on " & SH_CONTROL & "."""
+        CoverSheet.Cells(24, 2).Formula = "=IFERROR(IF(LEN(" & Entity & "&" & Classification & ")=0," & NoIdentity & "," & _
+            Entity & "&IF(AND(LEN(" & Entity & ")>0,LEN(" & Classification & ")>0),"" " & ChrW(183) & " "","""")&" & _
+            Classification & ")," & NoIdentity & ")"
+    'Style them; ignore formatting errors
+        On Error Resume Next
+        With CoverSheet.Range("B20:C20")
+            .Font.Size = 9
+            .Font.Bold = True
+            .Font.Color = COLOR_TITLE_BAR
+            .Borders(9).LineStyle = 1
+            .Borders(9).Color = COLOR_TITLE_BAR
+        End With
+        With CoverSheet.Range("B21:C22").Font
+            .Color = COLOR_TITLE_BAR
+            .Underline = 2  'xlUnderlineStyleSingle
+        End With
+        With CoverSheet.Cells(23, 2).Font
+            .Bold = True
+            .Color = COLOR_WARN_TEXT
+        End With
+        With CoverSheet.Cells(24, 2).Font
+            .Size = 9
+            .Color = COLOR_SUBTITLE
+        End With
+        CoverSheet.Range("B20:C24").HorizontalAlignment = -4131  'xlLeft
+        On Error GoTo 0
+
+'------------------------------------------------------------------------------
+' FILL THE MOSAIC
+'------------------------------------------------------------------------------
+    'Fill each cell of the mosaic that has a fill; ignore formatting errors
+        Fills = CoverMosaicFills()
+        On Error Resume Next
+        For RowIndex = 0 To COVER_ROWS - 1
+            For ColumnIndex = 0 To COVER_COLUMNS - 1
+                If Fills(RowIndex, ColumnIndex) >= 0 Then
+                    CoverSheet.Cells(COVER_FIRST_ROW + RowIndex, COVER_FIRST_COLUMN + ColumnIndex).Interior.Color = _
+                        Fills(RowIndex, ColumnIndex)
+                End If
+            Next ColumnIndex
+        Next RowIndex
+        On Error GoTo 0
+
+End Sub
+
+Private Function CoverKeyValue(ByVal sheetName As String, ByVal key As String) As String
+
+'
+'------------------------------------------------------------------------------
+'                     RETURN THE FORMULA OF A VALUE BY ITS KEY
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the part of a formula that reads the value of a key: the cell to the right of
+'   the key, found in the key column of the sheet.
+'
+' INPUTS
+'   sheetName
+'     Sheet of the key: Control or Out_Summary
+'
+'   key
+'     Key to find, in the key column (C)
+'
+' RETURNS
+'   INDEX('<sheet>'!$D:$D,MATCH("<key>",'<sheet>'!$C:$C,0)), which gives #N/A when the
+'   key is missing.
+'
+' NOTES
+'   The key column is LAYOUT_FIRST_COL on both sheets, and the value column is the next.
+'
+' UPDATED
+'   2026-12-19
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Join the lookup of the key column and of the value column
+        CoverKeyValue = "INDEX('" & sheetName & "'!$" & Chr$(64 + LAYOUT_FIRST_COL + 1) & ":$" & _
+            Chr$(64 + LAYOUT_FIRST_COL + 1) & ",MATCH(""" & key & """,'" & sheetName & "'!$" & _
+            Chr$(64 + LAYOUT_FIRST_COL) & ":$" & Chr$(64 + LAYOUT_FIRST_COL) & ",0))"
+
+End Function
+
+Private Function CoverMosaicFills() As Variant
+
+'
+'------------------------------------------------------------------------------
+'                          RETURN THE FILLS OF THE MOSAIC
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the fill of each cell of the cover mosaic, drawn from a fixed seed.
+'
+' WHY THIS EXISTS
+'   The mosaic is the same in every build, and tools/cover_mosaic.py computes the same
+'   fills for the test that compares them (#611).
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   An array (0 To COVER_ROWS - 1, 0 To COVER_COLUMNS - 1) of colors, -1 for a cell with no
+'   fill.
+'
+' BEHAVIOR
+'   Walks the cells row by row and draws two numbers for each from CoverMosaicNext:
+'     - the shade grows from left to right: column * 10 \ COVER_COLUMNS - 3, plus the
+'       first number modulo 3; below 0 the cell has no fill, above 7 it takes the darkest
+'       color of the palette
+'     - within COVER_FADE cells of the left, top and bottom edges the cell has no fill
+'       when the second number modulo 4 is not below its distance to the edge
+'     - elsewhere the cell has no fill when the second number \ 4 is a multiple of 9
+'
+' ERROR POLICY
+'   None: integer arithmetic only.
+'
+' DEPENDENCIES
+'   CoverMosaicNext; the COVER_* constants of this module.
+'
+' NOTES
+'   The palette runs from E9EEF5 to 265A99 in seven steps, then 1F3864.
+'
+' UPDATED
+'   2026-12-19
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Setup.CoverMosaicFills"
+
+    Dim Palette                 As Variant      'Colors of the shades, as RRGGBB
+    Dim Fills()                 As Long         'Fill of each cell
+    Dim State                   As Long         'State of the generator
+    Dim FirstDraw               As Long         'First number of the cell
+    Dim SecondDraw              As Long         'Second number of the cell
+    Dim Shade                   As Long         'Shade of the cell
+    Dim Edge                    As Long         'Distance of the cell to the nearest faded edge
+    Dim Filled                  As Boolean      'True when the cell has a fill
+    Dim RowIndex                As Long         'Row of the mosaic
+    Dim ColumnIndex             As Long         'Column of the mosaic
+    Dim ShadeHex                As String       'Color being converted
+
+'------------------------------------------------------------------------------
+' DRAW THE CELLS
+'------------------------------------------------------------------------------
+    'Prepare the palette, the array and the generator
+        Palette = Array("E9EEF5", "CFDBE9", "B1C4DA", "8EA9CA", "678CB8", "4471A7", "265A99", "1F3864")
+        ReDim Fills(0 To COVER_ROWS - 1, 0 To COVER_COLUMNS - 1)
+        State = COVER_SEED
+    'Draw two numbers per cell, row by row, and choose its fill
+        For RowIndex = 0 To COVER_ROWS - 1
+            For ColumnIndex = 0 To COVER_COLUMNS - 1
+                State = CoverMosaicNext(State)
+                FirstDraw = State
+                State = CoverMosaicNext(State)
+                SecondDraw = State
+                Shade = (ColumnIndex * 10) \ COVER_COLUMNS - 3 + FirstDraw Mod 3
+                Edge = ColumnIndex
+                If RowIndex < Edge Then Edge = RowIndex
+                If COVER_ROWS - 1 - RowIndex < Edge Then Edge = COVER_ROWS - 1 - RowIndex
+                If Shade < 0 Then
+                    Filled = False
+                ElseIf Edge < COVER_FADE Then
+                    Filled = (SecondDraw Mod 4 < Edge)
+                Else
+                    Filled = ((SecondDraw \ 4) Mod 9 <> 0)
+                End If
+                If Filled Then
+                    If Shade > UBound(Palette) Then Shade = UBound(Palette)
+                    ShadeHex = CStr(Palette(Shade))
+                    Fills(RowIndex, ColumnIndex) = RGB(CLng("&H" & Mid$(ShadeHex, 1, 2)), _
+                        CLng("&H" & Mid$(ShadeHex, 3, 2)), CLng("&H" & Mid$(ShadeHex, 5, 2)))
+                Else
+                    Fills(RowIndex, ColumnIndex) = -1
+                End If
+            Next ColumnIndex
+        Next RowIndex
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return the fills
+        CoverMosaicFills = Fills
+
+End Function
+
+Private Function CoverMosaicNext(ByVal state As Long) As Long
+
+'
+'------------------------------------------------------------------------------
+'                      RETURN THE NEXT NUMBER OF THE MOSAIC
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the next state of the Park-Miller generator (multiplier 16807, modulus
+'   2^31 - 1) of the cover mosaic.
+'
+' INPUTS
+'   state
+'     Current state, from 1 to 2^31 - 2
+'
+' RETURNS
+'   The next state, from 1 to 2^31 - 2.
+'
+' NOTES
+'   Schrage's method keeps every product within a Long: 16807 * (state Mod 127773) and
+'   2836 * (state \ 127773) both stay below 2^31.
+'
+' UPDATED
+'   2026-12-19
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Dim NextState               As Long         'Next state
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Apply Schrage's method and bring a result that is not positive back into the range
+        NextState = 16807& * (state Mod 127773) - 2836& * (state \ 127773)
+        If NextState <= 0 Then NextState = NextState + 2147483647
+        CoverMosaicNext = NextState
 
 End Function
 
@@ -2868,7 +3396,7 @@ Private Function NavEntry(ByVal i As Long) As Variant
 '     Position of the entry, from 1 to NAV_COUNT
 '
 ' RETURNS
-'   Array(section heading, sheet name, role, contents). Any value other than 1 to 28 returns
+'   Array(section heading, sheet name, role, contents). Any value other than 1 to 32 returns
 '   the entry of the README sheet.
 '
 ' BEHAVIOR
@@ -2884,7 +3412,7 @@ Private Function NavEntry(ByVal i As Long) As Variant
 '   NAV_COUNT must equal the number of entries.
 '
 ' UPDATED
-'   2026-12-14
+'   2026-12-19
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -2893,66 +3421,68 @@ Private Function NavEntry(ByVal i As Long) As Variant
     'Return the entry of the position
         Select Case i
             Case 1
-                NavEntry = Array("START", SH_HOME, "Start", "This sheet: what the workbook does, how to run it and where every sheet is.")
+                NavEntry = Array("START", SH_COVER, "Start", "The first sheet: what the file is, the state of its last run and links to start from.")
             Case 2
-                NavEntry = Array("INPUTS", SH_CONTROL, "Inputs", "Run settings and the buttons Run FRTB-ASA, Clear outputs and, in the development workbook, Run regression test.")
+                NavEntry = Array("START", SH_HOME, "Start", "This sheet: what the workbook does, how to run it and where every sheet is.")
             Case 3
-                NavEntry = Array("INPUTS", SH_IN_DELTA, "Inputs", "Delta sensitivities in the reporting currency, one row per risk factor and tenor.")
+                NavEntry = Array("INPUTS", SH_CONTROL, "Inputs", "Run settings and the buttons Run FRTB-ASA, Clear outputs and, in the development workbook, Run regression test.")
             Case 4
-                NavEntry = Array("INPUTS", SH_IN_VEGA, "Inputs", "Vega sensitivities per option maturity, and GIRR underlying maturity.")
+                NavEntry = Array("INPUTS", SH_IN_DELTA, "Inputs", "Delta sensitivities in the reporting currency, one row per risk factor and tenor.")
             Case 5
-                NavEntry = Array("INPUTS", SH_IN_CURV, "Inputs", "Curvature CVR up and CVR down per risk factor.")
+                NavEntry = Array("INPUTS", SH_IN_VEGA, "Inputs", "Vega sensitivities per option maturity, and GIRR underlying maturity.")
             Case 6
-                NavEntry = Array("INPUTS", SH_IN_DRC, "Inputs", "Positions for the default risk charge: notional, market value, maturity and seniority.")
+                NavEntry = Array("INPUTS", SH_IN_CURV, "Inputs", "Curvature CVR up and CVR down per risk factor.")
             Case 7
-                NavEntry = Array("INPUTS", SH_IN_DRC_SEC, "Inputs", "Securitization positions for the default risk charge: tranche, risk weight, market value and maturity.")
+                NavEntry = Array("INPUTS", SH_IN_DRC, "Inputs", "Positions for the default risk charge: notional, market value, maturity and seniority.")
             Case 8
-                NavEntry = Array("INPUTS", SH_IN_RRAO, "Inputs", "Gross notional of instruments with residual risks, by category.")
+                NavEntry = Array("INPUTS", SH_IN_DRC_SEC, "Inputs", "Securitization positions for the default risk charge: tranche, risk weight, market value and maturity.")
             Case 9
-                NavEntry = Array("CSV IMPORT", SH_IMP_DELTA, "Staging", "Records of an imported Delta CSV file, as text, before they reach In_Delta.")
+                NavEntry = Array("INPUTS", SH_IN_RRAO, "Inputs", "Gross notional of instruments with residual risks, by category.")
             Case 10
-                NavEntry = Array("CSV IMPORT", SH_IMP_VEGA, "Staging", "Records of an imported Vega CSV file, as text, before they reach In_Vega.")
+                NavEntry = Array("CSV IMPORT", SH_IMP_DELTA, "Staging", "Records of an imported Delta CSV file, as text, before they reach In_Delta.")
             Case 11
-                NavEntry = Array("CSV IMPORT", SH_IMP_CURV, "Staging", "Records of an imported Curvature CSV file, as text, before they reach In_Curvature.")
+                NavEntry = Array("CSV IMPORT", SH_IMP_VEGA, "Staging", "Records of an imported Vega CSV file, as text, before they reach In_Vega.")
             Case 12
-                NavEntry = Array("CSV IMPORT", SH_IMP_DRC, "Staging", "Records of an imported DRC CSV file, as text, before they reach In_DRC.")
+                NavEntry = Array("CSV IMPORT", SH_IMP_CURV, "Staging", "Records of an imported Curvature CSV file, as text, before they reach In_Curvature.")
             Case 13
-                NavEntry = Array("CSV IMPORT", SH_IMP_DRC_SEC, "Staging", "Records of an imported DRC_SEC CSV file, as text, before they reach In_DRC_SEC.")
+                NavEntry = Array("CSV IMPORT", SH_IMP_DRC, "Staging", "Records of an imported DRC CSV file, as text, before they reach In_DRC.")
             Case 14
-                NavEntry = Array("CSV IMPORT", SH_IMP_RRAO, "Staging", "Records of an imported RRAO CSV file, as text, before they reach In_RRAO.")
+                NavEntry = Array("CSV IMPORT", SH_IMP_DRC_SEC, "Staging", "Records of an imported DRC_SEC CSV file, as text, before they reach In_DRC_SEC.")
             Case 15
-                NavEntry = Array("PARAMETERS", SH_P_GENERAL, "Parameters", "Correlation scenarios, vega parameters, regulatory vertices and the currencies a run accepts.")
+                NavEntry = Array("CSV IMPORT", SH_IMP_RRAO, "Staging", "Records of an imported RRAO CSV file, as text, before they reach In_RRAO.")
             Case 16
-                NavEntry = Array("PARAMETERS", SH_P_GIRR, "Parameters", "General interest rate risk: delta risk weights and correlations.")
+                NavEntry = Array("PARAMETERS", SH_P_GENERAL, "Parameters", "Correlation scenarios, vega parameters, regulatory vertices and the currencies a run accepts.")
             Case 17
-                NavEntry = Array("PARAMETERS", SH_P_CSR, "Parameters", "Credit spread risk, non-securitization: buckets, risk weights and correlations.")
+                NavEntry = Array("PARAMETERS", SH_P_GIRR, "Parameters", "General interest rate risk: delta risk weights and correlations.")
             Case 18
-                NavEntry = Array("PARAMETERS", SH_P_CSR_SEC, "Parameters", "Credit spread risk, securitization: buckets, risk weights and correlations.")
+                NavEntry = Array("PARAMETERS", SH_P_CSR, "Parameters", "Credit spread risk, non-securitization: buckets, risk weights and correlations.")
             Case 19
-                NavEntry = Array("PARAMETERS", SH_P_EQ, "Parameters", "Equity risk: buckets, risk weights and correlations.")
+                NavEntry = Array("PARAMETERS", SH_P_CSR_SEC, "Parameters", "Credit spread risk, securitization: buckets, risk weights and correlations.")
             Case 20
-                NavEntry = Array("PARAMETERS", SH_P_COM, "Parameters", "Commodity risk: buckets, risk weights and correlations.")
+                NavEntry = Array("PARAMETERS", SH_P_EQ, "Parameters", "Equity risk: buckets, risk weights and correlations.")
             Case 21
-                NavEntry = Array("PARAMETERS", SH_P_FX, "Parameters", "Foreign exchange risk: risk weights and specified pairs.")
+                NavEntry = Array("PARAMETERS", SH_P_COM, "Parameters", "Commodity risk: buckets, risk weights and correlations.")
             Case 22
-                NavEntry = Array("PARAMETERS", SH_P_DRC, "Parameters", "Default risk charge: risk weights, LGD, maturity scaling and buckets; the securitization factors and buckets.")
+                NavEntry = Array("PARAMETERS", SH_P_FX, "Parameters", "Foreign exchange risk: risk weights and specified pairs.")
             Case 23
-                NavEntry = Array("PARAMETERS", SH_P_RRAO, "Parameters", "Residual risk add-on risk weights.")
+                NavEntry = Array("PARAMETERS", SH_P_DRC, "Parameters", "Default risk charge: risk weights, LGD, maturity scaling and buckets; the securitization factors and buckets.")
             Case 24
-                NavEntry = Array("OUTPUTS", SH_RESULTS, "Outputs", "Capital by risk class, component and correlation scenario, with the total.")
+                NavEntry = Array("PARAMETERS", SH_P_RRAO, "Parameters", "Residual risk add-on risk weights.")
             Case 25
-                NavEntry = Array("OUTPUTS", SH_OUT_SUMMARY, "Outputs", "Key results of the last run, read by the regression test and automation.")
+                NavEntry = Array("OUTPUTS", SH_RESULTS, "Outputs", "Capital by risk class, component and correlation scenario, with the total.")
             Case 26
-                NavEntry = Array("OUTPUTS", SH_OUT_CLASS, "Outputs", "Capital per risk class, component and scenario.")
+                NavEntry = Array("OUTPUTS", SH_OUT_SUMMARY, "Outputs", "Key results of the last run, read by the regression test and automation.")
             Case 27
-                NavEntry = Array("OUTPUTS", SH_OUT_BUCKETS, "Outputs", "Kb and Sb per bucket.")
+                NavEntry = Array("OUTPUTS", SH_OUT_CLASS, "Outputs", "Capital per risk class, component and scenario.")
             Case 28
-                NavEntry = Array("OUTPUTS", SH_OUT_DRC, "Outputs", "Net jump-to-default per obligor, and the charge per bucket.")
+                NavEntry = Array("OUTPUTS", SH_OUT_BUCKETS, "Outputs", "Kb and Sb per bucket.")
             Case 29
-                NavEntry = Array("OUTPUTS", SH_OUT_DRC_SEC, "Outputs", "Net jump-to-default per securitization tranche, and the charge per bucket.")
+                NavEntry = Array("OUTPUTS", SH_OUT_DRC, "Outputs", "Net jump-to-default per obligor, and the charge per bucket.")
             Case 30
-                NavEntry = Array("OUTPUTS", SH_LOG, "Outputs", "Every rejected input row with the reason, warnings and the run status.")
+                NavEntry = Array("OUTPUTS", SH_OUT_DRC_SEC, "Outputs", "Net jump-to-default per securitization tranche, and the charge per bucket.")
             Case 31
+                NavEntry = Array("OUTPUTS", SH_LOG, "Outputs", "Every rejected input row with the reason, warnings and the run status.")
+            Case 32
                 NavEntry = Array("TESTS & REFERENCE", SH_TEST, "Tests", "Expected values of the sample portfolio, actual values and PASS or FAIL per item, with the area and source of each.")
             Case Else
                 NavEntry = Array("TESTS & REFERENCE", SH_README, "Reference", "How to use the workbook, and the input conventions.")
@@ -2980,7 +3510,8 @@ Public Sub SetNavigationVisible(ByVal shown As Boolean)
 '   Nothing
 '
 ' BEHAVIOR
-'   Opens a write window, then for each managed sheet that exists sets the visibility of
+'   Opens a write window, then for each managed sheet that exists but Cover, which has no
+'   bar (#611), sets the visibility of
 '   the shapes of its bar in one call, through a range of the names NavigationShapeNames
 '   gives, and hides column A, or shows it again, with them; when a name is missing it sets
 '   every shape whose name starts with "Nav" one by one. The buttons of a sheet move with
@@ -3006,7 +3537,7 @@ Public Sub SetNavigationVisible(ByVal shown As Boolean)
 '   holds screen updating off, so the sheets do not flicker.
 '
 ' UPDATED
-'   2026-11-27
+'   2026-12-19
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -3035,7 +3566,7 @@ Public Sub SetNavigationVisible(ByVal shown As Boolean)
     'Set the visibility of the navigation shapes of each managed sheet and hide column A with them
         SheetNames = ManagedSheets()
         For Index = LBound(SheetNames) To UBound(SheetNames)
-            If SheetExists(CStr(SheetNames(Index))) Then
+            If CStr(SheetNames(Index)) <> SH_COVER And SheetExists(CStr(SheetNames(Index))) Then
                 Set CurrentSheet = GetSheet(CStr(SheetNames(Index)))
                 Err.Clear
                 CurrentSheet.Shapes.Range(NavigationShapeNames(CurrentSheet)).Visible = shown
@@ -3271,7 +3802,7 @@ Public Sub AddNavigationBars()
 '                           ADD THE NAVIGATION BARS
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Adds the bar of links in column A of every sheet.
+'   Adds the bar of links in column A of every sheet but Cover.
 '
 ' WHY THIS EXISTS
 '   The bar is made of shapes, which the template does not hold: Excel adds them at build
@@ -3285,20 +3816,22 @@ Public Sub AddNavigationBars()
 '
 ' BEHAVIOR
 '   Opens a write window and turns alerts off. Adds the bar to each managed sheet that
-'   exists, activates Home, turns alerts on and closes the write window.
+'   exists, except Cover, which has no bar (#611), activates the first sheet, turns alerts
+'   on and closes the write window.
 '
 ' ERROR POLICY
 '   No handler: an error leaves the procedure before alerts are turned on and the write
 '   window is closed.
 '
 ' DEPENDENCIES
-'   BeginWrite, EndWrite, GetSheet, SheetExists (CORE_Sheet); SetAlerts, AddNavigationBar.
+'   BeginWrite, EndWrite, GetSheet, SheetExists (CORE_Sheet); SetAlerts, AddNavigationBar,
+'   ActivateFirstSheet.
 '
 ' NOTES
 '   Excel only. tools/Build-Workbook.ps1 runs it after FinishWorkbook.
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-19
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -3320,18 +3853,20 @@ Public Sub AddNavigationBars()
 '------------------------------------------------------------------------------
 ' ADD THE BARS
 '------------------------------------------------------------------------------
-    'Add the bar to each managed sheet that exists
+    'Add the bar to each managed sheet that exists, except the cover
         SheetNames = ManagedSheets()
         For Index = LBound(SheetNames) To UBound(SheetNames)
-            If SheetExists(CStr(SheetNames(Index))) Then AddNavigationBar GetSheet(CStr(SheetNames(Index)))
+            If CStr(SheetNames(Index)) <> SH_COVER And SheetExists(CStr(SheetNames(Index))) Then
+                AddNavigationBar GetSheet(CStr(SheetNames(Index)))
+            End If
         Next Index
 
 '------------------------------------------------------------------------------
 ' RESTORE
 '------------------------------------------------------------------------------
-    'Activate Home; ignore a host that refuses
+    'Activate the first sheet; ignore a host that refuses
         On Error Resume Next
-        ThisWorkbook.Worksheets(SH_HOME).Activate
+        ActivateFirstSheet
         On Error GoTo 0
     'Turn alerts and screen updating back on
         SetAlerts True
@@ -3363,7 +3898,7 @@ Private Sub AddNavigationBar(ByVal ws As Object)
 '   Nothing
 '
 ' BEHAVIOR
-'   Removes the bar the sheet already has. Puts START and Home at the top of column A, in
+'   Removes the bar the sheet already has. Puts START, Cover and Home at the top of column A, in
 '   the rows that stay in view, then the other sections from below every frozen row (lower
 '   on a staging sheet, which freezes more rows), in the order of NavEntry. For each entry: adds a section heading when the section changes, adds
 '   the entry as a rectangle with its caption and, unless it is the current sheet, a hyperlink
@@ -3388,7 +3923,7 @@ Private Sub AddNavigationBar(ByVal ws As Object)
 '   calls down (#425). Shapes.Range takes the names as an array of String.
 '
 ' UPDATED
-'   2026-12-14
+'   2026-12-19
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -3423,7 +3958,7 @@ Private Sub AddNavigationBar(ByVal ws As Object)
         RemoveNavigation ws
     'Show column A: a hidden column has no width to place the bar by
         ws.Columns(1).Hidden = False
-    'Place the bar in column A, START and Home first, in the rows that stay in view
+    'Place the bar in column A, START with Cover and Home first, in the rows that stay in view
         BarLeft = ws.Cells(1, 1).Left + 6
         BarWidth = ws.Columns(1).Width - 12
         BarTop = ws.Cells(1, 1).Top + 5
@@ -3439,7 +3974,7 @@ Private Sub AddNavigationBar(ByVal ws As Object)
         For Position = 1 To NAV_COUNT
             EntryNumber = Position
             'The other sections start below every frozen row
-            If Position = 2 Then
+            If Position = 3 Then
                 If Left$(ws.Name, Len(STAGING_PREFIX)) = STAGING_PREFIX Then
                     BarTop = ws.Cells(STAGING_FIRST_DATA_ROW + 1, 1).Top
                 Else
@@ -3449,7 +3984,7 @@ Private Sub AddNavigationBar(ByVal ws As Object)
             Entry = NavEntry(EntryNumber)
             If CStr(Entry(0)) <> SectionName Then
                 SectionName = CStr(Entry(0))
-                If Position > 2 Then BarTop = BarTop + 6
+                If Position > 3 Then BarTop = BarTop + 6
                 Set NavShape = ws.Shapes.AddTextbox(1, BarLeft, BarTop, BarWidth, 12.75)
                 NavShape.Name = "NavSection_" & Replace(SectionName, " ", "_")
                 NavShape.Placement = 3  'xlFreeFloating
@@ -3472,7 +4007,7 @@ Private Sub AddNavigationBar(ByVal ws As Object)
             BarNames(BarCount) = NavShape.Name
             BarCount = BarCount + 1
             'A strip of the sheet's role color at the entry's left edge; amber on the current sheet
-            StripColor = IIf(CStr(Entry(1)) = SH_HOME Or CStr(Entry(1)) = SH_README, RGB(143, 170, 220), _
+            StripColor = IIf(CStr(Entry(1)) = SH_COVER Or CStr(Entry(1)) = SH_HOME Or CStr(Entry(1)) = SH_README, RGB(143, 170, 220), _
                 RoleColor(CStr(Entry(1))))
             Set StripShape = ws.Shapes.AddShape(1, BarLeft, BarTop, 2.25, 15.75)
             StripShape.Name = "Nav_" & CStr(Entry(1)) & "_Mark"
@@ -3601,10 +4136,11 @@ Private Sub BuildControl()
 '                           BUILD THE CONTROL SHEET
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Writes the Control sheet: the frame and the table of run settings.
+'   Writes the Control sheet: the frame, the table of run settings and the table of the
+'   identity shown on Cover.
 '
 ' WHY THIS EXISTS
-'   The run reads its settings from this table.
+'   The run reads its settings from the first table; the second one only feeds the cover.
 '
 ' INPUTS
 '   None
@@ -3616,21 +4152,25 @@ Private Sub BuildControl()
 '   Writes the frame and the column widths, then the [SETTINGS] table with the reporting
 '   currency, four national-discretion flags and the multiplier of the total requirement,
 '   all with their defaults and references. The Value column is the editable one and is
-'   centered; repeated keys are highlighted.
+'   centered; repeated keys are highlighted. Below it, the [IDENTITY] table with ENTITY and
+'   CLASSIFICATION, blank and editable, which the footer of Cover shows (#611).
 '
 ' ERROR POLICY
 '   Formatting is best effort inside the helpers; the text writes raise normally.
 '
 ' DEPENDENCIES
-'   ApplyFrame, SetWidths, PutTable, PutRow, FormatParamRows.
+'   ApplyFrame, SetWidths, PutTable, PutRow, FormatParamRows; TAG_IDENTITY (CORE_Config).
 '
 ' NOTES
 '   The flags default to FALSE and the reporting currency to EUR. A description stays
 '   under about 170 characters: the Description column is 125 wide, and the acceptance
-'   check of Excel fails when a text does not fit (#495).
+'   check of Excel fails when a text does not fit (#495). The run does not read [IDENTITY]:
+'   it is not part of the fingerprint of the outputs nor of the comparison with the
+'   delivered values (ParameterTableNames of CORE_Params), and the checks of the contracts
+'   and of the traceability leave it out (RUN_UNREAD_TABLES of tools/traceability.py).
 '
 ' UPDATED
-'   2026-12-13
+'   2026-12-19
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -3669,6 +4209,12 @@ Private Sub BuildControl()
         ControlSheet.Range(TableCell(ControlSheet, RowIndex, 2), _
             TableCell(ControlSheet, RowIndex + 5, 2)).HorizontalAlignment = -4108
         On Error GoTo 0
+
+    'Write the identity table, blank and editable, one row below the settings (#611)
+        RowIndex = PutTable(ControlSheet, RowIndex + 7, TAG_IDENTITY, "Identity shown on Cover", Array("Code", "Value", "Description"))
+        PutRow ControlSheet, RowIndex, Array("ENTITY", "", "Entity the results are for, shown at the foot of Cover; the run does not read it")
+        PutRow ControlSheet, RowIndex + 1, Array("CLASSIFICATION", "", "Classification of the file, such as Internal or Confidential, shown at the foot of Cover; the run does not read it")
+        FormatParamRows ControlSheet, RowIndex, RowIndex + 1, 3, 2, 2, ""
 
 End Sub
 

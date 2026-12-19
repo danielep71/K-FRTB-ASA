@@ -7,6 +7,16 @@ Unreleased describe integrated work, not a published version.
 
 ### Added
 
+- A cover sheet (#611): `Cover` is the first sheet and the one the workbook opens on, with the
+  name, the version and the scope, the state of the last run (reporting currency, state of the
+  outputs, time, total, errors and warnings, parameters) as formulas, links to `Home`, `Results`,
+  `Out_Summary` and `README`, a fixed mosaic, and the entity and classification typed in the new
+  `[IDENTITY]` table of `Control`, which the run does not read and Reset parameters keeps. A file
+  opened without macros shows a notice to enable them: the workbook module keeps the workbook name
+  `FRTB_MacrosEnabled` `TRUE` while macros run and saves it `FALSE`, without marking the file
+  changed. Opening the workbook and showing `Cover` check the state of the outputs, as showing
+  `Results` or `Out_Summary` does. `Out_Summary` gains `LAST_RUN`, the time of the run; the navigation bar and the Go to
+  menu list `Cover` first, and the Excel check has a `COVER` stage.
 - The state of the outputs (#596): `Results` I1 and `Out_Summary` E1 show `Outputs: CURRENT`
   after a run, `Outputs: OUT OF DATE` once an input row, a setting or a parameter that the run
   reads differs from it, and `Outputs: NONE` with no result. A run keeps a fingerprint of what it

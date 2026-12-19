@@ -211,9 +211,10 @@ def test_the_commands_that_change_the_workbook_show_the_state_of_the_outputs(nam
 
 
 def test_an_output_sheet_shown_checks_the_state_and_nothing_else() -> None:
-    # Workbook_SheetActivate calls it on every sheet; it must not raise and acts on two (#596)
+    # Workbook_SheetActivate calls it on every sheet; it must not raise and acts on the three that
+    # show the state (#596), Cover included (#611)
     assert statements(procedure("M_Main", "OutputSheetShown")) == [
         "On Error Resume Next",
-        "If sheetName = SH_RESULTS Or sheetName = SH_OUT_SUMMARY Then RefreshOutputsState",
+        "If sheetName = SH_RESULTS Or sheetName = SH_OUT_SUMMARY Or sheetName = SH_COVER Then RefreshOutputsState",
         "On Error GoTo 0",
     ]

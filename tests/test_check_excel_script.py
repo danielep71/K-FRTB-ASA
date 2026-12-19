@@ -160,9 +160,9 @@ def test_closing_an_excel_releases_every_com_object_the_script_holds():
     assert "GetWindowThreadProcessId" in process and "$Excel.Hwnd" in process
     # every instance the script starts is closed with the name of its stage
     calls = re.findall(r"Close-Excel \$\w+ \$\w+(.*)", text)
-    assert len(calls) == 9
+    assert len(calls) == 11
     assert all(re.match(r"\s+['\"]\S", rest) for rest in calls), calls
-    assert text.count("New-Excel $msoAutomation") == 8
+    assert text.count("New-Excel $msoAutomation") == 10
 
 
 def test_an_excel_that_did_not_quit_is_followed_until_it_ends():
@@ -302,6 +302,26 @@ def test_every_sheet_is_pictured_before_and_after_a_sample_run():
     assert "Add-Result 'SHEET_PICTURES'" in stage
     assert "$sheetPictureRows = 60" in text
     assert "$sheetPictureColumns = 26" in text
+
+
+def test_the_cover_is_checked_with_and_without_macros():
+    # The cover (#611): with macros the workbook opens on Cover, hides the
+    # notice and stays saved, also after a save; the saved file opened
+    # without macros shows the notice
+    text = script_text()
+    stage = text[text.index("Write-Host '== Cover'"):text.index("# ------------------------------------------------------------ 3. builds")]
+    with_macros, without_macros = stage.split("New-Excel $msoAutomationSecurityForceDisable", 1)
+    assert "New-Excel $msoAutomationSecurityLow" in with_macros
+    assert "ActiveSheet.Name -ne 'Cover'" in with_macros
+    assert "[void]$workbook.Save()" in with_macros
+    assert with_macros.count("[bool]$workbook.Saved") == 2
+    assert "Export-SheetPicture $workbook 'Cover' 'A1:AH24'" in with_macros
+    assert "ActiveSheet.Name -ne 'Cover'" in without_macros
+    assert "-notlike 'Macros are disabled*'" in without_macros
+    assert "Add-Result 'COVER' 'PASS'" in stage
+    assert "Add-Result 'COVER' 'FAIL'" in stage
+    quick = text[text.index("Add-Result 'NOT_RUN_IN_QUICK'"):]
+    assert "cover" in quick.splitlines()[0]
 
 
 def test_an_empty_paste_is_retried_and_never_counted():

@@ -1199,6 +1199,7 @@ Seventeen rows, in this order.
 | `ERRORS` | Number | Lines | The `ERROR` lines on `Log` |
 | `WARNINGS` | Number | Lines | The `WARN` lines on `Log` |
 | `PARAMETERS` | Code | — | `AS DELIVERED` when every setting and parameter the run reads is its delivered value on the hidden sheet `Delivered`, `MODIFIED` when one differs (a `PARAM-MODIFIED` warning on `Log` for each), `NOT COMPARED` when the workbook has no delivered copy of a table (#534) |
+| `LAST_RUN` | Text | — | The date and time of the run, as the text `yyyy-mm-dd hh:mm:ss`, which `Cover` shows (#611) |
 
 ### `Out_RiskClass`: Capital by risk class
 
@@ -1458,4 +1459,4 @@ What the reader finds in a file, as `CODE|line|record|column`. A **structural** 
 - **A run** clears the outputs first. A run that reaches the end writes every output above, also when rows were rejected.
 - **A run that stops** shows `Run failed (see the Log sheet):` and the error on `Results`, and `No results yet: press Run FRTB-ASA.` on `Out_Summary`, `Out_RiskClass`, `Out_Buckets` and `Out_DRC`. The `Log` keeps its lines; the last one is `RUN-FAILED`.
 - **Validate inputs** rewrites the `Log` and leaves the other outputs as they are.
-- **The state of the outputs.** `Results` I1 and `Out_Summary` E1 show `Outputs: CURRENT` after a run that reaches the end, `Outputs: OUT OF DATE` once an input row, a setting or a parameter that the run reads differs from that run, and `Outputs: NONE` with no result (#596). Validate inputs, Load sample data, Reset parameters, Export results and showing `Results` or `Out_Summary` update it, and Export results asks before it exports outputs that are out of date.
+- **The state of the outputs.** `Results` I1 and `Out_Summary` E1 show `Outputs: CURRENT` after a run that reaches the end, `Outputs: OUT OF DATE` once an input row, a setting or a parameter that the run reads differs from that run, and `Outputs: NONE` with no result (#596). Validate inputs, Load sample data, Reset parameters, Export results, opening the workbook and showing `Results`, `Out_Summary` or `Cover` update it, and Export results asks before it exports outputs that are out of date.

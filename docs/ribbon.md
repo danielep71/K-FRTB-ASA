@@ -127,7 +127,7 @@ states again.
 ### The Go to menu
 
 The menu `mnuGoTo` (image `goto`) lists every sheet in the order and the
-sections of the navigation bar: Start, Inputs, CSV import, Parameters, Outputs,
+sections of the navigation bar, `Cover` first: Start, Inputs, CSV import, Parameters, Outputs,
 Tests and reference. Each entry is a button whose `tag` is the sheet name and whose
 callback, `Ribbon_GoTo`, calls `GoToSheet` with that tag. `tests/test_ribbon.py`
 fails when the menu and the sheets of the bar differ.

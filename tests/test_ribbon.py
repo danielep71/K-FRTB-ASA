@@ -189,7 +189,9 @@ def test_the_go_to_menu_lists_every_sheet_of_the_bar_in_its_order_and_sections()
             assert entry.tag == f"{NS}button" and entry.get("onAction") == "Ribbon_GoTo", entry.get("id")
             assert entry.get("tag") == entry.get("label"), entry.get("id")
             found.append(("sheet", str(entry.get("tag"))))
-    assert found == expected and len(bar) == 32
+    assert found == expected and len(bar) == 33
+    # Cover opens the menu, before Home (#611)
+    assert bar[:2] == [("START", "Cover"), ("START", "Home")]
     body = procedure_bodies(MAIN)["Ribbon_GoTo"]
     assert body == ["GoToSheet control.Tag"]
 
@@ -313,9 +315,10 @@ def test_the_write_window_holds_screen_updating_off_and_gives_it_back_once():
 def test_the_bar_has_start_at_the_top_and_two_triangles_that_toggle_it():
     setup = SETUP.read_text(encoding="cp1252")
     bar = setup.split("Private Sub AddNavigationBar", 1)[1].split("End Sub", 1)[0]
-    # START and Home come first, in the rows that stay in view; the rest starts below every frozen row
+    # START, Cover and Home come first, in the rows that stay in view; the rest starts below every
+    # frozen row (#611)
     assert "BarTop = ws.Cells(1, 1).Top + 5" in bar
-    assert "If Position = 2 Then" in bar and "BarTop = ws.Cells(LAYOUT_FIRST_DATA_ROW + 1, 1).Top" in bar
+    assert "If Position = 3 Then" in bar and "BarTop = ws.Cells(LAYOUT_FIRST_DATA_ROW + 1, 1).Top" in bar
     # A staging sheet freezes more rows: its bar continues below them (#526)
     assert "BarTop = ws.Cells(STAGING_FIRST_DATA_ROW + 1, 1).Top" in bar
     assert "For Position = 1 To NAV_COUNT" in bar
