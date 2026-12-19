@@ -48,7 +48,7 @@ Option Private Module
 '   None: constants and pure functions only.
 '
 ' UPDATED
-'   2026-12-17
+'   2026-12-18
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -127,6 +127,18 @@ Option Private Module
     Public Const STAGING_INVALID        As String = "INVALID"       'The validation found an error
     Public Const STAGING_OUT_OF_DATE    As String = "OUT OF DATE"   'Something changed after the validation
     Public Const STAGING_COMMITTED      As String = "COMMITTED"     'The rows are on the input sheet
+
+    'State of the outputs (#596): a run keeps on Results the fingerprint of what it read, and
+    'Results and Out_Summary show in the brand bar whether the outputs still match the workbook
+    Public Const OUTPUTS_CURRENT        As String = "CURRENT"       'The outputs match what the run read
+    Public Const OUTPUTS_OUT_OF_DATE    As String = "OUT OF DATE"   'An input, a setting or a parameter changed after the run
+    Public Const OUTPUTS_NONE           As String = "NONE"          'No result
+    Public Const OUTPUTS_STATE_PREFIX   As String = "Outputs: "     'Text before the state in its cell
+    Public Const OUTPUTS_STATE_ROW      As Long = 1     'Row of the state and of the fingerprint: the brand bar
+    Public Const RESULTS_STATE_COLUMN   As Long = 9     'Sheet column of the state on Results (I)
+    Public Const SUMMARY_STATE_COLUMN   As Long = 5     'Sheet column of the state on Out_Summary (E)
+    Public Const RESULTS_MARK_COLUMN    As Long = 4     'Sheet column of the hidden fingerprint on Results (D)
+    Public Const RUN_MARK_PREFIX        As String = "FP"    'Before the digits, so that no host reads them as a number
 
     'The two triangles in B1 that hide and show the navigation bar (#353)
     Public Const NAV_TOGGLE_HIDE As String = "NavToggleHide"  'Shown while the bar is shown

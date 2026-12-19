@@ -71,7 +71,10 @@ What the new commands do:
   `Log`, from column B, as values with their formats and column widths, into a
   new macro-free workbook named `K-FRTB-ASA results YYYY-MM-DD HHMMSS.xlsx`
   next to this one, and says where; no shape or link of the navigation bar
-  comes along. `ExportResultsTo` does the same to a given path.
+  comes along. When the outputs are out of date it first asks whether to
+  export them anyway, with **No** as the default button
+  ([the state of the outputs](workbook-guide.md#the-state-of-the-outputs), #596).
+  `ExportResultsTo` does the same to a given path, without the question.
 
 ### The CSV import group
 

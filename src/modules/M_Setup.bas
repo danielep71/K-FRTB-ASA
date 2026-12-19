@@ -3652,19 +3652,20 @@ Private Sub BuildOutputSheets()
 '
 ' BEHAVIOR
 '   For each sheet: writes the frame with its title and subtitle, sets the column widths and
-'   writes the output placeholder.
+'   writes the output placeholder. Then shows the state of the outputs as NONE (#596).
 '
 ' ERROR POLICY
 '   Formatting is best effort inside the helpers; the text writes raise normally.
 '
 ' DEPENDENCIES
-'   ApplyFrame, SetWidths; WriteOutputPlaceholder (CORE_Sheet).
+'   ApplyFrame, SetWidths; WriteOutputPlaceholder (CORE_Sheet); WriteRunFingerprint,
+'   WriteOutputsState (CORE_Output).
 '
 ' NOTES
 '   None
 '
 ' UPDATED
-'   2026-12-12
+'   2026-12-18
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -3738,6 +3739,13 @@ Private Sub BuildOutputSheets()
             "Code, Field and Origin the rule, the input column and the part of the run.", LAYOUT_FIRST_COL + LOG_COLUMNS
         SetWidths OutputSheet, Array(9, 24, 110, 7, 24, 28, 16, 9)
         WriteOutputPlaceholder OutputSheet
+
+'------------------------------------------------------------------------------
+' WRITE THE STATE OF THE OUTPUTS
+'------------------------------------------------------------------------------
+    'No result yet: no fingerprint, and NONE on Results and Out_Summary (#596)
+        WriteRunFingerprint vbNullString
+        WriteOutputsState OUTPUTS_NONE
 
 End Sub
 

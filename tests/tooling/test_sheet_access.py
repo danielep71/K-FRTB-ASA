@@ -294,8 +294,10 @@ class RepositoryTests(unittest.TestCase):
         self.assertIn("CORE_Input.ShownFlag", access.calls["CORE_Input.ReadInputRows"])
         self.assertIn(".Text", access.names["CORE_Input.ShownFlag"])
         readers = {key for key, called in access.calls.items() if "CORE_Input.ReadInputRows" in called}
-        # The validation of the staged rows reads the input sheets for its fingerprint alone (#527)
-        self.assertEqual(readers, {"M_Main.ExecuteRun", "M_Main.ExecuteValidation", "CORE_Staging.ValidationFingerprint"})
+        # The validation of the staged rows reads the input sheets for its fingerprint alone (#527), and
+        # the state of the outputs for the fingerprint of the run (#596)
+        self.assertEqual(readers, {"M_Main.ExecuteRun", "M_Main.ExecuteValidation",
+                                   "CORE_Staging.ValidationFingerprint", "CORE_Staging.RunFingerprint"})
 
     def test_the_sensitivities_keep_their_rows_and_the_output_layer_writes_them(self) -> None:
         loaded = sheet_access.load(ROOT)
@@ -337,10 +339,10 @@ class RepositoryTests(unittest.TestCase):
         # The input layer reads the tables, and the run and the two validations alone ask for them;
         # the validation of the staged rows also reads them for its fingerprint (#527). The build
         # copies them to the hidden sheet Delivered, and the run and Validate inputs compare them with
-        # those copies (#534)
+        # those copies (#534). The state of the outputs reads them for the fingerprint of the run (#596)
         self.assertIn("CORE_Input.ReadParameterTables", access.reaching)
         runners = {"M_Main.ExecuteRun", "M_Main.ExecuteValidation", "CORE_Staging.ParameterProblem"}
-        fingerprint = {"CORE_Staging.ValidationFingerprint"}
+        fingerprint = {"CORE_Staging.ValidationFingerprint", "M_Main.OutputsState"}
         build = {"M_Setup.WriteDeliveredParameters"}
         compared = {"M_Main.ExecuteRun", "M_Main.ExecuteValidation"}
         for name, callers in (("CORE_Input.ReadParameterTables", runners | fingerprint | build),

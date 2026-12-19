@@ -7,6 +7,12 @@ Unreleased describe integrated work, not a published version.
 
 ### Added
 
+- The state of the outputs (#596): `Results` I1 and `Out_Summary` E1 show `Outputs: CURRENT`
+  after a run, `Outputs: OUT OF DATE` once an input row, a setting or a parameter that the run
+  reads differs from it, and `Outputs: NONE` with no result. A run keeps a fingerprint of what it
+  read in a hidden cell of `Results`; Validate inputs, Load sample data, Reset parameters and
+  Export results compare it with the workbook, and Export results asks before it exports outputs
+  that are out of date. Descriptions and references of the tables are not part of it.
 - The user manual of 0.4.0, in pandoc Markdown, for someone who receives only the released
   workbook ([`docs/user-manual/v0.4.0/`](docs/user-manual/v0.4.0/README.md), #590). Its PDF is
   attached to the 0.4.0 release with a checksum file of its own; the tag does not hold it.

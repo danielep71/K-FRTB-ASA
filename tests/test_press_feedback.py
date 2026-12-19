@@ -9,6 +9,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import pytest
+
 from test_acceptance import EXCEL_ONLY, HOST_INDEPENDENT
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -184,3 +186,16 @@ def test_the_list_of_acceptance_checks_matches_the_source_and_the_header() -> No
     named = re.findall(r"(?:The|Runs the) (\w+(?:-\w+)?) (?:Check functions|checks in)", acceptance)
     assert len(named) == 3, named
     assert {WORDS[word.lower()] for word in named} == {len(declared)}
+
+
+def test_export_asks_before_it_exports_outputs_out_of_date() -> None:
+    # vbYesNo + vbExclamation + vbDefaultButton2 = 308, so No is the default; 6 is vbYes (#596)
+    body = statements(procedure("M_Main", "ExportResults"))
+    asked = body.index("If RefreshOutputsState() = OUTPUTS_OUT_OF_DATE Then")
+    assert '"Export them anyway?", 308, APP_NAME) <> 6 Then Exit Sub' in body[asked + 2]
+    assert asked < next(i for i, line in enumerate(body) if "ExportResultsTo(" in line)
+
+
+@pytest.mark.parametrize("name", ["ValidateInputs", "LoadSampleDataAsked", "ResetParametersAsked"])
+def test_the_commands_that_change_the_workbook_show_the_state_of_the_outputs(name: str) -> None:
+    assert statements(procedure("M_Main", name))[-1] == "RefreshOutputsState"

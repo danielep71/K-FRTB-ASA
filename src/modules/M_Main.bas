@@ -105,6 +105,9 @@ Option Explicit
 '   runs it. ShowMessageLater, ShowPendingMessage: the message box at the end
 '   of an operation, opened once the button macro has returned. Auto_Close,
 '   private, cancels that message when the workbook is closed before it opens.
+'   OutputsState: whether the outputs still match the inputs, settings and parameters
+'   (CURRENT, OUT OF DATE or NONE, #596). RefreshOutputsState: the same, shown on
+'   Results and Out_Summary.
 '
 ' STATE OWNERSHIP
 '   Each run captures the screen updating and calculation mode, changes them
@@ -521,19 +524,21 @@ Private Sub ClearResultSheets(ByVal resultsNote As String, ByVal isAlert As Bool
 ' BEHAVIOR
 '   For each of Out_RiskClass, Out_Buckets, Out_DRC, Out_Summary and Results
 '   that exists, clears the table
-'   area and writes the placeholder; Results gets resultsNote.
+'   area and writes the placeholder; Results gets resultsNote. Then drops the
+'   fingerprint of the last run and shows the outputs as NONE (#596).
 '
 ' ERROR POLICY
 '   None
 '
 ' DEPENDENCIES
-'   SheetExists, GetSheet, ClearTableArea, WriteOutputPlaceholder (CORE_Sheet).
+'   SheetExists, GetSheet, ClearTableArea, WriteOutputPlaceholder (CORE_Sheet);
+'   WriteRunFingerprint, WriteOutputsState (CORE_Output).
 '
 ' NOTES
 '   None
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-18
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -561,6 +566,9 @@ Private Sub ClearResultSheets(ByVal resultsNote As String, ByVal isAlert As Bool
                 End If
             End If
         Next SheetIndex
+    'No result: drop the fingerprint of the last run and show NONE (#596)
+        If SheetExists(SH_RESULTS) Then WriteRunFingerprint vbNullString
+        WriteOutputsState OUTPUTS_NONE
 
 End Sub
 
@@ -1589,19 +1597,21 @@ Public Sub ValidateInputs()
 '
 ' BEHAVIOR
 '   Runs ExecuteValidation and shows the error and warning counts, or the error that
-'   stopped the validation.
+'   stopped the validation, then shows the state of the outputs (RefreshOutputsState,
+'   #596).
 '
 ' ERROR POLICY
 '   Does not raise: an error is logged and shown in a message box.
 '
 ' DEPENDENCIES
-'   ExecuteValidation, LogErrorCount, LogWarningCount, APP_NAME.
+'   ExecuteValidation, LogErrorCount, LogWarningCount, RefreshOutputsState, APP_NAME.
 '
 ' NOTES
-'   Results and the Out sheets are left as they are; only Log is rewritten.
+'   Results and the Out sheets are left as they are; only Log and the state of the
+'   outputs are rewritten.
 '
 ' UPDATED
-'   2026-12-04
+'   2026-12-18
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1620,6 +1630,8 @@ Public Sub ValidateInputs()
         Else
             MsgBox "Validation failed: " & mLastValidation, vbCritical, APP_NAME
         End If
+    'Show whether the outputs still match the inputs (#596)
+        RefreshOutputsState
 
 End Sub
 
@@ -1832,19 +1844,20 @@ Public Sub LoadSampleDataAsked()
 '   Nothing
 '
 ' BEHAVIOR
-'   Asks for a confirmation and runs LoadSampleData when it is given.
+'   Asks for a confirmation and, when it is given, runs LoadSampleData and shows the
+'   state of the outputs (RefreshOutputsState, #596).
 '
 ' ERROR POLICY
 '   Raises what LoadSampleData raises.
 '
 ' DEPENDENCIES
-'   LoadSampleData (M_Setup), APP_NAME.
+'   LoadSampleData (M_Setup), RefreshOutputsState, APP_NAME.
 '
 ' NOTES
 '   None
 '
 ' UPDATED
-'   2026-12-04
+'   2026-12-18
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1856,7 +1869,10 @@ Public Sub LoadSampleDataAsked()
 ' ASK AND RUN
 '------------------------------------------------------------------------------
     'Ask first: vbOKCancel + vbExclamation, and 1 is vbOK
-        If MsgBox("Load sample data replaces the rows of the six input sheets with the sample portfolio. Continue?", 49, APP_NAME) = 1 Then LoadSampleData
+        If MsgBox("Load sample data replaces the rows of the six input sheets with the sample portfolio. Continue?", 49, APP_NAME) <> 1 Then Exit Sub
+        LoadSampleData
+    'Show that the outputs no longer match the inputs (#596)
+        RefreshOutputsState
 
 End Sub
 
@@ -1983,13 +1999,14 @@ Public Sub ResetParametersAsked()
 '
 ' BEHAVIOR
 '   Asks for a confirmation that names what is rewritten, with Cancel as the default
-'   button, runs RestoreParameters when it is given and shows its note, if any (#598).
+'   button, runs RestoreParameters when it is given and shows its note, if any (#598),
+'   then the state of the outputs (RefreshOutputsState, #596).
 '
 ' ERROR POLICY
 '   Raises what RestoreParameters raises.
 '
 ' DEPENDENCIES
-'   RestoreParameters (M_Setup), APP_NAME.
+'   RestoreParameters (M_Setup), RefreshOutputsState, APP_NAME.
 '
 ' NOTES
 '   None
@@ -2014,6 +2031,8 @@ Public Sub ResetParametersAsked()
     'Restore and show the note, if any
         RestoreNote = RestoreParameters()
         If Len(RestoreNote) > 0 Then MsgBox RestoreNote, vbInformation, APP_NAME
+    'Show whether the outputs still match the parameters (#596)
+        RefreshOutputsState
 
 End Sub
 
@@ -2038,19 +2057,22 @@ Public Sub ExportResults()
 '   Nothing
 '
 ' BEHAVIOR
-'   Runs ExportResultsTo with DefaultExportPath and shows the path, or the error.
+'   Checks the state of the outputs and, when they are out of date, asks whether to
+'   export them anyway, with No as the default button (#596). Then runs
+'   ExportResultsTo with DefaultExportPath and shows the path, or the error.
 '
 ' ERROR POLICY
 '   Does not raise: an error is shown in a message box.
 '
 ' DEPENDENCIES
-'   ExportResultsTo, DefaultExportPath, APP_NAME.
+'   RefreshOutputsState, ExportResultsTo, DefaultExportPath, OUTPUTS_OUT_OF_DATE,
+'   APP_NAME.
 '
 ' NOTES
 '   Excel only: the export opens a new workbook.
 '
 ' UPDATED
-'   2026-12-04
+'   2026-12-18
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -2063,6 +2085,12 @@ Public Sub ExportResults()
 '------------------------------------------------------------------------------
 ' EXPORT
 '------------------------------------------------------------------------------
+    'Ask before exporting outputs that are out of date (#596): vbYesNo + vbExclamation +
+    'vbDefaultButton2, so No is the default, and 6 is vbYes
+        If RefreshOutputsState() = OUTPUTS_OUT_OF_DATE Then
+            If MsgBox("The outputs are out of date: an input, a setting or a parameter changed after the last run. " & _
+                "Export them anyway?", 308, APP_NAME) <> 6 Then Exit Sub
+        End If
     'Export and say where, or why not
         SavedPath = ExportResultsTo(DefaultExportPath())
         If SavedPath = vbNullString Then
@@ -4552,7 +4580,8 @@ Private Function ExecuteRun() As Boolean
 '     (WriteDrcSecOutput) after the securitization DRC, calculates the total
 '     (RunTotal), writes Out_Summary and Results (WriteSummaryOutput,
 '     WriteResultsOutput) and writes the lines of the log to the Log sheet
-'     (WriteLog)
+'     (WriteLog), then keeps the fingerprint of what the run read and shows the
+'     outputs as current (WriteRunFingerprint, WriteOutputsState, #596)
 '     - on an error, stores it in the status, logs it, writes the lines of the
 '     log and clears the result sheets again
 '     - closes the write window, restores the settings and marks the run idle
@@ -4574,7 +4603,7 @@ Private Function ExecuteRun() As Boolean
 '   that write is an error of the run.
 '
 ' UPDATED
-'   2026-12-17
+'   2026-12-18
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -4644,6 +4673,9 @@ Private Function ExecuteRun() As Boolean
             " warning(s)", findingCode:="RUN-FINISHED"
     'Write the lines of the log to the Log sheet
         WriteLog
+    'Keep the fingerprint of what the run read and show the outputs as current (#596)
+        WriteRunFingerprint RunFingerprint(ParameterTables, ParameterTableNames())
+        WriteOutputsState OUTPUTS_CURRENT
         mLastStatus = "OK"
 
 '------------------------------------------------------------------------------
@@ -4765,6 +4797,157 @@ End Sub
 '
 '------------------------------------------------------------------------------
 '
+
+Public Function OutputsState() As String
+
+'
+'------------------------------------------------------------------------------
+'                       TELL THE STATE OF THE OUTPUTS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns whether the outputs still match what the workbook holds now.
+'
+' WHY THIS EXISTS
+'   A change of an input, a setting or a parameter after a run leaves the outputs as
+'   they were; the state says so (#596).
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   OUTPUTS_CURRENT when the fingerprint of the workbook is the one the last run kept;
+'   OUTPUTS_OUT_OF_DATE when it differs, cannot be computed, or the outputs hold a
+'   result without a fingerprint; OUTPUTS_NONE with no result.
+'
+' BEHAVIOR
+'   Reads the fingerprint the last run kept. Without one, returns OUT OF DATE when
+'   Out_Summary still has a TOTAL, as in a workbook run before #596, and NONE otherwise.
+'   With one, reads the setting and parameter tables and compares RunFingerprint.
+'
+' ERROR POLICY
+'   Does not raise: an error is OUT OF DATE.
+'
+' DEPENDENCIES
+'   StoredRunFingerprint (CORE_Output); RunFingerprint (CORE_Staging);
+'   ReadParameterTables (CORE_Input); ParameterTableNames (CORE_Params);
+'   OutSummaryValue; OUTPUTS_* (CORE_Config).
+'
+' NOTES
+'   It reads every input row and table once, so it runs on a command or when an output
+'   sheet is shown, not on every change of a cell.
+'
+' UPDATED
+'   2026-12-18
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.OutputsState"
+
+    Dim Stored                  As String       'Fingerprint the last run kept
+    Dim Total                   As Variant      'TOTAL of Out_Summary
+
+'------------------------------------------------------------------------------
+' COMPARE
+'------------------------------------------------------------------------------
+    'Treat any error as out of date
+        On Error GoTo Failed
+    'Without a fingerprint, a total left on Out_Summary cannot be trusted
+        Stored = StoredRunFingerprint()
+        If Len(Stored) = 0 Then
+            Total = OutSummaryValue("TOTAL")
+            If IsNumeric(Total) And Not IsEmpty(Total) Then
+                OutputsState = OUTPUTS_OUT_OF_DATE
+            Else
+                OutputsState = OUTPUTS_NONE
+            End If
+            Exit Function
+        End If
+    'Compare the fingerprint of the workbook with the one of the run
+        If RunFingerprint(ReadParameterTables(ParameterTableNames()), ParameterTableNames()) = Stored Then
+            OutputsState = OUTPUTS_CURRENT
+        Else
+            OutputsState = OUTPUTS_OUT_OF_DATE
+        End If
+        Exit Function
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+Failed:
+    'An error is out of date
+        OutputsState = OUTPUTS_OUT_OF_DATE
+
+End Function
+
+Public Function RefreshOutputsState() As String
+
+'
+'------------------------------------------------------------------------------
+'                     CHECK AND SHOW THE STATE OF THE OUTPUTS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Checks the state of the outputs and shows it on Results and Out_Summary.
+'
+' WHY THIS EXISTS
+'   The commands that change inputs or parameters and Export results show the state as
+'   it is now (#596).
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   The state: OUTPUTS_CURRENT, OUTPUTS_OUT_OF_DATE or OUTPUTS_NONE.
+'
+' BEHAVIOR
+'   While a run or a command holds the workbook, returns the state shown without a
+'   check. Otherwise runs OutputsState and, when it differs from the state shown, writes
+'   it in a write window.
+'
+' ERROR POLICY
+'   Does not raise: an error of the write leaves the state shown as it was.
+'
+' DEPENDENCIES
+'   OutputsState; ShownOutputsState, WriteOutputsState (CORE_Output); BeginWrite,
+'   EndWrite (CORE_Sheet); mBusy.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-18
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.RefreshOutputsState"
+
+    Dim State                   As String       'State of the outputs now
+
+'------------------------------------------------------------------------------
+' CHECK AND WRITE
+'------------------------------------------------------------------------------
+    'Leave a busy workbook alone
+        If mBusy Then
+            RefreshOutputsState = ShownOutputsState()
+            Exit Function
+        End If
+    'Check the state and write it when it changed
+        State = OutputsState()
+        If State <> ShownOutputsState() Then
+            On Error Resume Next
+            BeginWrite
+            If Err.Number = 0 Then
+                WriteOutputsState State
+                EndWrite
+            End If
+            On Error GoTo 0
+        End If
+        RefreshOutputsState = State
+
+End Function
 
 Public Function OutSummaryValue(ByVal item As String) As Variant
 
