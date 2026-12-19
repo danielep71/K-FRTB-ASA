@@ -196,6 +196,15 @@ def test_export_asks_before_it_exports_outputs_out_of_date() -> None:
     assert asked < next(i for i, line in enumerate(body) if "ExportResultsTo(" in line)
 
 
+@pytest.mark.parametrize("name", ["ClearInputsAsked", "ClearPortfolioDataAsked", "ResetParametersAsked"])
+def test_the_commands_that_delete_data_ask_with_cancel_as_the_default(name: str) -> None:
+    # vbOKCancel + vbExclamation + vbDefaultButton2 = 305, so Cancel is the default; 1 is vbOK (#598, #599)
+    joined = " ".join(statements(procedure("M_Main", name))).replace(" _ ", " ")
+    asked = re.findall(r"If MsgBox\(.*?Then \w+", joined)
+    assert len(asked) == 1
+    assert re.search(r", 305, APP_NAME\) (= 1|<> 1) Then ", asked[0]), asked[0]
+
+
 @pytest.mark.parametrize("name", ["ValidateInputs", "LoadSampleDataAsked", "ResetParametersAsked"])
 def test_the_commands_that_change_the_workbook_show_the_state_of_the_outputs(name: str) -> None:
     assert statements(procedure("M_Main", name))[-1] == "RefreshOutputsState"

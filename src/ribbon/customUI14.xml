@@ -21,11 +21,15 @@
           <button id="btnSample" label="Load sample data" size="large" image="sample"
                   onAction="Ribbon_LoadSample" getEnabled="Ribbon_IsIdle"
                   screentip="Load sample data"
-                  supertip="After a confirmation, replaces the rows of the five input sheets with the sample portfolio."/>
+                  supertip="After a confirmation, replaces the rows of the six input sheets with the sample portfolio."/>
           <button id="btnClearInputs" label="Clear inputs" size="large" image="clearinputs"
                   onAction="Ribbon_ClearInputs" getEnabled="Ribbon_IsIdle"
                   screentip="Clear inputs"
-                  supertip="After a confirmation, deletes every row of the five input sheets and empties Results, the Out sheets and Log; settings and parameters stay."/>
+                  supertip="After a confirmation, deletes every row of the six input sheets and empties Results, the Out sheets and Log; the Import_ sheets, settings and parameters stay."/>
+          <button id="btnClearPortfolio" label="Clear portfolio data" size="large" image="clearportfolio"
+                  onAction="Ribbon_ClearPortfolio" getEnabled="Ribbon_IsIdle"
+                  screentip="Clear portfolio data"
+                  supertip="After a confirmation, deletes every row of the input and Import_ sheets, empties Results, the Out sheets and Log and removes the last regression test from Test_Expected, so that the workbook can be passed on; settings and parameters stay."/>
           <button id="btnReset" label="Reset parameters" size="large" image="reset"
                   onAction="Ribbon_ResetParams" getEnabled="Ribbon_IsIdle"
                   screentip="Reset parameters"

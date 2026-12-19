@@ -50,6 +50,8 @@ Option Explicit
 '   with the delivered values; RestoreParameters returns a note for the person.
 '   LoadSampleData: rewrite the In_* sheets with the sample portfolio.
 '   ClearInputData: empty the data rows of the In_* sheets.
+'   ClearTestActuals: write Test_Expected again without the comparison of the last
+'   regression test (#599).
 '   SetNavigationVisible, NavigationVisible: show, hide and read the navigation bar, for the
 '   ribbon's toggle.
 '   RemoveSheetShapes: delete every shape of every sheet, for the build script's template.
@@ -71,7 +73,7 @@ Option Explicit
 '   them against the regulation that applies to you before relying on any result.
 '
 ' UPDATED
-'   2026-12-17
+'   2026-12-19
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -757,6 +759,82 @@ Public Sub ClearInputData()
 '------------------------------------------------------------------------------
     'Rebuild the input sheets and write no record
         RebuildInputSheets False
+
+End Sub
+
+Public Sub ClearTestActuals()
+
+'
+'------------------------------------------------------------------------------
+'                  WRITE TEST_EXPECTED AGAIN WITHOUT A COMPARISON
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Writes the Test_Expected sheet as a new workbook has it: the expected values,
+'   without the Actual, AbsDiff and Status of a regression test or its result line.
+'
+' WHY THIS EXISTS
+'   The regression test of the development workbook writes the results of the last
+'   run next to the expected values; after a run of a bank's own portfolio they
+'   are values of that portfolio, which Clear portfolio data removes (#599).
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Inside a write window and with alerts off, writes the sheet again
+'   (WriteExpectedResults).
+'
+' ERROR POLICY
+'   An error of the write is captured, alerts and the write window are restored,
+'   then the same number, source and description are raised again.
+'
+' DEPENDENCIES
+'   WriteExpectedResults, SetAlerts; BeginWrite, EndWrite (CORE_Sheet).
+'
+' NOTES
+'   The expected values are those of the sample portfolio, delivered with the
+'   workbook; they hold no data of the portfolio in the input sheets.
+'
+' UPDATED
+'   2026-12-19
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Setup.ClearTestActuals"
+
+    Dim ErrorNumber             As Long         'Captured error number
+    Dim ErrorSource             As String       'Captured error source
+    Dim ErrorDescription        As String       'Captured error description
+
+'------------------------------------------------------------------------------
+' WRITE THE SHEET
+'------------------------------------------------------------------------------
+    'Open the write window
+        BeginWrite
+    'Write the sheet with alerts off
+        On Error Resume Next
+        SetAlerts False
+        WriteExpectedResults
+        ErrorNumber = Err.Number
+        ErrorSource = Err.Source
+        ErrorDescription = Err.Description
+
+'------------------------------------------------------------------------------
+' RESTORE AND RAISE
+'------------------------------------------------------------------------------
+    'Turn alerts back on
+        SetAlerts True
+    'Restore normal error handling
+        On Error GoTo 0
+    'Close the write window
+        EndWrite
+    'Raise the error of the write again
+        If ErrorNumber <> 0 Then Err.Raise ErrorNumber, ErrorSource, ErrorDescription
 
 End Sub
 

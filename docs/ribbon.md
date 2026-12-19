@@ -4,8 +4,8 @@ Every workbook has an **FRTB-ASA** ribbon tab (#353, #346): the commands of the
 sheet buttons, and the commands the reference template has on its tab that this
 workbook can offer, **Validate inputs**, **Load sample data**, **Reset
 parameters**, **Export results** and a **Go to** menu of every sheet, and
-**Clear inputs** (#516), and a **CSV import** group (#529). The
-buttons stay on the sheets, so a workbook still works where a policy removes
+**Clear inputs** (#516), **Clear portfolio data** (#599), and a **CSV import**
+group (#529). The buttons stay on the sheets, so a workbook still works where a policy removes
 custom UI. The committed template carries the part (`tools/ribbon_template.py`
 writes it when `tools/build_template.py` builds the template), and Excel's
 object model saves no custom UI part of its own, so `tools\Build-Workbook.ps1`
@@ -27,6 +27,7 @@ the custom UI part, this table and `M_Main` disagree.
 | Clear outputs | `btnClear` | button | `Ribbon_Clear` | `ClearOutputs` | while idle (`Ribbon_IsIdle`) | Clear outputs |
 | Load sample data | `btnSample` | button | `Ribbon_LoadSample` | `LoadSampleDataAsked` | while idle (`Ribbon_IsIdle`) | Load sample data |
 | Clear inputs | `btnClearInputs` | button | `Ribbon_ClearInputs` | `ClearInputsAsked` | while idle (`Ribbon_IsIdle`) | Clear inputs |
+| Clear portfolio data | `btnClearPortfolio` | button | `Ribbon_ClearPortfolio` | `ClearPortfolioDataAsked` | while idle (`Ribbon_IsIdle`) | Clear portfolio data |
 | Reset parameters | `btnReset` | button | `Ribbon_ResetParams` | `ResetParametersAsked` | while idle (`Ribbon_IsIdle`) | Reset parameters |
 | Validate staging | `btnValidateStaging` | button | `Ribbon_ValidateStaging` | `ValidateStaging` | while idle and an `Import_` sheet holds rows (`Ribbon_CanValidateStaging`) | Validate staging |
 | Commit import | `btnCommitImport` | button | `Ribbon_CommitImport` | `CommitStaging` | while idle and every `Import_` sheet with rows is `VALID` (`Ribbon_CanCommit`) | Commit import |
@@ -58,15 +59,27 @@ What the new commands do:
   and then run `M_Setup.LoadSampleData` or `M_Setup.RestoreParameters`. The
   confirmation of **Reset parameters** names the `P_*` sheets and the settings
   of `Control` and has **Cancel** as its default button (#598).
-- **Clear inputs** (`ClearInputsAsked`, #516) asks first and then runs
-  `ClearInputs`: `M_Setup.ClearInputData` rebuilds the six input sheets
-  without a row, so every row below the headers goes, also below the 200
-  pre-formatted rows, and the headers, their notes, the formats and the data
-  validation are as in a new workbook; then the outputs are emptied as
+- **Clear inputs** (`ClearInputsAsked`, #516) asks first, with **Cancel** as
+  the default button (#599), and then runs `ClearInputs`:
+  `M_Setup.ClearInputData` rebuilds the six input sheets without a row, so
+  every row below the headers goes, also below the 200 pre-formatted rows,
+  and the headers, their notes, the formats and the data validation are as in
+  a new workbook; then the outputs are emptied as
   **Clear outputs** does, because their results belong to rows that are gone.
   `Control` and the `P_*` sheets are not touched. A portfolio of one's own
   starts here: a sample row left on a sheet is valid input, and a run adds it
-  to the result. **Load sample data** brings the sample back.
+  to the result. **Load sample data** brings the sample back. The `Import_`
+  sheets keep their staged rows, so that a staged file can still be committed.
+- **Clear portfolio data** (`ClearPortfolioDataAsked`, #599) asks first, with
+  **Cancel** as the default button, and then runs `ClearPortfolioData`, which
+  empties every place where the workbook keeps rows of the portfolio: the six
+  input sheets as **Clear inputs** does, the six `Import_` sheets with the file
+  name, time, count and fingerprints of their block (`CORE_Staging.ClearStaging`),
+  a CSV file still read in memory, the `Actual`, `AbsDiff` and `Status` columns
+  of `Test_Expected` with its result line (`M_Setup.ClearTestActuals`), and the
+  outputs and `Log` as **Clear outputs** does. `Control` and the `P_*` sheets
+  are not touched. It is the command to run before a workbook is passed on
+  ([portfolio data in the workbook](workbook-guide.md#portfolio-data-in-the-workbook)).
 - **Export results** (`ExportResults`) copies `Results`, the `Out_*` sheets and
   `Log`, from column B, as values with their formats and column widths, into a
   new macro-free workbook named `K-FRTB-ASA results YYYY-MM-DD HHMMSS.xlsx`
@@ -134,6 +147,7 @@ disagree.
 | `btnClear` | `clear` | an eraser over a line | `clear.svg`, `clear.png` |
 | `btnSample` | `sample` | a table | `sample.svg`, `sample.png` |
 | `btnClearInputs` | `clearinputs` | a table with a cross in its rows | `clearinputs.svg`, `clearinputs.png` |
+| `btnClearPortfolio` | `clearportfolio` | a briefcase with a cross | `clearportfolio.svg`, `clearportfolio.png` |
 | `btnReset` | `reset` | a circular arrow | `reset.svg`, `reset.png` |
 | `mnuImport` | `import` | an arrow into a tray | `import.svg`, `import.png` |
 | `btnValidateStaging` | `validatestaging` | a table with a tick below it | `validatestaging.svg`, `validatestaging.png` |
@@ -213,7 +227,7 @@ runs most of this itself, in a stage after the builds:
 | --- | --- |
 | `BUILD_RIBBON` | `Build-Workbook.ps1 -Ribbon -RunTests` exits 0, and the file carries the part with the control ids of `src\ribbon\customUI14.xml`, its icons, the relationship and the VBA project |
 | `RIBBON_CALLBACKS` | In Excel, `Ribbon_ToggleNav` hides and shows the navigation bar and `Ribbon_Clear` changes `Results`; the callbacks ignore their control, so the check passes the workbook in its place |
-| `RIBBON_COMMANDS` | In Excel, `ValidateInputs_Silent` ends the `Log` with `RUN-VALIDATION-FINISHED` and leaves `Results` as it was, `ExportResultsTo` writes the file it is given, `GoToSheet` opens `P_COM`, and `ClearInputs` leaves the six input sheets with their headers and no row and `Results` without figures, after which `LoadSampleData` and a run give the sample total again; the three commands that ask first need a person |
+| `RIBBON_COMMANDS` | In Excel, `ValidateInputs_Silent` ends the `Log` with `RUN-VALIDATION-FINISHED` and leaves `Results` as it was, `ExportResultsTo` writes the file it is given, `GoToSheet` opens `P_COM`, and `ClearInputs` leaves the six input sheets with their headers and no row and `Results` without figures, after which `LoadSampleData` and a run give the sample total again; the commands that ask first need a person |
 | `RIBBON_KEPT_BY_EXCEL` | After Excel opened and saved the workbook, the file still carries the part, its icons, its relationship and the VBA project |
 | `RIBBON_ROUND_TRIP` | The exported modules of the workbook with the tab equal the source |
 | `RIBBON_SYNC` | The modules synchronize into a copy, and the part is still there |

@@ -347,8 +347,8 @@ regression test** on `Control`; **Run FRTB-ASA** and **Clear outputs** on
 and the one of `Control` in the development workbook only (#597);
 **Import Delta file** (and so on for each kind), **Validate staging** and
 **Commit import** on each staging sheet ([CSV import](#-csv-import)). `Load sample
-data`, `Clear inputs` and `Reset parameters` have no button, because each
-overwrites or deletes what you typed; run them from the ribbon tab or the macro list. `NAVIGATION` also counts the buttons of
+data`, `Clear inputs`, `Clear portfolio data` and `Reset parameters` have no
+button, because each overwrites or deletes what you typed; run them from the ribbon tab or the macro list. `NAVIGATION` also counts the buttons of
 every sheet and toggles the bar to read where they sit.
 
 A click shows the button pressed before its macro starts (#436): the button, or
@@ -371,7 +371,10 @@ Every workbook has an **FRTB-ASA** tab: the template carries it and
 **Run** (**Run FRTB-ASA**, **Validate inputs**, which lists the findings on
 `Log` without calculating, and **Clear outputs**); **Data** (**Load sample
 data**, **Clear inputs**, which deletes every row of the six input sheets and
-empties the outputs, and **Reset parameters**, each after a confirmation); **Results**
+empties the outputs, **Clear portfolio data**, which also empties the `Import_`
+sheets and the comparison on `Test_Expected`
+([portfolio data in the workbook](#portfolio-data-in-the-workbook)), and
+**Reset parameters**, each after a confirmation); **Results**
 (**Export results**, a new macro-free workbook with `Results`, the `Out_*`
 sheets and `Log` next to this one, after a question when the outputs are
 [out of date](#the-state-of-the-outputs)); **Test** (**Run regression test**, shown only
@@ -541,8 +544,8 @@ therefore show the state of the outputs (#596):
   parameter differs from that run. Only what the run reads counts: the
   descriptions and references of the tables do not, and a change undone is
   current again;
-* `Outputs: NONE` in a new workbook, after **Clear outputs**, **Clear inputs**
-  or a run that stops.
+* `Outputs: NONE` in a new workbook, after **Clear outputs**, **Clear inputs**,
+  **Clear portfolio data** or a run that stops.
 
 A run keeps a fingerprint of what it read in a hidden cell, D1 of `Results`.
 **Validate inputs**, **Load sample data**, **Reset parameters** and **Export
@@ -627,6 +630,53 @@ you type: after an edit, **Commit import** stays enabled until you click it,
 and the commit then finds the change and asks for a new validation. The sheet
 buttons are always there; they refuse with a message when their step cannot
 run.
+
+<a id="portfolio-data-in-the-workbook"></a>
+
+## 🔐 Portfolio data in the workbook
+
+A workbook with a bank's own portfolio holds confidential data: positions,
+sensitivities, issuers, obligors and the capital requirement they give. The
+workbook makes no network call and sends nothing anywhere; the data stays in
+the file and in the files it writes. These are the places that can hold it:
+
+| Where | What it holds | Emptied by |
+| --- | --- | --- |
+| `In_Delta`, `In_Vega`, `In_Curvature`, `In_DRC`, `In_DRC_SEC`, `In_RRAO` | The rows of the portfolio, typed, pasted or committed | **Clear inputs**, **Clear portfolio data** |
+| `Import_*` sheets | The staged rows of a CSV file and, in the block above them, the name of the file (without its folder), the time of the load, the count of rows and the fingerprints | **Clear portfolio data** |
+| `Results`, `Out_Summary`, `Out_RiskClass`, `Out_Buckets` | The capital requirement and its parts, by risk class and bucket; D1 of `Results` keeps the fingerprint of what the run read, a hash from which the rows cannot be read back | **Clear outputs**, **Clear inputs**, **Clear portfolio data** |
+| `Out_DRC`, `Out_DRC_SEC` | The default risk by obligor, and by portfolio, pool and tranche | the same |
+| `Log` | The findings of a run or a validation, with the sheet and row they name and, for many, the value they found | the same |
+| `Test_Expected` | In the development workbook, the `Actual`, `AbsDiff` and `Status` of the last **Run regression test**, which are results of the portfolio in the workbook when it was not the sample | **Clear portfolio data** |
+| An export of the results | `K-FRTB-ASA results YYYY-MM-DD HHMMSS.xlsx`, written next to the workbook by **Export results**, with `Results`, the `Out_*` sheets and `Log`, D1 included | Delete the file |
+| The CSV files | The files that **Import CSV** read; the workbook only reads them | Delete the files |
+
+`Control` and the `P_*` sheets hold the settings and the parameters, not rows
+of the portfolio; a multiplier or a parameter set by the bank may still be
+something it does not share. **Reset parameters** writes them as delivered
+([restore the delivered values](#restore-the-delivered-values)). Excel keeps
+its own traces outside the workbook, such as AutoRecover copies, the list of
+recent files and the properties of the file (**File > Info**); they are
+Excel's, not the workbook's.
+
+**Clear portfolio data** (`M_Main.ClearPortfolioDataAsked`, #599) asks first,
+with **Cancel** as the default button, and then empties every place of the
+table that is inside the workbook: the input sheets as **Clear inputs** does,
+every `Import_` sheet with its block, which goes back to `EMPTY`, a CSV file
+still read in memory, the comparison on `Test_Expected`, and the outputs and
+`Log` as **Clear outputs** does. The settings and the parameters stay. It
+cannot be undone, so to pass on a workbook without its data:
+
+1. Save the workbook.
+2. Make the copy to pass on with **File > Save As** under a new name.
+3. In the copy, run **Clear portfolio data**, and **Reset parameters** too if
+   the parameters should go back to the delivered ones.
+4. Save the copy, and pass on only that file: not an export of the results nor
+   a CSV file.
+
+The same applies to a workbook attached to an issue or a question: the issue
+forms ask for no data of a portfolio, only for what reproduces the case, such
+as the sample portfolio or rows with made-up values.
 
 ## 🔁 Changing the VBA
 
