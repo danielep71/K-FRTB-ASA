@@ -13,7 +13,8 @@
 
     The script also writes export-manifest.json into the folder: the file name
     and SHA-256 of the workbook, hashed before it is opened and again after it
-    is closed, and the VB_Name, file, component type and SHA-256 of every
+    is closed, the name of its workbook module, and the VB_Name, file,
+    component type and SHA-256 of every
     exported component, a form's .frx included. compare_vba_export.py --workbook checks the workbook
     and the files against it. The manifest is a record, not a signature.
 
@@ -70,6 +71,32 @@ function Get-ExportExtension {
     return $null
 }
 
+function Get-WorkbookModuleName {
+    # The name of the workbook module, whose code handles the workbook's events
+    # (#596), or $null when the project does not tell it. The name is the
+    # workbook's code name, which Excel localizes; a new workbook can report an
+    # empty code name, so the document module that no sheet owns is the
+    # workbook module then.
+    param([Parameter(Mandatory = $true)]$Workbook)
+
+    $sheetNames = @(foreach ($sheet in $Workbook.Sheets) { [string]$sheet.CodeName })
+    $codeName = [string]$Workbook.CodeName
+    $found = @(foreach ($component in $Workbook.VBProject.VBComponents) {
+            if ([int]$component.Type -ne 100) { continue }
+            $name = [string]$component.Name
+            if ($codeName) {
+                if ($name -eq $codeName) { $name }
+            } elseif ($sheetNames -notcontains $name) {
+                $name
+            }
+        })
+    if ($found.Count -ne 1) {
+        Write-Warning "Cannot tell the workbook module ($($found.Count) candidates); the manifest leaves it out."
+        return $null
+    }
+    return $found[0]
+}
+
 $excel = $null
 $workbook = $null
 
@@ -103,6 +130,7 @@ try {
             'and make sure the VBA project is not password-locked.')
     }
 
+    $workbookModule = Get-WorkbookModuleName -Workbook $workbook
     $count = 0
     $components = New-Object System.Collections.Generic.List[object]
     foreach ($component in $vbProject.VBComponents) {
@@ -144,12 +172,18 @@ try {
         throw "The workbook changed while it was exported: $workbookFullPath. Export it again."
     }
 
+    $workbookRecord = [ordered]@{
+        file   = [System.IO.Path]::GetFileName($workbookFullPath)
+        sha256 = $workbookHash
+    }
+    # The workbook module: the comparison requires the code of
+    # src\document\ThisWorkbook.cls there and nowhere else (#596).
+    if ($workbookModule) {
+        $workbookRecord['module'] = $workbookModule
+    }
     $manifest = [ordered]@{
         format     = $exportFormat
-        workbook   = [ordered]@{
-            file   = [System.IO.Path]::GetFileName($workbookFullPath)
-            sha256 = $workbookHash
-        }
+        workbook   = $workbookRecord
         components = $components.ToArray()
     }
     [System.IO.File]::WriteAllText(

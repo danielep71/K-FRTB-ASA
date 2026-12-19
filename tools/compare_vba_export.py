@@ -12,8 +12,14 @@ commit, which is read from Git, not from the working tree. The comparison
 ignores line endings, trailing blank lines, and the letter case of code
 outside string literals and comments: VBA names are case-insensitive, and
 the VBE re-cases identifiers on import. The re-cased lines are counted.
-Document modules (ThisWorkbook and the sheets) are not part of the source.
-They must hold no code beyond Option lines. Everything else must match. The
+Document modules (ThisWorkbook and the sheets) are not standard modules. A
+sheet module must hold no code beyond Option lines. The workbook module holds
+the code of src/document/ThisWorkbook.cls (#596), compared without Option and
+blank lines; the other document modules hold none. Only the workbook module
+handles the workbook's events, so the exporter records its name in
+export-manifest.json (workbook.module), and the code in any other document
+module fails. A commit without that file expects no code in any document module.
+Everything else must match. The
 VBE's Export leaves the VB_Base attribute out of a document module, so the
 tool takes the component type the exporter records in export-manifest.json
 (100, a document module) and accepts a VB_Base line as well.
@@ -56,6 +62,7 @@ EXPORT_MANIFEST = "export-manifest.json"
 EXPORT_FORMAT = "k-frtb-sa-vba-export-1"
 VBA_PROJECT_PART = "xl/vbaProject.bin"
 TEMPLATE = "src/workbook/FRTB_Template.xlsx"
+WORKBOOK_CODE = "src/document/ThisWorkbook.cls"
 VBA_ENCODING = "cp1252"
 SUFFIXES = (".bas", ".cls", ".frm")
 # A form's binary properties, which the VBE exports beside its .frm: not
@@ -68,6 +75,9 @@ VB_NAME = re.compile(r'^Attribute VB_Name = "([^"]+)"$')
 # its VB_Base attribute; an ordinary class module has no VB_Base. The VBE's
 # Export omits the line, so an export is read with its manifest's types.
 DOCUMENT_BASE = re.compile(r'^Attribute VB_Base = "0\{0002082[01]-|^Attribute VB_Base = "0\{00020819-')
+# The Workbook class alone: the base of the workbook module, whose code
+# handles the workbook's events (#596).
+WORKBOOK_BASE = re.compile(r'^Attribute VB_Base = "0\{00020819-')
 REM = re.compile(r"rem(?=\s|$)", re.IGNORECASE)
 # Lines the VBE writes before the code of a class or form: the VERSION line,
 # the BEGIN ... END property block and the Attribute lines.
@@ -84,6 +94,10 @@ class Component:
     @property
     def document(self) -> bool:
         return any(DOCUMENT_BASE.match(line) for line in self.attributes)
+
+    @property
+    def workbook(self) -> bool:
+        return any(WORKBOOK_BASE.match(line) for line in self.attributes)
 
 
 def parse(raw: bytes, label: str) -> Component:
@@ -170,6 +184,19 @@ def expected_components(root: Path, sha: str, mode: str) -> dict[str, tuple[str,
     return expected
 
 
+def code_lines(body: tuple[str, ...] | list[str]) -> list[str]:
+    """The lines of a module that are code: no Option line and no blank line, case folded."""
+    return [fold_case(line) for line in body if line.strip() and not OPTION_LINE.match(line)]
+
+
+def workbook_code(root: Path, sha: str) -> list[str] | None:
+    """The code of the workbook module at ``sha``, or None when the commit has none."""
+    if git(root, "cat-file", "-e", f"{sha}:{WORKBOOK_CODE}").returncode != 0:
+        return None
+    text = committed(root, sha, WORKBOOK_CODE).decode(VBA_ENCODING)
+    return code_lines(text.replace("\r\n", "\n").replace("\r", "\n").split("\n"))
+
+
 def exported_components(folder: Path) -> dict[str, tuple[str, Component]]:
     exported: dict[str, tuple[str, Component]] = {}
     for path in sorted(folder.iterdir()):
@@ -195,21 +222,48 @@ def first_difference(source: tuple[str, ...], export: tuple[str, ...]) -> str:
 
 def compare(expected: dict[str, tuple[str, Component]],
             exported: dict[str, tuple[str, Component]],
-            documents: frozenset[str] = frozenset()) -> tuple[list[str], int]:
+            documents: frozenset[str] = frozenset(),
+            workbook: list[str] | None = None,
+            workbook_module: str | None = None) -> tuple[list[str], int]:
     """The differences between the source and the export, empty when they
     match, and the number of lines that differ only in letter case.
 
     ``documents`` holds the lower-case file names the manifest records as
     document modules. Such a module must still hold no code, so a wrong type
-    in the manifest cannot hide code from the comparison."""
+    in the manifest cannot hide code from the comparison. ``workbook`` is the
+    code of the workbook module (``code_lines``); None when the source has
+    none. Only the workbook module handles the workbook's events, so the
+    code counts only there: in the module the manifest names
+    (``workbook_module``), or in the one whose VB_Base is the Workbook class.
+    In a sheet module the same code never runs."""
     findings = [f"missing from the export: {expected[key][1].name} ({expected[key][0]})"
                 for key in sorted(set(expected) - set(exported))]
+    holders: list[str] = []
+    named = False  # whether the export tells which module is the workbook module
     for key in sorted(set(exported) - set(expected)):
         file, component = exported[key]
         if not (component.document or file.lower() in documents):
             findings.append(f"not in the source for this mode: {component.name} ({file})")
-        elif any(line.strip() and not OPTION_LINE.match(line) for line in component.body):
+            continue
+        is_workbook = component.workbook or (
+            workbook_module is not None and component.name.lower() == workbook_module.lower())
+        named = named or is_workbook
+        code = code_lines(component.body)
+        if not code:
+            continue
+        if workbook and code == workbook and is_workbook:
+            holders.append(f"{component.name} ({file})")
+        elif workbook and code == workbook:
+            findings.append(f"document module {component.name} ({file}) holds the code of {WORKBOOK_CODE} "
+                            f"but is not the workbook module, so its events never run")
+        else:
             findings.append(f"document module {component.name} ({file}) holds code that is not in the source")
+    if workbook and not named:
+        findings.append(f"the export does not name the workbook module: export the workbook again "
+                        f"with tools/Export-FRTB-VBA.ps1, which records it in {EXPORT_MANIFEST}")
+    elif workbook and not holders:
+        findings.append(f"the workbook module does not hold the code of {WORKBOOK_CODE}")
+    findings += [f"document module {holder} holds the code of {WORKBOOK_CODE} a second time" for holder in holders[1:]]
     recased = 0
     for key in sorted(set(expected) & set(exported)):
         path, source = expected[key]
@@ -238,6 +292,7 @@ class ExportRecord:
     workbook_sha256: str
     files: dict[str, tuple[str, str, str]]  # lower-case file -> (file, VB_Name, sha256)
     documents: frozenset[str] = frozenset()  # lower-case files of type DOCUMENT_TYPE
+    workbook_module: str | None = None  # VB_Name of the workbook module (#596)
 
 
 def load_export_manifest(path: Path) -> ExportRecord:
@@ -258,7 +313,10 @@ def load_export_manifest(path: Path) -> ExportRecord:
                for value in types.values()):
             raise ValueError("a component type is not an integer")
         documents = frozenset(file for file, value in types.items() if value == DOCUMENT_TYPE)
-        return ExportRecord(name, record["workbook"]["sha256"].lower(), files, documents)
+        module = record["workbook"].get("module")
+        if module is not None and (not isinstance(module, str) or not module):
+            raise ValueError("workbook.module is not a component name")
+        return ExportRecord(name, record["workbook"]["sha256"].lower(), files, documents, module)
     except (ValueError, KeyError, TypeError, AttributeError) as error:
         raise ValueError(f"{EXPORT_MANIFEST} is not a valid export manifest: {error}") from error
 
@@ -329,16 +387,18 @@ def check_binding(folder: Path, workbook: Path | None) -> tuple[str, list[str], 
     return ("VERIFIED" if workbook is not None else "UNVERIFIED"), [], notes
 
 
-def manifest_documents(folder: Path) -> frozenset[str]:
-    """The files the manifest records as document modules; none without a
-    valid manifest, whose absence or fault the binding reports."""
+def manifest_documents(folder: Path) -> tuple[frozenset[str], str | None]:
+    """The files the manifest records as document modules and the name of
+    the workbook module; none without a valid manifest, whose absence or
+    fault the binding reports."""
     path = folder / EXPORT_MANIFEST
     if not path.is_file():
-        return frozenset()
+        return frozenset(), None
     try:
-        return load_export_manifest(path).documents
+        record = load_export_manifest(path)
     except ValueError:
-        return frozenset()
+        return frozenset(), None
+    return record.documents, record.workbook_module
 
 
 def binding_note(binding: str, folder: Path, workbook: Path | None) -> str:
@@ -371,7 +431,8 @@ def main(arguments: list[str] | None = None) -> int:
             raise ValueError(f"workbook not found: {options.workbook}")
         expected = expected_components(options.root, sha, options.mode)
         exported = exported_components(options.export)
-        findings, recased = compare(expected, exported, manifest_documents(options.export))
+        documents, module = manifest_documents(options.export)
+        findings, recased = compare(expected, exported, documents, workbook_code(options.root, sha), module)
         binding, binding_findings, binding_notes = check_binding(options.export, options.workbook)
         template = sha256(committed(options.root, sha, TEMPLATE))
         workbook_digest = sha256(options.workbook.read_bytes()) if options.workbook is not None else ""

@@ -107,7 +107,8 @@ Option Explicit
 '   private, cancels that message when the workbook is closed before it opens.
 '   OutputsState: whether the outputs still match the inputs, settings and parameters
 '   (CURRENT, OUT OF DATE or NONE, #596). RefreshOutputsState: the same, shown on
-'   Results and Out_Summary.
+'   Results and Out_Summary. OutputSheetShown: what Workbook_SheetActivate of the
+'   workbook module runs, a check of the state when an output sheet is shown.
 '
 ' STATE OWNERSHIP
 '   Each run captures the screen updating and calculation mode, changes them
@@ -4891,8 +4892,8 @@ Public Function RefreshOutputsState() As String
 '   Checks the state of the outputs and shows it on Results and Out_Summary.
 '
 ' WHY THIS EXISTS
-'   The commands that change inputs or parameters and Export results show the state as
-'   it is now (#596).
+'   The commands that change inputs or parameters, Export results and the display of
+'   Results or Out_Summary (OutputSheetShown) show the state as it is now (#596).
 '
 ' INPUTS
 '   None
@@ -4948,6 +4949,60 @@ Public Function RefreshOutputsState() As String
         RefreshOutputsState = State
 
 End Function
+
+Public Sub OutputSheetShown(ByVal sheetName As String)
+
+'
+'------------------------------------------------------------------------------
+'                  CHECK THE STATE WHEN AN OUTPUT SHEET IS SHOWN
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Checks and shows the state of the outputs when Results or Out_Summary is shown.
+'
+' WHY THIS EXISTS
+'   A value typed in a cell changes no command, so the state is checked when the
+'   reader looks at the outputs (#596). Workbook_SheetActivate of the workbook module
+'   calls it on every sheet that is shown.
+'
+' INPUTS
+'   sheetName
+'     Name of the sheet just shown
+'
+' RETURNS
+'   None
+'
+' BEHAVIOR
+'   For Results and Out_Summary, runs RefreshOutputsState, which does nothing while a
+'   run or a command holds the workbook; ignores every other sheet.
+'
+' ERROR POLICY
+'   Does not raise: an event handler must not stop the workbook.
+'
+' DEPENDENCIES
+'   RefreshOutputsState; SH_RESULTS, SH_OUT_SUMMARY (CORE_Config).
+'
+' NOTES
+'   src/document/ThisWorkbook.cls holds the event handler; the build and the
+'   synchronization write it into the workbook module.
+'
+' UPDATED
+'   2026-12-19
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.OutputSheetShown"
+
+'------------------------------------------------------------------------------
+' CHECK
+'------------------------------------------------------------------------------
+    'Only the two sheets that show the state
+        On Error Resume Next
+        If sheetName = SH_RESULTS Or sheetName = SH_OUT_SUMMARY Then RefreshOutputsState
+        On Error GoTo 0
+
+End Sub
 
 Public Function OutSummaryValue(ByVal item As String) As Variant
 
