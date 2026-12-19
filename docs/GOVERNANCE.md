@@ -13,11 +13,22 @@ This document owns branch, issue, review, and milestone procedures.
 
 ## Branches
 
-The active integration branch is **`release/v0.4.0`**, for v0.4.0 —
+The active integration branch is **`release/v0.5.0`**, for v0.5.0 —
+Workbook and user workflow, and for repository maintenance. I approved it on
+December 17, 2026, and it was created from
+`8101b202b221c377a28e496aeacf0bdc54a24dc1`, the main commit of #594, which
+follows the tag `v0.4.0` (#586) with the user manual and the published release.
+It took over repository maintenance and the Dependabot version updates when
+milestone 5 closed (#601).
+
+**`release/v0.4.0`** was the integration branch for milestone 5, v0.4.0 —
 Calculation engine completion, and for repository maintenance. I approved it
 on December 11, 2026, and it was created from
-`6b7148fb67ffad61cb768fbc848eec04e0beb700`, the main commit tagged `v0.3.0` (#448). It took over repository
-maintenance and the Dependabot version updates when milestone 3 closed (#451).
+`6b7148fb67ffad61cb768fbc848eec04e0beb700`, the main commit tagged `v0.3.0`
+(#448, #451). Milestone 5 closed on December 17, 2026 with the tag `v0.4.0`
+(#586), and the branch is fully integrated into main (#594). It is obsolete:
+no PR targets it, and it is deleted under the
+[release-branch lifecycle](#release-branch-lifecycle) (#601).
 
 **`release/v0.3.0`** was the integration branch for milestone 3, v0.3.0 —
 Regulatory baseline and certification scope, and for repository maintenance.
@@ -50,13 +61,14 @@ setup baseline. Do not recreate or target the branch.
 
 | Branch | Purpose and allowed changes |
 | --- | --- |
-| `release/v0.4.0` | Active integration branch for v0.4.0 and repository maintenance, approved December 11, 2026 (#451) |
+| `release/v0.5.0` | Active integration branch for v0.5.0 and repository maintenance, approved December 17, 2026 (#601) |
+| `release/v0.4.0` | Obsolete since milestone 5 closed on December 17, 2026; receives no PRs; deleted under the lifecycle (#601) |
 | `release/v0.3.0` | Obsolete since milestone 3 closed on December 11, 2026; receives no PRs; deleted under the lifecycle (#451) |
 | `release/v0.2.0`, `release/v0.1.0` | Obsolete since milestone 2 closed on November 16, 2026; receive no PRs; deleted under the lifecycle (#342) |
 | `main` | Stable default branch; receives an integration branch only through a separate explicitly requested PR |
 | Short-lived task branches | Branch from the integration branch of the issue's milestone; use focused names with one of the prefixes `feat/`, `fix/`, `docs/`, `chore/` or `test/`, such as `fix/<issue>-<slug>` |
 
-v0.4.0 and repository maintenance task PRs target **`release/v0.4.0`**,
+v0.5.0 and repository maintenance task PRs target **`release/v0.5.0`**,
 including Dependabot version updates. Any later milestone needs its own explicitly approved
 integration branch. Task PRs are squash-merged after applicable
 checks pass and review findings are resolved, all on the PR's final head:
@@ -245,6 +257,8 @@ its issues, and its open benchmarks moved to
 closes on December 17, 2026 with its exit condition reached; its
 [closeout record](evidence/2026-12-17-v0.4.0-closeout.md) (#586) reconciles
 its issues and those of v0.5.0 and v0.7.0 that its tag carries.
+[v0.5.0 — Workbook and user workflow](https://github.com/danielep71/K-FRTB-ASA/milestone/7)
+follows, with the integration branch `release/v0.5.0` (#601).
 The methodology readings of #29 are decided and implemented, not yet
 independently reviewed ([milestone plan](ROADMAP.md)). The live issue tracker
 owns progress; a guide is not a substitute for completed acceptance criteria.
@@ -302,7 +316,7 @@ Issue #6 recorded initial default-branch activation of forms and the PR
 template; later changes follow the same activation procedure. [Conduct](../CODE_OF_CONDUCT.md) and [security](../SECURITY.md)
 policies define the reporting routes.
 Dependabot targets Actions, the CI parser and quality tools, and the prototype test packages at
-`release/v0.4.0` without PR milestones, as detailed in [Repository checks](CI.md).
+`release/v0.5.0` without PR milestones, as detailed in [Repository checks](CI.md).
 Issue #8 completed the setup closeout; its record is
 [Setup closeout](evidence/2026-10-18-setup-closeout.md).
 
