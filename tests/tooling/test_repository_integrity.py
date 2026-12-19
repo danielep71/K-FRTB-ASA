@@ -208,7 +208,7 @@ class RepositoryIntegrityTests(unittest.TestCase):
             workflow_path.write_text((source / ".github/workflows/integrity.yml").read_text())
             dependabot_path = root / ".github/dependabot.yml"
             original_dependabot = dependabot_path.read_text()
-            dependabot_path.write_text(original_dependabot.replace("target-branch: release/v0.4.0", "target-branch: main", 1))
+            dependabot_path.write_text(original_dependabot.replace("target-branch: release/v0.5.0", "target-branch: main", 1))
             with self.assertRaisesRegex(ValueError, "Dependabot must cover"):
                 checker.validate_controls(root)
             # Every ecosystem waits 14 days before proposing a version (#330)
@@ -308,8 +308,7 @@ class RepositoryIntegrityTests(unittest.TestCase):
             integrity.write_text(original)
             milestones = root / ".github/workflows/pr-milestones.yml"
             milestones.write_text(milestones.read_text().replace(
-                "github.event_name == 'pull_request_target' && format('pr-milestones-pr-{0}', "
-                "github.event.pull_request.number) || ", "").replace("${{ 'pr-milestones-scan' }}", "pr-milestones"))
+                "group: pr-milestones-${{ github.event.pull_request.number || 'scan' }}", "group: pr-milestones"))
             with self.assertRaisesRegex(ValueError, "one concurrency group per PR"):
                 checker.validate_controls(root)
             milestones.write_text((source / ".github/workflows/pr-milestones.yml").read_text())

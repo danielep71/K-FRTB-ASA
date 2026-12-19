@@ -12,7 +12,7 @@ with Python 3.13.18 and Node.js 24.22.2 for the integrity gate.
 ## Check out the active work
 
 ```sh
-git clone --branch release/v0.4.0 https://github.com/danielep71/K-FRTB-ASA.git
+git clone --branch release/v0.5.0 https://github.com/danielep71/K-FRTB-ASA.git
 cd K-FRTB-ASA
 git branch --show-current
 git rev-parse HEAD
@@ -20,11 +20,11 @@ git --version
 node --version
 ```
 
-Current work, including repository maintenance, uses `release/v0.4.0`,
-milestone v0.4.0 — Calculation engine completion (#451). Milestone 3,
-v0.3.0 — Regulatory baseline and certification scope, closed on December 11,
-2026 with the tag `v0.3.0` (#448); the branches `release/v0.1.0`,
-`release/v0.2.0` and `release/v0.3.0` are obsolete, and the setup branch
+Current work, including repository maintenance, uses `release/v0.5.0`,
+milestone v0.5.0 - Guided workbook workflow (#601). Milestone 5,
+v0.4.0 - Complete calculation engine, closed on December 17, 2026 with the
+tag `v0.4.0` (#586); the branches `release/v0.1.0`, `release/v0.2.0`,
+`release/v0.3.0` and `release/v0.4.0` are obsolete, and the setup branch
 `release/v0.0.1` was deleted (#62). Record the source commit when reporting results.
 Main remains the stable default. Create focused task
 branches from the integration branch following [Governance](docs/GOVERNANCE.md).
@@ -67,7 +67,7 @@ an engine or Excel, test a workbook, or establish verified capital results.
 
 ## ASA prototype (v0.2.0)
 
-The [v0.2.0 — ASA prototype](https://github.com/danielep71/K-FRTB-ASA/milestone/2)
+The [v0.2.0 - ASA prototype](https://github.com/danielep71/K-FRTB-ASA/milestone/2)
 work, now closed (#32), integrated on `release/v0.2.0` (issue #20). Its approved Excel/VBA
 evaluation scope does not resolve the long-term platform decision or the
 remaining methodology questions in [Scope](docs/SCOPE.md).

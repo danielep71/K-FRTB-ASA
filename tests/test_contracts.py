@@ -475,7 +475,9 @@ def test_the_examples_leave_the_default_workbook_as_it_was(parameter_runs, lo_de
     assert reconcile(wb) == []
     assert [row[5] for row in log_rows(wb)] == ["RUN-STARTED", "RUN-FINISHED"]
     for name in ("Out_Summary", "Out_RiskClass", "Out_Buckets", "Out_DRC", "Out_DRC_SEC"):
-        assert same(sheet_rows(wb, name), sheet_rows(lo_default_run, name)), name
+        # The time of each run is its own (#611)
+        rows = [[row for row in sheet_rows(book, name) if row[0] != "LAST_RUN"] for book in (wb, lo_default_run)]
+        assert same(rows[0], rows[1]), name
 
 
 # --------------------------------------------------------------------------
@@ -516,10 +518,10 @@ def test_out_summary_has_the_items_of_the_contract(lo_default_run):
     rows = sheet_rows(lo_default_run, "Out_Summary")
     assert [row[0] for row in rows] == [item["key"] for item in items]
     for row, item in zip(rows, items):
-        assert isinstance(row[1], str if item["type"] == "code" else (int, float)), item["key"]
+        assert isinstance(row[1], str if item["type"] in ("code", "text") else (int, float)), item["key"]
     result = ref.run(ref.params_from_workbook(lo_default_run), ref.inputs_from_workbook(lo_default_run))
     assert list(result["summary"]) == [item["key"] for item in items
-                                       if item["key"] not in ("ERRORS", "WARNINGS", "PARAMETERS")]
+                                       if item["key"] not in ("ERRORS", "WARNINGS", "PARAMETERS", "LAST_RUN")]
     # The status of the parameters is that of the comparison with the delivered values (#534)
     assert dict(row[:2] for row in rows)["PARAMETERS"] == ref.parameter_findings(lo_default_run)[0]
 

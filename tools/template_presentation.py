@@ -202,6 +202,60 @@ def _prepare_sheet(root: ET.Element, name: str, styles: ET.Element) -> None:
         default.set("defaultRowHeight", "15")
 
 
+def _workbook_names(book: ET.Element) -> ET.Element:
+    """The defined names of the workbook, without print areas and titles, which normalize writes again."""
+    names = _child(book, "definedNames")
+    for defined in list(names):
+        if defined.get("name") in ("_xlnm.Print_Area", "_xlnm.Print_Titles"):
+            names.remove(defined)
+        elif defined.get("name") == "FRTB_MacrosEnabled":
+            # LibreOffice writes the FALSE of the build as 0; the cover reads either (#611)
+            defined.text = "FALSE"
+    return names
+
+
+def _page_setup(root: ET.Element, cover: bool) -> None:
+    """A4 landscape one page wide with a page-number footer; the cover on one centered page without a footer."""
+    margins = _child(root, "pageMargins", left="0.25", right="0.25", top="0.5", bottom="0.5", header="0.2", footer="0.2")
+    setup = _child(root, "pageSetup", paperSize="9", orientation="landscape", fitToWidth="1", fitToHeight="1" if cover else "0")
+    setup.attrib.pop("scale", None)
+    footer = _child(root, "headerFooter")
+    footer.clear()
+    if cover:
+        # printOptions comes right before pageMargins in the order of the worksheet part
+        options = root.find(_tag("printOptions"))
+        if options is None:
+            options = ET.Element(_tag("printOptions"))
+            root.insert(list(root).index(margins), options)
+        options.set("horizontalCentered", "1")
+        options.set("verticalCentered", "1")
+        root.remove(footer)
+    else:
+        ET.SubElement(footer, _tag("oddFooter")).text = '&C&"Aptos,Regular"&9Page &P of &N'
+
+
+def _print_names(names: ET.Element, root: ET.Element, name: str, index: int, *, cover: bool, output: bool, frozen_rows: int) -> None:
+    """The print titles and the print area of a sheet."""
+    # Bound printing to populated or intentionally styled cells, excluding
+    # default column styles that may extend to the worksheet's last column.
+    coordinates = [c.attrib["r"] for c in root.findall(f"{_tag('sheetData')}/{_tag('row')}/{_tag('c')}")]
+    def column_number(address: str) -> int:
+        value = 0
+        for letter in _group(re.match(r"[A-Z]+", address)):
+            value = value * 26 + ord(letter) - 64
+        return value
+    last_col = _group(re.match(r"[A-Z]+", max(coordinates, key=column_number)))
+    last_row = max(int(_group(re.search(r"\d+", address))) for address in coordinates)
+    quoted = "'" + name.replace("'", "''") + "'"
+    if cover:
+        ET.SubElement(names, _tag("definedName"), name="_xlnm.Print_Area", localSheetId=str(index)).text = f"{quoted}!$A$1:${last_col}${last_row}"
+        return
+    ET.SubElement(names, _tag("definedName"), name="_xlnm.Print_Titles", localSheetId=str(index)).text = f"{quoted}!$1:${frozen_rows}"
+    # Outputs grow at run time, so do not freeze their print extent here.
+    if not output:
+        ET.SubElement(names, _tag("definedName"), name="_xlnm.Print_Area", localSheetId=str(index)).text = f"{quoted}!$B$1:${last_col}${last_row}"
+
+
 def normalize(path: Path) -> None:
     """Restore presentation only; never change cell values or formulas."""
     palette = _palette()
@@ -211,10 +265,7 @@ def normalize(path: Path) -> None:
     styles = ET.fromstring(parts["xl/styles.xml"])
     _normal_font(styles)
     relations = {r.attrib["Id"]: r.attrib["Target"] for r in ET.fromstring(parts["xl/_rels/workbook.xml.rels"])}
-    names = _child(book, "definedNames")
-    for defined in list(names):
-        if defined.get("name") in ("_xlnm.Print_Area", "_xlnm.Print_Titles"):
-            names.remove(defined)
+    names = _workbook_names(book)
     sheets = book.find(_tag("sheets"))
     assert sheets is not None  # required part of workbook.xml
     for index, sheet in enumerate(sheets):
@@ -232,7 +283,9 @@ def normalize(path: Path) -> None:
             props = ET.Element(_tag("sheetPr"))
             root.insert(0, props)
         staging_prefix, staging_frozen = _staging_layout()
-        role = "TAB_REFERENCE" if name in ("README", "Home") else "TAB_TEST" if name == "Test_Expected" else "TAB_OUTPUT" if name in ("Results", "Log") or name.startswith("Out_") else "TAB_STAGING" if name.startswith(staging_prefix) else "TAB_INPUT"
+        # The cover (#611) is one screen and one printed page: no panes, headings, titles or footer
+        cover = name == "Cover"
+        role = "TAB_REFERENCE" if name in ("README", "Home", "Cover") else "TAB_TEST" if name == "Test_Expected" else "TAB_OUTPUT" if name in ("Results", "Log") or name.startswith("Out_") else "TAB_STAGING" if name.startswith(staging_prefix) else "TAB_INPUT"
         color = props.find(_tag("tabColor"))
         if color is None:
             color = ET.Element(_tag("tabColor"))
@@ -252,32 +305,17 @@ def normalize(path: Path) -> None:
             for old in list(view):
                 if old.tag in (_tag("pane"), _tag("selection")):
                     view.remove(old)
+            if cover:
+                view.set("showRowColHeaders", "0")
+                ET.SubElement(view, _tag("selection"), activeCell="A1", sqref="A1")
+                continue
             pane = ET.Element(_tag("pane"), ySplit=str(frozen_rows), topLeftCell=f"C{frozen_rows + 1}", activePane="bottomRight", state="frozen")
             pane.set("xSplit", str(frozen_cols))
             view.insert(0, pane)
             ET.SubElement(view, _tag("selection"), pane=pane.attrib["activePane"], activeCell=pane.attrib["topLeftCell"], sqref=pane.attrib["topLeftCell"])
 
-        _child(root, "pageMargins", left="0.25", right="0.25", top="0.5", bottom="0.5", header="0.2", footer="0.2")
-        setup = _child(root, "pageSetup", paperSize="9", orientation="landscape", fitToWidth="1", fitToHeight="0")
-        setup.attrib.pop("scale", None)
-        footer = _child(root, "headerFooter")
-        footer.clear()
-        ET.SubElement(footer, _tag("oddFooter")).text = '&C&"Aptos,Regular"&9Page &P of &N'
-        # Bound printing to populated or intentionally styled cells, excluding
-        # default column styles that may extend to the worksheet's last column.
-        coordinates = [c.attrib["r"] for c in root.findall(f"{_tag('sheetData')}/{_tag('row')}/{_tag('c')}")]
-        def column_number(address: str) -> int:
-            value = 0
-            for letter in _group(re.match(r"[A-Z]+", address)):
-                value = value * 26 + ord(letter) - 64
-            return value
-        last_col = _group(re.match(r"[A-Z]+", max(coordinates, key=column_number)))
-        last_row = max(int(_group(re.search(r"\d+", address))) for address in coordinates)
-        quoted = "'" + name.replace("'", "''") + "'"
-        ET.SubElement(names, _tag("definedName"), name="_xlnm.Print_Titles", localSheetId=str(index)).text = f"{quoted}!$1:${frozen_rows}"
-        # Outputs grow at run time, so do not freeze their print extent here.
-        if role != "TAB_OUTPUT":
-            ET.SubElement(names, _tag("definedName"), name="_xlnm.Print_Area", localSheetId=str(index)).text = f"{quoted}!$B$1:${last_col}${last_row}"
+        _page_setup(root, cover)
+        _print_names(names, root, name, index, cover=cover, output=role == "TAB_OUTPUT", frozen_rows=frozen_rows)
         parts[target] = ET.tostring(root, encoding="utf-8", xml_declaration=True)
         _note_shapes(parts, target, index + 1)
     _lock_structure(book)

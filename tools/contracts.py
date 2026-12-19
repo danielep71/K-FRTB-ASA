@@ -337,7 +337,7 @@ def template_tables(cells: dict[str, dict[tuple[int, int], str]]) -> dict[tuple[
                       if column == FIRST_COLUMN and text.startswith("["))
         for position, (row, text) in enumerate(tags):
             match = TAG.match(text)
-            if not match:
+            if not match or f"{sheet}.{match.group(1)}" in traceability.RUN_UNREAD_TABLES:
                 continue
             end = tags[position + 1][0] if position + 1 < len(tags) else max(row for row, _ in values) + 1
             header: list[str] = []
@@ -1247,6 +1247,11 @@ def _render_empty(data: dict[str, Any]) -> list[str]:
         f"- **A run that stops** shows `{failed}` and the error on `Results`, and `{note}` on `Out_Summary`, "
         "`Out_RiskClass`, `Out_Buckets` and `Out_DRC`. The `Log` keeps its lines; the last one is `RUN-FAILED`.",
         "- **Validate inputs** rewrites the `Log` and leaves the other outputs as they are.",
+        "- **The state of the outputs.** `Results` I1 and `Out_Summary` E1 show `Outputs: CURRENT` after a run that "
+        "reaches the end, `Outputs: OUT OF DATE` once an input row, a setting or a parameter that the run reads "
+        "differs from that run, and `Outputs: NONE` with no result (#596). Validate inputs, Load sample data, Reset "
+        "parameters, Export results, opening the workbook and showing `Results`, `Out_Summary` or `Cover` update it, "
+        "and Export results asks before it exports outputs that are out of date.",
         "",
     ]
 

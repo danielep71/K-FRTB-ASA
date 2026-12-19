@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -73,6 +74,28 @@ def module_source(path: Path) -> str:
         "End Function",
     ]
     return "Option VBASupport 1\n" + "\n".join(body + probe) + "\n"
+
+
+def workbook_names() -> dict[str, str]:
+    """The workbook names that the build adds, with the formula it gives them.
+
+    LibreOffice without a view refuses Names.Add from VBA ("No ViewShell"), so
+    the runner defines them before the macros run, as the build defines them in
+    Excel: NAME_MACROS_ENABLED of CORE_Config, FALSE (#611).
+    """
+    source = (REPO_ROOT / "src" / "modules" / "CORE_Config.bas").read_text(encoding="cp1252")
+    match = re.search(r'Public Const NAME_MACROS_ENABLED\s+As String = "(\w+)"', source)
+    return {match.group(1): "FALSE"} if match else {}
+
+
+def define_names(doc: Any, names: Mapping[str, str]) -> None:
+    """Add each workbook name that the document does not have yet."""
+    from com.sun.star.table import CellAddress  # noqa: PLC0415 - only available where LibreOffice is installed
+
+    ranges = doc.NamedRanges
+    for name, content in names.items():
+        if not ranges.hasByName(name):
+            ranges.addNewByName(name, content, CellAddress(0, 0, 0), 0)
 
 
 def free_port() -> int:
@@ -144,6 +167,7 @@ def run(  # noqa: C901 -- one LibreOffice session: start, load, run, save, shut 
         )
         url = input_book.resolve().as_uri() if input_book else "private:factory/scalc"
         doc = desktop.loadComponentFromURL(url, "_blank", 0, (prop("Hidden", True),))
+        define_names(doc, workbook_names())
 
         libs = doc.BasicLibraries
         lib = libs.getByName("Standard") if libs.hasByName("Standard") else libs.createLibrary("Standard")

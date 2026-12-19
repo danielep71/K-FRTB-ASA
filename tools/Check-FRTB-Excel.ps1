@@ -25,7 +25,11 @@
        invalid-row variant (#28). It writes acceptance.txt, and pictures of
        the sheets after a failed run, after Clear outputs and after the
        sample run. Then it takes a picture of every sheet, after Clear
-       outputs and after a sample run, into the folder sheets (#316);
+       outputs and after a sample run, into the folder sheets (#316), and
+       checks the cover (#611): a copy of the production workbook opens on
+       Cover with its notice hidden and stays saved, before and after a save,
+       and the saved file opened without macros shows the notice; cover.png
+       is its picture;
     5. builds the workbook from source with the regression test, and the
        template from source, and records the SHA-256 of that template and of
        the committed one, with their differences (tools\compare_templates.py);
@@ -33,7 +37,9 @@
        development workbook, the example files of docs\csv\examples are
        staged, validated and committed after Clear inputs, a run must give the
        sample total, and the templates the workbook writes must equal
-       docs\csv\templates;
+       docs\csv\templates; then the flow of a user as one sequence (#600), from
+       the sample run to Clear portfolio data, with the workbook checked after
+       each command;
     6. when you answered Y in step 2, checks the build's Trust Center error
        path: it turns the VBA project access off for one build and restores
        your setting as it was. When a group policy sets the access, it reports
@@ -41,7 +47,8 @@
     7. checks the synchronization (#72) on copies of both workbooks: Production
        and Development from the checkout, each followed by a compile and a
        run (and the regression for Development), with the workbook's
-       calculation mode kept; a folder of downloaded modules; the failure path
+       calculation mode kept, and the regression test and its buttons in
+       Development only (#597); a folder of downloaded modules; the failure path
        while the workbook is open in another Excel; and both launchers;
     8. writes summary.txt, zips the folder test-results\excel-check-SHORTSHA-
        TIME, copies the summary to the clipboard and shows the zip in Explorer.
@@ -61,7 +68,7 @@
     start (local changes, no Git or Python, the VBA project access refused).
 
 .PARAMETER Branch
-    The branch of origin to check out. Default: release/v0.4.0.
+    The branch of origin to check out. Default: release/v0.5.0.
 
 .PARAMETER Commit
     An exact commit to check instead of the head of -Branch.
@@ -107,7 +114,7 @@
 #>
 [CmdletBinding()]
 param(
-    [string]$Branch = 'release/v0.4.0',
+    [string]$Branch = 'release/v0.5.0',
     [string]$Commit,
     [int]$TimeoutMinutes = 60,
     [switch]$TrustCenterCheck,
@@ -815,7 +822,7 @@ try {
 
     # The full profile only: the pictures, the builds, the Trust Center check and the synchronization
     if ($Quick) {
-        Add-Result 'NOT_RUN_IN_QUICK' 'NOT_RUN' 'production build, round trips, pictures, builds from source and as a template, ribbon tab, CSV import, Trust Center check, synchronization'
+        Add-Result 'NOT_RUN_IN_QUICK' 'NOT_RUN' 'production build, round trips, pictures, cover, builds from source and as a template, ribbon tab, CSV import, user flow, Trust Center check, synchronization'
     }
     if (-not $Quick) {
     # Pictures of the states #85 and #203 are about, for the record
@@ -878,6 +885,51 @@ try {
         Add-Result 'SHEET_PICTURES' 'FAIL' "stopped: $($_.Exception.Message)"
     } finally {
         Close-Excel $excel $workbook 'SHEET_PICTURES'
+    }
+
+    # The cover (#611): with macros, the workbook opens on Cover with the notice hidden and
+    # stays saved, also after a save; the file it saved shows the notice without macros
+    Assert-TimeLeft
+    Write-Host '== Cover'
+    $copy = Join-Path $script:bundle 'cover.xlsm'
+    Copy-Item -LiteralPath $production -Destination $copy -Force
+    $coverProblems = New-Object System.Collections.Generic.List[string]
+    $excel = $null; $workbook = $null
+    try {
+        $excel = New-Excel $msoAutomationSecurityLow
+        $workbook = $excel.Workbooks.Open($copy)
+        if ([string]$workbook.ActiveSheet.Name -ne 'Cover') { $coverProblems.Add("opens on $([string]$workbook.ActiveSheet.Name)") }
+        if (-not [bool]$workbook.Saved) { $coverProblems.Add('asks to be saved after the open') }
+        $notice = [string]$workbook.Worksheets.Item('Cover').Range('B23').Text
+        if ($notice) { $coverProblems.Add("shows the notice with macros: $notice") }
+        [void]$workbook.Save()
+        if (-not [bool]$workbook.Saved) { $coverProblems.Add('asks to be saved after a save') }
+        $notice = [string]$workbook.Worksheets.Item('Cover').Range('B23').Text
+        if ($notice) { $coverProblems.Add("shows the notice after a save: $notice") }
+        if (-not (Export-SheetPicture $workbook 'Cover' 'A1:AH24' (Join-Path $script:bundle 'cover.png'))) {
+            $coverProblems.Add('no picture')
+        }
+    } catch {
+        $coverProblems.Add("stopped with macros: $($_.Exception.Message)")
+    } finally {
+        Close-Excel $excel $workbook 'COVER'
+    }
+    $excel = $null; $workbook = $null
+    try {
+        $excel = New-Excel $msoAutomationSecurityForceDisable
+        $workbook = $excel.Workbooks.Open($copy, 0, $true)
+        if ([string]$workbook.ActiveSheet.Name -ne 'Cover') { $coverProblems.Add("opens without macros on $([string]$workbook.ActiveSheet.Name)") }
+        $notice = [string]$workbook.Worksheets.Item('Cover').Range('B23').Text
+        if ($notice -notlike 'Macros are disabled*') { $coverProblems.Add("shows no notice without macros: '$notice'") }
+    } catch {
+        $coverProblems.Add("stopped without macros: $($_.Exception.Message)")
+    } finally {
+        Close-Excel $excel $workbook 'COVER_WITHOUT_MACROS'
+    }
+    if ($coverProblems.Count -eq 0) {
+        Add-Result 'COVER' 'PASS' 'opens on Cover, notice hidden with macros and shown without, saved after the open and after a save; cover.png'
+    } else {
+        Add-Result 'COVER' 'FAIL' ($coverProblems -join '; ')
     }
 
     # ------------------------------------------------------------ 3. builds
@@ -1103,6 +1155,30 @@ try {
     }
     Add-Result 'CSV_IMPORT_DIALOGS' 'NOT_RUN' 'the file dialogs, the confirmation of the commit and the enabled state of the commands on the screen need a person: see docs/ribbon.md'
 
+    # ------------------------------------------------------- 3d. user flow
+    # The flow of a user as one sequence (#600): load the sample and run, change a parameter and run,
+    # restore the delivered values, import, validate and commit the example files and run, change an
+    # input, a run that fails, a commit that is refused, run, export the results and clear the
+    # portfolio data. After each command the workbook is checked: the state of the outputs and the
+    # status on Cover, PARAMETERS, the commands not busy, the application settings and the protection.
+    # The questions the ribbon asks first and the file dialogs need a person.
+    Assert-TimeLeft
+    Write-Host '== User flow'
+    $copy = Join-Path $script:bundle 'user-flow.xlsm'
+    Copy-Item -LiteralPath $development -Destination $copy -Force
+    $excel = $null; $workbook = $null
+    try {
+        $excel = New-Excel $msoAutomationSecurityLow
+        $workbook = $excel.Workbooks.Open($copy)
+        $examples = Join-Path $repoRoot 'docs\csv\examples'
+        $outcome = [string](Invoke-Macro $excel $workbook 'TEST_Acceptance.Test_UserFlowInExcel_Silent' @($examples))
+        Add-Result 'USER_FLOW' $(if ($outcome.StartsWith('PASS: ')) { 'PASS' } else { 'FAIL' }) $outcome
+    } catch {
+        Add-Result 'USER_FLOW' 'FAIL' "stopped: $($_.Exception.Message)"
+    } finally {
+        Close-Excel $excel $workbook 'USER_FLOW'
+    }
+
     # ------------------------------------------------- 4. Trust Center path
     if ($access.Policy) {
         Add-Result 'TRUST_CENTER_ERROR' 'NOT_RUN' `
@@ -1163,6 +1239,21 @@ try {
                 $ok = $ok -and ($regression -like 'Result: PASS*')
             }
             Add-Result "SYNC_$($mode.ToUpperInvariant())" $(if ($ok) { 'PASS' } else { 'FAIL' }) $detail
+            # The regression test is in the development workbook only: a production workbook has
+            # no button for it and its command explains instead of raising an error (#597)
+            $available = [bool](Invoke-Macro $excel $workbook 'M_Main.RegressionTestAvailable')
+            $testButtons = 0
+            foreach ($sheetName in @('Control', 'Test_Expected')) {
+                foreach ($shape in $workbook.Worksheets.Item($sheetName).Shapes) {
+                    $action = ''
+                    try { $action = [string]$shape.OnAction } catch { $action = '' }
+                    if ($action -like '*Test_RunRegression') { $testButtons++ }
+                }
+            }
+            $wanted = if ($mode -eq 'Production') { 0 } else { 2 }
+            $commandOk = ($available -eq ($mode -ne 'Production')) -and ($testButtons -eq $wanted)
+            Add-Result "REGRESSION_COMMAND_$($mode.ToUpperInvariant())" $(if ($commandOk) { 'PASS' } else { 'FAIL' }) `
+                "regression test available: $available; buttons of the regression test on Control and Test_Expected: $testButtons (expected $wanted)"
         } catch {
             Add-Result "SYNC_$($mode.ToUpperInvariant())" 'FAIL' "exit code $code; check stopped: $($_.Exception.Message)"
         } finally { Close-Excel $excel $workbook "SYNC_$($mode.ToUpperInvariant())" }

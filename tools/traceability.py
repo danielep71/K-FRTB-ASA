@@ -61,6 +61,9 @@ SCENARIOS = tuple(catalogue.SCENARIO)
 NS = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
 REL = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id"
 PARAMETER_SHEETS = ("Control", "P_General", "P_GIRR", "P_CSR", "P_CSR_SEC", "P_EQ", "P_COM", "P_FX", "P_DRC", "P_RRAO")
+#: Tables of the parameter sheets that the run does not read, as ``Sheet.TAG``: the identity
+#: that the Cover sheet shows (#611). They hold no parameter, so no row and no contract names them.
+RUN_UNREAD_TABLES = ("Control.IDENTITY",)
 
 
 # --------------------------------------------------------------------------
@@ -134,7 +137,7 @@ def template_parameters(root: Path) -> dict[str, dict[str, Any]]:
     for sheet, values in cells.items():
         for (row, column), text in sorted(values.items()):
             match = re.match(r"\[([A-Z0-9_]+)\]", text)
-            if not match:
+            if not match or f"{sheet}.{match.group(1)}" in RUN_UNREAD_TABLES:
                 continue
             keys = []
             at = row + 2

@@ -88,24 +88,28 @@ reports on every relevant PR before adopting these rules.
 ## 🚦 Actions policy
 
 GitHub blocks the `pull_request_target` event in public repositories by
-default; a repository Actions policy lifts the block for chosen workflows.
-The baseline has no custom policy. One is an explicit addition:
+default; a repository Actions policy can lift the block for chosen workflows.
+The baseline has no custom policy, and no workflow here needs one: since #604
+the [milestone workflow](CI.md#issue-only-milestones) starts on
+`pull_request`, which the default does not block, and the integrity check
+fails if any workflow starts on `pull_request_target`.
 
-| Setting | Configured value | Effect |
-| --- | --- | --- |
-| Enforcement | **Active** | The policy applies to every run of the targeted workflow |
-| Target | Include by pattern: path `.github/workflows/pr-milestones.yml` | No other workflow is matched, so the default block stays for every other workflow |
-| Restrict events | **On**: `pull_request_target`, `push`, `schedule`, `workflow_dispatch` | The allowlist holds every event the workflow declares; an event left out would block that trigger |
-| Restrict actors | Off | Any actor who can trigger these events can run the workflow |
-| Require lockfile | Off | The workflow uses no action |
+Until #604, the custom policy **Allow PR milestone reconcile** (#568) lifted
+the block for the milestone workflow alone. The migration of #604 moved the
+workflow to `pull_request` first, added that event to the policy's allowlist
+for the transition, verified the new workflow on main and then deleted the
+policy, which restored GitHub's default block of `pull_request_target`. The
+[evidence](REPOSITORY_SETTINGS_EVIDENCE.md#actions-policy-2026-12-19)
+records the deletion and the runs that followed. A repository that copies this
+baseline needs no Actions policy; one that still starts a workflow on
+`pull_request_target` gets a `startup_failure` for it, and moving that
+workflow to `pull_request` is the preferred fix.
 
-The targeted workflow suits the exception: it never checks out or runs a
-pull request's code, its code is inline in the copy on the default branch,
-it uses no custom secret and its token can only write pull requests. Keep the
-allowlist in step with the workflow's `on:` block, and add a workflow to the
-target only when it meets the same conditions. Source: [Governing execution of
-GitHub Actions workflows][actions-policy] and [Securely using
-`pull_request_target`][prt-default].
+A future workflow that needs this exception must never check out or run a PR's
+code, keep its code inline in the copy on the default branch, use no custom
+secret and write only what it must; even then, `pull_request` is preferred.
+Source: [Governing execution of GitHub Actions workflows][actions-policy] and
+[Securely using `pull_request_target`][prt-default].
 
 <a id="security"></a>
 

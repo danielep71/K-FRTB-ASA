@@ -57,8 +57,9 @@ Option Explicit
 '   the output sheets; M_Setup for the
 '   navigation toggle of
 '   the ribbon (SetNavigationVisible) and for the commands on the input sheets
-'   (LoadSampleData, ClearInputData); CORE_CsvReader to read a CSV input file;
-'   CORE_Staging to stage it, to validate the staged rows and to commit them.
+'   (LoadSampleData, ClearInputData, ClearTestActuals); CORE_CsvReader to read a
+'   CSV input file; CORE_Staging to stage it, to validate the staged rows, to
+'   commit them and to empty the Import_ sheets.
 '
 ' NOTES
 '   The module also runs in LibreOffice Calc with VBA support for the automated
@@ -68,9 +69,12 @@ Option Explicit
 ' PUBLIC SURFACE
 '   RunFRTB, RunFRTB_Silent, ClearOutputs, LastRunStatus, OutSummaryValue.
 '   ValidateInputs, ValidateInputs_Silent: read and validate the inputs without
-'   calculating. LoadSampleDataAsked, ClearInputsAsked, ResetParametersAsked: the
-'   three commands that overwrite or delete data, after a confirmation. ClearInputs:
-'   empties the input sheets and the outputs without a dialog. ExportResults, ExportResultsTo: the outputs in a
+'   calculating. LoadSampleDataAsked, ClearInputsAsked, ClearPortfolioDataAsked,
+'   ResetParametersAsked: the four commands that overwrite or delete data, after a
+'   confirmation. ClearInputs: empties the input sheets and the outputs without a
+'   dialog. ClearPortfolioData: empties every place that holds data of the portfolio
+'   (the input and Import_ sheets, the outputs, Log and the comparison on
+'   Test_Expected) without a dialog (#599). ExportResults, ExportResultsTo: the outputs in a
 '   new workbook. GoToSheet: activate a sheet.
 '   ReadCsv_Silent: reads a CSV input file with CORE_CsvReader and returns the
 '   outcome as one text, without a dialog.
@@ -87,12 +91,15 @@ Option Explicit
 '   staged rows, all or nothing, without a dialog. CommitStaging: the same, after a
 '   confirmation.
 '   Ribbon_OnLoad, Ribbon_Run, Ribbon_Validate, Ribbon_Clear, Ribbon_LoadSample,
-'   Ribbon_ClearInputs, Ribbon_ResetParams, Ribbon_Export, Ribbon_Test, Ribbon_IsIdle, Ribbon_ToggleNav,
+'   Ribbon_ClearInputs, Ribbon_ClearPortfolio, Ribbon_ResetParams, Ribbon_Export, Ribbon_Test, Ribbon_IsIdle, Ribbon_ToggleNav,
 '   Ribbon_GoTo, Ribbon_ImportCsv, Ribbon_ValidateStaging, Ribbon_CommitImport,
 '   Ribbon_CanValidateStaging, Ribbon_CanCommit, Ribbon_Template,
-'   Ribbon_NavShown: the callbacks of the FRTB-ASA ribbon tab
+'   Ribbon_NavShown, Ribbon_HasRegressionTest: the callbacks of the FRTB-ASA ribbon tab
 '   (src/ribbon/customUI14.xml,
 '   docs/ribbon.md). Each calls one procedure and holds no logic.
+'   RegressionTestAvailable: True when the workbook has the regression test, False in a
+'   production workbook, which has no test modules (#597). RegressionTestCommand: runs
+'   the regression test, or says that it is in the development workbook only.
 '   ToggleNavigationBar: what the two triangles in B1 of every sheet run.
 '   PressFeedback: the pressed look of the clicked button, the first statement
 '   of every button macro. PressShape, ReleaseShape: press and release one
@@ -102,6 +109,13 @@ Option Explicit
 '   runs it. ShowMessageLater, ShowPendingMessage: the message box at the end
 '   of an operation, opened once the button macro has returned. Auto_Close,
 '   private, cancels that message when the workbook is closed before it opens.
+'   OutputsState: whether the outputs still match the inputs, settings and parameters
+'   (CURRENT, OUT OF DATE or NONE, #596). RefreshOutputsState: the same, shown on
+'   Results and Out_Summary. OutputSheetShown: what Workbook_SheetActivate of the
+'   workbook module runs, a check of the state when a sheet that shows it is shown.
+'   WorkbookOpened, WorkbookSaving, WorkbookSaved: what Workbook_Open,
+'   Workbook_BeforeSave and Workbook_AfterSave of the workbook module run: open on
+'   Cover, and show its notice about disabled macros in every saved file only (#611).
 '
 ' STATE OWNERSHIP
 '   Each run captures the screen updating and calculation mode, changes them
@@ -121,7 +135,7 @@ Option Explicit
 '   yet.
 '
 ' UPDATED
-'   2026-12-17
+'   2026-12-19
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -518,19 +532,21 @@ Private Sub ClearResultSheets(ByVal resultsNote As String, ByVal isAlert As Bool
 ' BEHAVIOR
 '   For each of Out_RiskClass, Out_Buckets, Out_DRC, Out_Summary and Results
 '   that exists, clears the table
-'   area and writes the placeholder; Results gets resultsNote.
+'   area and writes the placeholder; Results gets resultsNote. Then drops the
+'   fingerprint of the last run and shows the outputs as NONE (#596).
 '
 ' ERROR POLICY
 '   None
 '
 ' DEPENDENCIES
-'   SheetExists, GetSheet, ClearTableArea, WriteOutputPlaceholder (CORE_Sheet).
+'   SheetExists, GetSheet, ClearTableArea, WriteOutputPlaceholder (CORE_Sheet);
+'   WriteRunFingerprint, WriteOutputsState (CORE_Output).
 '
 ' NOTES
 '   None
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-18
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -558,6 +574,9 @@ Private Sub ClearResultSheets(ByVal resultsNote As String, ByVal isAlert As Bool
                 End If
             End If
         Next SheetIndex
+    'No result: drop the fingerprint of the last run and show NONE (#596)
+        If SheetExists(SH_RESULTS) Then WriteRunFingerprint vbNullString
+        WriteOutputsState OUTPUTS_NONE
 
 End Sub
 
@@ -722,7 +741,7 @@ Public Sub Ribbon_Test(ByVal control As Object)
 '   Nothing
 '
 ' BEHAVIOR
-'   Runs the regression test through Application.Run.
+'   Runs RegressionTestCommand.
 '
 ' ERROR POLICY
 '   None
@@ -734,14 +753,173 @@ Public Sub Ribbon_Test(ByVal control As Object)
 '   None
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-17
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' CALLBACK
 '------------------------------------------------------------------------------
     'Do what the command asks
-        Application.Run "Test_RunRegression"
+        RegressionTestCommand
+
+End Sub
+
+Public Sub Ribbon_HasRegressionTest(ByVal control As Object, ByRef returnedVal As Variant)
+
+'
+'------------------------------------------------------------------------------
+'                      RIBBON: VISIBILITY OF THE TEST GROUP
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Ribbon callback that shows the Test group only in a workbook with the regression
+'   test.
+'
+' WHY THIS EXISTS
+'   The FRTB-ASA ribbon tab (src/ribbon/customUI14.xml, docs/ribbon.md) calls
+'   this procedure by name; it holds no logic.
+'
+' INPUTS
+'   control, ribbon, returnedVal and pressed are the arguments the ribbon
+'   passes.
+'
+' RETURNS
+'   Nothing. The value goes back through returnedVal.
+'
+' BEHAVIOR
+'   Returns RegressionTestAvailable.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   See the module header.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-17
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' CALLBACK
+'------------------------------------------------------------------------------
+    'Return the state
+        returnedVal = RegressionTestAvailable()
+
+End Sub
+
+Public Function RegressionTestAvailable() As Boolean
+
+'
+'------------------------------------------------------------------------------
+'                    TELL WHETHER THE REGRESSION TEST IS HERE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns True when the workbook has the regression test of TEST_Regression.
+'
+' WHY THIS EXISTS
+'   A production workbook has no test modules (tools/Build-Workbook.ps1 -Production):
+'   its build adds no Run regression test button, its ribbon hides the Test group, and
+'   the command says why instead of raising a Visual Basic error (#597).
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   True when TEST_Regression.Test_RegressionProbe runs, otherwise False.
+'
+' BEHAVIOR
+'   Runs the probe of TEST_Regression, which does nothing, through Application.Run, by
+'   its name in this workbook, so that another open workbook cannot answer for it.
+'
+' ERROR POLICY
+'   The error of a missing macro is the answer False and is cleared.
+'
+' DEPENDENCIES
+'   TEST_Regression.Test_RegressionProbe, when the test modules are present.
+'
+' NOTES
+'   Application.Run, and not a direct call, so that the module compiles without the
+'   test modules.
+'
+' UPDATED
+'   2026-12-17
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.RegressionTestAvailable"
+
+'------------------------------------------------------------------------------
+' PROBE
+'------------------------------------------------------------------------------
+    'Run the probe of this workbook; a missing macro raises an error
+        On Error Resume Next
+        Application.Run "'" & Replace(ThisWorkbook.Name, "'", "''") & "'!Test_RegressionProbe"
+        RegressionTestAvailable = (Err.Number = 0)
+        Err.Clear
+        On Error GoTo 0
+
+End Function
+
+Public Sub RegressionTestCommand()
+
+'
+'------------------------------------------------------------------------------
+'                         RUN THE REGRESSION TEST COMMAND
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Runs the regression test, or says that this workbook does not have it.
+'
+' WHY THIS EXISTS
+'   The command of the ribbon reaches it in every workbook, and a production workbook
+'   has no Test_RunRegression: calling it there raised a Visual Basic error (#597).
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   With the regression test, runs Test_RunRegression of this workbook through
+'   Application.Run.
+'   Without it, shows a message that the regression test is in the development
+'   workbook and that Test_Expected holds the expected values to compare by eye, and
+'   writes nothing.
+'
+' ERROR POLICY
+'   None: Test_RunRegression handles its own errors.
+'
+' DEPENDENCIES
+'   RegressionTestAvailable, ShowMessageLater.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-17
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.RegressionTestCommand"
+
+'------------------------------------------------------------------------------
+' RUN OR EXPLAIN
+'------------------------------------------------------------------------------
+    'Run the test where the workbook has it
+        If RegressionTestAvailable() Then
+            Application.Run "'" & Replace(ThisWorkbook.Name, "'", "''") & "'!Test_RunRegression"
+            Exit Sub
+        End If
+    'Explain why a production workbook does not run it
+        ShowMessageLater "This workbook has no regression test: it is a production workbook, " & _
+            "without the test modules. The regression test is in the development workbook." & vbCrLf & vbCrLf & _
+            "To check a run here, compare the outputs with the expected values on " & SH_TEST & ".", vbInformation
 
 End Sub
 
@@ -1006,6 +1184,50 @@ Public Sub Ribbon_ClearInputs(ByVal control As Object)
 '------------------------------------------------------------------------------
     'Do what the command asks
         ClearInputsAsked
+
+End Sub
+
+Public Sub Ribbon_ClearPortfolio(ByVal control As Object)
+
+'
+'------------------------------------------------------------------------------
+'                         RIBBON: CLEAR PORTFOLIO DATA
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Ribbon callback of the Clear portfolio data command.
+'
+' WHY THIS EXISTS
+'   The FRTB-ASA ribbon tab (src/ribbon/customUI14.xml, docs/ribbon.md) calls
+'   this procedure by name; it holds no logic.
+'
+' INPUTS
+'   control, ribbon, returnedVal and pressed are the arguments the ribbon
+'   passes.
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Calls ClearPortfolioDataAsked.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   See the module header.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-19
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' CALLBACK
+'------------------------------------------------------------------------------
+    'Do what the command asks
+        ClearPortfolioDataAsked
 
 End Sub
 
@@ -1427,19 +1649,21 @@ Public Sub ValidateInputs()
 '
 ' BEHAVIOR
 '   Runs ExecuteValidation and shows the error and warning counts, or the error that
-'   stopped the validation.
+'   stopped the validation, then shows the state of the outputs (RefreshOutputsState,
+'   #596).
 '
 ' ERROR POLICY
 '   Does not raise: an error is logged and shown in a message box.
 '
 ' DEPENDENCIES
-'   ExecuteValidation, LogErrorCount, LogWarningCount, APP_NAME.
+'   ExecuteValidation, LogErrorCount, LogWarningCount, RefreshOutputsState, APP_NAME.
 '
 ' NOTES
-'   Results and the Out sheets are left as they are; only Log is rewritten.
+'   Results and the Out sheets are left as they are; only Log and the state of the
+'   outputs are rewritten.
 '
 ' UPDATED
-'   2026-12-04
+'   2026-12-18
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1458,6 +1682,8 @@ Public Sub ValidateInputs()
         Else
             MsgBox "Validation failed: " & mLastValidation, vbCritical, APP_NAME
         End If
+    'Show whether the outputs still match the inputs (#596)
+        RefreshOutputsState
 
 End Sub
 
@@ -1670,19 +1896,20 @@ Public Sub LoadSampleDataAsked()
 '   Nothing
 '
 ' BEHAVIOR
-'   Asks for a confirmation and runs LoadSampleData when it is given.
+'   Asks for a confirmation and, when it is given, runs LoadSampleData and shows the
+'   state of the outputs (RefreshOutputsState, #596).
 '
 ' ERROR POLICY
 '   Raises what LoadSampleData raises.
 '
 ' DEPENDENCIES
-'   LoadSampleData (M_Setup), APP_NAME.
+'   LoadSampleData (M_Setup), RefreshOutputsState, APP_NAME.
 '
 ' NOTES
 '   None
 '
 ' UPDATED
-'   2026-12-04
+'   2026-12-18
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1694,7 +1921,10 @@ Public Sub LoadSampleDataAsked()
 ' ASK AND RUN
 '------------------------------------------------------------------------------
     'Ask first: vbOKCancel + vbExclamation, and 1 is vbOK
-        If MsgBox("Load sample data replaces the rows of the six input sheets with the sample portfolio. Continue?", 49, APP_NAME) = 1 Then LoadSampleData
+        If MsgBox("Load sample data replaces the rows of the six input sheets with the sample portfolio. Continue?", 49, APP_NAME) <> 1 Then Exit Sub
+        LoadSampleData
+    'Show that the outputs no longer match the inputs (#596)
+        RefreshOutputsState
 
 End Sub
 
@@ -1762,7 +1992,7 @@ Public Sub ClearInputsAsked()
 '
 ' WHY THIS EXISTS
 '   The command deletes what a person may have typed, so the ribbon asks first, as
-'   Load sample data does (#516).
+'   Load sample data does (#516), with Cancel as the default button (#599).
 '
 ' INPUTS
 '   None
@@ -1783,7 +2013,7 @@ Public Sub ClearInputsAsked()
 '   None
 '
 ' UPDATED
-'   2026-12-14
+'   2026-12-19
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1794,8 +2024,138 @@ Public Sub ClearInputsAsked()
 '------------------------------------------------------------------------------
 ' ASK AND RUN
 '------------------------------------------------------------------------------
-    'Ask first: vbOKCancel + vbExclamation, and 1 is vbOK
-        If MsgBox("Clear inputs deletes every row of the six input sheets and empties the outputs. Continue?", 49, APP_NAME) = 1 Then ClearInputs
+    'Ask first: vbOKCancel + vbExclamation + vbDefaultButton2, so Cancel is the default, and 1 is vbOK (#599)
+        If MsgBox("Clear inputs deletes every row of the six input sheets and empties the outputs. Continue?", 305, APP_NAME) = 1 Then ClearInputs
+
+End Sub
+
+Public Sub ClearPortfolioData()
+
+'
+'------------------------------------------------------------------------------
+'                 REMOVE EVERY ROW OF THE PORTFOLIO FROM THE WORKBOOK
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Empties every place where the workbook keeps data of the portfolio, without a
+'   dialog: the six input sheets, the six Import_ sheets, the outputs, Log and the
+'   comparison of the regression test on Test_Expected.
+'
+' WHY THIS EXISTS
+'   A workbook that holds a bank's own sensitivities is confidential. Before it is
+'   passed on, or sent with a question, one command leaves none of them (#599).
+'   Clear inputs keeps the Import_ sheets, so that a staged file can still be
+'   committed.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Empties the input sheets (ClearInputData), every Import_ sheet with its file
+'   name, time, count and fingerprints (ClearStaging), the records of a CSV file
+'   still in memory (ClearCsvResult) and the Actual, AbsDiff and Status columns of
+'   Test_Expected with its result line (ClearTestActuals), then the output sheets
+'   and Log (ExecuteClear), which leaves the state of the outputs NONE. The
+'   settings of Control and the P_ sheets are not touched.
+'
+' ERROR POLICY
+'   Raises what ClearInputData, ClearStaging, ClearTestActuals and ExecuteClear
+'   raise; what was emptied before the error stays empty.
+'
+' DEPENDENCIES
+'   ClearInputData, ClearTestActuals (M_Setup); ClearStaging (CORE_Staging);
+'   ClearCsvResult (CORE_CsvReader); CSV_KINDS, CSV_LIST_SEPARATOR (CORE_CsvSchema);
+'   ExecuteClear.
+'
+' NOTES
+'   The files the workbook wrote or read, such as an export of the results or a
+'   CSV file, are outside it and stay where they are (workbook guide, Portfolio
+'   data in the workbook).
+'
+' UPDATED
+'   2026-12-19
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.ClearPortfolioData"
+
+    Dim Kinds                   As Variant      'Kinds of CSV file, one Import_ sheet each
+    Dim KindIndex               As Long         'Index in Kinds
+
+'------------------------------------------------------------------------------
+' CLEAR
+'------------------------------------------------------------------------------
+    'Empty the data rows of the six input sheets
+        ClearInputData
+    'Empty every Import_ sheet and free the records of a file still in memory
+        Kinds = Split(CSV_KINDS, CSV_LIST_SEPARATOR)
+        For KindIndex = LBound(Kinds) To UBound(Kinds)
+            ClearStaging CStr(Kinds(KindIndex))
+        Next KindIndex
+        ClearCsvResult
+    'Write Test_Expected again without the comparison of the last regression test
+        ClearTestActuals
+    'Empty the output sheets and the Log
+        ExecuteClear
+    'The Import_ sheets are empty: the ribbon asks again which commands can run
+        On Error Resume Next
+        If Not mRibbon Is Nothing Then mRibbon.Invalidate
+        On Error GoTo 0
+
+End Sub
+
+Public Sub ClearPortfolioDataAsked()
+
+'
+'------------------------------------------------------------------------------
+'                REMOVE THE PORTFOLIO DATA AFTER A CONFIRMATION
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Runs ClearPortfolioData after the person confirms.
+'
+' WHY THIS EXISTS
+'   The command deletes rows that may not be kept anywhere else, so the ribbon
+'   asks first, with Cancel as the default button (#599).
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Asks for a confirmation that names what is deleted and what stays, and runs
+'   ClearPortfolioData when it is given.
+'
+' ERROR POLICY
+'   Raises what ClearPortfolioData raises.
+'
+' DEPENDENCIES
+'   ClearPortfolioData, APP_NAME.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-19
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.ClearPortfolioDataAsked"
+
+'------------------------------------------------------------------------------
+' ASK AND RUN
+'------------------------------------------------------------------------------
+    'Ask first: vbOKCancel + vbExclamation + vbDefaultButton2, so Cancel is the default, and 1 is vbOK
+        If MsgBox("Clear portfolio data deletes every row of the six input sheets and of the six Import_ sheets, " & _
+            "empties the outputs and Log, and removes the last regression test from Test_Expected. " & _
+            "The settings and the parameters stay. Continue?", 305, APP_NAME) = 1 Then ClearPortfolioData
 
 End Sub
 
@@ -1806,7 +2166,8 @@ Public Sub ResetParametersAsked()
 '                  RESET THE PARAMETERS AFTER A CONFIRMATION
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Rewrites the parameter sheets with the regulatory values after the person confirms.
+'   Rewrites the parameter sheets and the settings of Control with the delivered values
+'   after the person confirms.
 '
 ' WHY THIS EXISTS
 '   The command overwrites what a person may have typed, so the ribbon asks first,
@@ -1819,19 +2180,21 @@ Public Sub ResetParametersAsked()
 '   Nothing
 '
 ' BEHAVIOR
-'   Asks for a confirmation and runs ResetParameters when it is given.
+'   Asks for a confirmation that names what is rewritten, with Cancel as the default
+'   button, runs RestoreParameters when it is given and shows its note, if any (#598),
+'   then the state of the outputs (RefreshOutputsState, #596).
 '
 ' ERROR POLICY
-'   Raises what ResetParameters raises.
+'   Raises what RestoreParameters raises.
 '
 ' DEPENDENCIES
-'   ResetParameters (M_Setup), APP_NAME.
+'   RestoreParameters (M_Setup), RefreshOutputsState, APP_NAME.
 '
 ' NOTES
 '   None
 '
 ' UPDATED
-'   2026-12-04
+'   2026-12-18
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1839,11 +2202,19 @@ Public Sub ResetParametersAsked()
 '------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Main.ResetParametersAsked"
 
+    Dim RestoreNote             As String       'Note of the restore
+
 '------------------------------------------------------------------------------
 ' ASK AND RUN
 '------------------------------------------------------------------------------
-    'Ask first: vbOKCancel + vbExclamation, and 1 is vbOK
-        If MsgBox("Reset parameters rewrites the P_ sheets with the regulatory parameters; changes made to them are lost. Continue?", 49, APP_NAME) = 1 Then ResetParameters
+    'Ask first: vbOKCancel + vbExclamation + vbDefaultButton2, so Cancel is the default, and 1 is vbOK
+        If MsgBox("Reset parameters rewrites the P_ sheets and the settings of Control with the delivered values; " & _
+            "the reporting currency stays. Changes made to them are lost. Continue?", 305, APP_NAME) <> 1 Then Exit Sub
+    'Restore and show the note, if any
+        RestoreNote = RestoreParameters()
+        If Len(RestoreNote) > 0 Then MsgBox RestoreNote, vbInformation, APP_NAME
+    'Show whether the outputs still match the parameters (#596)
+        RefreshOutputsState
 
 End Sub
 
@@ -1868,19 +2239,22 @@ Public Sub ExportResults()
 '   Nothing
 '
 ' BEHAVIOR
-'   Runs ExportResultsTo with DefaultExportPath and shows the path, or the error.
+'   Checks the state of the outputs and, when they are out of date, asks whether to
+'   export them anyway, with No as the default button (#596). Then runs
+'   ExportResultsTo with DefaultExportPath and shows the path, or the error.
 '
 ' ERROR POLICY
 '   Does not raise: an error is shown in a message box.
 '
 ' DEPENDENCIES
-'   ExportResultsTo, DefaultExportPath, APP_NAME.
+'   RefreshOutputsState, ExportResultsTo, DefaultExportPath, OUTPUTS_OUT_OF_DATE,
+'   APP_NAME.
 '
 ' NOTES
 '   Excel only: the export opens a new workbook.
 '
 ' UPDATED
-'   2026-12-04
+'   2026-12-18
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1893,6 +2267,12 @@ Public Sub ExportResults()
 '------------------------------------------------------------------------------
 ' EXPORT
 '------------------------------------------------------------------------------
+    'Ask before exporting outputs that are out of date (#596): vbYesNo + vbExclamation +
+    'vbDefaultButton2, so No is the default, and 6 is vbYes
+        If RefreshOutputsState() = OUTPUTS_OUT_OF_DATE Then
+            If MsgBox("The outputs are out of date: an input, a setting or a parameter changed after the last run. " & _
+                "Export them anyway?", 308, APP_NAME) <> 6 Then Exit Sub
+        End If
     'Export and say where, or why not
         SavedPath = ExportResultsTo(DefaultExportPath())
         If SavedPath = vbNullString Then
@@ -1924,7 +2304,7 @@ Public Function ExportResultsTo(ByVal path As String) As String
 '   The path on success, an empty text on failure; mLastExport holds the error.
 '
 ' BEHAVIOR
-'   Opens a new workbook and, for each of the six sheets, copies the cells from column
+'   Opens a new workbook and, for each of the seven sheets, copies the cells from column
 '   B to the last used cell: the formats and the column widths, then the values, so no
 '   shape, button or link of the navigation bar comes along, and a text that looks
 '   like a number lands in a text cell and stays text. Removes the sheets the new
@@ -1941,7 +2321,7 @@ Public Function ExportResultsTo(ByVal path As String) As String
 '   Excel only. -4122 is xlPasteFormats and 8 xlPasteColumnWidths.
 '
 ' UPDATED
-'   2026-12-04
+'   2026-12-19
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -4382,7 +4762,8 @@ Private Function ExecuteRun() As Boolean
 '     (WriteDrcSecOutput) after the securitization DRC, calculates the total
 '     (RunTotal), writes Out_Summary and Results (WriteSummaryOutput,
 '     WriteResultsOutput) and writes the lines of the log to the Log sheet
-'     (WriteLog)
+'     (WriteLog), then keeps the fingerprint of what the run read and shows the
+'     outputs as current (WriteRunFingerprint, WriteOutputsState, #596)
 '     - on an error, stores it in the status, logs it, writes the lines of the
 '     log and clears the result sheets again
 '     - closes the write window, restores the settings and marks the run idle
@@ -4404,7 +4785,7 @@ Private Function ExecuteRun() As Boolean
 '   that write is an error of the run.
 '
 ' UPDATED
-'   2026-12-17
+'   2026-12-18
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -4474,6 +4855,9 @@ Private Function ExecuteRun() As Boolean
             " warning(s)", findingCode:="RUN-FINISHED"
     'Write the lines of the log to the Log sheet
         WriteLog
+    'Keep the fingerprint of what the run read and show the outputs as current (#596)
+        WriteRunFingerprint RunFingerprint(ParameterTables, ParameterTableNames())
+        WriteOutputsState OUTPUTS_CURRENT
         mLastStatus = "OK"
 
 '------------------------------------------------------------------------------
@@ -4595,6 +4979,396 @@ End Sub
 '
 '------------------------------------------------------------------------------
 '
+
+Public Function OutputsState() As String
+
+'
+'------------------------------------------------------------------------------
+'                       TELL THE STATE OF THE OUTPUTS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns whether the outputs still match what the workbook holds now.
+'
+' WHY THIS EXISTS
+'   A change of an input, a setting or a parameter after a run leaves the outputs as
+'   they were; the state says so (#596).
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   OUTPUTS_CURRENT when the fingerprint of the workbook is the one the last run kept;
+'   OUTPUTS_OUT_OF_DATE when it differs, cannot be computed, or the outputs hold a
+'   result without a fingerprint; OUTPUTS_NONE with no result.
+'
+' BEHAVIOR
+'   Reads the fingerprint the last run kept. Without one, returns OUT OF DATE when
+'   Out_Summary still has a TOTAL, as in a workbook run before #596, and NONE otherwise.
+'   With one, reads the setting and parameter tables and compares RunFingerprint.
+'
+' ERROR POLICY
+'   Does not raise: an error is OUT OF DATE.
+'
+' DEPENDENCIES
+'   StoredRunFingerprint (CORE_Output); RunFingerprint (CORE_Staging);
+'   ReadParameterTables (CORE_Input); ParameterTableNames (CORE_Params);
+'   OutSummaryValue; OUTPUTS_* (CORE_Config).
+'
+' NOTES
+'   It reads every input row and table once, so it runs on a command or when an output
+'   sheet is shown, not on every change of a cell.
+'
+' UPDATED
+'   2026-12-18
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.OutputsState"
+
+    Dim Stored                  As String       'Fingerprint the last run kept
+    Dim Total                   As Variant      'TOTAL of Out_Summary
+
+'------------------------------------------------------------------------------
+' COMPARE
+'------------------------------------------------------------------------------
+    'Treat any error as out of date
+        On Error GoTo Failed
+    'Without a fingerprint, a total left on Out_Summary cannot be trusted
+        Stored = StoredRunFingerprint()
+        If Len(Stored) = 0 Then
+            Total = OutSummaryValue("TOTAL")
+            If IsNumeric(Total) And Not IsEmpty(Total) Then
+                OutputsState = OUTPUTS_OUT_OF_DATE
+            Else
+                OutputsState = OUTPUTS_NONE
+            End If
+            Exit Function
+        End If
+    'Compare the fingerprint of the workbook with the one of the run
+        If RunFingerprint(ReadParameterTables(ParameterTableNames()), ParameterTableNames()) = Stored Then
+            OutputsState = OUTPUTS_CURRENT
+        Else
+            OutputsState = OUTPUTS_OUT_OF_DATE
+        End If
+        Exit Function
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+Failed:
+    'An error is out of date
+        OutputsState = OUTPUTS_OUT_OF_DATE
+
+End Function
+
+Public Function RefreshOutputsState() As String
+
+'
+'------------------------------------------------------------------------------
+'                     CHECK AND SHOW THE STATE OF THE OUTPUTS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Checks the state of the outputs and shows it on Results and Out_Summary.
+'
+' WHY THIS EXISTS
+'   The commands that change inputs or parameters, Export results and the display of
+'   Results, Out_Summary or Cover (OutputSheetShown) and the opening of the workbook
+'   (WorkbookOpened, #611) show the state as it is now (#596).
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   The state: OUTPUTS_CURRENT, OUTPUTS_OUT_OF_DATE or OUTPUTS_NONE.
+'
+' BEHAVIOR
+'   While a run or a command holds the workbook, returns the state shown without a
+'   check. Otherwise runs OutputsState and, when it differs from the state shown, writes
+'   it in a write window.
+'
+' ERROR POLICY
+'   Does not raise: an error of the write leaves the state shown as it was.
+'
+' DEPENDENCIES
+'   OutputsState; ShownOutputsState, WriteOutputsState (CORE_Output); BeginWrite,
+'   EndWrite (CORE_Sheet); mBusy.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-18
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.RefreshOutputsState"
+
+    Dim State                   As String       'State of the outputs now
+
+'------------------------------------------------------------------------------
+' CHECK AND WRITE
+'------------------------------------------------------------------------------
+    'Leave a busy workbook alone
+        If mBusy Then
+            RefreshOutputsState = ShownOutputsState()
+            Exit Function
+        End If
+    'Check the state and write it when it changed
+        State = OutputsState()
+        If State <> ShownOutputsState() Then
+            On Error Resume Next
+            BeginWrite
+            If Err.Number = 0 Then
+                WriteOutputsState State
+                EndWrite
+            End If
+            On Error GoTo 0
+        End If
+        RefreshOutputsState = State
+
+End Function
+
+Public Sub OutputSheetShown(ByVal sheetName As String)
+
+'
+'------------------------------------------------------------------------------
+'                  CHECK THE STATE WHEN AN OUTPUT SHEET IS SHOWN
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Checks and shows the state of the outputs when Results, Out_Summary or Cover is
+'   shown.
+'
+' WHY THIS EXISTS
+'   A value typed in a cell changes no command, so the state is checked when the
+'   reader looks at the outputs (#596). Workbook_SheetActivate of the workbook module
+'   calls it on every sheet that is shown.
+'
+' INPUTS
+'   sheetName
+'     Name of the sheet just shown
+'
+' RETURNS
+'   None
+'
+' BEHAVIOR
+'   For Results, Out_Summary and Cover, whose status reads the state on Out_Summary
+'   (#611), runs RefreshOutputsState, which does nothing while a run or a command holds
+'   the workbook; ignores every other sheet.
+'
+' ERROR POLICY
+'   Does not raise: an event handler must not stop the workbook.
+'
+' DEPENDENCIES
+'   RefreshOutputsState; SH_RESULTS, SH_OUT_SUMMARY, SH_COVER (CORE_Config).
+'
+' NOTES
+'   src/document/ThisWorkbook.cls holds the event handler; the build and the
+'   synchronization write it into the workbook module.
+'
+' UPDATED
+'   2026-12-19
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.OutputSheetShown"
+
+'------------------------------------------------------------------------------
+' CHECK
+'------------------------------------------------------------------------------
+    'Only the three sheets that show the state
+        On Error Resume Next
+        If sheetName = SH_RESULTS Or sheetName = SH_OUT_SUMMARY Or sheetName = SH_COVER Then RefreshOutputsState
+        On Error GoTo 0
+
+End Sub
+
+Public Sub WorkbookOpened()
+
+'
+'------------------------------------------------------------------------------
+'                         SET UP THE WORKBOOK AT OPEN
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Shows the cover and hides its notice about disabled macros when the workbook opens
+'   with macros enabled.
+'
+' WHY THIS EXISTS
+'   Workbook_Open of the workbook module runs it (#611). The notice of Cover is a formula
+'   on the workbook name NAME_MACROS_ENABLED, FALSE in every saved file: only code that
+'   runs can set it to TRUE, so a reader who opens the file without macros sees it.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   None
+'
+' BEHAVIOR
+'   Keeps the Saved flag, activates Cover (Home in a workbook without it), sets the name
+'   to TRUE, checks the state of the outputs that the status of Cover shows, since
+'   activating the sheet that is already active raises no event, and gives the Saved
+'   flag back, so that opening the workbook is not a change that asks to be saved.
+'
+' ERROR POLICY
+'   Does not raise: an event handler must not stop the workbook.
+'
+' DEPENDENCIES
+'   ActivateFirstSheet (M_Setup); SetMacrosEnabledName; RefreshOutputsState.
+'
+' NOTES
+'   src/document/ThisWorkbook.cls holds the event handler.
+'
+' UPDATED
+'   2026-12-19
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.WorkbookOpened"
+
+    Dim WasSaved                As Boolean      'The Saved flag of the workbook at open
+
+'------------------------------------------------------------------------------
+' SET UP
+'------------------------------------------------------------------------------
+    'Keep the Saved flag, show the cover and hide its notice
+        On Error Resume Next
+        WasSaved = ThisWorkbook.Saved
+        ActivateFirstSheet
+        SetMacrosEnabledName True
+    'Check the state of the outputs that the status of the cover shows
+        RefreshOutputsState
+    'Give the Saved flag back
+        ThisWorkbook.Saved = WasSaved
+        On Error GoTo 0
+
+End Sub
+
+Public Sub WorkbookSaving()
+
+'
+'------------------------------------------------------------------------------
+'                     SHOW THE NOTICE OF THE COVER IN THE FILE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Sets the workbook name NAME_MACROS_ENABLED to FALSE before the workbook is saved.
+'
+' WHY THIS EXISTS
+'   Workbook_BeforeSave of the workbook module runs it (#611): every saved file shows the
+'   notice of Cover until code that runs hides it again.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   None
+'
+' ERROR POLICY
+'   Does not raise: an event handler must not stop the save.
+'
+' DEPENDENCIES
+'   SetMacrosEnabledName.
+'
+' UPDATED
+'   2026-12-19
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' SET THE NAME
+'------------------------------------------------------------------------------
+    'Show the notice in the file about to be written
+        SetMacrosEnabledName False
+
+End Sub
+
+Public Sub WorkbookSaved(ByVal success As Boolean)
+
+'
+'------------------------------------------------------------------------------
+'                       HIDE THE NOTICE OF THE COVER AGAIN
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Sets the workbook name NAME_MACROS_ENABLED back to TRUE after the workbook is saved.
+'
+' WHY THIS EXISTS
+'   Workbook_AfterSave of the workbook module runs it (#611): the workbook that stays open
+'   runs its macros, so its cover hides the notice again.
+'
+' INPUTS
+'   success
+'     True when the save succeeded
+'
+' RETURNS
+'   None
+'
+' BEHAVIOR
+'   Sets the name to TRUE and, after a save that succeeded, sets the Saved flag again, so
+'   that the change of the name does not ask for another save.
+'
+' ERROR POLICY
+'   Does not raise: an event handler must not stop the workbook.
+'
+' DEPENDENCIES
+'   SetMacrosEnabledName.
+'
+' UPDATED
+'   2026-12-19
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' SET THE NAME
+'------------------------------------------------------------------------------
+    'Hide the notice again and keep the workbook saved
+        SetMacrosEnabledName True
+        On Error Resume Next
+        If success Then ThisWorkbook.Saved = True
+        On Error GoTo 0
+
+End Sub
+
+Private Sub SetMacrosEnabledName(ByVal enabled As Boolean)
+
+'
+'------------------------------------------------------------------------------
+'                       SET THE NAME THAT THE COVER READS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Sets the workbook name NAME_MACROS_ENABLED to TRUE or FALSE.
+'
+' INPUTS
+'   enabled
+'     True hides the notice of Cover, False shows it
+'
+' RETURNS
+'   Nothing
+'
+' ERROR POLICY
+'   Errors are ignored (On Error Resume Next): a workbook built before the cover has no
+'   such name.
+'
+' DEPENDENCIES
+'   NAME_MACROS_ENABLED (CORE_Config).
+'
+' UPDATED
+'   2026-12-19
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' SET THE NAME
+'------------------------------------------------------------------------------
+    'Set the formula of the name
+        On Error Resume Next
+        ThisWorkbook.Names(NAME_MACROS_ENABLED).RefersTo = IIf(enabled, "=TRUE", "=FALSE")
+        On Error GoTo 0
+
+End Sub
 
 Public Function OutSummaryValue(ByVal item As String) As Variant
 

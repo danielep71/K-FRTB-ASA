@@ -7,19 +7,98 @@ Unreleased describe integrated work, not a published version.
 
 ### Added
 
+- The Excel check follows the flow of a user as one sequence (#600), as the stage `USER_FLOW`: load
+  the sample and run, change a parameter and run, restore the delivered values, import, validate and
+  commit the example files and run, change an input, a run that fails and a commit that is refused,
+  run again, export the results and clear the portfolio data. After each command it checks the
+  state of the outputs and the status on `Cover`, `PARAMETERS`, that no command is held busy, the
+  application settings and the protection. `TEST_Acceptance.Test_UserFlowInExcel_Silent` runs it,
+  and the LibreOffice tests run the same flow without the Excel-only checks.
+- A cover sheet (#611): `Cover` is the first sheet and the one the workbook opens on, with the
+  name, the version and the scope, the state of the last run (reporting currency, state of the
+  outputs, time, total, errors and warnings, parameters) as formulas, links to `Home`, `Results`,
+  `Out_Summary` and `README`, a fixed mosaic, and the entity and classification typed in the new
+  `[IDENTITY]` table of `Control`, which the run does not read and Reset parameters keeps. A file
+  opened without macros shows a notice to enable them: the workbook module keeps the workbook name
+  `FRTB_MacrosEnabled` `TRUE` while macros run and saves it `FALSE`, without marking the file
+  changed. Opening the workbook and showing `Cover` check the state of the outputs, as showing
+  `Results` or `Out_Summary` does. `Out_Summary` gains `LAST_RUN`, the time of the run; the navigation bar and the Go to
+  menu list `Cover` first, and the Excel check has a `COVER` stage.
+- The state of the outputs (#596): `Results` I1 and `Out_Summary` E1 show `Outputs: CURRENT`
+  after a run, `Outputs: OUT OF DATE` once an input row, a setting or a parameter that the run
+  reads differs from it, and `Outputs: NONE` with no result. A run keeps a fingerprint of what it
+  read in a hidden cell of `Results`; Validate inputs, Load sample data, Reset parameters and
+  Export results compare it with the workbook, and Export results asks before it exports outputs
+  that are out of date. Descriptions and references of the tables are not part of it.
+  Showing `Results` or `Out_Summary` checks it too: the build and a full synchronization write the
+  code of the workbook module from `src/document/ThisWorkbook.cls`, and the export comparison
+  requires that code in the workbook module and none in the sheet modules. The exporter records
+  the name of the workbook module in `export-manifest.json`, which the comparison reads.
+- Clear portfolio data (#599), a command of the ribbon's Data group, empties after a confirmation
+  every place where the workbook keeps rows of the portfolio: the six input sheets, the six
+  `Import_` sheets with the file name, time, count and fingerprints of their block, a CSV file
+  still read in memory, the `Actual`, `AbsDiff` and `Status` columns of `Test_Expected` and the
+  outputs and `Log`; the settings and the parameters stay. The workbook guide has a section,
+  Portfolio data in the workbook, that lists every place, inside the workbook and in the files it
+  writes, that can hold such data and how to pass on a workbook without it; `SECURITY.md` and the
+  issue forms point to it.
 - The user manual of 0.4.0, in pandoc Markdown, for someone who receives only the released
   workbook ([`docs/user-manual/v0.4.0/`](docs/user-manual/v0.4.0/README.md), #590). Its PDF is
   attached to the 0.4.0 release with a checksum file of its own; the tag does not hold it.
 
 ### Changed
 
+- Clear inputs asks with Cancel as the default button, as Reset parameters does (#599). The
+  export procedure's description names the seven sheets it copies.
 - The documents name the published v0.4.0 release, with its workbook, its checksum and its user
   manual: the current stage of `RELEASING.md`, whose release step now describes the assets and
   the rule that a published asset is never replaced, `docs/SCOPE.md`, the README status and a
   quick start for the released workbook, and an addendum to the v0.4.0 closeout record (#592).
+- `release/v0.5.0`, created from main at the merge of #594, is the active integration branch for
+  v0.5.0 — Workbook and user workflow and repository maintenance (#601): the Dependabot entries and
+  the integrity check that requires them, the default branch of the Excel check launchers and of
+  the branch verifier, the PR template, the current documents and the website name it, and
+  `release/v0.4.0` is obsolete.
+- Keep milestones issue-only starts on `pull_request` instead of `pull_request_target` (#604): a
+  PR of this repository loses its milestone in its own run, a PR from a fork or from Dependabot,
+  whose run gets a read-only token, is left to the daily scan, and that HTTP 403 is the only
+  refusal the job accepts; every other error fails it with a rate-limit, authorization or request
+  annotation. A second job, with `actions: read` only, fails when the scheduled scan is disabled,
+  missing for 72 hours or unsuccessful. The integrity check enforces the standard and rejects any
+  workflow on `pull_request_target`, and `docs/CI.md`, `docs/REPOSITORY_SETTINGS.md` and
+  `docs/GOVERNANCE.md` describe it with the migration that retires the custom Actions policy of #568.
+  After the verification on main, the policy was deleted on 2026-12-19: the repository has no
+  custom Actions policy, `docs/REPOSITORY_SETTINGS.md` describes the baseline alone, and
+  `docs/REPOSITORY_SETTINGS_EVIDENCE.md` records the deletion and the runs that preceded it.
+- **Reset parameters** also writes the delivered settings of `Control` (#598): the four switches
+  and the multiplier go back to their delivered values, as the nine `P_*` sheets and their
+  `[CURRENCIES]` table do, so a run after it reports `PARAMETERS` = `AS DELIVERED`.
+  `REPORTING_CCY` is a choice of the run and stays, unless the delivered `[CURRENCIES]` does not
+  list it: then it is `EUR` again and a message says so. The confirmation names what is rewritten
+  and has **Cancel** as its default button. `M_Setup.RestoreParameters` does the work and returns
+  the message.
+- The documents quote the milestone titles as renamed on December 19, 2026, in the form
+  `vX.Y.Z - Title` (#613): v0.1.0 - Repository foundation, v0.4.0 - Complete calculation engine
+  and v0.5.0 - Guided workbook workflow. The roadmap records the new due dates of v0.6.0
+  (February 26, 2027) and v0.7.0 (March 26, 2027), which let the COREP work of v0.8.0 start
+  after v0.7.0, and marks v0.2.0 closed in its plan. Dated records keep the names in effect
+  when they were written.
 
 ### Fixed
 
+- The row *Does not cover* of `Home` no longer lists CSR securitization, the correlation trading
+  portfolio and the securitization DRC, which the engine calculates since #538, #539 and #540
+  (#598). It lists the profiles other than the EU CRR3, the pricing of sensitivities and of the
+  risk weight of a tranche, and the COREP reporting templates; *Calculates* says that
+  securitizations are included, and a test checks the row against the risk classes of the
+  contracts.
+
+- The production workbook no longer offers a regression test it does not have (#597). It has no
+  test modules, so **Run regression test** on `Control`, on `Test_Expected` and on the ribbon raised
+  a Visual Basic error. `M_Main.RegressionTestAvailable` runs a probe of `TEST_Regression`: without
+  it, the build adds no test button, the ribbon hides the **Test** group, and the command says that
+  the test is in the development workbook. `Control` and `Test_Expected` say so too, and the Excel
+  check verifies both workbooks.
 - `docs/contracts.md` lists `CSR_SEC_CTP` among the risk classes of `[VEGA_RW]`, `Results`,
   `Out_RiskClass` and `Out_Buckets`, counts twenty-one rows on `Results` and sixty-three on
   `Out_RiskClass`, and gives `TOTAL_BEFORE_MULTIPLIER` as the SBM after its multiplier plus the

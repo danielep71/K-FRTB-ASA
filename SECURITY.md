@@ -7,8 +7,8 @@
 
 | Material | Security maintenance status |
 | --- | --- |
-| Current `main` and the active integration branch `release/v0.4.0`: source and maintenance tooling | Reports accepted, and triaged by me |
-| Historical commits, including the deleted setup branch `release/v0.0.1`, the tag `v0.3.0`, the obsolete `release/v0.1.0`, `release/v0.2.0` and `release/v0.3.0`, or unmaintained task branches | No separate backport commitment; report issues that also affect current maintained source |
+| Current `main` and the active integration branch `release/v0.5.0`: source and maintenance tooling | Reports accepted, and triaged by me |
+| Historical commits, including the deleted setup branch `release/v0.0.1`, the tags `v0.3.0` and `v0.4.0`, the obsolete `release/v0.1.0`, `release/v0.2.0`, `release/v0.3.0` and `release/v0.4.0`, or unmaintained task branches | No separate backport commitment; report issues that also affect current maintained source |
 | Calculation engine, workbook, or packaged releases | None published or supported yet |
 
 I maintain this prototype alone; it is not a managed security service, and
@@ -27,7 +27,8 @@ no remediation time. If I cannot meet one, I tell you in the report.
 
 | Entry point | Reads | Writes or deletes |
 | --- | --- | --- |
-| Workbook macros: **Run FRTB-ASA**, **Clear outputs**, **Run regression test** | `Control`, the `In_*` and `P_*` sheets, `Test_Expected` | Clear and rewrite `Results`, the `Out_*` sheets, `Log` and the result cells of `Test_Expected`. No file, network or registry access |
+| Workbook macros: **Run FRTB-ASA**, **Clear outputs**, **Run regression test** (development workbook only) | `Control`, the `In_*` and `P_*` sheets, `Test_Expected` | Clear and rewrite `Results`, the `Out_*` sheets, `Log` and the result cells of `Test_Expected`. No file, network or registry access |
+| Workbook macros that delete data: **Clear inputs**, **Clear portfolio data** | The sheets they clear | Delete every row of the `In_*` sheets and, for **Clear portfolio data**, of the `Import_*` sheets with their block and the result cells of `Test_Expected`; clear `Results`, the `Out_*` sheets and `Log`. No file, network or registry access |
 | `M_Dev.Dev_ExportModules` (development workbook only) | The workbook's standard modules | Overwrites the `.bas` files of `src/modules` and `tests/modules` next to or above the workbook |
 | `tools/Build-Workbook.ps1` | The template and the modules of the checkout | Writes the output workbook (`dist\` by default), replacing it with `-Force` |
 | `tools/Sync-FRTB-VBA.ps1` and its launchers | The repository modules, or the `.bas` files of a chosen folder | Replaces the standard modules of the target workbook and saves it. A safety copy `*.pre-vba-sync.<time>.xlsm` is deleted after a successful save and kept after a failure |
@@ -50,8 +51,12 @@ document properties and VBA. The committed template carries no VBA project
 and no personal properties. Before you share a workbook or an evidence
 bundle, check it for such content. A recorder bundle records the user and
 computer name, so keep it private; the public evidence record leaves them
-out. If a credential or token leaks, revoke or rotate it at its issuing
-service first, then report it privately as below.
+out. A workbook with your own portfolio keeps it also on the `Import_*`
+sheets, the outputs, `Log` and `Test_Expected`, and in the exports it writes:
+[portfolio data in the workbook](docs/workbook-guide.md#portfolio-data-in-the-workbook)
+lists each place, and **Clear portfolio data** empties the ones inside the
+workbook before you share it. If a credential or token leaks, revoke or
+rotate it at its issuing service first, then report it privately as below.
 
 ## 🔒 Report privately
 
