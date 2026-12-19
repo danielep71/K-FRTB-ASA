@@ -23,6 +23,38 @@ Dependabot alerts need an authenticated readback; they remain recorded as enable
 
 Later readback on 2026-10-31, after I turned on Dependabot security updates: the public API reports `dependabot_security_updates` enabled; secret scanning and push protection stay enabled.
 
+<a id="actions-policy-2026-12-19"></a>
+
+## Actions policy — 2026-12-19
+
+Tracking: #604. On December 19, 2026 I deleted the repository Actions policy
+**Allow PR milestone reconcile** (ID 34378, #568), which targeted only
+`.github/workflows/pr-milestones.yml`. **Settings > Actions > Policies** then
+read "You haven't created any policies", under GitHub's note that it restricts
+`pull_request_target` on public repositories by default; this readback is
+from the settings page, which the tooling I use cannot read through the API.
+
+What held before the deletion, read back through the API of the workflow runs:
+
+- The workflow has started on `pull_request` since #605 on `release/v0.5.0`
+  and #606 on main (December 18, 2026). The last `pull_request_target` run of
+  the repository is 50233876232, on the PR of #606 itself, before its merge.
+- On main, the draft test PR #608, given a milestone, lost it in its own
+  `pull_request` run 50234582769, with no manual or scheduled run in between;
+  I closed it unmerged.
+- The scheduled scan of December 19, 2026 (run 50437020013, 03:20 UTC)
+  succeeded, and every `pull_request` run since #606 passed both jobs,
+  **Remove PR milestone assignments** and **Check the scheduled scan**.
+- No run of any workflow ended in `startup_failure` after #606.
+- A Dependabot PR has not been observed since December 11, 2026, so its case
+  (the read-only token, the expected HTTP 403 and the milestone left to the
+  daily scan) rests on the job condition and the offline tests until one
+  arrives. A PR from a fork is skipped by the job condition, covered by the
+  same tests.
+
+The first PR after the deletion is the one that adds this record; its
+`pull_request` run is recorded in #604.
+
 ## Maintenance
 
 Owner: @danielep71. Recheck the four general values and all five complete rulesets after approved settings changes; record targets, exclusions, bypass actors, merge methods, status-check source/strictness and creation exception. Keep portable defaults separate from repository evidence. Security and Actions settings below are historical until independently reverified. The current API confirms Pages enabled; the historical statement below that Pages was disabled is superseded.

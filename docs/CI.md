@@ -327,9 +327,9 @@ blocks it by default in a public repository: from December 4, 2026 every PR
 event of this workflow ended in `startup_failure` before any job ran, and only
 the daily scan removed PR milestones (#470). #568 lifted the block with a
 custom [Actions policy](REPOSITORY_SETTINGS.md#actions-policy) for this
-workflow only. The job needs neither: it needs no secret and never reads the
-contents of a PR, and it changes one field of the PR through the API, so the
-write token of `pull_request` is enough wherever GitHub gives the run one.
+workflow only, which #604 deleted once the workflow ran on `pull_request`.
+The job needs neither: it needs no secret and never reads the contents of a
+PR, and it changes one field of the PR through the API, so the write token of `pull_request` is enough wherever GitHub gives the run one.
 
 GitHub gives a `pull_request` run a read-only token for a PR from a fork and
 for a run that Dependabot started. I do not work around that with a personal
