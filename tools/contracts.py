@@ -1250,8 +1250,8 @@ def _render_empty(data: dict[str, Any]) -> list[str]:
         "- **The state of the outputs.** `Results` I1 and `Out_Summary` E1 show `Outputs: CURRENT` after a run that "
         "reaches the end, `Outputs: OUT OF DATE` once an input row, a setting or a parameter that the run reads "
         "differs from that run, and `Outputs: NONE` with no result (#596). Validate inputs, Load sample data, Reset "
-        "parameters, Export results and showing `Results` or `Out_Summary` update it, and Export results asks before it exports outputs that are out "
-        "of date.",
+        "parameters, Export results, opening the workbook and showing `Results`, `Out_Summary` or `Cover` update it, "
+        "and Export results asks before it exports outputs that are out of date.",
         "",
     ]
 

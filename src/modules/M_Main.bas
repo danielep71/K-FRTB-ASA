@@ -112,7 +112,7 @@ Option Explicit
 '   OutputsState: whether the outputs still match the inputs, settings and parameters
 '   (CURRENT, OUT OF DATE or NONE, #596). RefreshOutputsState: the same, shown on
 '   Results and Out_Summary. OutputSheetShown: what Workbook_SheetActivate of the
-'   workbook module runs, a check of the state when an output sheet is shown.
+'   workbook module runs, a check of the state when a sheet that shows it is shown.
 '   WorkbookOpened, WorkbookSaving, WorkbookSaved: what Workbook_Open,
 '   Workbook_BeforeSave and Workbook_AfterSave of the workbook module run: open on
 '   Cover, and show its notice about disabled macros in every saved file only (#611).
@@ -5074,7 +5074,8 @@ Public Function RefreshOutputsState() As String
 '
 ' WHY THIS EXISTS
 '   The commands that change inputs or parameters, Export results and the display of
-'   Results or Out_Summary (OutputSheetShown) show the state as it is now (#596).
+'   Results, Out_Summary or Cover (OutputSheetShown) and the opening of the workbook
+'   (WorkbookOpened, #611) show the state as it is now (#596).
 '
 ' INPUTS
 '   None
@@ -5138,7 +5139,8 @@ Public Sub OutputSheetShown(ByVal sheetName As String)
 '                  CHECK THE STATE WHEN AN OUTPUT SHEET IS SHOWN
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Checks and shows the state of the outputs when Results or Out_Summary is shown.
+'   Checks and shows the state of the outputs when Results, Out_Summary or Cover is
+'   shown.
 '
 ' WHY THIS EXISTS
 '   A value typed in a cell changes no command, so the state is checked when the
@@ -5153,14 +5155,15 @@ Public Sub OutputSheetShown(ByVal sheetName As String)
 '   None
 '
 ' BEHAVIOR
-'   For Results and Out_Summary, runs RefreshOutputsState, which does nothing while a
-'   run or a command holds the workbook; ignores every other sheet.
+'   For Results, Out_Summary and Cover, whose status reads the state on Out_Summary
+'   (#611), runs RefreshOutputsState, which does nothing while a run or a command holds
+'   the workbook; ignores every other sheet.
 '
 ' ERROR POLICY
 '   Does not raise: an event handler must not stop the workbook.
 '
 ' DEPENDENCIES
-'   RefreshOutputsState; SH_RESULTS, SH_OUT_SUMMARY (CORE_Config).
+'   RefreshOutputsState; SH_RESULTS, SH_OUT_SUMMARY, SH_COVER (CORE_Config).
 '
 ' NOTES
 '   src/document/ThisWorkbook.cls holds the event handler; the build and the
@@ -5178,9 +5181,9 @@ Public Sub OutputSheetShown(ByVal sheetName As String)
 '------------------------------------------------------------------------------
 ' CHECK
 '------------------------------------------------------------------------------
-    'Only the two sheets that show the state
+    'Only the three sheets that show the state
         On Error Resume Next
-        If sheetName = SH_RESULTS Or sheetName = SH_OUT_SUMMARY Then RefreshOutputsState
+        If sheetName = SH_RESULTS Or sheetName = SH_OUT_SUMMARY Or sheetName = SH_COVER Then RefreshOutputsState
         On Error GoTo 0
 
 End Sub
@@ -5208,14 +5211,15 @@ Public Sub WorkbookOpened()
 '
 ' BEHAVIOR
 '   Keeps the Saved flag, activates Cover (Home in a workbook without it), sets the name
-'   to TRUE and gives the Saved flag back, so that opening the workbook is not a change
-'   that asks to be saved.
+'   to TRUE, checks the state of the outputs that the status of Cover shows, since
+'   activating the sheet that is already active raises no event, and gives the Saved
+'   flag back, so that opening the workbook is not a change that asks to be saved.
 '
 ' ERROR POLICY
 '   Does not raise: an event handler must not stop the workbook.
 '
 ' DEPENDENCIES
-'   ActivateFirstSheet (M_Setup); SetMacrosEnabledName.
+'   ActivateFirstSheet (M_Setup); SetMacrosEnabledName; RefreshOutputsState.
 '
 ' NOTES
 '   src/document/ThisWorkbook.cls holds the event handler.
@@ -5239,6 +5243,8 @@ Public Sub WorkbookOpened()
         WasSaved = ThisWorkbook.Saved
         ActivateFirstSheet
         SetMacrosEnabledName True
+    'Check the state of the outputs that the status of the cover shows
+        RefreshOutputsState
     'Give the Saved flag back
         ThisWorkbook.Saved = WasSaved
         On Error GoTo 0

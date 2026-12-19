@@ -204,8 +204,11 @@ def test_the_workbook_module_opens_on_cover_and_keeps_the_notice_in_saved_files(
                         "Workbook_BeforeSave": "M_Main.WorkbookSaving",
                         "Workbook_AfterSave": "M_Main.WorkbookSaved Success"}
     opened = procedure("WorkbookOpened", MAIN).split("Const PROC_NAME", 1)[1]
+    # The status of Cover reads the state on Out_Summary: the open checks it, since activating the
+    # sheet that is already active raises no event
     order = [opened.index(text) for text in ("WasSaved = ThisWorkbook.Saved", "ActivateFirstSheet",
-                                              "SetMacrosEnabledName True", "ThisWorkbook.Saved = WasSaved")]
+                                              "SetMacrosEnabledName True", "RefreshOutputsState",
+                                              "ThisWorkbook.Saved = WasSaved")]
     assert order == sorted(order)
     assert "SetMacrosEnabledName False" in procedure("WorkbookSaving", MAIN)
     saved = procedure("WorkbookSaved", MAIN)

@@ -8,7 +8,7 @@ Option Explicit
 '------------------------------------------------------------------------------
 
 Private Sub Workbook_SheetActivate(ByVal Sh As Object)
-    'Show whether the outputs still match the workbook when an output sheet is shown
+    'Show whether the outputs still match the workbook when a sheet that shows it is shown
         M_Main.OutputSheetShown Sh.Name
 End Sub
 

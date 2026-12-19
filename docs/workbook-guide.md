@@ -310,7 +310,9 @@ on one A4 page, landscape. It shows:
   `No run yet`), the time of the last run, the total capital requirement, the
   errors and warnings of the run and whether the parameters are the delivered
   ones. These are formulas on `Control` and `Out_Summary`, so they follow every
-  run and every **Clear outputs** without a macro; the time is `LAST_RUN` of
+  run and every **Clear outputs** without a macro. The state is that of
+  `Out_Summary`, which opening the workbook and showing `Cover` check again
+  ([the state of the outputs](#the-state-of-the-outputs)); the time is `LAST_RUN` of
   `Out_Summary` ([contract](contracts.md#out_summary-calculation-summary));
 * under **START HERE**, links to `Home`, `Results`, `Out_Summary` and `README`;
 * a notice, `Macros are disabled: open the file again and click Enable
@@ -582,9 +584,9 @@ therefore show the state of the outputs (#596):
 A run keeps a fingerprint of what it read in a hidden cell, D1 of `Results`.
 **Validate inputs**, **Load sample data**, **Reset parameters** and **Export
 results** compare it with the workbook and update the state, and so does
-showing `Results` or `Out_Summary`: the workbook module (`ThisWorkbook`) runs
-`M_Main.OutputSheetShown` when a sheet is activated, so a change typed in a
-cell is seen when you go to the outputs, not on every edit. **Export results** asks before
+showing `Results`, `Out_Summary` or `Cover`, and opening the workbook: the workbook module (`ThisWorkbook`) runs
+`M_Main.OutputSheetShown` when a sheet is activated and `M_Main.WorkbookOpened` when the workbook opens, so a change typed in a
+cell is seen when you go to the outputs or to the cover, not on every edit. **Export results** asks before
 it exports outputs that are out of date, with **No** as the default button. A
 workbook run before #596 has no fingerprint: its outputs show
 `OUT OF DATE` until the next run (`M_Main.OutputsState`,
