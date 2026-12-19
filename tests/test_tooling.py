@@ -33,6 +33,25 @@ def test_vba_lint_rejects_a_declaration_after_a_procedure(tmp_path):
     assert errors == ["M_Sample.bas:8: only comments may appear after End Sub, End Function or End Property"]
 
 
+def test_vba_lint_rejects_a_number_the_vbe_writes_in_exponent_form(tmp_path):
+    # The VBE writes 1000000000000000# as 1E+15, and the round trip failed in Excel (#600)
+    module = tmp_path / "M_Sample.bas"
+    module.write_bytes(
+        b'Attribute VB_Name = "M_Sample"\r\n'
+        b"' MODULE: M_Sample\r\n"
+        b"Option Explicit\r\n"
+        b"Public Sub Run()\r\n"
+        b"    Const LOW As Double = 100000000000000#    '10^14 stays as it is\r\n"
+        b"    Const HIGH As Double = 1000000000000000#   '10^15\r\n"
+        b"    Const SAME As Double = 1E+15\r\n"
+        b'    Debug.Print "1000000000000000"\r\n'
+        b"End Sub\r\n"
+    )
+    _, errors = vba_lint.parse(module)
+    assert errors == ["M_Sample.bas:6: number 1000000000000000 has sixteen digits or more: "
+                      "the VBE writes it in exponent form, so write it that way (1E+15)"]
+
+
 def test_expected_values_in_setup_are_current():
     require_libreoffice()
     proc = subprocess.run(

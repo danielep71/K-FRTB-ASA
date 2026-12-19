@@ -5615,7 +5615,7 @@ Private Sub FeedNumber(ByRef sumA As Double, ByRef sumB As Double, ByVal value A
 '------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_Staging.FeedNumber"
     Const LOW_DIGITS            As Double = 100000000000000#    '10^14
-    Const HIGH_DIGITS           As Double = 1000000000000000#   '10^15
+    Const HIGH_DIGITS           As Double = 1E+15               '10^15, as the VBE writes it
     Const TWO_25                As Double = 33554432#           '2^25
 
     Dim Magnitude               As Double       'Absolute value
