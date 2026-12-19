@@ -267,11 +267,28 @@ def test_a_workbook_module_that_is_not_a_name_fails_the_binding(export, tmp_path
     assert "workbook.module is not a component name" in output
 
 
-def test_a_commit_without_workbook_code_expects_none():
-    # Before #596 a document module held no code; the workbook code is read from each commit
-    first = subprocess.run(["git", "-C", str(ROOT), "rev-list", "--max-parents=0", "HEAD"],
-                           capture_output=True, check=True, text=True).stdout.split()[0]
-    assert tool.workbook_code(ROOT, first) is None
+def test_a_commit_without_workbook_code_expects_none(tmp_path):
+    # Before #596 a document module held no code; the workbook code is read from each
+    # commit. A repository of its own, because a shallow checkout has no older commit.
+    repo = tmp_path / "repo"
+    repo.mkdir()
+
+    def git(*args):
+        return subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.invalid",
+                               "-c", "commit.gpgsign=false", *args],
+                              capture_output=True, check=True, text=True).stdout.strip()
+
+    git("init", "-q")
+    (repo / "README.md").write_text("x\n", encoding="utf-8")
+    git("add", "-A")
+    git("commit", "-q", "-m", "before")
+    before = git("rev-parse", "HEAD")
+    (repo / "src" / "document").mkdir(parents=True)
+    (repo / tool.WORKBOOK_CODE).write_bytes(source(tool.WORKBOOK_CODE))
+    git("add", "-A")
+    git("commit", "-q", "-m", "after")
+    assert tool.workbook_code(repo, before) is None
+    assert tool.workbook_code(repo, git("rev-parse", "HEAD")) == tool.workbook_code(ROOT, "HEAD")
     assert tool.workbook_code(ROOT, "HEAD")
 
 
