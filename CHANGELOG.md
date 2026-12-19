@@ -7,6 +7,13 @@ Unreleased describe integrated work, not a published version.
 
 ### Added
 
+- The Excel check follows the flow of a user as one sequence (#600), as the stage `USER_FLOW`: load
+  the sample and run, change a parameter and run, restore the delivered values, import, validate and
+  commit the example files and run, change an input, a run that fails and a commit that is refused,
+  run again, export the results and clear the portfolio data. After each command it checks the
+  state of the outputs and the status on `Cover`, `PARAMETERS`, that no command is held busy, the
+  application settings and the protection. `TEST_Acceptance.Test_UserFlowInExcel_Silent` runs it,
+  and the LibreOffice tests run the same flow without the Excel-only checks.
 - A cover sheet (#611): `Cover` is the first sheet and the one the workbook opens on, with the
   name, the version and the scope, the state of the last run (reporting currency, state of the
   outputs, time, total, errors and warnings, parameters) as formulas, links to `Home`, `Results`,
