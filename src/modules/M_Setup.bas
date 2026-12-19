@@ -2987,7 +2987,8 @@ Private Sub BuildCover()
         CoverSheet.Range("U30").Formula = "=IF(" & StateText & "=""" & OUTPUTS_CURRENT & """,""Current: the outputs match the workbook""," & _
             "IF(" & StateText & "=""" & OUTPUTS_OUT_OF_DATE & """,""Out of date: run again"",""No run yet""))"
         CoverSheet.Range("U31").Formula = "=IFERROR(" & CoverKeyValue(SH_OUT_SUMMARY, "LAST_RUN") & "&"""",""No run yet"")"
-        CoverSheet.Range("U32").Formula = "=IFERROR(" & CoverKeyValue(SH_OUT_SUMMARY, "TOTAL") & "+0,""" & ChrW(8211) & """)"
+        'The total is text, so a long figure runs into the empty cells on its right (#611)
+        CoverSheet.Range("U32").Formula = "=IFERROR(FIXED(" & CoverKeyValue(SH_OUT_SUMMARY, "TOTAL") & ",0),""" & ChrW(8211) & """)"
         CoverSheet.Range("U33").Formula = "=IFERROR(" & Errors & "&IF(" & Errors & "=1,"" error, "","" errors, "")&" & _
             Warnings & "&IF(" & Warnings & "=1,"" warning"","" warnings""),""No run yet"")"
         CoverSheet.Range("U34").Formula = "=IFERROR(" & CoverKeyValue(SH_OUT_SUMMARY, "PARAMETERS") & "&"""",""No run yet"")"
@@ -3003,7 +3004,6 @@ Private Sub BuildCover()
             .Font.Bold = True
             .HorizontalAlignment = -4131  'xlLeft
         End With
-        CoverSheet.Range("U32").NumberFormat = "#,##0"
         On Error GoTo 0
 
 '------------------------------------------------------------------------------

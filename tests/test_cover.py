@@ -238,7 +238,7 @@ def test_the_status_formulas_find_their_values_by_key(template: openpyxl.Workboo
     assert 'MATCH("ENTITY",Control!$C:$C,0)' in formulas["C84"] and 'MATCH("CLASSIFICATION",Control!$C:$C,0)' in formulas["C84"]
     assert str(ws["U30"].value).startswith("=IF(MID(Out_Summary!$E$1,10,40)=\"CURRENT\"")
     assert str(ws["C32"].value) == '="Total capital requirement"&IF(LEN($U$29)=3," ("&$U$29&")","")'
-    assert ws["U32"].number_format == "#,##0"
+    assert str(ws["U32"].value).startswith("=IFERROR(FIXED(INDEX(Out_Summary!$D:$D,")
 
 
 def test_the_template_shows_no_run_the_notice_and_where_to_set_the_identity(template_values: openpyxl.Workbook) -> None:
@@ -257,7 +257,8 @@ def test_a_run_fills_the_status(lo_default_run: openpyxl.Workbook) -> None:
     assert ws["U30"].value == "Current: the outputs match the workbook"
     assert ws["U31"].value == summary["LAST_RUN"]
     assert re.fullmatch(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}", ws["U31"].value)
-    assert ws["U32"].value == pytest.approx(summary["TOTAL"])
+    assert re.fullmatch(r"\d{1,3}(,\d{3})*", ws["U32"].value)
+    assert abs(float(ws["U32"].value.replace(",", "")) - float(str(summary["TOTAL"]))) <= 0.5
     errors, warnings = int(str(summary["ERRORS"])), int(str(summary["WARNINGS"]))
     assert ws["U33"].value == (f"{errors} error{'s' if errors != 1 else ''}, "
                                f"{warnings} warning{'s' if warnings != 1 else ''}")
