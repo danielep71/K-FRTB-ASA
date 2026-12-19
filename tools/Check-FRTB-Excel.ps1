@@ -37,7 +37,9 @@
        development workbook, the example files of docs\csv\examples are
        staged, validated and committed after Clear inputs, a run must give the
        sample total, and the templates the workbook writes must equal
-       docs\csv\templates;
+       docs\csv\templates; then the flow of a user as one sequence (#600), from
+       the sample run to Clear portfolio data, with the workbook checked after
+       each command;
     6. when you answered Y in step 2, checks the build's Trust Center error
        path: it turns the VBA project access off for one build and restores
        your setting as it was. When a group policy sets the access, it reports
@@ -820,7 +822,7 @@ try {
 
     # The full profile only: the pictures, the builds, the Trust Center check and the synchronization
     if ($Quick) {
-        Add-Result 'NOT_RUN_IN_QUICK' 'NOT_RUN' 'production build, round trips, pictures, cover, builds from source and as a template, ribbon tab, CSV import, Trust Center check, synchronization'
+        Add-Result 'NOT_RUN_IN_QUICK' 'NOT_RUN' 'production build, round trips, pictures, cover, builds from source and as a template, ribbon tab, CSV import, user flow, Trust Center check, synchronization'
     }
     if (-not $Quick) {
     # Pictures of the states #85 and #203 are about, for the record
@@ -1152,6 +1154,30 @@ try {
         Close-Excel $excel $workbook 'CSV_IMPORT'
     }
     Add-Result 'CSV_IMPORT_DIALOGS' 'NOT_RUN' 'the file dialogs, the confirmation of the commit and the enabled state of the commands on the screen need a person: see docs/ribbon.md'
+
+    # ------------------------------------------------------- 3d. user flow
+    # The flow of a user as one sequence (#600): load the sample and run, change a parameter and run,
+    # restore the delivered values, import, validate and commit the example files and run, change an
+    # input, a run that fails, a commit that is refused, run, export the results and clear the
+    # portfolio data. After each command the workbook is checked: the state of the outputs and the
+    # status on Cover, PARAMETERS, the commands not busy, the application settings and the protection.
+    # The questions the ribbon asks first and the file dialogs need a person.
+    Assert-TimeLeft
+    Write-Host '== User flow'
+    $copy = Join-Path $script:bundle 'user-flow.xlsm'
+    Copy-Item -LiteralPath $development -Destination $copy -Force
+    $excel = $null; $workbook = $null
+    try {
+        $excel = New-Excel $msoAutomationSecurityLow
+        $workbook = $excel.Workbooks.Open($copy)
+        $examples = Join-Path $repoRoot 'docs\csv\examples'
+        $outcome = [string](Invoke-Macro $excel $workbook 'TEST_Acceptance.Test_UserFlowInExcel_Silent' @($examples))
+        Add-Result 'USER_FLOW' $(if ($outcome.StartsWith('PASS: ')) { 'PASS' } else { 'FAIL' }) $outcome
+    } catch {
+        Add-Result 'USER_FLOW' 'FAIL' "stopped: $($_.Exception.Message)"
+    } finally {
+        Close-Excel $excel $workbook 'USER_FLOW'
+    }
 
     # ------------------------------------------------- 4. Trust Center path
     if ($access.Policy) {
