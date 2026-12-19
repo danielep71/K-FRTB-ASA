@@ -10,6 +10,7 @@ The layout separates source, tests, documentation, and tools while distinguishin
 | Path | Purpose today and intended content |
 | --- | --- |
 | `src/` | Production source boundary |
+| `src/document/` | `ThisWorkbook.cls`: the code of the workbook module, which the build and the synchronization write and the export comparison checks (#596) |
 | `src/modules/` | Prototype VBA modules: calculation engine (`CORE_*`) and workbook macros (`M_*`), issues #20 and #30 |
 | `src/workbook/` | Macro-free workbook template `FRTB_Template.xlsx`, generated from `src/modules` (#30) |
 | `tests/` | Verification source: independent Python reference, reconciliation and tooling tests |

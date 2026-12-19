@@ -12,8 +12,12 @@ commit, which is read from Git, not from the working tree. The comparison
 ignores line endings, trailing blank lines, and the letter case of code
 outside string literals and comments: VBA names are case-insensitive, and
 the VBE re-cases identifiers on import. The re-cased lines are counted.
-Document modules (ThisWorkbook and the sheets) are not part of the source.
-They must hold no code beyond Option lines. Everything else must match. The
+Document modules (ThisWorkbook and the sheets) are not standard modules. A
+sheet module must hold no code beyond Option lines. The workbook module holds
+the code of src/document/ThisWorkbook.cls (#596): exactly one document module
+must hold that code, the others none, compared without Option and blank lines.
+A commit without that file expects no code in any document module.
+Everything else must match. The
 VBE's Export leaves the VB_Base attribute out of a document module, so the
 tool takes the component type the exporter records in export-manifest.json
 (100, a document module) and accepts a VB_Base line as well.
@@ -56,6 +60,7 @@ EXPORT_MANIFEST = "export-manifest.json"
 EXPORT_FORMAT = "k-frtb-sa-vba-export-1"
 VBA_PROJECT_PART = "xl/vbaProject.bin"
 TEMPLATE = "src/workbook/FRTB_Template.xlsx"
+WORKBOOK_CODE = "src/document/ThisWorkbook.cls"
 VBA_ENCODING = "cp1252"
 SUFFIXES = (".bas", ".cls", ".frm")
 # A form's binary properties, which the VBE exports beside its .frm: not
@@ -170,6 +175,19 @@ def expected_components(root: Path, sha: str, mode: str) -> dict[str, tuple[str,
     return expected
 
 
+def code_lines(body: tuple[str, ...] | list[str]) -> list[str]:
+    """The lines of a module that are code: no Option line and no blank line, case folded."""
+    return [fold_case(line) for line in body if line.strip() and not OPTION_LINE.match(line)]
+
+
+def workbook_code(root: Path, sha: str) -> list[str] | None:
+    """The code of the workbook module at ``sha``, or None when the commit has none."""
+    if git(root, "cat-file", "-e", f"{sha}:{WORKBOOK_CODE}").returncode != 0:
+        return None
+    text = committed(root, sha, WORKBOOK_CODE).decode(VBA_ENCODING)
+    return code_lines(text.replace("\r\n", "\n").replace("\r", "\n").split("\n"))
+
+
 def exported_components(folder: Path) -> dict[str, tuple[str, Component]]:
     exported: dict[str, tuple[str, Component]] = {}
     for path in sorted(folder.iterdir()):
@@ -195,21 +213,34 @@ def first_difference(source: tuple[str, ...], export: tuple[str, ...]) -> str:
 
 def compare(expected: dict[str, tuple[str, Component]],
             exported: dict[str, tuple[str, Component]],
-            documents: frozenset[str] = frozenset()) -> tuple[list[str], int]:
+            documents: frozenset[str] = frozenset(),
+            workbook: list[str] | None = None) -> tuple[list[str], int]:
     """The differences between the source and the export, empty when they
     match, and the number of lines that differ only in letter case.
 
     ``documents`` holds the lower-case file names the manifest records as
     document modules. Such a module must still hold no code, so a wrong type
-    in the manifest cannot hide code from the comparison."""
+    in the manifest cannot hide code from the comparison. ``workbook`` is the
+    code of the workbook module (``code_lines``), which exactly one document
+    module must hold; None when the source has none."""
     findings = [f"missing from the export: {expected[key][1].name} ({expected[key][0]})"
                 for key in sorted(set(expected) - set(exported))]
+    holders: list[str] = []
     for key in sorted(set(exported) - set(expected)):
         file, component = exported[key]
         if not (component.document or file.lower() in documents):
             findings.append(f"not in the source for this mode: {component.name} ({file})")
-        elif any(line.strip() and not OPTION_LINE.match(line) for line in component.body):
+            continue
+        code = code_lines(component.body)
+        if not code:
+            continue
+        if workbook and code == workbook:
+            holders.append(f"{component.name} ({file})")
+        else:
             findings.append(f"document module {component.name} ({file}) holds code that is not in the source")
+    if workbook and not holders:
+        findings.append(f"no document module holds the code of {WORKBOOK_CODE}")
+    findings += [f"document module {holder} holds the code of {WORKBOOK_CODE} a second time" for holder in holders[1:]]
     recased = 0
     for key in sorted(set(expected) & set(exported)):
         path, source = expected[key]
@@ -371,7 +402,8 @@ def main(arguments: list[str] | None = None) -> int:
             raise ValueError(f"workbook not found: {options.workbook}")
         expected = expected_components(options.root, sha, options.mode)
         exported = exported_components(options.export)
-        findings, recased = compare(expected, exported, manifest_documents(options.export))
+        findings, recased = compare(expected, exported, manifest_documents(options.export),
+                                    workbook_code(options.root, sha))
         binding, binding_findings, binding_notes = check_binding(options.export, options.workbook)
         template = sha256(committed(options.root, sha, TEMPLATE))
         workbook_digest = sha256(options.workbook.read_bytes()) if options.workbook is not None else ""

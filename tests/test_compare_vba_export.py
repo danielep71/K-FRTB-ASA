@@ -53,14 +53,21 @@ def source(path):
     return subprocess.run(["git", "-C", str(ROOT), "show", f"HEAD:{path}"], capture_output=True, check=True).stdout
 
 
+def workbook_module():
+    """ThisWorkbook as a build writes it: the exported header and the code of src/document (#596)."""
+    return THIS_WORKBOOK + source(tool.WORKBOOK_CODE).replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+
+
 @pytest.fixture
 def export(tmp_path):
     folder = tmp_path / "export"
     folder.mkdir()
 
-    def write(mode, document=THIS_WORKBOOK):
+    def write(mode, document=b""):
         for path in committed_modules(mode):
             (folder / Path(path).name).write_bytes(source(path).replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
+        if document == b"":
+            document = workbook_module()
         if document is not None:
             (folder / "ThisWorkbook.cls").write_bytes(document)
         return folder
@@ -171,12 +178,45 @@ def test_a_document_module_with_code_fails(export):
     code, output = run_tool(folder, "production")
     assert code == 1, output
     assert "document module ThisWorkbook (ThisWorkbook.cls) holds code that is not in the source" in output
+    assert f"no document module holds the code of {tool.WORKBOOK_CODE}" in output
 
 
-def test_a_document_module_with_only_option_lines_passes(export):
+def test_a_workbook_module_without_its_code_fails(export):
     folder = export("production", THIS_WORKBOOK + b"Option Explicit\r\n\r\n")
     code, output = run_tool(folder, "production")
+    assert code == 1, output
+    assert f"no document module holds the code of {tool.WORKBOOK_CODE}" in output
+
+
+def test_the_workbook_code_is_compared_without_option_blank_lines_and_case(export):
+    code_text = source(tool.WORKBOOK_CODE).replace(b"\r\n", b"\n")
+    changed = code_text.replace(b"Option Explicit\n", b"").replace(b"M_Main.OutputSheetShown", b"m_main.outputsheetshown")
+    folder = export("production", THIS_WORKBOOK + b"Option Explicit\r\n\r\n\r\n" + changed.replace(b"\n", b"\r\n"))
+    code, output = run_tool(folder, "production")
     assert code == 0, output
+
+
+def test_a_changed_workbook_code_fails(export):
+    folder = export("production", workbook_module().replace(b"OutputSheetShown", b"OtherSheetShown"))
+    code, output = run_tool(folder, "production")
+    assert code == 1, output
+    assert "document module ThisWorkbook (ThisWorkbook.cls) holds code that is not in the source" in output
+
+
+def test_the_workbook_code_twice_fails(export):
+    folder = export("production")
+    (folder / "Sheet1.cls").write_bytes(workbook_module().replace(b'"ThisWorkbook"', b'"Sheet1"'))
+    code, output = run_tool(folder, "production")
+    assert code == 1, output
+    assert f"holds the code of {tool.WORKBOOK_CODE} a second time" in output
+
+
+def test_a_commit_without_workbook_code_expects_none():
+    # Before #596 a document module held no code; the workbook code is read from each commit
+    first = subprocess.run(["git", "-C", str(ROOT), "rev-list", "--max-parents=0", "HEAD"],
+                           capture_output=True, check=True, text=True).stdout.split()[0]
+    assert tool.workbook_code(ROOT, first) is None
+    assert tool.workbook_code(ROOT, "HEAD")
 
 
 def test_a_sheet_exported_without_vb_base_is_a_document_by_its_manifest_type(export, tmp_path):

@@ -67,7 +67,39 @@ param(
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 
+function Set-WorkbookModuleCode {
+    # Writes the code of src\document\ThisWorkbook.cls into the workbook module (#596).
+    # The module's name is the workbook's code name, which Excel localizes; a new
+    # workbook can report an empty code name, so the document module that no sheet
+    # owns is the workbook module then.
+    param(
+        [Parameter(Mandatory = $true)]$Workbook,
+        [Parameter(Mandatory = $true)][AllowEmptyString()][string]$Code
+    )
+    $sheetNames = @(foreach ($sheet in $Workbook.Sheets) { [string]$sheet.CodeName })
+    $codeName = [string]$Workbook.CodeName
+    $found = @(foreach ($component in $Workbook.VBProject.VBComponents) {
+            if ([int]$component.Type -ne 100) { continue }
+            $name = [string]$component.Name
+            if ($codeName) {
+                if ($name -eq $codeName) { $component }
+            } elseif ($sheetNames -notcontains $name) {
+                $component
+            }
+        })
+    if ($found.Count -ne 1) {
+        throw "Cannot find the workbook module in the VBA project ($($found.Count) candidates)."
+    }
+    $module = $found[0].CodeModule
+    if ([int]$module.CountOfLines -gt 0) {
+        $module.DeleteLines(1, [int]$module.CountOfLines)
+    }
+    $module.AddFromString($Code)
+    return [string]$found[0].Name
+}
+
 $repoRoot = Split-Path -Parent $PSScriptRoot
+$workbookCodePath = Join-Path $repoRoot 'src\document\ThisWorkbook.cls'
 $templatePath = Join-Path $repoRoot 'src\workbook\FRTB_Template.xlsx'
 $sourceDirs = @(Join-Path $repoRoot 'src\modules')
 if (-not $Production) {
@@ -161,6 +193,14 @@ try {
         if (-not $result.StartsWith('Result: PASS')) {
             $exitCode = 1
         }
+    }
+
+    # The workbook module shows the state of the outputs when an output sheet is shown
+    # (#596). Written last, so that no event runs during the build; a template has no
+    # VBA project to keep it
+    if (-not $Template) {
+        $workbookModule = Set-WorkbookModuleCode -Workbook $workbook -Code ([System.IO.File]::ReadAllText($workbookCodePath))
+        Write-Host "Workbook module $workbookModule written"
     }
 
     # The workbook's macros turn Excel alerts back on when they finish. A

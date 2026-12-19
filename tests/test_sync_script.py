@@ -289,3 +289,90 @@ def test_the_sync_launcher_builds_a_development_workbook_without_one_and_asks_th
     assert '-RepoRoot "%REPO_ROOT%" %MODE_ARG%' in text
     # A mode that is neither stops before anything is changed
     assert "CANCELLED: the mode must be P or D" in text
+
+
+# A workbook as Set-WorkbookModuleCode sees it: sheets with their code names and the
+# components of the VBA project, each code module keeping its text.
+FAKE_WORKBOOK = r"""
+function New-Module([string]$text) {
+    $m = [pscustomobject]@{ Text = $text }
+    $m | Add-Member ScriptProperty CountOfLines { if ($this.Text) { @($this.Text -split "`r`n").Count } else { 0 } }
+    $m | Add-Member ScriptMethod DeleteLines { param($start, $count) $this.Text = '' }
+    $m | Add-Member ScriptMethod AddFromString { param($code) $this.Text = $this.Text + $code }
+    $m
+}
+function New-Component([string]$name, [int]$type, [string]$text) {
+    [pscustomobject]@{ Name = $name; Type = $type; CodeModule = (New-Module $text) }
+}
+function New-Workbook([string]$codeName, [string]$bookModule) {
+    $components = @(
+        (New-Component $bookModule 100 "Option Explicit`r`nSub Old()`r`nEnd Sub"),
+        (New-Component 'Sheet1' 100 'Option Explicit'),
+        (New-Component 'M_Main' 1 'Option Explicit')
+    )
+    [pscustomobject]@{
+        CodeName = $codeName
+        Sheets = @([pscustomobject]@{ CodeName = 'Sheet1' })
+        VBProject = [pscustomobject]@{ VBComponents = $components }
+    }
+}
+"""
+
+
+@needs_pwsh
+@pytest.mark.parametrize(("code_name", "module"), [("ThisWorkbook", "ThisWorkbook"),
+                                                    ("QuestaCartellaDiLavoro", "QuestaCartellaDiLavoro"),
+                                                    ("", "DieseArbeitsmappe")],
+                         ids=["english", "localized", "code name not yet set"])
+def test_the_workbook_module_gets_the_code_whatever_its_name(tmp_path, code_name, module):
+    result = run_pwsh(
+        tmp_path,
+        FAKE_WORKBOOK
+        + f"$book = New-Workbook '{code_name}' '{module}'\n"
+        "$name = Set-WorkbookModuleCode -Workbook $book -Code \"Option Explicit`r`nPrivate Sub Workbook_SheetActivate(ByVal Sh As Object)`r`nEnd Sub\"\n"
+        "$texts = @($book.VBProject.VBComponents | ForEach-Object { $_.CodeModule.Text })\n"
+        "ConvertTo-Json -InputObject @{ name = $name; texts = $texts } | Set-Content -LiteralPath $env:RESULT",
+    )
+    assert result["name"] == module
+    assert result["texts"] == ["Option Explicit\r\nPrivate Sub Workbook_SheetActivate(ByVal Sh As Object)\r\nEnd Sub",
+                               "Option Explicit", "Option Explicit"]
+
+
+@needs_pwsh
+def test_a_workbook_module_that_cannot_be_found_stops(tmp_path):
+    result = run_pwsh(
+        tmp_path,
+        FAKE_WORKBOOK
+        + "$book = New-Workbook 'Missing' 'ThisWorkbook'\n"
+        "try { Set-WorkbookModuleCode -Workbook $book -Code 'x' | Out-Null; $m = '' } catch { $m = $_.Exception.Message }\n"
+        "ConvertTo-Json -InputObject @{ message = $m } | Set-Content -LiteralPath $env:RESULT",
+    )
+    assert "Cannot find the workbook module" in result["message"]
+
+
+def function_text(path, name):
+    text = path.read_text(encoding="utf-8-sig").replace("\r\n", "\n")
+    start = text.index(f"function {name} {{")
+    return text[start:text.index("\n}\n", start) + 3]
+
+
+def test_the_build_and_the_synchronization_write_the_workbook_module_the_same_way():
+    build = REPO_ROOT / "tools" / "Build-Workbook.ps1"
+    assert function_text(build, "Set-WorkbookModuleCode") == function_text(SCRIPT, "Set-WorkbookModuleCode")
+    for path in (build, SCRIPT):
+        text = path.read_text(encoding="utf-8-sig")
+        assert "src\\document\\ThisWorkbook.cls" in text
+        assert "Set-WorkbookModuleCode -Workbook $workbook -Code ([System.IO.File]::ReadAllText(" in text
+    # The build writes it after every macro it runs, so that no event runs during the build
+    text = build.read_text(encoding="utf-8-sig")
+    assert text.index("Set-WorkbookModuleCode -Workbook $workbook") > text.index("Test_RunRegression_Silent")
+
+
+def test_the_workbook_module_code_calls_a_public_macro_of_m_main():
+    code = (REPO_ROOT / "src" / "document" / "ThisWorkbook.cls").read_bytes()
+    assert code.isascii() and b"\r\n" in code and b"\n" not in code.replace(b"\r\n", b"")
+    text = code.decode("ascii")
+    assert "Private Sub Workbook_SheetActivate(ByVal Sh As Object)" in text
+    assert "M_Main.OutputSheetShown Sh.Name" in text
+    main = (REPO_ROOT / "src" / "modules" / "M_Main.bas").read_text(encoding="cp1252")
+    assert "Public Sub OutputSheetShown(ByVal sheetName As String)" in main

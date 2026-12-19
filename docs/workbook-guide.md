@@ -157,8 +157,9 @@ as `.xlsm`.
 
 When only the VBA changed, update a workbook you already built instead of
 building a new one. `tools\Sync-FRTB-VBA.ps1` replaces its standard modules
-through Excel and leaves the cells, parameters, inputs, buttons, sheets and
-calculation settings as they are. It needs the same Trust Center setting as the build. Close the
+through Excel and writes the code of the workbook module from
+`src/document/ThisWorkbook.cls` (#596). It leaves the cells, parameters, inputs,
+buttons, sheets and calculation settings as they are. It needs the same Trust Center setting as the build. Close the
 workbook in Excel first.
 
 * **From the repository checkout:** drag the `.xlsm` onto
@@ -543,8 +544,10 @@ therefore show the state of the outputs (#596):
 
 A run keeps a fingerprint of what it read in a hidden cell, D1 of `Results`.
 **Validate inputs**, **Load sample data**, **Reset parameters** and **Export
-results** compare it with the workbook and update the state; a change typed in
-a cell is seen at the next of these commands. **Export results** asks before
+results** compare it with the workbook and update the state, and so does
+showing `Results` or `Out_Summary`: the workbook module (`ThisWorkbook`) runs
+`M_Main.OutputSheetShown` when a sheet is activated, so a change typed in a
+cell is seen when you go to the outputs, not on every edit. **Export results** asks before
 it exports outputs that are out of date, with **No** as the default button. A
 workbook run before #596 has no fingerprint: its outputs show
 `OUT OF DATE` until the next run (`M_Main.OutputsState`,
@@ -679,8 +682,11 @@ including one updated from a downloads folder.
    * Line endings, trailing blank lines and the letter case of code outside
      strings and comments are ignored, because the VBA editor re-cases
      identifiers on import. The re-cased lines are counted.
-   * `ThisWorkbook` and the sheet modules are not part of the source; they
-     must hold no code beyond `Option` lines.
+   * The sheet modules must hold no code beyond `Option` lines. The workbook
+     module (`ThisWorkbook`, whose name Excel localizes) must hold the code of
+     `src/document/ThisWorkbook.cls` at that commit, compared without `Option`
+     and blank lines; exactly one document module may hold it (#596). A commit
+     without that file expects no code in any document module.
    * With `--workbook`, the export must match its manifest and the workbook's
      bytes: the binding is `VERIFIED`. A changed file or another workbook
      gives `FAIL`; an export without a manifest stays `UNVERIFIED`.
