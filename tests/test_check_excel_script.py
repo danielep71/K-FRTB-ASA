@@ -315,7 +315,7 @@ def test_the_cover_is_checked_with_and_without_macros():
     assert "ActiveSheet.Name -ne 'Cover'" in with_macros
     assert "[void]$workbook.Save()" in with_macros
     assert with_macros.count("[bool]$workbook.Saved") == 2
-    assert "Export-SheetPicture $workbook 'Cover' 'A1:AH24'" in with_macros
+    assert "Export-SheetPicture $workbook 'Cover' 'A1:GI86'" in with_macros
     assert "ActiveSheet.Name -ne 'Cover'" in without_macros
     assert "-notlike 'Macros are disabled*'" in without_macros
     assert "Add-Result 'COVER' 'PASS'" in stage

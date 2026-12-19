@@ -900,13 +900,13 @@ try {
         $workbook = $excel.Workbooks.Open($copy)
         if ([string]$workbook.ActiveSheet.Name -ne 'Cover') { $coverProblems.Add("opens on $([string]$workbook.ActiveSheet.Name)") }
         if (-not [bool]$workbook.Saved) { $coverProblems.Add('asks to be saved after the open') }
-        $notice = [string]$workbook.Worksheets.Item('Cover').Range('B23').Text
+        $notice = [string]$workbook.Worksheets.Item('Cover').Range('C40').Text
         if ($notice) { $coverProblems.Add("shows the notice with macros: $notice") }
         [void]$workbook.Save()
         if (-not [bool]$workbook.Saved) { $coverProblems.Add('asks to be saved after a save') }
-        $notice = [string]$workbook.Worksheets.Item('Cover').Range('B23').Text
+        $notice = [string]$workbook.Worksheets.Item('Cover').Range('C40').Text
         if ($notice) { $coverProblems.Add("shows the notice after a save: $notice") }
-        if (-not (Export-SheetPicture $workbook 'Cover' 'A1:AH24' (Join-Path $script:bundle 'cover.png'))) {
+        if (-not (Export-SheetPicture $workbook 'Cover' 'A1:GI86' (Join-Path $script:bundle 'cover.png'))) {
             $coverProblems.Add('no picture')
         }
     } catch {
@@ -919,7 +919,7 @@ try {
         $excel = New-Excel $msoAutomationSecurityForceDisable
         $workbook = $excel.Workbooks.Open($copy, 0, $true)
         if ([string]$workbook.ActiveSheet.Name -ne 'Cover') { $coverProblems.Add("opens without macros on $([string]$workbook.ActiveSheet.Name)") }
-        $notice = [string]$workbook.Worksheets.Item('Cover').Range('B23').Text
+        $notice = [string]$workbook.Worksheets.Item('Cover').Range('C40').Text
         if ($notice -notlike 'Macros are disabled*') { $coverProblems.Add("shows no notice without macros: '$notice'") }
     } catch {
         $coverProblems.Add("stopped without macros: $($_.Exception.Message)")

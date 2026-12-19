@@ -302,7 +302,8 @@ checks that it turns red.
 
 `Cover` is the first sheet and the one the workbook opens on (#611). It has
 no navigation bar, no row and column headings and no buttons, and it prints
-on one A4 page, landscape. It shows:
+on one A4 page, landscape. Its text sits on the left, in a grid of narrow
+columns and low rows; a mosaic fills the right. It shows:
 
 * the product name, the version, a subtitle and the scope of the workbook;
 * under **STATUS**, the reporting currency, the state of the outputs
@@ -321,12 +322,16 @@ on one A4 page, landscape. It shows:
   sets it to `TRUE` when the file opens with macros, back to `FALSE` before a
   save and to `TRUE` after it, and keeps the `Saved` flag as it was, so the
   notice never makes the file ask to be saved;
-* in its last row, the entity and the classification of the file, from the
+* at its foot, the entity and the classification of the file, from the
   table `[IDENTITY]` of `Control` (`ENTITY` and `CLASSIFICATION`, blank as
   delivered). The run does not read that table; **Reset parameters** keeps it.
 
-The mosaic on the right is fixed: a seed gives the same cells in every build,
-and `tools/cover_mosaic.py` holds the same values for the tests. A workbook
+The mosaic on the right is fixed: tiles of steel blue, darker to the right,
+that fade to white at the edges. A seed gives the same cells in every build,
+and `tools/cover_mosaic.py` holds the same values for the tests. The mosaic
+uses 23 colors: LibreOffice, which saves the template, merges the colors of a
+workbook that uses more than its palette holds, those of the other sheets
+included. A workbook
 updated with `tools\Sync-FRTB-VBA.ps1` has no `Cover` until it is built again,
 and opens on `Home`.
 

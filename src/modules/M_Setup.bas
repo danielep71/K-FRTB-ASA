@@ -83,15 +83,28 @@ Option Explicit
 '------------------------------------------------------------------------------
     Private Const NAV_COUNT     As Long = 33            'Entries of NavEntry: every managed sheet once (#347)
 
-    'The mosaic of the Cover sheet (#611): tools/cover_mosaic.py holds the same values
+    'The Cover sheet (#611): a grid of narrow columns and low rows, with a mosaic on the right.
+    'tools/cover_mosaic.py holds the same values for the mosaic
+    Private Const COVER_LAST_ROW        As Long = 86        'Last row of the cover: the last of the mosaic
+    Private Const COVER_LAST_COLUMN     As Long = 191       'Last column of the cover: the last of the mosaic (GI)
+    Private Const COVER_MARGIN_WIDTH    As Double = 3.04    'Width of columns A and B, in characters
+    Private Const COVER_COLUMN_WIDTH    As Double = 0.92    'Width of the other columns: about 11 pixels, near the height of a row
+    Private Const COVER_ROW_HEIGHT      As Double = 9.75    'Height of the rows that hold no text, in points
+    Private Const COVER_TEXT_COLOR      As Long = 6041601   '01305C text
+    Private Const COVER_LINK_COLOR      As Long = 10571542  '164FA1 links, headings and the version
     Private Const COVER_SEED            As Long = 611       'Seed of the generator
     Private Const COVER_FIRST_ROW       As Long = 1         'First row of the mosaic
-    Private Const COVER_ROWS            As Long = 24        'Rows of the mosaic
-    Private Const COVER_FIRST_COLUMN    As Long = 5         'First column of the mosaic (E)
-    Private Const COVER_COLUMNS         As Long = 30        'Columns of the mosaic
-    Private Const COVER_FADE            As Long = 4         'Cells over which the mosaic fades at its edges
-    Private Const COVER_ROW_HEIGHT      As Double = 18      'Height of the rows of the cover, in points
-    Private Const COVER_COLUMN_WIDTH    As Double = 2.71    'Width of the columns of the mosaic: square cells
+    Private Const COVER_ROWS            As Long = 86        'Rows of the mosaic
+    Private Const COVER_FIRST_COLUMN    As Long = 52        'First column of the mosaic (AZ)
+    Private Const COVER_COLUMNS         As Long = 140       'Columns of the mosaic
+    Private Const COVER_TILE_ROWS       As Long = 6         'Rows of a tile
+    Private Const COVER_TILE_COLUMNS    As Long = 8         'Columns of a tile
+    Private Const COVER_FADE_LEFT       As Long = 44        'Cells over which the mosaic fades on the left
+    Private Const COVER_FADE_RIGHT      As Long = 6         'Cells over which the mosaic fades on the right
+    Private Const COVER_FADE_TOP        As Long = 3         'Cells over which the mosaic fades at the top
+    Private Const COVER_FADE_BOTTOM     As Long = 5         'Cells over which the mosaic fades at the bottom
+    Private Const COVER_JITTER          As Long = 170       'Largest move of a tile from the shade of its column
+    Private Const COVER_SHADES          As Long = 24        'Shades of the mosaic, white included
 
     'Input number formats. A format such as #,##0.#### ends a whole number with the decimal
     'separator in Excel ("5.000.000,"), so amounts show two decimals and years one to three (#206).
@@ -2581,7 +2594,7 @@ Private Sub ApplyWindowSettings()
             Application.ActiveWindow.FreezePanes = False
             Application.ActiveWindow.DisplayHeadings = (CurrentSheet.Name <> SH_COVER)
             If CurrentSheet.Name = SH_COVER Then
-                'One screen with nothing to scroll to: no panes
+                'No panes: the cover has no table to keep in view
             ElseIf Left$(CurrentSheet.Name, 3) = "In_" Or Left$(CurrentSheet.Name, 4) = "Out_" Or CurrentSheet.Name = SH_LOG Then
                 CurrentSheet.Cells(LAYOUT_FIRST_DATA_ROW, LAYOUT_FIRST_COL).Select
                 Application.ActiveWindow.FreezePanes = True
@@ -2825,7 +2838,7 @@ Private Sub BuildCover()
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes the first sheet of the workbook: what the file is, the state of its last run,
-'   links to the sheets to start from and a mosaic of filled cells on the right.
+'   links to the sheets to start from and a mosaic of small square cells on the right.
 '
 ' WHY THIS EXISTS
 '   The cover tells a reader what the file is and whether its results can be read, before
@@ -2838,29 +2851,31 @@ Private Sub BuildCover()
 '   Nothing
 '
 ' BEHAVIOR
-'   Sets the widths of the columns and the heights of the rows, then writes:
+'   Lays out a grid of narrow columns and low rows, raises the rows that hold text, then
+'   writes in column C:
 '     - the label with the version, the product name, the subtitle and the scope
 '     - the status block: formulas that find each value by its key on Control and
-'       Out_Summary, with a text of their own when the value is missing
+'       Out_Summary, with a text of their own when the value is missing; the values sit
+'       in column U
 '     - the links to Home, Results, Out_Summary and README
 '     - the notice for a workbook opened with macros disabled, a formula on the workbook
 '       name NAME_MACROS_ENABLED, which the build sets to FALSE
 '     - the footer with the entity and the classification of [IDENTITY] on Control
-'     - the mosaic, from CoverMosaicFills
-'   The sheet has no input cell; SetProtection locks it like every other sheet.
+'   and the mosaic, from PaintCoverMosaic. The sheet has no input cell; SetProtection
+'   locks it like every other sheet.
 '
 ' ERROR POLICY
 '   The writes raise normally; the formatting and the name are best effort (On Error
 '   Resume Next).
 '
 ' DEPENDENCIES
-'   GetSheet (CORE_Sheet); CoverMosaicFills, CoverKeyValue; APP_NAME, APP_VERSION, the
+'   GetSheet (CORE_Sheet); PaintCoverMosaic, CoverKeyValue; APP_NAME, APP_VERSION, the
 '   sheet names, NAME_MACROS_ENABLED, TAG_IDENTITY, the OUTPUTS_* states and the palette
 '   (CORE_Config).
 '
 ' NOTES
-'   tools/cover_mosaic.py computes the same mosaic and tests/test_cover.py compares the
-'   two. The text uses ChrW for the middle dot and the dash, so the module stays ASCII.
+'   The text overflows to the right across the empty cells of the grid. The text uses
+'   ChrW for the middle dot and the dash, so the module stays ASCII.
 '
 ' UPDATED
 '   2026-12-19
@@ -2872,9 +2887,6 @@ Private Sub BuildCover()
     Const PROC_NAME             As String = "M_Setup.BuildCover"
 
     Dim CoverSheet              As Object       'Cover sheet
-    Dim Fills                   As Variant      'Fill of each cell of the mosaic, -1 for none
-    Dim RowIndex                As Long         'Row of the mosaic
-    Dim ColumnIndex             As Long         'Column of the mosaic
     Dim CurrencyValue           As String       'Formula of the reporting currency
     Dim StateText               As String       'Formula of the state shown on Out_Summary
     Dim Entity                  As String       'Formula of the entity
@@ -2883,6 +2895,7 @@ Private Sub BuildCover()
     Dim Warnings                As String       'Formula of the number of warnings
     Dim NoIdentity              As String       'Footer when no identity is set
     Dim Links                   As Variant      'Sheets the cover links to
+    Dim LinkColumns             As Variant      'Column of each link
     Dim Index                   As Long         'Loop counter
 
 '------------------------------------------------------------------------------
@@ -2892,22 +2905,26 @@ Private Sub BuildCover()
         Set CoverSheet = GetSheet(SH_COVER)
     'Ignore formatting errors
         On Error Resume Next
-    'Set the font, the rows and the columns: a margin, the label column, the value column,
-    'a gap and the square cells of the mosaic
+    'Set the font, a margin of two columns and a grid of narrow columns and low rows; the
+    'rows that hold text are raised to fit it
         CoverSheet.Cells.Font.Name = FONT_NAME
-        CoverSheet.Cells.Font.Size = 10
+        CoverSheet.Cells.Font.Size = 9
+        CoverSheet.Cells.Font.Color = COVER_TEXT_COLOR
         CoverSheet.Cells.VerticalAlignment = -4108  'xlCenter
-        CoverSheet.Rows("1:" & CStr(COVER_FIRST_ROW + COVER_ROWS - 1)).RowHeight = COVER_ROW_HEIGHT
-        CoverSheet.Columns(1).ColumnWidth = 4
-        CoverSheet.Columns(2).ColumnWidth = 26
-        CoverSheet.Columns(3).ColumnWidth = 34
-        CoverSheet.Columns(4).ColumnWidth = 3
-        CoverSheet.Range(CoverSheet.Columns(COVER_FIRST_COLUMN), _
-            CoverSheet.Columns(COVER_FIRST_COLUMN + COVER_COLUMNS - 1)).ColumnWidth = COVER_COLUMN_WIDTH
+        CoverSheet.Range(CoverSheet.Columns(1), CoverSheet.Columns(2)).ColumnWidth = COVER_MARGIN_WIDTH
+        CoverSheet.Range(CoverSheet.Columns(3), CoverSheet.Columns(COVER_LAST_COLUMN)).ColumnWidth = COVER_COLUMN_WIDTH
+        CoverSheet.Rows("1:" & CStr(COVER_LAST_ROW)).RowHeight = COVER_ROW_HEIGHT
+        CoverSheet.Rows(15).RowHeight = 13.5
+        CoverSheet.Rows(18).RowHeight = 36
+        CoverSheet.Rows(21).RowHeight = 24
+        CoverSheet.Rows(24).RowHeight = 15
+        CoverSheet.Rows("28:34").RowHeight = 13.5
+        CoverSheet.Rows("37:38").RowHeight = 13.5
+        CoverSheet.Rows(40).RowHeight = 13.5
+        CoverSheet.Rows(84).RowHeight = 12
     'Print the cover on one landscape page, centered
         With CoverSheet.PageSetup
-            .PrintArea = CoverSheet.Range(CoverSheet.Cells(1, 1), CoverSheet.Cells(COVER_FIRST_ROW + COVER_ROWS - 1, _
-                COVER_FIRST_COLUMN + COVER_COLUMNS - 1)).Address
+            .PrintArea = CoverSheet.Range(CoverSheet.Cells(1, 1), CoverSheet.Cells(COVER_LAST_ROW, COVER_LAST_COLUMN)).Address
             .PrintTitleRows = vbNullString
             .Orientation = 2  'xlLandscape
             .PaperSize = 9  'xlPaperA4
@@ -2926,37 +2943,26 @@ Private Sub BuildCover()
 ' WRITE THE TITLE
 '------------------------------------------------------------------------------
     'Write the label, the product name, the subtitle and the scope
-        CoverSheet.Cells(3, 2).Value = UCase$(APP_NAME) & " " & ChrW(183) & " VERSION " & APP_VERSION
-        CoverSheet.Cells(4, 2).Value = APP_NAME
-        CoverSheet.Cells(7, 2).Value = "FRTB standardized approach: own funds requirements for market risk"
-        CoverSheet.Cells(9, 2).Value = "EU CRR3: sensitivities-based method, default risk charge and residual risk add-on"
+        CoverSheet.Range("C15").Value = UCase$(APP_NAME) & " " & ChrW(183) & " VERSION " & APP_VERSION
+        CoverSheet.Range("C18").Value = APP_NAME
+        CoverSheet.Range("C21").Value = "FRTB standardized approach: own funds requirements for market risk"
+        CoverSheet.Range("C24").Value = "EU CRR3: sensitivities-based method, default risk charge and residual risk add-on"
     'Style them; ignore formatting errors
         On Error Resume Next
-        With CoverSheet.Cells(3, 2).Font
-            .Size = 9
+        With CoverSheet.Range("C15").Font
+            .Size = 8
             .Bold = True
-            .Color = COLOR_TITLE_BAR
+            .Color = COVER_LINK_COLOR
         End With
-        With CoverSheet.Range("B4:C6")
-            .Merge
-            .Font.Size = 40
-            .Font.Bold = True
-            .Font.Color = COLOR_INPUT_HEADER
+        With CoverSheet.Range("C18").Font
+            .Size = 27
+            .Bold = True
         End With
-        With CoverSheet.Range("B7:C8")
-            .Merge
-            .WrapText = True
-            .Font.Size = 12
-            .Font.Color = COLOR_INPUT_HEADER
+        CoverSheet.Range("C21").Font.Size = 16
+        With CoverSheet.Range("C24").Font
+            .Size = 10
+            .Italic = True
         End With
-        With CoverSheet.Range("B9:C10")
-            .Merge
-            .WrapText = True
-            .Font.Size = 10
-            .Font.Italic = True
-            .Font.Color = COLOR_SUBTITLE
-        End With
-        CoverSheet.Range("B3:C10").HorizontalAlignment = -4131  'xlLeft
         On Error GoTo 0
 
 '------------------------------------------------------------------------------
@@ -2969,54 +2975,46 @@ Private Sub BuildCover()
         Errors = CoverKeyValue(SH_OUT_SUMMARY, "ERRORS")
         Warnings = CoverKeyValue(SH_OUT_SUMMARY, "WARNINGS")
     'Write the heading and the labels
-        CoverSheet.Cells(12, 2).Value = "STATUS"
-        CoverSheet.Cells(13, 2).Value = "Reporting currency"
-        CoverSheet.Cells(14, 2).Value = "Outputs"
-        CoverSheet.Cells(15, 2).Value = "Last run"
-        CoverSheet.Cells(16, 2).Formula = "=""Total capital requirement""&IF(LEN($C$13)=3,"" (""&$C$13&"")"","""")"
-        CoverSheet.Cells(17, 2).Value = "Errors and warnings"
-        CoverSheet.Cells(18, 2).Value = "Parameters"
+        CoverSheet.Range("C28").Value = "STATUS"
+        CoverSheet.Range("C29").Value = "Reporting currency"
+        CoverSheet.Range("C30").Value = "Outputs"
+        CoverSheet.Range("C31").Value = "Last run"
+        CoverSheet.Range("C32").Formula = "=""Total capital requirement""&IF(LEN($U$29)=3,"" (""&$U$29&"")"","""")"
+        CoverSheet.Range("C33").Value = "Errors and warnings"
+        CoverSheet.Range("C34").Value = "Parameters"
     'Write the values: each formula has a text of its own when the value is missing
-        CoverSheet.Cells(13, 3).Formula = "=IFERROR(IF(LEN(" & CurrencyValue & ")=0,""Not set""," & CurrencyValue & "&""""),""Not set"")"
-        CoverSheet.Cells(14, 3).Formula = "=IF(" & StateText & "=""" & OUTPUTS_CURRENT & """,""Current: the outputs match the workbook""," & _
+        CoverSheet.Range("U29").Formula = "=IFERROR(IF(LEN(" & CurrencyValue & ")=0,""Not set""," & CurrencyValue & "&""""),""Not set"")"
+        CoverSheet.Range("U30").Formula = "=IF(" & StateText & "=""" & OUTPUTS_CURRENT & """,""Current: the outputs match the workbook""," & _
             "IF(" & StateText & "=""" & OUTPUTS_OUT_OF_DATE & """,""Out of date: run again"",""No run yet""))"
-        CoverSheet.Cells(15, 3).Formula = "=IFERROR(" & CoverKeyValue(SH_OUT_SUMMARY, "LAST_RUN") & "&"""",""No run yet"")"
-        CoverSheet.Cells(16, 3).Formula = "=IFERROR(" & CoverKeyValue(SH_OUT_SUMMARY, "TOTAL") & "+0,""" & ChrW(8211) & """)"
-        CoverSheet.Cells(17, 3).Formula = "=IFERROR(" & Errors & "&IF(" & Errors & "=1,"" error, "","" errors, "")&" & _
+        CoverSheet.Range("U31").Formula = "=IFERROR(" & CoverKeyValue(SH_OUT_SUMMARY, "LAST_RUN") & "&"""",""No run yet"")"
+        'The total is text, so a long figure runs into the empty cells on its right (#611)
+        CoverSheet.Range("U32").Formula = "=IFERROR(FIXED(" & CoverKeyValue(SH_OUT_SUMMARY, "TOTAL") & ",0),""" & ChrW(8211) & """)"
+        CoverSheet.Range("U33").Formula = "=IFERROR(" & Errors & "&IF(" & Errors & "=1,"" error, "","" errors, "")&" & _
             Warnings & "&IF(" & Warnings & "=1,"" warning"","" warnings""),""No run yet"")"
-        CoverSheet.Cells(18, 3).Formula = "=IFERROR(" & CoverKeyValue(SH_OUT_SUMMARY, "PARAMETERS") & "&"""",""No run yet"")"
+        CoverSheet.Range("U34").Formula = "=IFERROR(" & CoverKeyValue(SH_OUT_SUMMARY, "PARAMETERS") & "&"""",""No run yet"")"
     'Style the block; ignore formatting errors
         On Error Resume Next
-        With CoverSheet.Range("B12:C12")
-            .Font.Size = 9
-            .Font.Bold = True
-            .Font.Color = COLOR_TITLE_BAR
-            .Borders(9).LineStyle = 1   'xlEdgeBottom, xlContinuous
-            .Borders(9).Color = COLOR_TITLE_BAR
+        With CoverSheet.Range("C28").Font
+            .Size = 8
+            .Bold = True
+            .Color = COVER_LINK_COLOR
         End With
-        With CoverSheet.Range("B13:B18").Font
-            .Color = COLOR_SUBTITLE
-        End With
-        With CoverSheet.Range("C13:C18")
+        CoverSheet.Range("C29:C34").Font.Color = COLOR_SUBTITLE
+        With CoverSheet.Range("U29:U34")
             .Font.Bold = True
-            .Font.Color = COLOR_INPUT_HEADER
             .HorizontalAlignment = -4131  'xlLeft
-        End With
-        CoverSheet.Cells(16, 3).NumberFormat = "#,##0"
-        With CoverSheet.Range("B18:C18").Borders(9)
-            .LineStyle = 1
-            .Color = COLOR_GRID
         End With
         On Error GoTo 0
 
 '------------------------------------------------------------------------------
 ' WRITE THE LINKS, THE NOTICE AND THE FOOTER
 '------------------------------------------------------------------------------
-    'Write the heading and one link per sheet to start from, two per row
-        CoverSheet.Cells(20, 2).Value = "START HERE"
+    'Write the heading and one link per sheet to start from, side by side
+        CoverSheet.Range("C37").Value = "START HERE"
         Links = Array(SH_HOME, SH_RESULTS, SH_OUT_SUMMARY, SH_README)
+        LinkColumns = Array(3, 11, 19, 29)
         For Index = LBound(Links) To UBound(Links)
-            CoverSheet.Cells(21 + Index \ 2, 2 + Index Mod 2).Formula = _
+            CoverSheet.Cells(38, LinkColumns(Index)).Formula = _
                 "=HYPERLINK(""#'" & CStr(Links(Index)) & "'!A1"",""" & CStr(Links(Index)) & """)"
         Next Index
     'Write the notice: empty while the workbook module runs, so it shows in a file opened
@@ -3025,52 +3023,140 @@ Private Sub BuildCover()
         On Error Resume Next
         ThisWorkbook.Names.Add Name:=NAME_MACROS_ENABLED, RefersTo:="=FALSE"
         On Error GoTo 0
-        CoverSheet.Cells(23, 2).Formula = "=IF(" & NAME_MACROS_ENABLED & ","""",""Macros are disabled: open the file again and click Enable Content."")"
+        CoverSheet.Range("C40").Formula = "=IF(" & NAME_MACROS_ENABLED & ","""",""Macros are disabled: open the file again and click Enable Content."")"
     'Write the footer: the entity and the classification, or where to set them
         Entity = CoverKeyValue(SH_CONTROL, "ENTITY") & "&"""""
         Classification = CoverKeyValue(SH_CONTROL, "CLASSIFICATION") & "&"""""
         NoIdentity = """Entity and classification: set them in [" & TAG_IDENTITY & "] on " & SH_CONTROL & "."""
-        CoverSheet.Cells(24, 2).Formula = "=IFERROR(IF(LEN(" & Entity & "&" & Classification & ")=0," & NoIdentity & "," & _
+        CoverSheet.Range("C84").Formula = "=IFERROR(IF(LEN(" & Entity & "&" & Classification & ")=0," & NoIdentity & "," & _
             Entity & "&IF(AND(LEN(" & Entity & ")>0,LEN(" & Classification & ")>0),"" " & ChrW(183) & " "","""")&" & _
             Classification & ")," & NoIdentity & ")"
     'Style them; ignore formatting errors
         On Error Resume Next
-        With CoverSheet.Range("B20:C20")
-            .Font.Size = 9
-            .Font.Bold = True
-            .Font.Color = COLOR_TITLE_BAR
-            .Borders(9).LineStyle = 1
-            .Borders(9).Color = COLOR_TITLE_BAR
+        With CoverSheet.Range("C37").Font
+            .Size = 8
+            .Bold = True
+            .Color = COVER_LINK_COLOR
         End With
-        With CoverSheet.Range("B21:C22").Font
-            .Color = COLOR_TITLE_BAR
+        With CoverSheet.Range("C38:AC38").Font
+            .Size = 10
+            .Color = COVER_LINK_COLOR
             .Underline = 2  'xlUnderlineStyleSingle
         End With
-        With CoverSheet.Cells(23, 2).Font
+        With CoverSheet.Range("C40").Font
             .Bold = True
             .Color = COLOR_WARN_TEXT
         End With
-        With CoverSheet.Cells(24, 2).Font
-            .Size = 9
+        With CoverSheet.Range("C84").Font
+            .Size = 8
             .Color = COLOR_SUBTITLE
         End With
-        CoverSheet.Range("B20:C24").HorizontalAlignment = -4131  'xlLeft
         On Error GoTo 0
 
 '------------------------------------------------------------------------------
 ' FILL THE MOSAIC
 '------------------------------------------------------------------------------
-    'Fill each cell of the mosaic that has a fill; ignore formatting errors
+    'Fill the mosaic on the right of the text
+        PaintCoverMosaic CoverSheet
+
+End Sub
+
+Private Sub PaintCoverMosaic(ByVal coverSheet As Object)
+
+'
+'------------------------------------------------------------------------------
+'                           PAINT THE COVER MOSAIC
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Fills each cell of the cover mosaic that has a fill with the color CoverMosaicFills
+'   gives it.
+'
+' WHY THIS EXISTS
+'   The mosaic has some twelve thousand cells; filling them one by one is slow, so the
+'   cells that share a color are filled together, a rectangle at a time (#611).
+'
+' INPUTS
+'   coverSheet
+'     Cover sheet
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Walks the cells row by row. From each cell not yet filled it widens a rectangle to
+'   the right while the cells have its color, then lowers it while a whole row of the
+'   rectangle has its color, and fills the rectangle in one call; a rectangle of white
+'   cells stays without fill.
+'
+' ERROR POLICY
+'   Best effort: a fill that fails is skipped (On Error Resume Next).
+'
+' DEPENDENCIES
+'   CoverMosaicFills; the COVER_* constants of this module.
+'
+' UPDATED
+'   2026-12-19
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Dim Fills                   As Variant      'Color of each cell of the mosaic, -1 for none
+    Dim Painted()               As Boolean      'True for a cell already filled
+    Dim Fill                    As Long         'Color of the rectangle
+    Dim RowIndex                As Long         'Row of the mosaic
+    Dim ColumnIndex             As Long         'Column of the mosaic
+    Dim Wide                    As Long         'Columns of the rectangle
+    Dim Tall                    As Long         'Rows of the rectangle
+    Dim Offset                  As Long         'Column within the rectangle
+    Dim Lower                   As Long         'Row within the rectangle
+    Dim SameRow                 As Boolean      'True when the next row of the rectangle has its color
+
+'------------------------------------------------------------------------------
+' FILL THE RECTANGLES
+'------------------------------------------------------------------------------
+    'Compute the colors
         Fills = CoverMosaicFills()
+        ReDim Painted(0 To COVER_ROWS - 1, 0 To COVER_COLUMNS - 1)
+    'Ignore formatting errors
         On Error Resume Next
+    'Grow a rectangle from each cell not yet filled and fill it
         For RowIndex = 0 To COVER_ROWS - 1
             For ColumnIndex = 0 To COVER_COLUMNS - 1
-                If Fills(RowIndex, ColumnIndex) >= 0 Then
-                    CoverSheet.Cells(COVER_FIRST_ROW + RowIndex, COVER_FIRST_COLUMN + ColumnIndex).Interior.Color = _
-                        Fills(RowIndex, ColumnIndex)
+                If Not Painted(RowIndex, ColumnIndex) Then
+                    Fill = Fills(RowIndex, ColumnIndex)
+                    Wide = 1
+                    Do While ColumnIndex + Wide < COVER_COLUMNS
+                        If Painted(RowIndex, ColumnIndex + Wide) Or Fills(RowIndex, ColumnIndex + Wide) <> Fill Then Exit Do
+                        Wide = Wide + 1
+                    Loop
+                    Tall = 1
+                    Do While RowIndex + Tall < COVER_ROWS
+                        SameRow = True
+                        For Offset = 0 To Wide - 1
+                            If Painted(RowIndex + Tall, ColumnIndex + Offset) Or _
+                                Fills(RowIndex + Tall, ColumnIndex + Offset) <> Fill Then
+                                SameRow = False
+                                Exit For
+                            End If
+                        Next Offset
+                        If Not SameRow Then Exit Do
+                        Tall = Tall + 1
+                    Loop
+                    For Lower = 0 To Tall - 1
+                        For Offset = 0 To Wide - 1
+                            Painted(RowIndex + Lower, ColumnIndex + Offset) = True
+                        Next Offset
+                    Next Lower
+                    If Fill >= 0 Then
+                        coverSheet.Range(coverSheet.Cells(COVER_FIRST_ROW + RowIndex, COVER_FIRST_COLUMN + ColumnIndex), _
+                            coverSheet.Cells(COVER_FIRST_ROW + RowIndex + Tall - 1, _
+                            COVER_FIRST_COLUMN + ColumnIndex + Wide - 1)).Interior.Color = Fill
+                    End If
                 End If
             Next ColumnIndex
         Next RowIndex
+    'Restore normal error handling
         On Error GoTo 0
 
 End Sub
@@ -3134,22 +3220,28 @@ Private Function CoverMosaicFills() As Variant
 '   fill.
 '
 ' BEHAVIOR
-'   Walks the cells row by row and draws two numbers for each from CoverMosaicNext:
-'     - the shade grows from left to right: column * 10 \ COVER_COLUMNS - 3, plus the
-'       first number modulo 3; below 0 the cell has no fill, above 7 it takes the darkest
-'       color of the palette
-'     - within COVER_FADE cells of the left, top and bottom edges the cell has no fill
-'       when the second number modulo 4 is not below its distance to the edge
-'     - elsewhere the cell has no fill when the second number \ 4 is a multiple of 9
+'   Cuts the mosaic into tiles of COVER_TILE_ROWS by COVER_TILE_COLUMNS cells:
+'     - each tile draws one number from CoverMosaicNext, tile row by tile row; its shade,
+'       in thousandths, is the middle of its tile column on a scale that darkens from
+'       left to right, moved by up to COVER_JITTER either way by the number
+'     - each cell takes the darkness of its tile, past the first step of the ramp, times
+'       a weight that fades the mosaic out at its four edges along a smooth step
+'       (CoverSmooth)
+'     - the darkness is rounded to the nearest of COVER_SHADES shades, spaced closer near
+'       white, and the shade picks its color between the two nearest steps of the ramp;
+'       the lightest shade is white, which leaves the cell without fill
 '
 ' ERROR POLICY
-'   None: integer arithmetic only.
+'   None: integer arithmetic only, on values that are never negative.
 '
 ' DEPENDENCIES
-'   CoverMosaicNext; the COVER_* constants of this module.
+'   CoverMosaicNext, CoverSmooth; the COVER_* constants of this module.
 '
 ' NOTES
-'   The palette runs from E9EEF5 to 265A99 in seven steps, then 1F3864.
+'   The ramp runs from white through DCE3EA to 1F486F in eight steps. The workbook keeps
+'   few colors: LibreOffice, which saves the template, merges the colors of a workbook
+'   that uses more than its palette holds, those of the other sheets included. Every
+'   product stays within a Long: the largest, in CoverSmooth, is below 2.5E8.
 '
 ' UPDATED
 '   2026-12-19
@@ -3160,51 +3252,88 @@ Private Function CoverMosaicFills() As Variant
 '------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.CoverMosaicFills"
 
-    Dim Palette                 As Variant      'Colors of the shades, as RRGGBB
+    Dim Ramp                    As Variant      'Steps of the ramp, as RRGGBB
+    Dim Positions()             As Long         'Place of each shade on the ramp, in thousandths
+    Dim Colors()                As Long         'Color of each shade, -1 for white
     Dim Fills()                 As Long         'Fill of each cell
+    Dim Shades()                As Long         'Shade of each tile, in thousandths
+    Dim Across                  As Long         'Tiles across the mosaic
+    Dim Down                    As Long         'Tiles down the mosaic
     Dim State                   As Long         'State of the generator
-    Dim FirstDraw               As Long         'First number of the cell
-    Dim SecondDraw              As Long         'Second number of the cell
-    Dim Shade                   As Long         'Shade of the cell
-    Dim Edge                    As Long         'Distance of the cell to the nearest faded edge
-    Dim Filled                  As Boolean      'True when the cell has a fill
+    Dim TileRow                 As Long         'Row of tiles
+    Dim TileColumn              As Long         'Column of tiles
+    Dim Shade                   As Long         'Shade of a tile
+    Dim Level                   As Long         'Shade of a cell
+    Dim Position                As Long         'Place on the ramp times its steps
+    Dim RampIndex               As Long         'Lower step of the ramp
+    Dim Part                    As Long         'Share of the upper step, in thousandths
+    Dim Channel                 As Long         'Channel being mixed
+    Dim Mixed(0 To 2)           As Long         'Red, green and blue of a shade
+    Dim Vertical                As Long         'Weight of the row, in thousandths
+    Dim Weight                  As Long         'Weight of the cell, in thousandths
+    Dim Darkness                As Long         'Darkness of the cell, in thousandths
     Dim RowIndex                As Long         'Row of the mosaic
     Dim ColumnIndex             As Long         'Column of the mosaic
-    Dim ShadeHex                As String       'Color being converted
 
 '------------------------------------------------------------------------------
-' DRAW THE CELLS
+' PREPARE THE SHADES
 '------------------------------------------------------------------------------
-    'Prepare the palette, the array and the generator
-        Palette = Array("E9EEF5", "CFDBE9", "B1C4DA", "8EA9CA", "678CB8", "4471A7", "265A99", "1F3864")
+    'Place the shades on the ramp, closer together near white, and give each its color
+        Ramp = Array("FFFFFF", "DCE3EA", "BCC9D5", "9CAFC0", "7D95AB", "5F7C98", "45678A", "2F5579", "1F486F")
+        ReDim Positions(0 To COVER_SHADES - 1)
+        ReDim Colors(0 To COVER_SHADES - 1)
+        For Level = 0 To COVER_SHADES - 1
+            Positions(Level) = (Level * Level * 1000) \ ((COVER_SHADES - 1) * (COVER_SHADES - 1))
+            Position = Positions(Level) * UBound(Ramp)
+            RampIndex = Position \ 1000
+            If RampIndex > UBound(Ramp) - 1 Then RampIndex = UBound(Ramp) - 1
+            Part = Position - RampIndex * 1000
+            For Channel = 0 To 2
+                Mixed(Channel) = (CLng("&H" & Mid$(CStr(Ramp(RampIndex)), 2 * Channel + 1, 2)) * (1000 - Part) + _
+                    CLng("&H" & Mid$(CStr(Ramp(RampIndex + 1)), 2 * Channel + 1, 2)) * Part) \ 1000
+            Next Channel
+            Colors(Level) = RGB(Mixed(0), Mixed(1), Mixed(2))
+        Next Level
+        Colors(0) = -1
+
+'------------------------------------------------------------------------------
+' DRAW THE TILES
+'------------------------------------------------------------------------------
+    'Prepare the arrays and the generator
+        Across = (COVER_COLUMNS + COVER_TILE_COLUMNS - 1) \ COVER_TILE_COLUMNS
+        Down = (COVER_ROWS + COVER_TILE_ROWS - 1) \ COVER_TILE_ROWS
+        ReDim Shades(0 To Down - 1, 0 To Across - 1)
         ReDim Fills(0 To COVER_ROWS - 1, 0 To COVER_COLUMNS - 1)
         State = COVER_SEED
-    'Draw two numbers per cell, row by row, and choose its fill
+    'Draw one number per tile and move the shade of its column by it
+        For TileRow = 0 To Down - 1
+            For TileColumn = 0 To Across - 1
+                State = CoverMosaicNext(State)
+                Shade = ((2 * TileColumn + 1) * 1000) \ (2 * Across) + State Mod (2 * COVER_JITTER + 1) - COVER_JITTER
+                If Shade < 0 Then Shade = 0
+                If Shade > 1000 Then Shade = 1000
+                Shades(TileRow, TileColumn) = Shade
+            Next TileColumn
+        Next TileRow
+
+'------------------------------------------------------------------------------
+' SHADE THE CELLS
+'------------------------------------------------------------------------------
+    'Weigh the darkness of the tile of each cell and take the nearest shade
         For RowIndex = 0 To COVER_ROWS - 1
+            Vertical = (CoverSmooth(RowIndex + 1, COVER_FADE_TOP) * CoverSmooth(COVER_ROWS - RowIndex, COVER_FADE_BOTTOM)) \ 1000
             For ColumnIndex = 0 To COVER_COLUMNS - 1
-                State = CoverMosaicNext(State)
-                FirstDraw = State
-                State = CoverMosaicNext(State)
-                SecondDraw = State
-                Shade = (ColumnIndex * 10) \ COVER_COLUMNS - 3 + FirstDraw Mod 3
-                Edge = ColumnIndex
-                If RowIndex < Edge Then Edge = RowIndex
-                If COVER_ROWS - 1 - RowIndex < Edge Then Edge = COVER_ROWS - 1 - RowIndex
-                If Shade < 0 Then
-                    Filled = False
-                ElseIf Edge < COVER_FADE Then
-                    Filled = (SecondDraw Mod 4 < Edge)
-                Else
-                    Filled = ((SecondDraw \ 4) Mod 9 <> 0)
-                End If
-                If Filled Then
-                    If Shade > UBound(Palette) Then Shade = UBound(Palette)
-                    ShadeHex = CStr(Palette(Shade))
-                    Fills(RowIndex, ColumnIndex) = RGB(CLng("&H" & Mid$(ShadeHex, 1, 2)), _
-                        CLng("&H" & Mid$(ShadeHex, 3, 2)), CLng("&H" & Mid$(ShadeHex, 5, 2)))
-                Else
-                    Fills(RowIndex, ColumnIndex) = -1
-                End If
+                Weight = (CoverSmooth(ColumnIndex + 1, COVER_FADE_LEFT) * _
+                    CoverSmooth(COVER_COLUMNS - ColumnIndex, COVER_FADE_RIGHT)) \ 1000
+                Weight = (Weight * Vertical) \ 1000
+                Darkness = (1000 + 7 * Shades(RowIndex \ COVER_TILE_ROWS, ColumnIndex \ COVER_TILE_COLUMNS)) \ 8
+                Darkness = (Darkness * Weight) \ 1000
+                Level = 0
+                Do While Level < COVER_SHADES - 1
+                    If 2 * Darkness < Positions(Level) + Positions(Level + 1) Then Exit Do
+                    Level = Level + 1
+                Loop
+                Fills(RowIndex, ColumnIndex) = Colors(Level)
             Next ColumnIndex
         Next RowIndex
 
@@ -3213,6 +3342,43 @@ Private Function CoverMosaicFills() As Variant
 '------------------------------------------------------------------------------
     'Return the fills
         CoverMosaicFills = Fills
+
+End Function
+
+Private Function CoverSmooth(ByVal stepIndex As Long, ByVal steps As Long) As Long
+
+'
+'------------------------------------------------------------------------------
+'                     RETURN THE SMOOTH STEP OF THE MOSAIC
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the smooth step of stepIndex / steps, in thousandths: 0 at 0, then a curve
+'   that starts and ends flat, and 1000 from steps on.
+'
+' INPUTS
+'   stepIndex
+'     Distance to the edge, in cells, from 1
+'
+'   steps
+'     Cells over which the mosaic fades
+'
+' RETURNS
+'   (3 * t^2 * n - 2 * t^3) * 1000 \ n^3 for t below n, 1000 otherwise.
+'
+' UPDATED
+'   2026-12-19
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return the full weight from the last step of the fade on
+        If stepIndex >= steps Then
+            CoverSmooth = 1000
+        Else
+            CoverSmooth = ((3 * stepIndex * stepIndex * steps - 2 * stepIndex * stepIndex * stepIndex) * 1000) \ _
+                (steps * steps * steps)
+        End If
 
 End Function
 

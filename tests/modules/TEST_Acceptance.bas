@@ -826,7 +826,7 @@ Private Function FlowProblems( _
                     ExpectedCover = "No run yet"
             End Select
             Application.Calculate
-            CoverText = CStr(GetSheet(SH_COVER).Range("C14").Value)
+            CoverText = CStr(GetSheet(SH_COVER).Range("U30").Value)
             If CoverText <> ExpectedCover Then Problems = Problems & stepLabel & ": Cover shows '" & CoverText & "'; "
         End If
     'PARAMETERS, when the step says

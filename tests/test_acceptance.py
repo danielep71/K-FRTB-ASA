@@ -168,6 +168,6 @@ def test_the_user_flow_checks_each_step_as_the_issue_lists_it() -> None:
     assert places == sorted(places)
     assert flow.count("FlowProblems(StepName, ") == len(steps)
     checks = module[module.index("Private Function FlowProblems("):module.index("Private Function ParameterCell(")]
-    for text in ("RefreshOutputsState()", 'GetSheet(SH_COVER).Range("C14")', "ButtonBlocked()", "Application.ScreenUpdating",
+    for text in ("RefreshOutputsState()", 'GetSheet(SH_COVER).Range("U30")', "ButtonBlocked()", "Application.ScreenUpdating",
                  "Application.EnableEvents", "Application.Calculation", ".ProtectContents", "ThisWorkbook.ProtectStructure"):
         assert text in checks, text
