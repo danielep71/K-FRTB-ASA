@@ -103,6 +103,14 @@ currencies of this milestone were done ahead of plan and are already in `[0.4.0]
 
 ### Fixed
 
+- Two findings of the first full Excel check with the user flow stage (#600). A run looked out of
+  date at once in Excel: the check of the state read the hidden fingerprint on `Results` only by
+  its formula, which Excel may not return for a hidden formula on a protected sheet; it now reads
+  the value first and the formula after, as LibreOffice needs. The round trip failed on
+  `CORE_Staging`, because the VBE writes the constant `1000000000000000#` as `1E+15`; the source
+  now writes it that way, and `tools/vba_lint.py` rejects a number with sixteen digits or more.
+  When the state differs from the one expected, the user flow check reports the kept and the
+  current fingerprints.
 - The row *Does not cover* of `Home` no longer lists CSR securitization, the correlation trading
   portfolio and the securitization DRC, which the engine calculates since #538, #539 and #540
   (#598). It lists the profiles other than the EU CRR3, the pricing of sensitivities and of the
