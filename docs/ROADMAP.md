@@ -21,16 +21,16 @@ keep the names in effect when they were written.
 
 | Milestone | Objective | Exit condition |
 | --- | --- | --- |
-| ✅ v0.1.0 — Repo setup | Repository foundations: governance, protections, CI, issue management and the release procedure | Required checks active and release procedure verified; analytics kept separate from the certification path. Closed October 18, 2026 |
-| 🧪 v0.2.0 — ASA prototype | Consolidate the existing prototype: SBM for the five implemented risk classes, non-securitization DRC and RRAO | Excel build and run documented, sample reconciliation, source round trip verified and limits stated explicitly |
-| ✅ v0.3.0 — Regulatory baseline and certification scope | Fix exactly what will be certified: standard and version, any CRR profile, included products, exclusions and interpretations | Approved requirement → source → formula → parameter → test matrix; the methodology decisions the scope needs are resolved; the meaning of certification, the validator's role, the target platform and the supported Excel environments are recorded. Closed December 11, 2026 and tagged `v0.3.0` without this condition ([closeout](evidence/2026-12-11-v0.3.0-closeout.md)) |
-| ✅ v0.4.0 — Calculation engine completion | Complete and correct the engine for the approved scope, progressively separating calculation from worksheet access | Every included requirement implemented with independently derived expected values, input/output contracts defined and no known calculation defect open. Closed December 17, 2026 and tagged `v0.4.0` with this condition reached ([closeout](evidence/2026-12-17-v0.4.0-closeout.md)) |
-| 🗂️ v0.5.0 — Workbook and user workflow | Guided workbook use: inputs, parameters, default restore, run, diagnostics and results | Full flow verified in Excel; understandable errors, no stale results, safe application state and documented handling of confidential portfolio data |
-| 🔍 v0.6.0 — Independent validation | Validate formulas, parameters and results through a review independent of the implementation | Intermediate and final results reconciled, official cases where available, independently derived cases, and anomalies resolved or formally excluded from scope |
-| 🛡️ v0.7.0 — Operational hardening | Robustness, performance and compatibility on the supported Excel environments | Malformed inputs, representative portfolios, repeated runs, error recovery and agreed run times all pass |
-| 📑 v0.8.0 — COREP reporting templates | Fill the COREP templates of the alternative standardized approach from the outputs of the certified engine | The templates in scope and their version identified; every cell mapped to an output and a source; the workbook fills them, checked against independently derived expected values and verified in Excel |
-| 📦 v0.9.0 — Release candidate and certification dossier | Freeze the candidate and prepare the certification dossier | Rebuildable package, updated manual and limits, full regression suite on the candidate and final review complete; any later change needs the relevant checks again |
-| 🏁 v1.0.0 — First certified release | Approve and publish the first certified version | Methodological, numerical and technical approval on the same commit and workbook; tag, package (rebuildable from template and sources, with recorded digests), evidence and release notes consistent |
+| ✅ v0.1.0 - Repository foundation | Repository foundations: governance, protections, CI, issue management and the release procedure | Required checks active and release procedure verified; analytics kept separate from the certification path. Closed October 18, 2026 |
+| ✅ v0.2.0 - ASA prototype | Consolidate the existing prototype: SBM for the five implemented risk classes, non-securitization DRC and RRAO | Excel build and run documented, sample reconciliation, source round trip verified and limits stated explicitly |
+| ✅ v0.3.0 - Regulatory baseline and certification scope | Fix exactly what will be certified: standard and version, any CRR profile, included products, exclusions and interpretations | Approved requirement → source → formula → parameter → test matrix; the methodology decisions the scope needs are resolved; the meaning of certification, the validator's role, the target platform and the supported Excel environments are recorded. Closed December 11, 2026 and tagged `v0.3.0` without this condition ([closeout](evidence/2026-12-11-v0.3.0-closeout.md)) |
+| ✅ v0.4.0 - Complete calculation engine | Complete and correct the engine for the approved scope, progressively separating calculation from worksheet access | Every included requirement implemented with independently derived expected values, input/output contracts defined and no known calculation defect open. Closed December 17, 2026 and tagged `v0.4.0` with this condition reached ([closeout](evidence/2026-12-17-v0.4.0-closeout.md)) |
+| 🗂️ v0.5.0 - Guided workbook workflow | Guided workbook use: inputs, parameters, default restore, run, diagnostics and results | Full flow verified in Excel; understandable errors, no stale results, safe application state and documented handling of confidential portfolio data |
+| 🔍 v0.6.0 - Independent validation | Validate formulas, parameters and results through a review independent of the implementation | Intermediate and final results reconciled, official cases where available, independently derived cases, and anomalies resolved or formally excluded from scope |
+| 🛡️ v0.7.0 - Operational hardening | Robustness, performance and compatibility on the supported Excel environments | Malformed inputs, representative portfolios, repeated runs, error recovery and agreed run times all pass |
+| 📑 v0.8.0 - COREP reporting templates | Fill the COREP templates of the alternative standardized approach from the outputs of the certified engine | The templates in scope and their version identified; every cell mapped to an output and a source; the workbook fills them, checked against independently derived expected values and verified in Excel |
+| 📦 v0.9.0 - Release candidate and certification dossier | Freeze the candidate and prepare the certification dossier | Rebuildable package, updated manual and limits, full regression suite on the candidate and final review complete; any later change needs the relevant checks again |
+| 🏁 v1.0.0 - First certified release | Approve and publish the first certified version | Methodological, numerical and technical approval on the same commit and workbook; tag, package (rebuildable from template and sources, with recorded digests), evidence and release notes consistent |
 
 v0.8.0 was reserved for an iteration the hardening or validation work might
 require. On December 15, 2026 I gave it to the COREP reporting templates,
@@ -41,7 +41,7 @@ implementer, not the first check. Every milestone names its own Excel
 evidence, which only a Windows desktop Excel host can produce. Versions,
 tags and release evidence follow [Releasing](../RELEASING.md).
 
-## ✅ v0.1.0 — Repo setup (closed)
+## ✅ v0.1.0 - Repository foundation (closed)
 
 [Milestone](https://github.com/danielep71/K-FRTB-ASA/milestone/1) ·
 [milestone guide](Milestones/v0.0.1.md) ·
@@ -64,7 +64,7 @@ The milestone closed without a tag or release. No main commit is both
 setup-only and complete, so the closed milestone and the closeout record are
 the setup baseline.
 
-## 🧪 v0.2.0 — ASA prototype
+## 🧪 v0.2.0 - ASA prototype
 
 [Live milestone](https://github.com/danielep71/K-FRTB-ASA/milestone/2) ·
 [milestone guide](Milestones/v0.2.0.md) ·
@@ -147,7 +147,7 @@ They are my readings, not independently reviewed; v0.3.0 reviews them for
 the certified scope. The prototype informs the v0.3.0 scope and platform
 decisions; it does not complete the later milestones' exit conditions.
 
-## 📐 v0.3.0 — Regulatory baseline and certification scope
+## 📐 v0.3.0 - Regulatory baseline and certification scope
 
 [Live milestone](https://github.com/danielep71/K-FRTB-ASA/milestone/3),
 integration branch `release/v0.3.0` (#132), which also takes repository
@@ -161,13 +161,13 @@ I closed it on December 11, 2026 without that exit condition and tagged it
 `v0.3.0`, the first tagged version
 ([closeout record](evidence/2026-12-11-v0.3.0-closeout.md), #448). Its open
 benchmarks against independent implementations (#445, #446) moved to
-[v0.4.0 — Calculation engine completion](https://github.com/danielep71/K-FRTB-ASA/milestone/5),
+[v0.4.0 - Complete calculation engine](https://github.com/danielep71/K-FRTB-ASA/milestone/5),
 which I created on GitHub the same day with a due date of January 15, 2027 and
 the integration branch `release/v0.4.0`. The parts of the v0.3.0 exit
 condition not reached have no milestone yet. The milestones keep the order of
 the plan above.
 
-## ⚙️ v0.4.0 — Calculation engine completion
+## ⚙️ v0.4.0 - Complete calculation engine
 
 [Live milestone](https://github.com/danielep71/K-FRTB-ASA/milestone/5),
 integration branch `release/v0.4.0` (#451), due January 15, 2027.
@@ -213,16 +213,26 @@ description:
 
 | Milestone | Due |
 | --- | --- |
-| [v0.5.0 — Workbook and user workflow](https://github.com/danielep71/K-FRTB-ASA/milestone/7) | February 15, 2027 |
-| [v0.6.0 — Independent validation](https://github.com/danielep71/K-FRTB-ASA/milestone/8) | March 15, 2027 |
-| [v0.7.0 — Operational hardening](https://github.com/danielep71/K-FRTB-ASA/milestone/9) | April 15, 2027 |
-| [v0.8.0 — COREP reporting templates](https://github.com/danielep71/K-FRTB-ASA/milestone/11) | April 30, 2027 |
-| [v0.9.0 — Release candidate and certification dossier](https://github.com/danielep71/K-FRTB-ASA/milestone/10) | May 15, 2027 |
-| [v1.0.0 — First certified release](https://github.com/danielep71/K-FRTB-ASA/milestone/6) | May 31, 2027 |
+| [v0.5.0 - Guided workbook workflow](https://github.com/danielep71/K-FRTB-ASA/milestone/7) | February 15, 2027 |
+| [v0.6.0 - Independent validation](https://github.com/danielep71/K-FRTB-ASA/milestone/8) | February 26, 2027 |
+| [v0.7.0 - Operational hardening](https://github.com/danielep71/K-FRTB-ASA/milestone/9) | March 26, 2027 |
+| [v0.8.0 - COREP reporting templates](https://github.com/danielep71/K-FRTB-ASA/milestone/11) | April 30, 2027 |
+| [v0.9.0 - Release candidate and certification dossier](https://github.com/danielep71/K-FRTB-ASA/milestone/10) | May 15, 2027 |
+| [v1.0.0 - First certified release](https://github.com/danielep71/K-FRTB-ASA/milestone/6) | May 31, 2027 |
 
 I created v0.8.0 on December 15, 2026, when I gave it to the COREP reporting
 templates ([#548](https://github.com/danielep71/K-FRTB-ASA/issues/548)). On the same day I renamed v1.0.0 to the name
 the plan gives it.
+
+On December 19, 2026 I gave every milestone a title of the form
+`vX.Y.Z - Title` and renamed three of them: v0.1.0 to Repository foundation,
+v0.4.0 to Complete calculation engine and v0.5.0 to Guided workbook workflow
+(#613). The same day I brought v0.6.0 forward from March 15 to February 26,
+2027 and v0.7.0 from April 15 to March 26, 2027: v0.4.0 closed a month
+before its due date, and the COREP templates of v0.8.0 fill from the
+certified engine, so their issues (#550 to #556) now start on March 29,
+2027, after v0.7.0, instead of overlapping validation and hardening. The
+due dates of v0.5.0, v0.8.0, v0.9.0 and v1.0.0 do not change.
 
 The import of the input sheets from CSV files, in three steps (staging,
 validation and commit), comes forward from v0.5.0: its issues

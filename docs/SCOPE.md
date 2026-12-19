@@ -2,9 +2,8 @@
 
 ## Current stage
 
-Repository setup (v0.1.0 — Repo setup), the ASA prototype (v0.2.0 — ASA
-prototype), v0.3.0 — Regulatory baseline and certification scope and v0.4.0 —
-Calculation engine completion are closed. v0.3.0 is the first tagged version,
+Repository setup (v0.1.0 - Repository foundation), the ASA prototype (v0.2.0 - ASA prototype), v0.3.0 - Regulatory baseline and certification scope and v0.4.0 -
+Complete calculation engine are closed. v0.3.0 is the first tagged version,
 without its roadmap exit condition
 ([closeout](evidence/2026-12-11-v0.3.0-closeout.md), #448). v0.4.0 is tagged
 with its exit condition reached, and its tag also carries work of v0.5.0 and

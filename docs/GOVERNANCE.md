@@ -13,16 +13,16 @@ This document owns branch, issue, review, and milestone procedures.
 
 ## Branches
 
-The active integration branch is **`release/v0.5.0`**, for v0.5.0 —
-Workbook and user workflow, and for repository maintenance. I approved it on
+The active integration branch is **`release/v0.5.0`**, for v0.5.0 -
+Guided workbook workflow, and for repository maintenance. I approved it on
 December 17, 2026, and it was created from
 `8101b202b221c377a28e496aeacf0bdc54a24dc1`, the main commit of #594, which
 follows the tag `v0.4.0` (#586) with the user manual and the published release.
 It took over repository maintenance and the Dependabot version updates when
 milestone 5 closed (#601).
 
-**`release/v0.4.0`** was the integration branch for milestone 5, v0.4.0 —
-Calculation engine completion, and for repository maintenance. I approved it
+**`release/v0.4.0`** was the integration branch for milestone 5, v0.4.0 -
+Complete calculation engine, and for repository maintenance. I approved it
 on December 11, 2026, and it was created from
 `6b7148fb67ffad61cb768fbc848eec04e0beb700`, the main commit tagged `v0.3.0`
 (#448, #451). Milestone 5 closed on December 17, 2026 with the tag `v0.4.0`
@@ -30,7 +30,7 @@ on December 11, 2026, and it was created from
 no PR targets it, and it is deleted under the
 [release-branch lifecycle](#release-branch-lifecycle) (#601).
 
-**`release/v0.3.0`** was the integration branch for milestone 3, v0.3.0 —
+**`release/v0.3.0`** was the integration branch for milestone 3, v0.3.0 -
 Regulatory baseline and certification scope, and for repository maintenance.
 I approved it on October 28, 2026, and it was created from
 `69e3df35781fc2e8a13bb523059d596d9da08150`, then the head of both main and
@@ -53,7 +53,7 @@ integrated into main (#340). They are obsolete: no PR targets them, and they
 are deleted under the [release-branch lifecycle](#release-branch-lifecycle)
 (#342).
 
-The setup milestone, v0.1.0 — Repo setup (first named v0.0.1), is closed. The integration branch
+The setup milestone, v0.1.0 - Repository foundation (first named v0.0.1 — Repo setup), is closed. The integration branch
 **`release/v0.0.1`** was deleted on October 18, 2026 (#62). Its closeout head
 `b4d6c02` is on main, so no history was lost; the closed milestone and the
 [setup closeout record](evidence/2026-10-18-setup-closeout.md) remain the
@@ -238,26 +238,26 @@ checklist; this document owns its detailed procedures.
 
 ### Milestone management
 
-[v0.1.0 — Repo setup](https://github.com/danielep71/K-FRTB-ASA/milestone/1)
+[v0.1.0 - Repository foundation](https://github.com/danielep71/K-FRTB-ASA/milestone/1)
 closed on October 18, 2026; its [detailed guide](Milestones/v0.0.1.md) and
 [closeout record](evidence/2026-10-18-setup-closeout.md) remain the setup
-baseline. [v0.2.0 — ASA prototype](https://github.com/danielep71/K-FRTB-ASA/milestone/2)
+baseline. [v0.2.0 - ASA prototype](https://github.com/danielep71/K-FRTB-ASA/milestone/2)
 is closed out: its [guide](Milestones/v0.2.0.md),
 [interim evaluation](evidence/2026-10-27-prototype-evaluation.md),
 [Excel records](evidence/) and
 [closeout record](evidence/2026-11-16-prototype-closeout.md) of
 November 16, 2026 (#32) are its baseline.
-[v0.3.0 — Regulatory baseline and certification scope](https://github.com/danielep71/K-FRTB-ASA/milestone/3)
+[v0.3.0 - Regulatory baseline and certification scope](https://github.com/danielep71/K-FRTB-ASA/milestone/3)
 closed on December 11, 2026 without its exit condition; its
 [closeout record](evidence/2026-12-11-v0.3.0-closeout.md) (#448) reconciles
 its issues, and its open benchmarks moved to
-[v0.4.0 — Calculation engine completion](https://github.com/danielep71/K-FRTB-ASA/milestone/5), which I created that day with its integration branch
+[v0.4.0 - Complete calculation engine](https://github.com/danielep71/K-FRTB-ASA/milestone/5), which I created that day with its integration branch
 `release/v0.4.0`.
-[v0.4.0 — Calculation engine completion](https://github.com/danielep71/K-FRTB-ASA/milestone/5)
+[v0.4.0 - Complete calculation engine](https://github.com/danielep71/K-FRTB-ASA/milestone/5)
 closes on December 17, 2026 with its exit condition reached; its
 [closeout record](evidence/2026-12-17-v0.4.0-closeout.md) (#586) reconciles
 its issues and those of v0.5.0 and v0.7.0 that its tag carries.
-[v0.5.0 — Workbook and user workflow](https://github.com/danielep71/K-FRTB-ASA/milestone/7)
+[v0.5.0 - Guided workbook workflow](https://github.com/danielep71/K-FRTB-ASA/milestone/7)
 follows, with the integration branch `release/v0.5.0` (#601).
 The methodology readings of #29 are decided and implemented, not yet
 independently reviewed ([milestone plan](ROADMAP.md)). The live issue tracker
