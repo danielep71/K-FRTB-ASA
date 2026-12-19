@@ -415,6 +415,17 @@ def test_the_validator_reads_the_lines_the_tools_print(tmp_path):
             data = subprocess.run(["git", "-C", str(ROOT), "show", f"HEAD:{folder}/{path.name}"],
                                   capture_output=True, check=True).stdout
             (export / path.name).write_bytes(data.replace(b"\n", b"\r\n"))
+    # A build writes the code of src/document into the workbook module (#596).
+    workbook_code = subprocess.run(["git", "-C", str(ROOT), "show", f"HEAD:{compare_vba_export.WORKBOOK_CODE}"],
+                                   capture_output=True, check=True).stdout
+    (export / "ThisWorkbook.cls").write_bytes(
+        b"VERSION 1.0 CLASS\r\nBEGIN\r\n  MultiUse = -1  'True\r\nEND\r\n"
+        b'Attribute VB_Name = "ThisWorkbook"\r\n'
+        b'Attribute VB_Base = "0{00020819-0000-0000-C000-000000000046}"\r\n'
+        b"Attribute VB_GlobalNameSpace = False\r\nAttribute VB_Creatable = False\r\n"
+        b"Attribute VB_PredeclaredId = True\r\nAttribute VB_Exposed = True\r\n"
+        b"Attribute VB_TemplateDerived = False\r\nAttribute VB_Customizable = True\r\n"
+        + workbook_code.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
     out = io.StringIO()
     with redirect_stdout(out):
         assert compare_vba_export.main(["--root", str(ROOT), "--export", str(export), "--mode", "production"]) == 0
