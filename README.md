@@ -65,7 +65,7 @@
 
 > [!IMPORTANT]
 > **Version 0.4.0 is a prototype**, tagged `v0.4.0`. It closes the
-> [v0.4.0 — Calculation engine completion](https://github.com/danielep71/K-FRTB-ASA/milestone/5)
+> [v0.4.0 - Complete calculation engine](https://github.com/danielep71/K-FRTB-ASA/milestone/5)
 > milestone with its exit condition reached
 > ([closeout](docs/evidence/2026-12-17-v0.4.0-closeout.md), #586).
 > It implements the standardized approach for market risk of the EU CRR3 in
@@ -182,9 +182,8 @@ build the workbook from source.
 
 ## 1. Clone and check
 
-Work integrates on **`release/v0.5.0`**, for **v0.5.0 — Workbook and user
-workflow** and repository maintenance, which I approved on December 17, 2026
-(#601). `release/v0.4.0` carried v0.4.0 — Calculation engine completion,
+Work integrates on **`release/v0.5.0`**, for **v0.5.0 - Guided workbook workflow** and repository maintenance, which I approved on December 17, 2026
+(#601). `release/v0.4.0` carried v0.4.0 - Complete calculation engine,
 tagged `v0.4.0` on December 17, 2026 (#586). The earlier release branches are obsolete and their history is
 on main. See [branch governance](docs/GOVERNANCE.md).
 
@@ -343,9 +342,9 @@ what is **not** validated yet.
 | Development branches and integration | [Governance](docs/GOVERNANCE.md) |
 | Effective repository controls | [Settings baseline](docs/REPOSITORY_SETTINGS.md) |
 | Recorded changes | [Changelog](CHANGELOG.md) |
-| Prototype backlog | [v0.2.0 — ASA prototype milestone](https://github.com/danielep71/K-FRTB-ASA/milestone/2) |
+| Prototype backlog | [v0.2.0 - ASA prototype milestone](https://github.com/danielep71/K-FRTB-ASA/milestone/2) |
 | Regulatory baseline and certification scope | [v0.3.0 milestone](https://github.com/danielep71/K-FRTB-ASA/milestone/3) |
-| Closed setup baseline | [v0.1.0 — Repo setup milestone](https://github.com/danielep71/K-FRTB-ASA/milestone/1) and [closeout record](docs/evidence/2026-10-18-setup-closeout.md) |
+| Closed setup baseline | [v0.1.0 - Repository foundation milestone](https://github.com/danielep71/K-FRTB-ASA/milestone/1) and [closeout record](docs/evidence/2026-10-18-setup-closeout.md) |
 | Privately report a potential vulnerability | [Private vulnerability reporting](https://github.com/danielep71/K-FRTB-ASA/security/advisories/new) |
 
 Every issue must have **one priority label**, a milestone, and an assignee.

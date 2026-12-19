@@ -7,13 +7,12 @@ Participation follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 Potential vulnerabilities follow [SECURITY.md](SECURITY.md). The editorial
 rules and the rules for automated assistants are in [AGENTS.md](AGENTS.md).
 
-Repository setup (milestone 1, v0.1.0 — Repo setup) is closed, and its branch
+Repository setup (milestone 1, v0.1.0 - Repository foundation) is closed, and its branch
 `release/v0.0.1` was deleted (#62); its history is on main. The ASA prototype
-(milestone 2, v0.2.0 — ASA prototype) closed on November 16, 2026 (#32), and
-v0.3.0 — Regulatory baseline and certification scope closed on December 11,
-2026 with the first tag, `v0.3.0` (#448), and v0.4.0 — Calculation engine
-completion on December 17, 2026 with the tag `v0.4.0` (#586). Work for
-v0.5.0 — Workbook and user workflow and repository maintenance use
+(milestone 2, v0.2.0 - ASA prototype) closed on November 16, 2026 (#32), and
+v0.3.0 - Regulatory baseline and certification scope closed on December 11,
+2026 with the first tag, `v0.3.0` (#448), and v0.4.0 - Complete calculation engine on December 17, 2026 with the tag `v0.4.0` (#586). Work for
+v0.5.0 - Guided workbook workflow and repository maintenance use
 `release/v0.5.0` (#601); `release/v0.1.0`, `release/v0.2.0`, `release/v0.3.0`
 and `release/v0.4.0` are obsolete.
 Read [scope and decisions](docs/SCOPE.md)

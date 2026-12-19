@@ -47,6 +47,12 @@ Unreleased describe integrated work, not a published version.
   list it: then it is `EUR` again and a message says so. The confirmation names what is rewritten
   and has **Cancel** as its default button. `M_Setup.RestoreParameters` does the work and returns
   the message.
+- The documents quote the milestone titles as renamed on December 19, 2026, in the form
+  `vX.Y.Z - Title` (#613): v0.1.0 - Repository foundation, v0.4.0 - Complete calculation engine
+  and v0.5.0 - Guided workbook workflow. The roadmap records the new due dates of v0.6.0
+  (February 26, 2027) and v0.7.0 (March 26, 2027), which let the COREP work of v0.8.0 start
+  after v0.7.0, and marks v0.2.0 closed in its plan. Dated records keep the names in effect
+  when they were written.
 
 ### Fixed
 
