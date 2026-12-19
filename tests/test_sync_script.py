@@ -386,6 +386,11 @@ def test_the_build_and_the_synchronization_write_the_workbook_module_the_same_wa
         text = path.read_text(encoding="utf-8-sig")
         assert "src\\document\\ThisWorkbook.cls" in text
         assert "Set-WorkbookModuleCode -Workbook $workbook -Code ([System.IO.File]::ReadAllText(" in text
+    # A partial synchronization (-SourceDir) leaves it: its code calls M_Main, which the
+    # selection may not bring
+    sync = SCRIPT.read_text(encoding="utf-8-sig")
+    guard = sync.index("if ([string]::IsNullOrWhiteSpace($SourceDir)) {\n        $workbookCodePath")
+    assert guard < sync.index("Set-WorkbookModuleCode -Workbook $workbook") < sync.index("The workbook module is left as it is")
     # The build writes it after every macro it runs, so that no event runs during the build
     text = build.read_text(encoding="utf-8-sig")
     assert text.index("Set-WorkbookModuleCode -Workbook $workbook") > text.index("Test_RunRegression_Silent")

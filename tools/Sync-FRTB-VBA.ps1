@@ -24,8 +24,9 @@
     TEST_), listed apart. When several files carry the same name (for example
     "CORE_SBM (1).bas"), the newest is taken. The script lists the files and
     asks for confirmation unless -Force is given, converts their line endings
-    to CRLF and imports them. Every other module in the workbook is left as
-    it is.
+    to CRLF and imports them. Every other module in the workbook, and the
+    workbook module, is left as it is: the code of the workbook module calls
+    M_Main, so only a full synchronization writes it (#596).
 
     Each imported module replaces the standard module of the same name. The
     script never writes cells, formulas, names, formatting, buttons or
@@ -563,10 +564,17 @@ try {
         }
     }
 
-    # The workbook module shows the state of the outputs when an output sheet is shown (#596)
-    $workbookCodePath = Join-Path $RepoRoot 'src\document\ThisWorkbook.cls'
-    $workbookModule = Set-WorkbookModuleCode -Workbook $workbook -Code ([System.IO.File]::ReadAllText($workbookCodePath))
-    Write-Host ('{0,-22} workbook module written' -f $workbookModule)
+    # The workbook module shows the state of the outputs when an output sheet is shown (#596).
+    # Only a full synchronization writes it: its code calls M_Main, which then comes from the
+    # same checkout. A partial one may keep an older M_Main without the macro it calls, so
+    # it leaves the workbook module as it is.
+    if ([string]::IsNullOrWhiteSpace($SourceDir)) {
+        $workbookCodePath = Join-Path $RepoRoot 'src\document\ThisWorkbook.cls'
+        $workbookModule = Set-WorkbookModuleCode -Workbook $workbook -Code ([System.IO.File]::ReadAllText($workbookCodePath))
+        Write-Host ('{0,-22} workbook module written' -f $workbookModule)
+    } else {
+        Write-Host 'The workbook module is left as it is: a full synchronization writes it.'
+    }
 
     $after = Get-SheetSnapshot -Workbook $workbook
     if (($before -join "`n") -cne ($after -join "`n")) {

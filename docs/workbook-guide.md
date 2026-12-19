@@ -157,8 +157,8 @@ as `.xlsm`.
 
 When only the VBA changed, update a workbook you already built instead of
 building a new one. `tools\Sync-FRTB-VBA.ps1` replaces its standard modules
-through Excel and writes the code of the workbook module from
-`src/document/ThisWorkbook.cls` (#596). It leaves the cells, parameters, inputs,
+through Excel and, from the repository checkout, writes the code of the
+workbook module from `src/document/ThisWorkbook.cls` (#596). It leaves the cells, parameters, inputs,
 buttons, sheets and calculation settings as they are. It needs the same Trust Center setting as the build. Close the
 workbook in Excel first.
 
@@ -182,7 +182,9 @@ workbook in Excel first.
   * A new module whose name starts with `CORE_`, `M_` or `TEST_` is listed
     separately.
   * The list is shown for confirmation before anything is imported. Any
-    other module of the workbook stays as it is.
+    other module of the workbook stays as it is, and so does the workbook
+    module: its code calls `M_Main`, so only a synchronization from the
+    checkout writes it.
   * Line endings are converted to CRLF, so modules downloaded from GitHub's
     **Raw** view import correctly.
 

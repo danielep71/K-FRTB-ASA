@@ -13,7 +13,7 @@ Unreleased describe integrated work, not a published version.
   read in a hidden cell of `Results`; Validate inputs, Load sample data, Reset parameters and
   Export results compare it with the workbook, and Export results asks before it exports outputs
   that are out of date. Descriptions and references of the tables are not part of it.
-  Showing `Results` or `Out_Summary` checks it too: the build and the synchronization write the
+  Showing `Results` or `Out_Summary` checks it too: the build and a full synchronization write the
   code of the workbook module from `src/document/ThisWorkbook.cls`, and the export comparison
   requires that code in the workbook module and none in the sheet modules. The exporter records
   the name of the workbook module in `export-manifest.json`, which the comparison reads.
