@@ -21,15 +21,19 @@
           <button id="btnSample" label="Load sample data" size="large" image="sample"
                   onAction="Ribbon_LoadSample" getEnabled="Ribbon_IsIdle"
                   screentip="Load sample data"
-                  supertip="After a confirmation, replaces the rows of the five input sheets with the sample portfolio."/>
+                  supertip="After a confirmation, replaces the rows of the six input sheets with the sample portfolio."/>
           <button id="btnClearInputs" label="Clear inputs" size="large" image="clearinputs"
                   onAction="Ribbon_ClearInputs" getEnabled="Ribbon_IsIdle"
                   screentip="Clear inputs"
-                  supertip="After a confirmation, deletes every row of the five input sheets and empties Results, the Out sheets and Log; settings and parameters stay."/>
+                  supertip="After a confirmation, deletes every row of the six input sheets and empties Results, the Out sheets and Log; the Import_ sheets, settings and parameters stay."/>
+          <button id="btnClearPortfolio" label="Clear portfolio data" size="large" image="clearportfolio"
+                  onAction="Ribbon_ClearPortfolio" getEnabled="Ribbon_IsIdle"
+                  screentip="Clear portfolio data"
+                  supertip="After a confirmation, deletes every row of the input and Import_ sheets, empties Results, the Out sheets and Log and removes the last regression test from Test_Expected, so that the workbook can be passed on; settings and parameters stay."/>
           <button id="btnReset" label="Reset parameters" size="large" image="reset"
                   onAction="Ribbon_ResetParams" getEnabled="Ribbon_IsIdle"
                   screentip="Reset parameters"
-                  supertip="After a confirmation, rewrites the P_ sheets with the regulatory parameters; changes made to them are lost."/>
+                  supertip="After a confirmation, rewrites the P_ sheets and the settings of Control with the delivered values; the reporting currency stays. Changes made to them are lost."/>
         </group>
         <group id="grpImport" label="CSV import">
           <menu id="mnuImport" label="Import CSV" size="large" image="import" itemSize="normal"
@@ -69,11 +73,11 @@
                   screentip="Export results"
                   supertip="Saves Results, the Out sheets and Log, as values, in a new workbook next to this one."/>
         </group>
-        <group id="grpTest" label="Test">
+        <group id="grpTest" label="Test" getVisible="Ribbon_HasRegressionTest">
           <button id="btnTest" label="Run regression test" size="large" image="test"
                   onAction="Ribbon_Test" getEnabled="Ribbon_IsIdle"
                   screentip="Run regression test"
-                  supertip="Compares the results of the last run with the expected values of the sample portfolio on Test_Expected."/>
+                  supertip="Compares the results of the last run with the expected values of the sample portfolio on Test_Expected. In the development workbook only."/>
         </group>
         <group id="grpView" label="View">
           <toggleButton id="tglNav" label="Navigation bar" size="large" image="nav"
@@ -84,6 +88,7 @@
                 screentip="Go to"
                 supertip="Opens any sheet of the workbook, in the order and the sections of the navigation bar.">
             <menuSeparator id="sepGo1" title="Start"/>
+            <button id="goCover" label="Cover" tag="Cover" onAction="Ribbon_GoTo"/>
             <button id="goHome" label="Home" tag="Home" onAction="Ribbon_GoTo"/>
             <menuSeparator id="sepGo2" title="Inputs"/>
             <button id="goControl" label="Control" tag="Control" onAction="Ribbon_GoTo"/>

@@ -19,7 +19,7 @@ body:
         Describe the result you need and how it will be proved, before any implementation. A calculation change cites its CRR article and states units and valid input domains. I set the milestone and confirm the priority (`P3` by default).
 
         > [!NOTE]
-        > Synthetic data only: no real positions, counterparties, credentials or private links.
+        > Synthetic data only: no real positions, counterparties, credentials or private links. To attach a workbook, run **Clear portfolio data** in a copy first, as [portfolio data in the workbook](https://github.com/danielep71/K-FRTB-ASA/blob/main/docs/workbook-guide.md#portfolio-data-in-the-workbook) describes.
 
   - type: dropdown
     id: area

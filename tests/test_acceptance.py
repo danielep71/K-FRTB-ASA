@@ -8,6 +8,7 @@ the independent reference and must be current.
 
 from __future__ import annotations
 
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -137,3 +138,36 @@ def test_validate_inputs_logs_the_findings_and_leaves_the_results(lo_default_pat
     assert [r[5] for r in rows] == ["RUN-VALIDATION-STARTED", "RUN-VALIDATION-FINISHED"], rows
     assert "nothing was calculated" in str(rows[-1][2]) and "0 error(s)" in str(rows[-1][2])
     assert [[c.value for c in row] for row in wb["Results"].iter_rows(min_row=5, max_row=20)] == results_before
+
+
+def test_the_user_flow_runs_every_command_from_the_sample_to_the_portfolio_data_cleared(
+        lo_default_path: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """#600: the flow of a user as one sequence, with the workbook checked after each command; the
+    status on Cover, the application settings, the protection, the opening on Cover and the export are checked in Excel."""
+    files = tmp_path / "files"
+    files.mkdir()
+    for example in sorted((REPO_ROOT / "docs" / "csv" / "examples").glob("K-FRTB-ASA_*_example.csv")):
+        shutil.copy(example, files / example.name)
+    monkeypatch.setenv("TMPDIR", str(files))
+    monkeypatch.delenv("TEMP", raising=False)
+    macro = "TEST_Acceptance.Test_UserFlow_Report"
+    expected = ("PASS: 15 steps, from the sample run to the portfolio data cleared; the status on Cover, the application "
+                "settings, the protection, the opening on Cover and the export are Excel only")
+    errors = lo_runner.run(tmp_path / "flow.xlsx", [macro], input_book=lo_default_path, expected_results={macro: expected})
+    assert errors == [], errors
+
+
+def test_the_user_flow_checks_each_step_as_the_issue_lists_it() -> None:
+    module = (REPO_ROOT / "tests" / "modules" / "TEST_Acceptance.bas").read_text(encoding="cp1252")
+    flow = module[module.index("Private Function RunUserFlow("):module.index("Private Function FlowProblems(")]
+    steps = ["sample run", "parameter changed", "run with the parameter", "parameters restored", "run as delivered",
+             "inputs cleared", "files imported", "files validated", "rows committed", "run of the imported files",
+             "input changed", "failed run", "refused commit", "run after the change", "results exported",
+             "portfolio data cleared"]
+    places = [flow.index(f'StepName = "{step}"') for step in steps]
+    assert places == sorted(places)
+    assert flow.count("FlowProblems(StepName, ") == len(steps)
+    checks = module[module.index("Private Function FlowProblems("):module.index("Private Function ParameterCell(")]
+    for text in ("RefreshOutputsState()", 'GetSheet(SH_COVER).Range("C14")', "ButtonBlocked()", "Application.ScreenUpdating",
+                 "Application.EnableEvents", "Application.Calculation", ".ProtectContents", "ThisWorkbook.ProtectStructure"):
+        assert text in checks, text

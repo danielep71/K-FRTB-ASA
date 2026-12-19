@@ -24,8 +24,9 @@
     TEST_), listed apart. When several files carry the same name (for example
     "CORE_SBM (1).bas"), the newest is taken. The script lists the files and
     asks for confirmation unless -Force is given, converts their line endings
-    to CRLF and imports them. Every other module in the workbook is left as
-    it is.
+    to CRLF and imports them. Every other module in the workbook, and the
+    workbook module, is left as it is: the code of the workbook module calls
+    M_Main, so only a full synchronization writes it (#596).
 
     Each imported module replaces the standard module of the same name. The
     script never writes cells, formulas, names, formatting, buttons or
@@ -327,6 +328,37 @@ function Select-FolderModules {
     return [pscustomobject]@{ Selection = $selection; Ignored = $ignored.ToArray() }
 }
 
+function Set-WorkbookModuleCode {
+    # Writes the code of src\document\ThisWorkbook.cls into the workbook module (#596).
+    # The module's name is the workbook's code name, which Excel localizes; a new
+    # workbook can report an empty code name, so the document module that no sheet
+    # owns is the workbook module then.
+    param(
+        [Parameter(Mandatory = $true)]$Workbook,
+        [Parameter(Mandatory = $true)][AllowEmptyString()][string]$Code
+    )
+    $sheetNames = @(foreach ($sheet in $Workbook.Sheets) { [string]$sheet.CodeName })
+    $codeName = [string]$Workbook.CodeName
+    $found = @(foreach ($component in $Workbook.VBProject.VBComponents) {
+            if ([int]$component.Type -ne 100) { continue }
+            $name = [string]$component.Name
+            if ($codeName) {
+                if ($name -eq $codeName) { $component }
+            } elseif ($sheetNames -notcontains $name) {
+                $component
+            }
+        })
+    if ($found.Count -ne 1) {
+        throw "Cannot find the workbook module in the VBA project ($($found.Count) candidates)."
+    }
+    $module = $found[0].CodeModule
+    if ([int]$module.CountOfLines -gt 0) {
+        $module.DeleteLines(1, [int]$module.CountOfLines)
+    }
+    $module.AddFromString($Code)
+    return [string]$found[0].Name
+}
+
 function Find-VbaComponent {
     param(
         [Parameter(Mandatory = $true)]$VBProject,
@@ -530,6 +562,18 @@ try {
         } else {
             Write-Host ('{0,-22} replaced' -f $imported.Name)
         }
+    }
+
+    # The workbook module shows the state of the outputs when an output sheet is shown (#596).
+    # Only a full synchronization writes it: its code calls M_Main, which then comes from the
+    # same checkout. A partial one may keep an older M_Main without the macro it calls, so
+    # it leaves the workbook module as it is.
+    if ([string]::IsNullOrWhiteSpace($SourceDir)) {
+        $workbookCodePath = Join-Path $RepoRoot 'src\document\ThisWorkbook.cls'
+        $workbookModule = Set-WorkbookModuleCode -Workbook $workbook -Code ([System.IO.File]::ReadAllText($workbookCodePath))
+        Write-Host ('{0,-22} workbook module written' -f $workbookModule)
+    } else {
+        Write-Host 'The workbook module is left as it is: a full synchronization writes it.'
     }
 
     $after = Get-SheetSnapshot -Workbook $workbook

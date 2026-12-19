@@ -51,14 +51,18 @@ Option Private Module
 ' PUBLIC SURFACE
 '   WriteLog; WriteSbmBucketOutput; WriteSbmRiskClassOutput; WriteDrcOutput;
 '   WriteSummaryOutput; WriteResultsOutput.
+'   WriteOutputsState, ShownOutputsState: the state of the outputs on Results and
+'   Out_Summary (#596). WriteRunFingerprint, StoredRunFingerprint: the fingerprint of what
+'   the last run read, in a hidden cell of Results.
 '
 ' STATE OWNERSHIP
 '   Owns no state. Writes the Log sheet, Out_Buckets, Out_RiskClass, Out_DRC,
 '   Out_DRC_SEC, Out_Summary and Results; reads the first column of an input sheet for the ID of a
-'   row that a line names.
+'   row that a line names. The state of the outputs and the fingerprint of the last run live
+'   in the brand bar of Results and Out_Summary.
 '
 ' UPDATED
-'   2026-12-17
+'   2026-12-18
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -628,8 +632,8 @@ Public Sub WriteSummaryOutput()
 '   the SBM capital before and after its multiplier, the three parts of the DRC
 '   and their sum, the RRAO
 '   before and after the multipliers of its categories, the total before and
-'   after the multiplier of the total requirement, and the error and warning
-'   counts.
+'   after the multiplier of the total requirement, the error and warning
+'   counts, the parameter status and the time of the run.
 '
 ' WHY THIS EXISTS
 '   The summary is the table that OutSummaryValue and the tests read. The
@@ -643,8 +647,10 @@ Public Sub WriteSummaryOutput()
 '   Nothing
 '
 ' BEHAVIOR
-'   Clears the table area of Out_Summary, writes the header and the seventeen
-'   summary rows and formats them.
+'   Clears the table area of Out_Summary, writes the header and the eighteen
+'   summary rows and formats them. LAST_RUN is text, yyyy-mm-dd hh:mm:ss: its
+'   cell takes the text format before the write, so Excel does not turn it into
+'   a date, and the Cover sheet shows it as it is (#611).
 '
 ' ERROR POLICY
 '   A missing sheet raises the error of GetSheet. Formatting errors are ignored
@@ -664,7 +670,7 @@ Public Sub WriteSummaryOutput()
 '   order.
 '
 ' UPDATED
-'   2026-12-17
+'   2026-12-19
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -681,7 +687,7 @@ Public Sub WriteSummaryOutput()
         Set SummarySheet = GetSheet(SH_OUT_SUMMARY)
         ClearTableArea SummarySheet
         WriteTableHeader SummarySheet, LAYOUT_HEADER_ROW, Array("Item", "Value"), COLOR_OUTPUT_HEADER
-    'Write the seventeen summary rows
+    'Write the eighteen summary rows; the time of the run is text
         PutSummary SummarySheet, 1, "SBM_LOW", SbmScenarioTotal(SCEN_LOW)
         PutSummary SummarySheet, 2, "SBM_MEDIUM", SbmScenarioTotal(SCEN_MEDIUM)
         PutSummary SummarySheet, 3, "SBM_HIGH", SbmScenarioTotal(SCEN_HIGH)
@@ -699,12 +705,16 @@ Public Sub WriteSummaryOutput()
         PutSummary SummarySheet, 15, "ERRORS", LogErrorCount()
         PutSummary SummarySheet, 16, "WARNINGS", LogWarningCount()
         PutSummary SummarySheet, 17, "PARAMETERS", ParametersStatus()
+        TableCell(SummarySheet, LAYOUT_HEADER_ROW + 18, 2).NumberFormat = "@"
+        PutSummary SummarySheet, 18, "LAST_RUN", Format$(Now, "yyyy-mm-dd hh:mm:ss")
     'Format the rows
-        FormatDataRows SummarySheet, LAYOUT_FIRST_DATA_ROW, LAYOUT_HEADER_ROW + 17, 2, 2, "#,##0", False
-    'Align the scenario name and the parameter status with the numbers (#206, #534)
+        FormatDataRows SummarySheet, LAYOUT_FIRST_DATA_ROW, LAYOUT_HEADER_ROW + 18, 2, 2, "#,##0", False
+    'Align the scenario name, the parameter status and the time with the numbers (#206, #534, #611)
         On Error Resume Next
         TableCell(SummarySheet, LAYOUT_HEADER_ROW + 4, 2).HorizontalAlignment = -4152
         TableCell(SummarySheet, LAYOUT_HEADER_ROW + 17, 2).HorizontalAlignment = -4152
+        TableCell(SummarySheet, LAYOUT_HEADER_ROW + 18, 2).NumberFormat = "@"
+        TableCell(SummarySheet, LAYOUT_HEADER_ROW + 18, 2).HorizontalAlignment = -4152
         On Error GoTo 0
 
 End Sub
@@ -1460,5 +1470,275 @@ Private Function RowReference(ByVal sheetName As String, ByVal sheetRow As Long)
             End If
         End If
         On Error GoTo 0
+
+End Function
+
+'
+'------------------------------------------------------------------------------
+'
+'                            THE STATE OF THE OUTPUTS
+'
+'------------------------------------------------------------------------------
+'
+
+Public Sub WriteOutputsState(ByVal state As String)
+
+'
+'------------------------------------------------------------------------------
+'                        WRITE THE STATE OF THE OUTPUTS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Shows the state of the outputs in the brand bar of Results and Out_Summary.
+'
+' WHY THIS EXISTS
+'   A total that no longer matches the inputs must not be read, copied or exported as
+'   current (#596).
+'
+' INPUTS
+'   state
+'     OUTPUTS_CURRENT, OUTPUTS_OUT_OF_DATE or OUTPUTS_NONE
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Writes "Outputs: " and the state, right-aligned and in bold, in the state cell of
+'   each of the two sheets that exists: light green for CURRENT, light amber for OUT OF
+'   DATE and grey for NONE.
+'
+' ERROR POLICY
+'   The text writes raise; the formatting is best effort.
+'
+' DEPENDENCIES
+'   SheetExists, GetSheet (CORE_Sheet); SH_RESULTS, SH_OUT_SUMMARY, OUTPUTS_*,
+'   RESULTS_STATE_COLUMN, SUMMARY_STATE_COLUMN, the COLOR_* palette (CORE_Config).
+'
+' NOTES
+'   The caller opens the write window: the sheets are protected.
+'
+' UPDATED
+'   2026-12-18
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Output.WriteOutputsState"
+
+    Dim SheetNames              As Variant      'The two sheets
+    Dim StateColumns            As Variant      'The column of the state on each
+    Dim SheetIndex              As Long         'Sheet being written
+    Dim StateCell               As Object       'Cell of the state
+    Dim TextColor               As Long         'Color of the text
+
+'------------------------------------------------------------------------------
+' WRITE
+'------------------------------------------------------------------------------
+    'Pick the color of the state
+        Select Case state
+            Case OUTPUTS_CURRENT
+                TextColor = COLOR_PASS_FILL
+            Case OUTPUTS_OUT_OF_DATE
+                TextColor = COLOR_WARN_FILL
+            Case Else
+                TextColor = COLOR_NAV_TEXT
+        End Select
+    'Write the state on each sheet that exists
+        SheetNames = Array(SH_RESULTS, SH_OUT_SUMMARY)
+        StateColumns = Array(RESULTS_STATE_COLUMN, SUMMARY_STATE_COLUMN)
+        For SheetIndex = LBound(SheetNames) To UBound(SheetNames)
+            If SheetExists(CStr(SheetNames(SheetIndex))) Then
+                Set StateCell = GetSheet(CStr(SheetNames(SheetIndex))).Cells(OUTPUTS_STATE_ROW, CLng(StateColumns(SheetIndex)))
+                StateCell.Value = OUTPUTS_STATE_PREFIX & state
+                On Error Resume Next
+                StateCell.HorizontalAlignment = -4152  'xlRight
+                StateCell.Font.Bold = True
+                StateCell.Font.Size = 10
+                StateCell.Font.Color = TextColor
+                On Error GoTo 0
+            End If
+        Next SheetIndex
+
+End Sub
+
+Public Function ShownOutputsState() As String
+
+'
+'------------------------------------------------------------------------------
+'                     READ THE STATE THE OUTPUTS SHOW
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the state of the outputs as Results shows it.
+'
+' WHY THIS EXISTS
+'   A check writes the state only when it changed, so that it opens no write window
+'   for nothing (#596).
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   The state after "Outputs: ", or an empty text when Results is missing or shows none.
+'
+' BEHAVIOR
+'   Reads the state cell of Results.
+'
+' ERROR POLICY
+'   Does not raise.
+'
+' DEPENDENCIES
+'   SheetExists, GetSheet (CORE_Sheet); SH_RESULTS, OUTPUTS_STATE_ROW,
+'   RESULTS_STATE_COLUMN, OUTPUTS_STATE_PREFIX (CORE_Config).
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-18
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Output.ShownOutputsState"
+
+    Dim Shown                   As String       'Text of the state cell
+
+'------------------------------------------------------------------------------
+' READ
+'------------------------------------------------------------------------------
+    'Read the cell and drop the prefix
+        On Error Resume Next
+        If SheetExists(SH_RESULTS) Then
+            Shown = CStr(GetSheet(SH_RESULTS).Cells(OUTPUTS_STATE_ROW, RESULTS_STATE_COLUMN).Value)
+        End If
+        On Error GoTo 0
+        If Left$(Shown, Len(OUTPUTS_STATE_PREFIX)) = OUTPUTS_STATE_PREFIX Then
+            ShownOutputsState = Mid$(Shown, Len(OUTPUTS_STATE_PREFIX) + 1)
+        End If
+
+End Function
+
+Public Sub WriteRunFingerprint(ByVal fingerprint As String)
+
+'
+'------------------------------------------------------------------------------
+'                     KEEP THE FINGERPRINT OF THE LAST RUN
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Writes the fingerprint of what the last run read in a hidden cell of Results, or
+'   clears it.
+'
+' WHY THIS EXISTS
+'   The check of the state of the outputs compares the workbook with it (#596); it
+'   lives in the workbook, so it survives a save and a reopening.
+'
+' INPUTS
+'   fingerprint
+'     Sixteen hexadecimal digits; an empty text clears the cell
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Writes "FP" and the digits in the brand bar of Results, so that no host reads them as
+'   a number, with the number format ;;; so that the cell shows nothing, and hides it
+'   from the formula bar of the protected sheet.
+'
+' ERROR POLICY
+'   The text write raises; the formatting is best effort.
+'
+' DEPENDENCIES
+'   GetSheet (CORE_Sheet); SH_RESULTS, OUTPUTS_STATE_ROW, RESULTS_MARK_COLUMN,
+'   RUN_MARK_PREFIX (CORE_Config).
+'
+' NOTES
+'   The caller opens the write window.
+'
+' UPDATED
+'   2026-12-18
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Output.WriteRunFingerprint"
+
+    Dim MarkCell                As Object       'Cell of the fingerprint
+
+'------------------------------------------------------------------------------
+' WRITE
+'------------------------------------------------------------------------------
+    'Write the fingerprint, or clear it, and keep it out of sight
+        Set MarkCell = GetSheet(SH_RESULTS).Cells(OUTPUTS_STATE_ROW, RESULTS_MARK_COLUMN)
+        If Len(fingerprint) = 0 Then
+            MarkCell.Value = vbNullString
+        Else
+            MarkCell.Value = RUN_MARK_PREFIX & fingerprint
+        End If
+        On Error Resume Next
+        MarkCell.NumberFormat = ";;;"
+        MarkCell.FormulaHidden = True
+        On Error GoTo 0
+
+End Sub
+
+Public Function StoredRunFingerprint() As String
+
+'
+'------------------------------------------------------------------------------
+'                     READ THE FINGERPRINT OF THE LAST RUN
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the fingerprint that the last successful run kept on Results.
+'
+' WHY THIS EXISTS
+'   The check of the state of the outputs compares the workbook with it (#596).
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   The digits of the hidden cell without "FP"; an empty text when there is none or
+'   Results is missing.
+'
+' BEHAVIOR
+'   Reads the cell that WriteRunFingerprint writes.
+'
+' ERROR POLICY
+'   Does not raise.
+'
+' DEPENDENCIES
+'   SheetExists, GetSheet (CORE_Sheet); SH_RESULTS, OUTPUTS_STATE_ROW,
+'   RESULTS_MARK_COLUMN, RUN_MARK_PREFIX (CORE_Config).
+'
+' NOTES
+'   A cell without the prefix holds no fingerprint. The cell is read by its Formula:
+'   LibreOffice returns no Value for a text whose number format hides it, once the
+'   workbook is saved and opened again.
+'
+' UPDATED
+'   2026-12-18
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Output.StoredRunFingerprint"
+
+    Dim Stored                  As String       'Text of the hidden cell
+
+'------------------------------------------------------------------------------
+' READ
+'------------------------------------------------------------------------------
+    'Read the cell, ignoring a missing sheet
+        On Error Resume Next
+        If SheetExists(SH_RESULTS) Then
+            Stored = Trim$(CStr(GetSheet(SH_RESULTS).Cells(OUTPUTS_STATE_ROW, RESULTS_MARK_COLUMN).Formula))
+        End If
+        On Error GoTo 0
+        If Left$(Stored, Len(RUN_MARK_PREFIX)) = RUN_MARK_PREFIX Then
+            StoredRunFingerprint = Mid$(Stored, Len(RUN_MARK_PREFIX) + 1)
+        End If
 
 End Function

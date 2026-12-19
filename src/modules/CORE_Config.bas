@@ -48,7 +48,7 @@ Option Private Module
 '   None: constants and pure functions only.
 '
 ' UPDATED
-'   2026-12-17
+'   2026-12-19
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -60,6 +60,7 @@ Option Private Module
     Public Const APP_VERSION    As String = "0.4.0"                         'Version the workbook reports
 
     'Sheet names
+    Public Const SH_COVER       As String = "Cover"         'Cover sheet, the first sheet: what the file is and the state of its run (#611)
     Public Const SH_README      As String = "README"        'README sheet
     Public Const SH_HOME        As String = "Home"          'Home sheet, the start sheet
     Public Const SH_CONTROL     As String = "Control"       'Control sheet
@@ -127,6 +128,24 @@ Option Private Module
     Public Const STAGING_INVALID        As String = "INVALID"       'The validation found an error
     Public Const STAGING_OUT_OF_DATE    As String = "OUT OF DATE"   'Something changed after the validation
     Public Const STAGING_COMMITTED      As String = "COMMITTED"     'The rows are on the input sheet
+
+    'State of the outputs (#596): a run keeps on Results the fingerprint of what it read, and
+    'Results and Out_Summary show in the brand bar whether the outputs still match the workbook
+    Public Const OUTPUTS_CURRENT        As String = "CURRENT"       'The outputs match what the run read
+    Public Const OUTPUTS_OUT_OF_DATE    As String = "OUT OF DATE"   'An input, a setting or a parameter changed after the run
+    Public Const OUTPUTS_NONE           As String = "NONE"          'No result
+    Public Const OUTPUTS_STATE_PREFIX   As String = "Outputs: "     'Text before the state in its cell
+    Public Const OUTPUTS_STATE_ROW      As Long = 1     'Row of the state and of the fingerprint: the brand bar
+    Public Const RESULTS_STATE_COLUMN   As Long = 9     'Sheet column of the state on Results (I)
+    Public Const SUMMARY_STATE_COLUMN   As Long = 5     'Sheet column of the state on Out_Summary (E)
+    Public Const RESULTS_MARK_COLUMN    As Long = 4     'Sheet column of the hidden fingerprint on Results (D)
+    Public Const RUN_MARK_PREFIX        As String = "FP"    'Before the digits, so that no host reads them as a number
+
+    'The Cover sheet (#611): a workbook name that the workbook module sets to TRUE while macros run,
+    'and the table of Control that names the entity and the classification shown on the cover; the
+    'run does not read the table
+    Public Const NAME_MACROS_ENABLED    As String = "FRTB_MacrosEnabled"  'FALSE in every saved file
+    Public Const TAG_IDENTITY           As String = "IDENTITY"    'Tag of the identity table of Control
 
     'The two triangles in B1 that hide and show the navigation bar (#353)
     Public Const NAV_TOGGLE_HIDE As String = "NavToggleHide"  'Shown while the bar is shown
@@ -209,7 +228,7 @@ Public Function ManagedSheets() As Variant
 '   None
 '
 ' RETURNS
-'   An array of 31 sheet names, starting with Home and ending with README.
+'   An array of 33 sheet names, starting with Cover (#611) and ending with README.
 '
 ' BEHAVIOR
 '   Builds the array from the SH_* constants.
@@ -225,14 +244,14 @@ Public Function ManagedSheets() As Variant
 '   it, and it stays protected and hidden (#534).
 '
 ' UPDATED
-'   2026-12-17
+'   2026-12-19
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' RETURN VALUE
 '------------------------------------------------------------------------------
     'Build the sheet list in workbook order
-        ManagedSheets = Array(SH_HOME, SH_CONTROL, SH_RESULTS, _
+        ManagedSheets = Array(SH_COVER, SH_HOME, SH_CONTROL, SH_RESULTS, _
             SH_IN_DELTA, SH_IN_VEGA, SH_IN_CURV, SH_IN_DRC, SH_IN_DRC_SEC, SH_IN_RRAO, _
             SH_IMP_DELTA, SH_IMP_VEGA, SH_IMP_CURV, SH_IMP_DRC, SH_IMP_DRC_SEC, SH_IMP_RRAO, _
             SH_OUT_SUMMARY, SH_OUT_CLASS, SH_OUT_BUCKETS, SH_OUT_DRC, SH_OUT_DRC_SEC, SH_LOG, _

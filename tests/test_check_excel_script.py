@@ -160,9 +160,9 @@ def test_closing_an_excel_releases_every_com_object_the_script_holds():
     assert "GetWindowThreadProcessId" in process and "$Excel.Hwnd" in process
     # every instance the script starts is closed with the name of its stage
     calls = re.findall(r"Close-Excel \$\w+ \$\w+(.*)", text)
-    assert len(calls) == 9
+    assert len(calls) == 12
     assert all(re.match(r"\s+['\"]\S", rest) for rest in calls), calls
-    assert text.count("New-Excel $msoAutomation") == 8
+    assert text.count("New-Excel $msoAutomation") == 11
 
 
 def test_an_excel_that_did_not_quit_is_followed_until_it_ends():
@@ -237,7 +237,7 @@ def test_the_acceptance_entry_point_is_the_excel_one():
 def test_the_launcher_passes_the_branch_and_reports_each_exit_code():
     launcher = LAUNCHER.read_text(encoding="ascii")
     assert '-File "%SCRIPT%" -Branch "%BRANCH%"' in launcher
-    assert 'if not defined BRANCH set "BRANCH=release/v0.4.0"' in launcher
+    assert 'if not defined BRANCH set "BRANCH=release/v0.5.0"' in launcher
     for code, word in (("0", "PASS"), ("1", "FINDINGS")):
         assert f'"%RC%"=="{code}" (' in launcher and f"echo {word}:" in launcher
     assert "echo NOT STARTED:" in launcher
@@ -302,6 +302,43 @@ def test_every_sheet_is_pictured_before_and_after_a_sample_run():
     assert "Add-Result 'SHEET_PICTURES'" in stage
     assert "$sheetPictureRows = 60" in text
     assert "$sheetPictureColumns = 26" in text
+
+
+def test_the_cover_is_checked_with_and_without_macros():
+    # The cover (#611): with macros the workbook opens on Cover, hides the
+    # notice and stays saved, also after a save; the saved file opened
+    # without macros shows the notice
+    text = script_text()
+    stage = text[text.index("Write-Host '== Cover'"):text.index("# ------------------------------------------------------------ 3. builds")]
+    with_macros, without_macros = stage.split("New-Excel $msoAutomationSecurityForceDisable", 1)
+    assert "New-Excel $msoAutomationSecurityLow" in with_macros
+    assert "ActiveSheet.Name -ne 'Cover'" in with_macros
+    assert "[void]$workbook.Save()" in with_macros
+    assert with_macros.count("[bool]$workbook.Saved") == 2
+    assert "Export-SheetPicture $workbook 'Cover' 'A1:AH24'" in with_macros
+    assert "ActiveSheet.Name -ne 'Cover'" in without_macros
+    assert "-notlike 'Macros are disabled*'" in without_macros
+    assert "Add-Result 'COVER' 'PASS'" in stage
+    assert "Add-Result 'COVER' 'FAIL'" in stage
+    quick = text[text.index("Add-Result 'NOT_RUN_IN_QUICK'"):]
+    assert "cover" in quick.splitlines()[0]
+
+
+def test_the_user_flow_runs_on_a_copy_of_the_development_workbook() -> None:
+    # #600: the flow of a user as one sequence, in the full profile, with the example files of the checkout
+    text = script_text()
+    stage = text[text.index("Write-Host '== User flow'"):text.index("# ------------------------------------------------- 4. Trust Center path")]
+    assert "Copy-Item -LiteralPath $development -Destination $copy -Force" in stage
+    assert "New-Excel $msoAutomationSecurityLow" in stage
+    assert "$examples = Join-Path $repoRoot 'docs\\csv\\examples'" in stage
+    assert "'TEST_Acceptance.Test_UserFlowInExcel_Silent' @($examples)" in stage
+    assert "Add-Result 'USER_FLOW' $(if ($outcome.StartsWith('PASS: ')) { 'PASS' } else { 'FAIL' }) $outcome" in stage
+    assert "Close-Excel $excel $workbook 'USER_FLOW'" in stage
+    assert text.index("Write-Host '== User flow'") > text.index("    if (-not $Quick) {")
+    quick = text[text.index("Add-Result 'NOT_RUN_IN_QUICK'"):]
+    assert "user flow" in quick.splitlines()[0]
+    module = (ROOT / "tests" / "modules" / "TEST_Acceptance.bas").read_text(encoding="cp1252")
+    assert "Public Function Test_UserFlowInExcel_Silent(ByVal examplesFolder As String) As String" in module
 
 
 def test_an_empty_paste_is_retried_and_never_counted():
@@ -428,7 +465,7 @@ def test_the_quick_profile_asks_nothing_about_the_trust_center_and_is_not_record
 def test_the_quick_launcher_passes_the_branch_and_the_switch_and_reports_each_exit_code():
     text = QUICK_LAUNCHER.read_text(encoding="ascii")
     assert '-File "%SCRIPT%" -Branch "%BRANCH%" -Quick' in text
-    for line in ('if not defined BRANCH set "BRANCH=release/v0.4.0"', 'if "%RC%"=="0"', 'if "%RC%"=="1"', "exit /b %RC%"):
+    for line in ('if not defined BRANCH set "BRANCH=release/v0.5.0"', 'if "%RC%"=="0"', 'if "%RC%"=="1"', "exit /b %RC%"):
         assert line in text
 
 
@@ -471,7 +508,7 @@ VERIFY_LAUNCHER = ROOT / "tools" / "Verify-FRTB-Branch.cmd"
 def test_the_verify_launcher_asks_for_the_branch_and_the_mode_and_passes_both_to_the_check():
     text = VERIFY_LAUNCHER.read_text(encoding="ascii")
     assert '-File "%SCRIPT%" -Branch "%BRANCH%" %QUICK%' in text
-    assert 'set "DEFAULT_BRANCH=release/v0.4.0"' in text
+    assert 'set "DEFAULT_BRANCH=release/v0.5.0"' in text
     # The branch and the mode are asked for only when the file is double-clicked
     assert 'if not defined BRANCH (' in text and 'set /p "BRANCH=' in text and 'set /p "MODE=' in text
     # Quotes are removed from what was typed before it reaches the command line
@@ -530,7 +567,7 @@ def test_the_csv_import_stage_commits_the_examples_and_finds_the_sample_total():
     flat = script_text().replace("\r\n", "\n")
     full = flat.split("    if (-not $Quick) {", 1)[1].split("    } # end of the full profile", 1)[0]
     stage = full.split("# ------------------------------------------------------ 3c. CSV import", 1)[1].split(
-        "# ------------------------------------------------- 4. Trust Center path", 1)[0]
+        "# ------------------------------------------------------- 3d. user flow", 1)[0]
     # The kinds are those of the format, and the files those of docs/csv
     schema = (ROOT / "src" / "modules" / "CORE_CsvSchema.bas").read_text(encoding="cp1252")
     match = re.search(r'Public Const CSV_KINDS\s+As String = "([^"]+)"', schema)
@@ -569,7 +606,7 @@ def test_the_csv_import_stage_commits_the_examples_and_finds_the_sample_total():
     assert "Worksheets.Item(\"Import_$_\").Range('D8').Value2" in flat
     # The quick profile has none of it, and says so
     assert "CSV_IMPORT" not in flat.split("    if (-not $Quick) {", 1)[0].split("== Acceptance checks in Excel", 1)[1].split("NOT_RUN_IN_QUICK", 1)[0]
-    assert "ribbon tab, CSV import, Trust Center check" in flat
+    assert "ribbon tab, CSV import, user flow, Trust Center check" in flat
 
 
 def test_the_export_pastes_the_formats_before_the_values():
