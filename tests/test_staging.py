@@ -198,7 +198,8 @@ def test_the_sample_imported_validated_and_committed_gives_the_result_of_the_sam
     expected = {r[0]: r[1] for r in sheet_rows(lo_default_run, "Out_Summary")}
     actual = {r[0]: r[1] for r in sheet_rows(result, "Out_Summary")}
     assert set(actual) == set(expected)
-    assert all(same_value(actual[k], v) for k, v in expected.items())
+    # The time of the run differs from one run to the next (#611)
+    assert all(same_value(actual[k], v) for k, v in expected.items() if k != "LAST_RUN")
     statuses = {r[4] for r in sheet_rows(result, "Test_Expected") if r[4] in ("PASS", "FAIL")}
     assert statuses == {"PASS"}
     # The staging sheets say the rows were committed

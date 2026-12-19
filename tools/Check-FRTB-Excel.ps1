@@ -25,7 +25,11 @@
        invalid-row variant (#28). It writes acceptance.txt, and pictures of
        the sheets after a failed run, after Clear outputs and after the
        sample run. Then it takes a picture of every sheet, after Clear
-       outputs and after a sample run, into the folder sheets (#316);
+       outputs and after a sample run, into the folder sheets (#316), and
+       checks the cover (#611): a copy of the production workbook opens on
+       Cover with its notice hidden and stays saved, before and after a save,
+       and the saved file opened without macros shows the notice; cover.png
+       is its picture;
     5. builds the workbook from source with the regression test, and the
        template from source, and records the SHA-256 of that template and of
        the committed one, with their differences (tools\compare_templates.py);
@@ -816,7 +820,7 @@ try {
 
     # The full profile only: the pictures, the builds, the Trust Center check and the synchronization
     if ($Quick) {
-        Add-Result 'NOT_RUN_IN_QUICK' 'NOT_RUN' 'production build, round trips, pictures, builds from source and as a template, ribbon tab, CSV import, Trust Center check, synchronization'
+        Add-Result 'NOT_RUN_IN_QUICK' 'NOT_RUN' 'production build, round trips, pictures, cover, builds from source and as a template, ribbon tab, CSV import, Trust Center check, synchronization'
     }
     if (-not $Quick) {
     # Pictures of the states #85 and #203 are about, for the record
@@ -879,6 +883,51 @@ try {
         Add-Result 'SHEET_PICTURES' 'FAIL' "stopped: $($_.Exception.Message)"
     } finally {
         Close-Excel $excel $workbook 'SHEET_PICTURES'
+    }
+
+    # The cover (#611): with macros, the workbook opens on Cover with the notice hidden and
+    # stays saved, also after a save; the file it saved shows the notice without macros
+    Assert-TimeLeft
+    Write-Host '== Cover'
+    $copy = Join-Path $script:bundle 'cover.xlsm'
+    Copy-Item -LiteralPath $production -Destination $copy -Force
+    $coverProblems = New-Object System.Collections.Generic.List[string]
+    $excel = $null; $workbook = $null
+    try {
+        $excel = New-Excel $msoAutomationSecurityLow
+        $workbook = $excel.Workbooks.Open($copy)
+        if ([string]$workbook.ActiveSheet.Name -ne 'Cover') { $coverProblems.Add("opens on $([string]$workbook.ActiveSheet.Name)") }
+        if (-not [bool]$workbook.Saved) { $coverProblems.Add('asks to be saved after the open') }
+        $notice = [string]$workbook.Worksheets.Item('Cover').Range('B23').Text
+        if ($notice) { $coverProblems.Add("shows the notice with macros: $notice") }
+        [void]$workbook.Save()
+        if (-not [bool]$workbook.Saved) { $coverProblems.Add('asks to be saved after a save') }
+        $notice = [string]$workbook.Worksheets.Item('Cover').Range('B23').Text
+        if ($notice) { $coverProblems.Add("shows the notice after a save: $notice") }
+        if (-not (Export-SheetPicture $workbook 'Cover' 'A1:AH24' (Join-Path $script:bundle 'cover.png'))) {
+            $coverProblems.Add('no picture')
+        }
+    } catch {
+        $coverProblems.Add("stopped with macros: $($_.Exception.Message)")
+    } finally {
+        Close-Excel $excel $workbook 'COVER'
+    }
+    $excel = $null; $workbook = $null
+    try {
+        $excel = New-Excel $msoAutomationSecurityForceDisable
+        $workbook = $excel.Workbooks.Open($copy, 0, $true)
+        if ([string]$workbook.ActiveSheet.Name -ne 'Cover') { $coverProblems.Add("opens without macros on $([string]$workbook.ActiveSheet.Name)") }
+        $notice = [string]$workbook.Worksheets.Item('Cover').Range('B23').Text
+        if ($notice -notlike 'Macros are disabled*') { $coverProblems.Add("shows no notice without macros: '$notice'") }
+    } catch {
+        $coverProblems.Add("stopped without macros: $($_.Exception.Message)")
+    } finally {
+        Close-Excel $excel $workbook 'COVER_WITHOUT_MACROS'
+    }
+    if ($coverProblems.Count -eq 0) {
+        Add-Result 'COVER' 'PASS' 'opens on Cover, notice hidden with macros and shown without, saved after the open and after a save; cover.png'
+    } else {
+        Add-Result 'COVER' 'FAIL' ($coverProblems -join '; ')
     }
 
     # ------------------------------------------------------------ 3. builds

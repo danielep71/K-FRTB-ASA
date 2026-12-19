@@ -262,7 +262,7 @@ integration.
 `tools\Check-FRTB-Excel-Quick.cmd`, or the script with `-Quick`, runs one
 development build with the regression test and then the acceptance checks
 above, which takes a few minutes instead of about ten. It leaves out the
-production build, the round trips, the pictures, the builds from source and as a
+production build, the round trips, the pictures, the cover, the builds from source and as a
 template, the ribbon tab, the CSV import, the Trust Center check and the synchronization, and the summary lists
 them as one `NOT_RUN_IN_QUICK` line. It asks nothing: with the VBA project
 access off it stops with exit code 2 instead of offering to turn it on, and it
@@ -296,6 +296,10 @@ The full profile runs unattended:
    picture of every sheet after **Clear outputs** (`before-*`) and after a
    sample run (`after-*`), into the folder
    `sheets` (up to its first 60 rows and 26 columns), for the review of #206;
+   then checks the cover (`COVER`, #611) in a copy of the production workbook:
+   with macros it opens on `Cover` without the notice and stays saved, also
+   after a save, and `cover.png` is its picture; opened again without macros,
+   it opens on `Cover` with the notice;
 4. builds the workbook from source with the regression test, and the
    template from source, then records the template digests and their
    differences from the committed template; then checks the

@@ -88,6 +88,7 @@
                 screentip="Go to"
                 supertip="Opens any sheet of the workbook, in the order and the sections of the navigation bar.">
             <menuSeparator id="sepGo1" title="Start"/>
+            <button id="goCover" label="Cover" tag="Cover" onAction="Ribbon_GoTo"/>
             <button id="goHome" label="Home" tag="Home" onAction="Ribbon_GoTo"/>
             <menuSeparator id="sepGo2" title="Inputs"/>
             <button id="goControl" label="Control" tag="Control" onAction="Ribbon_GoTo"/>

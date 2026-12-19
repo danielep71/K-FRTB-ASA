@@ -220,7 +220,7 @@ src/workbook/FRTB_Template.xlsx` shows whether the template changed.
 
 ## 🎨 Sheets
 
-Every sheet carries the same frame: the product name in gold (`FFC000`) on
+Every sheet but `Cover` carries the same frame: the product name in gold (`FFC000`) on
 a black bar, the title in white on a blue bar (`265A99`), an italic grey
 subtitle and tables from column C. Table headers are navy (`1F3864`) on
 every sheet, and input cells are cream (`FFF2CC`); PASS and FAIL use green
@@ -244,7 +244,8 @@ empty template's extent.
 
 | Tab | Sheet | Content |
 | --- | --- | --- |
-| Navy | `Home` | The start sheet, where the workbook opens: what it does, the steps of a run and every sheet with its role and a link |
+| Navy | `Cover` | The first sheet, where the workbook opens: the name, the version and the scope, the state of the last run, links to start from and the entity and classification of the file ([cover](#cover)) |
+| Navy | `Home` | What the workbook does, the steps of a run and every sheet with its role and a link |
 | Navy | `README` | How to use and the input conventions; the last sheet |
 | Gold | `Control` | Run settings (`[SETTINGS]`, [contract](contracts.md#control-settings-run-settings)) and the buttons Run FRTB-ASA, Clear outputs and Run regression test (development builds only: `-Production` leaves out `TEST_Regression`, and with it the button, #597) |
 | Gold | `In_Delta`, `In_Vega`, `In_Curvature` | Sensitivity inputs: the [contracts](contracts.md#inputs) have the columns and the rules, the [methodology](methodology.md#-inputs) the risk factors |
@@ -295,6 +296,37 @@ a sheet, with the formula in the language of the Excel that runs it; a workbook
 built with `-FromSource` gets them from `M_Setup`. The Excel check
 `KEY_HIGHLIGHTS` types a repeat into every table after **Reset parameters** and
 checks that it turns red.
+<a id="cover"></a>
+
+### 🏁 Cover
+
+`Cover` is the first sheet and the one the workbook opens on (#611). It has
+no navigation bar, no row and column headings and no buttons, and it prints
+on one A4 page, landscape. It shows:
+
+* the product name, the version, a subtitle and the scope of the workbook;
+* under **STATUS**, the reporting currency, the state of the outputs
+  (`Current: the outputs match the workbook`, `Out of date: run again` or
+  `No run yet`), the time of the last run, the total capital requirement, the
+  errors and warnings of the run and whether the parameters are the delivered
+  ones. These are formulas on `Control` and `Out_Summary`, so they follow every
+  run and every **Clear outputs** without a macro; the time is `LAST_RUN` of
+  `Out_Summary` ([contract](contracts.md#out_summary-calculation-summary));
+* under **START HERE**, links to `Home`, `Results`, `Out_Summary` and `README`;
+* a notice, `Macros are disabled: open the file again and click Enable
+  Content.`, in a file opened without macros. A workbook name,
+  `FRTB_MacrosEnabled`, is `FALSE` in every saved file; the workbook module
+  sets it to `TRUE` when the file opens with macros, back to `FALSE` before a
+  save and to `TRUE` after it, and keeps the `Saved` flag as it was, so the
+  notice never makes the file ask to be saved;
+* in its last row, the entity and the classification of the file, from the
+  table `[IDENTITY]` of `Control` (`ENTITY` and `CLASSIFICATION`, blank as
+  delivered). The run does not read that table; **Reset parameters** keeps it.
+
+The mosaic on the right is fixed: a seed gives the same cells in every build,
+and `tools/cover_mosaic.py` holds the same values for the tests. A workbook
+updated with `tools\Sync-FRTB-VBA.ps1` has no `Cover` until it is built again,
+and opens on `Home`.
 
 ### 📝 Header notes
 
@@ -313,9 +345,9 @@ each staging sheet carries one more note, which says what each status means
 
 ### 🧭 Navigation
 
-The workbook opens on `Home`, which lists every sheet once with its role and a
-link to it. On every sheet, column A (18 wide, black) holds a bar of dark
-entries. START and Home sit at the top, in the rows that stay in view when you
+The workbook opens on `Cover` ([cover](#cover)); `Home` lists every sheet once with its role and a
+link to it. On every sheet but `Cover`, column A (18 wide, black) holds a bar of dark
+entries. START, with Cover and Home, sits at the top, in the rows that stay in view when you
 scroll; below them come INPUTS, CSV IMPORT, PARAMETERS, OUTPUTS and TESTS & REFERENCE.
 On a staging sheet, which keeps its first eleven rows in view, they start below
 them. A
@@ -382,7 +414,7 @@ in the development workbook, #597); and
 **CSV import** (an **Import CSV** menu with one entry per file, **Validate
 staging**, **Commit import** and a **CSV templates** menu,
 [CSV import](#-csv-import)); **View** (the navigation bar toggle and a **Go to**
-menu of every sheet). Each command has a screen tip, and the commands are
+menu of every sheet, `Cover` first). Each command has a screen tip, and the commands are
 disabled while a run is busy; **Validate staging** and **Commit import** also
 wait for the status of the staging sheets.
 The sheet buttons stay, so the workbook works where a policy removes custom UI.
@@ -452,7 +484,7 @@ or changed by accident. It is not a security control: anyone can remove it.
 | --- | --- |
 | Cells in the input fill (cream) | Unlocked on every sheet: the `Control` settings, the six input sheets and the values of the `P_*` sheets |
 | Input sheets below the input fill | Unlocked in the table columns down to the last row of the sheet, so a portfolio longer than the 200 pre-formatted rows can be typed or pasted; those rows have no fill and no data validation, and the run reads them all (#517) |
-| Headers, tags, outputs, `Log`, `Test_Expected`, `Home` and `README` | Locked |
+| Headers, tags, outputs, `Log`, `Test_Expected`, `Cover`, `Home` and `README` | Locked |
 | `Delivered` | Every cell locked, and the sheet hidden: only the build writes it |
 | `In_*` sheets | Also allow inserted rows, sorting and the autofilter |
 | `Import_*` sheets | Every column of the table, `CSV line` included, is unlocked from the first staged row down, so a sort moves whole records; the block above the table and the header are locked; inserted rows, sorting and the autofilter are allowed (#526, #541). A sort or a changed line number is an edit |
@@ -577,7 +609,8 @@ deleted or added comes back as delivered, and a run after it reports
   was added to the table, it goes back to `EUR` and a message says so; a
   blank one is `EUR` too.
 
-The buttons and the validation rules of `Control` stay. `M_Setup.RestoreParameters`
+The buttons and the validation rules of `Control` stay, and so do the entity
+and the classification of `[IDENTITY]`, which `Cover` shows. `M_Setup.RestoreParameters`
 does the work and returns the message, which **Reset parameters**
 (`M_Main.ResetParametersAsked`) shows; `M_Setup.ResetParameters` runs it
 without a message, for the macro list and the Excel check.
@@ -645,6 +678,7 @@ the file and in the files it writes. These are the places that can hold it:
 | `In_Delta`, `In_Vega`, `In_Curvature`, `In_DRC`, `In_DRC_SEC`, `In_RRAO` | The rows of the portfolio, typed, pasted or committed | **Clear inputs**, **Clear portfolio data** |
 | `Import_*` sheets | The staged rows of a CSV file and, in the block above them, the name of the file (without its folder), the time of the load, the count of rows and the fingerprints | **Clear portfolio data** |
 | `Results`, `Out_Summary`, `Out_RiskClass`, `Out_Buckets` | The capital requirement and its parts, by risk class and bucket; D1 of `Results` keeps the fingerprint of what the run read, a hash from which the rows cannot be read back | **Clear outputs**, **Clear inputs**, **Clear portfolio data** |
+| `Cover` | Formulas that show the total, the counts and the time of the last run from `Out_Summary`, and the entity and the classification typed in `[IDENTITY]` of `Control` | The total and the counts with the outputs; the entity and the classification only by hand |
 | `Out_DRC`, `Out_DRC_SEC` | The default risk by obligor, and by portfolio, pool and tranche | the same |
 | `Log` | The findings of a run or a validation, with the sheet and row they name and, for many, the value they found | the same |
 | `Test_Expected` | In the development workbook, the `Actual`, `AbsDiff` and `Status` of the last **Run regression test**, which are results of the portfolio in the workbook when it was not the sample | **Clear portfolio data** |

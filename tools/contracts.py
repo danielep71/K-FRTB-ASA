@@ -337,7 +337,7 @@ def template_tables(cells: dict[str, dict[tuple[int, int], str]]) -> dict[tuple[
                       if column == FIRST_COLUMN and text.startswith("["))
         for position, (row, text) in enumerate(tags):
             match = TAG.match(text)
-            if not match:
+            if not match or f"{sheet}.{match.group(1)}" in traceability.RUN_UNREAD_TABLES:
                 continue
             end = tags[position + 1][0] if position + 1 < len(tags) else max(row for row, _ in values) + 1
             header: list[str] = []

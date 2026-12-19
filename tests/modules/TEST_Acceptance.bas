@@ -1090,7 +1090,7 @@ Private Function CheckButtons(ByRef detail As String) As String
 '   left of B1.
 '
 ' UPDATED
-'   2026-12-06
+'   2026-12-19
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1147,7 +1147,12 @@ Private Function CheckButtons(ByRef detail As String) As String
             End If
             For Each ToggleName In Array(NAV_TOGGLE_HIDE, NAV_TOGGLE_SHOW)
                 Known = Known & CStr(ToggleName) & "|"
-                If Not ShapeExists(ManagedSheet, CStr(ToggleName)) Then
+                If ManagedSheet.Name = SH_COVER Then
+                    'The cover has no bar, so no triangle (#611)
+                    If ShapeExists(ManagedSheet, CStr(ToggleName)) Then
+                        Problems = Problems & ManagedSheet.Name & "!" & CStr(ToggleName) & " is on the cover; "
+                    End If
+                ElseIf Not ShapeExists(ManagedSheet, CStr(ToggleName)) Then
                     Problems = Problems & ManagedSheet.Name & "!" & CStr(ToggleName) & " is missing; "
                 Else
                     ShapeCount = ShapeCount + 1
@@ -3209,6 +3214,8 @@ Private Function CheckNavigation(ByRef detail As String) As String
 '   shape named btn_ plus the macro for each of them.
 '   Requires, on each sheet, the two triangles NAV_TOGGLE_HIDE and NAV_TOGGLE_SHOW, and the
 '   Home entry in the rows above the first scrolling row: START stays in view.
+'   Cover has no bar (#611): it must have no hyperlink object, no marker and no triangle,
+'   and the toggle must leave its column A shown.
 '   Last, calls SetNavigationVisible with True to start from the shown bar, then with
 '   False and with True again, as the ribbon's toggle does, and after each call records a
 '   problem for every sheet whose column A or whose Nav shapes disagree (the triangle that
@@ -3228,7 +3235,7 @@ Private Function CheckNavigation(ByRef detail As String) As String
 '   None
 '
 ' UPDATED
-'   2026-11-26
+'   2026-12-19
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -3271,20 +3278,31 @@ Private Function CheckNavigation(ByRef detail As String) As String
 '------------------------------------------------------------------------------
 ' CHECK BARS
 '------------------------------------------------------------------------------
-    'Check the links, the marker, the link shapes and the Home listing of each sheet
+    'Check the links, the marker, the link shapes and the Home listing of each sheet; the cover
+    'has no bar, and its links are formulas (#611)
         For SheetIndex = LBound(SheetNames) To UBound(SheetNames)
             Set ManagedSheet = GetSheet(CStr(SheetNames(SheetIndex)))
-            If ManagedSheet.Hyperlinks.Count <> SheetCount - 1 Then
+            If ManagedSheet.Name = SH_COVER Then
+                If ManagedSheet.Hyperlinks.Count > 0 Or ShapeExists(ManagedSheet, "Nav_Current") Then
+                    Problems = Problems & ManagedSheet.Name & " has a navigation bar; "
+                End If
+            ElseIf ManagedSheet.Hyperlinks.Count <> SheetCount - 1 Then
                 Problems = Problems & ManagedSheet.Name & " has " & ManagedSheet.Hyperlinks.Count & _
                     " links, not " & (SheetCount - 1) & "; "
             End If
-            If Not ShapeExists(ManagedSheet, "Nav_Current") Then
+            If ManagedSheet.Name = SH_COVER Then
+                'No marker, no triangle and no links to check
+            ElseIf Not ShapeExists(ManagedSheet, "Nav_Current") Then
                 Problems = Problems & ManagedSheet.Name & " has no marker; "
             End If
-            If Not ShapeExists(ManagedSheet, NAV_TOGGLE_HIDE) Or Not ShapeExists(ManagedSheet, NAV_TOGGLE_SHOW) Then
+            If ManagedSheet.Name = SH_COVER Then
+                'No triangle on the cover
+            ElseIf Not ShapeExists(ManagedSheet, NAV_TOGGLE_HIDE) Or Not ShapeExists(ManagedSheet, NAV_TOGGLE_SHOW) Then
                 Problems = Problems & ManagedSheet.Name & " lacks a triangle to hide or show the bar; "
             End If
-            If ManagedSheet.Name = SH_HOME Then
+            If ManagedSheet.Name = SH_COVER Then
+                'No START entry on the cover
+            ElseIf ManagedSheet.Name = SH_HOME Then
                 If ManagedSheet.Shapes("Nav_Current").Top >= ManagedSheet.Cells(LAYOUT_FIRST_DATA_ROW + 1, 1).Top Then
                     Problems = Problems & "START is not in the rows that stay in view; "
                 End If
@@ -3294,7 +3312,7 @@ Private Function CheckNavigation(ByRef detail As String) As String
                 End If
             End If
             For InnerIndex = LBound(SheetNames) To UBound(SheetNames)
-                If CStr(SheetNames(InnerIndex)) <> ManagedSheet.Name Then
+                If CStr(SheetNames(InnerIndex)) <> ManagedSheet.Name And ManagedSheet.Name <> SH_COVER Then
                     If Not ShapeExists(ManagedSheet, "Nav_" & CStr(SheetNames(InnerIndex))) Then
                         Problems = Problems & ManagedSheet.Name & " has no link to " & _
                             SheetNames(InnerIndex) & "; "
@@ -3362,7 +3380,12 @@ Private Function CheckNavigation(ByRef detail As String) As String
             ToggleSeconds = ToggleSeconds + Timer - ToggleStart
             For SheetIndex = LBound(SheetNames) To UBound(SheetNames)
                 Set ManagedSheet = GetSheet(CStr(SheetNames(SheetIndex)))
-                If ManagedSheet.Columns(1).Hidden = (ToggleStep = 1) Then
+                If ManagedSheet.Name = SH_COVER Then
+                    'The cover has no bar: column A stays as it is (#611)
+                    If ManagedSheet.Columns(1).Hidden Then
+                        Problems = Problems & ManagedSheet.Name & " has column A hidden; "
+                    End If
+                ElseIf ManagedSheet.Columns(1).Hidden = (ToggleStep = 1) Then
                     Problems = Problems & ManagedSheet.Name & " has column A " & _
                         IIf(ToggleStep = 1, "hidden", "shown") & " while the bar is " & _
                         IIf(ToggleStep = 1, "shown", "hidden") & "; "
@@ -3384,7 +3407,7 @@ Private Function CheckNavigation(ByRef detail As String) As String
                         End If
                     End If
                 Next ShapeIndex
-                If ToggleStep = 1 Then
+                If ToggleStep = 1 And ManagedSheet.Name <> SH_COVER Then
                     If Abs(ManagedSheet.Columns(1).ColumnWidth - LAYOUT_NAV_WIDTH) > 0.5 Then
                         Problems = Problems & ManagedSheet.Name & " has column A " & _
                             ManagedSheet.Columns(1).ColumnWidth & " wide, not " & LAYOUT_NAV_WIDTH & "; "
@@ -3397,8 +3420,8 @@ Private Function CheckNavigation(ByRef detail As String) As String
 ' RETURN VALUE
 '------------------------------------------------------------------------------
     'Return the problems, or the description of the bar on a pass
-        detail = IIf(Problems = vbNullString, SheetCount & " sheets, each with a marker and " & _
-            (SheetCount - 1) & " links, all listed on Home; the buttons as set; " & _
+        detail = IIf(Problems = vbNullString, (SheetCount - 1) & " sheets, each with a marker and " & _
+            (SheetCount - 1) & " links, and the cover without a bar, all listed on Home; the buttons as set; " & _
             "the toggle hides and shows column A and the bar in " & Round(ToggleSeconds, 1) & " s", Problems)
         CheckNavigation = IIf(Problems = vbNullString, "PASS", "FAIL")
 
@@ -4587,12 +4610,12 @@ Private Function ExpectedTabColor(ByVal sheetName As String) As Long
 '     Name of the sheet
 '
 ' RETURNS
-'   TAB_REFERENCE for SH_README and SH_HOME, TAB_TEST for SH_TEST, TAB_OUTPUT for
+'   TAB_REFERENCE for SH_README, SH_HOME and SH_COVER, TAB_TEST for SH_TEST, TAB_OUTPUT for
 '   SH_RESULTS, SH_LOG and the sheets whose name starts with Out_, and TAB_INPUT
 '   for every other sheet.
 '
 ' UPDATED
-'   2026-12-14
+'   2026-12-19
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -4600,7 +4623,7 @@ Private Function ExpectedTabColor(ByVal sheetName As String) As Long
 '------------------------------------------------------------------------------
     'Pick the color of the role of the sheet
         Select Case True
-            Case sheetName = SH_README, sheetName = SH_HOME
+            Case sheetName = SH_README, sheetName = SH_HOME, sheetName = SH_COVER
                 ExpectedTabColor = TAB_REFERENCE
             Case sheetName = SH_TEST
                 ExpectedTabColor = TAB_TEST

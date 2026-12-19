@@ -9,6 +9,7 @@ show that the engine logic is right, not that Excel compiles or runs it.
 from __future__ import annotations
 
 import math
+import re
 from typing import Any
 
 import openpyxl
@@ -322,7 +323,7 @@ def test_in_workbook_regression_test_passes(lo_default_run):
 
 def test_workbook_layout(lo_default_run):
     expected = [
-        "Home", "Control", "Results", "In_Delta", "In_Vega", "In_Curvature", "In_DRC", "In_DRC_SEC", "In_RRAO",
+        "Cover", "Home", "Control", "Results", "In_Delta", "In_Vega", "In_Curvature", "In_DRC", "In_DRC_SEC", "In_RRAO",
         "Import_Delta", "Import_Vega", "Import_Curvature", "Import_DRC", "Import_DRC_SEC", "Import_RRAO", "Out_Summary", "Out_RiskClass", "Out_Buckets", "Out_DRC", "Out_DRC_SEC", "Log", "P_General", "P_GIRR", "P_CSR", "P_CSR_SEC",
         "P_EQ", "P_COM", "P_FX", "P_DRC", "P_RRAO", "Test_Expected", "README",
     ]
@@ -989,7 +990,9 @@ def test_aggregation_multipliers_on_the_sample(lo_default_run):
     summary = {r[0]: r[1] for r in sheet_rows(lo_default_run, "Out_Summary")}
     assert list(summary) == ["SBM_LOW", "SBM_MEDIUM", "SBM_HIGH", "SBM_SCENARIO", "SBM", "SBM_AFTER_MULTIPLIER",
                              "DRC_NONSEC", "DRC_SEC_NCTP", "DRC_SEC_CTP", "DRC", "RRAO_BEFORE_MULTIPLIER", "RRAO",
-                             "TOTAL_BEFORE_MULTIPLIER", "TOTAL", "ERRORS", "WARNINGS", "PARAMETERS"]
+                             "TOTAL_BEFORE_MULTIPLIER", "TOTAL", "ERRORS", "WARNINGS", "PARAMETERS", "LAST_RUN"]
+    # The time of the run is text, so that no host turns it into a date (#611)
+    assert re.fullmatch(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}", summary["LAST_RUN"])
     # The template carries the delivered parameters (#534)
     assert summary["PARAMETERS"] == "AS DELIVERED"
     # CRR Articles 325v(2) and 325ab(1): the three DRC parts, added with no diversification
@@ -1046,7 +1049,10 @@ def test_parameters_that_differ_from_the_delivered_values_warn(lo_default_path, 
 
 
 def settings(wb):
-    return {r[0]: r[1] for r in sheet_rows(wb, "Control") if r[0] not in ("Code",) and not str(r[0]).startswith("[")}
+    """The [SETTINGS] table of Control, which ends where the identity table of the cover begins (#611)."""
+    rows = sheet_rows(wb, "Control")
+    rows = rows[:[str(r[0]).startswith("[IDENTITY]") for r in rows].index(True)]
+    return {r[0]: r[1] for r in rows if r[0] not in ("Code",) and not str(r[0]).startswith("[")}
 
 
 def modify_every_setting(wb):
@@ -1262,6 +1268,8 @@ def test_undefined_vega_and_curvature_sub_types_are_rejected(lo_default_run, lo_
         return {r[0]: r[1] for r in sheet_rows(book, "Out_Summary")}
     after, before = summary(result), summary(lo_default_run)
     assert after.pop("ERRORS") == 9 and before.pop("ERRORS") == 0
+    # The time of each run is its own (#611)
+    assert after.pop("LAST_RUN") >= before.pop("LAST_RUN")
     # The first run computed sqrt(2) and this one reads it from the saved book, which holds 15
     # digits: with the divisor on by default, the totals can differ in the last digit
     assert after.keys() == before.keys()
@@ -1433,7 +1441,8 @@ def test_clear_inputs_empties_the_outputs_and_load_sample_data_brings_the_sample
     expected = {r[0]: r[1] for r in sheet_rows(lo_default_run, "Out_Summary")}
     actual = {r[0]: r[1] for r in sheet_rows(result, "Out_Summary")}
     assert set(actual) == set(expected)
-    assert all(actual[k] == v if isinstance(v, str) else close(actual[k], v) for k, v in expected.items())
+    # The time of each run is its own (#611)
+    assert all(actual[k] == v if isinstance(v, str) else close(actual[k], v) for k, v in expected.items() if k != "LAST_RUN")
     statuses = {r[4] for r in sheet_rows(result, "Test_Expected") if r[4] in ("PASS", "FAIL")}
     assert statuses == {"PASS"}
 

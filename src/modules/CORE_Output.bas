@@ -632,8 +632,8 @@ Public Sub WriteSummaryOutput()
 '   the SBM capital before and after its multiplier, the three parts of the DRC
 '   and their sum, the RRAO
 '   before and after the multipliers of its categories, the total before and
-'   after the multiplier of the total requirement, and the error and warning
-'   counts.
+'   after the multiplier of the total requirement, the error and warning
+'   counts, the parameter status and the time of the run.
 '
 ' WHY THIS EXISTS
 '   The summary is the table that OutSummaryValue and the tests read. The
@@ -647,8 +647,10 @@ Public Sub WriteSummaryOutput()
 '   Nothing
 '
 ' BEHAVIOR
-'   Clears the table area of Out_Summary, writes the header and the seventeen
-'   summary rows and formats them.
+'   Clears the table area of Out_Summary, writes the header and the eighteen
+'   summary rows and formats them. LAST_RUN is text, yyyy-mm-dd hh:mm:ss: its
+'   cell takes the text format before the write, so Excel does not turn it into
+'   a date, and the Cover sheet shows it as it is (#611).
 '
 ' ERROR POLICY
 '   A missing sheet raises the error of GetSheet. Formatting errors are ignored
@@ -668,7 +670,7 @@ Public Sub WriteSummaryOutput()
 '   order.
 '
 ' UPDATED
-'   2026-12-17
+'   2026-12-19
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -685,7 +687,7 @@ Public Sub WriteSummaryOutput()
         Set SummarySheet = GetSheet(SH_OUT_SUMMARY)
         ClearTableArea SummarySheet
         WriteTableHeader SummarySheet, LAYOUT_HEADER_ROW, Array("Item", "Value"), COLOR_OUTPUT_HEADER
-    'Write the seventeen summary rows
+    'Write the eighteen summary rows; the time of the run is text
         PutSummary SummarySheet, 1, "SBM_LOW", SbmScenarioTotal(SCEN_LOW)
         PutSummary SummarySheet, 2, "SBM_MEDIUM", SbmScenarioTotal(SCEN_MEDIUM)
         PutSummary SummarySheet, 3, "SBM_HIGH", SbmScenarioTotal(SCEN_HIGH)
@@ -703,12 +705,16 @@ Public Sub WriteSummaryOutput()
         PutSummary SummarySheet, 15, "ERRORS", LogErrorCount()
         PutSummary SummarySheet, 16, "WARNINGS", LogWarningCount()
         PutSummary SummarySheet, 17, "PARAMETERS", ParametersStatus()
+        TableCell(SummarySheet, LAYOUT_HEADER_ROW + 18, 2).NumberFormat = "@"
+        PutSummary SummarySheet, 18, "LAST_RUN", Format$(Now, "yyyy-mm-dd hh:mm:ss")
     'Format the rows
-        FormatDataRows SummarySheet, LAYOUT_FIRST_DATA_ROW, LAYOUT_HEADER_ROW + 17, 2, 2, "#,##0", False
-    'Align the scenario name and the parameter status with the numbers (#206, #534)
+        FormatDataRows SummarySheet, LAYOUT_FIRST_DATA_ROW, LAYOUT_HEADER_ROW + 18, 2, 2, "#,##0", False
+    'Align the scenario name, the parameter status and the time with the numbers (#206, #534, #611)
         On Error Resume Next
         TableCell(SummarySheet, LAYOUT_HEADER_ROW + 4, 2).HorizontalAlignment = -4152
         TableCell(SummarySheet, LAYOUT_HEADER_ROW + 17, 2).HorizontalAlignment = -4152
+        TableCell(SummarySheet, LAYOUT_HEADER_ROW + 18, 2).NumberFormat = "@"
+        TableCell(SummarySheet, LAYOUT_HEADER_ROW + 18, 2).HorizontalAlignment = -4152
         On Error GoTo 0
 
 End Sub

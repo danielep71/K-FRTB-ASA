@@ -113,6 +113,9 @@ Option Explicit
 '   (CURRENT, OUT OF DATE or NONE, #596). RefreshOutputsState: the same, shown on
 '   Results and Out_Summary. OutputSheetShown: what Workbook_SheetActivate of the
 '   workbook module runs, a check of the state when an output sheet is shown.
+'   WorkbookOpened, WorkbookSaving, WorkbookSaved: what Workbook_Open,
+'   Workbook_BeforeSave and Workbook_AfterSave of the workbook module run: open on
+'   Cover, and show its notice about disabled macros in every saved file only (#611).
 '
 ' STATE OWNERSHIP
 '   Each run captures the screen updating and calculation mode, changes them
@@ -5178,6 +5181,185 @@ Public Sub OutputSheetShown(ByVal sheetName As String)
     'Only the two sheets that show the state
         On Error Resume Next
         If sheetName = SH_RESULTS Or sheetName = SH_OUT_SUMMARY Then RefreshOutputsState
+        On Error GoTo 0
+
+End Sub
+
+Public Sub WorkbookOpened()
+
+'
+'------------------------------------------------------------------------------
+'                         SET UP THE WORKBOOK AT OPEN
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Shows the cover and hides its notice about disabled macros when the workbook opens
+'   with macros enabled.
+'
+' WHY THIS EXISTS
+'   Workbook_Open of the workbook module runs it (#611). The notice of Cover is a formula
+'   on the workbook name NAME_MACROS_ENABLED, FALSE in every saved file: only code that
+'   runs can set it to TRUE, so a reader who opens the file without macros sees it.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   None
+'
+' BEHAVIOR
+'   Keeps the Saved flag, activates Cover (Home in a workbook without it), sets the name
+'   to TRUE and gives the Saved flag back, so that opening the workbook is not a change
+'   that asks to be saved.
+'
+' ERROR POLICY
+'   Does not raise: an event handler must not stop the workbook.
+'
+' DEPENDENCIES
+'   ActivateFirstSheet (M_Setup); SetMacrosEnabledName.
+'
+' NOTES
+'   src/document/ThisWorkbook.cls holds the event handler.
+'
+' UPDATED
+'   2026-12-19
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.WorkbookOpened"
+
+    Dim WasSaved                As Boolean      'The Saved flag of the workbook at open
+
+'------------------------------------------------------------------------------
+' SET UP
+'------------------------------------------------------------------------------
+    'Keep the Saved flag, show the cover and hide its notice
+        On Error Resume Next
+        WasSaved = ThisWorkbook.Saved
+        ActivateFirstSheet
+        SetMacrosEnabledName True
+    'Give the Saved flag back
+        ThisWorkbook.Saved = WasSaved
+        On Error GoTo 0
+
+End Sub
+
+Public Sub WorkbookSaving()
+
+'
+'------------------------------------------------------------------------------
+'                     SHOW THE NOTICE OF THE COVER IN THE FILE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Sets the workbook name NAME_MACROS_ENABLED to FALSE before the workbook is saved.
+'
+' WHY THIS EXISTS
+'   Workbook_BeforeSave of the workbook module runs it (#611): every saved file shows the
+'   notice of Cover until code that runs hides it again.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   None
+'
+' ERROR POLICY
+'   Does not raise: an event handler must not stop the save.
+'
+' DEPENDENCIES
+'   SetMacrosEnabledName.
+'
+' UPDATED
+'   2026-12-19
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' SET THE NAME
+'------------------------------------------------------------------------------
+    'Show the notice in the file about to be written
+        SetMacrosEnabledName False
+
+End Sub
+
+Public Sub WorkbookSaved(ByVal success As Boolean)
+
+'
+'------------------------------------------------------------------------------
+'                       HIDE THE NOTICE OF THE COVER AGAIN
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Sets the workbook name NAME_MACROS_ENABLED back to TRUE after the workbook is saved.
+'
+' WHY THIS EXISTS
+'   Workbook_AfterSave of the workbook module runs it (#611): the workbook that stays open
+'   runs its macros, so its cover hides the notice again.
+'
+' INPUTS
+'   success
+'     True when the save succeeded
+'
+' RETURNS
+'   None
+'
+' BEHAVIOR
+'   Sets the name to TRUE and, after a save that succeeded, sets the Saved flag again, so
+'   that the change of the name does not ask for another save.
+'
+' ERROR POLICY
+'   Does not raise: an event handler must not stop the workbook.
+'
+' DEPENDENCIES
+'   SetMacrosEnabledName.
+'
+' UPDATED
+'   2026-12-19
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' SET THE NAME
+'------------------------------------------------------------------------------
+    'Hide the notice again and keep the workbook saved
+        SetMacrosEnabledName True
+        On Error Resume Next
+        If success Then ThisWorkbook.Saved = True
+        On Error GoTo 0
+
+End Sub
+
+Private Sub SetMacrosEnabledName(ByVal enabled As Boolean)
+
+'
+'------------------------------------------------------------------------------
+'                       SET THE NAME THAT THE COVER READS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Sets the workbook name NAME_MACROS_ENABLED to TRUE or FALSE.
+'
+' INPUTS
+'   enabled
+'     True hides the notice of Cover, False shows it
+'
+' RETURNS
+'   Nothing
+'
+' ERROR POLICY
+'   Errors are ignored (On Error Resume Next): a workbook built before the cover has no
+'   such name.
+'
+' DEPENDENCIES
+'   NAME_MACROS_ENABLED (CORE_Config).
+'
+' UPDATED
+'   2026-12-19
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' SET THE NAME
+'------------------------------------------------------------------------------
+    'Set the formula of the name
+        On Error Resume Next
+        ThisWorkbook.Names(NAME_MACROS_ENABLED).RefersTo = IIf(enabled, "=TRUE", "=FALSE")
         On Error GoTo 0
 
 End Sub

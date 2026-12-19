@@ -1199,6 +1199,7 @@ Seventeen rows, in this order.
 | `ERRORS` | Number | Lines | The `ERROR` lines on `Log` |
 | `WARNINGS` | Number | Lines | The `WARN` lines on `Log` |
 | `PARAMETERS` | Code | — | `AS DELIVERED` when every setting and parameter the run reads is its delivered value on the hidden sheet `Delivered`, `MODIFIED` when one differs (a `PARAM-MODIFIED` warning on `Log` for each), `NOT COMPARED` when the workbook has no delivered copy of a table (#534) |
+| `LAST_RUN` | Text | — | The date and time of the run, as the text `yyyy-mm-dd hh:mm:ss`, which `Cover` shows (#611) |
 
 ### `Out_RiskClass`: Capital by risk class
 

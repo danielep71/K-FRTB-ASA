@@ -6101,6 +6101,12 @@
               "type": "code",
               "unit": "",
               "meaning": "`AS DELIVERED` when every setting and parameter the run reads is its delivered value on the hidden sheet `Delivered`, `MODIFIED` when one differs (a `PARAM-MODIFIED` warning on `Log` for each), `NOT COMPARED` when the workbook has no delivered copy of a table (#534)"
+            },
+            {
+              "key": "LAST_RUN",
+              "type": "text",
+              "unit": "",
+              "meaning": "The date and time of the run, as the text `yyyy-mm-dd hh:mm:ss`, which `Cover` shows (#611)"
             }
           ]
         }

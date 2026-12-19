@@ -27,7 +27,7 @@ the module layout, build and sheet conventions.
 | `modules/M_Main.bas` | Sheet-button macros and automation entry points |
 | `modules/M_Setup.bas` | Workbook builder (sheets, palette, parameters, sample portfolio, expected results) and `FinishWorkbook` |
 | `modules/M_Dev.bas` | Export of the modules back to the repository |
-| `document/ThisWorkbook.cls` | The code of the workbook module, without its header: `Workbook_SheetActivate` checks the state of the outputs when `Results` or `Out_Summary` is shown (#596). The build and the synchronization write it into the workbook, and the export comparison checks it |
+| `document/ThisWorkbook.cls` | The code of the workbook module, without its header: `Workbook_SheetActivate` checks the state of the outputs when `Results` or `Out_Summary` is shown (#596); `Workbook_Open`, `Workbook_BeforeSave` and `Workbook_AfterSave` open the workbook on `Cover` and keep the notice of `Cover` hidden while macros run (#611). The build and the synchronization write it into the workbook, and the export comparison checks it |
 | `workbook/FRTB_Template.xlsx` | Macro-free template generated from the modules; see [workbook/README.md](workbook/README.md) |
 
 `CORE_` modules declare `Option Private Module`. The calculation modules
