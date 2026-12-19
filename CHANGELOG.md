@@ -50,6 +50,9 @@ Unreleased describe integrated work, not a published version.
   missing for 72 hours or unsuccessful. The integrity check enforces the standard and rejects any
   workflow on `pull_request_target`, and `docs/CI.md`, `docs/REPOSITORY_SETTINGS.md` and
   `docs/GOVERNANCE.md` describe it with the migration that retires the custom Actions policy of #568.
+  After the verification on main, the policy was deleted on 2026-12-19: the repository has no
+  custom Actions policy, `docs/REPOSITORY_SETTINGS.md` describes the baseline alone, and
+  `docs/REPOSITORY_SETTINGS_EVIDENCE.md` records the deletion and the runs that preceded it.
 - **Reset parameters** also writes the delivered settings of `Control` (#598): the four switches
   and the multiplier go back to their delivered values, as the nine `P_*` sheets and their
   `[CURRENCIES]` table do, so a run after it reports `PARAMETERS` = `AS DELIVERED`.
