@@ -11,9 +11,9 @@
 [![Excel VBA](https://img.shields.io/badge/Excel_VBA-source_first-217346?style=for-the-badge&logo=microsoft-excel&logoColor=white)](#quick-start)
 [![Windows](https://img.shields.io/badge/Platform-Windows-0078D6?style=for-the-badge&logo=windows&logoColor=white)](#quick-start)
 [![Framework](https://img.shields.io/badge/Framework-EU_CRR3-1f3a5f?style=for-the-badge)](docs/methodology.md)
-[![Status](https://img.shields.io/badge/Status-Prototype_0.4.0-D93F0B?style=for-the-badge)](#status)
+[![Status](https://img.shields.io/badge/Status-Prototype_0.5.0-D93F0B?style=for-the-badge)](#status)
 [![Reconciliation](https://img.shields.io/badge/Reconciliation-LibreOffice_checked-2ea44f?style=for-the-badge)](docs/validation.md)
-[![Excel evidence](https://img.shields.io/badge/Excel_evidence-recorded_b5186f0-2ea44f?style=for-the-badge)](docs/evidence/2026-12-16-excel-check-b5186f0.md)
+[![Excel evidence](https://img.shields.io/badge/Excel_evidence-recorded_4baa23d-2ea44f?style=for-the-badge)](docs/evidence/2026-12-19-excel-check-4baa23d.md)
 [![License](https://img.shields.io/badge/License-MIT-2ea44f?style=for-the-badge)](LICENSE)
 
 <br>
@@ -64,10 +64,15 @@
 <a id="status"></a>
 
 > [!IMPORTANT]
-> **Version 0.4.0 is a prototype**, tagged `v0.4.0`. It closes the
-> [v0.4.0 - Complete calculation engine](https://github.com/danielep71/K-FRTB-ASA/milestone/5)
+> **Version 0.5.0 is a prototype**, tagged `v0.5.0`. It closes the
+> [v0.5.0 - Guided workbook workflow](https://github.com/danielep71/K-FRTB-ASA/milestone/7)
 > milestone with its exit condition reached
-> ([closeout](docs/evidence/2026-12-17-v0.4.0-closeout.md), #586).
+> ([closeout](docs/evidence/2026-12-19-v0.5.0-closeout.md), #600): the outputs
+> say when they no longer match the workbook, the delivered settings can be
+> restored, the portfolio data can be cleared, and the flow of a user is
+> checked in desktop Excel. `v0.4.0` closed the
+> [v0.4.0 - Complete calculation engine](https://github.com/danielep71/K-FRTB-ASA/milestone/5)
+> milestone ([closeout](docs/evidence/2026-12-17-v0.4.0-closeout.md), #586).
 > It implements the standardized approach for market risk of the EU CRR3 in
 > Excel VBA, with parameters checked against the CRR text
 > ([differences from Basel](docs/crr3-differences.md)), and every output is
@@ -81,10 +86,9 @@
 > **Desktop Excel runs are recorded on one host**, from the first run on `323260b`
 > ([evidence](docs/evidence/2026-10-31-excel-run-323260b.md)) to the
 > unattended check `tools\Check-FRTB-Excel.cmd` (#274). The last recorded check
-> is on `b5186f0` of main, 37 of 37, with the securitizations and the CSV
-> staging sheets (#564)
-> ([evidence](docs/evidence/2026-12-16-excel-check-b5186f0.md)); the
-> [v0.4.0 closeout](docs/evidence/2026-12-17-v0.4.0-closeout.md#-evidence) lists
+> is on `4baa23d`, 43 of 43, the first with the flow of a user (#600)
+> ([evidence](docs/evidence/2026-12-19-excel-check-4baa23d.md)); the
+> [v0.5.0 closeout](docs/evidence/2026-12-19-v0.5.0-closeout.md#-evidence) lists
 > the checks of the milestone, and the tag records the full check of its own
 > commit. The [v0.4.0 release](https://github.com/danielep71/K-FRTB-ASA/releases/tag/v0.4.0) carries the
 > production workbook built on the tagged commit and its user manual. No result
@@ -138,8 +142,8 @@ need to **check** an FRTB-SA number:
 | Sensitivities-based method (SBM) | Prototype: GIRR, CSR non-securitization, CSR securitization not in and in the ACTP, equity, commodity, FX; delta, vega, curvature |
 | Default risk charge (DRC) | Prototype: non-securitizations; securitizations not in and in the ACTP |
 | Residual risk add-on (RRAO) | Prototype |
-| Independent benchmarks and runtime evidence | Python reference reconciled with the VBA run in LibreOffice; desktop Excel runs recorded on `323260b` ([evidence](docs/evidence/2026-10-31-excel-run-323260b.md)) `1badef1` ([evidence](docs/evidence/2026-11-12-excel-check-1badef1.md)) `308cbc6` ([evidence](docs/evidence/2026-11-15-excel-check-308cbc6.md)), `27eb55a` ([evidence](docs/evidence/2026-11-20-excel-check-27eb55a.md)) `a7fa207` ([evidence](docs/evidence/2026-11-20-excel-check-a7fa207.md)) `15bcf82` ([evidence](docs/evidence/2026-11-20-excel-check-15bcf82.md)), `6777292` ([evidence](docs/evidence/2026-11-26-excel-check-6777292.md)) `6b10581` ([evidence](docs/evidence/2026-11-28-excel-check-6b10581.md)), `425b49a` ([evidence](docs/evidence/2026-12-04-excel-check-425b49a.md)) `bc73dd9` ([evidence](docs/evidence/2026-12-06-excel-check-bc73dd9.md)), `92f6bc1` ([evidence](docs/evidence/2026-12-11-excel-check-92f6bc1.md)), `10734ba` ([evidence](docs/evidence/2026-12-14-excel-check-10734ba.md)) and `b5186f0` ([evidence](docs/evidence/2026-12-16-excel-check-b5186f0.md)) |
-| Excel round trip and evidence tooling | One-step recorder, read-only VBA export, source comparison and evidence validator; both round trips passed in Excel on `323260b`, `1badef1`, `308cbc6`, `27eb55a`, `a7fa207`, `15bcf82`, `6777292`, `6b10581`, `425b49a`, `bc73dd9`, `92f6bc1`, `10734ba` and `b5186f0` (#28, #30). The unattended check (#274) passed in Excel on `1badef1`, `308cbc6`, `27eb55a`, `a7fa207`, `6777292`, `6b10581`, `425b49a`, `bc73dd9`, `92f6bc1`, `10734ba` and `b5186f0` |
+| Independent benchmarks and runtime evidence | Python reference reconciled with the VBA run in LibreOffice; desktop Excel runs recorded on `323260b` ([evidence](docs/evidence/2026-10-31-excel-run-323260b.md)) `1badef1` ([evidence](docs/evidence/2026-11-12-excel-check-1badef1.md)) `308cbc6` ([evidence](docs/evidence/2026-11-15-excel-check-308cbc6.md)), `27eb55a` ([evidence](docs/evidence/2026-11-20-excel-check-27eb55a.md)) `a7fa207` ([evidence](docs/evidence/2026-11-20-excel-check-a7fa207.md)) `15bcf82` ([evidence](docs/evidence/2026-11-20-excel-check-15bcf82.md)), `6777292` ([evidence](docs/evidence/2026-11-26-excel-check-6777292.md)) `6b10581` ([evidence](docs/evidence/2026-11-28-excel-check-6b10581.md)), `425b49a` ([evidence](docs/evidence/2026-12-04-excel-check-425b49a.md)) `bc73dd9` ([evidence](docs/evidence/2026-12-06-excel-check-bc73dd9.md)), `92f6bc1` ([evidence](docs/evidence/2026-12-11-excel-check-92f6bc1.md)), `10734ba` ([evidence](docs/evidence/2026-12-14-excel-check-10734ba.md)), `b5186f0` ([evidence](docs/evidence/2026-12-16-excel-check-b5186f0.md)) and `4baa23d` ([evidence](docs/evidence/2026-12-19-excel-check-4baa23d.md)) |
+| Excel round trip and evidence tooling | One-step recorder, read-only VBA export, source comparison and evidence validator; both round trips passed in Excel on `323260b`, `1badef1`, `308cbc6`, `27eb55a`, `a7fa207`, `15bcf82`, `6777292`, `6b10581`, `425b49a`, `bc73dd9`, `92f6bc1`, `10734ba`, `b5186f0` and `4baa23d` (#28, #30). The unattended check (#274) passed in Excel on `1badef1`, `308cbc6`, `27eb55a`, `a7fa207`, `6777292`, `6b10581`, `425b49a`, `bc73dd9`, `92f6bc1`, `10734ba`, `b5186f0` and `4baa23d` |
 | Market risk and CVA method maps | Five diagrams in [`docs/assets/market-risk/`](docs/assets/market-risk/README.md) (#98, #102) |
 | Issue-only milestones | PR milestones removed automatically (#104) |
 
@@ -287,7 +291,7 @@ links a screenshot of every one of the 23 sheets.
 | Parameter spot check | The `P_*` sheets equal an independently typed list of the regulatory values |
 | VBA reconciliation | The VBA, run headless in LibreOffice, reproduces every output of the Python reference, with and without the settings, and logs every invalid row |
 | In-workbook regression | 76 items PASS |
-| Acceptance checks | `TEST_Acceptance` passes in LibreOffice; with its Excel-only checks, it passed in desktop Excel on `1badef1`, `308cbc6`, `27eb55a`, `a7fa207`, `6777292`, `6b10581`, `425b49a`, `bc73dd9`, `92f6bc1`, `10734ba` and `b5186f0` through `tools\Check-FRTB-Excel.cmd` |
+| Acceptance checks | `TEST_Acceptance` passes in LibreOffice; with its Excel-only checks, it passed in desktop Excel on `1badef1`, `308cbc6`, `27eb55a`, `a7fa207`, `6777292`, `6b10581`, `425b49a`, `bc73dd9`, `92f6bc1`, `10734ba`, `b5186f0` and `4baa23d` through `tools\Check-FRTB-Excel.cmd` |
 
 Static checks, runtime execution, independent numerical comparison and
 methodology review establish different things. The
@@ -299,7 +303,7 @@ what is **not** validated yet.
 ## ⚠️ Limitations
 
 - Desktop Excel runs are recorded on `323260b`, `1badef1`, `308cbc6`,
-  `27eb55a`, `a7fa207`, `15bcf82`, `6777292`, `6b10581`, `425b49a`, `bc73dd9`, `92f6bc1`, `10734ba` and `b5186f0`, on one host. Changes after `b5186f0`, other Excel
+  `27eb55a`, `a7fa207`, `15bcf82`, `6777292`, `6b10581`, `425b49a`, `bc73dd9`, `92f6bc1`, `10734ba`, `b5186f0` and `4baa23d`, on one host. Changes after `4baa23d`, other Excel
   versions and other regional settings
   are untested in Excel, and LibreOffice's VBA support is not Excel's.
 - Securitization DRC positions go on `In_DRC_SEC`, never on `In_DRC`, and
