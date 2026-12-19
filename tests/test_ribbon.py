@@ -24,7 +24,7 @@ PWSH = os.environ.get("PWSH") or shutil.which("pwsh")
 CALLBACK_ATTRIBUTES = ("onLoad", "onAction", "getEnabled", "getPressed", "getVisible")
 ICON_DIR = REPO_ROOT / "src" / "ribbon" / "icons"
 ICONS = {"btnRun": "run", "btnValidate": "validate", "btnClear": "clear", "btnSample": "sample",
-         "btnClearInputs": "clearinputs", "btnReset": "reset",
+         "btnClearInputs": "clearinputs", "btnClearPortfolio": "clearportfolio", "btnReset": "reset",
          "mnuImport": "import", "btnValidateStaging": "validatestaging", "btnCommitImport": "commit",
          "mnuTemplates": "templates",
          "btnExport": "export", "btnTest": "test", "tglNav": "nav", "mnuGoTo": "goto"}
@@ -66,7 +66,8 @@ def test_the_part_is_valid_and_every_control_has_a_screen_tip():
     assert root.tag == f"{NS}customUI"
     assert root.get("onLoad") == "Ribbon_OnLoad"
     found = controls()
-    assert [c.get("id") for c in found] == ["btnRun", "btnValidate", "btnClear", "btnSample", "btnClearInputs", "btnReset",
+    assert [c.get("id") for c in found] == ["btnRun", "btnValidate", "btnClear", "btnSample", "btnClearInputs",
+                                             "btnClearPortfolio", "btnReset",
                                              "btnValidateStaging", "btnCommitImport", "btnExport", "btnTest", "tglNav"]
     for control in [*found, *root.iter(f"{NS}menu")]:
         assert control.get("screentip") and control.get("supertip"), control.get("id")

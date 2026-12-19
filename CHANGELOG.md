@@ -17,12 +17,22 @@ Unreleased describe integrated work, not a published version.
   code of the workbook module from `src/document/ThisWorkbook.cls`, and the export comparison
   requires that code in the workbook module and none in the sheet modules. The exporter records
   the name of the workbook module in `export-manifest.json`, which the comparison reads.
+- Clear portfolio data (#599), a command of the ribbon's Data group, empties after a confirmation
+  every place where the workbook keeps rows of the portfolio: the six input sheets, the six
+  `Import_` sheets with the file name, time, count and fingerprints of their block, a CSV file
+  still read in memory, the `Actual`, `AbsDiff` and `Status` columns of `Test_Expected` and the
+  outputs and `Log`; the settings and the parameters stay. The workbook guide has a section,
+  Portfolio data in the workbook, that lists every place, inside the workbook and in the files it
+  writes, that can hold such data and how to pass on a workbook without it; `SECURITY.md` and the
+  issue forms point to it.
 - The user manual of 0.4.0, in pandoc Markdown, for someone who receives only the released
   workbook ([`docs/user-manual/v0.4.0/`](docs/user-manual/v0.4.0/README.md), #590). Its PDF is
   attached to the 0.4.0 release with a checksum file of its own; the tag does not hold it.
 
 ### Changed
 
+- Clear inputs asks with Cancel as the default button, as Reset parameters does (#599). The
+  export procedure's description names the seven sheets it copies.
 - The documents name the published v0.4.0 release, with its workbook, its checksum and its user
   manual: the current stage of `RELEASING.md`, whose release step now describes the assets and
   the rule that a published asset is never replaced, `docs/SCOPE.md`, the README status and a

@@ -57,8 +57,9 @@ Option Explicit
 '   the output sheets; M_Setup for the
 '   navigation toggle of
 '   the ribbon (SetNavigationVisible) and for the commands on the input sheets
-'   (LoadSampleData, ClearInputData); CORE_CsvReader to read a CSV input file;
-'   CORE_Staging to stage it, to validate the staged rows and to commit them.
+'   (LoadSampleData, ClearInputData, ClearTestActuals); CORE_CsvReader to read a
+'   CSV input file; CORE_Staging to stage it, to validate the staged rows, to
+'   commit them and to empty the Import_ sheets.
 '
 ' NOTES
 '   The module also runs in LibreOffice Calc with VBA support for the automated
@@ -68,9 +69,12 @@ Option Explicit
 ' PUBLIC SURFACE
 '   RunFRTB, RunFRTB_Silent, ClearOutputs, LastRunStatus, OutSummaryValue.
 '   ValidateInputs, ValidateInputs_Silent: read and validate the inputs without
-'   calculating. LoadSampleDataAsked, ClearInputsAsked, ResetParametersAsked: the
-'   three commands that overwrite or delete data, after a confirmation. ClearInputs:
-'   empties the input sheets and the outputs without a dialog. ExportResults, ExportResultsTo: the outputs in a
+'   calculating. LoadSampleDataAsked, ClearInputsAsked, ClearPortfolioDataAsked,
+'   ResetParametersAsked: the four commands that overwrite or delete data, after a
+'   confirmation. ClearInputs: empties the input sheets and the outputs without a
+'   dialog. ClearPortfolioData: empties every place that holds data of the portfolio
+'   (the input and Import_ sheets, the outputs, Log and the comparison on
+'   Test_Expected) without a dialog (#599). ExportResults, ExportResultsTo: the outputs in a
 '   new workbook. GoToSheet: activate a sheet.
 '   ReadCsv_Silent: reads a CSV input file with CORE_CsvReader and returns the
 '   outcome as one text, without a dialog.
@@ -87,7 +91,7 @@ Option Explicit
 '   staged rows, all or nothing, without a dialog. CommitStaging: the same, after a
 '   confirmation.
 '   Ribbon_OnLoad, Ribbon_Run, Ribbon_Validate, Ribbon_Clear, Ribbon_LoadSample,
-'   Ribbon_ClearInputs, Ribbon_ResetParams, Ribbon_Export, Ribbon_Test, Ribbon_IsIdle, Ribbon_ToggleNav,
+'   Ribbon_ClearInputs, Ribbon_ClearPortfolio, Ribbon_ResetParams, Ribbon_Export, Ribbon_Test, Ribbon_IsIdle, Ribbon_ToggleNav,
 '   Ribbon_GoTo, Ribbon_ImportCsv, Ribbon_ValidateStaging, Ribbon_CommitImport,
 '   Ribbon_CanValidateStaging, Ribbon_CanCommit, Ribbon_Template,
 '   Ribbon_NavShown, Ribbon_HasRegressionTest: the callbacks of the FRTB-ASA ribbon tab
@@ -128,7 +132,7 @@ Option Explicit
 '   yet.
 '
 ' UPDATED
-'   2026-12-17
+'   2026-12-19
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1180,6 +1184,50 @@ Public Sub Ribbon_ClearInputs(ByVal control As Object)
 
 End Sub
 
+Public Sub Ribbon_ClearPortfolio(ByVal control As Object)
+
+'
+'------------------------------------------------------------------------------
+'                         RIBBON: CLEAR PORTFOLIO DATA
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Ribbon callback of the Clear portfolio data command.
+'
+' WHY THIS EXISTS
+'   The FRTB-ASA ribbon tab (src/ribbon/customUI14.xml, docs/ribbon.md) calls
+'   this procedure by name; it holds no logic.
+'
+' INPUTS
+'   control, ribbon, returnedVal and pressed are the arguments the ribbon
+'   passes.
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Calls ClearPortfolioDataAsked.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   See the module header.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-19
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' CALLBACK
+'------------------------------------------------------------------------------
+    'Do what the command asks
+        ClearPortfolioDataAsked
+
+End Sub
+
 Public Sub Ribbon_ResetParams(ByVal control As Object)
 
 '
@@ -1941,7 +1989,7 @@ Public Sub ClearInputsAsked()
 '
 ' WHY THIS EXISTS
 '   The command deletes what a person may have typed, so the ribbon asks first, as
-'   Load sample data does (#516).
+'   Load sample data does (#516), with Cancel as the default button (#599).
 '
 ' INPUTS
 '   None
@@ -1962,7 +2010,7 @@ Public Sub ClearInputsAsked()
 '   None
 '
 ' UPDATED
-'   2026-12-14
+'   2026-12-19
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1973,8 +2021,138 @@ Public Sub ClearInputsAsked()
 '------------------------------------------------------------------------------
 ' ASK AND RUN
 '------------------------------------------------------------------------------
-    'Ask first: vbOKCancel + vbExclamation, and 1 is vbOK
-        If MsgBox("Clear inputs deletes every row of the six input sheets and empties the outputs. Continue?", 49, APP_NAME) = 1 Then ClearInputs
+    'Ask first: vbOKCancel + vbExclamation + vbDefaultButton2, so Cancel is the default, and 1 is vbOK (#599)
+        If MsgBox("Clear inputs deletes every row of the six input sheets and empties the outputs. Continue?", 305, APP_NAME) = 1 Then ClearInputs
+
+End Sub
+
+Public Sub ClearPortfolioData()
+
+'
+'------------------------------------------------------------------------------
+'                 REMOVE EVERY ROW OF THE PORTFOLIO FROM THE WORKBOOK
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Empties every place where the workbook keeps data of the portfolio, without a
+'   dialog: the six input sheets, the six Import_ sheets, the outputs, Log and the
+'   comparison of the regression test on Test_Expected.
+'
+' WHY THIS EXISTS
+'   A workbook that holds a bank's own sensitivities is confidential. Before it is
+'   passed on, or sent with a question, one command leaves none of them (#599).
+'   Clear inputs keeps the Import_ sheets, so that a staged file can still be
+'   committed.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Empties the input sheets (ClearInputData), every Import_ sheet with its file
+'   name, time, count and fingerprints (ClearStaging), the records of a CSV file
+'   still in memory (ClearCsvResult) and the Actual, AbsDiff and Status columns of
+'   Test_Expected with its result line (ClearTestActuals), then the output sheets
+'   and Log (ExecuteClear), which leaves the state of the outputs NONE. The
+'   settings of Control and the P_ sheets are not touched.
+'
+' ERROR POLICY
+'   Raises what ClearInputData, ClearStaging, ClearTestActuals and ExecuteClear
+'   raise; what was emptied before the error stays empty.
+'
+' DEPENDENCIES
+'   ClearInputData, ClearTestActuals (M_Setup); ClearStaging (CORE_Staging);
+'   ClearCsvResult (CORE_CsvReader); CSV_KINDS, CSV_LIST_SEPARATOR (CORE_CsvSchema);
+'   ExecuteClear.
+'
+' NOTES
+'   The files the workbook wrote or read, such as an export of the results or a
+'   CSV file, are outside it and stay where they are (workbook guide, Portfolio
+'   data in the workbook).
+'
+' UPDATED
+'   2026-12-19
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.ClearPortfolioData"
+
+    Dim Kinds                   As Variant      'Kinds of CSV file, one Import_ sheet each
+    Dim KindIndex               As Long         'Index in Kinds
+
+'------------------------------------------------------------------------------
+' CLEAR
+'------------------------------------------------------------------------------
+    'Empty the data rows of the six input sheets
+        ClearInputData
+    'Empty every Import_ sheet and free the records of a file still in memory
+        Kinds = Split(CSV_KINDS, CSV_LIST_SEPARATOR)
+        For KindIndex = LBound(Kinds) To UBound(Kinds)
+            ClearStaging CStr(Kinds(KindIndex))
+        Next KindIndex
+        ClearCsvResult
+    'Write Test_Expected again without the comparison of the last regression test
+        ClearTestActuals
+    'Empty the output sheets and the Log
+        ExecuteClear
+    'The Import_ sheets are empty: the ribbon asks again which commands can run
+        On Error Resume Next
+        If Not mRibbon Is Nothing Then mRibbon.Invalidate
+        On Error GoTo 0
+
+End Sub
+
+Public Sub ClearPortfolioDataAsked()
+
+'
+'------------------------------------------------------------------------------
+'                REMOVE THE PORTFOLIO DATA AFTER A CONFIRMATION
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Runs ClearPortfolioData after the person confirms.
+'
+' WHY THIS EXISTS
+'   The command deletes rows that may not be kept anywhere else, so the ribbon
+'   asks first, with Cancel as the default button (#599).
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Asks for a confirmation that names what is deleted and what stays, and runs
+'   ClearPortfolioData when it is given.
+'
+' ERROR POLICY
+'   Raises what ClearPortfolioData raises.
+'
+' DEPENDENCIES
+'   ClearPortfolioData, APP_NAME.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-19
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.ClearPortfolioDataAsked"
+
+'------------------------------------------------------------------------------
+' ASK AND RUN
+'------------------------------------------------------------------------------
+    'Ask first: vbOKCancel + vbExclamation + vbDefaultButton2, so Cancel is the default, and 1 is vbOK
+        If MsgBox("Clear portfolio data deletes every row of the six input sheets and of the six Import_ sheets, " & _
+            "empties the outputs and Log, and removes the last regression test from Test_Expected. " & _
+            "The settings and the parameters stay. Continue?", 305, APP_NAME) = 1 Then ClearPortfolioData
 
 End Sub
 
@@ -2123,7 +2301,7 @@ Public Function ExportResultsTo(ByVal path As String) As String
 '   The path on success, an empty text on failure; mLastExport holds the error.
 '
 ' BEHAVIOR
-'   Opens a new workbook and, for each of the six sheets, copies the cells from column
+'   Opens a new workbook and, for each of the seven sheets, copies the cells from column
 '   B to the last used cell: the formats and the column widths, then the values, so no
 '   shape, button or link of the navigation bar comes along, and a text that looks
 '   like a number lands in a text cell and stays text. Removes the sheets the new
@@ -2140,7 +2318,7 @@ Public Function ExportResultsTo(ByVal path As String) As String
 '   Excel only. -4122 is xlPasteFormats and 8 xlPasteColumnWidths.
 '
 ' UPDATED
-'   2026-12-04
+'   2026-12-19
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------

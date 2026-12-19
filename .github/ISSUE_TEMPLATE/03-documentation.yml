@@ -18,6 +18,9 @@ body:
 
         Documentation must match the code, the recorded decisions and the cited CRR texts. I set the milestone and confirm the priority (`P3` by default).
 
+        > [!NOTE]
+        > No real portfolio data: to attach a workbook, run **Clear portfolio data** in a copy first, as [portfolio data in the workbook](https://github.com/danielep71/K-FRTB-ASA/blob/main/docs/workbook-guide.md#portfolio-data-in-the-workbook) describes.
+
   - type: input
     id: location
     attributes:
