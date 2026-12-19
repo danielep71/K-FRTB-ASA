@@ -663,9 +663,10 @@ including one updated from a downloads folder.
    own Export and closes the workbook without saving. It then checks that the
    workbook's SHA-256 has not changed and writes `export-manifest.json`. The
    manifest records the SHA-256 of the workbook and of every exported file,
-   and the type of every component: the comparison takes a document module
-   (type 100) from it, because the export of `ThisWorkbook` and the sheets
-   carries no `VB_Base` line.
+   the type of every component and the name of the workbook module: the
+   comparison takes a document module (type 100) and the workbook module from
+   it, because the export of `ThisWorkbook` and the sheets carries no
+   `VB_Base` line.
 3. Compare the export with the source of that commit, on any machine with
    Python and the checkout:
 
@@ -685,8 +686,10 @@ including one updated from a downloads folder.
    * The sheet modules must hold no code beyond `Option` lines. The workbook
      module (`ThisWorkbook`, whose name Excel localizes) must hold the code of
      `src/document/ThisWorkbook.cls` at that commit, compared without `Option`
-     and blank lines; exactly one document module may hold it (#596). A commit
-     without that file expects no code in any document module.
+     and blank lines (#596). The manifest names that module; the same code in
+     a sheet module fails, because there it never handles a workbook event,
+     and so does an export whose manifest does not name the workbook module.
+     A commit without that file expects no code in any document module.
    * With `--workbook`, the export must match its manifest and the workbook's
      bytes: the binding is `VERIFIED`. A changed file or another workbook
      gives `FAIL`; an export without a manifest stays `UNVERIFIED`.

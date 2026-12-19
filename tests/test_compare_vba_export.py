@@ -14,6 +14,7 @@ import subprocess
 import zipfile
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -97,16 +98,18 @@ def workbook(folder, name, project=b"vba project"):
     return path
 
 
-def write_manifest(folder, book, types=None):
+def write_manifest(folder, book, types=None, module=None):
     components = [{"name": tool.parse(path.read_bytes(), path.name).name, "file": path.name,
                    "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
                   for path in sorted(folder.iterdir()) if path.suffix in tool.SUFFIXES]
     for item in components:
         if types and item["file"] in types:
             item["type"] = types[item["file"]]
-    record = {"format": tool.EXPORT_FORMAT,
+    record: dict[str, Any] = {"format": tool.EXPORT_FORMAT,
               "workbook": {"file": book.name, "sha256": hashlib.sha256(book.read_bytes()).hexdigest()},
               "components": components}
+    if module is not None:
+        record["workbook"]["module"] = module
     (folder / tool.EXPORT_MANIFEST).write_text(json.dumps(record, indent=2), encoding="utf-8")
 
 
@@ -178,14 +181,14 @@ def test_a_document_module_with_code_fails(export):
     code, output = run_tool(folder, "production")
     assert code == 1, output
     assert "document module ThisWorkbook (ThisWorkbook.cls) holds code that is not in the source" in output
-    assert f"no document module holds the code of {tool.WORKBOOK_CODE}" in output
+    assert f"the workbook module does not hold the code of {tool.WORKBOOK_CODE}" in output
 
 
 def test_a_workbook_module_without_its_code_fails(export):
     folder = export("production", THIS_WORKBOOK + b"Option Explicit\r\n\r\n")
     code, output = run_tool(folder, "production")
     assert code == 1, output
-    assert f"no document module holds the code of {tool.WORKBOOK_CODE}" in output
+    assert f"the workbook module does not hold the code of {tool.WORKBOOK_CODE}" in output
 
 
 def test_the_workbook_code_is_compared_without_option_blank_lines_and_case(export):
@@ -209,6 +212,59 @@ def test_the_workbook_code_twice_fails(export):
     code, output = run_tool(folder, "production")
     assert code == 1, output
     assert f"holds the code of {tool.WORKBOOK_CODE} a second time" in output
+
+
+def exported_document(name, code=b""):
+    """A document module as the VBE's Export writes it: no VB_Base line."""
+    return SHEET1.replace(b'"Sheet1"', f'"{name}"'.encode()) + code
+
+
+def workbook_code_only():
+    return source(tool.WORKBOOK_CODE).replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+
+
+def test_the_workbook_code_in_a_sheet_module_fails(export, tmp_path):
+    # In a sheet module Workbook_SheetActivate is an ordinary procedure and never runs
+    folder = export("production", exported_document("ThisWorkbook"))
+    (folder / "Sheet1.cls").write_bytes(exported_document("Sheet1", workbook_code_only()))
+    book = workbook(tmp_path, "K-FRTB-ASA.xlsm")
+    write_manifest(folder, book, {"ThisWorkbook.cls": 100, "Sheet1.cls": 100}, module="ThisWorkbook")
+    code, output = run_tool(folder, "production", "--workbook", str(book))
+    assert code == 1, output
+    assert (f"document module Sheet1 (Sheet1.cls) holds the code of {tool.WORKBOOK_CODE} "
+            "but is not the workbook module, so its events never run") in output
+    assert f"the workbook module does not hold the code of {tool.WORKBOOK_CODE}" in output
+
+
+@pytest.mark.parametrize("name", ["ThisWorkbook", "DieseArbeitsmappe"])
+def test_the_manifest_names_the_workbook_module_of_an_export_without_vb_base(export, tmp_path, name):
+    folder = export("production", None)
+    (folder / f"{name}.cls").write_bytes(exported_document(name, workbook_code_only()))
+    (folder / "Sheet1.cls").write_bytes(exported_document("Sheet1", b"Option Explicit\r\n"))
+    book = workbook(tmp_path, "K-FRTB-ASA.xlsm")
+    write_manifest(folder, book, {f"{name}.cls": 100, "Sheet1.cls": 100}, module=name)
+    code, output = run_tool(folder, "production", "--workbook", str(book))
+    assert code == 0, output
+    assert "RESULT=PASS" in output and "binding=VERIFIED" in output
+
+
+def test_an_export_that_does_not_name_the_workbook_module_fails(export, tmp_path):
+    folder = export("production", None)
+    (folder / "ThisWorkbook.cls").write_bytes(exported_document("ThisWorkbook", workbook_code_only()))
+    book = workbook(tmp_path, "K-FRTB-ASA.xlsm")
+    write_manifest(folder, book, {"ThisWorkbook.cls": 100})
+    code, output = run_tool(folder, "production", "--workbook", str(book))
+    assert code == 1, output
+    assert "the export does not name the workbook module" in output
+
+
+def test_a_workbook_module_that_is_not_a_name_fails_the_binding(export, tmp_path):
+    folder = export("development")
+    book = workbook(tmp_path, "K-FRTB-ASA.xlsm")
+    write_manifest(folder, book, {"ThisWorkbook.cls": 100}, module=7)
+    code, output = run_tool(folder, "development", "--workbook", str(book))
+    assert code == 1, output
+    assert "workbook.module is not a component name" in output
 
 
 def test_a_commit_without_workbook_code_expects_none():
@@ -360,6 +416,9 @@ def test_exporter_writes_the_format_and_manifest_the_tool_reads():
     assert "The workbook changed while it was exported" in script
     # The manifest records each component's type, which marks a document module.
     assert "type   = [int]$component.Type" in script
+    # The manifest names the workbook module, which alone may hold the workbook code (#596).
+    assert "$workbookModule = Get-WorkbookModuleName -Workbook $workbook" in script
+    assert "$workbookRecord['module'] = $workbookModule" in script
 
 
 @pytest.mark.skipif(not (os.environ.get("PWSH") or shutil.which("pwsh")), reason="PowerShell 7 (pwsh) is not installed")

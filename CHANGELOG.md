@@ -15,7 +15,8 @@ Unreleased describe integrated work, not a published version.
   that are out of date. Descriptions and references of the tables are not part of it.
   Showing `Results` or `Out_Summary` checks it too: the build and the synchronization write the
   code of the workbook module from `src/document/ThisWorkbook.cls`, and the export comparison
-  requires that code in the workbook module and none in the sheet modules.
+  requires that code in the workbook module and none in the sheet modules. The exporter records
+  the name of the workbook module in `export-manifest.json`, which the comparison reads.
 - The user manual of 0.4.0, in pandoc Markdown, for someone who receives only the released
   workbook ([`docs/user-manual/v0.4.0/`](docs/user-manual/v0.4.0/README.md), #590). Its PDF is
   attached to the 0.4.0 release with a checksum file of its own; the tag does not hold it.

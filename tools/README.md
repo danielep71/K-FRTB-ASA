@@ -12,7 +12,7 @@ prototype, milestone v0.2.0 (issue #20). None of them holds calculation logic.
 | `Sync-FRTB-VBA.cmd`, `Sync-FRTB-VBA-Downloads.cmd` | Launchers for `Sync-FRTB-VBA.ps1`. `Sync-FRTB-VBA.cmd` with a workbook (dropped or given, and `P` or `D` as the second argument, or asked) synchronizes it from the checkout; double-clicked, it builds a fresh development workbook from the template as `test-results\K-FRTB-ASA-Development.xlsm`. `Sync-FRTB-VBA-Downloads.cmd` takes a folder that defaults to `%USERPROFILE%\Downloads` |
 | `Verify-FRTB-Branch.cmd` | Launcher for `Check-FRTB-Excel.ps1`: takes the branch and `smoke` or `quick` as arguments or asks for them, checks the branch out and runs the unattended Excel check, full, quick or smoke |
 | `Check-FRTB-Excel-Smoke.cmd` | Launcher for the smoke Excel check, with nobody at the keyboard: no prompt, no wait for a key, the exit code of the check; a second argument names the checks to run |
-| `Export-FRTB-VBA.ps1` | Exports every VBA component of a workbook, read-only and with macros disabled, to an empty folder with `export-manifest.json` (workbook and file SHA-256, component types) |
+| `Export-FRTB-VBA.ps1` | Exports every VBA component of a workbook, read-only and with macros disabled, to an empty folder with `export-manifest.json` (workbook and file SHA-256, component types, the workbook module) |
 | `compare_vba_export.py` | Compares an export with the source of a commit, read from Git, and checks its binding to the workbook; never runs Excel |
 | `build_template.py` | Rebuilds (or `--check`s) the macro-free template `src/workbook/FRTB_Template.xlsx` headless in LibreOffice |
 | `lo_runner.py` | Runs the VBA modules headless in LibreOffice Calc and saves the result as `.xlsx` |

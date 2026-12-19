@@ -35,12 +35,12 @@ foreach ($a in $ast.FindAll({ param($n) $n -is [System.Management.Automation.Lan
 needs_pwsh = pytest.mark.skipif(not PWSH, reason="PowerShell 7 (pwsh) is not installed")
 
 
-def run_pwsh(tmp_path, body):
+def run_pwsh(tmp_path, body, script=SCRIPT):
     """Run body after the loader; body writes a JSON result to $env:RESULT."""
     result = tmp_path / "result.json"
     completed = subprocess.run(
         [str(PWSH), "-NoProfile", "-NonInteractive", "-Command", LOADER + body],
-        env={**os.environ, "SYNC_SCRIPT": str(SCRIPT), "RESULT": str(result)},
+        env={**os.environ, "SYNC_SCRIPT": str(script), "RESULT": str(result)},
         capture_output=True,
         text=True,
         timeout=120,
@@ -348,6 +348,29 @@ def test_a_workbook_module_that_cannot_be_found_stops(tmp_path):
         "ConvertTo-Json -InputObject @{ message = $m } | Set-Content -LiteralPath $env:RESULT",
     )
     assert "Cannot find the workbook module" in result["message"]
+
+
+EXPORT_SCRIPT = REPO_ROOT / "tools" / "Export-FRTB-VBA.ps1"
+
+
+@needs_pwsh
+@pytest.mark.parametrize(("code_name", "module", "expected"),
+                         [("ThisWorkbook", "ThisWorkbook", "ThisWorkbook"),
+                          ("QuestaCartellaDiLavoro", "QuestaCartellaDiLavoro", "QuestaCartellaDiLavoro"),
+                          ("", "DieseArbeitsmappe", "DieseArbeitsmappe"),
+                          ("Missing", "ThisWorkbook", None)],
+                         ids=["english", "localized", "code name not yet set", "not found"])
+def test_the_export_names_the_workbook_module_it_finds(tmp_path, code_name, module, expected):
+    # The comparison requires the workbook code in this module and nowhere else (#596)
+    result = run_pwsh(
+        tmp_path,
+        FAKE_WORKBOOK
+        + f"$book = New-Workbook '{code_name}' '{module}'\n"
+        "$name = Get-WorkbookModuleName -Workbook $book 3>$null\n"
+        "ConvertTo-Json -InputObject @{ name = $name } | Set-Content -LiteralPath $env:RESULT",
+        script=EXPORT_SCRIPT,
+    )
+    assert result["name"] == expected
 
 
 def function_text(path, name):
