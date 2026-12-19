@@ -29,8 +29,9 @@ with a failed check, on
 `bc73dd9` ([record](evidence/2026-12-06-excel-check-bc73dd9.md)), on
 `92f6bc1` ([record](evidence/2026-12-11-excel-check-92f6bc1.md)), on
 `10734ba` ([record](evidence/2026-12-14-excel-check-10734ba.md)), the first of
-the EU CRR3 engine, and on `b5186f0` ([record](evidence/2026-12-16-excel-check-b5186f0.md)),
-the first with the securitizations.
+the EU CRR3 engine, on `b5186f0` ([record](evidence/2026-12-16-excel-check-b5186f0.md)),
+the first with the securitizations, and on `4baa23d`
+([record](evidence/2026-12-19-excel-check-4baa23d.md)), the first with the flow of a user.
 
 > [!IMPORTANT]
 > The validator never runs Excel. It checks three things:
@@ -161,7 +162,8 @@ on `425b49a` ([record](evidence/2026-12-04-excel-check-425b49a.md)), 35 of 35 on
 ([record](evidence/2026-12-06-excel-check-bc73dd9.md)) and 37 of 37, through the self-hosted
 runner, on `92f6bc1` ([record](evidence/2026-12-11-excel-check-92f6bc1.md)), on `10734ba`
 ([record](evidence/2026-12-14-excel-check-10734ba.md)) and on `b5186f0`
-([record](evidence/2026-12-16-excel-check-b5186f0.md)). It needs what the
+([record](evidence/2026-12-16-excel-check-b5186f0.md)), and 43 of 43 on `4baa23d`
+([record](evidence/2026-12-19-excel-check-4baa23d.md)). It needs what the
 recorded run needs. It asks at most two questions, at the start:
 * whether to turn on the VBA project access, when it is off; if you agree,
   it stays on after the run, and the evidence records the change;

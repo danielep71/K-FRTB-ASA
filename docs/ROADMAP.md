@@ -25,7 +25,7 @@ keep the names in effect when they were written.
 | ✅ v0.2.0 - ASA prototype | Consolidate the existing prototype: SBM for the five implemented risk classes, non-securitization DRC and RRAO | Excel build and run documented, sample reconciliation, source round trip verified and limits stated explicitly |
 | ✅ v0.3.0 - Regulatory baseline and certification scope | Fix exactly what will be certified: standard and version, any CRR profile, included products, exclusions and interpretations | Approved requirement → source → formula → parameter → test matrix; the methodology decisions the scope needs are resolved; the meaning of certification, the validator's role, the target platform and the supported Excel environments are recorded. Closed December 11, 2026 and tagged `v0.3.0` without this condition ([closeout](evidence/2026-12-11-v0.3.0-closeout.md)) |
 | ✅ v0.4.0 - Complete calculation engine | Complete and correct the engine for the approved scope, progressively separating calculation from worksheet access | Every included requirement implemented with independently derived expected values, input/output contracts defined and no known calculation defect open. Closed December 17, 2026 and tagged `v0.4.0` with this condition reached ([closeout](evidence/2026-12-17-v0.4.0-closeout.md)) |
-| 🗂️ v0.5.0 - Guided workbook workflow | Guided workbook use: inputs, parameters, default restore, run, diagnostics and results | Full flow verified in Excel; understandable errors, no stale results, safe application state and documented handling of confidential portfolio data |
+| ✅ v0.5.0 - Guided workbook workflow | Guided workbook use: inputs, parameters, default restore, run, diagnostics and results | Full flow verified in Excel; understandable errors, no stale results, safe application state and documented handling of confidential portfolio data. Closed December 19, 2026 and tagged `v0.5.0` with this condition reached ([closeout](evidence/2026-12-19-v0.5.0-closeout.md)) |
 | 🔍 v0.6.0 - Independent validation | Validate formulas, parameters and results through a review independent of the implementation | Intermediate and final results reconciled, official cases where available, independently derived cases, and anomalies resolved or formally excluded from scope |
 | 🛡️ v0.7.0 - Operational hardening | Robustness, performance and compatibility on the supported Excel environments | Malformed inputs, representative portfolios, repeated runs, error recovery and agreed run times all pass |
 | 📑 v0.8.0 - COREP reporting templates | Fill the COREP templates of the alternative standardized approach from the outputs of the certified engine | The templates in scope and their version identified; every cell mapped to an output and a source; the workbook fills them, checked against independently derived expected values and verified in Excel |
@@ -240,3 +240,9 @@ validation and commit), comes forward from v0.5.0: its issues
 [#529](https://github.com/danielep71/K-FRTB-ASA/issues/529)) stay in that
 milestone, and I approved on the same day that their pull requests target
 `release/v0.4.0`, so that there is still one integration branch.
+
+I closed v0.5.0 on December 19, 2026, eight weeks before its due date, with
+its exit condition reached: the full Excel check on `4baa23d` passed 43 of 43
+with the flow of a user, from the sample to the cleared portfolio data
+([closeout record](evidence/2026-12-19-v0.5.0-closeout.md), #600). The tag
+`v0.5.0` follows the integration of `release/v0.5.0` into `main`.

@@ -13,9 +13,17 @@ version.
 
 ## 📍 Current stage
 
-**v0.4.0 is the latest tagged version.** The annotated tag `v0.4.0` goes on
+**v0.5.0 is the latest tagged version.** The annotated tag `v0.5.0` goes on
 the main commit that integrates its closeout, once that commit is validated
-with the full Excel check ([closeout](docs/evidence/2026-12-17-v0.4.0-closeout.md), #586).
+with the full Excel check ([closeout](docs/evidence/2026-12-19-v0.5.0-closeout.md), #600).
+It is a prototype on the EU CRR3 profile, and its milestone, v0.5.0 - Guided
+workbook workflow, closed with its roadmap exit condition reached. No GitHub
+release or workbook is published for it; the v0.4.0 release below stays the
+published one.
+
+**v0.4.0 is the second tagged version.** The annotated tag `v0.4.0` is on
+the main commit that integrates its closeout, validated with the full Excel
+check ([closeout](docs/evidence/2026-12-17-v0.4.0-closeout.md), #586).
 It is a prototype on the EU CRR3 profile, and its milestone, v0.4.0 -
 Complete calculation engine, closed with its roadmap exit condition reached.
 Its changelog section also holds the work of v0.5.0 and v0.7.0 done ahead of

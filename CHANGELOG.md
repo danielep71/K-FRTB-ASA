@@ -5,8 +5,22 @@ Unreleased describe integrated work, not a published version.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-19
+
+The third tagged version. It closes v0.5.0 - Guided workbook workflow: the state of the outputs,
+which says when a result no longer matches the workbook, the restore of the delivered settings,
+the command that clears the portfolio data and the guide to where the workbook keeps it, a
+production workbook without the regression test, a cover sheet that opens the workbook, and the
+flow of a user checked in desktop Excel as one sequence. The CSV import and the table of
+currencies of this milestone were done ahead of plan and are already in `[0.4.0]`
+([closeout record](docs/evidence/2026-12-19-v0.5.0-closeout.md), #600).
+
 ### Added
 
+- The closeout record of v0.5.0 - Guided workbook workflow
+  ([`docs/evidence/2026-12-19-v0.5.0-closeout.md`](docs/evidence/2026-12-19-v0.5.0-closeout.md),
+  #600): it reconciles the milestone's issues, lists the Excel and hosted evidence, and states the
+  exit condition of the roadmap.
 - The Excel check follows the flow of a user as one sequence (#600), as the stage `USER_FLOW`: load
   the sample and run, change a parameter and run, restore the delivered values, import, validate and
   commit the example files and run, change an input, a run that fails and a commit that is refused,
@@ -49,6 +63,8 @@ Unreleased describe integrated work, not a published version.
 
 ### Changed
 
+- The workbook reports version `0.5.0` (`APP_VERSION`, the cover, the README sheet, the Log start
+  lines and the preview image), the version of the tag (#600).
 - Clear inputs asks with Cancel as the default button, as Reset parameters does (#599). The
   export procedure's description names the seven sheets it copies.
 - The documents name the published v0.4.0 release, with its workbook, its checksum and its user
@@ -112,6 +128,10 @@ Unreleased describe integrated work, not a published version.
   `Out_RiskClass` and `Out_Buckets`, counts twenty-one rows on `Results` and sixty-three on
   `Out_RiskClass`, and gives `TOTAL_BEFORE_MULTIPLIER` as the SBM after its multiplier plus the
   whole `DRC` plus `RRAO`, as the code computes it (#592).
+
+v0.5.0 is a prototype. Its LibreOffice reconciliation with the independent reference and its
+desktop Excel checks on one host are recorded; the tag publishes no workbook, and regulatory
+certification is not claimed.
 
 ## [0.4.0] - 2026-12-17
 
