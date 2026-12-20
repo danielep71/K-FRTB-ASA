@@ -210,11 +210,13 @@ def test_the_commands_that_change_the_workbook_show_the_state_of_the_outputs(nam
     assert statements(procedure("M_Main", name))[-1] == "RefreshOutputsState"
 
 
-def test_an_output_sheet_shown_checks_the_state_and_nothing_else() -> None:
+def test_an_output_sheet_shown_checks_the_state_and_calculates_the_cover() -> None:
     # Workbook_SheetActivate calls it on every sheet; it must not raise and acts on the three that
-    # show the state (#596), Cover included (#611)
+    # show the state (#596), Cover included (#611). Cover is then calculated, since with manual
+    # calculation a change on Control that keeps the state would not reach it (#600)
     assert statements(procedure("M_Main", "OutputSheetShown")) == [
         "On Error Resume Next",
         "If sheetName = SH_RESULTS Or sheetName = SH_OUT_SUMMARY Or sheetName = SH_COVER Then RefreshOutputsState",
+        "If sheetName = SH_COVER Then GetSheet(SH_COVER).Calculate",
         "On Error GoTo 0",
     ]

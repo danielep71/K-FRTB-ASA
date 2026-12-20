@@ -1502,15 +1502,6 @@ def test_setting_the_macros_name_calculates_the_cover():
     assert body.index("Names(NAME_MACROS_ENABLED).RefersTo") < body.index("GetSheet(SH_COVER).Calculate")
 
 
-def test_showing_the_cover_calculates_it():
-    # With manual calculation, the currency and the footer of Cover read Control, whose
-    # identity and currency can change without a change of the state of the outputs (#600)
-    source = (Path(__file__).resolve().parents[1] / "src" / "modules" / "M_Main.bas").read_text("cp1252")
-    body = source[source.index("Public Sub OutputSheetShown"):]
-    body = body[:body.index("End Sub")]
-    assert body.index("Then RefreshOutputsState") < body.index("If sheetName = SH_COVER Then GetSheet(SH_COVER).Calculate")
-
-
 def change_first_delta(wb):
     wb["In_Delta"].cell(FIRST_DATA_ROW, FIRST_COL + 6).value = 5000001
 
