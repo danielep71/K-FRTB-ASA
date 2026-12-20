@@ -119,6 +119,9 @@ currencies of this milestone were done ahead of plan and are already in `[0.4.0]
   workbook opened with macros, and a file saved without a calculation could keep it hidden
   (#600, #628). Setting the name the notice reads, at open and around a save, now calculates
   `Cover`.
+- With manual calculation, `Cover` kept the reporting currency and the entity and classification
+  of its footer after a change on `Control` that leaves the state of the outputs as it was
+  (#600, #629). Showing `Cover` now calculates it.
 - The row *Does not cover* of `Home` no longer lists CSR securitization, the correlation trading
   portfolio and the securitization DRC, which the engine calculates since #538, #539 and #540
   (#598). It lists the profiles other than the EU CRR3, the pricing of sensitivities and of the
