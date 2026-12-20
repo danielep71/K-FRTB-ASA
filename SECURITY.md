@@ -1,7 +1,7 @@
 # 🛡️ Security policy
 
 [![Stage: prototype](https://img.shields.io/badge/stage-prototype-1D76DB)](README.md)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![License: MPL-2.0](https://img.shields.io/badge/license-MPL--2.0-blue)](LICENSE)
 
 ## 📦 Supported scope
 

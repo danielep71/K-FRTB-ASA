@@ -1,6 +1,6 @@
 # 🤝 Contributing to FRTB-SA
 
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![License: MPL-2.0](https://img.shields.io/badge/license-MPL--2.0-blue)](LICENSE)
 [![Stage: prototype](https://img.shields.io/badge/stage-prototype-1D76DB)](docs/ROADMAP.md)
 
 Participation follows the [Code of Conduct](CODE_OF_CONDUCT.md).
@@ -125,8 +125,8 @@ See the dedicated security and conduct policies for reporting and moderation.
 ## Rights and licenses
 
 Submit only material you have the right to contribute. This project and
-contributions to it use the [MIT License](LICENSE), except the files listed in
-[THIRD_PARTY_NOTICES.txt](docs/licenses/THIRD_PARTY_NOTICES.txt), which
-remain under the MPL-2.0; a contribution to one of them is made under the
-MPL-2.0. Preserve applicable
-copyright and permission notices when redistributing project material.
+contributions to it use the [Mozilla Public License 2.0](LICENSE) (MPL-2.0).
+A new file that takes a comment header starts with the MPL-2.0 notice, as the
+Python tools do; the notice in the [README](README.md#-license) covers the
+other files. Preserve applicable copyright and license notices when
+redistributing project material.

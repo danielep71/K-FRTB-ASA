@@ -21,8 +21,8 @@ only. The procedures are in [governance](docs/GOVERNANCE.md) and
 - Record license attributions only in the license files:
   [LICENSE](LICENSE) and
   [THIRD_PARTY_NOTICES.txt](docs/licenses/THIRD_PARTY_NOTICES.txt). A file
-  copied or adapted under another license keeps that license and its notice;
-  never relabel it as MIT.
+  copied or adapted from elsewhere keeps its license and its notice; never
+  relabel it.
 - Keep editorial and assistant rules in this file only. Other documents link
   here instead of repeating them.
 

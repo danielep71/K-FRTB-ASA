@@ -19,6 +19,10 @@ Unreleased describe integrated work, not a published version.
   badge and the current stage of `RELEASING.md`, the README status and quick start,
   `docs/SCOPE.md`, the roadmap, and an addendum to the v0.5.0 closeout record. Its user manual
   follows (#631).
+- The repository is now under the Mozilla Public License 2.0, not the MIT License: `LICENSE` holds
+  the text of the MPL-2.0, every file with a license header carries its notice, and the README
+  gives the notice for the files without one. Releases up to 0.5.0 stay under the MIT License
+  (#638).
 
 ## [0.5.0] - 2026-12-19
 
