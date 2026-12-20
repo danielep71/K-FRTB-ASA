@@ -1,7 +1,7 @@
 # 🚀 Releasing
 
 [![Versioning: SemVer](https://img.shields.io/badge/versioning-SemVer-1f3a5f)](#version-convention)
-[![Published release: v0.4.0](https://img.shields.io/badge/published%20release-v0.4.0-217346)](https://github.com/danielep71/K-FRTB-ASA/releases/tag/v0.4.0)
+[![Published release: v0.5.0](https://img.shields.io/badge/published%20release-v0.5.0-217346)](https://github.com/danielep71/K-FRTB-ASA/releases/tag/v0.5.0)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 This procedure covers versions, the changelog, integration into main, tags
@@ -13,13 +13,20 @@ version.
 
 ## 📍 Current stage
 
-**v0.5.0 is the latest tagged version.** The annotated tag `v0.5.0` goes on
-the main commit that integrates its closeout, once that commit is validated
-with the full Excel check ([closeout](docs/evidence/2026-12-19-v0.5.0-closeout.md), #600).
+**v0.5.0 is the latest tagged version.** The annotated tag `v0.5.0` is on
+`0e72811`, the main commit that integrates its closeout (#626), validated with
+the full Excel check ([closeout](docs/evidence/2026-12-19-v0.5.0-closeout.md), #600).
 It is a prototype on the EU CRR3 profile, and its milestone, v0.5.0 - Guided
-workbook workflow, closed with its roadmap exit condition reached. No GitHub
-release or workbook is published for it; the v0.4.0 release below stays the
-published one.
+workbook workflow, closed with its roadmap exit condition reached. Its tag
+message, written before the release, says that no GitHub release or workbook
+is published.
+
+**The [v0.5.0 GitHub release](https://github.com/danielep71/K-FRTB-ASA/releases/tag/v0.5.0) is the latest published
+release**, on December 20, 2026. It carries the production workbook
+`K-FRTB-ASA_0.5.0.xlsm`, built from the tagged commit by the
+[recorded run](docs/EXCEL_EVIDENCE.md#recorded-run), with `SHA256SUMS.txt`.
+Its user manual is not written yet; it will be added after publication with a
+checksum file of its own, as the manual of 0.4.0 was (#631).
 
 **v0.4.0 is the second tagged version.** The annotated tag `v0.4.0` is on
 the main commit that integrates its closeout, validated with the full Excel
@@ -30,7 +37,7 @@ Its changelog section also holds the work of v0.5.0 and v0.7.0 done ahead of
 plan, because the tag carries the whole tree. Its tag message, written before
 the release, says that no GitHub release or workbook is published.
 
-**The [v0.4.0 GitHub release](https://github.com/danielep71/K-FRTB-ASA/releases/tag/v0.4.0) is the first published
+**The [v0.4.0 GitHub release](https://github.com/danielep71/K-FRTB-ASA/releases/tag/v0.4.0) was the first published
 release**, on December 17, 2026. It carries the production workbook
 `K-FRTB-ASA_0.4.0.xlsm`, built from the tagged commit by the
 [recorded run](docs/EXCEL_EVIDENCE.md#recorded-run), with `SHA256SUMS.txt`.
