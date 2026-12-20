@@ -36,13 +36,14 @@ The files it writes are then imported, validated and committed like any other
 | File | Holds |
 | --- | --- |
 | `Delta.csv`, `Vega.csv`, `Curvature.csv` | One row per risk factor, the sum of the source rows that map to it. `ID` is a running number and `Comment` the count of source rows, up and down apart for curvature |
-| `Delta_unlisted.csv`, `Vega_unlisted.csv`, `Curvature_unlisted.csv` | The GIRR and FX rows whose bucket is not in `CURRENCIES`, written only when there are some. Import them after adding the code to `CURRENCIES`, or leave them out |
+| `Delta_unlisted.csv`, `Vega_unlisted.csv`, `Curvature_unlisted.csv` | The GIRR and FX rows whose bucket is not in `CURRENCIES`, written only when there are some. Do not import them as they are: a commit replaces the rows of an input sheet as a whole, so a second file would replace the first. Add the codes to `CURRENCIES` of the workbook and run the tool again with `--book` naming it, so that the rows join the main files, or leave them out |
 | `left_out.csv` | Each source row that the tool did not use, with its line in the source (the header is line 1) and the reason |
 | `conversion_record.json` | The names of the source and the mapping, the rows read, used and left out, the count per reason, the records of each file and the findings of the [reference reader](CSV_CONTRACT.md) on each file |
 
 No source row is dropped silently: each row is in the sum of one output row
 or in `left_out.csv`. A row is left out when its sensitivity type or risk
-class is not in the mapping, its value is not a number, its currency is not
+class is not in the mapping, its value is not a finite number, a vertex the
+risk factor reads is not a number, its currency is not
 the reporting currency (the tool does not convert currencies), a value goes
 through a map that does not hold it, it has no bucket, or it is an FX row
 whose bucket is the reporting currency. The command prints the counts and

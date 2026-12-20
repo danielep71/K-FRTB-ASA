@@ -131,6 +131,35 @@ def test_a_value_outside_a_map_leaves_the_row_out(tmp_path: Path) -> None:
         (6, "no sub-type in the mapping for 'Basis'"), (7, "no sub-type in the mapping for 'Basis'")]
 
 
+def test_a_value_that_is_not_finite_or_a_vertex_the_row_reads_leaves_the_row_out(tmp_path: Path) -> None:
+    """NaN and infinite values never reach a total; a placeholder in a vertex the risk factor does not read is
+    harmless, one in a vertex it reads leaves the row out."""
+    header = SOURCE.read_text(encoding="utf-8").splitlines()[0]
+    lines = [header,
+             "F1;USD;N/A;N/A;FX;USD;;;;;;Delta;100;EUR",
+             "F2;USD;;;FX;USD;;;;;;Delta;NaN;EUR",
+             "F3;USD;;;FX;USD;;;;;;Delta;1e309;EUR",
+             "F4;USD;;;FX;USD;;;;;;Curvature Up;-inf;EUR",
+             "S1;EURIBOR6M;5;N/A;GIRR;EUR;Interest Rate;;;;;Delta;7;EUR",
+             "S2;EURIBOR6M;N/A;;GIRR;EUR;Interest Rate;;;;;Delta;7;EUR",
+             "S3;EURIBOR6M;inf;;GIRR;EUR;Interest Rate;;;;;Delta;7;EUR",
+             "O1;STOCK_A;0.5;N/A;EQ;8;;;;;;Vega;3;EUR"]
+    source = tmp_path / "source.csv"
+    source.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    result = cs.convert(source, MAPPING, tmp_path / "out")
+    assert result.accepted
+    assert result.left_out == [
+        (3, "value 'NaN' is not a finite number"),
+        (4, "value '1e309' is not a finite number"),
+        (5, "value '-inf' is not a finite number"),
+        (7, "vertex_1 'N/A' is not a number"),
+        (8, "vertex_1 'inf' is not a finite number"),
+    ]
+    delta = keyed(tmp_path / "out" / "Delta.csv", "RiskClass", "Bucket", "Qualifier", "Tenor", "Sensitivity")
+    assert set(delta) == {("FX", "USD", "", "", "100"), ("GIRR", "EUR", "EURIBOR6M", "5", "7")}
+    assert [r["Sensitivity"] for r in rows(tmp_path / "out" / "Vega.csv")] == ["3"]
+
+
 @pytest.mark.parametrize(("change", "message"), [
     ({"columns": {"value": "Value"}}, "missing ['risk_class', 'sensitivity_type']"),
     ({"risk_classes": {"GIRR": "IR"}}, "'GIRR' maps to 'IR'"),

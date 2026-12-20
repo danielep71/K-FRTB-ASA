@@ -33,6 +33,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import math
 import sys
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
@@ -242,6 +243,8 @@ class Converter:
             value = float(raw) * float(mapping.get("scale", {}).get(cls, 1))
         except ValueError:
             raise RowLeftOut(f"value '{raw}' is not a number") from None
+        if not math.isfinite(value):
+            raise RowLeftOut(f"value '{raw}' is not a finite number")
         spec = mapping.get("fields", {}).get(cls, {})
         bucket = self.spec_value(row, spec.get("bucket", {"column": "bucket"}), "bucket")
         sub_type = self.spec_value(row, spec.get("sub_type"), "sub-type")
@@ -268,24 +271,22 @@ class Converter:
         """Add one source row to its risk factor; return the reason when it is left out."""
         try:
             kind, cls, value, bucket, sub_type, qualifier = self.classify(row)
-            try:
-                first, second = vertex(self.column(row, "vertex_1")), vertex(self.column(row, "vertex_2"))
-            except ValueError:
-                raise RowLeftOut("a vertex is not a number") from None
+            yield_curve = cls == "GIRR" and sub_type in ("", "YIELD")
+            # Only the vertices the risk factor reads are parsed, so a placeholder in an unused one is harmless
+            reads_first = kind == "VEGA" or (kind == "DELTA" and (cls in TENOR_CLASSES or yield_curve))
+            first = self.vertex(row, "vertex_1") if reads_first else ""
+            second = self.vertex(row, "vertex_2") if kind == "VEGA" and yield_curve else ""
         except RowLeftOut as exc:
             return str(exc)
         unlisted = "1" if cls in CURRENCY_CLASSES and bucket not in self.currencies else ""
-        yield_curve = cls == "GIRR" and sub_type in ("", "YIELD")
         key: tuple[str, ...]
         if kind == "DELTA":
-            tenor = first if cls in TENOR_CLASSES or yield_curve else ""
-            key = (unlisted, cls, bucket, "" if cls == "FX" else qualifier, sub_type, tenor)
+            key = (unlisted, cls, bucket, "" if cls == "FX" else qualifier, sub_type, first)
             self.delta[key][0] += value
             self.delta[key][1] += 1
         elif kind == "VEGA":
             unread = cls == "FX" or yield_curve
-            key = (unlisted, cls, bucket, "" if unread else qualifier, sub_type, first,
-                   second if yield_curve else "")
+            key = (unlisted, cls, bucket, "" if unread else qualifier, sub_type, first, second)
             self.vega[key][0] += value
             self.vega[key][1] += 1
         else:
@@ -295,6 +296,17 @@ class Converter:
             self.curvature[key][side] += value
             self.curvature[key][2 + side] += 1
         return None
+
+    def vertex(self, row: dict[str, object], name: str) -> str:
+        """A vertex the risk factor reads, as text; the row is left out when it is not a finite number."""
+        raw = self.column(row, name)
+        try:
+            out = vertex(raw)
+        except ValueError:
+            raise RowLeftOut(f"{name} '{raw}' is not a number") from None
+        if out and not math.isfinite(float(out)):
+            raise RowLeftOut(f"{name} '{raw}' is not a finite number")
+        return out
 
     def reference_flag(self, row: dict[str, object], cls: str) -> str:
         """RefReportingCcy of an FX curvature row: TRUE when the currency pair has the reporting currency."""
