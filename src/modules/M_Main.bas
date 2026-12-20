@@ -5157,20 +5157,24 @@ Public Sub OutputSheetShown(ByVal sheetName As String)
 ' BEHAVIOR
 '   For Results, Out_Summary and Cover, whose status reads the state on Out_Summary
 '   (#611), runs RefreshOutputsState, which does nothing while a run or a command holds
-'   the workbook; ignores every other sheet.
+'   the workbook; then calculates Cover when it is the sheet shown, since its
+'   currency and its footer read Control, whose identity and currency can change
+'   without a change of the state; ignores every other sheet.
 '
 ' ERROR POLICY
 '   Does not raise: an event handler must not stop the workbook.
 '
 ' DEPENDENCIES
-'   RefreshOutputsState; SH_RESULTS, SH_OUT_SUMMARY, SH_COVER (CORE_Config).
+'   RefreshOutputsState; GetSheet (CORE_Sheet); SH_RESULTS, SH_OUT_SUMMARY, SH_COVER
+'   (CORE_Config).
 '
 ' NOTES
 '   src/document/ThisWorkbook.cls holds the event handler; the build and the
-'   synchronization write it into the workbook module.
+'   synchronization write it into the workbook module. With manual calculation Excel
+'   does not calculate Cover by itself; the calculation mode does not change (#600).
 '
 ' UPDATED
-'   2026-12-19
+'   2026-12-20
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -5181,9 +5185,10 @@ Public Sub OutputSheetShown(ByVal sheetName As String)
 '------------------------------------------------------------------------------
 ' CHECK
 '------------------------------------------------------------------------------
-    'Only the three sheets that show the state
+    'Only the three sheets that show the state, then the whole of Cover when it is shown
         On Error Resume Next
         If sheetName = SH_RESULTS Or sheetName = SH_OUT_SUMMARY Or sheetName = SH_COVER Then RefreshOutputsState
+        If sheetName = SH_COVER Then GetSheet(SH_COVER).Calculate
         On Error GoTo 0
 
 End Sub
