@@ -94,34 +94,16 @@ the [milestone workflow](CI.md#issue-only-milestones) starts on
 `pull_request`, which the default does not block, and the integrity check
 fails if any workflow starts on `pull_request_target`.
 
-One custom policy is in place until the migration of #604 ends:
-
-| Setting | Configured value | Effect |
-| --- | --- | --- |
-| Name and ID | **Allow PR milestone reconcile**, ID 34378 (#568) | |
-| Enforcement | **Active** | The policy applies to every run of the targeted workflow |
-| Target | Include by pattern: path `.github/workflows/pr-milestones.yml` | No other workflow is matched, so the default block stays for every other workflow |
-| Restrict events | **On**: `pull_request_target`, `push`, `schedule`, `workflow_dispatch`; `pull_request` for the transition | An event left out of the allowlist ends that trigger's runs in `startup_failure` |
-| Restrict actors | Off | Any actor who can trigger these events can run the workflow |
-| Require lockfile | Off | The workflow uses no action |
-
-While the policy exists, its allowlist must hold every event of every copy of
-the workflow that can run: the copy on main starts the schedule, the manual
-run and, until main has the change, `pull_request_target`; the copy of a PR
-into `release/v0.5.0` starts `pull_request`. The migration therefore runs in
-this order, each change of the policy with my explicit approval:
-
-1. I add `pull_request` to the allowlist, before the PR of #604 opens.
-2. The change merges into `release/v0.5.0`, and a focused PR brings it to
-   main, followed by a synchronization of `release/v0.5.0`.
-3. On main, a test PR given a milestone loses it in its own `pull_request`
-   run, with no manual or scheduled run in between; a scheduled scan
-   succeeds; a Dependabot PR passes with its milestone left to the scan.
-4. I delete the policy, which restores GitHub's default block of
-   `pull_request_target`, and check that no PR shows a `pull_request_target`
-   run in `startup_failure` afterwards. The
-   [evidence](REPOSITORY_SETTINGS_EVIDENCE.md) records the deletion, and this
-   section then describes the baseline alone.
+Until #604, the custom policy **Allow PR milestone reconcile** (#568) lifted
+the block for the milestone workflow alone. The migration of #604 moved the
+workflow to `pull_request` first, added that event to the policy's allowlist
+for the transition, verified the new workflow on main and then deleted the
+policy, which restored GitHub's default block of `pull_request_target`. The
+[evidence](REPOSITORY_SETTINGS_EVIDENCE.md#actions-policy-2026-12-19)
+records the deletion and the runs that followed. A repository that copies this
+baseline needs no Actions policy; one that still starts a workflow on
+`pull_request_target` gets a `startup_failure` for it, and moving that
+workflow to `pull_request` is the preferred fix.
 
 A future workflow that needs this exception must never check out or run a PR's
 code, keep its code inline in the copy on the default branch, use no custom

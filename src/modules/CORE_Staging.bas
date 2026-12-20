@@ -81,6 +81,8 @@ Option Private Module
 '   against their last load.
 '   StagingRefusal, ValidateStagedRows, StagingValidationCurrent: the validation of the
 '   staged rows, why it cannot run, and whether it still holds.
+'   RunFingerprint: the fingerprint of what a run reads, which tells whether its outputs
+'   are out of date (#596).
 '   CommitRefusal, CommitPlanText, CommitStagedRows: the commit of the validated rows,
 '   why it cannot run, what it would replace, and the commit itself.
 '   ImportFindingsText: the findings of the file read last, as lines of a message.
@@ -100,7 +102,7 @@ Option Private Module
 '   of the committed rows on a committed sheet.
 '
 ' UPDATED
-'   2026-12-17
+'   2026-12-18
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -2508,6 +2510,215 @@ Private Function ValidationFingerprint() As String
     'Return the fingerprint of the text
         Whole(1, 1) = Joined
         ValidationFingerprint = RowsFingerprint(Whole, 1, 1)
+
+End Function
+
+Public Function RunFingerprint(ByRef parameterTables As Variant, ByRef tableNames As Variant) As String
+
+'
+'------------------------------------------------------------------------------
+'                  RETURN THE FINGERPRINT OF WHAT A RUN READS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns a fingerprint of everything a run reads: the rows of the six input sheets
+'   and of the setting and parameter tables, on the columns the run reads.
+'
+' WHY THIS EXISTS
+'   A run keeps it, and a later check compares it with the workbook to tell whether the
+'   outputs are out of date (#596).
+'
+' INPUTS
+'   parameterTables
+'     The tables as ReadParameterTables returns them for tableNames
+'
+'   tableNames
+'     ParameterTableNames: the key columns in column 3 and the compared columns in
+'     column 4 of each table
+'
+' RETURNS
+'   Sixteen hexadecimal digits.
+'
+' BEHAVIOR
+'   Joins "R1", then for each input sheet, in the order of the run, its name and the
+'   fingerprint of its rows as ReadInputRows returns them with the column count of the
+'   run, the flag column of In_Curvature included; then for each table its sheet, tag,
+'   error number, error text and the fingerprint of its key and compared columns, which
+'   leave descriptions and references out (TableKeptColumns). Numbers are fed by their
+'   fifteen significant digits and flags as 1 or 0. Returns the fingerprint of that text.
+'
+' ERROR POLICY
+'   Raises what the reads raise.
+'
+' DEPENDENCIES
+'   RowsFingerprint, TableKeptColumns; ReadInputRows (CORE_Input); the SH_IN_* names
+'   (CORE_Config); the column counts of CORE_SBM, CORE_DRC and CORE_RRAO; the
+'   TABLE_FIELD_* fields (CORE_Util).
+'
+' NOTES
+'   tests/frtb_reference.py (run_fingerprint) computes the same text for a saved
+'   workbook.
+'
+' UPDATED
+'   2026-12-18
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Staging.RunFingerprint"
+
+    Dim SheetNames              As Variant      'Input sheets, in the order of the run
+    Dim ColumnCounts            As Variant      'Columns the run reads on each
+    Dim SheetIndex              As Long         'Input sheet being fed
+    Dim FlagColumn              As Long         'Flag column of the sheet; 0 for none
+    Dim InputRows               As Variant      'Rows of the sheet
+    Dim InputCount              As Long         'Their number
+    Dim TableIndex              As Long         'Table being fed
+    Dim Projected               As Variant      'Its rows on the columns the run reads
+    Dim ProjectedColumns        As Long         'Their number
+    Dim Joined                  As String       'Everything, as one text
+    Dim Whole(1 To 1, 1 To 1)   As Variant      'That text as one cell
+
+'------------------------------------------------------------------------------
+' JOIN
+'------------------------------------------------------------------------------
+    'The rows of each input sheet, as the run reads them
+        Joined = "R1"
+        SheetNames = Array(SH_IN_DELTA, SH_IN_VEGA, SH_IN_CURV, SH_IN_DRC, SH_IN_DRC_SEC, SH_IN_RRAO)
+        ColumnCounts = Array(SBM_DELTA_COLUMNS, SBM_VEGA_COLUMNS, SBM_CURV_COLUMNS, DRC_INPUT_COLUMNS, _
+            DRC_SEC_INPUT_COLUMNS, RRAO_INPUT_COLUMNS)
+        For SheetIndex = LBound(SheetNames) To UBound(SheetNames)
+            FlagColumn = 0
+            If SheetNames(SheetIndex) = SH_IN_CURV Then FlagColumn = SBM_CURV_FLAG_COLUMN
+            InputCount = 0
+            InputRows = ReadInputRows(CStr(SheetNames(SheetIndex)), CLng(ColumnCounts(SheetIndex)), InputCount, _
+                FlagColumn)
+            Joined = Joined & "|" & CStr(SheetNames(SheetIndex)) & "!" & _
+                RowsFingerprint(InputRows, InputCount, CLng(ColumnCounts(SheetIndex)), True)
+        Next SheetIndex
+    'The setting and parameter tables
+        If IsArray(parameterTables) Then
+            For TableIndex = LBound(parameterTables, 1) To UBound(parameterTables, 1)
+                Projected = TableKeptColumns(parameterTables(TableIndex, TABLE_FIELD_DATA), _
+                    CLng(parameterTables(TableIndex, TABLE_FIELD_ROWS)), _
+                    CLng(parameterTables(TableIndex, TABLE_FIELD_COLUMNS)), _
+                    CStr(tableNames(TableIndex, 3)), CStr(tableNames(TableIndex, 4)), ProjectedColumns)
+                Joined = Joined & "|" & CStr(parameterTables(TableIndex, TABLE_FIELD_SHEET)) & "!" & _
+                    CStr(parameterTables(TableIndex, TABLE_FIELD_TAG)) & "!" & _
+                    CStr(parameterTables(TableIndex, TABLE_FIELD_ERROR)) & "!" & _
+                    CStr(parameterTables(TableIndex, TABLE_FIELD_ERROR_TEXT)) & "!" & _
+                    RowsFingerprint(Projected, CLng(parameterTables(TableIndex, TABLE_FIELD_ROWS)), _
+                        ProjectedColumns, True)
+            Next TableIndex
+        End If
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Return the fingerprint of the text
+        Whole(1, 1) = Joined
+        RunFingerprint = RowsFingerprint(Whole, 1, 1)
+
+End Function
+
+Private Function TableKeptColumns( _
+    ByRef tableData As Variant, _
+    ByVal rowCount As Long, _
+    ByVal columnCount As Long, _
+    ByVal keyColumns As String, _
+    ByVal comparedColumns As String, _
+    ByRef pickedCount As Long) As Variant
+
+'
+'------------------------------------------------------------------------------
+'                  KEEP THE COLUMNS OF A TABLE THAT THE RUN READS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the rows of a setting or parameter table on its key and compared columns.
+'
+' WHY THIS EXISTS
+'   A description or a reference does not change a result, so its edit must not make
+'   the outputs out of date (#596); the columns are those that the comparison with the
+'   delivered parameters reads (#534).
+'
+' INPUTS
+'   tableData
+'     Data rows of the table, rows and columns from 1
+'
+'   rowCount, columnCount
+'     Its rows and columns
+'
+'   keyColumns, comparedColumns
+'     Columns 3 and 4 of ParameterTableNames: numbers separated by commas, * for every
+'     column after the first, or an empty text for none
+'
+'   pickedCount
+'     Set to the number of columns returned
+'
+' RETURNS
+'   An array (1 To rowCount, 1 To pickedCount), the key columns first; Empty for no row.
+'   A column beyond the table is Empty.
+'
+' BEHAVIOR
+'   Lists the key columns, then the compared ones, or every column after the first for
+'   *, and copies them.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-18
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Staging.TableKeptColumns"
+
+    Dim Picked                  As String       'Columns to keep, separated by commas
+    Dim ColumnList              As Variant      'The same as an array
+    Dim ColumnNumber            As Long         'Column of the table
+    Dim RowIndex                As Long         'Row being copied
+    Dim PickIndex               As Long         'Column being copied
+    Dim KeptRows()              As Variant      'Rows to return
+
+'------------------------------------------------------------------------------
+' LIST THE COLUMNS
+'------------------------------------------------------------------------------
+    'The key columns, then the compared ones
+        Picked = keyColumns
+        If comparedColumns = "*" Then
+            For ColumnNumber = 2 To columnCount
+                Picked = Picked & "," & CStr(ColumnNumber)
+            Next ColumnNumber
+        ElseIf Len(comparedColumns) > 0 Then
+            Picked = Picked & "," & comparedColumns
+        End If
+        ColumnList = Split(Picked, ",")
+        pickedCount = UBound(ColumnList) - LBound(ColumnList) + 1
+
+'------------------------------------------------------------------------------
+' COPY
+'------------------------------------------------------------------------------
+    'Return nothing for no row
+        If rowCount <= 0 Or pickedCount <= 0 Then Exit Function
+    'Copy each listed column, Empty beyond the table
+        ReDim KeptRows(1 To rowCount, 1 To pickedCount)
+        For RowIndex = 1 To rowCount
+            For PickIndex = 1 To pickedCount
+                ColumnNumber = CLng(ColumnList(LBound(ColumnList) + PickIndex - 1))
+                If ColumnNumber >= 1 And ColumnNumber <= columnCount Then
+                    KeptRows(RowIndex, PickIndex) = tableData(RowIndex, ColumnNumber)
+                End If
+            Next PickIndex
+        Next RowIndex
+        TableKeptColumns = KeptRows
 
 End Function
 
@@ -5181,7 +5392,11 @@ Private Sub ReadBlock(ByVal ws As Object, ByRef block() As Variant)
 
 End Sub
 
-Private Function RowsFingerprint(ByRef rowValues As Variant, ByVal rowCount As Long, ByVal columnCount As Long) As String
+Private Function RowsFingerprint( _
+    ByRef rowValues As Variant, _
+    ByVal rowCount As Long, _
+    ByVal columnCount As Long, _
+    Optional ByVal exactNumbers As Boolean = False) As String
 
 '
 '------------------------------------------------------------------------------
@@ -5203,6 +5418,11 @@ Private Function RowsFingerprint(ByRef rowValues As Variant, ByVal rowCount As L
 '
 '   columnCount
 '     Columns to take
+'
+'   exactNumbers
+'     True to feed a number by its fifteen significant digits (FeedNumber) rather than by
+'     its text, and
+'     TRUE or FALSE as the number 1 or 0
 '
 ' RETURNS
 '   Sixteen hexadecimal digits, or an empty text for no row.
@@ -5226,10 +5446,13 @@ Private Function RowsFingerprint(ByRef rowValues As Variant, ByVal rowCount As L
 '
 '   The text of a number follows the settings of the computer for a number that is not
 '   whole. A load writes whole line numbers and texts only, so the fingerprint kept at a
-'   load does not depend on them.
+'   load does not depend on them. With exactNumbers it never does: the fingerprint of a
+'   run (#596) is read again on a computer with other settings. A flag is then the number
+'   1 or 0, as LibreOffice reads a Boolean cell of a saved workbook, and as the run reads
+'   the number 1 or 0 in a flag cell.
 '
 ' UPDATED
-'   2026-12-14
+'   2026-12-18
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -5259,6 +5482,9 @@ Private Function RowsFingerprint(ByRef rowValues As Variant, ByVal rowCount As L
                         FeedItem SumA, SumB, FEED_TEXT
                         FeedText SumA, SumB, CStr(rowValues(RowIndex, ColumnIndex))
                     End If
+                ElseIf VarType(rowValues(RowIndex, ColumnIndex)) = vbBoolean And exactNumbers Then
+                    FeedItem SumA, SumB, FEED_NUMBER
+                    FeedNumber SumA, SumB, IIf(CBool(rowValues(RowIndex, ColumnIndex)), 1, 0)
                 ElseIf VarType(rowValues(RowIndex, ColumnIndex)) = vbBoolean Then
                     FeedItem SumA, SumB, FEED_BOOLEAN
                     FeedItem SumA, SumB, IIf(CBool(rowValues(RowIndex, ColumnIndex)), 1, 0)
@@ -5267,7 +5493,11 @@ Private Function RowsFingerprint(ByRef rowValues As Variant, ByVal rowCount As L
                     FeedText SumA, SumB, CStr(rowValues(RowIndex, ColumnIndex))
                 ElseIf IsNumeric(rowValues(RowIndex, ColumnIndex)) Then
                     FeedItem SumA, SumB, FEED_NUMBER
-                    FeedText SumA, SumB, CStr(CDbl(rowValues(RowIndex, ColumnIndex)))
+                    If exactNumbers Then
+                        FeedNumber SumA, SumB, rowValues(RowIndex, ColumnIndex)
+                    Else
+                        FeedText SumA, SumB, CStr(CDbl(rowValues(RowIndex, ColumnIndex)))
+                    End If
                 Else
                     FeedItem SumA, SumB, FEED_OTHER
                     FeedText SumA, SumB, TypeName(rowValues(RowIndex, ColumnIndex))
@@ -5301,7 +5531,7 @@ Private Sub FeedItem(ByRef sumA As Double, ByRef sumB As Double, ByVal item As L
 '     The two sums, updated
 '
 '   item
-'     Number to feed, from 0 to 32767
+'     Number to feed, from 0 to 2^26
 '
 ' RETURNS
 '   Nothing
@@ -5333,6 +5563,165 @@ Private Sub FeedItem(ByRef sumA As Double, ByRef sumB As Double, ByVal item As L
         sumB = sumB - Int(sumB / HASH_PRIME_B) * HASH_PRIME_B
 
 End Sub
+
+Private Sub FeedNumber(ByRef sumA As Double, ByRef sumB As Double, ByVal value As Double)
+
+'
+'------------------------------------------------------------------------------
+'                FEED A NUMBER BY ITS FIFTEEN SIGNIFICANT DIGITS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Feeds a number to the two sums by its sign, its decimal exponent and its fifteen
+'   significant digits.
+'
+' WHY THIS EXISTS
+'   The text of a number depends on the settings of the computer, and a host may save a
+'   number with fifteen significant digits only; the rounded digits depend on neither, so
+'   a fingerprint kept by a run is the same when the saved workbook is read again on
+'   another computer (#596).
+'
+' INPUTS
+'   sumA, sumB
+'     The two sums, updated
+'
+'   value
+'     Number to feed
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Feeds 0 for zero. Otherwise feeds 1 for a positive number or 2 for a negative one,
+'   then the exponent e of 10^14 <= |value| * 10^(14 - e) < 10^15 plus 2000, then that
+'   product rounded to a whole number as its high and its low 25 bits.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   FeedItem, TimesPowerOfTen.
+'
+' NOTES
+'   The two loops correct a logarithm that rounds across a power of ten. Two numbers that
+'   differ only after the fifteenth significant digit give the same fingerprint. The
+'   Python reference feeds the same numbers (tests/frtb_reference.py).
+'
+' UPDATED
+'   2026-12-18
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Staging.FeedNumber"
+    Const LOW_DIGITS            As Double = 100000000000000#    '10^14
+    Const HIGH_DIGITS           As Double = 1E+15               '10^15, as the VBE writes it
+    Const TWO_25                As Double = 33554432#           '2^25
+
+    Dim Magnitude               As Double       'Absolute value
+    Dim Exponent                As Long         'Decimal exponent
+    Dim Scaled                  As Double       'Magnitude * 10^(14 - Exponent), from 10^14 to 10^15
+    Dim Digits                  As Double       'Scaled rounded to a whole number
+    Dim HighPart                As Double       'Its high bits
+
+'------------------------------------------------------------------------------
+' FEED
+'------------------------------------------------------------------------------
+    'Feed zero alone, then the sign
+        If value = 0 Then
+            FeedItem sumA, sumB, 0
+            Exit Sub
+        End If
+        If value > 0 Then
+            FeedItem sumA, sumB, 1
+        Else
+            FeedItem sumA, sumB, 2
+        End If
+    'Find the exponent, then correct it to 10^14 <= Scaled < 10^15
+        Magnitude = Abs(value)
+        Exponent = Int(Log(Magnitude) / Log(10#))
+        Scaled = TimesPowerOfTen(Magnitude, 14 - Exponent)
+        Do While Scaled >= HIGH_DIGITS
+            Exponent = Exponent + 1
+            Scaled = TimesPowerOfTen(Magnitude, 14 - Exponent)
+        Loop
+        Do While Scaled < LOW_DIGITS
+            Exponent = Exponent - 1
+            Scaled = TimesPowerOfTen(Magnitude, 14 - Exponent)
+        Loop
+    'Round to fifteen digits; a rounding up to 10^15 is one more decimal place
+        Digits = Round(Scaled)
+        If Digits >= HIGH_DIGITS Then
+            Digits = Digits / 10#
+            Exponent = Exponent + 1
+        End If
+    'Feed the exponent and the two halves of the digits
+        HighPart = Int(Digits / TWO_25)
+        FeedItem sumA, sumB, Exponent + 2000
+        FeedItem sumA, sumB, CLng(HighPart)
+        FeedItem sumA, sumB, CLng(Digits - HighPart * TWO_25)
+
+End Sub
+
+Private Function TimesPowerOfTen(ByVal magnitude As Double, ByVal power As Long) As Double
+
+'
+'------------------------------------------------------------------------------
+'                     MULTIPLY A NUMBER BY A POWER OF TEN
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns magnitude times 10^power.
+'
+' WHY THIS EXISTS
+'   FeedNumber scales a number to fifteen digits. For a number below about 1E-294
+'   the power is above 10^308 and overflows, although the product does not (#596).
+'
+' INPUTS
+'   magnitude
+'     A positive number
+'
+'   power
+'     The power of ten, at most 340
+'
+' RETURNS
+'   magnitude * 10^power.
+'
+' BEHAVIOR
+'   Multiplies by 10^power in one step up to a power of 300, and above it by 10^150
+'   first and by the rest of the power after.
+'
+' ERROR POLICY
+'   Raises an overflow only for a product above the largest Double.
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   tests/frtb_reference.py (_times_power_of_ten) does the same steps, so both give the
+'   same Double.
+'
+' UPDATED
+'   2026-12-18
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Staging.TimesPowerOfTen"
+    Const ONE_STEP              As Long = 300   'Largest power multiplied in one step
+    Const FIRST_STEP            As Long = 150   'Power of the first step above it
+
+'------------------------------------------------------------------------------
+' MULTIPLY
+'------------------------------------------------------------------------------
+    'One step, or two for a power whose 10^power would overflow
+        If power <= ONE_STEP Then
+            TimesPowerOfTen = magnitude * (10# ^ power)
+        Else
+            TimesPowerOfTen = (magnitude * (10# ^ FIRST_STEP)) * (10# ^ (power - FIRST_STEP))
+        End If
+
+End Function
 
 Private Sub FeedText(ByRef sumA As Double, ByRef sumB As Double, ByVal value As String)
 

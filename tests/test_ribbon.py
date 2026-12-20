@@ -21,10 +21,10 @@ SETUP = REPO_ROOT / "src" / "modules" / "M_Setup.bas"
 SCRIPT = REPO_ROOT / "tools" / "Add-RibbonTab.ps1"
 NS = "{http://schemas.microsoft.com/office/2009/07/customui}"
 PWSH = os.environ.get("PWSH") or shutil.which("pwsh")
-CALLBACK_ATTRIBUTES = ("onLoad", "onAction", "getEnabled", "getPressed")
+CALLBACK_ATTRIBUTES = ("onLoad", "onAction", "getEnabled", "getPressed", "getVisible")
 ICON_DIR = REPO_ROOT / "src" / "ribbon" / "icons"
 ICONS = {"btnRun": "run", "btnValidate": "validate", "btnClear": "clear", "btnSample": "sample",
-         "btnClearInputs": "clearinputs", "btnReset": "reset",
+         "btnClearInputs": "clearinputs", "btnClearPortfolio": "clearportfolio", "btnReset": "reset",
          "mnuImport": "import", "btnValidateStaging": "validatestaging", "btnCommitImport": "commit",
          "mnuTemplates": "templates",
          "btnExport": "export", "btnTest": "test", "tglNav": "nav", "mnuGoTo": "goto"}
@@ -66,7 +66,8 @@ def test_the_part_is_valid_and_every_control_has_a_screen_tip():
     assert root.tag == f"{NS}customUI"
     assert root.get("onLoad") == "Ribbon_OnLoad"
     found = controls()
-    assert [c.get("id") for c in found] == ["btnRun", "btnValidate", "btnClear", "btnSample", "btnClearInputs", "btnReset",
+    assert [c.get("id") for c in found] == ["btnRun", "btnValidate", "btnClear", "btnSample", "btnClearInputs",
+                                             "btnClearPortfolio", "btnReset",
                                              "btnValidateStaging", "btnCommitImport", "btnExport", "btnTest", "tglNav"]
     for control in [*found, *root.iter(f"{NS}menu")]:
         assert control.get("screentip") and control.get("supertip"), control.get("id")
@@ -100,6 +101,7 @@ def test_every_callback_exists_in_m_main_and_calls_only_what_the_contract_names(
     assert bodies["Ribbon_CanValidateStaging"] == ["returnedVal = Not mBusy And StagingCanValidate()"]
     assert bodies["Ribbon_CanCommit"] == ["returnedVal = Not mBusy And StagingCanCommit()"]
     assert bodies["Ribbon_NavShown"] == ["returnedVal = NavigationVisible()"]
+    assert bodies["Ribbon_HasRegressionTest"] == ["returnedVal = RegressionTestAvailable()"]
     assert bodies["Ribbon_OnLoad"] == ["Set mRibbon = ribbon"]
     assert "SetNavigationVisible" in procedure_bodies(SETUP) and "NavigationVisible" in procedure_bodies(SETUP)
 
@@ -187,7 +189,9 @@ def test_the_go_to_menu_lists_every_sheet_of_the_bar_in_its_order_and_sections()
             assert entry.tag == f"{NS}button" and entry.get("onAction") == "Ribbon_GoTo", entry.get("id")
             assert entry.get("tag") == entry.get("label"), entry.get("id")
             found.append(("sheet", str(entry.get("tag"))))
-    assert found == expected and len(bar) == 32
+    assert found == expected and len(bar) == 33
+    # Cover opens the menu, before Home (#611)
+    assert bar[:2] == [("START", "Cover"), ("START", "Home")]
     body = procedure_bodies(MAIN)["Ribbon_GoTo"]
     assert body == ["GoToSheet control.Tag"]
 
@@ -311,9 +315,10 @@ def test_the_write_window_holds_screen_updating_off_and_gives_it_back_once():
 def test_the_bar_has_start_at_the_top_and_two_triangles_that_toggle_it():
     setup = SETUP.read_text(encoding="cp1252")
     bar = setup.split("Private Sub AddNavigationBar", 1)[1].split("End Sub", 1)[0]
-    # START and Home come first, in the rows that stay in view; the rest starts below every frozen row
+    # START, Cover and Home come first, in the rows that stay in view; the rest starts below every
+    # frozen row (#611)
     assert "BarTop = ws.Cells(1, 1).Top + 5" in bar
-    assert "If Position = 2 Then" in bar and "BarTop = ws.Cells(LAYOUT_FIRST_DATA_ROW + 1, 1).Top" in bar
+    assert "If Position = 3 Then" in bar and "BarTop = ws.Cells(LAYOUT_FIRST_DATA_ROW + 1, 1).Top" in bar
     # A staging sheet freezes more rows: its bar continues below them (#526)
     assert "BarTop = ws.Cells(STAGING_FIRST_DATA_ROW + 1, 1).Top" in bar
     assert "For Position = 1 To NAV_COUNT" in bar

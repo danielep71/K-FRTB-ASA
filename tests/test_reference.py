@@ -1279,3 +1279,10 @@ def test_input_reader_reads_a_boolean_formatted_number_as_the_flag_it_shows():
         ws.cell(1, i).value = v
         ws.cell(1, i).number_format = f
     assert [ref._cell_value(ws.cell(1, i)) for i in range(1, 8)] == [True, False, True, True, 1, 0, "TRUE"]
+
+
+def test_the_fingerprint_takes_the_smallest_and_largest_numbers() -> None:
+    # Scaling to fifteen digits must not overflow at either end of the Double range (#596)
+    for value in (5e-324, 1e-300, 2.2250738585072014e-308, 1.7976931348623157e308):
+        assert len(ref.rows_fingerprint([[value], [-value]])) == 16
+    assert ref.rows_fingerprint([[1e-300]]) != ref.rows_fingerprint([[1.0000000000001e-300]])

@@ -198,9 +198,63 @@ def test_the_sample_imported_validated_and_committed_gives_the_result_of_the_sam
     expected = {r[0]: r[1] for r in sheet_rows(lo_default_run, "Out_Summary")}
     actual = {r[0]: r[1] for r in sheet_rows(result, "Out_Summary")}
     assert set(actual) == set(expected)
-    assert all(same_value(actual[k], v) for k, v in expected.items())
+    # The time of the run differs from one run to the next (#611)
+    assert all(same_value(actual[k], v) for k, v in expected.items() if k != "LAST_RUN")
     statuses = {r[4] for r in sheet_rows(result, "Test_Expected") if r[4] in ("PASS", "FAIL")}
     assert statuses == {"PASS"}
     # The staging sheets say the rows were committed
     for sheet in KINDS.values():
         assert result[sheet]["D8"].value == "COMMITTED", sheet
+
+
+PARAMETER_SHEETS = ("Control", "P_General", "P_GIRR", "P_CSR", "P_CSR_SEC", "P_EQ", "P_COM", "P_FX", "P_DRC", "P_RRAO")
+
+
+def test_clear_portfolio_data_leaves_no_row_of_the_portfolio(
+        lo_default_run: openpyxl.Workbook, lo_default_path: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """After a CSV import, a run and a regression test, Clear portfolio data empties the input and Import_ sheets,
+    the block of each Import_ sheet, the outputs, Log and the comparison on Test_Expected, and leaves the settings
+    and the parameters as they were (#599)."""
+    files = tmp_path / "files"
+    files.mkdir()
+    for kind in KINDS:
+        example = EXAMPLES / f"K-FRTB-ASA_{kind}_example.csv"
+        shutil.copy(example, files / example.name)
+    monkeypatch.setenv("TMPDIR", str(files))
+    monkeypatch.delenv("TEMP", raising=False)
+    out = tmp_path / "cleared.xlsx"
+    macros = ["M_Main.ClearInputs", SAMPLE, "M_Main.RunFRTB_Silent", "TEST_Regression.Test_RunRegression_Silent",
+              "M_Main.ClearPortfolioData"]
+    counts = "; ".join(f"{kind.lower()}={len(sheet_rows(lo_default_run, sheet))}" for kind, sheet in zip(KINDS, INPUT_SHEETS))
+    errors = lo_runner.run(out, macros, input_book=lo_default_path,
+                           expected_results={SAMPLE: f"PASS: RESULT=COMMITTED; {counts}"})
+    assert errors == []
+    # The files the workbook read are outside it and stay
+    assert all((files / f"K-FRTB-ASA_{kind}_example.csv").exists() for kind in KINDS)
+    result = openpyxl.load_workbook(out, data_only=True)
+    for name in INPUT_SHEETS:
+        assert sheet_rows(result, name) == [], name
+    for sheet in KINDS.values():
+        ws = result[sheet]
+        assert [ws.cell(row, 4).value for row in range(5, 10)] == [None, None, None, "EMPTY", None], sheet
+        assert ws["F9"].value is None, sheet
+        assert all(cell.value is None for row in ws.iter_rows(min_row=12) for cell in row), sheet
+    # The outputs and Log hold no result and no finding, and the state of the outputs is NONE
+    for name in ("Out_Summary", "Out_RiskClass", "Out_Buckets", "Out_DRC", "Out_DRC_SEC"):
+        assert [r for r in sheet_rows(result, name) if isinstance(r[1], (int, float))] == [], name
+    assert any(v == "No results yet: press Run FRTB-ASA." for row in cell_values(result, "Results") for v in row)
+    assert result["Results"]["I1"].value == "Outputs: NONE"
+    assert result["Out_Summary"]["E1"].value == "Outputs: NONE"
+    assert result["Results"]["D1"].value in (None, "")
+    assert [row[0] for row in sheet_rows(result, "Log")] == ["No results yet: press Run FRTB-ASA."]
+    # Test_Expected holds the expected values again, without a comparison or its result line
+    expected = sheet_rows(result, "Test_Expected")
+    assert [row[:2] for row in expected] == [row[:2] for row in sheet_rows(lo_default_run, "Test_Expected")]
+    values = [row for row in expected if isinstance(row[1], (int, float))]
+    assert values and all(row[2:5] == (None, None, None) for row in values), [row[:5] for row in expected][:4]
+    texts = [str(v) for row in cell_values(result, "Test_Expected") for v in row if isinstance(v, str)]
+    assert any(text.startswith("Expected results of the sample portfolio") for text in texts)
+    assert not any("PASS" in text or "FAIL" in text for text in texts)
+    # The settings and the parameters stay
+    for name in PARAMETER_SHEETS:
+        assert cell_values(result, name) == cell_values(lo_default_run, name), name

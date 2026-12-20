@@ -16,7 +16,10 @@ Excel's "Debug > Compile" for the subset of VBA used in this project:
 * private procedures are not called from other modules;
 * module-level declarations come before the first procedure: Excel rejects
   anything but comments after End Sub (LibreOffice accepts it);
-* files are ASCII, so the Windows-1252 import in Excel is lossless.
+* files are ASCII, so the Windows-1252 import in Excel is lossless;
+* no number has sixteen or more digits before its decimal point: the VBE
+  writes such a number in exponent form (1E+15), so the exported module would
+  differ from the source (#600).
 
 It is a heuristic, not a VBA parser. Usage: python3 tools/vba_lint.py
 """
@@ -66,6 +69,8 @@ PROC_RE = re.compile(
 )
 END_PROC_RE = re.compile(r"^\s*End\s+(Sub|Function)\b", re.I)
 IDENT_RE = re.compile(r"(?<![\w.])([A-Za-z_]\w*\$?)")
+# A number the VBE rewrites in exponent form: sixteen digits or more before any point
+LONG_NUMBER_RE = re.compile(r"(?<![\w.$])\d{16,}")
 LABEL_RE = re.compile(r"^\s*([A-Za-z_]\w*):\s*$")
 
 
@@ -176,6 +181,10 @@ def parse(  # noqa: C901 -- one pass over the lines; a branch per statement kind
     for n, code in logical_lines(text):
         if not code.strip():
             continue
+        long_number = LONG_NUMBER_RE.search(code)
+        if long_number:
+            errors.append(f"{path.name}:{n}: number {long_number.group(0)} has sixteen digits or more: "
+                          f"the VBE writes it in exponent form, so write it that way (1E+15)")
         pm = PROC_RE.match(code)
         if pm:
             vis, _kind, name, params = pm.groups()

@@ -1,7 +1,7 @@
 # 🧪 Validation
 
 [![Reconciliation: LibreOffice vs reference](https://img.shields.io/badge/reconciliation-LibreOffice%20vs%20reference-2ea44f)](#automated-checks)
-[![Excel evidence: recorded](https://img.shields.io/badge/Excel%20evidence-recorded%20b5186f0-2ea44f)](evidence/2026-12-16-excel-check-b5186f0.md)
+[![Excel evidence: recorded](https://img.shields.io/badge/Excel%20evidence-recorded%204baa23d-2ea44f)](evidence/2026-12-19-excel-check-4baa23d.md)
 [![Parameters: CRR checked](https://img.shields.io/badge/parameters-CRR%20checked-1f3a5f)](crr3-differences.md#sources-and-version)
 
 This document states what is checked automatically, how, and what is not
@@ -30,7 +30,7 @@ checked. Treat any result as unvalidated for regulatory use.
 | Preview image | `python3 tools/social_preview.py`, `tests/tooling/test_social_preview.py` | The 15 figures and the three scenario bars of `docs/assets/FRTB_social_preview.html` are the results of the sample in the expected values of `M_Setup`, rounded to the unit, and its version is `APP_VERSION`; `FRTB_social_preview.png` is 1280 x 640 and carries the SHA-256 of the HTML it was rendered from, so an edit of the HTML without a new render fails. The check does not look at the image: it does not show that the browser drew the HTML with its fonts, and it does not reach the copy uploaded as the social preview of the repository (#501) |
 | Benchmark case | `python3 -m pytest tests/test_benchmark_case.py` | `tools/export_benchmark_case.py` exports the sample and the invalid-row variant with every column of the [benchmark](benchmark.md) case; its results equal the reference run, and the reference run on its inputs alone gives them again. The comparisons with independent implementations are recorded there (#445, #446, and #488 for the CRR3 profile, with the `crr3-coverage` variant); `python3 -m pytest tests/test_benchmark_adapter.py tests/test_benchmark_adapter_rust.py` tests the adapters, with their CRR mode, and the comparer without the other implementations |
 | Sync script logic | `python3 -m pytest tests/test_sync_script.py` | The functions of `tools/Sync-FRTB-VBA.ps1`, run offline in PowerShell 7: module identity from `Attribute VB_Name`, folder selection and newest copy, CRLF conversion, mode answers, module sets equal to the build sets; the launchers never echo a path directly. The PowerShell tests are skipped when `pwsh` is not installed (the hosted runner has it); no test runs Excel |
-| Export comparison logic | `python3 -m pytest tests/test_compare_vba_export.py` | `tools/compare_vba_export.py` on synthetic exports of the source at `HEAD`: an exact or re-cased export passes. These fail: changed code, comments, attributes or string case; missing, unexpected or test modules in production; document modules holding code; a changed file or another workbook against the manifest. A renamed workbook is a note. The exporter's format and read-only open match what the tool reads. No test runs Excel |
+| Export comparison logic | `python3 -m pytest tests/test_compare_vba_export.py` | `tools/compare_vba_export.py` on synthetic exports of the source at `HEAD`: an exact or re-cased export passes. These fail: changed code, comments, attributes or string case; missing, unexpected or test modules in production; a document module holding code other than `src/document/ThisWorkbook.cls`, the workbook module not holding that code, a sheet module holding it, or an export whose manifest does not name the workbook module; a changed file or another workbook against the manifest. A renamed workbook is a note. The exporter's format and read-only open match what the tool reads. No test runs Excel |
 | Excel evidence validator | `python3 -m pytest tests/test_excel_evidence.py`, `python3 tools/check_excel_evidence.py --check-policy` | The validator accepts a consistent synthetic record and rejects these: wrong sources or candidate; missing or foreign `CANDIDATE=` lines; tampered, missing, escaping, symlinked or reused logs; stale regression counts; comparison logs with the wrong mode, template, result or binding; dependency violations; environment errors. It reports failed, not-run, timed-out and unavailable runs. The policy's regression count equals the expected values `M_Setup` embeds. No test runs Excel, and a synthetic record is not evidence |
 | Template current | `python3 tools/build_template.py --check`, `tests/test_template.py` | The committed template equals a fresh build of the modules in values and layout (cell styles, number formats, explicitly set column widths and row heights, merged ranges, tab colors, frozen panes, gridlines, autofilters and print settings; automatic heights depend on the host's fonts and are not compared), carries no VBA project, controls or personal properties, and a build from it passes the regression test and reconciles with the reference. Saved-presentation assertions check the intended style independently of rebuild equality; view/print normalization must preserve content and be idempotent. |
 
@@ -142,11 +142,18 @@ macros and saves the result as `.xlsx`.
     3,308,488.78 Excel reproduces, the regression test of 76 items, the six CSV
     staging sheets and their modules, built, compiled and round-tripped, and
     the Clear inputs command (#516). The Trust Center error path was not
+    requested;
+  * the same [check](evidence/2026-12-19-excel-check-4baa23d.md) on `4baa23d`, the
+    branch of #624, 43 of 43 PASS, through the same workflow: all of the above
+    with the flow of a user from the sample to the cleared portfolio data
+    (#600), the state of the outputs (#596), the cover (#611), the import of
+    the six example CSV files (#529) and the production workbook without the
+    regression test (#597). The run before it, on `70aac2b`, failed four
+    checks, whose causes #624 fixes. The Trust Center error path was not
     requested.
 
-  A change after `b5186f0` needs a new run. Not yet run in Excel:
-  an import of a CSV file and the CSV and staging tests (#529),
-  `Dev_ExportModules`, and printing. Other Excel versions,
+  A change after `4baa23d` needs a new run. Not yet run in Excel:
+  the CSV and staging test modules, `Dev_ExportModules`, and printing. Other Excel versions,
   32-bit Excel and other regional settings, such as the period decimal
   separator, are untested.
 * **Regulatory correctness.** The reference and the VBA share the same

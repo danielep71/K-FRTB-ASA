@@ -31,8 +31,8 @@ procedures. Keep root entry documents linked rather than copying them here.
 | Label catalogue and triage searches | [Labels](LABELS.md) |
 | Effective GitHub controls | [Repository settings](REPOSITORY_SETTINGS.md) |
 | Milestone plan and current workstreams | [Roadmap](ROADMAP.md) |
-| Detailed repository-setup milestone | [v0.1.0 — Repo setup](Milestones/v0.0.1.md) (guide written as v0.0.1) |
-| Detailed prototype milestone | [v0.2.0 — ASA prototype](Milestones/v0.2.0.md) |
+| Detailed repository-setup milestone | [v0.1.0 - Repository foundation](Milestones/v0.0.1.md) (guide written as v0.0.1) |
+| Detailed prototype milestone | [v0.2.0 - ASA prototype](Milestones/v0.2.0.md) |
 | Versions, tags and release evidence | [Releasing](../RELEASING.md) |
 | Setup closeout evidence | [Setup closeout](evidence/2026-10-18-setup-closeout.md) |
 | Prototype evaluation before the Excel run | [Interim evaluation](evidence/2026-10-27-prototype-evaluation.md) |
@@ -48,9 +48,11 @@ procedures. Keep root entry documents linked rather than copying them here.
 | Unattended Excel check through the self-hosted runner with the other-sector buckets inside the square root and the pressed sheet buttons, on `92f6bc1` | [Excel check](evidence/2026-12-11-excel-check-92f6bc1.md) |
 | Unattended Excel check through the self-hosted runner of the EU CRR3 engine, with the calculation modules that no longer reach a worksheet, on `10734ba` | [Excel check](evidence/2026-12-14-excel-check-10734ba.md) |
 | Unattended Excel check through the self-hosted runner on main, with the securitizations, the CSV staging sheets and the Clear inputs command, on `b5186f0` | [Excel check](evidence/2026-12-16-excel-check-b5186f0.md) |
+| Unattended Excel check through the self-hosted runner with the flow of a user, the state of the outputs, the cover and the CSV import, on `4baa23d` | [Excel check](evidence/2026-12-19-excel-check-4baa23d.md) |
 | Prototype closeout, with the issue reconciliation | [Closeout record](evidence/2026-11-16-prototype-closeout.md) |
 | v0.3.0 closeout, the first tagged version, with the issue reconciliation | [Closeout record](evidence/2026-12-11-v0.3.0-closeout.md) |
 | v0.4.0 closeout, with the exit condition and the issue reconciliation | [Closeout record](evidence/2026-12-17-v0.4.0-closeout.md) |
+| v0.5.0 closeout, with the exit condition and the issue reconciliation | [Closeout record](evidence/2026-12-19-v0.5.0-closeout.md) |
 | Recorded changes | [Changelog](../CHANGELOG.md) |
 
 Durable evidence records live in [evidence](evidence/) and milestone guides in

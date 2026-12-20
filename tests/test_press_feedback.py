@@ -9,6 +9,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import pytest
+
 from test_acceptance import EXCEL_ONLY, HOST_INDEPENDENT
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -184,3 +186,37 @@ def test_the_list_of_acceptance_checks_matches_the_source_and_the_header() -> No
     named = re.findall(r"(?:The|Runs the) (\w+(?:-\w+)?) (?:Check functions|checks in)", acceptance)
     assert len(named) == 3, named
     assert {WORDS[word.lower()] for word in named} == {len(declared)}
+
+
+def test_export_asks_before_it_exports_outputs_out_of_date() -> None:
+    # vbYesNo + vbExclamation + vbDefaultButton2 = 308, so No is the default; 6 is vbYes (#596)
+    body = statements(procedure("M_Main", "ExportResults"))
+    asked = body.index("If RefreshOutputsState() = OUTPUTS_OUT_OF_DATE Then")
+    assert '"Export them anyway?", 308, APP_NAME) <> 6 Then Exit Sub' in body[asked + 2]
+    assert asked < next(i for i, line in enumerate(body) if "ExportResultsTo(" in line)
+
+
+@pytest.mark.parametrize("name", ["ClearInputsAsked", "ClearPortfolioDataAsked", "ResetParametersAsked"])
+def test_the_commands_that_delete_data_ask_with_cancel_as_the_default(name: str) -> None:
+    # vbOKCancel + vbExclamation + vbDefaultButton2 = 305, so Cancel is the default; 1 is vbOK (#598, #599)
+    joined = " ".join(statements(procedure("M_Main", name))).replace(" _ ", " ")
+    asked = re.findall(r"If MsgBox\(.*?Then \w+", joined)
+    assert len(asked) == 1
+    assert re.search(r", 305, APP_NAME\) (= 1|<> 1) Then ", asked[0]), asked[0]
+
+
+@pytest.mark.parametrize("name", ["ValidateInputs", "LoadSampleDataAsked", "ResetParametersAsked"])
+def test_the_commands_that_change_the_workbook_show_the_state_of_the_outputs(name: str) -> None:
+    assert statements(procedure("M_Main", name))[-1] == "RefreshOutputsState"
+
+
+def test_an_output_sheet_shown_checks_the_state_and_calculates_the_cover() -> None:
+    # Workbook_SheetActivate calls it on every sheet; it must not raise and acts on the three that
+    # show the state (#596), Cover included (#611). Cover is then calculated, since with manual
+    # calculation a change on Control that keeps the state would not reach it (#600)
+    assert statements(procedure("M_Main", "OutputSheetShown")) == [
+        "On Error Resume Next",
+        "If sheetName = SH_RESULTS Or sheetName = SH_OUT_SUMMARY Or sheetName = SH_COVER Then RefreshOutputsState",
+        "If sheetName = SH_COVER Then GetSheet(SH_COVER).Calculate",
+        "On Error GoTo 0",
+    ]

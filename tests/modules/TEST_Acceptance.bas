@@ -17,7 +17,8 @@ Option Explicit
 '   #316), the data validation of the input and parameter sheets (#348), the
 '   navigation bar and the Home sheet (#347), the key highlights (#350), the
 '   protection of the sheets and the structure (#349), and the invalid-row
-'   variant (#28).
+'   variant (#28). Follows the flow of a user from start to end as one sequence
+'   (#600).
 '
 ' WHY THIS EXISTS
 '   The Excel acceptance has to run without a person at the keyboard:
@@ -42,8 +43,9 @@ Option Explicit
 '   other checks still run. No dialog is shown.
 '
 ' DEPENDENCIES
-'   CORE_Config, CORE_Sheet, CORE_Util, M_Main, M_Setup (ManagedSheets),
-'   TEST_AcceptanceData.
+'   CORE_Config, CORE_Sheet, CORE_Util, CORE_Input (FindTagRow), CORE_Staging
+'   (StagingStatus), M_Main, M_Setup (ManagedSheets, LoadSampleData, ResetParameters),
+'   TEST_AcceptanceData, TEST_Csv (TestFilePath).
 '
 ' NOTES
 '   Excel VBA; also runs in LibreOffice Calc with VBA support for the
@@ -68,6 +70,11 @@ Option Explicit
 '   set for SMOKE, which leaves out the three that take most of the time (DATA_VALIDATION,
 '   KEY_HIGHLIGHTS, NUMERIC_TEXT); a LEFT_OUT line of the report names the checks not run.
 '   Test_TimeNavigationToggle: times the navigation bar toggle and shows the times.
+'   Test_UserFlowInExcel_Silent: follows the flow of a user, from the sample run to the
+'   portfolio data cleared, and checks the workbook after each command; returns PASS or
+'   FAIL with a detail. tools/Check-FRTB-Excel.ps1 runs it as the stage USER_FLOW (#600).
+'   Test_UserFlow_Report: the same without the checks only Excel can make; the
+'   LibreOffice tests run it.
 '
 ' STATE OWNERSHIP
 '   Changes inputs, parameters, outputs and the window of the workbook it
@@ -75,7 +82,7 @@ Option Explicit
 '   copy without saving. The variant runs last and leaves its rows behind.
 '
 ' UPDATED
-'   2026-12-06
+'   2026-12-19
 '==============================================================================
 
 '------------------------------------------------------------------------------
@@ -94,6 +101,7 @@ Option Explicit
     Private Const PLACE_TOLERANCE       As Double = 3       'How far a button may be from its place, in points
     Private Const PRESS_OFFSET_POINTS   As Double = 1.5     'How far a pressed button moves: 2 px at 96 dpi, as in M_Main
     Private Const PRESS_TOLERANCE       As Double = 0.05    'Tolerance of a press and a release, in points
+    Private Const XL_MANUAL_CALCULATION As Long = -4135     'xlCalculationManual, the mode of the user flow in Excel
 
     Private Const ALL_CHECKS            As String = "SAMPLE_RUN,FAILED_RUN,CLEAR_OUTPUTS,BUTTONS,BUTTON_CLICKS,PRESS_FEEDBACK," & _
         "NUMERIC_TEXT,UNDEFINED_SUB_TYPES," & _
@@ -357,6 +365,596 @@ Public Sub Test_TimeNavigationToggle()
             vbCrLf & "Show the bar, first and second: " & Round(ShowFirst, 2) & " s, " & Round(ShowSecond, 2) & " s", vbInformation
 
 End Sub
+
+Public Function Test_UserFlowInExcel_Silent(ByVal examplesFolder As String) As String
+
+'
+'------------------------------------------------------------------------------
+'                     FOLLOW THE FLOW OF A USER IN EXCEL
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Follows the flow of a user from start to end, command after command, and checks
+'   the workbook after each one (#600).
+'
+' WHY THIS EXISTS
+'   The other checks look at one command each. The exit condition of v0.5.0 asks for
+'   the whole flow of a user as one sequence: tools/Check-FRTB-Excel.ps1 runs it in
+'   desktop Excel as the stage USER_FLOW.
+'
+' INPUTS
+'   examplesFolder
+'     Folder of the six example files of docs/csv/examples
+'
+' RETURNS
+'   PASS or FAIL, a colon and the steps followed or the problems found.
+'
+' BEHAVIOR
+'   Calls RunUserFlow with the checks only Excel can make: the status on Cover, the
+'   application settings, the protection, the opening on Cover and the export of the
+'   results.
+'
+' ERROR POLICY
+'   None of its own (see RunUserFlow).
+'
+' DEPENDENCIES
+'   RunUserFlow.
+'
+' NOTES
+'   Changes the workbook it runs in and writes the export next to it: run it on a copy
+'   and close the copy without saving.
+'
+' UPDATED
+'   2026-12-19
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' FOLLOW THE FLOW
+'------------------------------------------------------------------------------
+    'Follow it with the Excel-only checks
+        Test_UserFlowInExcel_Silent = RunUserFlow(True, examplesFolder)
+
+End Function
+
+Public Function Test_UserFlow_Report() As String
+
+'
+'------------------------------------------------------------------------------
+'                   FOLLOW THE FLOW OF A USER IN LIBREOFFICE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Follows the flow of Test_UserFlowInExcel_Silent without the checks only Excel can
+'   make (#600).
+'
+' WHY THIS EXISTS
+'   tests/test_acceptance.py runs the flow in LibreOffice on every change, with the
+'   example files copied to the folder of temporary files.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   PASS or FAIL, a colon and the steps followed or the problems found.
+'
+' BEHAVIOR
+'   Calls RunUserFlow with the folder of TestFilePath (TEST_Csv).
+'
+' ERROR POLICY
+'   None of its own (see RunUserFlow).
+'
+' DEPENDENCIES
+'   RunUserFlow; TestFilePath (TEST_Csv).
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-19
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "TEST_Acceptance.Test_UserFlow_Report"
+
+    Dim FilePath                As String       'A path in the folder of temporary files
+
+'------------------------------------------------------------------------------
+' FOLLOW THE FLOW
+'------------------------------------------------------------------------------
+    'The folder of the example files, with its separator
+        FilePath = TestFilePath()
+        If InStr(1, FilePath, "\", BINARY_COMPARE) > 0 Then
+            FilePath = Left$(FilePath, InStrRev(FilePath, "\"))
+        Else
+            FilePath = Left$(FilePath, InStrRev(FilePath, "/"))
+        End If
+    'Follow it without the Excel-only checks
+        Test_UserFlow_Report = RunUserFlow(False, FilePath)
+
+End Function
+
+'
+'------------------------------------------------------------------------------
+'
+'                                  USER FLOW
+'
+'------------------------------------------------------------------------------
+'
+
+Private Function RunUserFlow(ByVal inExcel As Boolean, ByVal examplesFolder As String) As String
+
+'
+'------------------------------------------------------------------------------
+'                         FOLLOW THE FLOW OF A USER
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Runs the commands of a user in order and checks the workbook after each one (#600).
+'
+' WHY THIS EXISTS
+'   A command can leave the workbook as the next one does not expect it: busy, with a
+'   setting of the application changed, unprotected, or with a state of the outputs
+'   that is not what the workbook holds. Each check runs one command; this one runs
+'   them in the order a user does.
+'
+' INPUTS
+'   inExcel
+'     True to make the checks only Excel can make
+'
+'   examplesFolder
+'     Folder of the six example files, with or without its separator
+'
+' RETURNS
+'   PASS or FAIL, a colon and the steps followed or the problems found.
+'
+' BEHAVIOR
+'   Loads the sample and runs; changes a parameter, sees PARAMETERS = MODIFIED after a
+'   run and restores the delivered values; clears the inputs, imports, validates and
+'   commits the six example files and runs, which gives the total of the sample; changes
+'   an input and sees the outputs OUT OF DATE; runs a run that fails and a commit that
+'   is refused; runs again, exports the results (Excel only) and clears the portfolio
+'   data. After each step FlowProblems checks the state of the outputs, the command state
+'   of the ribbon and, in Excel, the status on Cover, the application settings and the
+'   protection. In Excel the flow runs with manual calculation, so that Cover must
+'   follow without a calculation of the application, and restores the calculation
+'   mode at the end.
+'
+' ERROR POLICY
+'   An error stops the flow and is reported as a FAIL with the step it stopped at; a
+'   value changed for the failed run and the calculation mode are written back first.
+'
+' DEPENDENCIES
+'   FlowProblems, ParameterCell; M_Main (RunFRTB_Silent, LastRunStatus, ClearInputs,
+'   ImportCsv_Silent, ValidateStaging_Silent, CommitStaging_Silent, ExportResultsTo,
+'   ClearPortfolioData, OutSummaryValue); M_Setup (LoadSampleData, ResetParameters);
+'   CORE_Staging (StagingStatus).
+'
+' NOTES
+'   The commands that ask first (the Asked macros of the ribbon) and the file dialogs need
+'   a person: the flow runs the commands they run once the person has answered.
+'
+' UPDATED
+'   2026-12-19
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "TEST_Acceptance.RunUserFlow"
+    Const FILE_PREFIX           As String = "K-FRTB-ASA_"
+    Const FILE_SUFFIX           As String = "_example.csv"
+    Const EXPORT_NAME           As String = "user-flow-export.xlsx"
+
+    Dim Problems                As String       'Problems found, each ending with a semicolon
+    Dim Steps                   As Long         'Steps checked
+    Dim StepName                As String       'Step being followed
+    Dim SavedScreen             As Boolean      'ScreenUpdating at the start
+    Dim SavedEvents             As Boolean      'EnableEvents at the start
+    Dim SavedCalculation        As Long         'Calculation during the flow: manual in Excel
+    Dim UserCalculation         As Long         'Calculation before the flow, restored at the end
+    Dim CalculationSet          As Boolean      'True once the flow set manual calculation
+    Dim ErrorText               As String       'Error that stopped the flow
+    Dim SampleTotal             As Double       'TOTAL of the run of the sample
+    Dim Kinds                   As Variant      'Kinds of file
+    Dim KindIndex               As Long         'Kind being imported
+    Dim Outcome                 As String       'Outcome of a command
+    Dim TargetCell              As Object       'Cell a step changes
+    Dim SavedValue              As Variant      'Value of the cell the failed run blanks
+    Dim InputSheets             As Variant      'Names of the six input sheets
+    Dim SheetIndex              As Long         'Input sheet being read
+    Dim ExportPath              As String       'File of the export
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Report an error as a FAIL with the step it stopped at
+        On Error GoTo Failed
+    'Keep the settings of the application that no command may change
+        StepName = "start"
+        If inExcel Then
+            SavedScreen = Application.ScreenUpdating
+            SavedEvents = Application.EnableEvents
+            UserCalculation = Application.Calculation
+            Application.Calculation = XL_MANUAL_CALCULATION
+            CalculationSet = True
+            SavedCalculation = Application.Calculation
+        End If
+    'The separator of the folder
+        If Len(examplesFolder) > 0 And Right$(examplesFolder, 1) <> "\" And Right$(examplesFolder, 1) <> "/" Then
+            examplesFolder = examplesFolder & IIf(InStr(1, examplesFolder, "/", BINARY_COMPARE) > 0, "/", "\")
+        End If
+    'With macros, the workbook opens on Cover (#611)
+        If inExcel Then
+            If ThisWorkbook.ActiveSheet.Name <> SH_COVER Then Problems = Problems & "the workbook opened on " & ThisWorkbook.ActiveSheet.Name & "; "
+        End If
+
+'------------------------------------------------------------------------------
+' THE SAMPLE AND THE PARAMETERS
+'------------------------------------------------------------------------------
+    'Load the sample and run
+        StepName = "sample run"
+        LoadSampleData
+        RunFRTB_Silent
+        If LastRunStatus() <> "OK" Then Problems = Problems & StepName & ": " & LastRunStatus() & "; "
+        Problems = Problems & FlowProblems(StepName, OUTPUTS_CURRENT, "AS DELIVERED", inExcel, SavedScreen, SavedEvents, SavedCalculation)
+        SampleTotal = CDbl(OutSummaryValue("TOTAL"))
+        Steps = Steps + 1
+    'Change a parameter: the outputs are out of date, and a run reports MODIFIED
+        StepName = "parameter changed"
+        ParameterCell(SH_P_CSR, "CSR_BUCKETS", "1", 6).Value = 0.01
+        Problems = Problems & FlowProblems(StepName, OUTPUTS_OUT_OF_DATE, "", inExcel, SavedScreen, SavedEvents, SavedCalculation)
+        Steps = Steps + 1
+        StepName = "run with the parameter"
+        RunFRTB_Silent
+        Problems = Problems & FlowProblems(StepName, OUTPUTS_CURRENT, "MODIFIED", inExcel, SavedScreen, SavedEvents, SavedCalculation)
+        Steps = Steps + 1
+    'Restore the delivered values: the outputs are out of date until a run, which reports AS DELIVERED
+        StepName = "parameters restored"
+        ResetParameters
+        Problems = Problems & FlowProblems(StepName, OUTPUTS_OUT_OF_DATE, "", inExcel, SavedScreen, SavedEvents, SavedCalculation)
+        Steps = Steps + 1
+        StepName = "run as delivered"
+        RunFRTB_Silent
+        Problems = Problems & FlowProblems(StepName, OUTPUTS_CURRENT, "AS DELIVERED", inExcel, SavedScreen, SavedEvents, SavedCalculation)
+        If Abs(CDbl(OutSummaryValue("TOTAL")) - SampleTotal) > AMOUNT_TOLERANCE Then
+            Problems = Problems & StepName & ": the total is not the total of the sample; "
+        End If
+        Steps = Steps + 1
+
+'------------------------------------------------------------------------------
+' THE CSV IMPORT
+'------------------------------------------------------------------------------
+    'Clear the inputs: no result
+        StepName = "inputs cleared"
+        ClearInputs
+        Problems = Problems & FlowProblems(StepName, OUTPUTS_NONE, "", inExcel, SavedScreen, SavedEvents, SavedCalculation)
+        Steps = Steps + 1
+    'Import the six example files
+        StepName = "files imported"
+        Kinds = Split(CSV_KINDS, CSV_LIST_SEPARATOR)
+        For KindIndex = LBound(Kinds) To UBound(Kinds)
+            Outcome = ImportCsv_Silent(CStr(Kinds(KindIndex)), examplesFolder & FILE_PREFIX & Kinds(KindIndex) & FILE_SUFFIX)
+            If Left$(Outcome, Len("RESULT=LOADED;")) <> "RESULT=LOADED;" Or StagingStatus(CStr(Kinds(KindIndex))) <> STAGING_LOADED Then
+                Problems = Problems & StepName & ": " & Kinds(KindIndex) & ": " & Outcome & "; "
+            End If
+        Next KindIndex
+        Problems = Problems & FlowProblems(StepName, OUTPUTS_NONE, "", inExcel, SavedScreen, SavedEvents, SavedCalculation)
+        Steps = Steps + 1
+    'Validate and commit them
+        StepName = "files validated"
+        Outcome = ValidateStaging_Silent()
+        If Left$(Outcome, Len("RESULT=VALID;")) <> "RESULT=VALID;" Then Problems = Problems & StepName & ": " & Outcome & "; "
+        Problems = Problems & FlowProblems(StepName, OUTPUTS_NONE, "", inExcel, SavedScreen, SavedEvents, SavedCalculation)
+        Steps = Steps + 1
+        StepName = "rows committed"
+        Outcome = CommitStaging_Silent()
+        If Left$(Outcome, Len("RESULT=COMMITTED;")) <> "RESULT=COMMITTED;" Then Problems = Problems & StepName & ": " & Outcome & "; "
+        Problems = Problems & FlowProblems(StepName, OUTPUTS_NONE, "", inExcel, SavedScreen, SavedEvents, SavedCalculation)
+        Steps = Steps + 1
+    'Run: the files are the sample
+        StepName = "run of the imported files"
+        RunFRTB_Silent
+        Problems = Problems & FlowProblems(StepName, OUTPUTS_CURRENT, "AS DELIVERED", inExcel, SavedScreen, SavedEvents, SavedCalculation)
+        If Abs(CDbl(OutSummaryValue("TOTAL")) - SampleTotal) > AMOUNT_TOLERANCE Then
+            Problems = Problems & StepName & ": the total is not the total of the sample; "
+        End If
+        Steps = Steps + 1
+
+'------------------------------------------------------------------------------
+' A CHANGED INPUT, A FAILED RUN AND A REFUSED COMMIT
+'------------------------------------------------------------------------------
+    'Change an input: the outputs are out of date until a run
+        StepName = "input changed"
+        Set TargetCell = TableCell(GetSheet(SH_IN_DELTA), LAYOUT_FIRST_DATA_ROW, 7)
+        TargetCell.Value = 2 * CDbl(TargetCell.Value)
+        Problems = Problems & FlowProblems(StepName, OUTPUTS_OUT_OF_DATE, "", inExcel, SavedScreen, SavedEvents, SavedCalculation)
+        Steps = Steps + 1
+    'A run that fails, on a blank risk weight: no result, and the workbook is left as before
+        StepName = "failed run"
+        Set TargetCell = GetSheet(SH_P_GIRR).Cells(FindTagRow(GetSheet(SH_P_GIRR), "GIRR_RW") + 2, LAYOUT_FIRST_COL + 1)
+        SavedValue = TargetCell.Value
+        TargetCell.ClearContents
+        RunFRTB_Silent
+        TargetCell.Value = SavedValue
+        If LastRunStatus() = "OK" Then Problems = Problems & StepName & ": the run did not fail; "
+        Problems = Problems & FlowProblems(StepName, OUTPUTS_NONE, "", inExcel, SavedScreen, SavedEvents, SavedCalculation)
+        Steps = Steps + 1
+    'A commit with nothing validated to commit is refused and changes nothing
+        StepName = "refused commit"
+        Outcome = CommitStaging_Silent()
+        If Left$(Outcome, Len("RESULT=REFUSED;")) <> "RESULT=REFUSED;" Then Problems = Problems & StepName & ": " & Outcome & "; "
+        Problems = Problems & FlowProblems(StepName, OUTPUTS_NONE, "", inExcel, SavedScreen, SavedEvents, SavedCalculation)
+        Steps = Steps + 1
+    'Run again: the changed input gives another total
+        StepName = "run after the change"
+        RunFRTB_Silent
+        Problems = Problems & FlowProblems(StepName, OUTPUTS_CURRENT, "AS DELIVERED", inExcel, SavedScreen, SavedEvents, SavedCalculation)
+        If Abs(CDbl(OutSummaryValue("TOTAL")) - SampleTotal) <= AMOUNT_TOLERANCE Then
+            Problems = Problems & StepName & ": the total did not change with the input; "
+        End If
+        Steps = Steps + 1
+
+'------------------------------------------------------------------------------
+' THE EXPORT AND THE PORTFOLIO DATA
+'------------------------------------------------------------------------------
+    'Export the results next to the workbook (Excel only)
+        If inExcel Then
+            StepName = "results exported"
+            ExportPath = ThisWorkbook.Path & Application.PathSeparator & EXPORT_NAME
+            If ExportResultsTo(ExportPath) <> ExportPath Or Len(Dir(ExportPath)) = 0 Then
+                Problems = Problems & StepName & ": no file at " & ExportPath & "; "
+            End If
+            Problems = Problems & FlowProblems(StepName, OUTPUTS_CURRENT, "", inExcel, SavedScreen, SavedEvents, SavedCalculation)
+            Steps = Steps + 1
+        End If
+    'Clear the portfolio data: no input row, no staged row, no result
+        StepName = "portfolio data cleared"
+        ClearPortfolioData
+        Problems = Problems & FlowProblems(StepName, OUTPUTS_NONE, "", inExcel, SavedScreen, SavedEvents, SavedCalculation)
+        InputSheets = Array(SH_IN_DELTA, SH_IN_VEGA, SH_IN_CURV, SH_IN_DRC, SH_IN_DRC_SEC, SH_IN_RRAO)
+        For SheetIndex = LBound(InputSheets) To UBound(InputSheets)
+            If Len(CStr(TableCell(GetSheet(CStr(InputSheets(SheetIndex))), LAYOUT_FIRST_DATA_ROW, 2).Value)) > 0 Then
+                Problems = Problems & StepName & ": " & InputSheets(SheetIndex) & " keeps rows; "
+            End If
+        Next SheetIndex
+        For KindIndex = LBound(Kinds) To UBound(Kinds)
+            If StagingStatus(CStr(Kinds(KindIndex))) <> STAGING_EMPTY Then
+                Problems = Problems & StepName & ": the staging of " & Kinds(KindIndex) & " is " & StagingStatus(CStr(Kinds(KindIndex))) & "; "
+            End If
+        Next KindIndex
+        Steps = Steps + 1
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Restore the calculation mode of the application
+        If CalculationSet Then Application.Calculation = UserCalculation
+    'Return the problems, or the steps followed
+        If Problems = vbNullString Then
+            RunUserFlow = "PASS: " & Steps & " steps, from the sample run to the portfolio data cleared" & _
+                IIf(inExcel, vbNullString, "; the status on Cover, the application settings, the protection, the opening on Cover and the export are Excel only")
+        Else
+            RunUserFlow = "FAIL: " & Problems
+        End If
+        Exit Function
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+Failed:
+    'Keep the error, then write back the risk weight the failed run blanked and the calculation mode
+        ErrorText = "error " & Err.Number & ": " & Err.Description
+        On Error Resume Next
+        If Not IsEmpty(SavedValue) Then TargetCell.Value = SavedValue
+        If CalculationSet Then Application.Calculation = UserCalculation
+        On Error GoTo 0
+    'Report the step the flow stopped at
+        RunUserFlow = "FAIL: " & Problems & "stopped at " & StepName & ": " & ErrorText
+
+End Function
+
+Private Function FlowProblems( _
+    ByVal stepLabel As String, _
+    ByVal expectedState As String, _
+    ByVal expectedParameters As String, _
+    ByVal inExcel As Boolean, _
+    ByVal screenAtStart As Boolean, _
+    ByVal eventsAtStart As Boolean, _
+    ByVal calculationAtStart As Long) As String
+
+'
+'------------------------------------------------------------------------------
+'                       CHECK THE WORKBOOK AFTER A STEP
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Checks the workbook after a step of the user flow (#600).
+'
+' WHY THIS EXISTS
+'   Each step of RunUserFlow leaves the workbook as the next command and the reader
+'   expect it.
+'
+' INPUTS
+'   stepLabel
+'     Name of the step, for the problems
+'
+'   expectedState
+'     State of the outputs: OUTPUTS_CURRENT, OUTPUTS_OUT_OF_DATE or OUTPUTS_NONE
+'
+'   expectedParameters
+'     PARAMETERS of Out_Summary, or empty not to check it
+'
+'   inExcel
+'     True to check the status on Cover, the application settings and the protection
+'
+'   screenAtStart, eventsAtStart, calculationAtStart
+'     The settings of the application at the start of the flow
+'
+' RETURNS
+'   The problems found, each ending with a semicolon, or an empty text.
+'
+' BEHAVIOR
+'   Checks the state of the outputs as showing an output sheet does (RefreshOutputsState),
+'   PARAMETERS, that no command is held busy (the commands of the ribbon and the buttons
+'   are enabled) and, in Excel, the status Cover shows, that ScreenUpdating, EnableEvents
+'   and Calculation are as at the start and that every managed sheet and the structure
+'   are protected.
+'
+' ERROR POLICY
+'   Raises what the reads raise.
+'
+' DEPENDENCIES
+'   M_Main (RefreshOutputsState, OutSummaryValue, ButtonBlocked); M_Setup (ManagedSheets).
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-19
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "TEST_Acceptance.FlowProblems"
+
+    Dim Problems                As String       'Problems found, each ending with a semicolon
+    Dim State                   As String       'State of the outputs now
+    Dim CoverText               As String       'Status of the outputs Cover shows
+    Dim ExpectedCover           As String       'What Cover should show
+    Dim SheetNames              As Variant      'Names of the managed sheets
+    Dim SheetIndex              As Long         'Sheet being checked
+    Dim MarkCell                As Object       'Hidden cell of the fingerprint on Results
+    Dim CurrentPrint            As String       'Fingerprint of the workbook now
+
+'------------------------------------------------------------------------------
+' THE STATE OF THE OUTPUTS
+'------------------------------------------------------------------------------
+    'The state, as showing an output sheet or Cover checks it
+        State = RefreshOutputsState()
+        If State <> expectedState Then
+            Set MarkCell = GetSheet(SH_RESULTS).Cells(OUTPUTS_STATE_ROW, RESULTS_MARK_COLUMN)
+            CurrentPrint = RunFingerprint(ReadParameterTables(ParameterTableNames()), ParameterTableNames())
+            Problems = Problems & stepLabel & ": the outputs are " & State & ", not " & expectedState & _
+                " (kept: value '" & CStr(MarkCell.Value) & "', formula '" & CStr(MarkCell.Formula) & _
+                "'; workbook FP" & CurrentPrint & "); "
+        End If
+    'In Excel, the status of Cover, which reads the state of Out_Summary, read with manual
+    'calculation: the command that wrote the state calculates Cover. LibreOffice does not
+    'calculate the formula while a macro runs, and tests/test_cover.py reads it after a run
+        If inExcel Then
+            Select Case expectedState
+                Case OUTPUTS_CURRENT
+                    ExpectedCover = "Current: the outputs match the workbook"
+                Case OUTPUTS_OUT_OF_DATE
+                    ExpectedCover = "Out of date: run again"
+                Case Else
+                    ExpectedCover = "No run yet"
+            End Select
+            CoverText = CStr(GetSheet(SH_COVER).Range("U30").Value)
+            If CoverText <> ExpectedCover Then Problems = Problems & stepLabel & ": Cover shows '" & CoverText & "'; "
+        End If
+    'PARAMETERS, when the step says
+        If Len(expectedParameters) > 0 Then
+            If CStr(OutSummaryValue("PARAMETERS")) <> expectedParameters Then
+                Problems = Problems & stepLabel & ": PARAMETERS is " & CStr(OutSummaryValue("PARAMETERS")) & "; "
+            End If
+        End If
+
+'------------------------------------------------------------------------------
+' THE COMMANDS, THE APPLICATION AND THE PROTECTION
+'------------------------------------------------------------------------------
+    'No command is held busy: the ribbon and the buttons take the next one
+        If ButtonBlocked() Then Problems = Problems & stepLabel & ": the commands are still busy; "
+    'In Excel, the settings of the application and the protection are as before
+        If inExcel Then
+            If Application.ScreenUpdating <> screenAtStart Then Problems = Problems & stepLabel & ": ScreenUpdating changed; "
+            If Application.EnableEvents <> eventsAtStart Then Problems = Problems & stepLabel & ": EnableEvents changed; "
+            If Application.Calculation <> calculationAtStart Then Problems = Problems & stepLabel & ": Calculation changed; "
+            SheetNames = ManagedSheets()
+            For SheetIndex = LBound(SheetNames) To UBound(SheetNames)
+                If Not GetSheet(CStr(SheetNames(SheetIndex))).ProtectContents Then
+                    Problems = Problems & stepLabel & ": " & SheetNames(SheetIndex) & " is not protected; "
+                End If
+            Next SheetIndex
+            If Not ThisWorkbook.ProtectStructure Then Problems = Problems & stepLabel & ": the structure is not protected; "
+        End If
+    'Return the problems
+        FlowProblems = Problems
+
+End Function
+
+Private Function ParameterCell( _
+    ByVal sheetName As String, _
+    ByVal tag As String, _
+    ByVal key As String, _
+    ByVal columnIndex As Long) As Object
+
+'
+'------------------------------------------------------------------------------
+'                        FIND A CELL OF A PARAMETER TABLE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the cell of a column in the row of a key of a tagged table.
+'
+' WHY THIS EXISTS
+'   The user flow changes a parameter where a user types it (#600).
+'
+' INPUTS
+'   sheetName
+'     Sheet of the table
+'
+'   tag
+'     Tag of the table, without brackets
+'
+'   key
+'     Text of the first column of the row
+'
+'   columnIndex
+'     Column of the table, 1 for the key
+'
+' RETURNS
+'   The cell.
+'
+' BEHAVIOR
+'   Reads the rows below the header of the table until a blank first cell.
+'
+' ERROR POLICY
+'   Raises an error that names the table and the key when the row is missing.
+'
+' DEPENDENCIES
+'   FindTagRow (CORE_Input), GetSheet, TableCell (CORE_Sheet).
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-19
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "TEST_Acceptance.ParameterCell"
+
+    Dim TableSheet              As Object       'Sheet of the table
+    Dim RowIndex                As Long         'Row being read
+
+'------------------------------------------------------------------------------
+' FIND THE CELL
+'------------------------------------------------------------------------------
+    'Read the rows of the table
+        Set TableSheet = GetSheet(sheetName)
+        RowIndex = FindTagRow(TableSheet, tag) + 2
+        Do While Len(CStr(TableCell(TableSheet, RowIndex, 1).Value)) > 0
+            If CStr(TableCell(TableSheet, RowIndex, 1).Value) = key Then
+                Set ParameterCell = TableCell(TableSheet, RowIndex, columnIndex)
+                Exit Function
+            End If
+            RowIndex = RowIndex + 1
+        Loop
+    'Raise an error naming the table and the key
+        Err.Raise vbObjectError + ERR_APP, "TEST_Acceptance", "[" & tag & "] on " & sheetName & " has no row " & key
+
+End Function
 
 '
 '------------------------------------------------------------------------------
@@ -1090,7 +1688,7 @@ Private Function CheckButtons(ByRef detail As String) As String
 '   left of B1.
 '
 ' UPDATED
-'   2026-12-06
+'   2026-12-19
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1147,7 +1745,12 @@ Private Function CheckButtons(ByRef detail As String) As String
             End If
             For Each ToggleName In Array(NAV_TOGGLE_HIDE, NAV_TOGGLE_SHOW)
                 Known = Known & CStr(ToggleName) & "|"
-                If Not ShapeExists(ManagedSheet, CStr(ToggleName)) Then
+                If ManagedSheet.Name = SH_COVER Then
+                    'The cover has no bar, so no triangle (#611)
+                    If ShapeExists(ManagedSheet, CStr(ToggleName)) Then
+                        Problems = Problems & ManagedSheet.Name & "!" & CStr(ToggleName) & " is on the cover; "
+                    End If
+                ElseIf Not ShapeExists(ManagedSheet, CStr(ToggleName)) Then
                     Problems = Problems & ManagedSheet.Name & "!" & CStr(ToggleName) & " is missing; "
                 Else
                     ShapeCount = ShapeCount + 1
@@ -3209,6 +3812,8 @@ Private Function CheckNavigation(ByRef detail As String) As String
 '   shape named btn_ plus the macro for each of them.
 '   Requires, on each sheet, the two triangles NAV_TOGGLE_HIDE and NAV_TOGGLE_SHOW, and the
 '   Home entry in the rows above the first scrolling row: START stays in view.
+'   Cover has no bar (#611): it must have no hyperlink object, no marker and no triangle,
+'   and the toggle must leave its column A shown.
 '   Last, calls SetNavigationVisible with True to start from the shown bar, then with
 '   False and with True again, as the ribbon's toggle does, and after each call records a
 '   problem for every sheet whose column A or whose Nav shapes disagree (the triangle that
@@ -3228,7 +3833,7 @@ Private Function CheckNavigation(ByRef detail As String) As String
 '   None
 '
 ' UPDATED
-'   2026-11-26
+'   2026-12-19
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -3271,20 +3876,31 @@ Private Function CheckNavigation(ByRef detail As String) As String
 '------------------------------------------------------------------------------
 ' CHECK BARS
 '------------------------------------------------------------------------------
-    'Check the links, the marker, the link shapes and the Home listing of each sheet
+    'Check the links, the marker, the link shapes and the Home listing of each sheet; the cover
+    'has no bar, and its links are formulas (#611)
         For SheetIndex = LBound(SheetNames) To UBound(SheetNames)
             Set ManagedSheet = GetSheet(CStr(SheetNames(SheetIndex)))
-            If ManagedSheet.Hyperlinks.Count <> SheetCount - 1 Then
+            If ManagedSheet.Name = SH_COVER Then
+                If ManagedSheet.Hyperlinks.Count > 0 Or ShapeExists(ManagedSheet, "Nav_Current") Then
+                    Problems = Problems & ManagedSheet.Name & " has a navigation bar; "
+                End If
+            ElseIf ManagedSheet.Hyperlinks.Count <> SheetCount - 1 Then
                 Problems = Problems & ManagedSheet.Name & " has " & ManagedSheet.Hyperlinks.Count & _
                     " links, not " & (SheetCount - 1) & "; "
             End If
-            If Not ShapeExists(ManagedSheet, "Nav_Current") Then
+            If ManagedSheet.Name = SH_COVER Then
+                'No marker, no triangle and no links to check
+            ElseIf Not ShapeExists(ManagedSheet, "Nav_Current") Then
                 Problems = Problems & ManagedSheet.Name & " has no marker; "
             End If
-            If Not ShapeExists(ManagedSheet, NAV_TOGGLE_HIDE) Or Not ShapeExists(ManagedSheet, NAV_TOGGLE_SHOW) Then
+            If ManagedSheet.Name = SH_COVER Then
+                'No triangle on the cover
+            ElseIf Not ShapeExists(ManagedSheet, NAV_TOGGLE_HIDE) Or Not ShapeExists(ManagedSheet, NAV_TOGGLE_SHOW) Then
                 Problems = Problems & ManagedSheet.Name & " lacks a triangle to hide or show the bar; "
             End If
-            If ManagedSheet.Name = SH_HOME Then
+            If ManagedSheet.Name = SH_COVER Then
+                'No START entry on the cover
+            ElseIf ManagedSheet.Name = SH_HOME Then
                 If ManagedSheet.Shapes("Nav_Current").Top >= ManagedSheet.Cells(LAYOUT_FIRST_DATA_ROW + 1, 1).Top Then
                     Problems = Problems & "START is not in the rows that stay in view; "
                 End If
@@ -3294,7 +3910,7 @@ Private Function CheckNavigation(ByRef detail As String) As String
                 End If
             End If
             For InnerIndex = LBound(SheetNames) To UBound(SheetNames)
-                If CStr(SheetNames(InnerIndex)) <> ManagedSheet.Name Then
+                If CStr(SheetNames(InnerIndex)) <> ManagedSheet.Name And ManagedSheet.Name <> SH_COVER Then
                     If Not ShapeExists(ManagedSheet, "Nav_" & CStr(SheetNames(InnerIndex))) Then
                         Problems = Problems & ManagedSheet.Name & " has no link to " & _
                             SheetNames(InnerIndex) & "; "
@@ -3362,7 +3978,12 @@ Private Function CheckNavigation(ByRef detail As String) As String
             ToggleSeconds = ToggleSeconds + Timer - ToggleStart
             For SheetIndex = LBound(SheetNames) To UBound(SheetNames)
                 Set ManagedSheet = GetSheet(CStr(SheetNames(SheetIndex)))
-                If ManagedSheet.Columns(1).Hidden = (ToggleStep = 1) Then
+                If ManagedSheet.Name = SH_COVER Then
+                    'The cover has no bar: column A stays as it is (#611)
+                    If ManagedSheet.Columns(1).Hidden Then
+                        Problems = Problems & ManagedSheet.Name & " has column A hidden; "
+                    End If
+                ElseIf ManagedSheet.Columns(1).Hidden = (ToggleStep = 1) Then
                     Problems = Problems & ManagedSheet.Name & " has column A " & _
                         IIf(ToggleStep = 1, "hidden", "shown") & " while the bar is " & _
                         IIf(ToggleStep = 1, "shown", "hidden") & "; "
@@ -3384,7 +4005,7 @@ Private Function CheckNavigation(ByRef detail As String) As String
                         End If
                     End If
                 Next ShapeIndex
-                If ToggleStep = 1 Then
+                If ToggleStep = 1 And ManagedSheet.Name <> SH_COVER Then
                     If Abs(ManagedSheet.Columns(1).ColumnWidth - LAYOUT_NAV_WIDTH) > 0.5 Then
                         Problems = Problems & ManagedSheet.Name & " has column A " & _
                             ManagedSheet.Columns(1).ColumnWidth & " wide, not " & LAYOUT_NAV_WIDTH & "; "
@@ -3397,8 +4018,8 @@ Private Function CheckNavigation(ByRef detail As String) As String
 ' RETURN VALUE
 '------------------------------------------------------------------------------
     'Return the problems, or the description of the bar on a pass
-        detail = IIf(Problems = vbNullString, SheetCount & " sheets, each with a marker and " & _
-            (SheetCount - 1) & " links, all listed on Home; the buttons as set; " & _
+        detail = IIf(Problems = vbNullString, (SheetCount - 1) & " sheets, each with a marker and " & _
+            (SheetCount - 1) & " links, and the cover without a bar, all listed on Home; the buttons as set; " & _
             "the toggle hides and shows column A and the bar in " & Round(ToggleSeconds, 1) & " s", Problems)
         CheckNavigation = IIf(Problems = vbNullString, "PASS", "FAIL")
 
@@ -4587,12 +5208,12 @@ Private Function ExpectedTabColor(ByVal sheetName As String) As Long
 '     Name of the sheet
 '
 ' RETURNS
-'   TAB_REFERENCE for SH_README and SH_HOME, TAB_TEST for SH_TEST, TAB_OUTPUT for
+'   TAB_REFERENCE for SH_README, SH_HOME and SH_COVER, TAB_TEST for SH_TEST, TAB_OUTPUT for
 '   SH_RESULTS, SH_LOG and the sheets whose name starts with Out_, and TAB_INPUT
 '   for every other sheet.
 '
 ' UPDATED
-'   2026-12-14
+'   2026-12-19
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -4600,7 +5221,7 @@ Private Function ExpectedTabColor(ByVal sheetName As String) As Long
 '------------------------------------------------------------------------------
     'Pick the color of the role of the sheet
         Select Case True
-            Case sheetName = SH_README, sheetName = SH_HOME
+            Case sheetName = SH_README, sheetName = SH_HOME, sheetName = SH_COVER
                 ExpectedTabColor = TAB_REFERENCE
             Case sheetName = SH_TEST
                 ExpectedTabColor = TAB_TEST

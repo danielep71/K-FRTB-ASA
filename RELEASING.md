@@ -13,11 +13,19 @@ version.
 
 ## 📍 Current stage
 
-**v0.4.0 is the latest tagged version.** The annotated tag `v0.4.0` goes on
+**v0.5.0 is the latest tagged version.** The annotated tag `v0.5.0` goes on
 the main commit that integrates its closeout, once that commit is validated
-with the full Excel check ([closeout](docs/evidence/2026-12-17-v0.4.0-closeout.md), #586).
-It is a prototype on the EU CRR3 profile, and its milestone, v0.4.0 —
-Calculation engine completion, closed with its roadmap exit condition reached.
+with the full Excel check ([closeout](docs/evidence/2026-12-19-v0.5.0-closeout.md), #600).
+It is a prototype on the EU CRR3 profile, and its milestone, v0.5.0 - Guided
+workbook workflow, closed with its roadmap exit condition reached. No GitHub
+release or workbook is published for it; the v0.4.0 release below stays the
+published one.
+
+**v0.4.0 is the second tagged version.** The annotated tag `v0.4.0` is on
+the main commit that integrates its closeout, validated with the full Excel
+check ([closeout](docs/evidence/2026-12-17-v0.4.0-closeout.md), #586).
+It is a prototype on the EU CRR3 profile, and its milestone, v0.4.0 -
+Complete calculation engine, closed with its roadmap exit condition reached.
 Its changelog section also holds the work of v0.5.0 and v0.7.0 done ahead of
 plan, because the tag carries the whole tree. Its tag message, written before
 the release, says that no GitHub release or workbook is published.
@@ -67,7 +75,7 @@ keep the names and versions in effect when they were written.
 | --- | --- | --- |
 | Version number | [Semantic Versioning](https://semver.org/) `MAJOR.MINOR.PATCH`; before 1.0.0, MINOR marks a functional stage and PATCH a maintenance increment | `0.2.0`, `0.2.1` |
 | Pre-release | SemVer pre-release identifier | `0.2.0-prototype` |
-| Milestone | Version plus a short title | `v0.2.0 — ASA prototype` |
+| Milestone | Version plus a short title | `v0.2.0 - ASA prototype` |
 | Integration branch | `release/` plus the tag name; `release/v0.2.0` superseded `release/v0.1.0`, named before the renumbering (#117), and is obsolete since milestone 2 closed (#342), as are `release/v0.3.0` since milestone 3 closed (#451) and `release/v0.4.0` since milestone 5 closed (#601) | `release/v0.5.0` |
 | Tag | `v` plus the version, annotated, on a main commit | `v0.2.0` |
 | Archive tag | A name that says which frozen state it keeps, annotated, on a main commit; it marks a state that later work replaces, not a version | `basel-mar-final` |
@@ -135,7 +143,7 @@ milestone and leave the others under `[Unreleased]`.
 
    ```sh
    git fetch origin
-   git tag -a v0.2.0 <candidate-commit> -m "v0.2.0 — ASA prototype"
+   git tag -a v0.2.0 <candidate-commit> -m "v0.2.0 - ASA prototype"
    git push origin v0.2.0
    ```
 
@@ -165,7 +173,7 @@ milestone and leave the others under `[Unreleased]`.
   describe completed controls as pending.
 - Every later main commit carries the prototype source and template.
 
-The setup baseline is recorded by the closed v0.1.0 — Repo setup milestone and the
+The setup baseline is recorded by the closed v0.1.0 - Repository foundation milestone and the
 [setup closeout record](docs/evidence/2026-10-18-setup-closeout.md). The
 tag was deferred on October 18, 2026.
 

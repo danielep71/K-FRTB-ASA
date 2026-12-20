@@ -9,6 +9,8 @@ show that the engine logic is right, not that Excel compiles or runs it.
 from __future__ import annotations
 
 import math
+import re
+from pathlib import Path
 from typing import Any
 
 import openpyxl
@@ -134,8 +136,9 @@ def set_table_value(wb, sheet, tag, key, column, value):
     raise KeyError((sheet, tag, key))
 
 
-def run_rows(lo_default_path, tmp_path, name, rows, edit=None):
-    """Run the engine on the given sensitivity rows alone, after edit(wb) has changed the parameters."""
+def run_rows(lo_default_path, tmp_path, name, rows, edit=None, macros=("M_Main.RunFRTB_Silent",), expected=None):
+    """Run the engine on the given sensitivity rows alone, after edit(wb) has changed the parameters;
+    macros run in order, and expected maps a macro to the value it must return."""
     wb = openpyxl.load_workbook(lo_default_path)
     for sheet in ("In_Delta", "In_Vega", "In_Curvature"):
         ws = wb[sheet]
@@ -148,7 +151,7 @@ def run_rows(lo_default_path, tmp_path, name, rows, edit=None):
     source = tmp_path / f"{name}-in.xlsx"
     wb.save(source)
     out = tmp_path / f"{name}-out.xlsx"
-    assert lo_runner.run(out, ["M_Main.RunFRTB_Silent"], input_book=source) == []
+    assert lo_runner.run(out, list(macros), input_book=source, expected_results=expected) == []
     return openpyxl.load_workbook(out, data_only=True)
 
 
@@ -321,7 +324,7 @@ def test_in_workbook_regression_test_passes(lo_default_run):
 
 def test_workbook_layout(lo_default_run):
     expected = [
-        "Home", "Control", "Results", "In_Delta", "In_Vega", "In_Curvature", "In_DRC", "In_DRC_SEC", "In_RRAO",
+        "Cover", "Home", "Control", "Results", "In_Delta", "In_Vega", "In_Curvature", "In_DRC", "In_DRC_SEC", "In_RRAO",
         "Import_Delta", "Import_Vega", "Import_Curvature", "Import_DRC", "Import_DRC_SEC", "Import_RRAO", "Out_Summary", "Out_RiskClass", "Out_Buckets", "Out_DRC", "Out_DRC_SEC", "Log", "P_General", "P_GIRR", "P_CSR", "P_CSR_SEC",
         "P_EQ", "P_COM", "P_FX", "P_DRC", "P_RRAO", "Test_Expected", "README",
     ]
@@ -988,7 +991,9 @@ def test_aggregation_multipliers_on_the_sample(lo_default_run):
     summary = {r[0]: r[1] for r in sheet_rows(lo_default_run, "Out_Summary")}
     assert list(summary) == ["SBM_LOW", "SBM_MEDIUM", "SBM_HIGH", "SBM_SCENARIO", "SBM", "SBM_AFTER_MULTIPLIER",
                              "DRC_NONSEC", "DRC_SEC_NCTP", "DRC_SEC_CTP", "DRC", "RRAO_BEFORE_MULTIPLIER", "RRAO",
-                             "TOTAL_BEFORE_MULTIPLIER", "TOTAL", "ERRORS", "WARNINGS", "PARAMETERS"]
+                             "TOTAL_BEFORE_MULTIPLIER", "TOTAL", "ERRORS", "WARNINGS", "PARAMETERS", "LAST_RUN"]
+    # The time of the run is text, so that no host turns it into a date (#611)
+    assert re.fullmatch(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}", summary["LAST_RUN"])
     # The template carries the delivered parameters (#534)
     assert summary["PARAMETERS"] == "AS DELIVERED"
     # CRR Articles 325v(2) and 325ab(1): the three DRC parts, added with no diversification
@@ -1042,6 +1047,51 @@ def test_parameters_that_differ_from_the_delivered_values_warn(lo_default_path, 
     out = tmp_path / "modified-validate-out.xlsx"
     assert lo_runner.run(out, ["M_Main.ValidateInputs_Silent"], input_book=source) == []
     assert parameter_warnings(openpyxl.load_workbook(out, data_only=True)) == expected
+
+
+def settings(wb):
+    """The [SETTINGS] table of Control, which ends where the identity table of the cover begins (#611)."""
+    rows = sheet_rows(wb, "Control")
+    rows = rows[:[str(r[0]).startswith("[IDENTITY]") for r in rows].index(True)]
+    return {r[0]: r[1] for r in rows if r[0] not in ("Code",) and not str(r[0]).startswith("[")}
+
+
+def modify_every_setting(wb):
+    """The parameters of modify_parameters, every flag the other way and a setting row deleted."""
+    modify_parameters(wb)
+    for key in ("GIRR_SPECIFIED_CCY_DISCRETION", "FX_SPECIFIED_PAIR_DISCRETION", "FX_CURVATURE_DIVISOR"):
+        set_table_value(wb, "Control", "SETTINGS", key, 2, key != "FX_CURVATURE_DIVISOR")
+    set_table_value(wb, "Control", "SETTINGS", "FX_CURVATURE_DIVISOR_ALL", 1, None)
+
+
+def test_the_restore_writes_the_delivered_settings_and_keeps_the_reporting_currency(lo_default_path, tmp_path):
+    # #598: the restore rewrites the P_ sheets and the settings of Control, a deleted setting row
+    # included, keeps the reporting currency of the run, and the run then reports AS DELIVERED
+    restore = "M_Setup.RestoreParameters"
+    result = run_rows(lo_default_path, tmp_path, "restored", {}, modify_every_setting,
+                      macros=(restore, "M_Main.RunFRTB_Silent"), expected={restore: ""})
+    assert settings(result) == {"REPORTING_CCY": "USD", "GIRR_SPECIFIED_CCY_DISCRETION": True,
+                                "FX_SPECIFIED_PAIR_DISCRETION": True, "FX_CURVATURE_DIVISOR": False,
+                                "FX_CURVATURE_DIVISOR_ALL": False, "MARKET_RISK_MULTIPLIER": 1}
+    assert ref.parameter_findings(result) == ("AS DELIVERED", [])
+    assert parameter_warnings(result) == [] and log_rows(result, "ERROR") == []
+    summary = {r[0]: r[1] for r in sheet_rows(result, "Out_Summary")}
+    assert summary["PARAMETERS"] == "AS DELIVERED"
+    assert reconcile(result) == []
+
+
+def test_the_restore_says_when_the_reporting_currency_is_not_delivered(lo_default_path, tmp_path):
+    # #598: a reporting currency that the delivered currency table does not list goes back to EUR,
+    # and the restore returns the note that says so
+    restore = "M_Setup.RestoreParameters"
+    note = ("The reporting currency XTS is not in the delivered currency table of P_General, "
+            "so REPORTING_CCY is EUR again.")
+    result = run_rows(lo_default_path, tmp_path, "restored-xts", {},
+                      lambda wb: set_table_value(wb, "Control", "SETTINGS", "REPORTING_CCY", 2, "XTS"),
+                      macros=(restore, "M_Main.RunFRTB_Silent"), expected={restore: note})
+    assert settings(result)["REPORTING_CCY"] == "EUR"
+    summary = {r[0]: r[1] for r in sheet_rows(result, "Out_Summary")}
+    assert summary["PARAMETERS"] == "AS DELIVERED" and log_rows(result, "ERROR") == []
 
 
 def swap_matrix_rows(wb, sheet, tag, first, second):
@@ -1219,6 +1269,8 @@ def test_undefined_vega_and_curvature_sub_types_are_rejected(lo_default_run, lo_
         return {r[0]: r[1] for r in sheet_rows(book, "Out_Summary")}
     after, before = summary(result), summary(lo_default_run)
     assert after.pop("ERRORS") == 9 and before.pop("ERRORS") == 0
+    # The time of each run is its own (#611)
+    assert after.pop("LAST_RUN") >= before.pop("LAST_RUN")
     # The first run computed sqrt(2) and this one reads it from the saved book, which holds 15
     # digits: with the divisor on by default, the totals can differ in the last digit
     assert after.keys() == before.keys()
@@ -1390,6 +1442,125 @@ def test_clear_inputs_empties_the_outputs_and_load_sample_data_brings_the_sample
     expected = {r[0]: r[1] for r in sheet_rows(lo_default_run, "Out_Summary")}
     actual = {r[0]: r[1] for r in sheet_rows(result, "Out_Summary")}
     assert set(actual) == set(expected)
-    assert all(actual[k] == v if isinstance(v, str) else close(actual[k], v) for k, v in expected.items())
+    # The time of each run is its own (#611)
+    assert all(actual[k] == v if isinstance(v, str) else close(actual[k], v) for k, v in expected.items() if k != "LAST_RUN")
     statuses = {r[4] for r in sheet_rows(result, "Test_Expected") if r[4] in ("PASS", "FAIL")}
     assert statuses == {"PASS"}
+
+
+# --------------------------------------------------------------------------
+# The state of the outputs (#596)
+# --------------------------------------------------------------------------
+def shown_states(wb):
+    """The state written on each sheet that shows it, without its prefix."""
+    return {sheet: str(wb[sheet][cell].value).removeprefix("Outputs: ")
+            for sheet, cell in ref.OUTPUTS_STATE_CELLS.items()}
+
+
+def test_a_run_marks_its_outputs_current(lo_default_run):
+    sheet, cell = ref.RUN_FINGERPRINT_CELL
+    assert lo_default_run[sheet][cell].value == "FP" + ref.run_fingerprint(lo_default_run)
+    assert lo_default_run[sheet][cell].number_format == ";;;"
+    assert shown_states(lo_default_run) == {"Results": "CURRENT", "Out_Summary": "CURRENT"}
+    assert ref.outputs_state(lo_default_run) == "CURRENT"
+
+
+def test_the_stored_fingerprint_is_read_by_its_value_then_by_its_formula():
+    # LibreOffice returns no Value for the hidden text once the workbook is saved again, and
+    # Excel may return no Formula for a hidden formula on a protected sheet: the run then
+    # looked out of date at once in Excel (#600)
+    source = (Path(__file__).resolve().parents[1] / "src" / "modules" / "CORE_Output.bas").read_text("cp1252")
+    body = source[source.index("Public Function StoredRunFingerprint"):]
+    body = body[:body.index("End Function")]
+    value, formula = body.index("CStr(MarkCell.Value)"), body.index("CStr(MarkCell.Formula)")
+    assert value < formula
+    assert "If Left$(Stored, Len(RUN_MARK_PREFIX)) <> RUN_MARK_PREFIX Then Stored = Trim$(CStr(MarkCell.Formula))" in body
+
+
+def test_writing_the_state_of_the_outputs_calculates_the_cover():
+    # With manual calculation, Excel leaves the formulas of Cover as they were after a
+    # run or a change of the state: every command that changes the outputs writes the
+    # state, so that writer calculates Cover (#600)
+    modules = Path(__file__).resolve().parents[1] / "src" / "modules"
+    source = (modules / "CORE_Output.bas").read_text("cp1252")
+    body = source[source.index("Public Sub WriteOutputsState"):]
+    body = body[:body.index("End Sub")]
+    assert body.index("Next SheetIndex") < body.index("GetSheet(SH_COVER).Calculate")
+    # The user flow of the Excel check reads Cover with manual calculation, and no
+    # calculation of the application hides a cover left behind
+    flow = (Path(__file__).resolve().parents[1] / "tests" / "modules" / "TEST_Acceptance.bas").read_text("cp1252")
+    assert "Application.Calculation = XL_MANUAL_CALCULATION" in flow
+    assert "Application.Calculate\r\n" not in flow and "Application.Calculate\n" not in flow
+
+
+def test_setting_the_macros_name_calculates_the_cover():
+    # With manual calculation, Excel does not calculate the notice of Cover when the name
+    # it reads changes at open or around a save (#600)
+    source = (Path(__file__).resolve().parents[1] / "src" / "modules" / "M_Main.bas").read_text("cp1252")
+    body = source[source.index("Private Sub SetMacrosEnabledName"):]
+    body = body[:body.index("End Sub")]
+    assert body.index("Names(NAME_MACROS_ENABLED).RefersTo") < body.index("GetSheet(SH_COVER).Calculate")
+
+
+def change_first_delta(wb):
+    wb["In_Delta"].cell(FIRST_DATA_ROW, FIRST_COL + 6).value = 5000001
+
+
+def undo_a_change(wb):
+    set_table_value(wb, "P_GIRR", "GIRR_RW", 0.25, 2, 0.02)
+    set_table_value(wb, "P_GIRR", "GIRR_RW", 0.25, 2, 0.017)
+
+
+STATE_EDITS = {
+    "input row": (change_first_delta, "OUT OF DATE"),
+    "setting": (lambda wb: set_table_value(wb, "Control", "SETTINGS", "MARKET_RISK_MULTIPLIER", 2, 1.5),
+                "OUT OF DATE"),
+    "parameter": (lambda wb: set_table_value(wb, "P_GIRR", "GIRR_RW", 0.25, 2, 0.02), "OUT OF DATE"),
+    "undone change": (undo_a_change, "CURRENT"),
+    "description": (lambda wb: set_table_value(wb, "Control", "SETTINGS", "REPORTING_CCY", 3, "Edited text"),
+                    "CURRENT"),
+    "reference": (lambda wb: set_table_value(wb, "Control", "SETTINGS", "REPORTING_CCY", 4, "Edited text"),
+                  "CURRENT"),
+}
+
+
+@pytest.mark.parametrize("change", list(STATE_EDITS))
+def test_a_change_after_the_run_makes_the_outputs_out_of_date(lo_default_path, tmp_path, change):
+    edit, state = STATE_EDITS[change]
+    wb = openpyxl.load_workbook(lo_default_path)
+    edit(wb)
+    assert ref.outputs_state(wb) == state
+    source = tmp_path / "state-in.xlsx"
+    wb.save(source)
+    out = tmp_path / "state-out.xlsx"
+    refresh = "M_Main.RefreshOutputsState"
+    assert lo_runner.run(out, [refresh], input_book=source, expected_results={refresh: state}) == []
+    assert shown_states(openpyxl.load_workbook(out)) == {"Results": state, "Out_Summary": state}
+
+
+@pytest.mark.parametrize("macros, edit", [
+    (("M_Main.ClearOutputs",), None),
+    (("M_Main.RunFRTB_Silent",), lambda wb: set_table_value(wb, "Control", "SETTINGS", "REPORTING_CCY", 2, None)),
+], ids=["clear", "failed run"])
+def test_cleared_outputs_have_no_state(lo_default_path, tmp_path, macros, edit):
+    wb = openpyxl.load_workbook(lo_default_path)
+    if edit is not None:
+        edit(wb)
+    source = tmp_path / "none-in.xlsx"
+    wb.save(source)
+    out = tmp_path / "none-out.xlsx"
+    lo_runner.run(out, list(macros), input_book=source)
+    result = openpyxl.load_workbook(out)
+    sheet, cell = ref.RUN_FINGERPRINT_CELL
+    assert result[sheet][cell].value is None
+    assert shown_states(result) == {"Results": "NONE", "Out_Summary": "NONE"}
+    assert ref.outputs_state(result) == "NONE"
+
+
+def test_a_tiny_number_keeps_the_fingerprint_of_the_run(lo_default_path, tmp_path):
+    # 10^(14 - exponent) alone overflows below about 1E-294; the run must still end (#596)
+    rows = {"In_Delta": [["D001", "GIRR", "EUR", "ESTR", "YIELD", 1, 1e-300, "Tiny"]]}
+    wb = run_rows(lo_default_path, tmp_path, "tiny", rows)
+    sheet, cell = ref.RUN_FINGERPRINT_CELL
+    assert wb[sheet][cell].value == "FP" + ref.run_fingerprint(wb)
+    assert shown_states(wb) == {"Results": "CURRENT", "Out_Summary": "CURRENT"}
