@@ -5340,7 +5340,13 @@ Private Sub SetMacrosEnabledName(ByVal enabled As Boolean)
 '                       SET THE NAME THAT THE COVER READS
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Sets the workbook name NAME_MACROS_ENABLED to TRUE or FALSE.
+'   Sets the workbook name NAME_MACROS_ENABLED to TRUE or FALSE and calculates Cover,
+'   whose notice about disabled macros reads it.
+'
+' WHY THIS EXISTS
+'   With manual calculation, Excel does not calculate a formula when a name it reads
+'   changes: the notice would stay as it was at open, and a file saved without a
+'   calculation could keep it hidden (#600).
 '
 ' INPUTS
 '   enabled
@@ -5351,21 +5357,25 @@ Private Sub SetMacrosEnabledName(ByVal enabled As Boolean)
 '
 ' ERROR POLICY
 '   Errors are ignored (On Error Resume Next): a workbook built before the cover has no
-'   such name.
+'   such name and no Cover.
 '
 ' DEPENDENCIES
-'   NAME_MACROS_ENABLED (CORE_Config).
+'   SheetExists, GetSheet (CORE_Sheet); NAME_MACROS_ENABLED, SH_COVER (CORE_Config).
+'
+' NOTES
+'   The calculation mode of the application does not change.
 '
 ' UPDATED
-'   2026-12-19
+'   2026-12-20
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' SET THE NAME
 '------------------------------------------------------------------------------
-    'Set the formula of the name
+    'Set the formula of the name and calculate the cover that reads it
         On Error Resume Next
         ThisWorkbook.Names(NAME_MACROS_ENABLED).RefersTo = IIf(enabled, "=TRUE", "=FALSE")
+        If SheetExists(SH_COVER) Then GetSheet(SH_COVER).Calculate
         On Error GoTo 0
 
 End Sub

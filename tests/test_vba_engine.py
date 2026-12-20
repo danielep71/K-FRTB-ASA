@@ -1493,6 +1493,15 @@ def test_writing_the_state_of_the_outputs_calculates_the_cover():
     assert "Application.Calculate\r\n" not in flow and "Application.Calculate\n" not in flow
 
 
+def test_setting_the_macros_name_calculates_the_cover():
+    # With manual calculation, Excel does not calculate the notice of Cover when the name
+    # it reads changes at open or around a save (#600)
+    source = (Path(__file__).resolve().parents[1] / "src" / "modules" / "M_Main.bas").read_text("cp1252")
+    body = source[source.index("Private Sub SetMacrosEnabledName"):]
+    body = body[:body.index("End Sub")]
+    assert body.index("Names(NAME_MACROS_ENABLED).RefersTo") < body.index("GetSheet(SH_COVER).Calculate")
+
+
 def change_first_delta(wb):
     wb["In_Delta"].cell(FIRST_DATA_ROW, FIRST_COL + 6).value = 5000001
 
