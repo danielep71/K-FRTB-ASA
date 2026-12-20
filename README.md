@@ -91,7 +91,7 @@
 > [v0.5.0 closeout](docs/evidence/2026-12-19-v0.5.0-closeout.md#-evidence) lists
 > the checks of the milestone, and the tag records the full check of its own
 > commit. The [v0.5.0 release](https://github.com/danielep71/K-FRTB-ASA/releases/tag/v0.5.0) carries the
-> production workbook built on the tagged commit; its user manual follows. No
+> production workbook built on the tagged commit and its user manual. No
 > result is validated for regulatory use ([validation](docs/validation.md)).
 
 > [!NOTE]
@@ -180,11 +180,9 @@ file, then go to [section 3](#3-run):
 Unblock-File .\K-FRTB-ASA_0.5.0.xlsm
 ```
 
-It is a production workbook, without the test modules. Its user manual will be
-added to the release; until then, the
-[manual of 0.4.0](https://github.com/danielep71/K-FRTB-ASA/releases/tag/v0.4.0)
-describes the workbook without the cover and the state of the outputs. The
-steps below build the workbook from source.
+It is a production workbook, without the test modules. The user manual of the
+release, `K-FRTB-ASA_User_Manual_0.5.0.pdf`, describes it. The steps below
+build the workbook from source.
 
 ## 1. Clone and check
 
