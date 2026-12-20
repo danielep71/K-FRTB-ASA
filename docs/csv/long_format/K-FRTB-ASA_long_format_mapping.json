@@ -1,0 +1,67 @@
+{
+  "reporting_currency": "EUR",
+  "delimiter": ";",
+  "columns": {
+    "instrument": "Instrument",
+    "risk_factor": "RiskFactor",
+    "vertex_1": "Vertex1",
+    "vertex_2": "Vertex2",
+    "risk_class": "RiskClass",
+    "bucket": "Bucket",
+    "girr_type": "GirrType",
+    "csr_name": "CsrName",
+    "csr_type": "CsrType",
+    "equity_type": "EquityType",
+    "delivery_location": "DeliveryLocation",
+    "sensitivity_type": "SensitivityType",
+    "value": "Value",
+    "currency": "Currency"
+  },
+  "sensitivity_types": {
+    "Delta": "DELTA",
+    "Vega": "VEGA",
+    "Curvature Up": "CURVATURE_UP",
+    "Curvature Down": "CURVATURE_DOWN"
+  },
+  "risk_classes": {
+    "GIRR": "GIRR",
+    "CSR (non-sec)": "CSR_NS",
+    "CSR (sec)": "CSR_SEC_NCTP",
+    "EQ": "EQ",
+    "CMTY": "COM",
+    "FX": "FX"
+  },
+  "fields": {
+    "GIRR": {
+      "sub_type": {"column": "girr_type", "map": {"Interest Rate": "YIELD", "Inflation": "INFLATION", "Basis": "XCCY"}, "default": "YIELD"},
+      "qualifier": {"column": "risk_factor"}
+    },
+    "CSR_NS": {
+      "sub_type": {"column": "csr_type", "map": {"Bond": "BOND", "CDS": "CDS"}, "default": "BOND"},
+      "qualifier": {"column": "csr_name"}
+    },
+    "CSR_SEC_NCTP": {
+      "sub_type": {"column": "csr_type", "map": {"Bond": "BOND", "CDS": "CDS"}, "default": "BOND"},
+      "qualifier": {"column": "risk_factor"}
+    },
+    "EQ": {
+      "sub_type": {"column": "equity_type", "map": {"Spot": "SPOT", "Repo": "REPO"}, "default": ""},
+      "qualifier": {"column": "risk_factor"}
+    },
+    "COM": {
+      "sub_type": {"column": "delivery_location"},
+      "qualifier": {"column": "risk_factor"}
+    },
+    "FX": {}
+  },
+  "girr_inflation": {"bucket": {"column": "risk_factor", "word": 1}},
+  "girr_xccy": {
+    "bucket": {"column": "risk_factor", "first": 3},
+    "basis_over": {"default": "USD", "by_bucket": {"USD": "EUR"}}
+  },
+  "bucket_rules": [
+    {"risk_class": "COM", "bucket": "3", "qualifier_starts_with": "EUA", "bucket_to": "3A"}
+  ],
+  "fx_reference": {"column": "risk_factor", "separator": "/"},
+  "scale": {"GIRR": 1, "CSR_NS": 1, "CSR_SEC_NCTP": 1, "CSR_SEC_CTP": 1, "EQ": 1, "COM": 1, "FX": 1}
+}

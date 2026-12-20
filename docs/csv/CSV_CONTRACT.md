@@ -42,6 +42,11 @@ both from the contract and from the input sheets of
 `src/workbook/FRTB_Template.xlsx`, and `tools/csv_contract.py` fails when one
 of them is not current.
 
+A long-format file, with one row per instrument and risk factor as risk
+systems often export it, becomes the Delta, Vega and Curvature files with
+`tools/convert_sensitivities.py` and a mapping file
+([long-format files](LONG_FORMAT.md), #639).
+
 ## Format
 
 | Item | Rule |

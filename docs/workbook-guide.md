@@ -628,7 +628,9 @@ A portfolio can come from CSV files instead of being typed or pasted: one file
 per input sheet, with a semicolon between the fields, in the
 [CSV import format](csv/CSV_CONTRACT.md). Start from the blank template of a
 kind, the **CSV templates** menu of the ribbon or `docs/csv/templates`, or from
-the sample portfolio as files, `docs/csv/examples`. The rows reach an input
+the sample portfolio as files, `docs/csv/examples`. A long-format export, one
+row per instrument and risk factor, is converted into these files first
+([long-format files](csv/LONG_FORMAT.md)). The rows reach an input
 sheet in three steps, each on the ribbon (**CSV import** group) and as a button
 on every staging sheet:
 
