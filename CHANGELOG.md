@@ -115,6 +115,10 @@ currencies of this milestone were done ahead of plan and are already in `[0.4.0]
   run or a change of the state of the outputs (#600, #627). Writing the state, which ends every
   command that changes the outputs, now calculates `Cover`. The user flow of the Excel check runs
   with manual calculation and no longer calculates the application before it reads `Cover`.
+- With manual calculation, the notice of `Cover` about disabled macros stayed visible after the
+  workbook opened with macros, and a file saved without a calculation could keep it hidden
+  (#600, #628). Setting the name the notice reads, at open and around a save, now calculates
+  `Cover`.
 - The row *Does not cover* of `Home` no longer lists CSR securitization, the correlation trading
   portfolio and the securitization DRC, which the engine calculates since #538, #539 and #540
   (#598). It lists the profiles other than the EU CRR3, the pricing of sensitivities and of the
