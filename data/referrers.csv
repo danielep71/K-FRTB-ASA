@@ -96,3 +96,5 @@ snapshot_date,rank,referrer,count,uniques
 2026-12-18,2,github.com,1,1
 2026-12-19,1,Google,1,1
 2026-12-19,2,github.com,1,1
+2026-12-20,1,Google,3,2
+2026-12-20,2,github.com,3,2
