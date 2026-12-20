@@ -1504,20 +1504,22 @@ Public Sub WriteOutputsState(ByVal state As String)
 ' BEHAVIOR
 '   Writes "Outputs: " and the state, right-aligned and in bold, in the state cell of
 '   each of the two sheets that exists: light green for CURRENT, light amber for OUT OF
-'   DATE and grey for NONE.
+'   DATE and grey for NONE. Then calculates Cover, whose status reads these sheets.
 '
 ' ERROR POLICY
-'   The text writes raise; the formatting is best effort.
+'   The text writes raise; the formatting and the calculation of Cover are best effort.
 '
 ' DEPENDENCIES
-'   SheetExists, GetSheet (CORE_Sheet); SH_RESULTS, SH_OUT_SUMMARY, OUTPUTS_*,
+'   SheetExists, GetSheet (CORE_Sheet); SH_RESULTS, SH_OUT_SUMMARY, SH_COVER, OUTPUTS_*,
 '   RESULTS_STATE_COLUMN, SUMMARY_STATE_COLUMN, the COLOR_* palette (CORE_Config).
 '
 ' NOTES
-'   The caller opens the write window: the sheets are protected.
+'   The caller opens the write window: the sheets are protected. Every command that
+'   changes the outputs ends here, so calculating Cover here keeps its status, total and
+'   last run current also when Excel calculates by hand.
 '
 ' UPDATED
-'   2026-12-18
+'   2026-12-19
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1558,6 +1560,12 @@ Public Sub WriteOutputsState(ByVal state As String)
                 On Error GoTo 0
             End If
         Next SheetIndex
+    'Calculate Cover, which Excel leaves as it was when it calculates by hand
+        If SheetExists(SH_COVER) Then
+            On Error Resume Next
+            GetSheet(SH_COVER).Calculate
+            On Error GoTo 0
+        End If
 
 End Sub
 
