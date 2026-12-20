@@ -5,6 +5,13 @@ Unreleased describe integrated work, not a published version.
 
 ## [Unreleased]
 
+### Changed
+
+- The documents name the published v0.5.0 release, with its workbook and its checksum: the
+  badge and the current stage of `RELEASING.md`, the README status and quick start,
+  `docs/SCOPE.md`, the roadmap, and an addendum to the v0.5.0 closeout record. Its user manual
+  follows (#631).
+
 ## [0.5.0] - 2026-12-19
 
 The third tagged version. It closes v0.5.0 - Guided workbook workflow: the state of the outputs,
