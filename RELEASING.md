@@ -2,7 +2,7 @@
 
 [![Versioning: SemVer](https://img.shields.io/badge/versioning-SemVer-1f3a5f)](#version-convention)
 [![Published release: v0.5.0](https://img.shields.io/badge/published%20release-v0.5.0-217346)](https://github.com/danielep71/K-FRTB-ASA/releases/tag/v0.5.0)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![License: MPL-2.0](https://img.shields.io/badge/license-MPL--2.0-blue)](LICENSE)
 
 This procedure covers versions, the changelog, integration into main, tags
 and the evidence each stage needs. [Governance](docs/GOVERNANCE.md) owns
