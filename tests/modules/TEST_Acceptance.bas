@@ -101,6 +101,7 @@ Option Explicit
     Private Const PLACE_TOLERANCE       As Double = 3       'How far a button may be from its place, in points
     Private Const PRESS_OFFSET_POINTS   As Double = 1.5     'How far a pressed button moves: 2 px at 96 dpi, as in M_Main
     Private Const PRESS_TOLERANCE       As Double = 0.05    'Tolerance of a press and a release, in points
+    Private Const XL_MANUAL_CALCULATION As Long = -4135     'xlCalculationManual, the mode of the user flow in Excel
 
     Private Const ALL_CHECKS            As String = "SAMPLE_RUN,FAILED_RUN,CLEAR_OUTPUTS,BUTTONS,BUTTON_CLICKS,PRESS_FEEDBACK," & _
         "NUMERIC_TEXT,UNDEFINED_SUB_TYPES," & _
@@ -513,11 +514,13 @@ Private Function RunUserFlow(ByVal inExcel As Boolean, ByVal examplesFolder As S
 '   is refused; runs again, exports the results (Excel only) and clears the portfolio
 '   data. After each step FlowProblems checks the state of the outputs, the command state
 '   of the ribbon and, in Excel, the status on Cover, the application settings and the
-'   protection.
+'   protection. In Excel the flow runs with manual calculation, so that Cover must
+'   follow without a calculation of the application, and restores the calculation
+'   mode at the end.
 '
 ' ERROR POLICY
 '   An error stops the flow and is reported as a FAIL with the step it stopped at; a
-'   value changed for the failed run is written back first.
+'   value changed for the failed run and the calculation mode are written back first.
 '
 ' DEPENDENCIES
 '   FlowProblems, ParameterCell; M_Main (RunFRTB_Silent, LastRunStatus, ClearInputs,
@@ -546,7 +549,10 @@ Private Function RunUserFlow(ByVal inExcel As Boolean, ByVal examplesFolder As S
     Dim StepName                As String       'Step being followed
     Dim SavedScreen             As Boolean      'ScreenUpdating at the start
     Dim SavedEvents             As Boolean      'EnableEvents at the start
-    Dim SavedCalculation        As Long         'Calculation at the start
+    Dim SavedCalculation        As Long         'Calculation during the flow: manual in Excel
+    Dim UserCalculation         As Long         'Calculation before the flow, restored at the end
+    Dim CalculationSet          As Boolean      'True once the flow set manual calculation
+    Dim ErrorText               As String       'Error that stopped the flow
     Dim SampleTotal             As Double       'TOTAL of the run of the sample
     Dim Kinds                   As Variant      'Kinds of file
     Dim KindIndex               As Long         'Kind being imported
@@ -567,6 +573,9 @@ Private Function RunUserFlow(ByVal inExcel As Boolean, ByVal examplesFolder As S
         If inExcel Then
             SavedScreen = Application.ScreenUpdating
             SavedEvents = Application.EnableEvents
+            UserCalculation = Application.Calculation
+            Application.Calculation = XL_MANUAL_CALCULATION
+            CalculationSet = True
             SavedCalculation = Application.Calculation
         End If
     'The separator of the folder
@@ -717,6 +726,8 @@ Private Function RunUserFlow(ByVal inExcel As Boolean, ByVal examplesFolder As S
 '------------------------------------------------------------------------------
 ' EXIT PROCEDURE
 '------------------------------------------------------------------------------
+    'Restore the calculation mode of the application
+        If CalculationSet Then Application.Calculation = UserCalculation
     'Return the problems, or the steps followed
         If Problems = vbNullString Then
             RunUserFlow = "PASS: " & Steps & " steps, from the sample run to the portfolio data cleared" & _
@@ -730,10 +741,14 @@ Private Function RunUserFlow(ByVal inExcel As Boolean, ByVal examplesFolder As S
 ' ERROR HANDLER
 '------------------------------------------------------------------------------
 Failed:
-    'Write back the risk weight the failed run blanked
+    'Keep the error, then write back the risk weight the failed run blanked and the calculation mode
+        ErrorText = "error " & Err.Number & ": " & Err.Description
+        On Error Resume Next
         If Not IsEmpty(SavedValue) Then TargetCell.Value = SavedValue
+        If CalculationSet Then Application.Calculation = UserCalculation
+        On Error GoTo 0
     'Report the step the flow stopped at
-        RunUserFlow = "FAIL: " & Problems & "stopped at " & StepName & ": error " & Err.Number & ": " & Err.Description
+        RunUserFlow = "FAIL: " & Problems & "stopped at " & StepName & ": " & ErrorText
 
 End Function
 
@@ -822,7 +837,8 @@ Private Function FlowProblems( _
                 " (kept: value '" & CStr(MarkCell.Value) & "', formula '" & CStr(MarkCell.Formula) & _
                 "'; workbook FP" & CurrentPrint & "); "
         End If
-    'In Excel, the status of Cover, which reads the state of Out_Summary; LibreOffice does not
+    'In Excel, the status of Cover, which reads the state of Out_Summary, read with manual
+    'calculation: the command that wrote the state calculates Cover. LibreOffice does not
     'calculate the formula while a macro runs, and tests/test_cover.py reads it after a run
         If inExcel Then
             Select Case expectedState
@@ -833,7 +849,6 @@ Private Function FlowProblems( _
                 Case Else
                     ExpectedCover = "No run yet"
             End Select
-            Application.Calculate
             CoverText = CStr(GetSheet(SH_COVER).Range("U30").Value)
             If CoverText <> ExpectedCover Then Problems = Problems & stepLabel & ": Cover shows '" & CoverText & "'; "
         End If

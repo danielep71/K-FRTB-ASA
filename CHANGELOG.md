@@ -111,6 +111,10 @@ currencies of this milestone were done ahead of plan and are already in `[0.4.0]
   now writes it that way, and `tools/vba_lint.py` rejects a number with sixteen digits or more.
   When the state differs from the one expected, the user flow check reports the kept and the
   current fingerprints.
+- With manual calculation, `Cover` kept the status, the total and the last run it showed before a
+  run or a change of the state of the outputs (#600, #627). Writing the state, which ends every
+  command that changes the outputs, now calculates `Cover`. The user flow of the Excel check runs
+  with manual calculation and no longer calculates the application before it reads `Cover`.
 - The row *Does not cover* of `Home` no longer lists CSR securitization, the correlation trading
   portfolio and the securitization DRC, which the engine calculates since #538, #539 and #540
   (#598). It lists the profiles other than the EU CRR3, the pricing of sensitivities and of the

@@ -1477,6 +1477,22 @@ def test_the_stored_fingerprint_is_read_by_its_value_then_by_its_formula():
     assert "If Left$(Stored, Len(RUN_MARK_PREFIX)) <> RUN_MARK_PREFIX Then Stored = Trim$(CStr(MarkCell.Formula))" in body
 
 
+def test_writing_the_state_of_the_outputs_calculates_the_cover():
+    # With manual calculation, Excel leaves the formulas of Cover as they were after a
+    # run or a change of the state: every command that changes the outputs writes the
+    # state, so that writer calculates Cover (#600)
+    modules = Path(__file__).resolve().parents[1] / "src" / "modules"
+    source = (modules / "CORE_Output.bas").read_text("cp1252")
+    body = source[source.index("Public Sub WriteOutputsState"):]
+    body = body[:body.index("End Sub")]
+    assert body.index("Next SheetIndex") < body.index("GetSheet(SH_COVER).Calculate")
+    # The user flow of the Excel check reads Cover with manual calculation, and no
+    # calculation of the application hides a cover left behind
+    flow = (Path(__file__).resolve().parents[1] / "tests" / "modules" / "TEST_Acceptance.bas").read_text("cp1252")
+    assert "Application.Calculation = XL_MANUAL_CALCULATION" in flow
+    assert "Application.Calculate\r\n" not in flow and "Application.Calculate\n" not in flow
+
+
 def change_first_delta(wb):
     wb["In_Delta"].cell(FIRST_DATA_ROW, FIRST_COL + 6).value = 5000001
 
