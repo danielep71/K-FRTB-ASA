@@ -5,6 +5,14 @@ Unreleased describe integrated work, not a published version.
 
 ## [Unreleased]
 
+### Added
+
+- The user manual of 0.5.0, in pandoc Markdown, for someone who receives only the released
+  workbook ([`docs/user-manual/v0.5.0/`](docs/user-manual/v0.5.0/README.md), #634): the cover, the
+  state of the outputs, the restore of the settings, **Clear portfolio data** and how to pass on a
+  workbook without its data. Its PDF is attached to the 0.5.0 release with a checksum file of its
+  own; the tag does not hold it.
+
 ### Changed
 
 - The documents name the published v0.5.0 release, with its workbook and its checksum: the

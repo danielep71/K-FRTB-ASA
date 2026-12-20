@@ -25,8 +25,10 @@ is published.
 release**, on December 20, 2026. It carries the production workbook
 `K-FRTB-ASA_0.5.0.xlsm`, built from the tagged commit by the
 [recorded run](docs/EXCEL_EVIDENCE.md#recorded-run), with `SHA256SUMS.txt`.
-Its user manual is not written yet; it will be added after publication with a
-checksum file of its own, as the manual of 0.4.0 was (#631).
+The user manual `K-FRTB-ASA_User_Manual_0.5.0.pdf` is added after
+publication with a checksum file of its own, `SHA256SUMS-manual.txt`
+([source](docs/user-manual/v0.5.0/README.md), #634), as the manual of 0.4.0
+was.
 
 **v0.4.0 is the second tagged version.** The annotated tag `v0.4.0` is on
 the main commit that integrates its closeout, validated with the full Excel
