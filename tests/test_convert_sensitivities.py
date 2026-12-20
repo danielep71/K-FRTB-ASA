@@ -178,6 +178,16 @@ def test_a_mapping_the_tool_cannot_use_stops_it(tmp_path: Path, change: dict[str
         cs.load_mapping(mapping_with(tmp_path, change))
 
 
+def test_a_source_with_a_mapped_column_twice_stops_the_tool(tmp_path: Path) -> None:
+    header, *lines = SOURCE.read_text(encoding="utf-8").splitlines()
+    value = json.loads(MAPPING.read_text(encoding="utf-8"))["columns"]["value"]
+    source = tmp_path / "doubled.csv"
+    source.write_text("\n".join([header + ";" + value] + [line + ";7" for line in lines]) + "\n", encoding="utf-8")
+    with pytest.raises(cs.MappingError, match=rf"more than one column \['{value}'\]"):
+        cs.convert(source, MAPPING, tmp_path / "out")
+    assert cs.main([str(source), str(MAPPING), str(tmp_path / "cmd")]) == 2
+
+
 def test_the_command_refuses_a_folder_that_is_not_empty(tmp_path: Path) -> None:
     (tmp_path / "old.csv").write_text("x", encoding="utf-8")
     assert cs.main([str(SOURCE), str(MAPPING), str(tmp_path)]) == 2

@@ -162,6 +162,10 @@ def read_source(path: Path, mapping: dict[str, Any]) -> list[tuple[int, dict[str
     absent = [h for h in mapping["columns"].values() if h not in header]
     if absent:
         raise MappingError(f"the source has no column {absent}")
+    # a row keeps only the last of two columns with the same header: refuse a header the mapping reads twice
+    doubled = sorted({h for h in mapping["columns"].values() if header.count(h) > 1})
+    if doubled:
+        raise MappingError(f"the source has more than one column {doubled}")
     return out
 
 
