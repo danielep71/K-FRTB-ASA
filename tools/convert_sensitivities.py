@@ -240,7 +240,9 @@ class Converter:
             raise RowLeftOut(f"value in '{currency}', not in the reporting currency {self.reporting}")
         raw = self.column(row, "value")
         try:
-            value = float(raw) * float(mapping.get("scale", {}).get(cls, 1))
+            # the scale converts delta units only (CRR Article 325r); vega and CVR keep their values
+            factor = float(mapping.get("scale", {}).get(cls, 1)) if kind == "DELTA" else 1.0
+            value = float(raw) * factor
         except ValueError:
             raise RowLeftOut(f"value '{raw}' is not a number") from None
         if not math.isfinite(value):

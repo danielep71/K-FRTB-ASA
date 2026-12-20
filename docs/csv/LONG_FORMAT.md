@@ -62,7 +62,8 @@ parameters, such as a vertex or a sub-type of a risk class, are checked by
 | Vega | Risk class, bucket, qualifier, sub-type, option and underlying maturity | The option maturity is `vertex_1`; the underlying maturity is `vertex_2`, for GIRR `YIELD` only; the qualifier is left blank for GIRR `YIELD` and FX, which do not read it |
 | Curvature | Risk class, bucket, qualifier, sub-type and, for FX, `RefReportingCcy` | Up and down rows are added up apart into `CVR_Up` and `CVR_Down`; the qualifier is left blank for GIRR and FX, so the curves of a currency make one risk factor |
 
-The values are added as delivered, times the scale of their risk class. The
+The values are added as delivered; a delta value is first multiplied by the
+scale of its risk class, a vega or curvature value never is. The
 tool does not check the sign or the unit: the delta sensitivities must be
 those of CRR Article 325r and the CVRs those of Article 325g(2), positive for
 a loss ([curvature input contract](../methodology.md#curvature-input-contract-crr-articles-325g-and-325ax5-6)).
@@ -81,7 +82,7 @@ round, keeps 0 on the missing side; its `Comment` shows the counts.
 | `girr_inflation`, `girr_xccy` | No | For GIRR rows of sub-type `INFLATION` or `XCCY`: the `bucket` when the source files them under a bucket of their own, and for `XCCY` the currency the basis is over, `basis_over`: a `default` and a currency per bucket in `by_bucket` |
 | `bucket_rules` | No | Rules that move a row to another bucket: the first rule whose `risk_class` and `bucket` match and whose qualifier starts with `qualifier_starts_with` sets `bucket_to`. The example moves carbon allowances under the EU ETS from bucket 3 to `3A` |
 | `fx_reference` | No | For FX curvature, the column of the currency pair and its `separator`: `RefReportingCcy` is `TRUE` when the pair holds the reporting currency, else `FALSE` |
-| `scale` | No | A factor per risk class, 1 by default. Set 10000 for GIRR and CSR when the source gives the change of value for 1 bp, and 100 for EQ, COM and FX when it gives the change for a 1% shift, since the input sheets take those changes divided by 0.0001 and 0.01 |
+| `scale` | No | A factor per risk class for the delta rows only, 1 by default; vega and curvature values are never scaled, so a source whose vega or CVR need a conversion must be converted before. Set 10000 for GIRR and CSR when the source gives the change of value for 1 bp, and 100 for EQ, COM and FX when it gives the change for a 1% shift, since the input sheets take those changes divided by 0.0001 and 0.01 |
 | `delimiter`, `sheet` | No | The delimiter of a CSV source and the sheet of an XLSX source |
 
 A field is read by a spec: `{"constant": "X"}`, or `{"column": NAME}` with,

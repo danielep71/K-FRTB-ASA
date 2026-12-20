@@ -113,12 +113,17 @@ def mapping_with(tmp_path: Path, change: dict[str, Any]) -> Path:
     return path
 
 
-def test_the_scale_of_a_risk_class_multiplies_its_values(tmp_path: Path) -> None:
+def test_the_scale_of_a_risk_class_multiplies_its_delta_values_only(tmp_path: Path) -> None:
+    plain = cs.convert(SOURCE, MAPPING, tmp_path / "plain")
+    assert plain.accepted
     mapping = mapping_with(tmp_path, {"scale": {"GIRR": 10000}})
     cs.convert(SOURCE, mapping, tmp_path / "out")
     delta = keyed(tmp_path / "out" / "Delta.csv", "RiskClass", "Bucket", "Qualifier", "SubType", "Tenor")
     assert delta[("GIRR", "EUR", "EURIBOR6M", "YIELD", "5")]["Sensitivity"] == "10000000"
     assert delta[("EQ", "8", "STOCK_A", "SPOT", "")]["Sensitivity"] == "900"
+    for name in ("Vega.csv", "Curvature.csv"):
+        assert (tmp_path / "out" / name).read_text(encoding="utf-8") == \
+            (tmp_path / "plain" / name).read_text(encoding="utf-8")
 
 
 def test_a_value_outside_a_map_leaves_the_row_out(tmp_path: Path) -> None:
