@@ -188,6 +188,23 @@ def test_a_source_with_a_mapped_column_twice_stops_the_tool(tmp_path: Path) -> N
     assert cs.main([str(source), str(MAPPING), str(tmp_path / "cmd")]) == 2
 
 
+@pytest.mark.parametrize(("tail", "message"), [
+    ('FX;Delta;USD;100;"unclosed\nFX;Delta;GBP;200;\n', "not valid CSV"),
+    ('FX;Delta;USD;100;"open\nFX;Delta;GBP;200;"x\nFX;Delta;JPY;5;\n', "not valid CSV"),
+    ("FX;Delta;USD;100;;extra\n", "6 fields on line 2, more than its 5 columns"),
+])
+def test_a_malformed_csv_source_stops_the_tool(tmp_path: Path, tail: str, message: str) -> None:
+    source = tmp_path / "bad.csv"
+    source.write_text("Class;Type;Bucket;Value;Comment\n" + tail, encoding="utf-8")
+    mapping = tmp_path / "mapping.json"
+    mapping.write_text(json.dumps({
+        "reporting_currency": "EUR",
+        "columns": {"risk_class": "Class", "sensitivity_type": "Type", "bucket": "Bucket", "value": "Value"},
+        "risk_classes": {"FX": "FX"}, "sensitivity_types": {"Delta": "DELTA"}}), encoding="utf-8")
+    with pytest.raises(cs.MappingError, match=message):
+        cs.convert(source, mapping, tmp_path / "out")
+
+
 def test_the_command_refuses_a_folder_that_is_not_empty(tmp_path: Path) -> None:
     (tmp_path / "old.csv").write_text("x", encoding="utf-8")
     assert cs.main([str(SOURCE), str(MAPPING), str(tmp_path)]) == 2

@@ -156,9 +156,18 @@ def read_source(path: Path, mapping: dict[str, Any]) -> list[tuple[int, dict[str
             book.close()
     else:
         with path.open(encoding="utf-8-sig", newline="") as fh:
-            reader = csv.reader(fh, delimiter=mapping.get("delimiter", ";"))
-            header = next(reader)
-            out = [(n, dict(zip(header, row, strict=False))) for n, row in enumerate(reader, start=2)]
+            # strict: an unclosed or stray quote stops the tool instead of swallowing the records after it
+            reader = csv.reader(fh, delimiter=mapping.get("delimiter", ";"), strict=True)
+            try:
+                header = next(reader)
+                out = []
+                for n, row in enumerate(reader, start=2):
+                    if len(row) > len(header):
+                        raise MappingError(f"the source has {len(row)} fields on line {n}, more than its "
+                                           f"{len(header)} columns")
+                    out.append((n, dict(zip(header, row, strict=False))))
+            except csv.Error as exc:
+                raise MappingError(f"the source is not valid CSV near line {reader.line_num}: {exc}") from None
     absent = [h for h in mapping["columns"].values() if h not in header]
     if absent:
         raise MappingError(f"the source has no column {absent}")

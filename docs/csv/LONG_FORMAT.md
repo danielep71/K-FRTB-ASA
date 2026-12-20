@@ -49,7 +49,8 @@ through a map that does not hold it, it has no bucket, or it is an FX row
 whose bucket is the reporting currency. The command prints the counts and
 exits with 0 when the reference reader accepts every file, 1 when it does
 not, and 2 when the mapping cannot be used, the source lacks a column the
-mapping reads or has it twice, or the folder is not empty.
+mapping reads or has it twice, a CSV source has an unclosed quote or a
+record with more fields than its header, or the folder is not empty.
 
 The reference reader checks the form of the files. The rules that need the
 parameters, such as a vertex or a sub-type of a risk class, are checked by
