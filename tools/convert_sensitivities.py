@@ -200,8 +200,9 @@ def read_currencies(book_path: Path) -> set[str]:
             if not table or cell.startswith("["):
                 table = ""
                 continue
-            if table == "CURRENCIES" and len(cell) == 3 and cell.isalpha() and cell.isupper():
-                codes.add(cell)
+            # The run reads a code in any letter case, as it reads every text cell
+            if table == "CURRENCIES" and len(cell) == 3 and cell.isalpha():
+                codes.add(cell.upper())
             elif table == "CURRENCY_MAP" and cell and cell.upper() != "SOURCE CODE":
                 if text(row[1]):
                     codes.add(cell.upper())

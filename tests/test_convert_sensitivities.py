@@ -232,6 +232,24 @@ def test_the_currencies_are_those_of_the_template() -> None:
     assert not {"XAU", "XAG", "XPT", "XPD", "SOURCE CODE"} & codes
 
 
+def test_a_currency_in_lower_case_is_read_as_the_run_reads_it(tmp_path: Path) -> None:
+    # CURRENCIES accepts " usd " as USD, so the converter keeps the USD rows in the main files
+    book = openpyxl.load_workbook(cs.TEMPLATE_BOOK)
+    table = ""
+    for row in book["P_General"].iter_rows(min_col=3, max_col=3):
+        value = str(row[0].value or "")
+        if value.startswith("["):
+            table = value
+        elif table.startswith("[CURRENCIES]") and value == "USD":
+            row[0].value = " usd "
+            break
+    else:
+        pytest.fail("USD not found in CURRENCIES")
+    path = tmp_path / "book.xlsx"
+    book.save(path)
+    assert "USD" in cs.read_currencies(path)
+
+
 def test_a_metal_added_to_the_currencies_stays_unlisted(tmp_path: Path) -> None:
     # CURRENCY_MAP prevails over CURRENCIES, as in the run (#640): a metal listed as a currency
     # is still skipped in GIRR and FX, so its rows stay in the unlisted files
