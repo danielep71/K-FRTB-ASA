@@ -55,6 +55,23 @@ What held before the deletion, read back through the API of the workflow runs:
 The first PR after the deletion is the one that adds this record; its
 `pull_request` run is recorded in #604.
 
+<a id="license-2026-12-21"></a>
+
+## License — 2026-12-21
+
+Tracking: #638. #642 replaced `LICENSE` with the text of the Mozilla Public
+License 2.0 on `release/v0.5.0`, and #662 integrated it into main as merge
+commit `034d119`. GitHub reads the license from the default branch. After the
+merge, the API reads back:
+
+- `GET /repos/danielep71/K-FRTB-ASA/license`: `MPL-2.0`, Mozilla Public
+  License 2.0, path `LICENSE`.
+- `GET /repos/danielep71/K-FRTB-ASA`: `license.spdx_id` is `MPL-2.0`.
+
+The releases 0.5.0 and earlier stay available under MIT. The data-only
+`traffic-history` branch still carries its own MIT `LICENSE`; no setting
+changed.
+
 ## Maintenance
 
 Owner: @danielep71. Recheck the four general values and all five complete rulesets after approved settings changes; record targets, exclusions, bypass actors, merge methods, status-check source/strictness and creation exception. Keep portable defaults separate from repository evidence. Security and Actions settings below are historical until independently reverified. The current API confirms Pages enabled; the historical statement below that Pages was disabled is superseded.
@@ -73,7 +90,7 @@ the observed baseline and outstanding dependencies.
 | Control | Before issue #2 | Verified baseline |
 | --- | --- | --- |
 | Visibility | Private | Public, changed during setup |
-| License | MIT | MIT |
+| License | MIT | MIT; MPL-2.0 from December 21, 2026 ([license readback](#license-2026-12-21), #638) |
 | Default branch | main | main |
 | Automatically delete merged head branches | Off | On; the release deletion rules keep release branches from automatic deletion; obsolete ones are deleted under the governance lifecycle (#66) |
 | Suggest updating PR branches | Off | On |
