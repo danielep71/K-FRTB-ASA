@@ -26,7 +26,8 @@ Unreleased describe integrated work, not a published version.
   `SBM-METAL-INVALID`. The run stops on a row with both or neither of a currency and a bucket, a
   repeated code, a currency outside `CURRENCIES` or a bucket outside `COM_BUCKETS`, and warns on a
   code also in `CURRENCIES` (`PARAM-CURRENCY-MAPPED`). The long-format converter reads the map, so
-  `CNH` rows no longer go to the `_unlisted` files. A workbook built before needs the table:
+  `CNH` rows no longer go to the `_unlisted` files, while the rows of a metal stay there even when
+  `CURRENCIES` lists it. A workbook built before needs the table:
   rebuild it or start from the template ([methodology](docs/methodology.md)).
 - The user manual of 0.5.0, in pandoc Markdown, for someone who receives only the released
   workbook ([`docs/user-manual/v0.5.0/`](docs/user-manual/v0.5.0/README.md), #634): the cover, the
