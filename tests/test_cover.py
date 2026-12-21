@@ -151,7 +151,7 @@ def test_the_other_sheets_keep_the_colors_of_the_palette(template: openpyxl.Work
 
 
 def test_the_build_fills_the_mosaic_a_rectangle_of_one_color_at_a_time() -> None:
-    body = procedure("PaintCoverMosaic")
+    body = re.sub(r" _\n\s+", " ", procedure("PaintCoverMosaic"))  # one statement per line
     assert "Fills = CoverMosaicFills()" in body
     assert "If Painted(RowIndex, ColumnIndex + Wide) Or Fills(RowIndex, ColumnIndex + Wide) <> Fill Then Exit Do" in body
     assert body.count(".Interior.Color = Fill") == 1
