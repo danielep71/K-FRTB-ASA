@@ -41,7 +41,7 @@ def test_a_host_that_does_not_keep_the_option_falls_back_to_the_old_way() -> Non
     host = body(SHEET, "Private Function KeepsInterfaceOnly", "End Function")
     assert "ThisWorkbook.Worksheets(1).ProtectionMode" in host and "KeepsInterfaceOnly = mHostKnowsMode And Not mUiOnlyRefused" in host
     # LibreOffice calls itself Excel, so the host is not told by its name
-    assert "Application.Name" not in host.split("'------------------------------------------------------------------------------\n' DECLARE", 1)[1]
+    assert "Application.Name" not in host.split("'-------------------------------------------------------------------------------\n' DECLARE", 1)[1]
 
 
 def test_the_acceptance_check_requires_the_interface_only_protection_and_a_script_that_writes() -> None:
