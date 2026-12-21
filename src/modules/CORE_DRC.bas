@@ -4,9 +4,9 @@ Option Explicit
 Option Private Module
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' MODULE: CORE_DRC
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Calculates the default risk capital (DRC) for non-securitizations: gross
 '   jump-to-default, maturity scaling, obligor netting by seniority, hedge benefit
@@ -30,9 +30,10 @@ Option Private Module
 '   last run.
 '
 ' ERROR POLICY
-'   Invalid rows are logged as ERROR and skipped. An obligor split across buckets is
-'   logged as ERROR and skipped; one with several credit qualities takes the
-'   worst and is logged as WARN.
+'   Invalid rows are logged as ERROR, skipped and counted as rejected. An obligor or
+'   a securitization split across buckets is logged as ERROR and its positions are
+'   skipped and counted as rejected; an obligor with several credit qualities takes
+'   the worst and is logged as WARN.
 '
 ' DEPENDENCIES
 '   CORE_Config, CORE_Util, CORE_Params (the parameters must be loaded).
@@ -60,8 +61,8 @@ Option Private Module
 '   Logs rejected rows.
 '
 ' UPDATED
-'   2026-12-14
-'------------------------------------------------------------------------------
+'   2026-12-21
+'-------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' PUBLIC CONSTANTS
@@ -234,11 +235,10 @@ Public Sub RunDRC( _
     ByRef inputRows As Variant, _
     ByVal rowCount As Long, _
     Optional ByVal validateOnly As Variant)
-
 '
-'------------------------------------------------------------------------------
-'                              CALCULATE THE DRC
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                               CALCULATE THE DRC
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Calculates the DRC of the positions of In_DRC, keeps the obligor and bucket rows
 '   that Out_DRC shows and stores the total.
@@ -281,11 +281,13 @@ Public Sub RunDRC( _
 '   of the row.
 '
 ' ERROR POLICY
-'   Does not raise for a bad row. Errors from the callees are not handled here.
+'   Does not raise for a bad row: it is logged as ERROR and counted with
+'   CountRejectedRows, and so are the positions of an obligor split across buckets
+'   (#640). Errors from the callees are not handled here.
 '
 ' DEPENDENCIES
-'   CORE_Util (LogMessage, RowId and the conversions), CORE_Params (the Drc*
-'   accessors), MaxL.
+'   CORE_Util (LogMessage, RowId, CountRejectedRows and the conversions), CORE_Params
+'   (the Drc* accessors), MaxL.
 '
 ' NOTES
 '   The parameters must be loaded before the call. The procedure does not reach a
@@ -294,13 +296,16 @@ Public Sub RunDRC( _
 '   Ranks run from the most junior (1) to the most senior; unused shorts carry
 '   upward.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
-'   2026-12-13
-'------------------------------------------------------------------------------
+'   2026-12-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_DRC.RunDRC"
 
     'Input rows
@@ -344,6 +349,7 @@ Public Sub RunDRC( _
     Dim ObligorKeys             As Collection    'Index of the obligors by name
     Dim ObligorSplit()          As Boolean       'True when positions sit in several buckets
     Dim ObligorMixed()          As Boolean       'True when credit qualities differ
+    Dim ObligorPositions()      As Long          'Positions kept for the obligor
     Dim LongByRank()            As Double        'Longs of one obligor by rank
     Dim ShortByRank()           As Double        'Shorts of one obligor by rank
     Dim Carry                   As Double        'Shorts carried up the ranks
@@ -358,9 +364,9 @@ Public Sub RunDRC( _
     Dim Hbr                     As Double        'Hedge benefit ratio
     Dim BucketCharge            As Double        'Charge of one bucket
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Start the total at zero and drop the rows of an earlier run
         mTotal = 0#
         mObligorCount = 0
@@ -368,9 +374,9 @@ Public Sub RunDRC( _
     'Read the highest seniority rank
         MaxRank = DrcMaxRank()
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SIZE THE POSITIONS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Size the position arrays for every row
         PositionCount = rowCount
         ReDim PosObligor(1 To MaxL(PositionCount, 1))
@@ -379,9 +385,9 @@ Public Sub RunDRC( _
         ReDim PosRank(1 To MaxL(PositionCount, 1))
         ReDim PosJtd(1 To MaxL(PositionCount, 1))
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE POSITIONS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Gross JTD per position (CRR Article 325w) and maturity scaling (CRR Article 325x(2)-(4))
         KeptCount = 0
         For Index = 1 To rowCount
@@ -456,13 +462,15 @@ Public Sub RunDRC( _
                 PosQuality(KeptCount) = Quality
                 PosRank(KeptCount) = DrcSeniorityRank(Seniority)
                 PosJtd(KeptCount) = Jtd * MaturityWeight
+            Else
+                CountRejectedRows 1
             End If
         Next Index
         PositionCount = KeptCount
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' GROUP BY OBLIGOR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'One bucket per obligor (CRR Article 325y(3)), and the worst credit quality, the one with
     'the highest risk weight, when positions differ (a reading of Article 325y(1); #142)
         Set ObligorKeys = New Collection
@@ -472,6 +480,7 @@ Public Sub RunDRC( _
         ReDim ObligorQuality(1 To MaxL(PositionCount, 1))
         ReDim ObligorSplit(1 To MaxL(PositionCount, 1))
         ReDim ObligorMixed(1 To MaxL(PositionCount, 1))
+        ReDim ObligorPositions(1 To MaxL(PositionCount, 1))
         For Index = 1 To PositionCount
             ObligorIndex = KeyIndex(ObligorKeys, PosObligor(Index))
             If ObligorIndex = 0 Then
@@ -480,6 +489,7 @@ Public Sub RunDRC( _
                 ObligorBucket(ObligorCount) = PosBucket(Index)
                 ObligorQuality(ObligorCount) = PosQuality(Index)
                 AddKey ObligorKeys, PosObligor(Index), ObligorCount
+                ObligorIndex = ObligorCount
             Else
                 If ObligorBucket(ObligorIndex) <> PosBucket(Index) Then ObligorSplit(ObligorIndex) = True
                 If ObligorQuality(ObligorIndex) <> PosQuality(Index) Then
@@ -490,14 +500,19 @@ Public Sub RunDRC( _
                     End If
                 End If
             End If
+            ObligorPositions(ObligorIndex) = ObligorPositions(ObligorIndex) + 1
         Next Index
-    'Drop split obligors; their positions match no remaining obligor below
+    'Release the index of the obligors, no longer needed
+        Set ObligorKeys = Nothing
+    'Drop split obligors, counting their positions as rejected; their positions match no
+    'remaining obligor below
         KeptCount = 0
         For ObligorIndex = 1 To ObligorCount
             If ObligorSplit(ObligorIndex) Then
                 LogMessage "ERROR", SH_IN_DRC, "Obligor " & ObligorName(ObligorIndex) & _
                     " has positions in several buckets (CRR Article 325y(3)); its positions are skipped", , _
                     ObligorName(ObligorIndex), findingCode:="DRC-OBLIGOR-SPLIT", findingField:="Bucket"
+                CountRejectedRows ObligorPositions(ObligorIndex)
             Else
                 If ObligorMixed(ObligorIndex) Then
                     LogMessage "WARN", SH_IN_DRC, "Obligor " & ObligorName(ObligorIndex) & _
@@ -516,9 +531,9 @@ Public Sub RunDRC( _
             If CBool(validateOnly) Then Exit Sub
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' NET LONG AND SHORT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Net long/short per obligor (CRR Article 325x(1)): a short offsets a long only when it ranks
     'the same as, or junior to, the long. Ranks run from the most junior (1) to the most
     'senior; unused shorts carry upward.
@@ -548,9 +563,9 @@ Public Sub RunDRC( _
             ObligorRW(ObligorIndex) = DrcRiskWeight(ObligorQuality(ObligorIndex), Found)
         Next ObligorIndex
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' AGGREGATE THE BUCKETS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Sum the obligors into buckets (CRR Article 325y(3)-(5))
         BucketCount = DrcBucketCount()
         ReDim BucketLong(1 To BucketCount)
@@ -567,9 +582,9 @@ Public Sub RunDRC( _
                 ObligorRW(ObligorIndex) * ObligorShort(ObligorIndex)
         Next ObligorIndex
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' KEEP THE RESULTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Keep one row per obligor for the output layer
         If ObligorCount > 0 Then
             ReDim mObligorRows(1 To ObligorCount, 1 To DRC_OBLIGOR_COLUMNS)
@@ -749,11 +764,10 @@ Public Sub RunDrcSec( _
     ByRef inputRows As Variant, _
     ByVal rowCount As Long, _
     Optional ByVal validateOnly As Variant)
-
 '
-'------------------------------------------------------------------------------
-'                 CALCULATE THE DRC OF THE SECURITIZATIONS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                   CALCULATE THE DRC OF THE SECURITIZATIONS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Calculates the default risk requirement of the securitizations of In_DRC_SEC: of
 '   those not in the ACTP and of the ACTP, each on its own (#540).
@@ -808,11 +822,14 @@ Public Sub RunDrcSec( _
 '   A finding of a row names the sheet row and the ID of the row.
 '
 ' ERROR POLICY
-'   Does not raise for a bad row. Errors from the callees are not handled here.
+'   Does not raise for a bad row: it is logged as ERROR and counted with
+'   CountRejectedRows, and so are the positions of a group split across buckets
+'   (#640). Errors from the callees are not handled here.
 '
 ' DEPENDENCIES
-'   CORE_Util (LogMessage, RowId, KeyIndex, AddKey and the conversions), CORE_Params
-'   (DrcRiskWeight, DrcSec*, DrcMinMaturity, DrcMaxMaturity), MaxL.
+'   CORE_Util (LogMessage, RowId, KeyIndex, AddKey, CountRejectedRows and the
+'   conversions), CORE_Params (DrcRiskWeight, DrcSec*, DrcMinMaturity,
+'   DrcMaxMaturity), MaxL.
 '
 ' NOTES
 '   The parameters must be loaded before the call. The procedure does not reach a
@@ -822,13 +839,16 @@ Public Sub RunDrcSec( _
 '   valuation model: the bank enters the exposures they give, and the run nets only rows
 '   of the same group.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
-'   2026-12-14
-'------------------------------------------------------------------------------
+'   2026-12-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_DRC.RunDrcSec"
 
     'Input rows
@@ -881,6 +901,7 @@ Public Sub RunDrcSec( _
     Dim GroupCash()             As Boolean       'True when every position of the group is cash
     Dim GroupSplit()            As Boolean       'True when positions sit in several buckets
     Dim GroupMixed()            As Boolean       'True when the weights of the positions differ
+    Dim GroupPositions()        As Long          'Positions kept for the group
     Dim GroupLong()             As Double        'Net long of the group
     Dim GroupShort()            As Double        'Net short of the group
     Dim GroupWeighted()         As Double        'Weighted net amount of the group
@@ -902,9 +923,9 @@ Public Sub RunDrcSec( _
     Dim CtpRatio                As Double        'Ratio of the whole ACTP
     Dim CtpSum                  As Double        'Sum of the weighted bucket charges of the ACTP
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Start the totals at zero and drop the rows of an earlier run
         mSecNctpTotal = 0#
         mSecCtpTotal = 0#
@@ -923,9 +944,9 @@ Public Sub RunDrcSec( _
         ReDim PosValue(1 To MaxL(rowCount, 1))
         ReDim PosCash(1 To MaxL(rowCount, 1))
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE POSITIONS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Check each row, weigh it and scale its jump-to-default by its maturity
         KeptCount = 0
         For Index = 1 To rowCount
@@ -1024,13 +1045,15 @@ Public Sub RunDrcSec( _
                 PosJtd(KeptCount) = MarketValue * MaturityWeight
                 PosValue(KeptCount) = MarketValue
                 PosCash(KeptCount) = (CashFlag = "Y")
+            Else
+                CountRejectedRows 1
             End If
         Next Index
         PositionCount = KeptCount
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' GROUP THE POSITIONS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Positions net only within the same portfolio, pool, tranche and product (CRR Articles
     '325z(2) and 325ac(4)); a group sits in one bucket and takes its highest weight
         Set GroupKeys = New Collection
@@ -1047,6 +1070,7 @@ Public Sub RunDrcSec( _
         ReDim GroupCash(1 To MaxL(PositionCount, 1))
         ReDim GroupSplit(1 To MaxL(PositionCount, 1))
         ReDim GroupMixed(1 To MaxL(PositionCount, 1))
+        ReDim GroupPositions(1 To MaxL(PositionCount, 1))
         For Index = 1 To PositionCount
             GroupIndex = KeyIndex(GroupKeys, PosKey(Index))
             If GroupIndex = 0 Then
@@ -1069,14 +1093,18 @@ Public Sub RunDrcSec( _
             GroupJtd(GroupIndex) = GroupJtd(GroupIndex) + PosJtd(Index)
             GroupValue(GroupIndex) = GroupValue(GroupIndex) + PosValue(Index)
             GroupCash(GroupIndex) = GroupCash(GroupIndex) And PosCash(Index)
+            GroupPositions(GroupIndex) = GroupPositions(GroupIndex) + 1
         Next Index
-    'Drop split groups and warn about mixed weights
+    'Release the index of the groups, no longer needed
+        Set GroupKeys = Nothing
+    'Drop split groups, counting their positions as rejected, and warn about mixed weights
         KeptCount = 0
         For GroupIndex = 1 To GroupCount
             If GroupSplit(GroupIndex) Then
                 LogMessage "ERROR", SH_IN_DRC_SEC, "Securitization " & GroupName(GroupIndex) & _
                     " has positions in several buckets; its positions are skipped", , _
                     GroupName(GroupIndex), findingCode:="DRC-SEC-GROUP-SPLIT", findingField:="Bucket"
+                CountRejectedRows GroupPositions(GroupIndex)
             Else
                 If GroupMixed(GroupIndex) Then
                     LogMessage "WARN", SH_IN_DRC_SEC, "Securitization " & GroupName(GroupIndex) & _
@@ -1102,9 +1130,9 @@ Public Sub RunDrcSec( _
             If CBool(validateOnly) Then Exit Sub
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' NET AND WEIGH THE GROUPS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Net each group, weigh it and, outside the ACTP, cap a group of cash positions at its
     'fair value (CRR Article 325aa(3); Article 325ad(1)(b) takes only the weight of
     'Article 325aa(1))
@@ -1123,9 +1151,9 @@ Public Sub RunDrcSec( _
             End If
         Next GroupIndex
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' AGGREGATE THE BUCKETS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'One row per bucket with a group: those not in the ACTP in the order of DRC_SEC_BUCKETS,
     'then the ACTP indices in the order of their first group (CRR Articles 325aa(4) and
     '325ad(2))
@@ -1177,6 +1205,8 @@ Public Sub RunDrcSec( _
                 CtpShort = CtpShort + GroupShort(GroupIndex)
             End If
         Next GroupIndex
+    'Release the index of the bucket rows, no longer needed
+        Set BucketKeys = Nothing
     'The ratio of the whole ACTP (CRR Article 325ad(3))
         If CtpLong + CtpShort > 0# Then
             CtpRatio = CtpLong / (CtpLong + CtpShort)
@@ -1200,9 +1230,9 @@ Public Sub RunDrcSec( _
         Next Index
         mSecCtpTotal = MaxD(CtpSum, 0#)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' KEEP THE RESULTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Keep one row per group for the output layer
         If GroupCount > 0 Then
             ReDim mSecGroupRows(1 To GroupCount, 1 To DRC_SEC_GROUP_COLUMNS)

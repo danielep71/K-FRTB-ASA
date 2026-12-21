@@ -4,9 +4,9 @@ Option Explicit
 Option Private Module
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' MODULE: CORE_Output
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes what the calculation modules hold in memory to the output sheets: the Log,
 '   from the lines of a run that CORE_Util keeps, Out_Buckets and Out_RiskClass, from
@@ -62,8 +62,8 @@ Option Private Module
 '   in the brand bar of Results and Out_Summary.
 '
 ' UPDATED
-'   2026-12-18
-'------------------------------------------------------------------------------
+'   2026-12-21
+'-------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' PRIVATE CONSTANTS
@@ -624,16 +624,17 @@ End Sub
 Public Sub WriteSummaryOutput()
 
 '
-'------------------------------------------------------------------------------
-'                           WRITE THE SUMMARY SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                            WRITE THE SUMMARY SHEET
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes Out_Summary: the SBM total of each scenario, the binding scenario,
 '   the SBM capital before and after its multiplier, the three parts of the DRC
 '   and their sum, the RRAO
 '   before and after the multipliers of its categories, the total before and
 '   after the multiplier of the total requirement, the error and warning
-'   counts, the parameter status and the time of the run.
+'   counts, the parameter status, the time of the run, whether the results are
+'   complete and the number of rejected input rows.
 '
 ' WHY THIS EXISTS
 '   The summary is the table that OutSummaryValue and the tests read. The
@@ -647,10 +648,13 @@ Public Sub WriteSummaryOutput()
 '   Nothing
 '
 ' BEHAVIOR
-'   Clears the table area of Out_Summary, writes the header and the eighteen
+'   Clears the table area of Out_Summary, writes the header and the twenty
 '   summary rows and formats them. LAST_RUN is text, yyyy-mm-dd hh:mm:ss: its
 '   cell takes the text format before the write, so Excel does not turn it into
-'   a date, and the Cover sheet shows it as it is (#611).
+'   a date, and the Cover sheet shows it as it is (#611). RESULT_STATUS is
+'   INCOMPLETE when the loaders rejected an input row, otherwise COMPLETE, and
+'   REJECTED_ROWS is the number of rows rejected; Cover and Results read both to
+'   show their warning (#640).
 '
 ' ERROR POLICY
 '   A missing sheet raises the error of GetSheet. Formatting errors are ignored
@@ -660,34 +664,39 @@ Public Sub WriteSummaryOutput()
 '   SbmScenarioTotal (CORE_SBM), DrcTotal, DrcSecTotal (CORE_DRC), RraoTotal,
 '   RraoBeforeMultiplier (CORE_RRAO), TotalScenario, TotalSbm,
 '   TotalSbmAfterMultiplier, TotalDrc, TotalBeforeMultiplier, TotalRequirement
-'   (CORE_Total), LogErrorCount, LogWarningCount (CORE_Util), ParametersStatus
-'   (CORE_Params), the table helpers (CORE_Sheet), PutSummary.
+'   (CORE_Total), LogErrorCount, LogWarningCount, RejectedRowCount (CORE_Util),
+'   ParametersStatus (CORE_Params), RESULT_COMPLETE, RESULT_INCOMPLETE
+'   (CORE_Config), the table helpers (CORE_Sheet), PutSummary.
 '
 ' NOTES
 '   RunTotal must have run: the figures are those of its last call.
 '
 '   The sheet shows what M_Main wrote before #475: the same cells, formats and
-'   order.
+'   order; RESULT_STATUS and REJECTED_ROWS follow LAST_RUN (#640).
+'
+' AUTHOR
+'   Daniele Penza
 '
 ' UPDATED
-'   2026-12-19
-'------------------------------------------------------------------------------
+'   2026-12-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_Output.WriteSummaryOutput"
 
     Dim SummarySheet            As Object        'Out_Summary sheet
+    Dim ResultStatus            As String        'COMPLETE, or INCOMPLETE when input rows were rejected
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE THE TABLE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Clear the sheet and write the header
         Set SummarySheet = GetSheet(SH_OUT_SUMMARY)
         ClearTableArea SummarySheet
         WriteTableHeader SummarySheet, LAYOUT_HEADER_ROW, Array("Item", "Value"), COLOR_OUTPUT_HEADER
-    'Write the eighteen summary rows; the time of the run is text
+    'Write the twenty summary rows; the time of the run is text
         PutSummary SummarySheet, 1, "SBM_LOW", SbmScenarioTotal(SCEN_LOW)
         PutSummary SummarySheet, 2, "SBM_MEDIUM", SbmScenarioTotal(SCEN_MEDIUM)
         PutSummary SummarySheet, 3, "SBM_HIGH", SbmScenarioTotal(SCEN_HIGH)
@@ -707,15 +716,24 @@ Public Sub WriteSummaryOutput()
         PutSummary SummarySheet, 17, "PARAMETERS", ParametersStatus()
         TableCell(SummarySheet, LAYOUT_HEADER_ROW + 18, 2).NumberFormat = "@"
         PutSummary SummarySheet, 18, "LAST_RUN", Format$(Now, "yyyy-mm-dd hh:mm:ss")
+    'Mark the results incomplete when the loaders rejected an input row (#640)
+        ResultStatus = RESULT_COMPLETE
+        If RejectedRowCount() > 0 Then ResultStatus = RESULT_INCOMPLETE
+        PutSummary SummarySheet, 19, "RESULT_STATUS", ResultStatus
+        PutSummary SummarySheet, 20, "REJECTED_ROWS", RejectedRowCount()
     'Format the rows
-        FormatDataRows SummarySheet, LAYOUT_FIRST_DATA_ROW, LAYOUT_HEADER_ROW + 18, 2, 2, "#,##0", False
-    'Align the scenario name, the parameter status and the time with the numbers (#206, #534, #611)
+        FormatDataRows SummarySheet, LAYOUT_FIRST_DATA_ROW, LAYOUT_HEADER_ROW + 20, 2, 2, "#,##0", False
+    'Align the scenario name, the parameter status, the time and the result status with the
+    'numbers (#206, #534, #611, #640)
         On Error Resume Next
         TableCell(SummarySheet, LAYOUT_HEADER_ROW + 4, 2).HorizontalAlignment = -4152
         TableCell(SummarySheet, LAYOUT_HEADER_ROW + 17, 2).HorizontalAlignment = -4152
         TableCell(SummarySheet, LAYOUT_HEADER_ROW + 18, 2).NumberFormat = "@"
         TableCell(SummarySheet, LAYOUT_HEADER_ROW + 18, 2).HorizontalAlignment = -4152
+        TableCell(SummarySheet, LAYOUT_HEADER_ROW + 19, 2).HorizontalAlignment = -4152
         On Error GoTo 0
+    'Release the sheet
+        Set SummarySheet = Nothing
 
 End Sub
 

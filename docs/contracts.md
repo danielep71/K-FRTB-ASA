@@ -1200,6 +1200,8 @@ Seventeen rows, in this order.
 | `WARNINGS` | Number | Lines | The `WARN` lines on `Log` |
 | `PARAMETERS` | Code | — | `AS DELIVERED` when every setting and parameter the run reads is its delivered value on the hidden sheet `Delivered`, `MODIFIED` when one differs (a `PARAM-MODIFIED` warning on `Log` for each), `NOT COMPARED` when the workbook has no delivered copy of a table (#534) |
 | `LAST_RUN` | Text | — | The date and time of the run, as the text `yyyy-mm-dd hh:mm:ss`, which `Cover` shows (#611) |
+| `RESULT_STATUS` | Code | — | `INCOMPLETE` when the run rejected at least one input row, otherwise `COMPLETE`; `Cover` and `Results` then show a warning that the capital requirements may be understated (#640) |
+| `REJECTED_ROWS` | Number | Rows | The input rows the run left out: each row skipped with an `ERROR` on `Log`, and each position of an obligor or a securitization split across buckets (#640) |
 
 ### `Out_RiskClass`: Capital by risk class
 

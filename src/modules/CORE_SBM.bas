@@ -4,9 +4,9 @@ Option Explicit
 Option Private Module
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' MODULE: CORE_SBM
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Calculates the sensitivities-based method (CRR Articles 325d-325h): delta, vega and
 '   curvature capital for GIRR, CSR non-securitization, CSR securitization not included in
@@ -31,8 +31,8 @@ Option Private Module
 '     - across buckets: aggregates with gamma (alternative Sb when needed)
 '
 ' ERROR POLICY
-'   Invalid input rows are logged as ERROR and skipped, never counted as zero. Missing
-'   parameters raise from CORE_Params.
+'   Invalid input rows are logged as ERROR, skipped and counted as rejected, never taken
+'   as zero. Missing parameters raise from CORE_Params.
 '
 ' DEPENDENCIES
 '   CORE_Config, CORE_Util, CORE_Params (the parameters must be loaded).
@@ -60,8 +60,8 @@ Option Private Module
 '   CRR (Regulation (EU) No 575/2013), Articles 325d-325h, 325l-325q and 325ae-325ay.
 '
 ' UPDATED
-'   2026-12-14
-'------------------------------------------------------------------------------
+'   2026-12-21
+'-------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' PUBLIC CONSTANTS
@@ -736,11 +736,10 @@ End Function
 Private Sub LoadDelta( _
     ByRef inputRows As Variant, _
     ByVal rowCount As Long)
-
 '
-'------------------------------------------------------------------------------
-'                             LOAD THE DELTA ROWS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                              LOAD THE DELTA ROWS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Loads the delta sensitivities of In_Delta into the risk factor store and computes their
 '   weighted sensitivities.
@@ -783,20 +782,21 @@ Private Sub LoadDelta( _
 '     - commodity: moves a tenor of 0 to the vertex the parameters name for a spot
 '       sensitivity, with a warning, before the tenor is checked
 '     - rejects a row without a qualifier
-'     - adds the valid row as a risk factor, which nets identical ones
+'     - adds the valid row as a risk factor, which nets identical ones, and counts a
+'       rejected row with CountRejectedRows (#640)
 '   After the rows, sets the weighted sensitivity of each risk factor to its delta risk
 '   weight times its amount.
 '
 ' ERROR POLICY
-'   Invalid rows are logged as ERROR and skipped, never counted as zero. Errors from the
-'   callees (for example a missing parameter) are not handled here.
+'   Invalid rows are logged as ERROR, skipped and counted as rejected, never taken as
+'   zero. Errors from the callees (for example a missing parameter) are not handled here.
 '
 ' DEPENDENCIES
-'   IsNumber, IsBlankOrNumber, ToText, ToDouble, BucketLabel, RowId, LogMessage
-'   (CORE_Util); LAYOUT_FIRST_DATA_ROW (CORE_Config); IsValidGirrTenor, IsValidCsrTenor,
-'   IsValidComTenor, ComSpotVertex, CsrHasRiskWeight, CsrSubBuckets, CsrBucketOf,
-'   GirrInflationPerCurrency, GirrXccyBaseAdmitted, GirrXccyBases (CORE_Params);
-'   ResetStore, ValidateCommon, AddRiskFactor, DeltaRiskWeight.
+'   IsNumber, IsBlankOrNumber, ToText, ToDouble, BucketLabel, RowId, LogMessage,
+'   CountRejectedRows (CORE_Util); LAYOUT_FIRST_DATA_ROW (CORE_Config); IsValidGirrTenor,
+'   IsValidCsrTenor, IsValidComTenor, ComSpotVertex, CsrHasRiskWeight, CsrSubBuckets,
+'   CsrBucketOf, GirrInflationPerCurrency, GirrXccyBaseAdmitted, GirrXccyBases
+'   (CORE_Params); ResetStore, ValidateCommon, AddRiskFactor, DeltaRiskWeight.
 '
 ' NOTES
 '   The granularity of the inflation risk factor and the admitted bases are parameters of
@@ -806,13 +806,16 @@ Private Sub LoadDelta( _
 '   than 80% overlap in notional terms (Article 325an(1)) is the bank's when it fills the
 '   qualifier.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
-'   2026-12-14
-'------------------------------------------------------------------------------
+'   2026-12-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_SBM.LoadDelta"
 
     Dim Index                   As Long          'Row of inputRows being read
@@ -827,15 +830,15 @@ Private Sub LoadDelta( _
     Dim RowIsValid              As Boolean       'True while the row is usable
     Dim RiskWeightKey           As String        'CSR: bucket or sub-bucket label of the risk weight
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Empty the risk factor store
         ResetStore
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ AND VALIDATE ROWS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Validate each row; every finding names the sheet row and the ID of the row
         For Index = 1 To rowCount
             RowIndex = LAYOUT_FIRST_DATA_ROW + Index - 1
@@ -964,12 +967,14 @@ Private Sub LoadDelta( _
             If RowIsValid Then
                 AddRiskFactor RiskClass, Bucket, Qualifier, SubType, Tenor, 0#, _
                     ToDouble(inputRows(Index, 7), 0#), 0#, RiskWeightKey
+            Else
+                CountRejectedRows 1
             End If
         Next Index
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WEIGHT SENSITIVITIES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Weight each risk factor by its delta risk weight
         For RowIndex = 1 To mN
             mWS(RowIndex) = DeltaRiskWeight(RowIndex) * mA1(RowIndex)
@@ -1117,11 +1122,10 @@ End Function
 Private Sub LoadVega( _
     ByRef inputRows As Variant, _
     ByVal rowCount As Long)
-
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                              LOAD THE VEGA ROWS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Loads the vega sensitivities of In_Vega into the risk factor store and computes their
 '   weighted sensitivities.
@@ -1156,31 +1160,35 @@ Private Sub LoadVega( _
 '       commodity check the sub-type with IsNameSubType and drop it; FX takes no sub-type
 '       and uses the bucket as qualifier
 '     - rejects a row without a qualifier, except for GIRR
-'     - adds the valid row as a risk factor, which nets identical ones
+'     - adds the valid row as a risk factor, which nets identical ones, and counts a
+'       rejected row with CountRejectedRows (#640)
 '   After the rows, sets the weighted sensitivity of each risk factor to its vega risk
 '   weight times its amount.
 '
 ' ERROR POLICY
-'   Invalid rows are logged as ERROR and skipped, never counted as zero. Errors from the
-'   callees (for example a missing parameter) are not handled here.
+'   Invalid rows are logged as ERROR, skipped and counted as rejected, never taken as
+'   zero. Errors from the callees (for example a missing parameter) are not handled here.
 '
 ' DEPENDENCIES
-'   IsBlank, IsNumber, IsBlankOrNumber, ToText, ToDouble, BucketLabel, RowId, LogMessage
-'   (CORE_Util); LAYOUT_FIRST_DATA_ROW (CORE_Config); IsValidVegaMaturity, VegaRiskWeight,
-'   CsrBucketOf,
-'   GirrInflationPerCurrency, GirrXccyBaseAdmitted, GirrXccyBases (CORE_Params);
-'   ResetStore, ValidateCommon, IsNameSubType, AddRiskFactor.
+'   IsBlank, IsNumber, IsBlankOrNumber, ToText, ToDouble, BucketLabel, RowId, LogMessage,
+'   CountRejectedRows (CORE_Util); LAYOUT_FIRST_DATA_ROW (CORE_Config);
+'   IsValidVegaMaturity, VegaRiskWeight, CsrBucketOf, GirrInflationPerCurrency,
+'   GirrXccyBaseAdmitted, GirrXccyBases (CORE_Params); ResetStore, ValidateCommon,
+'   IsNameSubType, AddRiskFactor.
 '
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
-'   2026-12-14
-'------------------------------------------------------------------------------
+'   2026-12-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_SBM.LoadVega"
 
     Dim Index                   As Long          'Row of inputRows being read
@@ -1195,15 +1203,15 @@ Private Sub LoadVega( _
     Dim UnderlyingMaturity      As Double        'Underlying maturity of the row in years
     Dim RowIsValid              As Boolean       'True while the row is usable
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Empty the risk factor store
         ResetStore
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ AND VALIDATE ROWS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Validate each row; every finding names the sheet row and the ID of the row
         For Index = 1 To rowCount
             RowIndex = LAYOUT_FIRST_DATA_ROW + Index - 1
@@ -1307,12 +1315,14 @@ Private Sub LoadVega( _
             If RowIsValid Then
                 AddRiskFactor RiskClass, Bucket, Qualifier, SubType, OptionMaturity, UnderlyingMaturity, _
                     ToDouble(inputRows(Index, 8), 0#), 0#, vbNullString
+            Else
+                CountRejectedRows 1
             End If
         Next Index
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WEIGHT SENSITIVITIES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Weight each risk factor by its vega risk weight
         For RowIndex = 1 To mN
             mWS(RowIndex) = VegaRiskWeight(mRC(RowIndex), mBucket(RowIndex)) * mA1(RowIndex)
@@ -1323,11 +1333,10 @@ End Sub
 Private Sub LoadCurvature( _
     ByRef inputRows As Variant, _
     ByVal rowCount As Long)
-
 '
-'------------------------------------------------------------------------------
-'                           LOAD THE CURVATURE ROWS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                            LOAD THE CURVATURE ROWS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Loads the curvature risk positions (CVR up and CVR down) of In_Curvature into the risk
 '   factor store.
@@ -1359,28 +1368,32 @@ Private Sub LoadCurvature( _
 '       IsNameSubType and drop it; FX takes no sub-type, uses the bucket as qualifier and
 '       divides both amounts by FxCurvatureDivisor
 '     - rejects a row without a qualifier, except for GIRR
-'     - adds the valid row as a risk factor, which nets identical ones
+'     - adds the valid row as a risk factor, which nets identical ones, and counts a
+'       rejected row with CountRejectedRows (#640)
 '
 ' ERROR POLICY
-'   Invalid rows are logged as ERROR and skipped, never counted as zero. Errors from the
-'   callees (for example a missing parameter) are not handled here.
+'   Invalid rows are logged as ERROR, skipped and counted as rejected, never taken as
+'   zero. Errors from the callees (for example a missing parameter) are not handled here.
 '
 ' DEPENDENCIES
-'   IsNumber, IsBlankOrBool, ToBool, ToText, ToDouble, BucketLabel, RowId, LogMessage
-'   (CORE_Util); LAYOUT_FIRST_DATA_ROW (CORE_Config); FxCurvatureDivisor, CsrBucketOf
-'   (CORE_Params);
-'   ResetStore, ValidateCommon, IsNameSubType, AddRiskFactor.
+'   IsNumber, IsBlankOrBool, ToBool, ToText, ToDouble, BucketLabel, RowId, LogMessage,
+'   CountRejectedRows (CORE_Util); LAYOUT_FIRST_DATA_ROW (CORE_Config);
+'   FxCurvatureDivisor, CsrBucketOf (CORE_Params); ResetStore, ValidateCommon,
+'   IsNameSubType, AddRiskFactor.
 '
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
-'   2026-12-14
-'------------------------------------------------------------------------------
+'   2026-12-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_SBM.LoadCurvature"
 
     Dim Index                   As Long          'Row of inputRows being read
@@ -1396,15 +1409,15 @@ Private Sub LoadCurvature( _
     Dim RowIsValid              As Boolean       'True while the row is usable
     Dim RefersToReportingCcy    As Boolean       'Reporting currency flag of the row
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Empty the risk factor store
         ResetStore
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ AND VALIDATE ROWS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Validate each row; every finding names the sheet row and the ID of the row
         For Index = 1 To rowCount
             RowIndex = LAYOUT_FIRST_DATA_ROW + Index - 1
@@ -1470,7 +1483,11 @@ Private Sub LoadCurvature( _
                     RowIsValid = False
                 End If
             End If
-            If RowIsValid Then AddRiskFactor RiskClass, Bucket, Qualifier, SubType, 0#, 0#, CvrUp, CvrDown, vbNullString
+            If RowIsValid Then
+                AddRiskFactor RiskClass, Bucket, Qualifier, SubType, 0#, 0#, CvrUp, CvrDown, vbNullString
+            Else
+                CountRejectedRows 1
+            End If
         Next Index
 
 End Sub

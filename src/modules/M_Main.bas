@@ -179,9 +179,9 @@ Option Explicit
 Public Sub RunFRTB()
 
 '
-'------------------------------------------------------------------------------
-'                             RUN THE CALCULATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                              RUN THE CALCULATION
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Runs the whole calculation from the Run button and reports the outcome in a
 '   message box once the macro has returned.
@@ -200,7 +200,9 @@ Public Sub RunFRTB()
 '   Shows the clicked button pressed (PressFeedback) and does nothing more
 '   while another click or a run holds the workbook (ButtonBlocked); then runs
 '   ExecuteRun. On success the message names the total capital, the error and warning counts
-'   and the Results and Log sheets; on failure it shows the error of the run.
+'   and the Results and Log sheets; when the loaders rejected input rows it opens with the
+'   warning of incomplete results and shows the exclamation icon (#640). On failure it shows
+'   the error of the run.
 '   ShowMessageLater opens it after the macro has returned, and not at all in
 '   silent mode.
 '
@@ -210,38 +212,48 @@ Public Sub RunFRTB()
 '
 ' DEPENDENCIES
 '   PressFeedback, ButtonBlocked, ExecuteRun, ShowMessageLater, OutSummaryValue,
-'   LogErrorCount, LogWarningCount.
+'   LogErrorCount, LogWarningCount, RejectedRowCount; INCOMPLETE_LEAD, INCOMPLETE_TAIL
+'   (CORE_Config).
 '
 ' NOTES
 '   A message box opened in the macro that moved the button leaves the button
 '   drawn pressed while the box is open, whatever redraw is asked for before
 '   it (#436).
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
-'   2026-12-06
-'------------------------------------------------------------------------------
+'   2026-12-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Main.RunFRTB"
 
     Dim Succeeded               As Boolean       'True when the run finished without error
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RUN
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Show the clicked button pressed for an instant
         PressFeedback
     'Do nothing while another click or a run holds the workbook
         If ButtonBlocked() Then Exit Sub
     'Run the calculation and report it once the macro has returned
         Succeeded = ExecuteRun()
-        If Succeeded Then
+        If Succeeded And RejectedRowCount() > 0 Then
+            ShowMessageLater INCOMPLETE_LEAD & RejectedRowCount() & INCOMPLETE_TAIL & vbCrLf & vbCrLf & _
+                "Calculation complete." & vbCrLf & _
+                "Total capital: " & Format(OutSummaryValue("TOTAL"), "#,##0") & vbCrLf & _
+                "Errors: " & LogErrorCount() & "   Warnings: " & LogWarningCount() & vbCrLf & _
+                "See the Results and Log sheets.", vbExclamation
+        ElseIf Succeeded Then
             ShowMessageLater "Calculation complete." & vbCrLf & _
-                   "Total capital: " & Format(OutSummaryValue("TOTAL"), "#,##0") & vbCrLf & _
-                   "Errors: " & LogErrorCount() & "   Warnings: " & LogWarningCount() & vbCrLf & _
-                   "See the Results and Log sheets.", vbInformation
+                "Total capital: " & Format(OutSummaryValue("TOTAL"), "#,##0") & vbCrLf & _
+                "Errors: " & LogErrorCount() & "   Warnings: " & LogWarningCount() & vbCrLf & _
+                "See the Results and Log sheets.", vbInformation
         Else
             ShowMessageLater "Calculation failed: " & mLastStatus, vbCritical
         End If

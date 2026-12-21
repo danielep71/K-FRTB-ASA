@@ -13,6 +13,12 @@ Unreleased describe integrated work, not a published version.
   basis buckets, carbon allowances to `3A`), puts the GIRR and FX rows of currencies outside `CURRENCIES`
   in files of their own and lists every row it leaves out with its reason
   ([`docs/csv/LONG_FORMAT.md`](docs/csv/LONG_FORMAT.md), #639).
+- A run that rejects input rows says that its results are incomplete: `Out_Summary` gains
+  `RESULT_STATUS` (`COMPLETE` or `INCOMPLETE`) and `REJECTED_ROWS`, the rows skipped with an `ERROR`
+  and the positions of an obligor or a securitization split across buckets; `Cover` and `Results`
+  then show a warning in red that the capital requirements may be understated, and so does the
+  message at the end of the run. The figures stay visible
+  ([incomplete results](docs/workbook-guide.md#incomplete-results), #640).
 - The user manual of 0.5.0, in pandoc Markdown, for someone who receives only the released
   workbook ([`docs/user-manual/v0.5.0/`](docs/user-manual/v0.5.0/README.md), #634): the cover, the
   state of the outputs, the restore of the settings, **Clear portfolio data** and how to pass on a
