@@ -232,6 +232,27 @@ def test_the_currencies_are_those_of_the_template() -> None:
     assert not {"XAU", "XAG", "XPT", "XPD", "SOURCE CODE"} & codes
 
 
+def test_a_metal_added_to_the_currencies_stays_unlisted(tmp_path: Path) -> None:
+    # CURRENCY_MAP prevails over CURRENCIES, as in the run (#640): a metal listed as a currency
+    # is still skipped in GIRR and FX, so its rows stay in the unlisted files
+    book = openpyxl.load_workbook(cs.TEMPLATE_BOOK)
+    sheet = book["P_General"]
+    table = ""
+    for row in sheet.iter_rows(min_col=3, max_col=3):
+        value = str(row[0].value or "")
+        if value.startswith("["):
+            table = value
+        elif table.startswith("[CURRENCIES]") and value == "USD":
+            row[0].value = "XAU"
+            break
+    else:
+        pytest.fail("USD not found in CURRENCIES")
+    path = tmp_path / "book.xlsx"
+    book.save(path)
+    codes = cs.read_currencies(path)
+    assert "XAU" not in codes and {"EUR", "CNH"} <= codes
+
+
 # The sample in long format: one column per field of the workbook, so the identity mapping gives it back
 IDENTITY = {
     "reporting_currency": "EUR",

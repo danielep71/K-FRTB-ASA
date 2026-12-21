@@ -183,12 +183,14 @@ def read_source(path: Path, mapping: dict[str, Any]) -> list[tuple[int, dict[str
 def read_currencies(book_path: Path) -> set[str]:
     """The codes a GIRR or FX bucket may name in a workbook or template: the CURRENCIES table on
     P_General, and the codes its CURRENCY_MAP reads as a currency, such as CNH (#640). A code
-    the map gives to a commodity bucket, such as XAU, is not one: the run skips its rows."""
+    the map gives to a commodity bucket, such as XAU, is not one, even when CURRENCIES lists it:
+    the map prevails, and the run skips its GIRR and FX rows."""
     import openpyxl  # noqa: PLC0415
 
     book = openpyxl.load_workbook(book_path, read_only=True, data_only=True)
     try:
         codes: set[str] = set()
+        commodities: set[str] = set()
         table = ""
         for row in book["P_General"].iter_rows(min_col=3, max_col=5, values_only=True):
             cell = text(row[0])
@@ -200,9 +202,12 @@ def read_currencies(book_path: Path) -> set[str]:
                 continue
             if table == "CURRENCIES" and len(cell) == 3 and cell.isalpha() and cell.isupper():
                 codes.add(cell)
-            elif table == "CURRENCY_MAP" and cell and text(row[1]) and cell.upper() != "SOURCE CODE":
-                codes.add(cell.upper())
-        return codes
+            elif table == "CURRENCY_MAP" and cell and cell.upper() != "SOURCE CODE":
+                if text(row[1]):
+                    codes.add(cell.upper())
+                elif text(row[2]):
+                    commodities.add(cell.upper())
+        return codes - commodities
     finally:
         book.close()
 
