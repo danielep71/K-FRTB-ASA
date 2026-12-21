@@ -23,9 +23,9 @@ Validate inputs in the workbook.
 
 SOURCE is a .csv or .xlsx file, MAPPING a JSON file such as
 docs/csv/long_format_mapping.json, OUTDIR a folder that is created or must be
-empty. --book names the workbook or template whose CURRENCIES table on
-P_General lists the currencies a GIRR or FX bucket may name; the template of
-the repository by default.
+empty. --book names the workbook or template whose CURRENCIES and
+CURRENCY_MAP tables on P_General list the codes a GIRR or FX bucket may name;
+the template of the repository by default.
 """
 
 from __future__ import annotations
@@ -181,25 +181,27 @@ def read_source(path: Path, mapping: dict[str, Any]) -> list[tuple[int, dict[str
 
 
 def read_currencies(book_path: Path) -> set[str]:
-    """The codes of the CURRENCIES table on P_General of a workbook or template."""
+    """The codes a GIRR or FX bucket may name in a workbook or template: the CURRENCIES table on
+    P_General, and the codes its CURRENCY_MAP reads as a currency, such as CNH (#640). A code
+    the map gives to a commodity bucket, such as XAU, is not one: the run skips its rows."""
     import openpyxl  # noqa: PLC0415
 
     book = openpyxl.load_workbook(book_path, read_only=True, data_only=True)
     try:
         codes: set[str] = set()
-        inside = False
-        for row in book["P_General"].iter_rows(min_col=3, max_col=3, values_only=True):
+        table = ""
+        for row in book["P_General"].iter_rows(min_col=3, max_col=5, values_only=True):
             cell = text(row[0])
-            if cell.startswith("[CURRENCIES]"):
-                inside = True
+            if cell.startswith("[CURRENCIES]") or cell.startswith("[CURRENCY_MAP]"):
+                table = cell[1:cell.index("]")]
                 continue
-            if inside:
-                if not cell and codes:
-                    break
-                if cell.startswith("["):
-                    break
-                if len(cell) == 3 and cell.isalpha() and cell.isupper():
-                    codes.add(cell)
+            if not table or cell.startswith("["):
+                table = ""
+                continue
+            if table == "CURRENCIES" and len(cell) == 3 and cell.isalpha() and cell.isupper():
+                codes.add(cell)
+            elif table == "CURRENCY_MAP" and cell and text(row[1]) and cell.upper() != "SOURCE CODE":
+                codes.add(cell.upper())
         return codes
     finally:
         book.close()
@@ -411,7 +413,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("mapping", type=Path, help="the mapping file, JSON")
     parser.add_argument("outdir", type=Path, help="the folder of the output files, new or empty")
     parser.add_argument("--book", type=Path, default=TEMPLATE_BOOK,
-                        help="the workbook or template whose CURRENCIES table to read")
+                        help="the workbook or template whose CURRENCIES and CURRENCY_MAP tables to read")
     args = parser.parse_args(argv)
     if args.outdir.exists() and any(args.outdir.iterdir()):
         print(f"{args.outdir} is not empty", file=sys.stderr)

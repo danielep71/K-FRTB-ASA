@@ -225,9 +225,11 @@ def test_the_command_refuses_a_folder_that_is_not_empty(tmp_path: Path) -> None:
 
 
 def test_the_currencies_are_those_of_the_template() -> None:
+    # CURRENCIES, and the codes CURRENCY_MAP reads as a currency (#640): CNH is read as CNY,
+    # while XAU belongs to commodity bucket 7 and its GIRR and FX rows stay unlisted
     codes = cs.read_currencies(cs.TEMPLATE_BOOK)
-    assert {"EUR", "USD", "GBP", "JPY", "CNY"} <= codes
-    assert not {"XAU", "CNH"} & codes
+    assert {"EUR", "USD", "GBP", "JPY", "CNY", "CNH"} <= codes
+    assert not {"XAU", "XAG", "XPT", "XPD", "SOURCE CODE"} & codes
 
 
 # The sample in long format: one column per field of the workbook, so the identity mapping gives it back

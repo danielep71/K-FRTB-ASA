@@ -62,6 +62,11 @@ CURRENCIES = set("""
     UYU UZS VED VES VND VUV WST XAF XCD XCG XOF XPF YER ZAR ZMW ZWG
 """.split())
 
+# CURRENCY_MAP on P_General (#640): an offshore code read as its onshore currency, CRR Article
+# 325q(4), and the precious metals of ISO 4217 in commodity bucket 7, CRR Article 325as, Table 9.
+CURRENCY_MAP = {"CNH": "CNY"}
+CURRENCY_MAP_COM = {"XAU": "7", "XAG": "7", "XPT": "7", "XPD": "7"}
+
 
 def most_liquid_pairs() -> set[str]:
     return {pair.strip() for pair in MOST_LIQUID_PAIRS.split(",")}
@@ -276,6 +281,8 @@ def build_params() -> Params:
     p.girr_specified_on = True
     p.fx_specified_on = True
     p.currencies = set(CURRENCIES)
+    p.currency_map = dict(CURRENCY_MAP)
+    p.currency_map_com = dict(CURRENCY_MAP_COM)
     # Delegated Regulation (EU) 2026/1221: Article 495s(1), 0.9 on the SBM until December 31, 2029;
     # Article 495v, the optional bank-specific multiplier, is 1 unless the institution applies it
     p.sbm_multiplier = 0.9

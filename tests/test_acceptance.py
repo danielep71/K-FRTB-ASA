@@ -112,14 +112,16 @@ def test_every_log_call_names_its_code():
     securitization DRC (#540) added 15: 13 for its rows and 2 for its groups. The validation of the
     staged rows (#527) added 3 with the origin IMPORT, and their commit (#528) 4 more. The check of a
     cross-currency basis over its own currency (#533) added 2, in delta and in vega. The comparison of
-    the parameters with their delivered values (#534) added 5 in CORE_Params."""
+    the parameters with their delivered values (#534) added 5 in CORE_Params. The map of the codes
+    read as a currency or a commodity (#640) added 3: the metal in GIRR or FX, the mapped code, and
+    the code also in CURRENCIES."""
     import re
     calls = []
     for module in ("CORE_SBM", "CORE_DRC", "CORE_RRAO", "M_Main", "CORE_Util", "CORE_Params"):
         text = (REPO_ROOT / "src" / "modules" / f"{module}.bas").read_text(encoding="cp1252").replace("\r", "")
         text = re.sub(r" _\n\s*", " ", text)
         calls += [line for line in text.splitlines() if re.match(r"\s*(If .* Then )?LogMessage \"", line.strip())]
-    assert len(calls) == 83
+    assert len(calls) == 86
     codes = [re.search(r'findingCode:="([A-Z-]+)"', call) for call in calls]
     assert all(codes), [c for c, m in zip(calls, codes) if not m]
     assert all(m.group(1).split("-")[0] in ("SBM", "DRC", "RRAO", "RUN", "PARAM", "IMPORT") for m in codes if m)

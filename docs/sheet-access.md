@@ -50,7 +50,7 @@ None of its 10 procedures reaches a worksheet.
 
 ### CORE_Params
 
-None of its 97 procedures reaches a worksheet.
+None of its 100 procedures reaches a worksheet.
 
 ### CORE_RRAO
 
@@ -58,7 +58,7 @@ None of its 3 procedures reaches a worksheet.
 
 ### CORE_SBM
 
-None of its 31 procedures reaches a worksheet.
+None of its 34 procedures reaches a worksheet.
 
 ### CORE_Total
 
