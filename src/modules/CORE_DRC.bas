@@ -64,39 +64,39 @@ Option Private Module
 '   2026-12-21
 '-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PUBLIC CONSTANTS
-'------------------------------------------------------------------------------
-    Public Const DRC_INPUT_COLUMNS      As Long = 9 'Columns of In_DRC the calculation reads, from the ID to the LGD
-    Public Const DRC_OBLIGOR_COLUMNS    As Long = 6 'Obligor row: obligor, bucket, credit quality, RW, net long, net short
-    Public Const DRC_BUCKET_COLUMNS     As Long = 7 'Bucket row: bucket, net long and short, HBR, weighted long and short, DRC
-    Public Const DRC_SEC_INPUT_COLUMNS  As Long = 11 'Columns of In_DRC_SEC the calculation reads, from the ID to the cash flag
-    Public Const DRC_SEC_GROUP_COLUMNS  As Long = 10 'Group row: portfolio, pool, tranche, product, bucket, RW, net long and short, weighted, capped
-    Public Const DRC_SEC_BUCKET_COLUMNS As Long = 8 'Bucket row: portfolio, bucket, net long and short, WtS, weighted long and short, DRC
+'-------------------------------------------------------------------------------
+    Public Const DRC_INPUT_COLUMNS      As Long = 9                 'Columns of In_DRC the calculation reads, from the ID to the LGD
+    Public Const DRC_OBLIGOR_COLUMNS    As Long = 6                 'Obligor row: obligor, bucket, credit quality, RW, net long, net short
+    Public Const DRC_BUCKET_COLUMNS     As Long = 7                 'Bucket row: bucket, net long and short, HBR, weighted long and short, DRC
+    Public Const DRC_SEC_INPUT_COLUMNS  As Long = 11                'Columns of In_DRC_SEC the calculation reads, from the ID to the cash flag
+    Public Const DRC_SEC_GROUP_COLUMNS  As Long = 10                'Group row: portfolio, pool, tranche, product, bucket, RW, net long and short, weighted, capped
+    Public Const DRC_SEC_BUCKET_COLUMNS As Long = 8                 'Bucket row: portfolio, bucket, net long and short, WtS, weighted long and short, DRC
     Public Const DRC_SEC_NCTP           As String = "DRC_SEC_NCTP"  'Securitizations not in the ACTP, for DrcSecTotal
     Public Const DRC_SEC_CTP            As String = "DRC_SEC_CTP"   'The ACTP, for DrcSecTotal
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PRIVATE STATE
-'------------------------------------------------------------------------------
-    Private mTotal          As Double   'DRC of the last run
-    Private mObligorRows()  As Variant  'Obligor rows of the last run (1 To mObligorCount, 1 To DRC_OBLIGOR_COLUMNS)
-    Private mObligorCount   As Long     'Number of obligor rows
-    Private mBucketRows()   As Variant  'Bucket rows of the last run (1 To mBucketCount, 1 To DRC_BUCKET_COLUMNS)
-    Private mBucketCount    As Long     'Number of bucket rows
-    Private mSecNctpTotal   As Double   'DRC of the securitizations not in the ACTP of the last run
-    Private mSecCtpTotal    As Double   'DRC of the ACTP of the last run
-    Private mSecGroupRows() As Variant  'Group rows of the last run (1 To mSecGroupCount, 1 To DRC_SEC_GROUP_COLUMNS)
-    Private mSecGroupCount  As Long     'Number of group rows
-    Private mSecBucketRows() As Variant 'Securitization bucket rows (1 To mSecBucketCount, 1 To DRC_SEC_BUCKET_COLUMNS)
-    Private mSecBucketCount As Long     'Number of securitization bucket rows
+'-------------------------------------------------------------------------------
+    Private mTotal              As Double   'DRC of the last run
+    Private mObligorRows()      As Variant  'Obligor rows of the last run (1 To mObligorCount, 1 To DRC_OBLIGOR_COLUMNS)
+    Private mObligorCount       As Long     'Number of obligor rows
+    Private mBucketRows()       As Variant  'Bucket rows of the last run (1 To mBucketCount, 1 To DRC_BUCKET_COLUMNS)
+    Private mBucketCount        As Long     'Number of bucket rows
+    Private mSecNctpTotal       As Double   'DRC of the securitizations not in the ACTP of the last run
+    Private mSecCtpTotal        As Double   'DRC of the ACTP of the last run
+    Private mSecGroupRows()     As Variant  'Group rows of the last run (1 To mSecGroupCount, 1 To DRC_SEC_GROUP_COLUMNS)
+    Private mSecGroupCount      As Long     'Number of group rows
+    Private mSecBucketRows()    As Variant  'Securitization bucket rows (1 To mSecBucketCount, 1 To DRC_SEC_BUCKET_COLUMNS)
+    Private mSecBucketCount     As Long     'Number of securitization bucket rows
 
 Public Function DrcTotal() As Double
 
 '
-'------------------------------------------------------------------------------
-'                          RETURN THE LAST DRC TOTAL
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                           RETURN THE LAST DRC TOTAL
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the DRC total of the last RunDRC call.
 '
@@ -121,13 +121,16 @@ Public Function DrcTotal() As Double
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the total of the last run
         DrcTotal = mTotal
 
@@ -136,9 +139,9 @@ End Function
 Public Function DrcObligorRows(ByRef rowCount As Long) As Variant
 
 '
-'------------------------------------------------------------------------------
-'                        RETURN THE LAST OBLIGOR ROWS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                         RETURN THE LAST OBLIGOR ROWS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the obligor rows of the last RunDRC call, for the obligor table of
 '   Out_DRC.
@@ -169,13 +172,16 @@ Public Function DrcObligorRows(ByRef rowCount As Long) As Variant
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-13
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the count and, when there are rows, the rows
         rowCount = mObligorCount
         If mObligorCount > 0 Then DrcObligorRows = mObligorRows
@@ -185,9 +191,9 @@ End Function
 Public Function DrcBucketRows(ByRef rowCount As Long) As Variant
 
 '
-'------------------------------------------------------------------------------
-'                         RETURN THE LAST BUCKET ROWS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                          RETURN THE LAST BUCKET ROWS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the bucket rows of the last RunDRC call, for the bucket table of
 '   Out_DRC.
@@ -218,13 +224,16 @@ Public Function DrcBucketRows(ByRef rowCount As Long) As Variant
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-13
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the count and, when there are rows, the rows
         rowCount = mBucketCount
         If mBucketCount > 0 Then DrcBucketRows = mBucketRows
@@ -623,9 +632,9 @@ End Sub
 Public Function DrcSecTotal(ByVal portfolio As String) As Double
 
 '
-'------------------------------------------------------------------------------
-'                 RETURN THE LAST SECURITIZATION DRC TOTAL
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                   RETURN THE LAST SECURITIZATION DRC TOTAL
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the default risk requirement of the securitizations not in the ACTP or of
 '   the ACTP, from the last RunDrcSec call.
@@ -652,13 +661,16 @@ Public Function DrcSecTotal(ByVal portfolio As String) As Double
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the total of the portfolio
         Select Case portfolio
             Case DRC_SEC_NCTP
@@ -674,9 +686,9 @@ End Function
 Public Function DrcSecGroupRows(ByRef rowCount As Long) As Variant
 
 '
-'------------------------------------------------------------------------------
-'                  RETURN THE SECURITIZATION GROUP ROWS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                     RETURN THE SECURITIZATION GROUP ROWS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the rows of the netting groups of the last RunDrcSec call, for Out_DRC_SEC.
 '
@@ -702,13 +714,16 @@ Public Function DrcSecGroupRows(ByRef rowCount As Long) As Variant
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the rows and their count
         rowCount = mSecGroupCount
         If mSecGroupCount > 0 Then DrcSecGroupRows = mSecGroupRows
@@ -718,9 +733,9 @@ End Function
 Public Function DrcSecBucketRows(ByRef rowCount As Long) As Variant
 
 '
-'------------------------------------------------------------------------------
-'                  RETURN THE SECURITIZATION BUCKET ROWS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                     RETURN THE SECURITIZATION BUCKET ROWS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the bucket rows of the last RunDrcSec call, for Out_DRC_SEC.
 '
@@ -747,13 +762,16 @@ Public Function DrcSecBucketRows(ByRef rowCount As Long) As Variant
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the rows and their count
         rowCount = mSecBucketCount
         If mSecBucketCount > 0 Then DrcSecBucketRows = mSecBucketRows
@@ -1034,7 +1052,8 @@ Public Sub RunDrcSec( _
                 KeptCount = KeptCount + 1
                 ' The pool and the tranche are free text: their lengths keep a "|" in them from
                 ' joining two different groups under one key
-                PosKey(KeptCount) = Portfolio & "|" & Len(Pool) & ":" & Pool & "|" & Len(Tranche) & ":" & Tranche & "|" & Product
+                PosKey(KeptCount) = Portfolio & "|" & Len(Pool) & ":" & Pool & "|" & Len(Tranche) & ":" & _
+                    Tranche & "|" & Product
                 PosName(KeptCount) = Portfolio & "|" & Pool & "|" & Tranche & "|" & Product
                 PosPortfolio(KeptCount) = Portfolio
                 PosPool(KeptCount) = Pool
@@ -1220,7 +1239,8 @@ Public Sub RunDrcSec( _
                 If BucketLong(Index) + BucketShort(Index) > 0# Then
                     BucketRatio(Index) = BucketLong(Index) / (BucketLong(Index) + BucketShort(Index))
                 End If
-                BucketCharge(Index) = MaxD(BucketWeightedLong(Index) - BucketRatio(Index) * BucketWeightedShort(Index), 0#)
+                BucketCharge(Index) = MaxD(BucketWeightedLong(Index) - BucketRatio(Index) * _
+                    BucketWeightedShort(Index), 0#)
                 mSecNctpTotal = mSecNctpTotal + BucketCharge(Index)
             Else
                 BucketRatio(Index) = CtpRatio
@@ -1275,9 +1295,9 @@ End Sub
 Private Function MaxL(ByVal a As Long, ByVal b As Long) As Long
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                            RETURN THE LARGER LONG
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the larger of two Long values.
 '
@@ -1288,13 +1308,16 @@ Private Function MaxL(ByVal a As Long, ByVal b As Long) As Long
 ' RETURNS
 '   The larger value.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the larger value
         If a > b Then
             MaxL = a
@@ -1307,9 +1330,9 @@ End Function
 Private Function IsAllowedEquityMaturity(ByVal v As Variant) As Boolean
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                      TEST THE MATURITY OF A CASH EQUITY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns True when the maturity of a cash equity position is allowed: blank (one
 '   year), the three-month floor or at least one year; nothing in between (CRR Article
@@ -1325,20 +1348,23 @@ Private Function IsAllowedEquityMaturity(ByVal v As Variant) As Boolean
 ' NOTES
 '   The three-month floor is compared with a tolerance of 0.000001.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-12
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_DRC.IsAllowedEquityMaturity"
 
     Dim MaturityYears           As Double        'Maturity in years
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' TEST
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'A blank maturity means one year, which is allowed, and so is any maturity when the
     'parameter EQUITY_ANY_MATURITY is on (Delegated Regulation (EU) 2026/1221, Article 495q(a))
         If IsBlank(v) Or DrcEquityAnyMaturity() Then

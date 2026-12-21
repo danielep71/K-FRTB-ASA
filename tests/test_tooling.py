@@ -52,6 +52,26 @@ def test_vba_lint_rejects_a_number_the_vbe_writes_in_exponent_form(tmp_path):
                       "the VBE writes it in exponent form, so write it that way (1E+15)"]
 
 
+
+def _header_module(tmp_path, author_lines):
+    module = tmp_path / "M_Sample.bas"
+    lines = [
+        'Attribute VB_Name = "M_Sample"', "' MODULE: M_Sample", "Option Explicit", "",
+        "Public Sub Run( _", "    ByVal Value As Long)", "'", "' PURPOSE", "'   Runs the sample.", "'",
+        *author_lines, "' UPDATED", "'   2026-12-21", "'" + "-" * 79, "", "    Debug.Print Value", "", "End Sub", "",
+    ]
+    module.write_bytes("\r\n".join(lines).encode("ascii"))
+    return module, module.read_bytes().decode("cp1252")
+
+
+def test_vba_lint_requires_the_author_right_before_updated(tmp_path):
+    # Every procedure header names its author before UPDATED (#643)
+    errors = vba_lint.header_errors(*_header_module(tmp_path, ["' AUTHOR", "'   Daniele Penza", "'"]))
+    assert errors == []
+    for author_lines in ([], ["' AUTHOR", "'", "'"], ["' AUTHOR", "'   Daniele Penza", "'", "' NOTES", "'   None", "'"]):
+        errors = vba_lint.header_errors(*_header_module(tmp_path, author_lines))
+        assert errors == ["M_Sample.bas:5: Run header needs the AUTHOR field right before UPDATED"]
+
 def test_expected_values_in_setup_are_current():
     require_libreoffice()
     proc = subprocess.run(

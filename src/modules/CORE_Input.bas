@@ -4,9 +4,9 @@ Option Explicit
 Option Private Module
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' MODULE: CORE_Input
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Reads the rows of the input sheets and the tables of the parameter sheets into
 '   arrays for the calculation modules.
@@ -60,11 +60,11 @@ Option Private Module
 '
 ' UPDATED
 '   2026-12-17
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PRIVATE CONSTANTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Private Const TAG_SCAN_ROWS     As Long = 1000  'Rows searched for a table tag
 
 Public Function ReadInputRows( _
@@ -73,9 +73,9 @@ Public Function ReadInputRows( _
     ByRef rowCount As Long, _
     Optional ByVal flagColumn As Long = 0) As Variant
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                        READ THE ROWS OF AN INPUT SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the data rows of an input sheet as an array of the values of their cells.
 '
@@ -129,13 +129,16 @@ Public Function ReadInputRows( _
 '   TRUE or FALSE, which Excel reads as that number. Only such a cell is read a second
 '   time, for its text.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-13
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_Input.ReadInputRows"
 
     Dim InputSheet              As Object   'Input sheet
@@ -149,15 +152,15 @@ Public Function ReadInputRows( _
     Dim ColumnIndex             As Long     'Column being read
     Dim CellValue               As Variant  'Value of a cell of the flag column
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PREPARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Read at least the two columns that tell where the rows end
         If columnCount < 2 Then columnCount = 2
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ BLOCK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Get the sheet and the last row of its used range
         rowCount = 0
         Set InputSheet = GetSheet(sheetName)
@@ -171,9 +174,9 @@ Public Function ReadInputRows( _
         ColumnBase = LBound(Block, 2)
         BlockRows = UBound(Block, 1) - RowBase + 1
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' COUNT ROWS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Count the rows before the first one whose first two cells are both blank
         Do While rowCount < BlockRows
             If IsBlank(Block(RowBase + rowCount, ColumnBase)) And _
@@ -182,9 +185,9 @@ Public Function ReadInputRows( _
         Loop
         If rowCount = 0 Then Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN ROWS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Copy the data rows to an array with lower bounds of 1
         ReDim InputRows(1 To rowCount, 1 To columnCount)
         For RowIndex = 1 To rowCount
@@ -193,9 +196,9 @@ Public Function ReadInputRows( _
             Next ColumnIndex
         Next RowIndex
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE FLAGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'In the flag column, replace a number that its cell shows as TRUE or FALSE by that flag
         If flagColumn >= 1 And flagColumn <= columnCount Then
             For RowIndex = 1 To rowCount
@@ -203,26 +206,29 @@ Public Function ReadInputRows( _
                 If Not IsBlank(CellValue) And Not IsError(CellValue) Then
                     If VarType(CellValue) <> vbBoolean And VarType(CellValue) <> vbString And IsNumeric(CellValue) Then
                         InputRows(RowIndex, flagColumn) = _
-                            ShownFlag(TableCell(InputSheet, LAYOUT_FIRST_DATA_ROW + RowIndex - 1, flagColumn), CellValue)
+                            ShownFlag(TableCell(InputSheet, LAYOUT_FIRST_DATA_ROW + RowIndex - 1, flagColumn), _
+                            CellValue)
                     End If
                 End If
             Next RowIndex
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the rows
         ReadInputRows = InputRows
+    'Release the object reference
+        Set InputSheet = Nothing
 
 End Function
 
 Public Function ReadParameterTables(ByRef tableNames As Variant) As Variant
 
 '
-'------------------------------------------------------------------------------
-'                         READ THE PARAMETER TABLES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                           READ THE PARAMETER TABLES
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Reads the tagged tables of the Control and P_* sheets that the caller names and
 '   returns them as one array, a row per table.
@@ -260,13 +266,16 @@ Public Function ReadParameterTables(ByRef tableNames As Variant) As Variant
 '   Every cell of a table is read on its own, as before #475: the parameter tables
 '   are small, and a cell read alone gives the same value on every host.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-17
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_Input.ReadParameterTables"
 
     Dim Tables()                As Variant  'Tables to return
@@ -279,9 +288,9 @@ Public Function ReadParameterTables(ByRef tableNames As Variant) As Variant
     Dim ErrorText               As String   'Message of that error
     Dim HeaderCaptions          As Variant  'Captions of the header row of the table
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ TABLES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return nothing when no table is named
         If Not IsArray(tableNames) Then Exit Function
     'Read each table and keep its rows or the error of its read
@@ -316,9 +325,9 @@ Public Function ReadParameterTables(ByRef tableNames As Variant) As Variant
             Tables(TableIndex, TABLE_FIELD_HEADER) = HeaderCaptions
         Next TableIndex
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the tables
         ReadParameterTables = Tables
 
@@ -327,9 +336,9 @@ End Function
 Public Function FindTagRow(ByVal ws As Object, ByVal tag As String) As Long
 
 '
-'------------------------------------------------------------------------------
-'                         FIND THE ROW OF A TABLE TAG
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                          FIND THE ROW OF A TABLE TAG
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the row of the heading cell of a tagged table.
 '
@@ -362,28 +371,31 @@ Public Function FindTagRow(ByVal ws As Object, ByVal tag As String) As Long
 ' NOTES
 '   The tests look a table up with it, so it is public.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-13
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_Input.FindTagRow"
 
     Dim Marker                  As String   'Upper-case tag in brackets
     Dim RowIndex                As Long     'Row being tested
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' BUILD MARKER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Build the upper-case marker and assume the tag is absent
         Marker = "[" & UCase$(tag) & "]"
         FindTagRow = 0
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SEARCH
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the first row whose heading begins with the marker
         For RowIndex = 1 To TAG_SCAN_ROWS
             If Left$(UCase$(Trim$(CStr(ws.Cells(RowIndex, LAYOUT_FIRST_COL).Value))), Len(Marker)) = Marker Then
@@ -397,9 +409,9 @@ End Function
 Private Function ShownFlag(ByVal cell As Object, ByVal cellValue As Variant) As Variant
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                      READ THE FLAG A NUMERIC CELL SHOWS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns True or False for a numeric cell that shows TRUE or FALSE, and the number
 '   itself for any other numeric cell.
@@ -432,13 +444,16 @@ Private Function ShownFlag(ByVal cell As Object, ByVal cellValue As Variant) As 
 ' NOTES
 '   A Boolean-formatted 2 that shows TRUE is True, as the cell shows it.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-13
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the flag the cell shows, or the number when it shows none
         Select Case UCase$(Trim$(CStr(cell.Text)))
             Case "TRUE"
@@ -458,9 +473,9 @@ Private Function ReadTaggedTable( _
     ByRef nCols As Long, _
     ByRef headerCaptions As Variant) As Variant
 '
-'------------------------------------------------------------------------------
-'                             READ A TAGGED TABLE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                              READ A TAGGED TABLE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the data rows of a tagged table as a 1-based 2D array (rows x columns) and
 '   sets nRows and nCols.
@@ -510,13 +525,16 @@ Private Function ReadTaggedTable( _
 '   ReadParameterTables keeps an error of this function with the table, and
 '   CORE_Util.ParameterTable raises it again when a loader asks for the table.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-17
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_Input.ReadTaggedTable"
 
     Dim SourceSheet             As Object   'Sheet that holds the table
@@ -529,9 +547,9 @@ Private Function ReadTaggedTable( _
     Dim TableData()             As Variant  'Data rows to return
     Dim Captions()              As Variant  'Captions of the header row
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' LOCATE TABLE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Get the sheet and the row of the tag
         Set SourceSheet = GetSheet(sheetName)
         TagRow = FindTagRow(SourceSheet, tag)
@@ -541,9 +559,9 @@ Private Function ReadTaggedTable( _
                 "Table [" & tag & "] not found on sheet " & sheetName
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' COUNT COLUMNS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Count the header cells below the tag until the first blank
         nCols = 0
         Do While Trim$(CStr(TableCell(SourceSheet, TagRow + 1, nCols + 1).Value)) <> vbNullString
@@ -559,9 +577,9 @@ Private Function ReadTaggedTable( _
             headerCaptions = Captions
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' COUNT ROWS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Count the data rows to the next tag or the end of the used range
         nRows = 0
         FirstBlankRow = 0
@@ -589,18 +607,18 @@ Private Function ReadTaggedTable( _
             End If
         Next RowIndex
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' HANDLE EMPTY TABLE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return Empty when there are no data rows or no columns
         If nRows = 0 Or nCols = 0 Then
             ReadTaggedTable = Empty
             Exit Function
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' COPY DATA
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Copy the data rows into the array
         ReDim TableData(1 To nRows, 1 To nCols)
         For RowIndex = 1 To nRows
@@ -609,10 +627,12 @@ Private Function ReadTaggedTable( _
             Next ColumnIndex
         Next RowIndex
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the array
         ReadTaggedTable = TableData
+    'Release the object reference
+        Set SourceSheet = Nothing
 
 End Function

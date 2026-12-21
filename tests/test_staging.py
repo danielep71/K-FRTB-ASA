@@ -57,7 +57,7 @@ def test_the_staging_writes_text_and_converts_no_value() -> None:
     text = STAGING.read_text(encoding="cp1252")
     assert text.count("CDbl(") == 1
     # The cells are set to text before the values are written
-    write = text[text.index("Private Sub WriteStagedRows("):text.index("Private Sub CheckStagedRows(")]
+    write = re.sub(r" _\n\s+", " ", text[text.index("Private Sub WriteStagedRows("):text.index("Private Sub CheckStagedRows(")])
     assert write.index(".NumberFormat = TEXT_FORMAT") < write.index(".Value = rowValues")
 
 

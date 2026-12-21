@@ -3,9 +3,9 @@ Attribute VB_Name = "TEST_CsvData"
 Option Explicit
 
 '
-'==============================================================================
+'===============================================================================
 ' MODULE: TEST_CsvData
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Holds the cases of the CSV reader for TEST_Csv: the bytes of each file and, for the file
 '   as written, with a byte order mark and with CRLF line ends, what the reference reader
@@ -57,30 +57,31 @@ Option Explicit
 '
 ' UPDATED
 '   2026-12-14
-'==============================================================================
+'===============================================================================
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PUBLIC CONSTANTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Public Const CSV_CASE_CHECKS    As Long = 171       'Files of the cases, counting each variant
     Public Const CSV_HASH_START     As Long = 7         'Checksum before the first item
     Public Const CSV_HASH_FACTOR    As Long = 31        'Factor of the checksum
     Public Const CSV_HASH_MODULUS   As Long = 1000003   'Modulus of the checksum
 
+
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
-'                                 PUBLIC DATA
+'                                  PUBLIC DATA
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Public Function CsvCases() As Collection
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                               RETURN THE CASES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the cases of the CSV reader.
 '
@@ -105,20 +106,23 @@ Public Function CsvCases() As Collection
 ' NOTES
 '   Generated: do not edit by hand.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_CsvData.CsvCases"
 
     Dim Items                   As New Collection   'The cases, one Array per entry
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' BUILD THE DATA
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Add the cases of every part
         AddCsvCases1 Items
         AddCsvCases2 Items
@@ -127,28 +131,28 @@ Public Function CsvCases() As Collection
         AddCsvCases5 Items
         AddCsvCases6 Items
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the collection
         Set CsvCases = Items
 
 End Function
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 '                                 PRIVATE DATA
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Private Sub AddCsvCases1(ByVal Items As Collection)
 
 '
-'------------------------------------------------------------------------------
-'                            ADD THE CASES, PART 1
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                             ADD THE CASES, PART 1
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Adds part 1 of the cases to the collection.
 '
@@ -174,13 +178,16 @@ Private Sub AddCsvCases1(ByVal Items As Collection)
 ' NOTES
 '   Generated: do not edit by hand.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_CsvData.AddCsvCases1"
 
     Dim FileBytes               As String   'Bytes of the file, two hexadecimal digits each
@@ -190,9 +197,9 @@ Private Sub AddCsvCases1(ByVal Items As Collection)
     Dim Variant2                As Variant  'The file with a byte order mark
     Dim Variant3                As Variant  'The file with CRLF line ends
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' BUILD THE DATA
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Case valid_delta
         FileBytes = "49443B5269736B436C6173733B4275636B65743B5175616C69666965723B537562547970653B54656E6F723B53656E73697469766974793B436F6D6D656E740A47313B474952523B4555523B4555522D"
         FileBytes = FileBytes & "455354523B5949454C443B353B2D313235302E353B0A43313B434F4D3B33413B4272656E743B3B3B333030303B73706F740A46313B46583B5553443B3B3B3B31452B30353B0A"
@@ -223,7 +230,7 @@ Private Sub AddCsvCases1(ByVal Items As Collection)
         Variant2 = Array(1, Expected, True, True, 0, 7, 7)
         Expected = vbNullString
         Variant3 = Array(2, Expected, True, True, 0, 7, 7)
-        FirstRecord = ""
+        FirstRecord = vbNullString
         Items.Add Array("header_only", "Delta", -1, -1, FileBytes, FirstRecord, Array(Variant1, Variant2, Variant3))
     'Case header_without_final_line_end
         FileBytes = "49443B5269736B436C6173733B4275636B65743B5175616C69666965723B537562547970653B54656E6F723B53656E73697469766974793B436F6D6D656E74"
@@ -233,7 +240,7 @@ Private Sub AddCsvCases1(ByVal Items As Collection)
         Variant2 = Array(1, Expected, True, True, 0, 7, 7)
         Expected = vbNullString
         Variant3 = Array(2, Expected, True, True, 0, 7, 7)
-        FirstRecord = ""
+        FirstRecord = vbNullString
         Items.Add Array("header_without_final_line_end", "Delta", -1, -1, FileBytes, FirstRecord, Array(Variant1, Variant2, Variant3))
     'Case last_record_without_final_line_end
         FileBytes = "49443B5269736B436C6173733B4275636B65743B5175616C69666965723B537562547970653B54656E6F723B53656E73697469766974793B436F6D6D656E740A45313B45513B353B4944583B53504F54"
@@ -244,17 +251,17 @@ Private Sub AddCsvCases1(ByVal Items As Collection)
         Variant2 = Array(1, Expected, True, True, 1, 987132, 7)
         Expected = vbNullString
         Variant3 = Array(2, Expected, True, True, 1, 987132, 7)
-        FirstRecord = ""
+        FirstRecord = vbNullString
         Items.Add Array("last_record_without_final_line_end", "Delta", -1, -1, FileBytes, FirstRecord, Array(Variant1, Variant2, Variant3))
     'Case empty_file
-        FileBytes = ""
+        FileBytes = vbNullString
         Expected = "CSV-EMPTY|0|0|"
         Variant1 = Array(0, Expected, False, False, 0, 7, 940651)
         Expected = "CSV-EMPTY|0|0|"
         Variant2 = Array(1, Expected, False, False, 0, 7, 940651)
         Expected = "CSV-EMPTY|0|0|"
         Variant3 = Array(2, Expected, False, False, 0, 7, 940651)
-        FirstRecord = ""
+        FirstRecord = vbNullString
         Items.Add Array("empty_file", "Delta", -1, -1, FileBytes, FirstRecord, Array(Variant1, Variant2, Variant3))
     'Case only_a_line_end
         FileBytes = "0A"
@@ -264,7 +271,7 @@ Private Sub AddCsvCases1(ByVal Items As Collection)
         Variant2 = Array(1, Expected, False, False, 0, 7, 940651)
         Expected = "CSV-EMPTY|1|0|"
         Variant3 = Array(2, Expected, False, False, 0, 7, 940651)
-        FirstRecord = ""
+        FirstRecord = vbNullString
         Items.Add Array("only_a_line_end", "Delta", -1, -1, FileBytes, FirstRecord, Array(Variant1, Variant2, Variant3))
     'Case comma_delimiter
         FileBytes = "49442C5269736B436C6173732C4275636B65742C5175616C69666965722C537562547970652C54656E6F722C53656E73697469766974792C436F6D6D656E740A47312C474952522C4555522C432C5949"
@@ -275,7 +282,7 @@ Private Sub AddCsvCases1(ByVal Items As Collection)
         Variant2 = Array(1, Expected, False, False, 0, 7, 321271)
         Expected = "CSV-DELIMITER|1|0|"
         Variant3 = Array(2, Expected, False, False, 0, 7, 321271)
-        FirstRecord = ""
+        FirstRecord = vbNullString
         Items.Add Array("comma_delimiter", "Delta", -1, -1, FileBytes, FirstRecord, Array(Variant1, Variant2, Variant3))
     'Case tab_delimiter
         FileBytes = "4944095269736B436C617373094275636B6574095175616C696669657209537562547970650954656E6F720953656E736974697669747909436F6D6D656E740A"
@@ -285,7 +292,7 @@ Private Sub AddCsvCases1(ByVal Items As Collection)
         Variant2 = Array(1, Expected, False, False, 0, 7, 321271)
         Expected = "CSV-DELIMITER|1|0|"
         Variant3 = Array(2, Expected, False, False, 0, 7, 321271)
-        FirstRecord = ""
+        FirstRecord = vbNullString
         Items.Add Array("tab_delimiter", "Delta", -1, -1, FileBytes, FirstRecord, Array(Variant1, Variant2, Variant3))
     'Case header_missing_column
         FileBytes = "49443B5269736B436C6173733B4275636B65743B5175616C69666965723B537562547970653B54656E6F723B53656E73697469766974790A"
@@ -295,7 +302,7 @@ Private Sub AddCsvCases1(ByVal Items As Collection)
         Variant2 = Array(1, Expected, False, False, 0, 7, 123034)
         Expected = "CSV-HEADER-MISSING|1|0|Comment"
         Variant3 = Array(2, Expected, False, False, 0, 7, 123034)
-        FirstRecord = ""
+        FirstRecord = vbNullString
         Items.Add Array("header_missing_column", "Delta", -1, -1, FileBytes, FirstRecord, Array(Variant1, Variant2, Variant3))
     'Case header_unknown_column
         FileBytes = "49443B5269736B436C6173733B4275636B65743B5175616C69666965723B537562547970653B54656E6F723B53656E73697469766974793B436F6D6D656E743B4465736B0A"
@@ -305,7 +312,7 @@ Private Sub AddCsvCases1(ByVal Items As Collection)
         Variant2 = Array(1, Expected, False, False, 0, 7, 285481)
         Expected = "CSV-HEADER-UNKNOWN|1|0|"
         Variant3 = Array(2, Expected, False, False, 0, 7, 285481)
-        FirstRecord = ""
+        FirstRecord = vbNullString
         Items.Add Array("header_unknown_column", "Delta", -1, -1, FileBytes, FirstRecord, Array(Variant1, Variant2, Variant3))
     'Case header_duplicate_column
         FileBytes = "49443B5269736B436C6173733B4275636B65743B5175616C69666965723B537562547970653B54656E6F723B53656E73697469766974793B436F6D6D656E743B4275636B65740A"
@@ -315,7 +322,7 @@ Private Sub AddCsvCases1(ByVal Items As Collection)
         Variant2 = Array(1, Expected, False, False, 0, 7, 570353)
         Expected = "CSV-HEADER-DUPLICATE|1|0|Bucket"
         Variant3 = Array(2, Expected, False, False, 0, 7, 570353)
-        FirstRecord = ""
+        FirstRecord = vbNullString
         Items.Add Array("header_duplicate_column", "Delta", -1, -1, FileBytes, FirstRecord, Array(Variant1, Variant2, Variant3))
     'Case header_findings_in_order
         FileBytes = "5A3B49443B5269736B436C6173733B4275636B65743B49443B7A3B5A3B5175616C69666965723B54656E6F723B53656E73697469766974793B436F6D6D656E743B4275636B65743B4275636B65740A78"
@@ -344,7 +351,7 @@ Private Sub AddCsvCases1(ByVal Items As Collection)
         Expected = Expected & vbLf & "CSV-HEADER-DUPLICATE|1|0|Bucket"
         Expected = Expected & vbLf & "CSV-HEADER-MISSING|1|0|SubType"
         Variant3 = Array(2, Expected, False, False, 0, 7, 330852)
-        FirstRecord = ""
+        FirstRecord = vbNullString
         Items.Add Array("header_findings_in_order", "Delta", -1, -1, FileBytes, FirstRecord, Array(Variant1, Variant2, Variant3))
     'Case header_case_matters
         FileBytes = "49443B7269736B636C6173733B4275636B65743B5175616C69666965723B537562547970653B54656E6F723B53656E73697469766974793B436F6D6D656E740A"
@@ -357,7 +364,7 @@ Private Sub AddCsvCases1(ByVal Items As Collection)
         Expected = "CSV-HEADER-UNKNOWN|1|0|"
         Expected = Expected & vbLf & "CSV-HEADER-MISSING|1|0|RiskClass"
         Variant3 = Array(2, Expected, False, False, 0, 7, 128464)
-        FirstRecord = ""
+        FirstRecord = vbNullString
         Items.Add Array("header_case_matters", "Delta", -1, -1, FileBytes, FirstRecord, Array(Variant1, Variant2, Variant3))
     'Case header_with_spaces
         FileBytes = "49443B5269736B436C6173733B204275636B65743B5175616C69666965723B537562547970653B54656E6F723B53656E73697469766974793B436F6D6D656E740A"
@@ -370,7 +377,7 @@ Private Sub AddCsvCases1(ByVal Items As Collection)
         Expected = "CSV-HEADER-UNKNOWN|1|0|"
         Expected = Expected & vbLf & "CSV-HEADER-MISSING|1|0|Bucket"
         Variant3 = Array(2, Expected, False, False, 0, 7, 852686)
-        FirstRecord = ""
+        FirstRecord = vbNullString
         Items.Add Array("header_with_spaces", "Delta", -1, -1, FileBytes, FirstRecord, Array(Variant1, Variant2, Variant3))
 
 End Sub
@@ -378,9 +385,9 @@ End Sub
 Private Sub AddCsvCases2(ByVal Items As Collection)
 
 '
-'------------------------------------------------------------------------------
-'                            ADD THE CASES, PART 2
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                             ADD THE CASES, PART 2
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Adds part 2 of the cases to the collection.
 '
@@ -406,13 +413,16 @@ Private Sub AddCsvCases2(ByVal Items As Collection)
 ' NOTES
 '   Generated: do not edit by hand.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_CsvData.AddCsvCases2"
 
     Dim FileBytes               As String   'Bytes of the file, two hexadecimal digits each
@@ -422,9 +432,9 @@ Private Sub AddCsvCases2(ByVal Items As Collection)
     Dim Variant2                As Variant  'The file with a byte order mark
     Dim Variant3                As Variant  'The file with CRLF line ends
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' BUILD THE DATA
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Case field_count
         FileBytes = "49443B5269736B436C6173733B4275636B65743B5175616C69666965723B537562547970653B54656E6F723B53656E73697469766974793B436F6D6D656E740A47313B474952523B4555523B433B5949"
         FileBytes = FileBytes & "454C443B353B313B0A47323B474952523B4555523B433B5949454C443B353B310A"
@@ -434,7 +444,7 @@ Private Sub AddCsvCases2(ByVal Items As Collection)
         Variant2 = Array(1, Expected, False, False, 0, 7, 101630)
         Expected = "CSV-FIELD-COUNT|3|2|"
         Variant3 = Array(2, Expected, False, False, 0, 7, 101630)
-        FirstRecord = ""
+        FirstRecord = vbNullString
         Items.Add Array("field_count", "Delta", -1, -1, FileBytes, FirstRecord, Array(Variant1, Variant2, Variant3))
     'Case blank_record_in_the_middle
         FileBytes = "49443B5269736B436C6173733B4275636B65743B5175616C69666965723B537562547970653B54656E6F723B53656E73697469766974793B436F6D6D656E740A47313B474952523B4555523B433B5949"
@@ -445,7 +455,7 @@ Private Sub AddCsvCases2(ByVal Items As Collection)
         Variant2 = Array(1, Expected, False, True, 2, 541583, 57685)
         Expected = "CSV-BLANK-RECORD|3|2|"
         Variant3 = Array(2, Expected, False, True, 2, 541583, 57685)
-        FirstRecord = ""
+        FirstRecord = vbNullString
         Items.Add Array("blank_record_in_the_middle", "Delta", -1, -1, FileBytes, FirstRecord, Array(Variant1, Variant2, Variant3))
     'Case record_of_empty_fields
         FileBytes = "49443B5269736B436C6173733B4275636B65743B5175616C69666965723B537562547970653B54656E6F723B53656E73697469766974793B436F6D6D656E740A3B3B3B3B3B3B3B0A"
@@ -455,7 +465,7 @@ Private Sub AddCsvCases2(ByVal Items As Collection)
         Variant2 = Array(1, Expected, False, True, 0, 7, 57685)
         Expected = "CSV-BLANK-RECORD|2|1|"
         Variant3 = Array(2, Expected, False, True, 0, 7, 57685)
-        FirstRecord = ""
+        FirstRecord = vbNullString
         Items.Add Array("record_of_empty_fields", "Delta", -1, -1, FileBytes, FirstRecord, Array(Variant1, Variant2, Variant3))
     'Case blank_line_at_the_end
         FileBytes = "49443B5269736B436C6173733B4275636B65743B5175616C69666965723B537562547970653B54656E6F723B53656E73697469766974793B436F6D6D656E740A47313B474952523B4555523B433B5949"
@@ -466,7 +476,7 @@ Private Sub AddCsvCases2(ByVal Items As Collection)
         Variant2 = Array(1, Expected, False, True, 1, 457957, 57685)
         Expected = "CSV-BLANK-RECORD|3|2|"
         Variant3 = Array(2, Expected, False, True, 1, 457957, 57685)
-        FirstRecord = ""
+        FirstRecord = vbNullString
         Items.Add Array("blank_line_at_the_end", "Delta", -1, -1, FileBytes, FirstRecord, Array(Variant1, Variant2, Variant3))
     'Case required_blank
         FileBytes = "49443B5269736B436C6173733B4275636B65743B5175616C69666965723B537562547970653B54656E6F723B53656E73697469766974793B436F6D6D656E740A47313B3B4555523B433B5949454C443B"
@@ -480,7 +490,7 @@ Private Sub AddCsvCases2(ByVal Items As Collection)
         Expected = "CSV-REQUIRED|2|1|RiskClass"
         Expected = Expected & vbLf & "CSV-REQUIRED|2|1|Sensitivity"
         Variant3 = Array(2, Expected, False, True, 1, 104337, 206844)
-        FirstRecord = ""
+        FirstRecord = vbNullString
         Items.Add Array("required_blank", "Delta", -1, -1, FileBytes, FirstRecord, Array(Variant1, Variant2, Variant3))
     'Case code_in_lower_case
         FileBytes = "49443B5269736B436C6173733B4275636B65743B5175616C69666965723B537562547970653B54656E6F723B53656E73697469766974793B436F6D6D656E740A47313B676972723B4555523B433B5949"
@@ -491,7 +501,7 @@ Private Sub AddCsvCases2(ByVal Items As Collection)
         Variant2 = Array(1, Expected, False, True, 1, 167214, 810297)
         Expected = "CSV-CODE|2|1|RiskClass"
         Variant3 = Array(2, Expected, False, True, 1, 167214, 810297)
-        FirstRecord = ""
+        FirstRecord = vbNullString
         Items.Add Array("code_in_lower_case", "Delta", -1, -1, FileBytes, FirstRecord, Array(Variant1, Variant2, Variant3))
     'Case code_with_spaces
         FileBytes = "49443B5269736B436C6173733B4275636B65743B5175616C69666965723B537562547970653B54656E6F723B53656E73697469766974793B436F6D6D656E740A47313B20474952523B4555523B433B59"
@@ -502,7 +512,7 @@ Private Sub AddCsvCases2(ByVal Items As Collection)
         Variant2 = Array(1, Expected, False, True, 1, 314269, 240020)
         Expected = "CSV-SPACES|2|1|RiskClass"
         Variant3 = Array(2, Expected, False, True, 1, 314269, 240020)
-        FirstRecord = ""
+        FirstRecord = vbNullString
         Items.Add Array("code_with_spaces", "Delta", -1, -1, FileBytes, FirstRecord, Array(Variant1, Variant2, Variant3))
     'Case number_with_spaces
         FileBytes = "49443B5269736B436C6173733B4275636B65743B5175616C69666965723B537562547970653B54656E6F723B53656E73697469766974793B436F6D6D656E740A47313B474952523B4555523B433B5949"
@@ -513,7 +523,7 @@ Private Sub AddCsvCases2(ByVal Items As Collection)
         Variant2 = Array(1, Expected, False, True, 1, 227439, 240020)
         Expected = "CSV-SPACES|2|1|Sensitivity"
         Variant3 = Array(2, Expected, False, True, 1, 227439, 240020)
-        FirstRecord = ""
+        FirstRecord = vbNullString
         Items.Add Array("number_with_spaces", "Delta", -1, -1, FileBytes, FirstRecord, Array(Variant1, Variant2, Variant3))
     'Case number_forms
         FileBytes = "49443B5269736B436C6173733B4275636B65743B5175616C69666965723B537562547970653B54656E6F723B53656E73697469766974793B436F6D6D656E740A4E313B45513B353B4944583B53504F54"
@@ -563,7 +573,7 @@ Private Sub AddCsvCases2(ByVal Items As Collection)
         Expected = Expected & vbLf & "CSV-NUMBER|12|11|Sensitivity"
         Expected = Expected & vbLf & "CSV-NUMBER|13|12|Sensitivity"
         Variant3 = Array(2, Expected, False, True, 20, 282753, 479107)
-        FirstRecord = ""
+        FirstRecord = vbNullString
         Items.Add Array("number_forms", "Delta", -1, -1, FileBytes, FirstRecord, Array(Variant1, Variant2, Variant3))
 
 End Sub
@@ -571,9 +581,9 @@ End Sub
 Private Sub AddCsvCases3(ByVal Items As Collection)
 
 '
-'------------------------------------------------------------------------------
-'                            ADD THE CASES, PART 3
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                             ADD THE CASES, PART 3
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Adds part 3 of the cases to the collection.
 '
@@ -599,13 +609,16 @@ Private Sub AddCsvCases3(ByVal Items As Collection)
 ' NOTES
 '   Generated: do not edit by hand.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_CsvData.AddCsvCases3"
 
     Dim FileBytes               As String   'Bytes of the file, two hexadecimal digits each
@@ -615,9 +628,9 @@ Private Sub AddCsvCases3(ByVal Items As Collection)
     Dim Variant2                As Variant  'The file with a byte order mark
     Dim Variant3                As Variant  'The file with CRLF line ends
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' BUILD THE DATA
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Case number_range_bounds
         FileBytes = "49443B5269736B436C6173733B4275636B65743B5175616C69666965723B537562547970653B54656E6F723B53656E73697469766974793B436F6D6D656E740A42313B45513B353B4944583B53504F54"
         FileBytes = FileBytes & "3B3B392E3939653330373B0A42323B45513B353B4944583B53504F543B3B2D392E3939452B3330373B0A42333B45513B353B4944583B53504F543B3B39392E39653330363B0A42343B45513B353B4944"
@@ -665,7 +678,7 @@ Private Sub AddCsvCases3(ByVal Items As Collection)
         Expected = Expected & vbLf & "CSV-NUMBER|23|22|Sensitivity"
         Expected = Expected & vbLf & "CSV-NUMBER|24|23|Sensitivity"
         Variant3 = Array(2, Expected, False, True, 23, 951448, 119340)
-        FirstRecord = ""
+        FirstRecord = vbNullString
         Items.Add Array("number_range_bounds", "Delta", -1, -1, FileBytes, FirstRecord, Array(Variant1, Variant2, Variant3))
     'Case text_formula_prefixes
         FileBytes = "49443B5269736B436C6173733B4275636B65743B5175616C69666965723B537562547970653B54656E6F723B53656E73697469766974793B436F6D6D656E740A40783B474952523B4555523B433B5949"
@@ -686,7 +699,7 @@ Private Sub AddCsvCases3(ByVal Items As Collection)
         Expected = Expected & vbLf & "CSV-FORMULA|4|3|Comment"
         Expected = Expected & vbLf & "CSV-FORMULA|5|4|Bucket"
         Variant3 = Array(2, Expected, False, True, 4, 393772, 590137)
-        FirstRecord = ""
+        FirstRecord = vbNullString
         Items.Add Array("text_formula_prefixes", "Delta", -1, -1, FileBytes, FirstRecord, Array(Variant1, Variant2, Variant3))
     'Case text_is_kept_as_written
         FileBytes = "49443B5269736B436C6173733B4275636B65743B5175616C69666965723B537562547970653B54656E6F723B53656E73697469766974793B436F6D6D656E740A3030373B45513B353B49445820314535"
@@ -719,7 +732,7 @@ Private Sub AddCsvCases3(ByVal Items As Collection)
         Variant2 = Array(1, Expected, False, True, 2, 946807, 379202)
         Expected = "CSV-CONTROL|2|1|Comment"
         Variant3 = Array(2, Expected, False, True, 2, 95429, 379202)
-        FirstRecord = ""
+        FirstRecord = vbNullString
         Items.Add Array("quoted_line_break", "Delta", -1, -1, FileBytes, FirstRecord, Array(Variant1, Variant2, Variant3))
     'Case quote_inside_unquoted_field
         FileBytes = "49443B5269736B436C6173733B4275636B65743B5175616C69666965723B537562547970653B54656E6F723B53656E73697469766974793B436F6D6D656E740A47313B474952523B455522523B433B59"
@@ -730,7 +743,7 @@ Private Sub AddCsvCases3(ByVal Items As Collection)
         Variant2 = Array(1, Expected, False, False, 0, 7, 463415)
         Expected = "CSV-SYNTAX|2|0|"
         Variant3 = Array(2, Expected, False, False, 0, 7, 463415)
-        FirstRecord = ""
+        FirstRecord = vbNullString
         Items.Add Array("quote_inside_unquoted_field", "Delta", -1, -1, FileBytes, FirstRecord, Array(Variant1, Variant2, Variant3))
     'Case text_after_closing_quote
         FileBytes = "49443B5269736B436C6173733B4275636B65743B5175616C69666965723B537562547970653B54656E6F723B53656E73697469766974793B436F6D6D656E740A47313B224749525222783B4555523B43"
@@ -741,7 +754,7 @@ Private Sub AddCsvCases3(ByVal Items As Collection)
         Variant2 = Array(1, Expected, False, False, 0, 7, 171915)
         Expected = "CSV-SYNTAX|2|0|"
         Variant3 = Array(2, Expected, False, False, 0, 7, 171915)
-        FirstRecord = ""
+        FirstRecord = vbNullString
         Items.Add Array("text_after_closing_quote", "Delta", -1, -1, FileBytes, FirstRecord, Array(Variant1, Variant2, Variant3))
     'Case unclosed_quote
         FileBytes = "49443B5269736B436C6173733B4275636B65743B5175616C69666965723B537562547970653B54656E6F723B53656E73697469766974793B436F6D6D656E740A47313B474952523B4555523B433B5949"
@@ -752,7 +765,7 @@ Private Sub AddCsvCases3(ByVal Items As Collection)
         Variant2 = Array(1, Expected, False, False, 0, 7, 825952)
         Expected = "CSV-SYNTAX|2|0|"
         Variant3 = Array(2, Expected, False, False, 0, 7, 825952)
-        FirstRecord = ""
+        FirstRecord = vbNullString
         Items.Add Array("unclosed_quote", "Delta", -1, -1, FileBytes, FirstRecord, Array(Variant1, Variant2, Variant3))
     'Case bare_carriage_return_in_quotes
         FileBytes = "49443B43617465676F72793B47726F73734E6F74696F6E616C3B436F6D6D656E740A52313B4F544845523B313B22610D62220A"
@@ -762,7 +775,7 @@ Private Sub AddCsvCases3(ByVal Items As Collection)
         Variant2 = Array(1, Expected, False, False, 0, 7, 876055)
         Expected = "CSV-SYNTAX|2|0|"
         Variant3 = Array(2, Expected, False, False, 0, 7, 876055)
-        FirstRecord = ""
+        FirstRecord = vbNullString
         Items.Add Array("bare_carriage_return_in_quotes", "RRAO", -1, -1, FileBytes, FirstRecord, Array(Variant1, Variant2, Variant3))
 
 End Sub
@@ -770,9 +783,9 @@ End Sub
 Private Sub AddCsvCases4(ByVal Items As Collection)
 
 '
-'------------------------------------------------------------------------------
-'                            ADD THE CASES, PART 4
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                             ADD THE CASES, PART 4
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Adds part 4 of the cases to the collection.
 '
@@ -798,13 +811,16 @@ Private Sub AddCsvCases4(ByVal Items As Collection)
 ' NOTES
 '   Generated: do not edit by hand.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_CsvData.AddCsvCases4"
 
     Dim FileBytes               As String   'Bytes of the file, two hexadecimal digits each
@@ -814,9 +830,9 @@ Private Sub AddCsvCases4(ByVal Items As Collection)
     Dim Variant2                As Variant  'The file with a byte order mark
     Dim Variant3                As Variant  'The file with CRLF line ends
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' BUILD THE DATA
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Case bare_carriage_return
         FileBytes = "49443B5269736B436C6173733B4275636B65743B5175616C69666965723B537562547970653B54656E6F723B53656E73697469766974793B436F6D6D656E740A47313B474952523B4555523B433B5949"
         FileBytes = FileBytes & "454C443B353B313B0D47323B474952523B4555523B433B5949454C443B353B313B0A"
@@ -826,82 +842,82 @@ Private Sub AddCsvCases4(ByVal Items As Collection)
         Variant2 = Array(1, Expected, False, False, 0, 7, 876055)
         Expected = "CSV-SYNTAX|2|0|"
         Variant3 = Array(2, Expected, False, False, 0, 7, 876055)
-        FirstRecord = ""
+        FirstRecord = vbNullString
         Items.Add Array("bare_carriage_return", "Delta", -1, -1, FileBytes, FirstRecord, Array(Variant1, Variant2, Variant3))
     'Case invalid_utf8
         FileBytes = "49443B5269736B436C6173733B4275636B65743B5175616C69666965723B537562547970653B54656E6F723B53656E73697469766974793B436F6D6D656E740A47313B474952523B4555523BFF3B5949"
         FileBytes = FileBytes & "454C443B353B313B0A"
         Expected = "CSV-ENCODING|2|0|"
         Variant1 = Array(0, Expected, False, False, 0, 7, 458899)
-        FirstRecord = ""
+        FirstRecord = vbNullString
         Items.Add Array("invalid_utf8", "Delta", -1, -1, FileBytes, FirstRecord, Array(Variant1))
     'Case overlong_utf8
         FileBytes = "49443B5269736B436C6173733B4275636B65743B5175616C69666965723B537562547970653B54656E6F723B53656E73697469766974793B436F6D6D656E740A47313B474952523B4555523BC0AF3B59"
         FileBytes = FileBytes & "49454C443B353B313B0A"
         Expected = "CSV-ENCODING|2|0|"
         Variant1 = Array(0, Expected, False, False, 0, 7, 458899)
-        FirstRecord = ""
+        FirstRecord = vbNullString
         Items.Add Array("overlong_utf8", "Delta", -1, -1, FileBytes, FirstRecord, Array(Variant1))
     'Case surrogate_utf8
         FileBytes = "49443B5269736B436C6173733B4275636B65743B5175616C69666965723B537562547970653B54656E6F723B53656E73697469766974793B436F6D6D656E740A47313B474952523B4555523BEDA0803B"
         FileBytes = FileBytes & "5949454C443B353B313B0A"
         Expected = "CSV-ENCODING|2|0|"
         Variant1 = Array(0, Expected, False, False, 0, 7, 458899)
-        FirstRecord = ""
+        FirstRecord = vbNullString
         Items.Add Array("surrogate_utf8", "Delta", -1, -1, FileBytes, FirstRecord, Array(Variant1))
     'Case beyond_unicode_utf8
         FileBytes = "49443B5269736B436C6173733B4275636B65743B5175616C69666965723B537562547970653B54656E6F723B53656E73697469766974793B436F6D6D656E740A47313B474952523B4555523BF4908080"
         FileBytes = FileBytes & "3B5949454C443B353B313B0A"
         Expected = "CSV-ENCODING|2|0|"
         Variant1 = Array(0, Expected, False, False, 0, 7, 458899)
-        FirstRecord = ""
+        FirstRecord = vbNullString
         Items.Add Array("beyond_unicode_utf8", "Delta", -1, -1, FileBytes, FirstRecord, Array(Variant1))
     'Case overlong_three_bytes_utf8
         FileBytes = "49443B5269736B436C6173733B4275636B65743B5175616C69666965723B537562547970653B54656E6F723B53656E73697469766974793B436F6D6D656E740A47313B474952523B4555523BE080AF3B"
         FileBytes = FileBytes & "5949454C443B353B313B0A"
         Expected = "CSV-ENCODING|2|0|"
         Variant1 = Array(0, Expected, False, False, 0, 7, 458899)
-        FirstRecord = ""
+        FirstRecord = vbNullString
         Items.Add Array("overlong_three_bytes_utf8", "Delta", -1, -1, FileBytes, FirstRecord, Array(Variant1))
     'Case overlong_four_bytes_utf8
         FileBytes = "49443B5269736B436C6173733B4275636B65743B5175616C69666965723B537562547970653B54656E6F723B53656E73697469766974793B436F6D6D656E740A47313B474952523B4555523BF08080AF"
         FileBytes = FileBytes & "3B5949454C443B353B313B0A"
         Expected = "CSV-ENCODING|2|0|"
         Variant1 = Array(0, Expected, False, False, 0, 7, 458899)
-        FirstRecord = ""
+        FirstRecord = vbNullString
         Items.Add Array("overlong_four_bytes_utf8", "Delta", -1, -1, FileBytes, FirstRecord, Array(Variant1))
     'Case stray_continuation_byte
         FileBytes = "49443B5269736B436C6173733B4275636B65743B5175616C69666965723B537562547970653B54656E6F723B53656E73697469766974793B436F6D6D656E740A47313B474952523B4555523B803B5949"
         FileBytes = FileBytes & "454C443B353B313B0A"
         Expected = "CSV-ENCODING|2|0|"
         Variant1 = Array(0, Expected, False, False, 0, 7, 458899)
-        FirstRecord = ""
+        FirstRecord = vbNullString
         Items.Add Array("stray_continuation_byte", "Delta", -1, -1, FileBytes, FirstRecord, Array(Variant1))
     'Case utf8_cut_by_an_ascii_byte
         FileBytes = "49443B5269736B436C6173733B4275636B65743B5175616C69666965723B537562547970653B54656E6F723B53656E73697469766974793B436F6D6D656E740A47313B474952523B4555523BE282413B"
         FileBytes = FileBytes & "5949454C443B353B313B0A"
         Expected = "CSV-ENCODING|2|0|"
         Variant1 = Array(0, Expected, False, False, 0, 7, 458899)
-        FirstRecord = ""
+        FirstRecord = vbNullString
         Items.Add Array("utf8_cut_by_an_ascii_byte", "Delta", -1, -1, FileBytes, FirstRecord, Array(Variant1))
     'Case truncated_utf8_at_the_end
         FileBytes = "49443B5269736B436C6173733B4275636B65743B5175616C69666965723B537562547970653B54656E6F723B53656E73697469766974793B436F6D6D656E740A47313B474952523B4555523BE282"
         Expected = "CSV-ENCODING|2|0|"
         Variant1 = Array(0, Expected, False, False, 0, 7, 458899)
-        FirstRecord = ""
+        FirstRecord = vbNullString
         Items.Add Array("truncated_utf8_at_the_end", "Delta", -1, -1, FileBytes, FirstRecord, Array(Variant1))
     'Case nul_character
         FileBytes = "49443B5269736B436C6173733B4275636B65743B5175616C69666965723B537562547970653B54656E6F723B53656E73697469766974793B436F6D6D656E740A47313B474952523B4555523B43003B59"
         FileBytes = FileBytes & "49454C443B353B313B0A"
         Expected = "CSV-ENCODING|2|0|"
         Variant1 = Array(0, Expected, False, False, 0, 7, 604175)
-        FirstRecord = ""
+        FirstRecord = vbNullString
         Items.Add Array("nul_character", "Delta", -1, -1, FileBytes, FirstRecord, Array(Variant1))
     'Case second_byte_order_mark
         FileBytes = "EFBBBFEFBBBF49443B5269736B436C6173733B4275636B65743B5175616C69666965723B537562547970653B54656E6F723B53656E73697469766974793B436F6D6D656E740A"
         Expected = "CSV-ENCODING|1|0|"
         Variant1 = Array(0, Expected, False, False, 0, 7, 664968)
-        FirstRecord = ""
+        FirstRecord = vbNullString
         Items.Add Array("second_byte_order_mark", "Delta", -1, -1, FileBytes, FirstRecord, Array(Variant1))
     'Case too_many_records
         FileBytes = "49443B5269736B436C6173733B4275636B65743B5175616C69666965723B537562547970653B54656E6F723B53656E73697469766974793B436F6D6D656E740A47313B474952523B4555523B433B5949"
@@ -912,7 +928,7 @@ Private Sub AddCsvCases4(ByVal Items As Collection)
         Variant2 = Array(1, Expected, False, False, 0, 7, 701153)
         Expected = "CSV-TOO-MANY-RECORDS|0|0|"
         Variant3 = Array(2, Expected, False, False, 0, 7, 701153)
-        FirstRecord = ""
+        FirstRecord = vbNullString
         Items.Add Array("too_many_records", "Delta", -1, 2, FileBytes, FirstRecord, Array(Variant1, Variant2, Variant3))
     'Case records_at_the_limit
         FileBytes = "49443B5269736B436C6173733B4275636B65743B5175616C69666965723B537562547970653B54656E6F723B53656E73697469766974793B436F6D6D656E740A47313B474952523B4555523B433B5949"
@@ -923,13 +939,13 @@ Private Sub AddCsvCases4(ByVal Items As Collection)
         Variant2 = Array(1, Expected, True, True, 2, 819442, 7)
         Expected = vbNullString
         Variant3 = Array(2, Expected, True, True, 2, 819442, 7)
-        FirstRecord = ""
+        FirstRecord = vbNullString
         Items.Add Array("records_at_the_limit", "Delta", -1, 2, FileBytes, FirstRecord, Array(Variant1, Variant2, Variant3))
     'Case too_large
         FileBytes = "49443B5269736B436C6173733B4275636B65743B5175616C69666965723B537562547970653B54656E6F723B53656E73697469766974793B436F6D6D656E740A"
         Expected = "CSV-TOO-LARGE|0|0|"
         Variant1 = Array(0, Expected, False, False, 0, 7, 375039)
-        FirstRecord = ""
+        FirstRecord = vbNullString
         Items.Add Array("too_large", "Delta", 10, -1, FileBytes, FirstRecord, Array(Variant1))
     'Case too_long_text
         FileBytes = "49443B5269736B436C6173733B4275636B65743B5175616C69666965723B537562547970653B54656E6F723B53656E73697469766974793B436F6D6D656E740A47313B474952523B4555523B433B5949"
@@ -946,34 +962,17 @@ Private Sub AddCsvCases4(ByVal Items As Collection)
         Variant2 = Array(1, Expected, False, True, 1, 964382, 952550)
         Expected = "CSV-TOO-LONG|2|1|Comment"
         Variant3 = Array(2, Expected, False, True, 1, 964382, 952550)
-        FirstRecord = ""
+        FirstRecord = vbNullString
         Items.Add Array("too_long_text", "Delta", -1, -1, FileBytes, FirstRecord, Array(Variant1, Variant2, Variant3))
-    'Case text_at_the_length_limit
-        FileBytes = "49443B5269736B436C6173733B4275636B65743B5175616C69666965723B537562547970653B54656E6F723B53656E73697469766974793B436F6D6D656E740A47313B474952523B4555523B433B5949"
-        FileBytes = FileBytes & "454C443B353B313B787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878"
-        FileBytes = FileBytes & "7878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878"
-        FileBytes = FileBytes & "7878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878"
-        FileBytes = FileBytes & "7878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878"
-        FileBytes = FileBytes & "7878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878"
-        FileBytes = FileBytes & "7878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878"
-        FileBytes = FileBytes & "787878787878787878787878787878787878787878787878787878780A"
-        Expected = vbNullString
-        Variant1 = Array(0, Expected, True, True, 1, 966527, 7)
-        Expected = vbNullString
-        Variant2 = Array(1, Expected, True, True, 1, 966527, 7)
-        Expected = vbNullString
-        Variant3 = Array(2, Expected, True, True, 1, 966527, 7)
-        FirstRecord = ""
-        Items.Add Array("text_at_the_length_limit", "Delta", -1, -1, FileBytes, FirstRecord, Array(Variant1, Variant2, Variant3))
 
 End Sub
 
 Private Sub AddCsvCases5(ByVal Items As Collection)
 
 '
-'------------------------------------------------------------------------------
-'                            ADD THE CASES, PART 5
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                             ADD THE CASES, PART 5
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Adds part 5 of the cases to the collection.
 '
@@ -999,13 +998,16 @@ Private Sub AddCsvCases5(ByVal Items As Collection)
 ' NOTES
 '   Generated: do not edit by hand.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_CsvData.AddCsvCases5"
 
     Dim FileBytes               As String   'Bytes of the file, two hexadecimal digits each
@@ -1015,9 +1017,26 @@ Private Sub AddCsvCases5(ByVal Items As Collection)
     Dim Variant2                As Variant  'The file with a byte order mark
     Dim Variant3                As Variant  'The file with CRLF line ends
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' BUILD THE DATA
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+    'Case text_at_the_length_limit
+        FileBytes = "49443B5269736B436C6173733B4275636B65743B5175616C69666965723B537562547970653B54656E6F723B53656E73697469766974793B436F6D6D656E740A47313B474952523B4555523B433B5949"
+        FileBytes = FileBytes & "454C443B353B313B787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878"
+        FileBytes = FileBytes & "7878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878"
+        FileBytes = FileBytes & "7878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878"
+        FileBytes = FileBytes & "7878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878"
+        FileBytes = FileBytes & "7878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878"
+        FileBytes = FileBytes & "7878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878"
+        FileBytes = FileBytes & "787878787878787878787878787878787878787878787878787878780A"
+        Expected = vbNullString
+        Variant1 = Array(0, Expected, True, True, 1, 966527, 7)
+        Expected = vbNullString
+        Variant2 = Array(1, Expected, True, True, 1, 966527, 7)
+        Expected = vbNullString
+        Variant3 = Array(2, Expected, True, True, 1, 966527, 7)
+        FirstRecord = vbNullString
+        Items.Add Array("text_at_the_length_limit", "Delta", -1, -1, FileBytes, FirstRecord, Array(Variant1, Variant2, Variant3))
     'Case unicode_text
         FileBytes = "49443B5269736B436C6173733B4275636B65743B5175616C69666965723B537562547970653B54656E6F723B53656E73697469766974793B436F6D6D656E740AC39C313B434F4D3B33413B4272656E74"
         FileBytes = FileBytes & "205AC3BC7269636820E282AC3B526F7474657264616D3B3B353B6E61C3AF766520E29C930A"
@@ -1049,7 +1068,7 @@ Private Sub AddCsvCases5(ByVal Items As Collection)
         Variant2 = Array(1, Expected, True, True, 1, 63333, 7)
         Expected = vbNullString
         Variant3 = Array(2, Expected, True, True, 1, 63333, 7)
-        FirstRecord = ""
+        FirstRecord = vbNullString
         Items.Add Array("utf8_last_code_point", "Delta", -1, -1, FileBytes, FirstRecord, Array(Variant1, Variant2, Variant3))
     'Case findings_in_column_order
         FileBytes = "49443B5269736B436C6173733B4275636B65743B5175616C69666965723B537562547970653B54656E6F723B53656E73697469766974793B436F6D6D656E740A47313B476972723B4555523B433B5949"
@@ -1069,7 +1088,7 @@ Private Sub AddCsvCases5(ByVal Items As Collection)
         Expected = Expected & vbLf & "CSV-REQUIRED|2|1|Sensitivity"
         Expected = Expected & vbLf & "CSV-FORMULA|3|2|ID"
         Variant3 = Array(2, Expected, False, True, 2, 271256, 183780)
-        FirstRecord = ""
+        FirstRecord = vbNullString
         Items.Add Array("findings_in_column_order", "Delta", -1, -1, FileBytes, FirstRecord, Array(Variant1, Variant2, Variant3))
     'Case valid_vega
         FileBytes = "49443B5269736B436C6173733B4275636B65743B5175616C69666965723B537562547970653B4F7074696F6E4D617475726974793B556E6465726C79696E674D617475726974793B53656E7369746976"
@@ -1080,7 +1099,7 @@ Private Sub AddCsvCases5(ByVal Items As Collection)
         Variant2 = Array(1, Expected, True, True, 2, 555710, 7)
         Expected = vbNullString
         Variant3 = Array(2, Expected, True, True, 2, 555710, 7)
-        FirstRecord = ""
+        FirstRecord = vbNullString
         Items.Add Array("valid_vega", "Vega", -1, -1, FileBytes, FirstRecord, Array(Variant1, Variant2, Variant3))
     'Case vega_required_maturity
         FileBytes = "49443B5269736B436C6173733B4275636B65743B5175616C69666965723B537562547970653B4F7074696F6E4D617475726974793B556E6465726C79696E674D617475726974793B53656E7369746976"
@@ -1091,7 +1110,7 @@ Private Sub AddCsvCases5(ByVal Items As Collection)
         Variant2 = Array(1, Expected, False, True, 1, 958200, 976443)
         Expected = "CSV-REQUIRED|2|1|OptionMaturity"
         Variant3 = Array(2, Expected, False, True, 1, 958200, 976443)
-        FirstRecord = ""
+        FirstRecord = vbNullString
         Items.Add Array("vega_required_maturity", "Vega", -1, -1, FileBytes, FirstRecord, Array(Variant1, Variant2, Variant3))
     'Case valid_curvature
         FileBytes = "49443B5269736B436C6173733B4275636B65743B5175616C69666965723B537562547970653B4356525F55703B4356525F446F776E3B5265665265706F7274696E674363793B436F6D6D656E740A4B31"
@@ -1102,7 +1121,7 @@ Private Sub AddCsvCases5(ByVal Items As Collection)
         Variant2 = Array(1, Expected, True, True, 3, 96025, 7)
         Expected = vbNullString
         Variant3 = Array(2, Expected, True, True, 3, 96025, 7)
-        FirstRecord = ""
+        FirstRecord = vbNullString
         Items.Add Array("valid_curvature", "Curvature", -1, -1, FileBytes, FirstRecord, Array(Variant1, Variant2, Variant3))
     'Case curvature_flag_in_lower_case
         FileBytes = "49443B5269736B436C6173733B4275636B65743B5175616C69666965723B537562547970653B4356525F55703B4356525F446F776E3B5265665265706F7274696E674363793B436F6D6D656E740A4B31"
@@ -1113,7 +1132,7 @@ Private Sub AddCsvCases5(ByVal Items As Collection)
         Variant2 = Array(1, Expected, False, True, 1, 518669, 464096)
         Expected = "CSV-CODE|2|1|RefReportingCcy"
         Variant3 = Array(2, Expected, False, True, 1, 518669, 464096)
-        FirstRecord = ""
+        FirstRecord = vbNullString
         Items.Add Array("curvature_flag_in_lower_case", "Curvature", -1, -1, FileBytes, FirstRecord, Array(Variant1, Variant2, Variant3))
     'Case valid_drc
         FileBytes = "49443B4F626C69676F723B4275636B65743B4372656469745175616C6974793B53656E696F726974793B4E6F74696F6E616C3B4D61726B657456616C75653B4D617475726974793B4C47443B436F6D6D"
@@ -1125,7 +1144,7 @@ Private Sub AddCsvCases5(ByVal Items As Collection)
         Variant2 = Array(1, Expected, True, True, 2, 73920, 7)
         Expected = vbNullString
         Variant3 = Array(2, Expected, True, True, 2, 73920, 7)
-        FirstRecord = ""
+        FirstRecord = vbNullString
         Items.Add Array("valid_drc", "DRC", -1, -1, FileBytes, FirstRecord, Array(Variant1, Variant2, Variant3))
     'Case drc_required_obligor
         FileBytes = "49443B4F626C69676F723B4275636B65743B4372656469745175616C6974793B53656E696F726974793B4E6F74696F6E616C3B4D61726B657456616C75653B4D617475726974793B4C47443B436F6D6D"
@@ -1136,44 +1155,17 @@ Private Sub AddCsvCases5(ByVal Items As Collection)
         Variant2 = Array(1, Expected, False, True, 1, 929717, 976443)
         Expected = "CSV-REQUIRED|2|1|Obligor"
         Variant3 = Array(2, Expected, False, True, 1, 929717, 976443)
-        FirstRecord = ""
+        FirstRecord = vbNullString
         Items.Add Array("drc_required_obligor", "DRC", -1, -1, FileBytes, FirstRecord, Array(Variant1, Variant2, Variant3))
-    'Case valid_drc_sec
-        FileBytes = "49443B506F7274666F6C696F3B506F6F6C3B5472616E6368653B4275636B65743B50726F647563743B5269736B5765696768743B4372656469745175616C6974793B4D61726B657456616C75653B4D61"
-        FileBytes = FileBytes & "7475726974793B436173683B436F6D6D656E740A53313B4E4354503B504F4F4C20413B4D455A5A20352D31303B524D42535F4555524F50453B5452414E434845443B302E323B3B313030303030303B32"
-        FileBytes = FileBytes & "2E353B593B0A53323B4354503B494E444558205334303B3B494E444558205334303B4E4F4E5F5452414E434845443B3B435153333B2D3530303030303B3B3B68656467650A"
-        Expected = vbNullString
-        Variant1 = Array(0, Expected, True, True, 2, 407909, 7)
-        Expected = vbNullString
-        Variant2 = Array(1, Expected, True, True, 2, 407909, 7)
-        Expected = vbNullString
-        Variant3 = Array(2, Expected, True, True, 2, 407909, 7)
-        FirstRecord = "00530031,004E004300540050,0050004F004F004C00200041,004D0045005A005A00200035002D00310030,0052004D00420053005F004500550052004F00500045,005400520041004E00430048004"
-        FirstRecord = FirstRecord & "50044,0030002E0032,,0031003000300030003000300030,0032002E0035,0059,"
-        Items.Add Array("valid_drc_sec", "DRC_SEC", -1, -1, FileBytes, FirstRecord, Array(Variant1, Variant2, Variant3))
-    'Case drc_sec_codes_of_a_fixed_list
-        FileBytes = "49443B506F7274666F6C696F3B506F6F6C3B5472616E6368653B4275636B65743B50726F647563743B5269736B5765696768743B4372656469745175616C6974793B4D61726B657456616C75653B4D61"
-        FileBytes = FileBytes & "7475726974793B436173683B436F6D6D656E740A53313B6E6374703B504F4F4C20413B413B434F52504F524154453B3B302E323B3B313030303B3B5945533B0A"
-        Expected = "CSV-CODE|2|1|Portfolio"
-        Expected = Expected & vbLf & "CSV-CODE|2|1|Cash"
-        Variant1 = Array(0, Expected, False, True, 1, 251875, 947853)
-        Expected = "CSV-CODE|2|1|Portfolio"
-        Expected = Expected & vbLf & "CSV-CODE|2|1|Cash"
-        Variant2 = Array(1, Expected, False, True, 1, 251875, 947853)
-        Expected = "CSV-CODE|2|1|Portfolio"
-        Expected = Expected & vbLf & "CSV-CODE|2|1|Cash"
-        Variant3 = Array(2, Expected, False, True, 1, 251875, 947853)
-        FirstRecord = ""
-        Items.Add Array("drc_sec_codes_of_a_fixed_list", "DRC_SEC", -1, -1, FileBytes, FirstRecord, Array(Variant1, Variant2, Variant3))
 
 End Sub
 
 Private Sub AddCsvCases6(ByVal Items As Collection)
 
 '
-'------------------------------------------------------------------------------
-'                            ADD THE CASES, PART 6
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                             ADD THE CASES, PART 6
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Adds part 6 of the cases to the collection.
 '
@@ -1199,13 +1191,16 @@ Private Sub AddCsvCases6(ByVal Items As Collection)
 ' NOTES
 '   Generated: do not edit by hand.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_CsvData.AddCsvCases6"
 
     Dim FileBytes               As String   'Bytes of the file, two hexadecimal digits each
@@ -1215,9 +1210,36 @@ Private Sub AddCsvCases6(ByVal Items As Collection)
     Dim Variant2                As Variant  'The file with a byte order mark
     Dim Variant3                As Variant  'The file with CRLF line ends
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' BUILD THE DATA
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+    'Case valid_drc_sec
+        FileBytes = "49443B506F7274666F6C696F3B506F6F6C3B5472616E6368653B4275636B65743B50726F647563743B5269736B5765696768743B4372656469745175616C6974793B4D61726B657456616C75653B4D61"
+        FileBytes = FileBytes & "7475726974793B436173683B436F6D6D656E740A53313B4E4354503B504F4F4C20413B4D455A5A20352D31303B524D42535F4555524F50453B5452414E434845443B302E323B3B313030303030303B32"
+        FileBytes = FileBytes & "2E353B593B0A53323B4354503B494E444558205334303B3B494E444558205334303B4E4F4E5F5452414E434845443B3B435153333B2D3530303030303B3B3B68656467650A"
+        Expected = vbNullString
+        Variant1 = Array(0, Expected, True, True, 2, 407909, 7)
+        Expected = vbNullString
+        Variant2 = Array(1, Expected, True, True, 2, 407909, 7)
+        Expected = vbNullString
+        Variant3 = Array(2, Expected, True, True, 2, 407909, 7)
+        FirstRecord = "00530031,004E004300540050,0050004F004F004C00200041,004D0045005A005A00200035002D00310030,0052004D00420053005F004500550052004F00500045,005400520041004E00430048004"
+        FirstRecord = FirstRecord & "50044,0030002E0032,,0031003000300030003000300030,0032002E0035,0059,"
+        Items.Add Array("valid_drc_sec", "DRC_SEC", -1, -1, FileBytes, FirstRecord, Array(Variant1, Variant2, Variant3))
+    'Case drc_sec_codes_of_a_fixed_list
+        FileBytes = "49443B506F7274666F6C696F3B506F6F6C3B5472616E6368653B4275636B65743B50726F647563743B5269736B5765696768743B4372656469745175616C6974793B4D61726B657456616C75653B4D61"
+        FileBytes = FileBytes & "7475726974793B436173683B436F6D6D656E740A53313B6E6374703B504F4F4C20413B413B434F52504F524154453B3B302E323B3B313030303B3B5945533B0A"
+        Expected = "CSV-CODE|2|1|Portfolio"
+        Expected = Expected & vbLf & "CSV-CODE|2|1|Cash"
+        Variant1 = Array(0, Expected, False, True, 1, 251875, 947853)
+        Expected = "CSV-CODE|2|1|Portfolio"
+        Expected = Expected & vbLf & "CSV-CODE|2|1|Cash"
+        Variant2 = Array(1, Expected, False, True, 1, 251875, 947853)
+        Expected = "CSV-CODE|2|1|Portfolio"
+        Expected = Expected & vbLf & "CSV-CODE|2|1|Cash"
+        Variant3 = Array(2, Expected, False, True, 1, 251875, 947853)
+        FirstRecord = vbNullString
+        Items.Add Array("drc_sec_codes_of_a_fixed_list", "DRC_SEC", -1, -1, FileBytes, FirstRecord, Array(Variant1, Variant2, Variant3))
     'Case drc_sec_required_market_value
         FileBytes = "49443B506F7274666F6C696F3B506F6F6C3B5472616E6368653B4275636B65743B50726F647563743B5269736B5765696768743B4372656469745175616C6974793B4D61726B657456616C75653B4D61"
         FileBytes = FileBytes & "7475726974793B436173683B436F6D6D656E740A53313B4E4354503B504F4F4C20413B413B434F52504F524154453B3B302E323B3B3B3B3B0A"
@@ -1227,7 +1249,7 @@ Private Sub AddCsvCases6(ByVal Items As Collection)
         Variant2 = Array(1, Expected, False, True, 1, 782223, 976443)
         Expected = "CSV-REQUIRED|2|1|MarketValue"
         Variant3 = Array(2, Expected, False, True, 1, 782223, 976443)
-        FirstRecord = ""
+        FirstRecord = vbNullString
         Items.Add Array("drc_sec_required_market_value", "DRC_SEC", -1, -1, FileBytes, FirstRecord, Array(Variant1, Variant2, Variant3))
     'Case valid_rrao
         FileBytes = "49443B43617465676F72793B47726F73734E6F74696F6E616C3B436F6D6D656E740A52313B45584F5449433B313030303030303B0A52323B4F544845523B303B6E6F6E650A"
@@ -1237,7 +1259,7 @@ Private Sub AddCsvCases6(ByVal Items As Collection)
         Variant2 = Array(1, Expected, True, True, 2, 13133, 7)
         Expected = vbNullString
         Variant3 = Array(2, Expected, True, True, 2, 13133, 7)
-        FirstRecord = ""
+        FirstRecord = vbNullString
         Items.Add Array("valid_rrao", "RRAO", -1, -1, FileBytes, FirstRecord, Array(Variant1, Variant2, Variant3))
     'Case rrao_negative_notional_is_left_to_the_validation
         FileBytes = "49443B43617465676F72793B47726F73734E6F74696F6E616C3B436F6D6D656E740A52313B4F544845523B2D353B0A"
@@ -1247,7 +1269,7 @@ Private Sub AddCsvCases6(ByVal Items As Collection)
         Variant2 = Array(1, Expected, True, True, 1, 382145, 7)
         Expected = vbNullString
         Variant3 = Array(2, Expected, True, True, 1, 382145, 7)
-        FirstRecord = ""
+        FirstRecord = vbNullString
         Items.Add Array("rrao_negative_notional_is_left_to_the_validation", "RRAO", -1, -1, FileBytes, FirstRecord, Array(Variant1, Variant2, Variant3))
 
 End Sub

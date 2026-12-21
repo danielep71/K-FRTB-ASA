@@ -3,9 +3,9 @@ Attribute VB_Name = "TEST_Regression"
 Option Explicit
 
 '
-'==============================================================================
+'===============================================================================
 ' MODULE: TEST_Regression
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Compares the outputs of the last run with the [EXPECTED] table on
 '   Test_Expected and marks
@@ -60,29 +60,29 @@ Option Explicit
 '
 ' UPDATED
 '   2026-11-20
-'==============================================================================
+'===============================================================================
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PRIVATE CONSTANTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Private Const ABS_TOLERANCE As Double = 0.01        'Absolute tolerance, reporting currency
     Private Const REL_TOLERANCE As Double = 0.000000001 'Relative tolerance
 
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
-'                                PUBLIC MACROS
+'                                 PUBLIC MACROS
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Public Sub Test_RegressionProbe()
 
 '
-'------------------------------------------------------------------------------
-'                       ANSWER THE PROBE OF THE TEST MODULES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                     ANSWER THE PROBE OF THE TEST MODULES
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Does nothing: that it runs is the answer.
 '
@@ -108,18 +108,21 @@ Public Sub Test_RegressionProbe()
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-17
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
 End Sub
 
 Public Sub Test_RunRegression()
 
 '
-'------------------------------------------------------------------------------
-'                           RUN THE REGRESSION TEST
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                            RUN THE REGRESSION TEST
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Compares the outputs of the last run with the expected values and reports
 '   in a message box once the macro has returned.
@@ -151,21 +154,24 @@ Public Sub Test_RunRegression()
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-06
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Regression.Test_RunRegression"
 
     Dim FailureCount            As Long          'Items that differ
     Dim TotalCount              As Long          'Items compared
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RUN
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Show the clicked button pressed for an instant
         PressFeedback
     'Do nothing while another click or a run holds the workbook
@@ -178,7 +184,7 @@ Public Sub Test_RunRegression()
             ShowMessageLater "Regression test PASSED (" & TotalCount & " items).", vbInformation
         Else
             ShowMessageLater "Regression test FAILED: " & FailureCount & " of " & TotalCount & " items differ." & vbCrLf & _
-                   "See the " & SH_TEST & " sheet.", vbCritical
+                "See the " & SH_TEST & " sheet.", vbCritical
         End If
 
 End Sub
@@ -186,9 +192,9 @@ End Sub
 Public Sub Test_RunRegression_Silent()
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                       RUN THE REGRESSION TEST SILENTLY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Compares the outputs of the last run with the expected values without
 '   dialogs.
@@ -216,39 +222,42 @@ Public Sub Test_RunRegression_Silent()
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Regression.Test_RunRegression_Silent"
 
     Dim TotalCount              As Long          'Items compared
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RUN
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Compare without a dialog
         ExecuteRegressionTest TotalCount
 
 End Sub
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 '                                  COMPARISON
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Private Function ExecuteRegressionTest(ByRef total As Long) As Long
 
 '
-'------------------------------------------------------------------------------
-'                         EXECUTE THE REGRESSION TEST
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                          EXECUTE THE REGRESSION TEST
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Runs the comparison inside a write window of the protected Test_Expected
 '   sheet.
@@ -281,13 +290,16 @@ Private Function ExecuteRegressionTest(ByRef total As Long) As Long
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Regression.ExecuteRegressionTest"
 
     Dim FailureCount            As Long          'Items that differ
@@ -295,15 +307,15 @@ Private Function ExecuteRegressionTest(ByRef total As Long) As Long
     Dim ErrorSource             As String        'Error source held back
     Dim ErrorDescription        As String        'Error description held back
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' OPEN THE WRITE WINDOW
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Allow writes to the protected sheet (#349)
         BeginWrite
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' COMPARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Compare, holding any error back
         On Error Resume Next
         FailureCount = CompareExpected(total)
@@ -312,17 +324,17 @@ Private Function ExecuteRegressionTest(ByRef total As Long) As Long
         ErrorSource = Err.Source
         ErrorDescription = Err.Description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CLOSE THE WRITE WINDOW
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Close the window and raise a held-back error
         On Error GoTo 0
         EndWrite
-        If ErrorNumber <> 0 Then Err.Raise ErrorNumber, ErrorSource, ErrorDescription
+        If ErrorNumber <> 0 Then Err.Raise ErrorNumber, ErrorSource, ErrorDescription 'style-ignore: RaiseSource
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the number of items that differ
         ExecuteRegressionTest = FailureCount
 
@@ -331,9 +343,9 @@ End Function
 Private Function CompareExpected(ByRef total As Long) As Long
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                       COMPARE WITH THE EXPECTED VALUES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Compares each expected item with the output of the last run and marks it
 '   PASS or FAIL.
@@ -367,13 +379,16 @@ Private Function CompareExpected(ByRef total As Long) As Long
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Regression.CompareExpected"
 
     Dim ExpectedSheet           As Object        'Test_Expected sheet
@@ -385,9 +400,9 @@ Private Function CompareExpected(ByRef total As Long) As Long
     Dim ActualResult            As Variant       'Output of the last run, or Empty
     Dim Difference              As Double        'Absolute difference
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Locate the table and start the counts
         Set ExpectedSheet = GetSheet(SH_TEST)
         FirstRow = FindTagRow(ExpectedSheet, "EXPECTED") + 2
@@ -395,9 +410,9 @@ Private Function CompareExpected(ByRef total As Long) As Long
         total = 0
         RowIndex = FirstRow
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' COMPARE ROWS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Compare each row until the first blank item
         Do While Not IsBlank(TableCell(ExpectedSheet, RowIndex, 1).Value) And FirstRow > 2
             ExpectedItem = CStr(TableCell(ExpectedSheet, RowIndex, 1).Value)
@@ -423,9 +438,9 @@ Private Function CompareExpected(ByRef total As Long) As Long
             RowIndex = RowIndex + 1
         Loop
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE THE RESULT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the result line in the subtitle cell
         If FailureCount = 0 And total > 0 Then
             TableCell(ExpectedSheet, LAYOUT_SUBTITLE_ROW, 1).Value = "Result: PASS (" & total & " items)"
@@ -436,20 +451,22 @@ Private Function CompareExpected(ByRef total As Long) As Long
             MarkStatus TableCell(ExpectedSheet, LAYOUT_SUBTITLE_ROW, 1), False
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the number of items that differ
         CompareExpected = FailureCount
+    'Release the object reference
+        Set ExpectedSheet = Nothing
 
 End Function
 
 Private Sub MarkStatus(ByVal cell As Object, ByVal passed As Boolean)
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                              MARK A STATUS CELL
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes PASS or FAIL in a cell and colors it.
 '
@@ -470,13 +487,16 @@ Private Sub MarkStatus(ByVal cell As Object, ByVal passed As Boolean)
 '   A cell in the first table column gets the color only, without the text (the
 '   result line).
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' MARK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the status, then color the cell, ignoring errors
         If cell.Column <> LAYOUT_FIRST_COL Then cell.Value = IIf(passed, "PASS", "FAIL")
         On Error Resume Next
@@ -495,9 +515,9 @@ End Sub
 Private Function ActualValue(ByVal item As String) As Variant
 
 '
-'------------------------------------------------------------------------------
-'                            READ THE ACTUAL VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                             READ THE ACTUAL VALUE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the actual value of an expected item from the output sheets.
 '
@@ -528,13 +548,16 @@ Private Function ActualValue(ByVal item As String) As Variant
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Regression.ActualValue"
 
     Dim KeyParts                As Variant       'Parts of the item name
@@ -542,15 +565,15 @@ Private Function ActualValue(ByVal item As String) As Variant
     Dim RowIndex                As Long          'Row being read
     Dim SummaryResult           As Variant       'Out_Summary value
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return Empty unless the item is found
         ActualValue = Empty
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' LOOK UP
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Look up a three-part item in Out_RiskClass, any other item in Out_Summary
         KeyParts = Split(item, "|")
         If UBound(KeyParts) = 2 Then
@@ -559,7 +582,7 @@ Private Function ActualValue(ByVal item As String) As Variant
             Do While Not IsBlank(TableCell(OutputSheet, RowIndex, 1).Value)
                 If CStr(TableCell(OutputSheet, RowIndex, 1).Value) = KeyParts(0) And _
                     CStr(TableCell(OutputSheet, RowIndex, 2).Value) = KeyParts(1) _
-                   And CStr(TableCell(OutputSheet, RowIndex, 3).Value) = KeyParts(2) Then
+                    And CStr(TableCell(OutputSheet, RowIndex, 3).Value) = KeyParts(2) Then
                     ActualValue = TableCell(OutputSheet, RowIndex, 4).Value
                     Exit Function
                 End If
@@ -569,5 +592,7 @@ Private Function ActualValue(ByVal item As String) As Variant
             SummaryResult = OutSummaryValue(item)
             If IsNumber(SummaryResult) Then ActualValue = ToDouble(SummaryResult, 0#)
         End If
+    'Release the object reference
+        Set OutputSheet = Nothing
 
 End Function

@@ -78,9 +78,9 @@ Option Explicit
 '   2026-12-21
 '-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PRIVATE CONSTANTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Private Const NAV_COUNT     As Long = 33            'Entries of NavEntry: every managed sheet once (#347)
 
     'The Cover sheet (#611): a grid of narrow columns and low rows, with a mosaic on the right.
@@ -114,19 +114,19 @@ Option Explicit
 
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 '                       BUILD, FINISH AND RESET COMMANDS
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Public Sub BuildWorkbook()
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                              BUILD THE WORKBOOK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Rebuilds every managed sheet from empty content and finishes the workbook.
 '
@@ -155,22 +155,25 @@ Public Sub BuildWorkbook()
 '   Overwrites the input sheets (In_*) and the parameter sheets (P_*) with the sample
 '   portfolio and the default parameters.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.BuildWorkbook"
 
     Dim ErrorNumber             As Long         'Captured error number
     Dim ErrorSource             As String       'Captured error source
     Dim ErrorDescription        As String       'Captured error description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RUN THE BUILD
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Open the write window
         BeginWrite
     'Run the build and keep the error it raises, if any
@@ -181,22 +184,22 @@ Public Sub BuildWorkbook()
         ErrorDescription = Err.Description
         On Error GoTo 0
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CLOSE AND RAISE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Close the write window
         EndWrite
     'Raise the error of the build again
-        If ErrorNumber <> 0 Then Err.Raise ErrorNumber, ErrorSource, ErrorDescription
+        If ErrorNumber <> 0 Then Err.Raise ErrorNumber, ErrorSource, ErrorDescription 'style-ignore: RaiseSource
 
 End Sub
 
 Private Sub BuildAllSheets()
 
 '
-'------------------------------------------------------------------------------
-'                              BUILD EVERY SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                               BUILD EVERY SHEET
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Creates or clears every managed sheet, builds each of them and finishes the workbook.
 '
@@ -230,21 +233,24 @@ Private Sub BuildAllSheets()
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-17
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.BuildAllSheets"
 
     Dim SheetNames              As Variant      'Names of the managed sheets
     Dim Index                   As Long         'Loop counter
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PREPARE THE SHEETS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Turn alerts and screen updating off
         SetAlerts False
     'Add each managed sheet that is missing, clear the others
@@ -255,9 +261,9 @@ Private Sub BuildAllSheets()
     'Delete the blank default sheets
         RemoveDefaultSheets
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' BUILD THE SHEETS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Build the cover, start, ReadMe, Control, output, input and staging sheets
         BuildCover
         BuildHome
@@ -267,18 +273,18 @@ Private Sub BuildAllSheets()
         BuildInputSheets
         BuildStagingSheets
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE THE CONTENT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the default parameters and their delivered copy, the sample portfolio and the expected results
         WriteParameters
         WriteDeliveredParameters
         WriteSampleData
         WriteExpectedResults
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FINISH
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Turn alerts and screen updating back on
         SetAlerts True
     'Add the buttons and apply the window settings
@@ -289,9 +295,9 @@ End Sub
 Public Sub FinishWorkbook()
 
 '
-'------------------------------------------------------------------------------
-'                             FINISH THE WORKBOOK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                              FINISH THE WORKBOOK
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Adds the sheet buttons and reapplies the tab colors and the window settings to a
 '   workbook opened from the template.
@@ -321,22 +327,25 @@ Public Sub FinishWorkbook()
 '   BuildAllSheets calls it last, and the build script calls it for a workbook opened from
 '   the template (tools/Build-Workbook.ps1).
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.FinishWorkbook"
 
     Dim ErrorNumber             As Long         'Captured error number
     Dim ErrorSource             As String       'Captured error source
     Dim ErrorDescription        As String       'Captured error description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RUN THE FINISH
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Open the write window
         BeginWrite
     'Run the finish and keep the error it raises, if any
@@ -347,22 +356,22 @@ Public Sub FinishWorkbook()
         ErrorDescription = Err.Description
         On Error GoTo 0
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CLOSE AND RAISE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Close the write window
         EndWrite
     'Raise the error of the run again
-        If ErrorNumber <> 0 Then Err.Raise ErrorNumber, ErrorSource, ErrorDescription
+        If ErrorNumber <> 0 Then Err.Raise ErrorNumber, ErrorSource, ErrorDescription 'style-ignore: RaiseSource
 
 End Sub
 
 Private Sub FinishAllSheets()
 
 '
-'------------------------------------------------------------------------------
-'                          APPLY THE FINISHING STEPS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                           APPLY THE FINISHING STEPS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Applies the tab color to every managed sheet that exists, adds the buttons, applies the
 '   window settings and activates Cover, or Home in a workbook without it.
@@ -373,21 +382,24 @@ Private Sub FinishAllSheets()
 ' ERROR POLICY
 '   Activating the first sheet is best effort (On Error Resume Next).
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-19
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.FinishAllSheets"
 
     Dim SheetNames              As Variant      'Names of the managed sheets
     Dim Index                   As Long         'Loop counter
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' APPLY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Turn alerts and screen updating off
         SetAlerts False
     'Set the tab color of each managed sheet that exists
@@ -410,9 +422,9 @@ End Sub
 Public Sub ActivateFirstSheet()
 
 '
-'------------------------------------------------------------------------------
-'                          ACTIVATE THE FIRST SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                           ACTIVATE THE FIRST SHEET
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Activates Cover, or Home in a workbook built before the cover (#611).
 '
@@ -438,13 +450,16 @@ Public Sub ActivateFirstSheet()
 '   The synchronization adds no sheet, so a workbook synchronized from an older one has no
 '   cover until it is built again.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-19
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ACTIVATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Activate the cover, or Home without it
         If SheetExists(SH_COVER) Then
             GetSheet(SH_COVER).Activate
@@ -457,9 +472,9 @@ End Sub
 Public Sub ResetParameters()
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                             RESET THE PARAMETERS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Rewrites the P_* sheets and the settings of Control with the delivered values.
 '
@@ -486,20 +501,23 @@ Public Sub ResetParameters()
 ' NOTES
 '   ResetParametersAsked of M_Main calls RestoreParameters and shows the note.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-18
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.ResetParameters"
 
     Dim RestoreNote             As String       'Note of the restore, not shown here
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RUN THE RESET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Restore the delivered values
         RestoreNote = RestoreParameters()
 
@@ -508,9 +526,9 @@ End Sub
 Public Function RestoreParameters() As String
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                 RESTORE THE DELIVERED PARAMETERS AND SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Rewrites the P_* sheets and the settings of Control with the delivered values and
 '   keeps the reporting currency.
@@ -540,13 +558,16 @@ Public Function RestoreParameters() As String
 '   REPORTING_CCY is a choice of the run, which the comparison with Delivered leaves out,
 '   so it stays; the currency table is a parameter table of P_General and is restored.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-18
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.RestoreParameters"
 
     Dim RestoreNote             As String       'Note of the restore
@@ -554,9 +575,9 @@ Public Function RestoreParameters() As String
     Dim ErrorSource             As String       'Captured error source
     Dim ErrorDescription        As String       'Captured error description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RUN THE RESTORE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Open the write window
         BeginWrite
     'Rewrite the parameters and the settings with alerts off and keep the error, if any
@@ -567,9 +588,9 @@ Public Function RestoreParameters() As String
         ErrorSource = Err.Source
         ErrorDescription = Err.Description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESTORE AND RAISE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Turn alerts back on
         SetAlerts True
     'Restore normal error handling
@@ -577,7 +598,7 @@ Public Function RestoreParameters() As String
     'Close the write window
         EndWrite
     'Raise the error of the run again
-        If ErrorNumber <> 0 Then Err.Raise ErrorNumber, ErrorSource, ErrorDescription
+        If ErrorNumber <> 0 Then Err.Raise ErrorNumber, ErrorSource, ErrorDescription 'style-ignore: RaiseSource
     'Return the note
         RestoreParameters = RestoreNote
 
@@ -586,9 +607,9 @@ End Function
 Private Sub RestoreDelivered(ByRef note As String)
 
 '
-'------------------------------------------------------------------------------
-'                    WRITE THE DELIVERED PARAMETERS AND SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                  WRITE THE DELIVERED PARAMETERS AND SETTINGS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Rewrites the P_* sheets and Control as the build writes them and writes the reporting
 '   currency and the identity of the cover back.
@@ -621,13 +642,16 @@ Private Sub RestoreDelivered(ByRef note As String)
 '   ClearCells leaves the buttons and the validation rules of Control, as on the P_*
 '   sheets.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-19
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.RestoreDelivered"
 
     Dim ControlSheet            As Object       'Control sheet
@@ -637,9 +661,9 @@ Private Sub RestoreDelivered(ByRef note As String)
     Dim KeptIdentity(0 To 1)    As Variant      'Identity values before the restore
     Dim Index                   As Long         'Loop counter
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ THE REPORTING CURRENCY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Read the reporting currency typed on Control, if the row is there
         Set ControlSheet = GetSheet(SH_CONTROL)
         Set KeyCell = TableKeyCell(ControlSheet, "SETTINGS", "REPORTING_CCY")
@@ -651,18 +675,18 @@ Private Sub RestoreDelivered(ByRef note As String)
             If Not KeyCell Is Nothing Then KeptIdentity(Index) = KeyCell.Offset(0, 1).Value
         Next Index
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE THE DELIVERED VALUES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Rewrite the P_* sheets, the currency table included
         WriteParameters
     'Rewrite Control with the delivered settings
         ClearCells ControlSheet
         BuildControl
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' KEEP THE REPORTING CURRENCY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the reporting currency back when the delivered currency table lists it
         If Len(KeptCurrency) > 0 Then
             If TableKeyCell(GetSheet(SH_P_GENERAL), "CURRENCIES", KeptCurrency) Is Nothing Then
@@ -675,18 +699,22 @@ Private Sub RestoreDelivered(ByRef note As String)
     'Write the identity of the cover back
         For Index = 0 To 1
             If Not IsEmpty(KeptIdentity(Index)) Then
-                TableKeyCell(ControlSheet, TAG_IDENTITY, CStr(IdentityKeys(Index))).Offset(0, 1).Value = KeptIdentity(Index)
+                TableKeyCell(ControlSheet, TAG_IDENTITY, CStr(IdentityKeys(Index))).Offset(0, 1).Value = _
+                    KeptIdentity(Index)
             End If
         Next Index
+    'Release the object references
+        Set ControlSheet = Nothing
+        Set KeyCell = Nothing
 
 End Sub
 
 Private Function TableKeyCell(ByVal ws As Object, ByVal tag As String, ByVal key As String) As Object
 
 '
-'------------------------------------------------------------------------------
-'                        FIND THE KEY CELL OF A TABLE ROW
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                       FIND THE KEY CELL OF A TABLE ROW
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the first cell of the data row of a tagged table whose key is key.
 '
@@ -719,21 +747,24 @@ Private Function TableKeyCell(ByVal ws As Object, ByVal tag As String, ByVal key
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-18
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.TableKeyCell"
 
     Dim RowIndex                As Long         'Row being tested
     Dim KeyText                 As String       'Key of the row being tested
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FIND THE ROW
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Assume the key is absent and find the tag
         Set TableKeyCell = Nothing
         RowIndex = FindTagRow(ws, tag)
@@ -755,9 +786,9 @@ End Function
 Public Sub LoadSampleData()
 
 '
-'------------------------------------------------------------------------------
-'                          LOAD THE SAMPLE PORTFOLIO
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                           LOAD THE SAMPLE PORTFOLIO
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Rewrites the In_* sheets with the synthetic sample portfolio.
 '
@@ -782,18 +813,21 @@ Public Sub LoadSampleData()
 ' NOTES
 '   Clearing an input sheet keeps the data validation of its input cells (#348).
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.LoadSampleData"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' LOAD
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Rebuild the input sheets and write the sample records
         RebuildInputSheets True
 
@@ -802,9 +836,9 @@ End Sub
 Public Sub ClearInputData()
 
 '
-'------------------------------------------------------------------------------
-'                          EMPTY THE INPUT SHEETS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                            EMPTY THE INPUT SHEETS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Empties the data rows of the In_* sheets, as in a workbook without a portfolio.
 '
@@ -834,18 +868,21 @@ Public Sub ClearInputData()
 '   The outputs are not touched here: M_Main.ClearInputs empties them in the same
 '   command.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.ClearInputData"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CLEAR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Rebuild the input sheets and write no record
         RebuildInputSheets False
 
@@ -854,9 +891,9 @@ End Sub
 Public Sub ClearTestActuals()
 
 '
-'------------------------------------------------------------------------------
-'                  WRITE TEST_EXPECTED AGAIN WITHOUT A COMPARISON
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                WRITE TEST_EXPECTED AGAIN WITHOUT A COMPARISON
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes the Test_Expected sheet as a new workbook has it: the expected values,
 '   without the Actual, AbsDiff and Status of a regression test or its result line.
@@ -887,22 +924,25 @@ Public Sub ClearTestActuals()
 '   The expected values are those of the sample portfolio, delivered with the
 '   workbook; they hold no data of the portfolio in the input sheets.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-19
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.ClearTestActuals"
 
     Dim ErrorNumber             As Long         'Captured error number
     Dim ErrorSource             As String       'Captured error source
     Dim ErrorDescription        As String       'Captured error description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE THE SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Open the write window
         BeginWrite
     'Write the sheet with alerts off
@@ -913,9 +953,9 @@ Public Sub ClearTestActuals()
         ErrorSource = Err.Source
         ErrorDescription = Err.Description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESTORE AND RAISE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Turn alerts back on
         SetAlerts True
     'Restore normal error handling
@@ -923,22 +963,29 @@ Public Sub ClearTestActuals()
     'Close the write window
         EndWrite
     'Raise the error of the write again
-        If ErrorNumber <> 0 Then Err.Raise ErrorNumber, ErrorSource, ErrorDescription
+        If ErrorNumber <> 0 Then Err.Raise ErrorNumber, ErrorSource, ErrorDescription 'style-ignore: RaiseSource
 
 End Sub
 
 Private Sub RebuildInputSheets(ByVal withSample As Boolean)
 
 '
-'------------------------------------------------------------------------------
-'                          REBUILD THE INPUT SHEETS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                           REBUILD THE INPUT SHEETS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Rebuilds the In_* sheets, empty or with the sample portfolio.
+'
+' WHY THIS EXISTS
+'   LoadSampleData and ClearInputData rebuild the same sheets; they differ only in the
+'   sample records.
 '
 ' INPUTS
 '   withSample
 '     True writes the sample records, False leaves the input rows empty.
+'
+' RETURNS
+'   Nothing
 '
 ' BEHAVIOR
 '   Opens a write window and turns alerts off. Rebuilds the input sheets and, when that
@@ -949,22 +996,31 @@ Private Sub RebuildInputSheets(ByVal withSample As Boolean)
 '   The error is captured, alerts are turned on and the write window is closed, then the
 '   same number, source and description are raised again.
 '
+' DEPENDENCIES
+'   SetAlerts, BuildInputSheets, WriteSampleData; BeginWrite, EndWrite (CORE_Sheet).
+'
+' NOTES
+'   None
+'
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.RebuildInputSheets"
 
     Dim ErrorNumber             As Long         'Captured error number
     Dim ErrorSource             As String       'Captured error source
     Dim ErrorDescription        As String       'Captured error description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RUN THE REBUILD
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Open the write window
         BeginWrite
     'Rebuild the input sheets with alerts off, then write the samples when asked and no error was raised
@@ -976,9 +1032,9 @@ Private Sub RebuildInputSheets(ByVal withSample As Boolean)
         ErrorSource = Err.Source
         ErrorDescription = Err.Description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESTORE AND RAISE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Turn alerts back on
         SetAlerts True
     'Restore normal error handling
@@ -986,24 +1042,24 @@ Private Sub RebuildInputSheets(ByVal withSample As Boolean)
     'Close the write window
         EndWrite
     'Raise the error of the run again
-        If ErrorNumber <> 0 Then Err.Raise ErrorNumber, ErrorSource, ErrorDescription
+        If ErrorNumber <> 0 Then Err.Raise ErrorNumber, ErrorSource, ErrorDescription 'style-ignore: RaiseSource
 
 End Sub
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
-'                                SHEET HELPERS
+'                                 SHEET HELPERS
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Private Sub SetAlerts(ByVal enabled As Boolean)
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                        SET ALERTS AND SCREEN UPDATING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Turns Excel alerts, screen updating and printer communication on or off together.
 '
@@ -1019,13 +1075,16 @@ Private Sub SetAlerts(ByVal enabled As Boolean)
 ' ERROR POLICY
 '   Errors are ignored (On Error Resume Next): a host without a property skips it.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SET THE STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Ignore a host that lacks a property
         On Error Resume Next
     'Set alerts and screen updating
@@ -1042,9 +1101,9 @@ End Sub
 Private Sub ClearCells(ByVal ws As Object)
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                          CLEAR THE CELLS OF A SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Clears the contents and the formats of every cell of a sheet.
 '
@@ -1056,13 +1115,16 @@ Private Sub ClearCells(ByVal ws As Object)
 '   ws
 '     Sheet to empty
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CLEAR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Clear the contents and then the formats
         ws.Cells.ClearContents
         ws.Cells.ClearFormats
@@ -1072,9 +1134,9 @@ End Sub
 Private Sub EnsureSheet(ByVal sheetName As String)
 
 '
-'------------------------------------------------------------------------------
-'                            ENSURE A SHEET EXISTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                             ENSURE A SHEET EXISTS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Makes sure a worksheet with the given name exists: an existing one is cleared, a missing
 '   one is added.
@@ -1089,21 +1151,24 @@ Private Sub EnsureSheet(ByVal sheetName As String)
 ' ERROR POLICY
 '   None handled here: an error from the host is raised.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.EnsureSheet"
 
     Dim NewSheet                As Object       'Worksheet that is added
     Dim Book                    As Object       'This workbook
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ENSURE THE SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Refer to this workbook
         Set Book = ThisWorkbook
     'Clear the sheet when it exists, otherwise add it after the last sheet and name it
@@ -1113,15 +1178,18 @@ Private Sub EnsureSheet(ByVal sheetName As String)
             Set NewSheet = Book.Worksheets.Add(After:=Book.Worksheets(Book.Worksheets.Count))
             NewSheet.Name = sheetName
         End If
+    'Release the object references
+        Set NewSheet = Nothing
+        Set Book = Nothing
 
 End Sub
 
 Private Function IsManaged(ByVal sheetName As String) As Boolean
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                           TEST FOR A MANAGED SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns True when a sheet name is in the list of managed sheets.
 '
@@ -1132,21 +1200,24 @@ Private Function IsManaged(ByVal sheetName As String) As Boolean
 ' RETURNS
 '   True when the name is in the list returned by ManagedSheets, otherwise False.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.IsManaged"
 
     Dim SheetNames              As Variant      'Names of the managed sheets
     Dim Index                   As Long         'Loop counter
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SEARCH THE LIST
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Read the managed sheet names
         SheetNames = ManagedSheets()
     'Assume the sheet is not managed
@@ -1164,12 +1235,21 @@ End Function
 Private Sub RemoveDefaultSheets()
 
 '
-'------------------------------------------------------------------------------
-'                       DELETE THE BLANK DEFAULT SHEETS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                        DELETE THE BLANK DEFAULT SHEETS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Deletes the blank worksheets that are not part of the layout, such as the default Sheet1
 '   of a new workbook.
+'
+' WHY THIS EXISTS
+'   A new workbook starts with a default sheet that is not part of the layout.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
 '
 ' BEHAVIOR
 '   Walks the worksheets from the last to the first. A sheet that is not managed and has A1,
@@ -1178,21 +1258,30 @@ Private Sub RemoveDefaultSheets()
 ' ERROR POLICY
 '   A sheet that cannot be deleted is skipped (On Error Resume Next).
 '
+' DEPENDENCIES
+'   IsManaged; IsBlank (CORE_Util); LAYOUT_FIRST_COL (CORE_Config).
+'
+' NOTES
+'   None
+'
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.RemoveDefaultSheets"
 
     Dim Index                   As Long         'Loop counter
     Dim CurrentSheet            As Object       'Worksheet being tested
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DELETE BLANK SHEETS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Walk the worksheets from the last to the first and delete the blank ones that are not managed
         For Index = ThisWorkbook.Worksheets.Count To 1 Step -1
             Set CurrentSheet = ThisWorkbook.Worksheets(Index)
@@ -1206,6 +1295,8 @@ Private Sub RemoveDefaultSheets()
                 End If
             End If
         Next Index
+    'Release the object reference
+        Set CurrentSheet = Nothing
 
 End Sub
 
@@ -1215,9 +1306,9 @@ Private Sub ApplyFrame( _
     ByVal subtitle As String, _
     ByVal lastCol As Long)
 '
-'------------------------------------------------------------------------------
-'                            APPLY THE SHEET FRAME
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                             APPLY THE SHEET FRAME
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes and formats the frame shared by every sheet: brand bar, title bar, subtitle and
 '   spacer rows, with the page setup and the tab color.
@@ -1266,21 +1357,24 @@ Private Sub ApplyFrame( _
 '   Control, Test_Expected and the P_* sheets, the rows down to the table header on the
 '   Import_* sheets, $1:$5 on the others.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE THE TEXTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the product name, the sheet title and the subtitle
         ws.Cells(1, LAYOUT_FIRST_COL).Value = APP_NAME
         ws.Cells(2, LAYOUT_FIRST_COL).Value = SheetTitle(title)
         ws.Cells(LAYOUT_SUBTITLE_ROW, LAYOUT_FIRST_COL).Value = subtitle
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FORMAT THE FRAME
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Ignore formatting errors from here to the end of the formatting
         On Error Resume Next
     'Set the sheet font and center the cells vertically
@@ -1347,9 +1441,9 @@ Private Sub ApplyFrame( _
     'Restore normal error handling
         On Error GoTo 0
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SET PRINT AREA AND TAB COLOR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Extend the print area to the frame
         ExtendPrintArea ws, 4, lastCol
     'Set the tab color of the sheet
@@ -1360,9 +1454,9 @@ End Sub
 Private Function SheetTitle(ByVal sheetName As String) As String
 
 '
-'------------------------------------------------------------------------------
-'                         RETURN THE TITLE OF A SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                          RETURN THE TITLE OF A SHEET
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the text of the title bar for a sheet name; a sheet without a title in the list
 '   keeps its name.
@@ -1389,13 +1483,16 @@ Private Function SheetTitle(ByVal sheetName As String) As String
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Look up the title; keep the name when there is none
         Select Case sheetName
             Case SH_IN_DELTA
@@ -1461,9 +1558,9 @@ End Function
 Private Sub ApplyTabColor(ByVal ws As Object)
 
 '
-'------------------------------------------------------------------------------
-'                              SET THE TAB COLOR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                               SET THE TAB COLOR
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Sets the tab color of a sheet by its role (RoleColor).
 '
@@ -1482,13 +1579,16 @@ Private Sub ApplyTabColor(ByVal ws As Object)
 ' ERROR POLICY
 '   A host that rejects the property is ignored (On Error Resume Next).
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SET THE TAB COLOR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Set the color of the role of the sheet; ignore a host that rejects it
         On Error Resume Next
         ws.Tab.Color = RoleColor(ws.Name)
@@ -1499,9 +1599,9 @@ End Sub
 Private Function RoleColor(ByVal sheetName As String) As Long
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                        RETURN THE TAB COLOR OF A ROLE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the tab color of a sheet's role, chosen from the sheet name.
 '
@@ -1514,13 +1614,16 @@ Private Function RoleColor(ByVal sheetName As String) As Long
 '   Results, Log and the Out_* sheets, TAB_STAGING for the Import_* sheets, TAB_INPUT for
 '   every other sheet.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-19
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Choose the color by the name of the sheet
         Select Case True
             Case sheetName = SH_README, sheetName = SH_HOME, sheetName = SH_COVER
@@ -1538,19 +1641,19 @@ Private Function RoleColor(ByVal sheetName As String) As Long
 End Function
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
-'                                TABLE HELPERS
+'                                 TABLE HELPERS
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Private Sub PutRow(ByVal ws As Object, ByVal r As Long, ByVal values As Variant)
 
 '
-'------------------------------------------------------------------------------
-'                            WRITE A ROW OF VALUES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                             WRITE A ROW OF VALUES
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes a list of values into one row of the table area, from the first table column (C).
 '
@@ -1571,21 +1674,24 @@ Private Sub PutRow(ByVal ws As Object, ByVal r As Long, ByVal values As Variant)
 ' BEHAVIOR
 '   A non-empty text value gets the Text number format ("@") before it is written.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-12
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.PutRow"
 
     Dim Index                   As Long         'Position in the array
     Dim ColumnIndex             As Long         'Table column being written
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE THE VALUES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Start before the first table column
         ColumnIndex = 0
     'Write each value; give a non-empty text the Text format first
@@ -1602,9 +1708,9 @@ End Sub
 Private Sub PutSample(ByVal ws As Object, ByVal n As Long, ByVal values As Variant)
 
 '
-'------------------------------------------------------------------------------
-'                            WRITE A SAMPLE RECORD
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                             WRITE A SAMPLE RECORD
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes input record n (1-based) of an input sheet.
 '
@@ -1618,13 +1724,16 @@ Private Sub PutSample(ByVal ws As Object, ByVal n As Long, ByVal values As Varia
 '   values
 '     Array of the values, in column order
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE THE RECORD
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the values in the row of the record
         PutRow ws, LAYOUT_HEADER_ROW + n, values
 
@@ -1633,9 +1742,9 @@ End Sub
 Private Sub SetWidths(ByVal ws As Object, ByVal widths As Variant)
 
 '
-'------------------------------------------------------------------------------
-'                            SET THE COLUMN WIDTHS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                             SET THE COLUMN WIDTHS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Sets the widths of the table columns of a sheet from a list, starting at the first table
 '   column (C).
@@ -1650,21 +1759,24 @@ Private Sub SetWidths(ByVal ws As Object, ByVal widths As Variant)
 ' ERROR POLICY
 '   Errors are ignored (On Error Resume Next).
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.SetWidths"
 
     Dim Index                   As Long         'Position in the array
     Dim ColumnIndex             As Long         'Table column being sized
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SET THE WIDTHS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Ignore formatting errors
         On Error Resume Next
     'Start before the first table column
@@ -1685,9 +1797,9 @@ Private Sub WriteSectionHeading( _
     ByVal text As String, _
     ByVal nCols As Long)
 '
-'------------------------------------------------------------------------------
-'                           WRITE A SECTION HEADING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                            WRITE A SECTION HEADING
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes a section heading in the first table column of a row: navy bold text over a
 '   medium navy rule.
@@ -1712,13 +1824,16 @@ Private Sub WriteSectionHeading( _
 ' ERROR POLICY
 '   The text write raises normally; the formatting ignores errors (On Error Resume Next).
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE THE HEADING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the text
         TableCell(ws, r, 1).Value = text
     'Ignore formatting errors
@@ -1749,9 +1864,9 @@ Private Function PutTable( _
     ByVal title As String, _
     ByVal headers As Variant) As Long
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                         WRITE A TAGGED TABLE HEADING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes the heading of a tagged parameter table: a section heading "[TAG] title" that the
 '   engine reads, then a navy header row.
@@ -1775,20 +1890,23 @@ Private Function PutTable( _
 ' RETURNS
 '   The first data row, which is two rows below the heading.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.PutTable"
 
     Dim ColumnCount             As Long         'Number of columns of the table
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE THE HEADING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Count the columns from the captions
         ColumnCount = UBound(headers) - LBound(headers) + 1
     'Write the section heading and the header row
@@ -1802,9 +1920,9 @@ End Function
 Private Sub MarkDuplicateKeys(ByVal ws As Object, ByVal r1 As Long, ByVal r2 As Long)
 
 '
-'------------------------------------------------------------------------------
-'                           HIGHLIGHT REPEATED KEYS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                            HIGHLIGHT REPEATED KEYS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Highlights a key that repeats in the first column of a Key | Value table, which the run
 '   ignores with a warning (#350).
@@ -1845,13 +1963,16 @@ Private Sub MarkDuplicateKeys(ByVal ws As Object, ByVal r1 As Long, ByVal r2 As 
 '   protected for the interface only, even from a macro, so the sheet is opened for the rule and
 '   protected again.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-28
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.MarkDuplicateKeys"
 
     Dim KeyRange                As Object       'Key cells and the row below
@@ -1861,9 +1982,9 @@ Private Sub MarkDuplicateKeys(ByVal ws As Object, ByVal r1 As Long, ByVal r2 As 
     Dim EnglishFormula          As String       'Rule formula in English
     Dim WasLifted               As Boolean      'True when the sheet was protected and is open for the rule
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ADD THE RULE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Ignore errors from the host
         On Error Resume Next
     'Open a protected sheet: a macro cannot add a conditional format to one protected for the interface only
@@ -1888,15 +2009,18 @@ Private Sub MarkDuplicateKeys(ByVal ws As Object, ByVal r1 As Long, ByVal r2 As 
         If WasLifted Then RestoreSheetProtection ws
     'Restore normal error handling
         On Error GoTo 0
+    'Release the object references
+        Set KeyRange = Nothing
+        Set FormatRule = Nothing
 
 End Sub
 
 Private Function LocalFormula(ByVal ws As Object, ByVal english As String) As String
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                    TRANSLATE A FORMULA TO THE LOCAL EXCEL
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns a formula in the language and separators of the running Excel.
 '
@@ -1917,21 +2041,24 @@ Private Function LocalFormula(ByVal ws As Object, ByVal english As String) As St
 ' ERROR POLICY
 '   Errors are ignored (On Error Resume Next).
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.LocalFormula"
 
     Dim ScratchCell             As Object       'Cell BH1, used to translate the formula
     Dim UsedArea                As Object       'Used range, read to reset it after the scratch cell
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' TRANSLATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Ignore errors from the host
         On Error Resume Next
     'Write the English form, read the local form and clear the cell. The cell is not the last one
@@ -1947,6 +2074,9 @@ Private Function LocalFormula(ByVal ws As Object, ByVal english As String) As St
         On Error GoTo 0
     'Fall back to the English form when there is no local form
         If LocalFormula = vbNullString Then LocalFormula = english
+    'Release the object references
+        Set ScratchCell = Nothing
+        Set UsedArea = Nothing
 
 End Function
 
@@ -1960,9 +2090,9 @@ Private Sub FormatParamRows( _
     ByVal pctCols As String, _
     Optional ByVal keyTable As Boolean = False)
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                     FORMAT THE ROWS OF A PARAMETER TABLE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Formats the data rows of a parameter table: the editable columns in the input fill,
 '   percentages where the column (or, in Key | Value tables, the key) denotes a rate.
@@ -2014,22 +2144,25 @@ Private Sub FormatParamRows( _
 ' NOTES
 '   The editable cells stay editable on a protected sheet (#349).
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.FormatParamRows"
 
     Dim RowIndex                As Long         'Row being formatted
     Dim ColumnIndex             As Long         'Column being formatted
     Dim KeyName                 As String       'Upper-case key of the row
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FORMAT THE ROWS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Format the borders and the fonts of the data rows
         FormatDataRows ws, r1, r2, nCols, 0, "", False
     'Highlight repeated keys in a Key | Value table
@@ -2066,9 +2199,9 @@ End Sub
 Private Sub WrapColumn(ByVal ws As Object, ByVal r1 As Long, ByVal r2 As Long, ByVal k As Long)
 
 '
-'------------------------------------------------------------------------------
-'                    WRAP A COLUMN AND SET THE ROW HEIGHTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                     WRAP A COLUMN AND SET THE ROW HEIGHTS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Wraps column k of rows r1 to r2 and sets each row high enough for its lines.
 '
@@ -2097,22 +2230,25 @@ Private Sub WrapColumn(ByVal ws As Object, ByVal r1 As Long, ByVal r2 As Long, B
 ' ERROR POLICY
 '   Errors are ignored (On Error Resume Next).
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.WrapColumn"
 
     Dim RowIndex                As Long         'Row being sized
     Dim LineCount               As Long         'Lines the text needs
     Dim CharsPerLine            As Long         'Characters that fit in one line
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRAP THE COLUMN
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Ignore formatting errors
         On Error Resume Next
     'Turn the wrap on for the cells of the column
@@ -2132,9 +2268,9 @@ End Sub
 Private Function WrappedLines(ByVal text As String, ByVal perLine As Long) As Long
 
 '
-'------------------------------------------------------------------------------
-'                          COUNT THE LINES OF A TEXT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                           COUNT THE LINES OF A TEXT
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the lines that a text needs at perLine characters a line, breaking at spaces and
 '   after hyphens.
@@ -2166,13 +2302,16 @@ Private Function WrappedLines(ByVal text As String, ByVal perLine As Long) As Lo
 ' NOTES
 '   tests/test_template.py repeats this algorithm in Python to check the row heights.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.WrappedLines"
 
     Dim WordList                As Variant      'Words of the text
@@ -2183,9 +2322,9 @@ Private Function WrappedLines(ByVal text As String, ByVal perLine As Long) As Lo
     Dim GapChars                As Long         'Space before the word, 0 or 1
     Dim AfterHyphen             As Boolean      'True when the previous word ended with a hyphen
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PREPARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Start with one line
         WrappedLines = 1
     'Return one line when there is no width or no text
@@ -2194,9 +2333,9 @@ Private Function WrappedLines(ByVal text As String, ByVal perLine As Long) As Lo
         LineCount = 1
         WordList = Split(Replace(text, "-", "- "), " ")
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' COUNT THE LINES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Place each word on the current line or on a new one
         For Index = LBound(WordList) To UBound(WordList)
             CurrentWord = WordList(Index)
@@ -2220,28 +2359,28 @@ Private Function WrappedLines(ByVal text As String, ByVal perLine As Long) As Lo
             End If
         Next Index
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the line count
         WrappedLines = LineCount
 
 End Function
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
-'                         BUTTONS AND WINDOW SETTINGS
+'                          BUTTONS AND WINDOW SETTINGS
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Private Sub AddButtonRow(ByVal ws As Object)
 
 '
-'------------------------------------------------------------------------------
-'                        ADD THE BUTTON ROW OF A SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                         ADD THE BUTTON ROW OF A SHEET
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Adds the command buttons of a sheet as one row of rounded rectangles in its title bar,
 '   right-aligned to the bar and never over the title.
@@ -2279,13 +2418,16 @@ Private Sub AddButtonRow(ByVal ws As Object)
 ' NOTES
 '   Each button is 19.5 pt high. A button clips its caption rather than wrapping it.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-27
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.AddButtonRow"
 
     Dim ButtonDefs              As Variant      'Buttons of the sheet, or Empty
@@ -2300,9 +2442,9 @@ Private Sub AddButtonRow(ByVal ws As Object)
     Dim ButtonWidths()          As Double       'Width of each button
     Dim IsPrimary               As Boolean      'True for the button that runs the calculation
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PREPARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Read the buttons of the sheet
         ButtonDefs = SheetButtons(ws.Name)
     'Remove the buttons that are already on the sheet
@@ -2312,9 +2454,9 @@ Private Sub AddButtonRow(ByVal ws As Object)
     'Ignore formatting errors
         On Error Resume Next
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' MEASURE THE ROW
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Size each button from its caption and add the widths and the gaps
         ButtonCount = UBound(ButtonDefs) - LBound(ButtonDefs) + 1
         ReDim ButtonWidths(0 To ButtonCount - 1)
@@ -2335,9 +2477,9 @@ Private Sub AddButtonRow(ByVal ws As Object)
         ButtonLeft = BarRight - TotalWidth - 8
         If ButtonLeft < TitleEnd Then ButtonLeft = TitleEnd
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ADD THE BUTTONS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Add each button as a rounded rectangle with its caption, macro and style
         For Index = 0 To ButtonCount - 1
             Set Button = Nothing
@@ -2371,15 +2513,17 @@ Private Sub AddButtonRow(ByVal ws As Object)
         Next Index
     'Restore normal error handling
         On Error GoTo 0
+    'Release the object reference
+        Set Button = Nothing
 
 End Sub
 
 Public Function SheetButtons(ByVal sheetName As String) As Variant
 
 '
-'------------------------------------------------------------------------------
-'                        RETURN THE BUTTONS OF A SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                         RETURN THE BUTTONS OF A SHEET
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the buttons of a sheet as one Array(caption, macro) each, or Empty.
 '
@@ -2417,13 +2561,16 @@ Public Function SheetButtons(ByVal sheetName As String) As Variant
 '   The macros are RunFRTB, ClearOutputs and Test_RunRegression; on the staging sheets
 '   the import command of the kind, ValidateStaging and CommitStaging (#529).
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-17
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.SheetButtons"
 
     Dim RunItem                 As Variant      'Caption and macro of the run button
@@ -2431,9 +2578,9 @@ Public Function SheetButtons(ByVal sheetName As String) As Variant
     Dim TestItem                As Variant      'Caption and macro of the test button
     Dim HasTest                 As Boolean      'True when the workbook has the regression test
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DEFINE THE BUTTONS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Define the run, clear and test buttons
         RunItem = Array("Run FRTB-ASA", "RunFRTB")
         ClearItem = Array("Clear outputs", "ClearOutputs")
@@ -2441,9 +2588,9 @@ Public Function SheetButtons(ByVal sheetName As String) As Variant
     'Leave the test button out of a production workbook, which has no test modules
         HasTest = RegressionTestAvailable()
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Choose the list of buttons by the name of the sheet
         Select Case True
             Case sheetName = SH_CONTROL And HasTest
@@ -2485,9 +2632,9 @@ End Function
 Private Sub RemoveButtons(ByVal ws As Object)
 
 '
-'------------------------------------------------------------------------------
-'                        REMOVE THE BUTTONS OF A SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                         REMOVE THE BUTTONS OF A SHEET
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Deletes the buttons of a sheet: the shapes named btn_, and any form-control button
 '   that an older build left.
@@ -2499,18 +2646,21 @@ Private Sub RemoveButtons(ByVal ws As Object)
 ' ERROR POLICY
 '   Errors are ignored (On Error Resume Next).
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-27
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Dim ShapeIndex              As Long         'Shape being tested, counted down
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REMOVE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Delete the button shapes and any form-control button; ignore a host that refuses
         On Error Resume Next
         For ShapeIndex = ws.Shapes.Count To 1 Step -1
@@ -2524,9 +2674,9 @@ End Sub
 Private Sub ApplyWindowSettings()
 
 '
-'------------------------------------------------------------------------------
-'                          APPLY THE WINDOW SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                           APPLY THE WINDOW SETTINGS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Hides the gridlines and freezes the panes below the table header on every managed sheet,
 '   with columns A and B frozen and no other, so the navigation bar stays in view.
@@ -2562,30 +2712,33 @@ Private Sub ApplyWindowSettings()
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-19
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.ApplyWindowSettings"
 
     Dim SheetNames              As Variant      'Names of the managed sheets
     Dim Index                   As Long         'Loop counter
     Dim CurrentSheet            As Object       'Sheet being set up
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PREPARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Read the managed sheet names
         SheetNames = ManagedSheets()
     'Ignore errors from the host
         On Error Resume Next
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SET UP THE SHEETS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Activate each sheet, hide the gridlines and freeze the panes chosen by the kind of sheet
         For Index = LBound(SheetNames) To UBound(SheetNames)
             Set CurrentSheet = ThisWorkbook.Worksheets(CStr(SheetNames(Index)))
@@ -2595,7 +2748,8 @@ Private Sub ApplyWindowSettings()
             Application.ActiveWindow.DisplayHeadings = (CurrentSheet.Name <> SH_COVER)
             If CurrentSheet.Name = SH_COVER Then
                 'No panes: the cover has no table to keep in view
-            ElseIf Left$(CurrentSheet.Name, 3) = "In_" Or Left$(CurrentSheet.Name, 4) = "Out_" Or CurrentSheet.Name = SH_LOG Then
+            ElseIf Left$(CurrentSheet.Name, 3) = "In_" Or Left$(CurrentSheet.Name, 4) = "Out_" Or _
+                CurrentSheet.Name = SH_LOG Then
                 CurrentSheet.Cells(LAYOUT_FIRST_DATA_ROW, LAYOUT_FIRST_COL).Select
                 Application.ActiveWindow.FreezePanes = True
             ElseIf CurrentSheet.Name = SH_RESULTS Then
@@ -2616,23 +2770,25 @@ Private Sub ApplyWindowSettings()
         Next Index
     'Restore normal error handling
         On Error GoTo 0
+    'Release the object reference
+        Set CurrentSheet = Nothing
 
 End Sub
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 '                                 README SHEET
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Private Sub BuildReadme()
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                            BUILD THE README SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes the README sheet: the frame and three guide blocks, "How to use", "Input
 '   conventions" and "Sheet map".
@@ -2662,21 +2818,24 @@ Private Sub BuildReadme()
 '   The subtitle names the version and states that the results are not validated for
 '   regulatory use.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-12
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.BuildReadme"
 
     Dim ReadmeSheet             As Object       'README sheet
     Dim RowIndex                As Long         'Row being written
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE THE FRAME
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Locate the README sheet
         Set ReadmeSheet = GetSheet(SH_README)
     'Write the frame and set the column widths
@@ -2684,9 +2843,9 @@ Private Sub BuildReadme()
             ": results are not validated for regulatory use.", 4
         SetWidths ReadmeSheet, Array(55, 150)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE THE GUIDE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the "How to use" block
         RowIndex = 5
         WriteSectionHeading ReadmeSheet, RowIndex, "How to use", 2
@@ -2719,15 +2878,17 @@ Private Sub BuildReadme()
             "Tab colors", "Navy: Cover, Home and README. Gold: inputs and parameters (Control, In_*, P_*); parameter codes in column C are read by the engine, and only cream cells are meant to be changed. Blue: outputs (Results, Out_*, Log). Green: Test_Expected."))
     'Give the first row of text the height Home has, whatever it wraps to
         ReadmeSheet.Rows(LAYOUT_FIRST_DATA_ROW).RowHeight = LAYOUT_LEAD_ROW_HEIGHT
+    'Release the object reference
+        Set ReadmeSheet = Nothing
 
 End Sub
 
 Private Function WriteGuideRows(ByVal ws As Object, ByVal r As Long, ByVal pairs As Variant) As Long
 
 '
-'------------------------------------------------------------------------------
-'                       WRITE THE GUIDE ROWS OF A BLOCK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                        WRITE THE GUIDE ROWS OF A BLOCK
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes two-column guide rows (label | text) with dashed inner borders and a thin outer
 '   border.
@@ -2762,21 +2923,24 @@ Private Function WriteGuideRows(ByVal ws As Object, ByVal r As Long, ByVal pairs
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.WriteGuideRows"
 
     Dim Index                   As Long         'Position in the array
     Dim FirstRow                As Long         'First row of the block
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE THE ROWS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Remember the first row of the block
         FirstRow = r
     'Write each label and text pair in its row
@@ -2786,9 +2950,9 @@ Private Function WriteGuideRows(ByVal ws As Object, ByVal r As Long, ByVal pairs
             r = r + 1
         Next Index
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FORMAT THE BLOCK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Ignore formatting errors
         On Error Resume Next
     'Wrap the text of the block
@@ -2814,20 +2978,20 @@ Private Function WriteGuideRows(ByVal ws As Object, ByVal r As Long, ByVal pairs
     'Extend the print area to the block
         ExtendPrintArea ws, r - 1, LAYOUT_FIRST_COL + 1
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the row after the block
         WriteGuideRows = r
 
 End Function
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 '                              COVER SHEET (#611)
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Private Sub BuildCover()
@@ -2930,7 +3094,8 @@ Private Sub BuildCover()
         CoverSheet.Rows(84).RowHeight = 12
     'Print the cover on one landscape page, centered
         With CoverSheet.PageSetup
-            .PrintArea = CoverSheet.Range(CoverSheet.Cells(1, 1), CoverSheet.Cells(COVER_LAST_ROW, COVER_LAST_COLUMN)).Address
+            .PrintArea = CoverSheet.Range(CoverSheet.Cells(1, 1), _
+                CoverSheet.Cells(COVER_LAST_ROW, COVER_LAST_COLUMN)).Address
             .PrintTitleRows = vbNullString
             .Orientation = 2  'xlLandscape
             .PaperSize = 9  'xlPaperA4
@@ -3086,9 +3251,9 @@ End Sub
 Private Sub PaintCoverMosaic(ByVal coverSheet As Object)
 
 '
-'------------------------------------------------------------------------------
-'                           PAINT THE COVER MOSAIC
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                            PAINT THE COVER MOSAIC
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Fills each cell of the cover mosaic that has a fill with the color CoverMosaicFills
 '   gives it.
@@ -3116,13 +3281,21 @@ Private Sub PaintCoverMosaic(ByVal coverSheet As Object)
 ' DEPENDENCIES
 '   CoverMosaicFills; the COVER_* constants of this module.
 '
+' NOTES
+'   None
+'
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-19
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Setup.PaintCoverMosaic"
+
     Dim Fills                   As Variant      'Color of each cell of the mosaic, -1 for none
     Dim Painted()               As Boolean      'True for a cell already filled
     Dim Fill                    As Long         'Color of the rectangle
@@ -3134,9 +3307,9 @@ Private Sub PaintCoverMosaic(ByVal coverSheet As Object)
     Dim Lower                   As Long         'Row within the rectangle
     Dim SameRow                 As Boolean      'True when the next row of the rectangle has its color
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FILL THE RECTANGLES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Compute the colors
         Fills = CoverMosaicFills()
         ReDim Painted(0 To COVER_ROWS - 1, 0 To COVER_COLUMNS - 1)
@@ -3149,7 +3322,8 @@ Private Sub PaintCoverMosaic(ByVal coverSheet As Object)
                     Fill = Fills(RowIndex, ColumnIndex)
                     Wide = 1
                     Do While ColumnIndex + Wide < COVER_COLUMNS
-                        If Painted(RowIndex, ColumnIndex + Wide) Or Fills(RowIndex, ColumnIndex + Wide) <> Fill Then Exit Do
+                        If Painted(RowIndex, ColumnIndex + Wide) Or _
+                            Fills(RowIndex, ColumnIndex + Wide) <> Fill Then Exit Do
                         Wide = Wide + 1
                     Loop
                     Tall = 1
@@ -3171,7 +3345,8 @@ Private Sub PaintCoverMosaic(ByVal coverSheet As Object)
                         Next Offset
                     Next Lower
                     If Fill >= 0 Then
-                        coverSheet.Range(coverSheet.Cells(COVER_FIRST_ROW + RowIndex, COVER_FIRST_COLUMN + ColumnIndex), _
+                        coverSheet.Range( _
+                            coverSheet.Cells(COVER_FIRST_ROW + RowIndex, COVER_FIRST_COLUMN + ColumnIndex), _
                             coverSheet.Cells(COVER_FIRST_ROW + RowIndex + Tall - 1, _
                             COVER_FIRST_COLUMN + ColumnIndex + Wide - 1)).Interior.Color = Fill
                     End If
@@ -3186,9 +3361,9 @@ End Sub
 Private Function CoverKeyValue(ByVal sheetName As String, ByVal key As String) As String
 
 '
-'------------------------------------------------------------------------------
-'                     RETURN THE FORMULA OF A VALUE BY ITS KEY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                   RETURN THE FORMULA OF A VALUE BY ITS KEY
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the part of a formula that reads the value of a key: the cell to the right of
 '   the key, found in the key column of the sheet.
@@ -3207,13 +3382,16 @@ Private Function CoverKeyValue(ByVal sheetName As String, ByVal key As String) A
 ' NOTES
 '   The key column is LAYOUT_FIRST_COL on both sheets, and the value column is the next.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-19
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Join the lookup of the key column and of the value column
         CoverKeyValue = "INDEX('" & sheetName & "'!$" & Chr$(64 + LAYOUT_FIRST_COL + 1) & ":$" & _
             Chr$(64 + LAYOUT_FIRST_COL + 1) & ",MATCH(""" & key & """,'" & sheetName & "'!$" & _
@@ -3279,9 +3457,9 @@ End Function
 Private Function CoverMosaicFills() As Variant
 
 '
-'------------------------------------------------------------------------------
-'                          RETURN THE FILLS OF THE MOSAIC
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                        RETURN THE FILLS OF THE MOSAIC
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the fill of each cell of the cover mosaic, drawn from a fixed seed.
 '
@@ -3320,13 +3498,16 @@ Private Function CoverMosaicFills() As Variant
 '   that uses more than its palette holds, those of the other sheets included. Every
 '   product stays within a Long: the largest, in CoverSmooth, is below 2.5E8.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-19
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.CoverMosaicFills"
 
     Dim Ramp                    As Variant      'Steps of the ramp, as RRGGBB
@@ -3352,9 +3533,9 @@ Private Function CoverMosaicFills() As Variant
     Dim RowIndex                As Long         'Row of the mosaic
     Dim ColumnIndex             As Long         'Column of the mosaic
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PREPARE THE SHADES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Place the shades on the ramp, closer together near white, and give each its color
         Ramp = Array("FFFFFF", "DCE3EA", "BCC9D5", "9CAFC0", "7D95AB", "5F7C98", "45678A", "2F5579", "1F486F")
         ReDim Positions(0 To COVER_SHADES - 1)
@@ -3373,9 +3554,9 @@ Private Function CoverMosaicFills() As Variant
         Next Level
         Colors(0) = -1
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DRAW THE TILES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Prepare the arrays and the generator
         Across = (COVER_COLUMNS + COVER_TILE_COLUMNS - 1) \ COVER_TILE_COLUMNS
         Down = (COVER_ROWS + COVER_TILE_ROWS - 1) \ COVER_TILE_ROWS
@@ -3393,12 +3574,13 @@ Private Function CoverMosaicFills() As Variant
             Next TileColumn
         Next TileRow
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SHADE THE CELLS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Weigh the darkness of the tile of each cell and take the nearest shade
         For RowIndex = 0 To COVER_ROWS - 1
-            Vertical = (CoverSmooth(RowIndex + 1, COVER_FADE_TOP) * CoverSmooth(COVER_ROWS - RowIndex, COVER_FADE_BOTTOM)) \ 1000
+            Vertical = (CoverSmooth(RowIndex + 1, COVER_FADE_TOP) * _
+                CoverSmooth(COVER_ROWS - RowIndex, COVER_FADE_BOTTOM)) \ 1000
             For ColumnIndex = 0 To COVER_COLUMNS - 1
                 Weight = (CoverSmooth(ColumnIndex + 1, COVER_FADE_LEFT) * _
                     CoverSmooth(COVER_COLUMNS - ColumnIndex, COVER_FADE_RIGHT)) \ 1000
@@ -3414,9 +3596,9 @@ Private Function CoverMosaicFills() As Variant
             Next ColumnIndex
         Next RowIndex
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the fills
         CoverMosaicFills = Fills
 
@@ -3425,9 +3607,9 @@ End Function
 Private Function CoverSmooth(ByVal stepIndex As Long, ByVal steps As Long) As Long
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                     RETURN THE SMOOTH STEP OF THE MOSAIC
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the smooth step of stepIndex / steps, in thousandths: 0 at 0, then a curve
 '   that starts and ends flat, and 1000 from steps on.
@@ -3442,13 +3624,16 @@ Private Function CoverSmooth(ByVal stepIndex As Long, ByVal steps As Long) As Lo
 ' RETURNS
 '   (3 * t^2 * n - 2 * t^3) * 1000 \ n^3 for t below n, 1000 otherwise.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-19
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the full weight from the last step of the fade on
         If stepIndex >= steps Then
             CoverSmooth = 1000
@@ -3462,9 +3647,9 @@ End Function
 Private Function CoverMosaicNext(ByVal state As Long) As Long
 
 '
-'------------------------------------------------------------------------------
-'                      RETURN THE NEXT NUMBER OF THE MOSAIC
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                     RETURN THE NEXT NUMBER OF THE MOSAIC
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the next state of the Park-Miller generator (multiplier 16807, modulus
 '   2^31 - 1) of the cover mosaic.
@@ -3480,18 +3665,21 @@ Private Function CoverMosaicNext(ByVal state As Long) As Long
 '   Schrage's method keeps every product within a Long: 16807 * (state Mod 127773) and
 '   2836 * (state \ 127773) both stay below 2^31.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-19
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Dim NextState               As Long         'Next state
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Apply Schrage's method and bring a result that is not positive back into the range
         NextState = 16807& * (state Mod 127773) - 2836& * (state \ 127773)
         If NextState <= 0 Then NextState = NextState + 2147483647
@@ -3500,19 +3688,19 @@ Private Function CoverMosaicNext(ByVal state As Long) As Long
 End Function
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 '                      HOME AND THE NAVIGATION BAR (#347)
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Private Sub BuildHome()
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                             BUILD THE HOME SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes the start sheet: what the workbook does, the steps of a run and every sheet with
 '   its role and a link to it.
@@ -3544,13 +3732,16 @@ Private Sub BuildHome()
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-18
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.BuildHome"
 
     Dim HomeSheet               As Object       'Home sheet
@@ -3559,18 +3750,18 @@ Private Sub BuildHome()
     Dim FirstRow                As Long         'First data row of the Sheets table
     Dim Entry                   As Variant      'Navigation entry
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE THE FRAME
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Locate the Home sheet
         Set HomeSheet = GetSheet(SH_HOME)
     'Write the frame and set the column widths
         ApplyFrame HomeSheet, "Home", "Start here: what " & APP_NAME & " does, the steps of a run and where every sheet is.", 5
         SetWidths HomeSheet, Array(26, 22, 118)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE THE TABLES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the table of what the workbook does
         RowIndex = LAYOUT_HEADER_ROW
         WriteSectionHeading HomeSheet, RowIndex, "What " & APP_NAME & " does", 3
@@ -3604,9 +3795,9 @@ Private Sub BuildHome()
     'Give the first row of text the height README has, whatever it wraps to
         HomeSheet.Rows(LAYOUT_FIRST_DATA_ROW).RowHeight = LAYOUT_LEAD_ROW_HEIGHT
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' LINK THE SHEETS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Turn each sheet name into a link to the sheet; ignore errors from the host
         On Error Resume Next
         For Index = 1 To NAV_COUNT
@@ -3618,15 +3809,17 @@ Private Sub BuildHome()
             End With
         Next Index
         On Error GoTo 0
+    'Release the object reference
+        Set HomeSheet = Nothing
 
 End Sub
 
 Private Function NavEntry(ByVal i As Long) As Variant
 
 '
-'------------------------------------------------------------------------------
-'                          RETURN A NAVIGATION ENTRY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                           RETURN A NAVIGATION ENTRY
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the entry of the i-th sheet in navigation order: Array(section heading, sheet,
 '   role, contents).
@@ -3654,13 +3847,16 @@ Private Function NavEntry(ByVal i As Long) As Variant
 ' NOTES
 '   NAV_COUNT must equal the number of entries.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-19
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the entry of the position
         Select Case i
             Case 1
@@ -3736,9 +3932,9 @@ End Function
 Public Sub SetNavigationVisible(ByVal shown As Boolean)
 
 '
-'------------------------------------------------------------------------------
-'                       SHOW OR HIDE THE NAVIGATION BAR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                        SHOW OR HIDE THE NAVIGATION BAR
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Shows or hides the navigation bar of every sheet, with column A where it sits.
 '
@@ -3779,13 +3975,16 @@ Public Sub SetNavigationVisible(ByVal shown As Boolean)
 '   black strip is left. Showing it again gives back the width it had. The write window
 '   holds screen updating off, so the sheets do not flicker.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-19
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.SetNavigationVisible"
 
     Dim SheetNames              As Variant      'Names of the managed sheets
@@ -3794,16 +3993,16 @@ Public Sub SetNavigationVisible(ByVal shown As Boolean)
     Dim CurrentSheet            As Object       'Sheet being set
     Dim WasSaved                As Boolean      'The Saved flag of the workbook before the toggle
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' OPEN THE WRITE WINDOW
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Keep the Saved flag, and open the write window: a shape is locked on a protected sheet
         WasSaved = ThisWorkbook.Saved
         BeginWrite
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SET THE VISIBILITY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Ignore errors from the host
         On Error Resume Next
     'Set the visibility of the navigation shapes of each managed sheet and hide column A with them
@@ -3834,21 +4033,23 @@ Public Sub SetNavigationVisible(ByVal shown As Boolean)
     'Restore normal error handling
         On Error GoTo 0
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CLOSE THE WRITE WINDOW
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Close the write window and give the Saved flag back
         EndWrite
         ThisWorkbook.Saved = WasSaved
+    'Release the object reference
+        Set CurrentSheet = Nothing
 
 End Sub
 
 Public Function NavigationVisible() As Boolean
 
 '
-'------------------------------------------------------------------------------
-'                          READ THE NAVIGATION STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                           READ THE NAVIGATION STATE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns True while the navigation bar is shown.
 '
@@ -3874,13 +4075,16 @@ Public Function NavigationVisible() As Boolean
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ THE MARKER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Assume the bar is shown
         NavigationVisible = True
     'Read the visibility of the marker; keep True when it cannot be read
@@ -3893,9 +4097,9 @@ End Function
 Private Function NavigationShapeNames(ByVal ws As Object) As Variant
 
 '
-'------------------------------------------------------------------------------
-'                     NAME THE SHAPES OF A NAVIGATION BAR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                      NAME THE SHAPES OF A NAVIGATION BAR
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the names of the shapes that AddNavigationBar gives the bar of a sheet, apart
 '   from the two triangles in B1.
@@ -3928,13 +4132,16 @@ Private Function NavigationShapeNames(ByVal ws As Object) As Variant
 '   The names must follow AddNavigationBar; a test compares the two. Shapes.Range takes an
 '   array of String, and refuses an array of Variant with error 1004 (#425).
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-27
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.NavigationShapeNames"
 
     Dim Names()                 As String       'Names found, from index 0
@@ -3943,9 +4150,9 @@ Private Function NavigationShapeNames(ByVal ws As Object) As Variant
     Dim Entry                   As Variant      'Navigation entry
     Dim SectionName             As String       'Section of the previous entry
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' NAME THE SHAPES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Room for a heading, an entry and a strip for each entry
         ReDim Names(0 To 3 * NAV_COUNT - 1)
     'Name the heading where the section changes, the entry and its strip
@@ -3963,9 +4170,9 @@ Private Function NavigationShapeNames(ByVal ws As Object) As Variant
     'Keep the names found
         ReDim Preserve Names(0 To NameCount - 1)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the names
         NavigationShapeNames = Names
 
@@ -3974,9 +4181,9 @@ End Function
 Public Sub RemoveSheetShapes()
 
 '
-'------------------------------------------------------------------------------
-'                       REMOVE THE SHAPES OF THE SHEETS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                        REMOVE THE SHAPES OF THE SHEETS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Deletes every shape on every sheet of the workbook but the boxes of the notes.
 '
@@ -4005,22 +4212,25 @@ Public Sub RemoveSheetShapes()
 '   Excel lists the box of each note among the shapes of its sheet, as msoComment (4);
 '   the header notes of the input sheets belong in the template (#346).
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-04
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.RemoveSheetShapes"
     Const MSO_COMMENT           As Long = 4         'Shape type of the box of a note
 
     Dim SheetItem               As Object       'Sheet being cleared
     Dim ShapeIndex              As Long         'Shape being deleted, counted down
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DELETE THE SHAPES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Open the write window
         BeginWrite
     'Delete the shapes of each sheet, last first, and keep the boxes of the notes
@@ -4030,9 +4240,9 @@ Public Sub RemoveSheetShapes()
             Next ShapeIndex
         Next SheetItem
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESTORE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Close the write window
         EndWrite
 
@@ -4041,9 +4251,9 @@ End Sub
 Public Sub AddNavigationBars()
 
 '
-'------------------------------------------------------------------------------
-'                           ADD THE NAVIGATION BARS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                            ADD THE NAVIGATION BARS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Adds the bar of links in column A of every sheet but Cover.
 '
@@ -4073,29 +4283,32 @@ Public Sub AddNavigationBars()
 ' NOTES
 '   Excel only. tools/Build-Workbook.ps1 runs it after FinishWorkbook.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-19
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.AddNavigationBars"
 
     Dim SheetNames              As Variant      'Names of the managed sheets
     Dim Index                   As Long         'Loop counter
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PREPARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Open the write window
         BeginWrite
     'Turn alerts and screen updating off
         SetAlerts False
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ADD THE BARS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Add the bar to each managed sheet that exists, except the cover
         SheetNames = ManagedSheets()
         For Index = LBound(SheetNames) To UBound(SheetNames)
@@ -4104,9 +4317,9 @@ Public Sub AddNavigationBars()
             End If
         Next Index
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESTORE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Activate the first sheet; ignore a host that refuses
         On Error Resume Next
         ActivateFirstSheet
@@ -4121,9 +4334,9 @@ End Sub
 Private Sub AddNavigationBar(ByVal ws As Object)
 
 '
-'------------------------------------------------------------------------------
-'                      ADD THE NAVIGATION BAR OF A SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                       ADD THE NAVIGATION BAR OF A SHEET
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Adds to a sheet the shapes of the navigation bar: a heading for each section, an entry
 '   for each sheet and a strip of the role color at the left edge of each entry, and the two
@@ -4143,10 +4356,11 @@ Private Sub AddNavigationBar(ByVal ws As Object)
 ' BEHAVIOR
 '   Removes the bar the sheet already has. Puts START, Cover and Home at the top of column A, in
 '   the rows that stay in view, then the other sections from below every frozen row (lower
-'   on a staging sheet, which freezes more rows), in the order of NavEntry. For each entry: adds a section heading when the section changes, adds
-'   the entry as a rectangle with its caption and, unless it is the current sheet, a hyperlink
-'   to cell A1 of that sheet, then adds the strip in its color. Then formats the headings,
-'   the entries and the lines of all of them through one ShapeRange each. The current sheet
+'   on a staging sheet, which freezes more rows), in the order of NavEntry. For each entry: adds a
+'   section heading when the section changes, adds the entry as a rectangle with its caption and,
+'   unless it is the current sheet, a hyperlink to cell A1 of that sheet, then adds the strip in its
+'   color. Then formats the headings, the entries and the lines of all of them through one
+'   ShapeRange each. The current sheet
 '   is drawn in the title bar color with white bold text and an amber strip. Last adds two
 '   triangles at the left of B1, grey, running ToggleNavigationBar: NAV_TOGGLE_HIDE points
 '   left and is shown, and NAV_TOGGLE_SHOW points right and is hidden. Both follow their
@@ -4165,13 +4379,16 @@ Private Sub AddNavigationBar(ByVal ws As Object)
 '   source; setting each property once per sheet, not once per shape, keeps the number of
 '   calls down (#425). Shapes.Range takes the names as an array of String.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-19
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.AddNavigationBar"
 
     Dim Position                As Long         'Loop position, 1 to NAV_COUNT
@@ -4192,9 +4409,9 @@ Private Sub AddNavigationBar(ByVal ws As Object)
     Dim HeadingCount            As Long         'Headings added so far
     Dim BarCount                As Long         'Shapes of BarNames added so far
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PREPARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Ignore errors from the host
         On Error Resume Next
     'Remove the bar the sheet already has
@@ -4206,9 +4423,9 @@ Private Sub AddNavigationBar(ByVal ws As Object)
         BarWidth = ws.Columns(1).Width - 12
         BarTop = ws.Cells(1, 1).Top + 5
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ADD THE ENTRIES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Size the lists of names for the most shapes the bar can have
         ReDim HeadingNames(0 To NAV_COUNT - 1)
         ReDim EntryNames(0 To NAV_COUNT - 1)
@@ -4250,7 +4467,8 @@ Private Sub AddNavigationBar(ByVal ws As Object)
             BarNames(BarCount) = NavShape.Name
             BarCount = BarCount + 1
             'A strip of the sheet's role color at the entry's left edge; amber on the current sheet
-            StripColor = IIf(CStr(Entry(1)) = SH_COVER Or CStr(Entry(1)) = SH_HOME Or CStr(Entry(1)) = SH_README, RGB(143, 170, 220), _
+            StripColor = IIf(CStr(Entry(1)) = SH_COVER Or CStr(Entry(1)) = SH_HOME Or _
+                CStr(Entry(1)) = SH_README, RGB(143, 170, 220), _
                 RoleColor(CStr(Entry(1))))
             Set StripShape = ws.Shapes.AddShape(1, BarLeft, BarTop, 2.25, 15.75)
             StripShape.Name = "Nav_" & CStr(Entry(1)) & "_Mark"
@@ -4264,9 +4482,9 @@ Private Sub AddNavigationBar(ByVal ws As Object)
         ReDim Preserve HeadingNames(0 To HeadingCount - 1)
         ReDim Preserve BarNames(0 To BarCount - 1)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FORMAT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Format all the headings, then all the entries, in one call per property: each call costs
     'about as much for one shape as for all of them (#425)
         ws.Shapes.Range(BarNames).Line.Visible = 0
@@ -4300,9 +4518,9 @@ Private Sub AddNavigationBar(ByVal ws As Object)
             .TextFrame2.TextRange.Font.Fill.ForeColor.RGB = COLOR_WHITE
         End With
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ADD THE TOGGLE TRIANGLES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Add the triangle that hides the bar (left, shown) and the one that shows it (right, hidden) at the
     'left of B1: a triangle is drawn pointing up and turned, so its box is 9 wide and 6.75 high before the turn
         For ToggleStep = 0 To 1
@@ -4320,15 +4538,18 @@ Private Sub AddNavigationBar(ByVal ws As Object)
         Next ToggleStep
     'Restore normal error handling
         On Error GoTo 0
+    'Release the object references
+        Set NavShape = Nothing
+        Set StripShape = Nothing
 
 End Sub
 
 Private Sub RemoveNavigation(ByVal ws As Object)
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                     REMOVE THE NAVIGATION BAR OF A SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Deletes the shapes of a sheet whose name starts with "Nav".
 '
@@ -4339,20 +4560,23 @@ Private Sub RemoveNavigation(ByVal ws As Object)
 ' ERROR POLICY
 '   Errors are ignored (On Error Resume Next).
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.RemoveNavigation"
 
     Dim Index                   As Long         'Loop counter
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REMOVE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Ignore errors from the host
         On Error Resume Next
     'Delete the navigation shapes, from the last to the first
@@ -4365,19 +4589,19 @@ Private Sub RemoveNavigation(ByVal ws As Object)
 End Sub
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
-'                          CONTROL AND OUTPUT SHEETS
+'                           CONTROL AND OUTPUT SHEETS
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Private Sub BuildControl()
 
 '
-'------------------------------------------------------------------------------
-'                           BUILD THE CONTROL SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                            BUILD THE CONTROL SHEET
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes the Control sheet: the frame, the table of run settings and the table of the
 '   identity shown on Cover.
@@ -4412,30 +4636,33 @@ Private Sub BuildControl()
 '   delivered values (ParameterTableNames of CORE_Params), and the checks of the contracts
 '   and of the traceability leave it out (RUN_UNREAD_TABLES of tools/traceability.py).
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-19
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.BuildControl"
 
     Dim ControlSheet            As Object       'Control sheet
     Dim RowIndex                As Long         'Row being written
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE THE FRAME
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Locate the Control sheet
         Set ControlSheet = GetSheet(SH_CONTROL)
     'Write the frame and set the column widths
         ApplyFrame ControlSheet, "Control", "Run settings and actions.", 6
         SetWidths ControlSheet, Array(34, 14, 125, 16)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE THE SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the settings heading and the header row
         RowIndex = PutTable(ControlSheet, LAYOUT_HEADER_ROW, "SETTINGS", "Run settings", Array("Code", "Value", "Description", "Reference"))
     'Write the six settings with their defaults and references
@@ -4458,15 +4685,17 @@ Private Sub BuildControl()
         PutRow ControlSheet, RowIndex, Array("ENTITY", "", "Entity the results are for, shown at the foot of Cover; the run does not read it")
         PutRow ControlSheet, RowIndex + 1, Array("CLASSIFICATION", "", "Classification of the file, such as Internal or Confidential, shown at the foot of Cover; the run does not read it")
         FormatParamRows ControlSheet, RowIndex, RowIndex + 1, 3, 2, 2, ""
+    'Release the object reference
+        Set ControlSheet = Nothing
 
 End Sub
 
 Private Sub AddWorkbookButtons()
 
 '
-'------------------------------------------------------------------------------
-'                       ADD THE BUTTONS OF THE WORKBOOK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                        ADD THE BUTTONS OF THE WORKBOOK
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Removes and recreates the buttons of every managed sheet that exists.
 '
@@ -4474,21 +4703,24 @@ Private Sub AddWorkbookButtons()
 '   Calls AddButtonRow for each managed sheet that exists; AddButtonRow removes the sheet's
 '   buttons first.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.AddWorkbookButtons"
 
     Dim SheetNames              As Variant      'Names of the managed sheets
     Dim Index                   As Long         'Loop counter
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ADD THE BUTTONS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Read the managed sheet names
         SheetNames = ManagedSheets()
     'Add the button row to each managed sheet that exists
@@ -4638,19 +4870,19 @@ Private Sub BuildOutputSheets()
 End Sub
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 '                                 INPUT SHEETS
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Private Sub BuildInputSheets()
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                            BUILD THE INPUT SHEETS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Builds the six input sheets: In_Delta, In_Vega, In_Curvature, In_DRC, In_DRC_SEC and
 '   In_RRAO.
@@ -4658,19 +4890,34 @@ Private Sub BuildInputSheets()
 ' WHY THIS EXISTS
 '   Each sheet differs in its subtitle, column captions, column widths and number formats.
 '
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
 ' BEHAVIOR
 '   Calls BuildInputSheet once per sheet with its subtitle, captions, widths and formats.
+'
+' ERROR POLICY
+'   None of its own: an error of BuildInputSheet raises to the caller.
 '
 ' DEPENDENCIES
 '   BuildInputSheet; FMT_AMOUNT, FMT_YEARS.
 '
+' NOTES
+'   None
+'
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-12
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' BUILD THE SHEETS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Build the delta input sheet
         BuildInputSheet SH_IN_DELTA, "Delta sensitivities in the reporting currency; rows with the same risk factor are netted (CRR Article 325f(5)).", _
             Array("ID", "RiskClass", "Bucket", "Qualifier", "SubType", "Tenor", "Sensitivity", "Comment"), _
@@ -4692,7 +4939,7 @@ Private Sub BuildInputSheets()
         BuildInputSheet SH_IN_DRC_SEC, "Securitization positions for the default risk charge: signed market value, maturity in years, " & _
             "risk weight of the tranche (CRR Articles 325z-325ad).", _
             Array("ID", "Portfolio", "Pool", "Tranche", "Bucket", "Product", "RiskWeight", "CreditQuality", "MarketValue", _
-                "Maturity", "Cash", "Comment"), _
+            "Maturity", "Cash", "Comment"), _
             Array(10, 14, 18, 12, 22, 16, 16, 18, 18, 12, 8, 30), _
             Array("", "", "", "", "", "", FMT_YEARS, "", FMT_AMOUNT, FMT_YEARS, "", "")
     'Build the RRAO input sheet
@@ -4708,9 +4955,9 @@ Private Sub BuildInputSheet( _
     ByVal widths As Variant, _
     ByVal formats As Variant)
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                             BUILD AN INPUT SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Builds one input sheet: frame, column widths, header row, INPUT_ROWS formatted input
 '   rows, number formats and an autofilter.
@@ -4756,22 +5003,25 @@ Private Sub BuildInputSheet( _
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.BuildInputSheet"
 
     Dim InputSheet              As Object       'Input sheet being built
     Dim ColumnCount             As Long         'Number of columns
     Dim ColumnIndex             As Long         'Column being formatted
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE THE FRAME
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Locate the sheet
         Set InputSheet = GetSheet(sheetName)
     'Clear the contents and formats; the data validation stays
@@ -4782,7 +5032,8 @@ Private Sub BuildInputSheet( _
     'pre-formatted rows can be typed or pasted on the protected sheet, and lock the frame and the
     'header above the first data row again (#517)
         InputSheet.Range(TableCell(InputSheet, 1, 1), TableCell(InputSheet, 1, ColumnCount)).EntireColumn.Locked = False
-        InputSheet.Range(TableCell(InputSheet, 1, 1), TableCell(InputSheet, LAYOUT_FIRST_DATA_ROW - 1, ColumnCount)).Locked = True
+        InputSheet.Range(TableCell(InputSheet, 1, 1), _
+            TableCell(InputSheet, LAYOUT_FIRST_DATA_ROW - 1, ColumnCount)).Locked = True
     'Write the frame and set the column widths
         ApplyFrame InputSheet, sheetName, subtitle, LAYOUT_FIRST_COL + ColumnCount - 1
         SetWidths InputSheet, widths
@@ -4794,9 +5045,9 @@ Private Sub BuildInputSheet( _
         FormatDataRows InputSheet, LAYOUT_FIRST_DATA_ROW, LAYOUT_FIRST_DATA_ROW + INPUT_ROWS - 1, ColumnCount, 0, _
             "", True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FORMAT THE COLUMNS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Ignore formatting errors
         On Error Resume Next
     'Apply the number format of each column that has one
@@ -4815,15 +5066,17 @@ Private Sub BuildInputSheet( _
             TableCell(InputSheet, LAYOUT_FIRST_DATA_ROW + INPUT_ROWS - 1, 3)).HorizontalAlignment = -4108
     'Restore normal error handling
         On Error GoTo 0
+    'Release the object reference
+        Set InputSheet = Nothing
 
 End Sub
 
 Private Function InputNotes(ByVal sheetName As String) As Variant
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                      RETURN THE NOTES OF AN INPUT SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the note of each column header of an input sheet: what the column holds and
 '   which values the run accepts.
@@ -4852,13 +5105,16 @@ Private Function InputNotes(ByVal sheetName As String) As Variant
 ' NOTES
 '   The texts say what the run accepts; a change to a rule of the run changes its note.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-12
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.InputNotes"
 
     Dim Notes()                 As String       'Note of each column
@@ -4868,9 +5124,9 @@ Private Function InputNotes(ByVal sheetName As String) As Variant
     Dim QualifierNote           As String       'Note of the qualifier column
     Dim CommentNote             As String       'Note of the comment column
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE THE SHARED NOTES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the notes that several sheets share
         IdNote = "Free label of the row; the run does not read it. The Log names a rejected row by its sheet and " & _
             "row number."
@@ -4891,9 +5147,9 @@ Private Function InputNotes(ByVal sheetName As String) As Variant
             "such as peak or off-peak). FX: the currency."
         CommentNote = "Free text; the run does not read it."
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE THE NOTES OF THE SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write one note per column of the sheet, in the order of its captions
         Select Case sheetName
             Case SH_IN_DELTA
@@ -5000,28 +5256,28 @@ Private Function InputNotes(ByVal sheetName As String) As Variant
                 Exit Function
         End Select
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the notes of the sheet
         InputNotes = Notes
 
 End Function
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 '                                STAGING SHEETS
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Private Sub BuildStagingSheets()
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                           BUILD THE STAGING SHEETS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Builds the six staging sheets of the CSV import, one per input sheet: Import_Delta,
 '   Import_Vega, Import_Curvature, Import_DRC, Import_DRC_SEC and Import_RRAO.
@@ -5048,21 +5304,24 @@ Private Sub BuildStagingSheets()
 ' NOTES
 '   The input sheets are built first: a staging sheet takes its column widths from them.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.BuildStagingSheets"
 
     Dim Kinds                   As Variant      'Kinds of file, in the order of the workbook
     Dim Index                   As Long         'Loop counter
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' BUILD THE SHEETS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Build the staging sheet of each kind of file
         Kinds = Split(CSV_KINDS, CSV_LIST_SEPARATOR)
         For Index = LBound(Kinds) To UBound(Kinds)
@@ -5074,9 +5333,9 @@ End Sub
 Private Sub BuildStagingSheet(ByVal kind As String)
 
 '
-'------------------------------------------------------------------------------
-'                            BUILD A STAGING SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                             BUILD A STAGING SHEET
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Builds the staging sheet of one kind of file, empty: the frame, the block that tells
 '   which file is staged, and the header of the table.
@@ -5114,13 +5373,16 @@ Private Sub BuildStagingSheet(ByVal kind As String)
 ' NOTES
 '   No row is formatted here: a load formats the rows it writes.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-17
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.BuildStagingSheet"
     Const LINE_COLUMN_WIDTH     As Double = 13  'Width of the column of the line numbers; it also holds the labels
     Const STATUS_NOTE           As String = "EMPTY: no row; import a file. LOADED: the rows of the file loaded last. " & _
@@ -5138,9 +5400,9 @@ Private Sub BuildStagingSheet(ByVal kind As String)
     Dim Labels                  As Variant      'Labels of the block above the table
     Dim LabelIndex              As Long         'Label being written
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE THE FRAME
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Locate the staging sheet and the input sheet of the kind
         Set StagingSheet = GetSheet(StagingSheetName(kind))
         Set InputSheet = GetSheet(CsvSheetName(kind))
@@ -5157,8 +5419,10 @@ Private Sub BuildStagingSheet(ByVal kind As String)
     'Keep the columns of the values as text; unlock the columns of the table, the line included so
     'that a whole record can be sorted, down to the last row of the sheet (#541); then lock the
     'frame, the block and the header above the first staged row again
-        StagingSheet.Range(TableCell(StagingSheet, 1, 2), TableCell(StagingSheet, 1, ColumnCount)).EntireColumn.NumberFormat = "@"
-        StagingSheet.Range(TableCell(StagingSheet, 1, 1), TableCell(StagingSheet, 1, ColumnCount)).EntireColumn.Locked = False
+        StagingSheet.Range(TableCell(StagingSheet, 1, 2), _
+            TableCell(StagingSheet, 1, ColumnCount)).EntireColumn.NumberFormat = "@"
+        StagingSheet.Range(TableCell(StagingSheet, 1, 1), _
+            TableCell(StagingSheet, 1, ColumnCount)).EntireColumn.Locked = False
         StagingSheet.Range(TableCell(StagingSheet, 1, 1), _
             TableCell(StagingSheet, STAGING_FIRST_DATA_ROW - 1, ColumnCount)).Locked = True
     'Write the frame
@@ -5166,9 +5430,9 @@ Private Sub BuildStagingSheet(ByVal kind As String)
             "A run does not read this sheet: its rows reach " & InputSheet.Name & " only through the import.", _
             LAYOUT_FIRST_COL + ColumnCount - 1
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE THE BLOCK AND THE HEADER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the labels of the block above the table and the status of a sheet with no row
         Labels = Array("File", "Loaded", "Records", "Status", "Fingerprint")
         For LabelIndex = 0 To 4
@@ -5182,9 +5446,9 @@ Private Sub BuildStagingSheet(ByVal kind As String)
     'Say on the Status label what each status means and what comes next
         WriteHeaderNotes StagingSheet, STAGING_STATUS_ROW, Array(STATUS_NOTE)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FORMAT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Ignore formatting errors
         On Error Resume Next
     'Set the widths: the column of the line numbers, then the widths of the input sheet
@@ -5194,7 +5458,8 @@ Private Sub BuildStagingSheet(ByVal kind As String)
                 InputSheet.Columns(LAYOUT_FIRST_COL + ColumnIndex - 2).ColumnWidth
         Next ColumnIndex
     'Show the labels in bold navy and the values at the left of their cells
-        With StagingSheet.Range(TableCell(StagingSheet, STAGING_FILE_ROW, 1), TableCell(StagingSheet, STAGING_MARK_ROW, 1))
+        With StagingSheet.Range(TableCell(StagingSheet, STAGING_FILE_ROW, 1), _
+            TableCell(StagingSheet, STAGING_MARK_ROW, 1))
             .Font.Bold = True
             .Font.Color = COLOR_INPUT_HEADER
         End With
@@ -5216,23 +5481,26 @@ Private Sub BuildStagingSheet(ByVal kind As String)
         ExtendPrintArea StagingSheet, STAGING_HEADER_ROW, LAYOUT_FIRST_COL + ColumnCount - 1
     'Restore normal error handling
         On Error GoTo 0
+    'Release the object references
+        Set StagingSheet = Nothing
+        Set InputSheet = Nothing
 
 End Sub
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 '                               PARAMETER SHEETS
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Private Sub WriteParameters()
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                          WRITE THE PARAMETER SHEETS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes the default regulatory parameters to the nine P_* sheets.
 '
@@ -5244,13 +5512,16 @@ Private Sub WriteParameters()
 '   WriteParamGeneral, WriteParamGirr, WriteParamCsr, WriteParamCsrSec, WriteParamEquity,
 '   WriteParamCommodity, WriteParamFx, WriteParamDrc, WriteParamRrao.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE THE SHEETS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the parameter sheets one after the other
         WriteParamGeneral
         WriteParamGirr
@@ -5265,10 +5536,11 @@ Private Sub WriteParameters()
 End Sub
 
 Private Sub WriteDeliveredParameters()
+
 '
-'------------------------------------------------------------------------------
-'                     KEEP A COPY OF THE DELIVERED PARAMETERS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                    KEEP A COPY OF THE DELIVERED PARAMETERS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Copies every setting and parameter table, as the run reads it, to the hidden sheet
 '   Delivered, under its own tag.
@@ -5305,13 +5577,16 @@ Private Sub WriteDeliveredParameters()
 '   The sheet is not among ManagedSheets: the commands never write it, and it stays
 '   protected and hidden.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-17
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.WriteDeliveredParameters"
 
     Dim Tables                  As Variant      'Tables as the run reads them
@@ -5325,29 +5600,29 @@ Private Sub WriteDeliveredParameters()
     Dim CellValue               As Variant      'Value being copied
     Dim TargetCell              As Object       'Cell being written
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ TABLES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Read the tables and stop on a table that cannot be read
         Tables = ReadParameterTables(ParameterTableNames())
         For TableIndex = LBound(Tables, 1) To UBound(Tables, 1)
             If Tables(TableIndex, TABLE_FIELD_ERROR) <> 0 Then
                 Err.Raise Tables(TableIndex, TABLE_FIELD_ERROR), Tables(TableIndex, TABLE_FIELD_ERROR_SOURCE), _
-                    Tables(TableIndex, TABLE_FIELD_ERROR_TEXT)
+                    Tables(TableIndex, TABLE_FIELD_ERROR_TEXT) 'The table names its own source; style-ignore: RaiseSource
             End If
         Next TableIndex
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PREPARE SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Unprotect the sheet of an earlier build, then add it or clear it
         If SheetExists(SH_DELIVERED) Then GetSheet(SH_DELIVERED).Unprotect vbNullString
         EnsureSheet SH_DELIVERED
         Set DeliveredSheet = GetSheet(SH_DELIVERED)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE TABLES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the tag, the header and the data rows of each table, then a blank row
         TargetRow = 1
         For TableIndex = LBound(Tables, 1) To UBound(Tables, 1)
@@ -5370,12 +5645,15 @@ Private Sub WriteDeliveredParameters()
             TargetRow = TargetRow + CLng(Tables(TableIndex, TABLE_FIELD_ROWS)) + 3
         Next TableIndex
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PROTECT AND HIDE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Protect the sheet and hide it
         DeliveredSheet.Protect DrawingObjects:=True, Contents:=True, Scenarios:=True
         DeliveredSheet.Visible = False
+    'Release the object references
+        Set DeliveredSheet = Nothing
+        Set TargetCell = Nothing
 
 End Sub
 
@@ -5384,9 +5662,9 @@ Private Function ParamSheet( _
     ByVal subtitle As String, _
     ByVal lastCol As Long) As Object
 '
-'------------------------------------------------------------------------------
-'                          PREPARE A PARAMETER SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                           PREPARE A PARAMETER SHEET
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Clears a parameter sheet, writes its frame and returns it.
 '
@@ -5403,20 +5681,23 @@ Private Function ParamSheet( _
 ' RETURNS
 '   The worksheet.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.ParamSheet"
 
     Dim TargetSheet             As Object       'Parameter sheet
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PREPARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Locate the sheet
         Set TargetSheet = GetSheet(sheetName)
     'Clear the contents and formats
@@ -5424,11 +5705,13 @@ Private Function ParamSheet( _
     'Write the frame
         ApplyFrame TargetSheet, sheetName, subtitle, lastCol
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the sheet
         Set ParamSheet = TargetSheet
+    'Release the object reference
+        Set TargetSheet = Nothing
 
 End Function
 
@@ -5629,9 +5912,9 @@ End Sub
 Private Sub WriteParamGirr()
 
 '
-'------------------------------------------------------------------------------
-'                          WRITE THE GIRR PARAMETERS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                           WRITE THE GIRR PARAMETERS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes the P_GIRR sheet: delta risk weights by tenor, correlations and other risk
 '   weights, the most liquid currencies, the admitted cross-currency bases and the currency
@@ -5668,13 +5951,16 @@ Private Sub WriteParamGirr()
 '   The ERM II currencies are in GIRR_GAMMA_PAIRS here and in FX_RW_PAIRS on P_FX: on
 '   December 12, 2026 the Danish krone, with the band +/-2.25%.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-12
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.WriteParamGirr"
 
     Dim GirrSheet               As Object       'P_GIRR sheet
@@ -5684,16 +5970,16 @@ Private Sub WriteParamGirr()
     Dim RiskWeights             As Variant      'Delta risk weight of each tenor
     Dim Currencies              As Variant      'Specified currencies
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE THE FRAME
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the frame of the sheet and set the column widths
         Set GirrSheet = ParamSheet(SH_P_GIRR, "General interest rate risk: delta risk weights, correlations and currency lists.", 7)
         SetWidths GirrSheet, Array(22, 12, 26, 12)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' GIRR_RW
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Define the tenors and their risk weights
         Tenors = Array(0.25, 0.5, 1, 2, 3, 5, 10, 15, 20, 30)
         RiskWeights = Array(0.017, 0.017, 0.016, 0.013, 0.012, 0.011, 0.011, 0.011, 0.011, 0.011)
@@ -5704,9 +5990,9 @@ Private Sub WriteParamGirr()
         Next Index
         FormatParamRows GirrSheet, RowIndex, RowIndex + 9, 2, 2, 2, "2"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' GIRR_PARAMS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the correlations and the other risk weights
         RowIndex = PutTable(GirrSheet, RowIndex + 11, "GIRR_PARAMS", "Correlations and other risk weights", Array("Code", "Value", "Reference"))
         PutRow GirrSheet, RowIndex, Array("THETA", 0.03, "Article 325af(2)")
@@ -5722,9 +6008,9 @@ Private Sub WriteParamGirr()
         FormatParamRows GirrSheet, RowIndex, RowIndex + 9, 3, 2, 2, "KEY", True
         TableCell(GirrSheet, RowIndex + 8, 2).NumberFormat = "0.0000"  'sqrt(2), shown to four decimals (#206)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' GIRR_SPECIFIED_CCY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the most liquid currencies, in the order of the annex
         Currencies = Array("EUR", "USD", "GBP", "JPY", "AUD", "SEK", "CAD")
         RowIndex = PutTable(GirrSheet, RowIndex + 11, "GIRR_SPECIFIED_CCY", "Most liquid currencies (Article 325ae(3); Delegated Regulation (EU) 2022/2058, Annex I)", Array("Currency"))
@@ -5733,9 +6019,9 @@ Private Sub WriteParamGirr()
         Next Index
         FormatParamRows GirrSheet, RowIndex, RowIndex + UBound(Currencies), 1, 1, 1, ""
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' GIRR_XCCY_BASES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the currencies a cross-currency basis may be over
         Currencies = Array("EUR", "USD")
         RowIndex = PutTable(GirrSheet, RowIndex + 8, "GIRR_XCCY_BASES", "Cross-currency basis: admitted bases; without rows, every basis (Article 325l(6))", Array("Currency"))
@@ -5744,23 +6030,25 @@ Private Sub WriteParamGirr()
         Next Index
         FormatParamRows GirrSheet, RowIndex, RowIndex + UBound(Currencies), 1, 1, 1, ""
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' GIRR_GAMMA_PAIRS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the currency pairs with a gamma of their own: the euro and each ERM II currency with a narrower band
         RowIndex = PutTable(GirrSheet, RowIndex + 3, "GIRR_GAMMA_PAIRS", "Gamma of specific currency pairs, in place of GAMMA (Article 325ag(2))", _
             Array("CurrencyA", "CurrencyB", "Gamma", "AsOf", "Reference"))
         PutRow GirrSheet, RowIndex, Array("EUR", "DKK", 0.8, "2026-12-12", "Article 325ag(2): ERM II currency, band +/-2.25% (Article 325av(3))")
         FormatParamRows GirrSheet, RowIndex, RowIndex, 5, 1, 5, "3"
+    'Release the object reference
+        Set GirrSheet = Nothing
 
 End Sub
 
 Private Sub WriteParamCsr()
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                           WRITE THE CSR PARAMETERS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes the P_CSR sheet: the buckets with their delta risk weights, the correlations, the
 '   sector correlation matrix and the rating factor matrix.
@@ -5795,13 +6083,16 @@ Private Sub WriteParamCsr()
 ' NOTES
 '   The bucket description column is wrapped, with the row height set for its lines.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-12
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.WriteParamCsr"
 
     Dim CsrSheet                As Object       'P_CSR sheet
@@ -5814,16 +6105,16 @@ Private Sub WriteParamCsr()
     Dim RatingMatrix            As Variant      'Rating factors
     Dim Headers                 As Variant      'Captions of the matrix table
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE THE FRAME
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the frame of the sheet and set the column widths
         Set CsrSheet = ParamSheet(SH_P_CSR, "Credit spread risk, non-securitization: buckets, risk weights and correlations.", 15)
         SetWidths CsrSheet, Array(22, 40, 12, 15, 9, 9, 9, 9, 9, 9, 9, 9)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CSR_BUCKETS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the buckets and their delta risk weights
         RowIndex = PutTable(CsrSheet, LAYOUT_HEADER_ROW, "CSR_BUCKETS", "Buckets and delta risk weights (CRR Article 325ah, Table 4)", _
             Array("Bucket", "Description", "RatingGroup", "SectorGroup", "Type", "RW"))
@@ -5852,9 +6143,9 @@ Private Sub WriteParamCsr()
         FormatParamRows CsrSheet, RowIndex, RowIndex + 20, 6, 6, 6, "6"
         WrapColumn CsrSheet, RowIndex, RowIndex + 20, 2
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CSR_PARAMS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the correlations
         RowIndex = PutTable(CsrSheet, RowIndex + 22, "CSR_PARAMS", "Correlations", Array("Code", "Value", "Reference"))
         PutRow CsrSheet, RowIndex, Array("RHO_NAME", 0.35, "Article 325ai(1): buckets 1-18")
@@ -5863,9 +6154,9 @@ Private Sub WriteParamCsr()
         PutRow CsrSheet, RowIndex + 3, Array("RHO_BASIS", 0.999, "Article 325ai(1): bond vs CDS curve")
         FormatParamRows CsrSheet, RowIndex, RowIndex + 3, 3, 2, 2, "KEY", True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CSR_GAMMA_SECTOR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Define the sector correlation of the cross-bucket correlation (Article 325aj, Table 5), symmetric;
     'each sector group is named by its lowest bucket
         SectorGroups = Array(1, 3, 4, 5, 6, 7, 8, 9, 18, 19, 20)
@@ -5894,9 +6185,9 @@ Private Sub WriteParamCsr()
     'Format the rows as percentages
         FormatParamRows CsrSheet, RowIndex, RowIndex + 10, 12, 2, 12, "2,3,4,5,6,7,8,9,10,11,12"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CSR_GAMMA_RATING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Define the rating factor of the cross-bucket correlation (Article 325aj, points (a) to (d)),
     'symmetric: 50% between rating groups of different credit quality, 1 with the other sector.
     'Bucket 1 (ANY) counts as steps 1 to 3 against a named bucket and as neither category
@@ -5921,15 +6212,17 @@ Private Sub WriteParamCsr()
         Next RowOffset
     'Format the rows as percentages
         FormatParamRows CsrSheet, RowIndex, RowIndex + 5, 7, 2, 7, "2,3,4,5,6,7"
+    'Release the object reference
+        Set CsrSheet = Nothing
 
 End Sub
 
 Private Sub WriteParamCsrSec()
 
 '
-'------------------------------------------------------------------------------
-'                   WRITE THE CSR SECURITIZATION PARAMETERS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                    WRITE THE CSR SECURITIZATION PARAMETERS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes the P_CSR_SEC sheet: the buckets of securitization positions not included in
 '   the ACTP and of those included in it, with their delta risk weights, and their
@@ -5971,13 +6264,16 @@ Private Sub WriteParamCsrSec()
 '   non-securitizations that Article 325n(2) names; docs/crr3-differences.md records the
 '   reading.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.WriteParamCsrSec"
 
     Dim SecSheet                As Object       'P_CSR_SEC sheet
@@ -5992,16 +6288,16 @@ Private Sub WriteParamCsrSec()
     Dim RatingMatrix            As Variant      'Rating factors
     Dim Headers                 As Variant      'Captions of the matrix table
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE THE FRAME
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the frame of the sheet and set the column widths
         Set SecSheet = ParamSheet(SH_P_CSR_SEC, "Credit spread risk, securitization not included and included in the ACTP: buckets, risk weights and correlations.", 7)
         SetWidths SecSheet, Array(22, 34, 22, 12, 9, 9)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CSR_SEC_NCTP_BUCKETS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Define Table 7: three credit quality groups of eight sectors, then the other sector
         Sectors = Array("RMBS - Prime", "RMBS - Mid-Prime", "RMBS - Sub-Prime", "CMBS", _
             "ABS - Student loans", "ABS - Credit cards", "ABS - Auto", "CLO non-ACTP")
@@ -6021,9 +6317,9 @@ Private Sub WriteParamCsrSec()
     'Format the rows as percentages where they are rates
         FormatParamRows SecSheet, RowIndex, RowIndex + 24, 5, 5, 5, "5"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CSR_SEC_NCTP_PARAMS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the correlations and the aggregation of bucket 25
         RowIndex = PutTable(SecSheet, RowIndex + 26, "CSR_SEC_NCTP_PARAMS", "Correlations, non-ACTP", Array("Code", "Value", "Reference"))
         PutRow SecSheet, RowIndex, Array("RHO_TRANCHE", 0.4, "Article 325an(1): different tranches")
@@ -6033,10 +6329,11 @@ Private Sub WriteParamCsrSec()
         PutRow SecSheet, RowIndex + 4, Array("OTHER_ADDED", True, "Article 325ao(2): TRUE adds bucket 25 outside the square root")
         FormatParamRows SecSheet, RowIndex, RowIndex + 4, 3, 2, 2, "KEY", True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CSR_SEC_CTP_BUCKETS
-'------------------------------------------------------------------------------
-    'Write the ACTP buckets and their delta risk weights (Table 6); the sector groups are those of CSR_GAMMA_SECTOR (P_CSR)
+'-------------------------------------------------------------------------------
+    'Write the ACTP buckets and their delta risk weights (Table 6); the sector groups are those of
+    'CSR_GAMMA_SECTOR (P_CSR)
         RowIndex = PutTable(SecSheet, RowIndex + 6, "CSR_SEC_CTP_BUCKETS", _
             "Buckets and delta risk weights, ACTP (CRR Article 325ak, Table 6)", _
             Array("Bucket", "Description", "RatingGroup", "SectorGroup", "Type", "RW"))
@@ -6062,9 +6359,9 @@ Private Sub WriteParamCsrSec()
         FormatParamRows SecSheet, RowIndex, RowIndex + 17, 6, 6, 6, "6"
         WrapColumn SecSheet, RowIndex, RowIndex + 17, 2
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CSR_SEC_CTP_PARAMS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the ACTP correlations: those of Article 325ai, with a basis correlation of its own
         RowIndex = PutTable(SecSheet, RowIndex + 19, "CSR_SEC_CTP_PARAMS", "Correlations, ACTP", Array("Code", "Value", "Reference"))
         PutRow SecSheet, RowIndex, Array("RHO_NAME", 0.35, "Article 325al(1), Article 325ai(1): different names")
@@ -6072,10 +6369,11 @@ Private Sub WriteParamCsrSec()
         PutRow SecSheet, RowIndex + 2, Array("RHO_BASIS", 0.99, "Article 325al(1): different curves")
         FormatParamRows SecSheet, RowIndex, RowIndex + 2, 3, 2, 2, "KEY", True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CSR_SEC_CTP_GAMMA_RATING
-'------------------------------------------------------------------------------
-    'Define the rating factor across ACTP buckets (Article 325al(2), Article 325aj, points (a) and (b)), symmetric: 50% between
+'-------------------------------------------------------------------------------
+    'Define the rating factor across ACTP buckets (Article 325al(2), Article 325aj, points (a) and
+    '(b)), symmetric: 50% between
     'the two credit quality categories of Table 6, 1 with the other sector; bucket 1 (ANY) counts as steps 1 to 10
         RatingGroups = Array("ANY", "CQS1_10", "CQS11_17", "OTHER")
         RatingMatrix = Array( _
@@ -6095,15 +6393,17 @@ Private Sub WriteParamCsrSec()
         Next RowOffset
     'Format the rows as percentages
         FormatParamRows SecSheet, RowIndex, RowIndex + 3, 5, 2, 5, "2,3,4,5"
+    'Release the object reference
+        Set SecSheet = Nothing
 
 End Sub
 
 Private Sub WriteParamEquity()
 
 '
-'------------------------------------------------------------------------------
-'                         WRITE THE EQUITY PARAMETERS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                          WRITE THE EQUITY PARAMETERS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes the P_EQ sheet: the buckets with spot and repo risk weights, the correlations and
 '   the cross-bucket correlation matrix.
@@ -6136,13 +6436,16 @@ Private Sub WriteParamEquity()
 ' NOTES
 '   The bucket description column is wrapped, with the row height set for its lines.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-12
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.WriteParamEquity"
 
     Dim EquitySheet             As Object       'P_EQ sheet
@@ -6151,16 +6454,16 @@ Private Sub WriteParamEquity()
     Dim BucketColumn            As Long         'Bucket of the matrix column
     Dim Correlation             As Double       'Cross-bucket correlation of the pair
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE THE FRAME
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the frame of the sheet and set the column widths
         Set EquitySheet = ParamSheet(SH_P_EQ, "Equity risk: buckets, spot and repo risk weights, correlations.", 16)
         SetWidths EquitySheet, Array(18, 40, 12, 10, 10, 13, 9, 9, 9, 9, 9, 9, 9, 9)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EQ_BUCKETS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the buckets with their risk weights and correlations
         RowIndex = PutTable(EquitySheet, LAYOUT_HEADER_ROW, "EQ_BUCKETS", "Buckets and delta risk weights (Article 325ap, Table 8; Article 325aq(2))", _
             Array("Bucket", "Description", "Type", "RW_SPOT", "RW_REPO", "RHO_NAME"))
@@ -6181,17 +6484,17 @@ Private Sub WriteParamEquity()
         FormatParamRows EquitySheet, RowIndex, RowIndex + 12, 6, 4, 6, "4,5,6"
         WrapColumn EquitySheet, RowIndex, RowIndex + 12, 2
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EQ_PARAMS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the spot-repo correlation
         RowIndex = PutTable(EquitySheet, RowIndex + 14, "EQ_PARAMS", "Correlations", Array("Code", "Value", "Reference"))
         PutRow EquitySheet, RowIndex, Array("RHO_SPOT_REPO", 0.999, "Article 325aq(1)")
         FormatParamRows EquitySheet, RowIndex, RowIndex, 3, 2, 2, "KEY", True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EQ_GAMMA
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the cross-bucket correlation matrix
         RowIndex = PutTable(EquitySheet, RowIndex + 2, "EQ_GAMMA", "Cross-bucket correlation (Article 325ar)", _
             Array("Bucket", 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13))
@@ -6214,15 +6517,17 @@ Private Sub WriteParamEquity()
         Next BucketRow
     'Format the rows as percentages
         FormatParamRows EquitySheet, RowIndex, RowIndex + 12, 14, 2, 14, "2,3,4,5,6,7,8,9,10,11,12,13,14"
+    'Release the object reference
+        Set EquitySheet = Nothing
 
 End Sub
 
 Private Sub WriteParamCommodity()
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                        WRITE THE COMMODITY PARAMETERS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes the P_COM sheet: the buckets with risk weights, commodity correlation and
 '   divisor of the tenor correlation, the correlations with the vertex of a spot
@@ -6261,13 +6566,16 @@ Private Sub WriteParamCommodity()
 '   correlation; a spot sensitivity goes to the shortest vertex, 0.25 years. Article 495r
 '   applies until December 31, 2029.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-12
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.WriteParamCommodity"
 
     Dim CommoditySheet          As Object       'P_COM sheet
@@ -6277,16 +6585,16 @@ Private Sub WriteParamCommodity()
     Dim BucketColumn            As Long         'Index of the bucket of the matrix column
     Dim Correlation             As Double       'Cross-bucket correlation of the pair
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE THE FRAME
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the frame of the sheet and set the column widths
         Set CommoditySheet = ParamSheet(SH_P_COM, "Commodity risk: buckets, risk weights and correlations.", 16)
         SetWidths CommoditySheet, Array(16, 45, 12, 10, 22, 9, 9, 9, 9, 9, 9, 9, 9, 9)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' COM_BUCKETS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the buckets with their risk weights and correlations
         RowIndex = PutTable(CommoditySheet, LAYOUT_HEADER_ROW, "COM_BUCKETS", _
             "Buckets, risk weights, commodity correlation and divisor of the tenor correlation (Articles 325as, 325at; " & _
@@ -6307,9 +6615,9 @@ Private Sub WriteParamCommodity()
         PutRow CommoditySheet, RowIndex + 12, Array(11, "Other commodities", 0.5, 0.15, 1)
         FormatParamRows CommoditySheet, RowIndex, RowIndex + 12, 5, 3, 5, "3,4,5"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' COM_PARAMS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the tenor and basis correlations
         RowIndex = PutTable(CommoditySheet, RowIndex + 14, "COM_PARAMS", "Correlations and the vertex of a spot sensitivity", _
             Array("Code", "Value", "Reference"))
@@ -6319,9 +6627,9 @@ Private Sub WriteParamCommodity()
             "Vertex of a delta sensitivity with a tenor of 0: Article 325p(2) has no 0-year vertex; 0 keeps the tenor")
         FormatParamRows CommoditySheet, RowIndex, RowIndex + 2, 3, 2, 2, "KEY", True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' COM_GAMMA
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the cross-bucket correlation matrix
         Buckets = Array(1, 2, 3, "3A", "3B", 4, 5, 6, 7, 8, 9, 10, 11)
         RowIndex = PutTable(CommoditySheet, RowIndex + 4, "COM_GAMMA", "Cross-bucket correlation (Article 325au)", _
@@ -6341,15 +6649,17 @@ Private Sub WriteParamCommodity()
         Next BucketRow
     'Format the rows as percentages
         FormatParamRows CommoditySheet, RowIndex, RowIndex + UBound(Buckets), 14, 2, 14, "2,3,4,5,6,7,8,9,10,11,12,13,14"
+    'Release the object reference
+        Set CommoditySheet = Nothing
 
 End Sub
 
 Private Sub WriteParamFx()
 
 '
-'------------------------------------------------------------------------------
-'                           WRITE THE FX PARAMETERS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                            WRITE THE FX PARAMETERS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes the P_FX sheet: the risk weight and correlation parameters, the currency pairs
 '   with a risk weight of their own and the most liquid currency pairs.
@@ -6384,13 +6694,16 @@ Private Sub WriteParamFx()
 '   The pairs are held by first currency, in the order of the annex, so that the list can
 '   be read against it.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-12
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.WriteParamFx"
 
     Dim FxSheet                 As Object       'P_FX sheet
@@ -6402,16 +6715,16 @@ Private Sub WriteParamFx()
     Dim SecondIndex             As Long         'Second currency being written
     Dim PairCount               As Long         'Pairs written
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE THE FRAME
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the frame of the sheet and set the column widths
         Set FxSheet = ParamSheet(SH_P_FX, "Foreign exchange risk: risk weights, correlation and most liquid currency pairs.", 7)
         SetWidths FxSheet, Array(22, 12, 40, 12)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FX_PARAMS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the risk weight, correlation and divisors
         RowIndex = PutTable(FxSheet, LAYOUT_HEADER_ROW, "FX_PARAMS", "Risk weight and correlation", Array("Code", "Value", "Reference"))
         PutRow FxSheet, RowIndex, Array("RW", 0.15, "Article 325av(1)")
@@ -6422,18 +6735,18 @@ Private Sub WriteParamFx()
         FormatParamRows FxSheet, RowIndex, RowIndex + 4, 3, 2, 2, "KEY", True
         TableCell(FxSheet, RowIndex + 2, 2).NumberFormat = "0.0000"  'sqrt(2), shown to four decimals (#206)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FX_RW_PAIRS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the currency pairs with a risk weight of their own: the euro against each ERM II currency
         RowIndex = PutTable(FxSheet, RowIndex + 6, "FX_RW_PAIRS", "Risk weight of specific currency pairs: method RW gives it, DIVISOR divides RW (Article 325av(2), (3), (5))", _
             Array("Pair", "Method", "Value", "AsOf", "Reference"))
         PutRow FxSheet, RowIndex, Array("EUR/DKK", "RW", 0.0225, "2026-12-12", "Article 325av(3): ERM II currency, band +/-2.25%")
         FormatParamRows FxSheet, RowIndex, RowIndex, 5, 1, 5, "3"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FX_SPECIFIED_PAIRS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Define the most liquid currency pairs by first currency, in the order of the annex
         PairGroups = Array( _
             "EUR/USD JPY GBP CHF CAD MXN CNY NZD RUB HKD SGD TRY KRW SEK ZAR INR NOK BRL AUD", _
@@ -6467,15 +6780,17 @@ Private Sub WriteParamFx()
             Next SecondIndex
         Next Index
         FormatParamRows FxSheet, RowIndex, RowIndex + PairCount - 1, 1, 1, 1, ""
+    'Release the object reference
+        Set FxSheet = Nothing
 
 End Sub
 
 Private Sub WriteParamDrc()
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                           WRITE THE DRC PARAMETERS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes the P_DRC sheet: risk weights by credit quality, seniority rank and LGD, maturity
 '   scaling and buckets, and the factors and buckets of the securitizations.
@@ -6514,13 +6829,16 @@ Private Sub WriteParamDrc()
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.WriteParamDrc"
 
     Dim DrcSheet                As Object       'P_DRC sheet
@@ -6531,16 +6849,16 @@ Private Sub WriteParamDrc()
     Dim RegionIndex             As Long         'Region being written
     Dim BucketRow               As Long         'Row of the bucket being written
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE THE FRAME
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the frame of the sheet and set the column widths
         Set DrcSheet = ParamSheet(SH_P_DRC, "Default risk charge: risk weights, LGD, maturity scaling and buckets; the factors and buckets of the securitizations.", 7)
         SetWidths DrcSheet, Array(22, 12, 40, 40)  'room for the 11 pt headers (#351) and the longest key
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DRC_RW
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the risk weights by credit quality
         RowIndex = PutTable(DrcSheet, LAYOUT_HEADER_ROW, "DRC_RW", "Risk weights by credit quality (Article 325y(1) and (2))", Array("CreditQuality", "RW", "Reference"))
         PutRow DrcSheet, RowIndex, Array("CQS1", 0.005, "Article 325y(1) Table 2: credit quality step 1")
@@ -6554,9 +6872,9 @@ Private Sub WriteParamDrc()
         PutRow DrcSheet, RowIndex + 8, Array("ZERO_RW", 0, "Article 325y(2): 0% under the standardized approach for credit risk")
         FormatParamRows DrcSheet, RowIndex, RowIndex + 8, 3, 2, 2, "2"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DRC_SENIORITY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Rank: 1 = most junior. A short may offset a long of the same or a more senior rank
         RowIndex = PutTable(DrcSheet, RowIndex + 10, "DRC_SENIORITY", "Seniority rank and LGD (Articles 325w and 325x(1))", Array("Seniority", "Rank", "LGD", "Reference"))
         PutRow DrcSheet, RowIndex, Array("EQUITY", 1, 1, "Article 325w(6)")
@@ -6565,9 +6883,9 @@ Private Sub WriteParamDrc()
         PutRow DrcSheet, RowIndex + 3, Array("COVERED", 4, 0.25, "Article 325w(3)(c)")
         FormatParamRows DrcSheet, RowIndex, RowIndex + 3, 4, 2, 3, "3"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DRC_PARAMS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the maturity scaling parameters
         RowIndex = PutTable(DrcSheet, RowIndex + 5, "DRC_PARAMS", "Maturity scaling (years)", Array("Code", "Value", "Reference"))
         PutRow DrcSheet, RowIndex, Array("MIN_MATURITY", 0.25, "Article 325x(3): floor of three months")
@@ -6575,9 +6893,9 @@ Private Sub WriteParamDrc()
         PutRow DrcSheet, RowIndex + 2, Array("EQUITY_ANY_MATURITY", False, "FALSE: cash equity at three months or one year (Article 325x(4)); TRUE: any maturity (Article 495q(a) of Delegated Regulation (EU) 2026/1221, to end 2029)")
         FormatParamRows DrcSheet, RowIndex, RowIndex + 2, 3, 2, 2, "", True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DRC_BUCKETS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the buckets
         RowIndex = PutTable(DrcSheet, RowIndex + 4, "DRC_BUCKETS", "Buckets (Article 325y(3))", Array("Bucket", "Description"))
         PutRow DrcSheet, RowIndex, Array("CORP", "Corporates")
@@ -6585,18 +6903,18 @@ Private Sub WriteParamDrc()
         PutRow DrcSheet, RowIndex + 2, Array("LGM", "Local governments and municipalities")
         FormatParamRows DrcSheet, RowIndex, RowIndex + 2, 2, 2, 2, ""
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DRC_SEC_PARAMS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the factors of the securitizations
         RowIndex = PutTable(DrcSheet, RowIndex + 4, "DRC_SEC_PARAMS", "Securitizations (Articles 325aa and 325ad)", Array("Code", "Value", "Reference"))
         PutRow DrcSheet, RowIndex, Array("RW_FACTOR", 0.08, "Article 325aa(1): 8% of the non-trading book risk weight of the tranche")
         PutRow DrcSheet, RowIndex + 1, Array("ACTP_NEGATIVE_FACTOR", 0.5, "Article 325ad(4): weight of a negative bucket requirement of the ACTP")
         FormatParamRows DrcSheet, RowIndex, RowIndex + 1, 3, 2, 2, "2", True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DRC_SEC_BUCKETS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the corporate bucket, then one bucket per asset class and region (Article 325aa(4))
         RowIndex = PutTable(DrcSheet, RowIndex + 4, "DRC_SEC_BUCKETS", "Buckets of the securitizations not in the ACTP (Article 325aa(4))", Array("Bucket", "AssetClass", "Region"))
         PutRow DrcSheet, RowIndex, Array("CORPORATE", "All corporates", "Any region")
@@ -6614,15 +6932,17 @@ Private Sub WriteParamDrc()
             Next RegionIndex
         Next ClassIndex
         FormatParamRows DrcSheet, RowIndex, BucketRow, 3, 2, 3, ""
+    'Release the object reference
+        Set DrcSheet = Nothing
 
 End Sub
 
 Private Sub WriteParamRrao()
 
 '
-'------------------------------------------------------------------------------
-'                          WRITE THE RRAO PARAMETERS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                           WRITE THE RRAO PARAMETERS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes the P_RRAO sheet: the residual risk add-on risk weights and multipliers.
 '
@@ -6651,21 +6971,24 @@ Private Sub WriteParamRrao()
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-12
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.WriteParamRrao"
 
     Dim RraoSheet               As Object       'P_RRAO sheet
     Dim RowIndex                As Long         'Row being written
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE THE TABLE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the frame of the sheet and set the column widths
         Set RraoSheet = ParamSheet(SH_P_RRAO, "Residual risk add-on risk weights and multipliers.", 6)
         SetWidths RraoSheet, Array(16, 10, 12, 60)
@@ -6679,23 +7002,25 @@ Private Sub WriteParamRrao()
         PutRow RraoSheet, RowIndex + 5, Array("EXOTIC_HEDGE", 0.01, 0, "Article 325u(4a): hedge of an exotic position, with permission, to end 2032")
         PutRow RraoSheet, RowIndex + 6, Array("OTHER_HEDGE", 0.001, 0, "Article 325u(4a): hedge of another residual risk, with permission, to end 2032")
         FormatParamRows RraoSheet, RowIndex, RowIndex + 6, 4, 2, 3, "2"
+    'Release the object reference
+        Set RraoSheet = Nothing
 
 End Sub
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 '          SYNTHETIC SAMPLE PORTFOLIO (AMOUNTS IN REPORTING CURRENCY)
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Private Sub WriteSampleData()
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                          WRITE THE SAMPLE PORTFOLIO
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes the synthetic sample portfolio to the six input sheets.
 '
@@ -6707,13 +7032,16 @@ Private Sub WriteSampleData()
 '   WriteSampleDelta, WriteSampleVega, WriteSampleCurvature, WriteSampleDrc,
 '   WriteSampleDrcSec, WriteSampleRrao.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE THE SAMPLES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the samples of each input sheet in turn
         WriteSampleDelta
         WriteSampleVega
@@ -6727,9 +7055,9 @@ End Sub
 Private Sub WriteSampleDelta()
 
 '
-'------------------------------------------------------------------------------
-'                           WRITE THE DELTA SAMPLES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                            WRITE THE DELTA SAMPLES
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes the 48 delta sensitivity records D001 to D048 to In_Delta.
 '
@@ -6757,20 +7085,23 @@ Private Sub WriteSampleDelta()
 '   The comment column of each record says what it represents, for example the record that
 '   nets with D008.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.WriteSampleDelta"
 
     Dim DeltaSheet              As Object       'In_Delta sheet
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE THE RECORDS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Locate the sheet
         Set DeltaSheet = GetSheet(SH_IN_DELTA)
     'Write the delta records
@@ -6822,15 +7153,17 @@ Private Sub WriteSampleDelta()
         PutSample DeltaSheet, 46, Array("D046", "CSR_SEC_CTP", 14, "MINER_Z", "CDS", 5, -100000, "Credit quality step 11 to 17")
         PutSample DeltaSheet, 47, Array("D047", "CSR_SEC_CTP", 18, "OTHER_U", "BOND", 5, 50000, "Other sector of the ACTP")
         PutSample DeltaSheet, 48, Array("D048", "CSR_SEC_CTP", 18, "OTHER_V", "BOND", 1, -30000, "Other sector of the ACTP")
+    'Release the object reference
+        Set DeltaSheet = Nothing
 
 End Sub
 
 Private Sub WriteSampleVega()
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                            WRITE THE VEGA SAMPLES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes the 12 vega sensitivity records V001 to V012 to In_Vega.
 '
@@ -6838,23 +7171,41 @@ Private Sub WriteSampleVega()
 '   The regression test compares the engine results on the sample portfolio with its
 '   expected values.
 '
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Locates In_Vega and writes the records one row each.
+'
 ' ERROR POLICY
 '   The writes raise normally.
 '
+' DEPENDENCIES
+'   PutSample; GetSheet (CORE_Sheet); SH_IN_VEGA (CORE_Config).
+'
+' NOTES
+'   None
+'
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.WriteSampleVega"
 
     Dim VegaSheet               As Object       'In_Vega sheet
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE THE RECORDS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Locate the sheet
         Set VegaSheet = GetSheet(SH_IN_VEGA)
     'Write the vega records
@@ -6870,15 +7221,17 @@ Private Sub WriteSampleVega()
         PutSample VegaSheet, 10, Array("V010", "FX", "GBP", "GBP", "", 0.5, "", -80000, "FX options")
         PutSample VegaSheet, 11, Array("V011", "CSR_SEC_NCTP", 1, "RMBS_A1", "BOND", 1, "", 40000, "Options on a securitization tranche")
         PutSample VegaSheet, 12, Array("V012", "CSR_SEC_CTP", 4, "BANK_X", "BOND", 1, "", 30000, "Options on a correlation tranche, by underlying issuer")
+    'Release the object reference
+        Set VegaSheet = Nothing
 
 End Sub
 
 Private Sub WriteSampleCurvature()
 
 '
-'------------------------------------------------------------------------------
-'                         WRITE THE CURVATURE SAMPLES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                          WRITE THE CURVATURE SAMPLES
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes the 12 curvature records C001 to C012 to In_Curvature.
 '
@@ -6886,23 +7239,41 @@ Private Sub WriteSampleCurvature()
 '   The regression test compares the engine results on the sample portfolio with its
 '   expected values.
 '
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Locates In_Curvature and writes the records one row each.
+'
 ' ERROR POLICY
 '   The writes raise normally.
 '
+' DEPENDENCIES
+'   PutSample; GetSheet (CORE_Sheet); SH_IN_CURV (CORE_Config).
+'
+' NOTES
+'   None
+'
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.WriteSampleCurvature"
 
     Dim CurvatureSheet          As Object       'In_Curvature sheet
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE THE RECORDS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Locate the sheet
         Set CurvatureSheet = GetSheet(SH_IN_CURV)
     'Write the curvature records
@@ -6918,15 +7289,17 @@ Private Sub WriteSampleCurvature()
         PutSample CurvatureSheet, 10, Array("C010", "CSR_SEC_NCTP", 1, "RMBS_A1", "BOND", -9000, 4000, "", "Options on a securitization tranche")
         PutSample CurvatureSheet, 11, Array("C011", "CSR_SEC_NCTP", 25, "OTHER_T1", "", 3000, -2000, "", "Other sector, added outside the root")
         PutSample CurvatureSheet, 12, Array("C012", "CSR_SEC_CTP", 4, "BANK_X", "BOND", -6000, 2500, "", "Options on a correlation tranche, by underlying issuer")
+    'Release the object reference
+        Set CurvatureSheet = Nothing
 
 End Sub
 
 Private Sub WriteSampleDrc()
 
 '
-'------------------------------------------------------------------------------
-'                            WRITE THE DRC SAMPLES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                             WRITE THE DRC SAMPLES
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes the ten default risk positions J001 to J010 to In_DRC.
 '
@@ -6942,20 +7315,23 @@ Private Sub WriteSampleDrc()
 '   domestic currency: 0% under the standardized approach for credit risk (CRR Article
 '   114(4)), so their credit quality is ZERO_RW, the 0% of Article 325y(2) (#497).
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-13
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.WriteSampleDrc"
 
     Dim DrcSheet                As Object       'In_DRC sheet
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE THE RECORDS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Locate the sheet
         Set DrcSheet = GetSheet(SH_IN_DRC)
     'Write the DRC positions
@@ -6969,15 +7345,17 @@ Private Sub WriteSampleDrc()
         PutSample DrcSheet, 8, Array("J008", "REGION_X", "LGM", "CQS1", "SENIOR", 2000000, 2010000, 4, "", "Regional bond")
         PutSample DrcSheet, 9, Array("J009", "MISC_CO", "CORP", "UNRATED", "SENIOR", 500000, 480000, 2, "", "Unrated bond")
         PutSample DrcSheet, 10, Array("J010", "BANK_Z", "CORP", "CQS6", "COVERED", 800000, 700000, 1.5, "", "Covered bond")
+    'Release the object reference
+        Set DrcSheet = Nothing
 
 End Sub
 
 Private Sub WriteSampleDrcSec()
 
 '
-'------------------------------------------------------------------------------
-'                    WRITE THE SECURITIZATION DRC SAMPLES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                     WRITE THE SECURITIZATION DRC SAMPLES
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes the ten securitization positions S001 to S010 to In_DRC_SEC.
 '
@@ -6994,20 +7372,23 @@ Private Sub WriteSampleDrcSec()
 '   highest weight of 100%. In the ACTP: a tranche and its index on iTraxx, and on
 '   CDX a tranche short with a smaller index long, whose bucket charge is negative.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.WriteSampleDrcSec"
 
     Dim SecSheet                As Object       'In_DRC_SEC sheet
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE THE RECORDS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Locate the sheet
         Set SecSheet = GetSheet(SH_IN_DRC_SEC)
     'Write the securitization positions
@@ -7021,15 +7402,17 @@ Private Sub WriteSampleDrcSec()
         PutSample SecSheet, 8, Array("S008", "CTP", "ITRAXX_EU_S40", "", "ITRAXX_EU", "NON_TRANCHED", "", "CQS3", -4000000, 5, "", "Index hedge")
         PutSample SecSheet, 9, Array("S009", "CTP", "CDX_IG_S41", "7-15%", "CDX_IG", "TRANCHED", 0.3, "", -2000000, 5, "", "Short index tranche")
         PutSample SecSheet, 10, Array("S010", "CTP", "CDX_IG_S41", "", "CDX_IG", "NON_TRANCHED", "", "CQS2", 300000, 5, "", "Index long")
+    'Release the object reference
+        Set SecSheet = Nothing
 
 End Sub
 
 Private Sub WriteSampleRrao()
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                            WRITE THE RRAO SAMPLES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes the three residual risk records R001 to R003 to In_RRAO.
 '
@@ -7040,43 +7423,48 @@ Private Sub WriteSampleRrao()
 ' ERROR POLICY
 '   The writes raise normally.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.WriteSampleRrao"
 
     Dim RraoSheet               As Object       'In_RRAO sheet
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE THE RECORDS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Locate the sheet
         Set RraoSheet = GetSheet(SH_IN_RRAO)
     'Write the RRAO records
         PutSample RraoSheet, 1, Array("R001", "EXOTIC", 5000000, "Weather derivative")
         PutSample RraoSheet, 2, Array("R002", "OTHER", 20000000, "Correlation basket option")
         PutSample RraoSheet, 3, Array("R003", "OTHER", 7500000, "Behavioral prepayment option")
+    'Release the object reference
+        Set RraoSheet = Nothing
 
 End Sub
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 '                       REGRESSION TEST EXPECTED RESULTS
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Private Sub WriteExpectedResults()
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                       WRITE THE EXPECTED RESULTS SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes the Test_Expected sheet: the frame and the table of expected values of the sample
 '   portfolio.
@@ -7105,22 +7493,25 @@ Private Sub WriteExpectedResults()
 ' NOTES
 '   The expected values are for the default parameters and settings.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.WriteExpectedResults"
 
     Dim TestSheet               As Object       'Test_Expected sheet
     Dim RowIndex                As Long         'First data row
     Dim ItemCount               As Long         'Number of expected values written
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE THE FRAME
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Locate the sheet and clear it
         Set TestSheet = GetSheet(SH_TEST)
         TestSheet.Cells.Clear
@@ -7130,9 +7521,9 @@ Private Sub WriteExpectedResults()
             "Agreement with the reference does not prove the reading of the regulation.", 12
         SetWidths TestSheet, Array(28, 18, 18, 12, 10, 24, 62, 54, 70)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE THE TABLE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the table heading and header row
         RowIndex = PutTable(TestSheet, LAYOUT_HEADER_ROW, "EXPECTED", "Expected values", _
             Array("Item", "Expected", "Actual", "AbsDiff", "Status", "Area", "Description", "Source", "Source status"))
@@ -7142,15 +7533,17 @@ Private Sub WriteExpectedResults()
         FormatDataRows TestSheet, RowIndex, RowIndex + ItemCount - 1, 9, 0, "", False
         TestSheet.Range(TableCell(TestSheet, RowIndex, 2), _
             TableCell(TestSheet, RowIndex + ItemCount - 1, 4)).NumberFormat = "#,##0.00"
+    'Release the object reference
+        Set TestSheet = Nothing
 
 End Sub
 
 Private Function WriteExpectedRows(ByVal ws As Object, ByVal r As Long) As Long
 
 '
-'------------------------------------------------------------------------------
-'                          WRITE THE EXPECTED VALUES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                           WRITE THE EXPECTED VALUES
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes one row per expected value of the sample portfolio into the table of
 '   Test_Expected.
@@ -7183,93 +7576,96 @@ Private Function WriteExpectedRows(ByVal ws As Object, ByVal r As Long) As Long
 '   The rows between the generated markers are rewritten by tools/update_expected.py from
 '   the reference implementation under tests/; do not edit them by hand.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE THE ROWS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write one row per expected value and return their count; the lines between the markers are
     'generated by tools/update_expected.py
     ' BEGIN GENERATED EXPECTED VALUES
-    PutRow ws, r + 0, Array("SBM_LOW", 3048780.972849, Empty, Empty, Empty, "SBM", "Sum over risk classes of delta, vega and curvature, low scenario", "CRR Article 325h(3); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 1, Array("SBM_MEDIUM", 2946619.07331, Empty, Empty, Empty, "SBM", "Sum over risk classes of delta, vega and curvature, medium scenario", "CRR Article 325h(3); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 2, Array("SBM_HIGH", 2835768.067802, Empty, Empty, Empty, "SBM", "Sum over risk classes of delta, vega and curvature, high scenario", "CRR Article 325h(3); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 3, Array("SBM", 3048780.972849, Empty, Empty, Empty, "SBM", "The largest of the three scenario totals", "CRR Article 325h(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 4, Array("SBM_AFTER_MULTIPLIER", 2743902.875564, Empty, Empty, Empty, "SBM", "SBM times the multiplier of the sensitivities-based method", "Delegated Regulation (EU) 2026/1221, Article 495s(1); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 5, Array("DRC_NONSEC", 188542.535446, Empty, Empty, Empty, "DRC", "Default risk capital of non-securitizations, sum of the buckets", "CRR Articles 325w-325y; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 6, Array("DRC_SEC_NCTP", 271200, Empty, Empty, Empty, "DRC", "Default risk capital of securitizations not in the ACTP, sum of the buckets", "CRR Articles 325z, 325aa; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 7, Array("DRC_SEC_CTP", 27343.373494, Empty, Empty, Empty, "DRC", "Default risk capital of the ACTP, with half of a negative bucket", "CRR Articles 325ab-325ad; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 8, Array("DRC", 487085.90894, Empty, Empty, Empty, "DRC", "The three default risk charges added, with no diversification", "CRR Articles 325v(2), 325ab(1); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 9, Array("RRAO_BEFORE_MULTIPLIER", 77500, Empty, Empty, Empty, "RRAO", "Gross notional times the risk weight of the category", "CRR Article 325u; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 10, Array("RRAO", 77500, Empty, Empty, Empty, "RRAO", "Gross notional times the risk weight and the multiplier of the category", "CRR Article 325u; Delegated Regulation (EU) 2026/1221, Article 495p; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 11, Array("TOTAL_BEFORE_MULTIPLIER", 3308488.784504, Empty, Empty, Empty, "Total", "SBM after its multiplier plus the three DRC charges plus RRAO", "CRR Article 325c(2); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 12, Array("TOTAL", 3308488.784504, Empty, Empty, Empty, "Total", "The total times the multiplier of the total requirement", "CRR Article 325c(2); Delegated Regulation (EU) 2026/1221, Article 495v; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 13, Array("GIRR|DELTA|LOW", 42725.869131, Empty, Empty, Empty, "SBM | GIRR | Delta", "Delta capital of GIRR, low scenario", "CRR Articles 325l, 325ae-325ag; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 14, Array("GIRR|DELTA|MEDIUM", 40291.106982, Empty, Empty, Empty, "SBM | GIRR | Delta", "Delta capital of GIRR, medium scenario", "CRR Articles 325l, 325ae-325ag; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 15, Array("GIRR|DELTA|HIGH", 37699.425867, Empty, Empty, Empty, "SBM | GIRR | Delta", "Delta capital of GIRR, high scenario", "CRR Articles 325l, 325ae-325ag; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 16, Array("GIRR|VEGA|LOW", 323277.327073, Empty, Empty, Empty, "SBM | GIRR | Vega", "Vega capital of GIRR, low scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 17, Array("GIRR|VEGA|MEDIUM", 319771.9736, Empty, Empty, Empty, "SBM | GIRR | Vega", "Vega capital of GIRR, medium scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 18, Array("GIRR|VEGA|HIGH", 316227.766017, Empty, Empty, Empty, "SBM | GIRR | Vega", "Vega capital of GIRR, high scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 19, Array("GIRR|CURVATURE|LOW", 33354.16016, Empty, Empty, Empty, "SBM | GIRR | Curvature", "Curvature capital of GIRR, low scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 20, Array("GIRR|CURVATURE|MEDIUM", 33911.649916, Empty, Empty, Empty, "SBM | GIRR | Curvature", "Curvature capital of GIRR, medium scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 21, Array("GIRR|CURVATURE|HIGH", 34460.12188, Empty, Empty, Empty, "SBM | GIRR | Curvature", "Curvature capital of GIRR, high scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 22, Array("CSR_NS|DELTA|LOW", 48772.10076, Empty, Empty, Empty, "SBM | CSR_NS | Delta", "Delta capital of CSR non-securitization, low scenario", "CRR Articles 325ah-325aj; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 23, Array("CSR_NS|DELTA|MEDIUM", 45205.074383, Empty, Empty, Empty, "SBM | CSR_NS | Delta", "Delta capital of CSR non-securitization, medium scenario", "CRR Articles 325ah-325aj; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 24, Array("CSR_NS|DELTA|HIGH", 41331.340258, Empty, Empty, Empty, "SBM | CSR_NS | Delta", "Delta capital of CSR non-securitization, high scenario", "CRR Articles 325ah-325aj; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 25, Array("CSR_NS|VEGA|LOW", 60000, Empty, Empty, Empty, "SBM | CSR_NS | Vega", "Vega capital of CSR non-securitization, low scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 26, Array("CSR_NS|VEGA|MEDIUM", 60000, Empty, Empty, Empty, "SBM | CSR_NS | Vega", "Vega capital of CSR non-securitization, medium scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 27, Array("CSR_NS|VEGA|HIGH", 60000, Empty, Empty, Empty, "SBM | CSR_NS | Vega", "Vega capital of CSR non-securitization, high scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 28, Array("CSR_NS|CURVATURE|LOW", 5000, Empty, Empty, Empty, "SBM | CSR_NS | Curvature", "Curvature capital of CSR non-securitization, low scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 29, Array("CSR_NS|CURVATURE|MEDIUM", 5000, Empty, Empty, Empty, "SBM | CSR_NS | Curvature", "Curvature capital of CSR non-securitization, medium scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 30, Array("CSR_NS|CURVATURE|HIGH", 5000, Empty, Empty, Empty, "SBM | CSR_NS | Curvature", "Curvature capital of CSR non-securitization, high scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 31, Array("CSR_SEC_NCTP|DELTA|LOW", 9922.503612, Empty, Empty, Empty, "SBM | CSR_SEC_NCTP | Delta", "Delta capital of CSR securitization not in the ACTP, low scenario", "CRR Articles 325am-325ao; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 32, Array("CSR_SEC_NCTP|DELTA|MEDIUM", 9835.272075, Empty, Empty, Empty, "SBM | CSR_SEC_NCTP | Delta", "Delta capital of CSR securitization not in the ACTP, medium scenario", "CRR Articles 325am-325ao; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 33, Array("CSR_SEC_NCTP|DELTA|HIGH", 9746.348519, Empty, Empty, Empty, "SBM | CSR_SEC_NCTP | Delta", "Delta capital of CSR securitization not in the ACTP, high scenario", "CRR Articles 325am-325ao; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 34, Array("CSR_SEC_NCTP|VEGA|LOW", 40000, Empty, Empty, Empty, "SBM | CSR_SEC_NCTP | Vega", "Vega capital of CSR securitization not in the ACTP, low scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 35, Array("CSR_SEC_NCTP|VEGA|MEDIUM", 40000, Empty, Empty, Empty, "SBM | CSR_SEC_NCTP | Vega", "Vega capital of CSR securitization not in the ACTP, medium scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 36, Array("CSR_SEC_NCTP|VEGA|HIGH", 40000, Empty, Empty, Empty, "SBM | CSR_SEC_NCTP | Vega", "Vega capital of CSR securitization not in the ACTP, high scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 37, Array("CSR_SEC_NCTP|CURVATURE|LOW", 7000, Empty, Empty, Empty, "SBM | CSR_SEC_NCTP | Curvature", "Curvature capital of CSR securitization not in the ACTP, low scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 38, Array("CSR_SEC_NCTP|CURVATURE|MEDIUM", 7000, Empty, Empty, Empty, "SBM | CSR_SEC_NCTP | Curvature", "Curvature capital of CSR securitization not in the ACTP, medium scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 39, Array("CSR_SEC_NCTP|CURVATURE|HIGH", 7000, Empty, Empty, Empty, "SBM | CSR_SEC_NCTP | Curvature", "Curvature capital of CSR securitization not in the ACTP, high scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 40, Array("CSR_SEC_CTP|DELTA|LOW", 21387.734803, Empty, Empty, Empty, "SBM | CSR_SEC_CTP | Delta", "Delta capital of CSR securitization in the ACTP, low scenario", "CRR Articles 325ak-325al; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 41, Array("CSR_SEC_CTP|DELTA|MEDIUM", 21410.128444, Empty, Empty, Empty, "SBM | CSR_SEC_CTP | Delta", "Delta capital of CSR securitization in the ACTP, medium scenario", "CRR Articles 325ak-325al; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 42, Array("CSR_SEC_CTP|DELTA|HIGH", 21432.498688, Empty, Empty, Empty, "SBM | CSR_SEC_CTP | Delta", "Delta capital of CSR securitization in the ACTP, high scenario", "CRR Articles 325ak-325al; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 43, Array("CSR_SEC_CTP|VEGA|LOW", 30000, Empty, Empty, Empty, "SBM | CSR_SEC_CTP | Vega", "Vega capital of CSR securitization in the ACTP, low scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 44, Array("CSR_SEC_CTP|VEGA|MEDIUM", 30000, Empty, Empty, Empty, "SBM | CSR_SEC_CTP | Vega", "Vega capital of CSR securitization in the ACTP, medium scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 45, Array("CSR_SEC_CTP|VEGA|HIGH", 30000, Empty, Empty, Empty, "SBM | CSR_SEC_CTP | Vega", "Vega capital of CSR securitization in the ACTP, high scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 46, Array("CSR_SEC_CTP|CURVATURE|LOW", 2500, Empty, Empty, Empty, "SBM | CSR_SEC_CTP | Curvature", "Curvature capital of CSR securitization in the ACTP, low scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 47, Array("CSR_SEC_CTP|CURVATURE|MEDIUM", 2500, Empty, Empty, Empty, "SBM | CSR_SEC_CTP | Curvature", "Curvature capital of CSR securitization in the ACTP, medium scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 48, Array("CSR_SEC_CTP|CURVATURE|HIGH", 2500, Empty, Empty, Empty, "SBM | CSR_SEC_CTP | Curvature", "Curvature capital of CSR securitization in the ACTP, high scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 49, Array("EQ|DELTA|LOW", 1089214.780243, Empty, Empty, Empty, "SBM | EQ | Delta", "Delta capital of equity, low scenario", "CRR Articles 325o, 325ap-325ar; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 50, Array("EQ|DELTA|MEDIUM", 1041894.554406, Empty, Empty, Empty, "SBM | EQ | Delta", "Delta capital of equity, medium scenario", "CRR Articles 325o, 325ap-325ar; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 51, Array("EQ|DELTA|HIGH", 992320.355278, Empty, Empty, Empty, "SBM | EQ | Delta", "Delta capital of equity, high scenario", "CRR Articles 325o, 325ap-325ar; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 52, Array("EQ|VEGA|LOW", 367870.638323, Empty, Empty, Empty, "SBM | EQ | Vega", "Vega capital of equity, low scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 53, Array("EQ|VEGA|MEDIUM", 348361.51168, Empty, Empty, Empty, "SBM | EQ | Vega", "Vega capital of equity, medium scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 54, Array("EQ|VEGA|HIGH", 327692.964679, Empty, Empty, Empty, "SBM | EQ | Vega", "Vega capital of equity, high scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 55, Array("EQ|CURVATURE|LOW", 45746.584572, Empty, Empty, Empty, "SBM | EQ | Curvature", "Curvature capital of equity, low scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 56, Array("EQ|CURVATURE|MEDIUM", 44237.992721, Empty, Empty, Empty, "SBM | EQ | Curvature", "Curvature capital of equity, medium scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 57, Array("EQ|CURVATURE|HIGH", 42676.105727, Empty, Empty, Empty, "SBM | EQ | Curvature", "Curvature capital of equity, high scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 58, Array("COM|DELTA|LOW", 352784.668318, Empty, Empty, Empty, "SBM | COM | Delta", "Delta capital of commodity, low scenario", "CRR Articles 325p, 325as-325au; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 59, Array("COM|DELTA|MEDIUM", 366440.324064, Empty, Empty, Empty, "SBM | COM | Delta", "Delta capital of commodity, medium scenario", "CRR Articles 325p, 325as-325au; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 60, Array("COM|DELTA|HIGH", 379605.057922, Empty, Empty, Empty, "SBM | COM | Delta", "Delta capital of commodity, high scenario", "CRR Articles 325p, 325as-325au; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 61, Array("COM|VEGA|LOW", 120000, Empty, Empty, Empty, "SBM | COM | Vega", "Vega capital of commodity, low scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 62, Array("COM|VEGA|MEDIUM", 120000, Empty, Empty, Empty, "SBM | COM | Vega", "Vega capital of commodity, medium scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 63, Array("COM|VEGA|HIGH", 120000, Empty, Empty, Empty, "SBM | COM | Vega", "Vega capital of commodity, high scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 64, Array("COM|CURVATURE|LOW", 10000, Empty, Empty, Empty, "SBM | COM | Curvature", "Curvature capital of commodity, low scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 65, Array("COM|CURVATURE|MEDIUM", 10000, Empty, Empty, Empty, "SBM | COM | Curvature", "Curvature capital of commodity, medium scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 66, Array("COM|CURVATURE|HIGH", 10000, Empty, Empty, Empty, "SBM | COM | Curvature", "Curvature capital of commodity, high scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 67, Array("FX|DELTA|LOW", 304688.365383, Empty, Empty, Empty, "SBM | FX | Delta", "Delta capital of FX, low scenario", "CRR Articles 325q, 325av-325aw; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 68, Array("FX|DELTA|MEDIUM", 280343.539251, Empty, Empty, Empty, "SBM | FX | Delta", "Delta capital of FX, medium scenario", "CRR Articles 325q, 325av-325aw; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 69, Array("FX|DELTA|HIGH", 253673.017879, Empty, Empty, Empty, "SBM | FX | Delta", "Delta capital of FX, high scenario", "CRR Articles 325q, 325av-325aw; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 70, Array("FX|VEGA|LOW", 134536.240471, Empty, Empty, Empty, "SBM | FX | Vega", "Vega capital of FX, low scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 71, Array("FX|VEGA|MEDIUM", 120415.945788, Empty, Empty, Empty, "SBM | FX | Vega", "Vega capital of FX, medium scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 72, Array("FX|VEGA|HIGH", 104403.065089, Empty, Empty, Empty, "SBM | FX | Vega", "Vega capital of FX, high scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 73, Array("FX|CURVATURE|LOW", 0, Empty, Empty, Empty, "SBM | FX | Curvature", "Curvature capital of FX, low scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 74, Array("FX|CURVATURE|MEDIUM", 0, Empty, Empty, Empty, "SBM | FX | Curvature", "Curvature capital of FX, medium scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    PutRow ws, r + 75, Array("FX|CURVATURE|HIGH", 0, Empty, Empty, Empty, "SBM | FX | Curvature", "Curvature capital of FX, high scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
-    WriteExpectedRows = 76
+        PutRow ws, r + 0, Array("SBM_LOW", 3048780.972849, Empty, Empty, Empty, "SBM", "Sum over risk classes of delta, vega and curvature, low scenario", "CRR Article 325h(3); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 1, Array("SBM_MEDIUM", 2946619.07331, Empty, Empty, Empty, "SBM", "Sum over risk classes of delta, vega and curvature, medium scenario", "CRR Article 325h(3); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 2, Array("SBM_HIGH", 2835768.067802, Empty, Empty, Empty, "SBM", "Sum over risk classes of delta, vega and curvature, high scenario", "CRR Article 325h(3); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 3, Array("SBM", 3048780.972849, Empty, Empty, Empty, "SBM", "The largest of the three scenario totals", "CRR Article 325h(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 4, Array("SBM_AFTER_MULTIPLIER", 2743902.875564, Empty, Empty, Empty, "SBM", "SBM times the multiplier of the sensitivities-based method", "Delegated Regulation (EU) 2026/1221, Article 495s(1); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 5, Array("DRC_NONSEC", 188542.535446, Empty, Empty, Empty, "DRC", "Default risk capital of non-securitizations, sum of the buckets", "CRR Articles 325w-325y; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 6, Array("DRC_SEC_NCTP", 271200, Empty, Empty, Empty, "DRC", "Default risk capital of securitizations not in the ACTP, sum of the buckets", "CRR Articles 325z, 325aa; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 7, Array("DRC_SEC_CTP", 27343.373494, Empty, Empty, Empty, "DRC", "Default risk capital of the ACTP, with half of a negative bucket", "CRR Articles 325ab-325ad; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 8, Array("DRC", 487085.90894, Empty, Empty, Empty, "DRC", "The three default risk charges added, with no diversification", "CRR Articles 325v(2), 325ab(1); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 9, Array("RRAO_BEFORE_MULTIPLIER", 77500, Empty, Empty, Empty, "RRAO", "Gross notional times the risk weight of the category", "CRR Article 325u; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 10, Array("RRAO", 77500, Empty, Empty, Empty, "RRAO", "Gross notional times the risk weight and the multiplier of the category", "CRR Article 325u; Delegated Regulation (EU) 2026/1221, Article 495p; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 11, Array("TOTAL_BEFORE_MULTIPLIER", 3308488.784504, Empty, Empty, Empty, "Total", "SBM after its multiplier plus the three DRC charges plus RRAO", "CRR Article 325c(2); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 12, Array("TOTAL", 3308488.784504, Empty, Empty, Empty, "Total", "The total times the multiplier of the total requirement", "CRR Article 325c(2); Delegated Regulation (EU) 2026/1221, Article 495v; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 13, Array("GIRR|DELTA|LOW", 42725.869131, Empty, Empty, Empty, "SBM | GIRR | Delta", "Delta capital of GIRR, low scenario", "CRR Articles 325l, 325ae-325ag; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 14, Array("GIRR|DELTA|MEDIUM", 40291.106982, Empty, Empty, Empty, "SBM | GIRR | Delta", "Delta capital of GIRR, medium scenario", "CRR Articles 325l, 325ae-325ag; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 15, Array("GIRR|DELTA|HIGH", 37699.425867, Empty, Empty, Empty, "SBM | GIRR | Delta", "Delta capital of GIRR, high scenario", "CRR Articles 325l, 325ae-325ag; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 16, Array("GIRR|VEGA|LOW", 323277.327073, Empty, Empty, Empty, "SBM | GIRR | Vega", "Vega capital of GIRR, low scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 17, Array("GIRR|VEGA|MEDIUM", 319771.9736, Empty, Empty, Empty, "SBM | GIRR | Vega", "Vega capital of GIRR, medium scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 18, Array("GIRR|VEGA|HIGH", 316227.766017, Empty, Empty, Empty, "SBM | GIRR | Vega", "Vega capital of GIRR, high scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 19, Array("GIRR|CURVATURE|LOW", 33354.16016, Empty, Empty, Empty, "SBM | GIRR | Curvature", "Curvature capital of GIRR, low scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 20, Array("GIRR|CURVATURE|MEDIUM", 33911.649916, Empty, Empty, Empty, "SBM | GIRR | Curvature", "Curvature capital of GIRR, medium scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 21, Array("GIRR|CURVATURE|HIGH", 34460.12188, Empty, Empty, Empty, "SBM | GIRR | Curvature", "Curvature capital of GIRR, high scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 22, Array("CSR_NS|DELTA|LOW", 48772.10076, Empty, Empty, Empty, "SBM | CSR_NS | Delta", "Delta capital of CSR non-securitization, low scenario", "CRR Articles 325ah-325aj; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 23, Array("CSR_NS|DELTA|MEDIUM", 45205.074383, Empty, Empty, Empty, "SBM | CSR_NS | Delta", "Delta capital of CSR non-securitization, medium scenario", "CRR Articles 325ah-325aj; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 24, Array("CSR_NS|DELTA|HIGH", 41331.340258, Empty, Empty, Empty, "SBM | CSR_NS | Delta", "Delta capital of CSR non-securitization, high scenario", "CRR Articles 325ah-325aj; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 25, Array("CSR_NS|VEGA|LOW", 60000, Empty, Empty, Empty, "SBM | CSR_NS | Vega", "Vega capital of CSR non-securitization, low scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 26, Array("CSR_NS|VEGA|MEDIUM", 60000, Empty, Empty, Empty, "SBM | CSR_NS | Vega", "Vega capital of CSR non-securitization, medium scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 27, Array("CSR_NS|VEGA|HIGH", 60000, Empty, Empty, Empty, "SBM | CSR_NS | Vega", "Vega capital of CSR non-securitization, high scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 28, Array("CSR_NS|CURVATURE|LOW", 5000, Empty, Empty, Empty, "SBM | CSR_NS | Curvature", "Curvature capital of CSR non-securitization, low scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 29, Array("CSR_NS|CURVATURE|MEDIUM", 5000, Empty, Empty, Empty, "SBM | CSR_NS | Curvature", "Curvature capital of CSR non-securitization, medium scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 30, Array("CSR_NS|CURVATURE|HIGH", 5000, Empty, Empty, Empty, "SBM | CSR_NS | Curvature", "Curvature capital of CSR non-securitization, high scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 31, Array("CSR_SEC_NCTP|DELTA|LOW", 9922.503612, Empty, Empty, Empty, "SBM | CSR_SEC_NCTP | Delta", "Delta capital of CSR securitization not in the ACTP, low scenario", "CRR Articles 325am-325ao; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 32, Array("CSR_SEC_NCTP|DELTA|MEDIUM", 9835.272075, Empty, Empty, Empty, "SBM | CSR_SEC_NCTP | Delta", "Delta capital of CSR securitization not in the ACTP, medium scenario", "CRR Articles 325am-325ao; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 33, Array("CSR_SEC_NCTP|DELTA|HIGH", 9746.348519, Empty, Empty, Empty, "SBM | CSR_SEC_NCTP | Delta", "Delta capital of CSR securitization not in the ACTP, high scenario", "CRR Articles 325am-325ao; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 34, Array("CSR_SEC_NCTP|VEGA|LOW", 40000, Empty, Empty, Empty, "SBM | CSR_SEC_NCTP | Vega", "Vega capital of CSR securitization not in the ACTP, low scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 35, Array("CSR_SEC_NCTP|VEGA|MEDIUM", 40000, Empty, Empty, Empty, "SBM | CSR_SEC_NCTP | Vega", "Vega capital of CSR securitization not in the ACTP, medium scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 36, Array("CSR_SEC_NCTP|VEGA|HIGH", 40000, Empty, Empty, Empty, "SBM | CSR_SEC_NCTP | Vega", "Vega capital of CSR securitization not in the ACTP, high scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 37, Array("CSR_SEC_NCTP|CURVATURE|LOW", 7000, Empty, Empty, Empty, "SBM | CSR_SEC_NCTP | Curvature", "Curvature capital of CSR securitization not in the ACTP, low scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 38, Array("CSR_SEC_NCTP|CURVATURE|MEDIUM", 7000, Empty, Empty, Empty, "SBM | CSR_SEC_NCTP | Curvature", "Curvature capital of CSR securitization not in the ACTP, medium scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 39, Array("CSR_SEC_NCTP|CURVATURE|HIGH", 7000, Empty, Empty, Empty, "SBM | CSR_SEC_NCTP | Curvature", "Curvature capital of CSR securitization not in the ACTP, high scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 40, Array("CSR_SEC_CTP|DELTA|LOW", 21387.734803, Empty, Empty, Empty, "SBM | CSR_SEC_CTP | Delta", "Delta capital of CSR securitization in the ACTP, low scenario", "CRR Articles 325ak-325al; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 41, Array("CSR_SEC_CTP|DELTA|MEDIUM", 21410.128444, Empty, Empty, Empty, "SBM | CSR_SEC_CTP | Delta", "Delta capital of CSR securitization in the ACTP, medium scenario", "CRR Articles 325ak-325al; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 42, Array("CSR_SEC_CTP|DELTA|HIGH", 21432.498688, Empty, Empty, Empty, "SBM | CSR_SEC_CTP | Delta", "Delta capital of CSR securitization in the ACTP, high scenario", "CRR Articles 325ak-325al; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 43, Array("CSR_SEC_CTP|VEGA|LOW", 30000, Empty, Empty, Empty, "SBM | CSR_SEC_CTP | Vega", "Vega capital of CSR securitization in the ACTP, low scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 44, Array("CSR_SEC_CTP|VEGA|MEDIUM", 30000, Empty, Empty, Empty, "SBM | CSR_SEC_CTP | Vega", "Vega capital of CSR securitization in the ACTP, medium scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 45, Array("CSR_SEC_CTP|VEGA|HIGH", 30000, Empty, Empty, Empty, "SBM | CSR_SEC_CTP | Vega", "Vega capital of CSR securitization in the ACTP, high scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 46, Array("CSR_SEC_CTP|CURVATURE|LOW", 2500, Empty, Empty, Empty, "SBM | CSR_SEC_CTP | Curvature", "Curvature capital of CSR securitization in the ACTP, low scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 47, Array("CSR_SEC_CTP|CURVATURE|MEDIUM", 2500, Empty, Empty, Empty, "SBM | CSR_SEC_CTP | Curvature", "Curvature capital of CSR securitization in the ACTP, medium scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 48, Array("CSR_SEC_CTP|CURVATURE|HIGH", 2500, Empty, Empty, Empty, "SBM | CSR_SEC_CTP | Curvature", "Curvature capital of CSR securitization in the ACTP, high scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 49, Array("EQ|DELTA|LOW", 1089214.780243, Empty, Empty, Empty, "SBM | EQ | Delta", "Delta capital of equity, low scenario", "CRR Articles 325o, 325ap-325ar; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 50, Array("EQ|DELTA|MEDIUM", 1041894.554406, Empty, Empty, Empty, "SBM | EQ | Delta", "Delta capital of equity, medium scenario", "CRR Articles 325o, 325ap-325ar; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 51, Array("EQ|DELTA|HIGH", 992320.355278, Empty, Empty, Empty, "SBM | EQ | Delta", "Delta capital of equity, high scenario", "CRR Articles 325o, 325ap-325ar; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 52, Array("EQ|VEGA|LOW", 367870.638323, Empty, Empty, Empty, "SBM | EQ | Vega", "Vega capital of equity, low scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 53, Array("EQ|VEGA|MEDIUM", 348361.51168, Empty, Empty, Empty, "SBM | EQ | Vega", "Vega capital of equity, medium scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 54, Array("EQ|VEGA|HIGH", 327692.964679, Empty, Empty, Empty, "SBM | EQ | Vega", "Vega capital of equity, high scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 55, Array("EQ|CURVATURE|LOW", 45746.584572, Empty, Empty, Empty, "SBM | EQ | Curvature", "Curvature capital of equity, low scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 56, Array("EQ|CURVATURE|MEDIUM", 44237.992721, Empty, Empty, Empty, "SBM | EQ | Curvature", "Curvature capital of equity, medium scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 57, Array("EQ|CURVATURE|HIGH", 42676.105727, Empty, Empty, Empty, "SBM | EQ | Curvature", "Curvature capital of equity, high scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 58, Array("COM|DELTA|LOW", 352784.668318, Empty, Empty, Empty, "SBM | COM | Delta", "Delta capital of commodity, low scenario", "CRR Articles 325p, 325as-325au; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 59, Array("COM|DELTA|MEDIUM", 366440.324064, Empty, Empty, Empty, "SBM | COM | Delta", "Delta capital of commodity, medium scenario", "CRR Articles 325p, 325as-325au; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 60, Array("COM|DELTA|HIGH", 379605.057922, Empty, Empty, Empty, "SBM | COM | Delta", "Delta capital of commodity, high scenario", "CRR Articles 325p, 325as-325au; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 61, Array("COM|VEGA|LOW", 120000, Empty, Empty, Empty, "SBM | COM | Vega", "Vega capital of commodity, low scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 62, Array("COM|VEGA|MEDIUM", 120000, Empty, Empty, Empty, "SBM | COM | Vega", "Vega capital of commodity, medium scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 63, Array("COM|VEGA|HIGH", 120000, Empty, Empty, Empty, "SBM | COM | Vega", "Vega capital of commodity, high scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 64, Array("COM|CURVATURE|LOW", 10000, Empty, Empty, Empty, "SBM | COM | Curvature", "Curvature capital of commodity, low scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 65, Array("COM|CURVATURE|MEDIUM", 10000, Empty, Empty, Empty, "SBM | COM | Curvature", "Curvature capital of commodity, medium scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 66, Array("COM|CURVATURE|HIGH", 10000, Empty, Empty, Empty, "SBM | COM | Curvature", "Curvature capital of commodity, high scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 67, Array("FX|DELTA|LOW", 304688.365383, Empty, Empty, Empty, "SBM | FX | Delta", "Delta capital of FX, low scenario", "CRR Articles 325q, 325av-325aw; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 68, Array("FX|DELTA|MEDIUM", 280343.539251, Empty, Empty, Empty, "SBM | FX | Delta", "Delta capital of FX, medium scenario", "CRR Articles 325q, 325av-325aw; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 69, Array("FX|DELTA|HIGH", 253673.017879, Empty, Empty, Empty, "SBM | FX | Delta", "Delta capital of FX, high scenario", "CRR Articles 325q, 325av-325aw; independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 70, Array("FX|VEGA|LOW", 134536.240471, Empty, Empty, Empty, "SBM | FX | Vega", "Vega capital of FX, low scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 71, Array("FX|VEGA|MEDIUM", 120415.945788, Empty, Empty, Empty, "SBM | FX | Vega", "Vega capital of FX, medium scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 72, Array("FX|VEGA|HIGH", 104403.065089, Empty, Empty, Empty, "SBM | FX | Vega", "Vega capital of FX, high scenario", "CRR Articles 325f, 325ax(2), 325ay(1)-(4); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 73, Array("FX|CURVATURE|LOW", 0, Empty, Empty, Empty, "SBM | FX | Curvature", "Curvature capital of FX, low scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 74, Array("FX|CURVATURE|MEDIUM", 0, Empty, Empty, Empty, "SBM | FX | Curvature", "Curvature capital of FX, medium scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        PutRow ws, r + 75, Array("FX|CURVATURE|HIGH", 0, Empty, Empty, Empty, "SBM | FX | Curvature", "Curvature capital of FX, high scenario", "CRR Articles 325g, 325ax(4)-(6), 325ay(5); independent reference", "Parameters checked against the CRR text; reading not independently reviewed (#29)")
+        WriteExpectedRows = 76
     ' END GENERATED EXPECTED VALUES
 
 End Function

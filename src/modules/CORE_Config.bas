@@ -51,49 +51,49 @@ Option Private Module
 '   2026-12-21
 '-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PUBLIC CONSTANTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Product
     Public Const APP_NAME       As String = "K-FRTB-ASA"                    'Product name in the brand bar
     Public Const APP_TITLE      As String = "FRTB standardized approach"    'Product title
     Public Const APP_VERSION    As String = "0.5.0"                         'Version the workbook reports
 
     'Sheet names
-    Public Const SH_COVER       As String = "Cover"         'Cover sheet, the first sheet: what the file is and the state of its run (#611)
-    Public Const SH_README      As String = "README"        'README sheet
-    Public Const SH_HOME        As String = "Home"          'Home sheet, the start sheet
-    Public Const SH_CONTROL     As String = "Control"       'Control sheet
-    Public Const SH_RESULTS     As String = "Results"       'Results sheet
-    Public Const SH_IN_DELTA    As String = "In_Delta"      'Delta input sheet
-    Public Const SH_IN_VEGA     As String = "In_Vega"       'Vega input sheet
-    Public Const SH_IN_CURV     As String = "In_Curvature"  'Curvature input sheet
-    Public Const SH_IN_DRC      As String = "In_DRC"        'DRC input sheet
-    Public Const SH_IN_DRC_SEC  As String = "In_DRC_SEC"    'DRC input sheet of the securitizations
-    Public Const SH_IN_RRAO     As String = "In_RRAO"       'RRAO input sheet
+    Public Const SH_COVER       As String = "Cover"             'Cover sheet, the first sheet: what the file is and the state of its run (#611)
+    Public Const SH_README      As String = "README"            'README sheet
+    Public Const SH_HOME        As String = "Home"              'Home sheet, the start sheet
+    Public Const SH_CONTROL     As String = "Control"           'Control sheet
+    Public Const SH_RESULTS     As String = "Results"           'Results sheet
+    Public Const SH_IN_DELTA    As String = "In_Delta"          'Delta input sheet
+    Public Const SH_IN_VEGA     As String = "In_Vega"           'Vega input sheet
+    Public Const SH_IN_CURV     As String = "In_Curvature"      'Curvature input sheet
+    Public Const SH_IN_DRC      As String = "In_DRC"            'DRC input sheet
+    Public Const SH_IN_DRC_SEC  As String = "In_DRC_SEC"        'DRC input sheet of the securitizations
+    Public Const SH_IN_RRAO     As String = "In_RRAO"           'RRAO input sheet
     Public Const SH_IMP_DELTA   As String = "Import_Delta"      'Staging sheet of the Delta CSV file
     Public Const SH_IMP_VEGA    As String = "Import_Vega"       'Staging sheet of the Vega CSV file
     Public Const SH_IMP_CURV    As String = "Import_Curvature"  'Staging sheet of the Curvature CSV file
     Public Const SH_IMP_DRC     As String = "Import_DRC"        'Staging sheet of the DRC CSV file
     Public Const SH_IMP_DRC_SEC As String = "Import_DRC_SEC"    'Staging sheet of the DRC_SEC CSV file
     Public Const SH_IMP_RRAO    As String = "Import_RRAO"       'Staging sheet of the RRAO CSV file
-    Public Const SH_P_GENERAL   As String = "P_General"     'General parameters sheet
-    Public Const SH_P_GIRR      As String = "P_GIRR"        'GIRR parameters sheet
-    Public Const SH_P_CSR       As String = "P_CSR"         'CSR parameters sheet
-    Public Const SH_P_CSR_SEC   As String = "P_CSR_SEC"     'CSR securitization parameters sheet
-    Public Const SH_P_EQ        As String = "P_EQ"          'Equity parameters sheet
-    Public Const SH_P_COM       As String = "P_COM"         'Commodity parameters sheet
-    Public Const SH_P_FX        As String = "P_FX"          'FX parameters sheet
-    Public Const SH_P_DRC       As String = "P_DRC"         'DRC parameters sheet
-    Public Const SH_P_RRAO      As String = "P_RRAO"        'RRAO parameters sheet
-    Public Const SH_OUT_CLASS   As String = "Out_RiskClass" 'Risk class output sheet
-    Public Const SH_OUT_BUCKETS As String = "Out_Buckets"   'Bucket output sheet
-    Public Const SH_OUT_DRC     As String = "Out_DRC"       'DRC output sheet
-    Public Const SH_OUT_DRC_SEC As String = "Out_DRC_SEC"   'DRC output sheet of the securitizations
-    Public Const SH_OUT_SUMMARY As String = "Out_Summary"   'Summary output sheet
-    Public Const SH_LOG         As String = "Log"           'Log sheet
-    Public Const SH_TEST        As String = "Test_Expected" 'Expected values and tests sheet
-    Public Const SH_DELIVERED   As String = "Delivered"     'Hidden copy of the delivered parameter tables (#534)
+    Public Const SH_P_GENERAL   As String = "P_General"         'General parameters sheet
+    Public Const SH_P_GIRR      As String = "P_GIRR"            'GIRR parameters sheet
+    Public Const SH_P_CSR       As String = "P_CSR"             'CSR parameters sheet
+    Public Const SH_P_CSR_SEC   As String = "P_CSR_SEC"         'CSR securitization parameters sheet
+    Public Const SH_P_EQ        As String = "P_EQ"              'Equity parameters sheet
+    Public Const SH_P_COM       As String = "P_COM"             'Commodity parameters sheet
+    Public Const SH_P_FX        As String = "P_FX"              'FX parameters sheet
+    Public Const SH_P_DRC       As String = "P_DRC"             'DRC parameters sheet
+    Public Const SH_P_RRAO      As String = "P_RRAO"            'RRAO parameters sheet
+    Public Const SH_OUT_CLASS   As String = "Out_RiskClass"     'Risk class output sheet
+    Public Const SH_OUT_BUCKETS As String = "Out_Buckets"       'Bucket output sheet
+    Public Const SH_OUT_DRC     As String = "Out_DRC"           'DRC output sheet
+    Public Const SH_OUT_DRC_SEC As String = "Out_DRC_SEC"       'DRC output sheet of the securitizations
+    Public Const SH_OUT_SUMMARY As String = "Out_Summary"       'Summary output sheet
+    Public Const SH_LOG         As String = "Log"               'Log sheet
+    Public Const SH_TEST        As String = "Test_Expected"     'Expected values and tests sheet
+    Public Const SH_DELIVERED   As String = "Delivered"         'Hidden copy of the delivered parameter tables (#534)
 
     'Sheet layout shared by every sheet: brand bar (row 1), title bar (row 2), subtitle (row 3),
     'spacer (row 4); the product name and the title sit in column C with the subtitle and the
@@ -111,14 +111,14 @@ Option Private Module
     'column D, then the table with the line of the file in its first column. The fingerprint row
     'also holds the fingerprint of the last validation, label in column E and value in column F
     Public Const STAGING_PREFIX         As String = "Import_"   'Start of the name of every staging sheet
-    Public Const STAGING_FILE_ROW       As Long = 5     'Name of the file loaded last
-    Public Const STAGING_LOADED_ROW     As Long = 6     'When it was loaded
-    Public Const STAGING_RECORDS_ROW    As Long = 7     'Records staged by that load
-    Public Const STAGING_STATUS_ROW     As Long = 8     'Status of the staged rows
-    Public Const STAGING_MARK_ROW       As Long = 9     'Fingerprint of the staged rows at their last load
-    Public Const STAGING_CHECK_COLUMN   As Long = 4     'Table column of the fingerprint of the last validation (#527)
-    Public Const STAGING_HEADER_ROW     As Long = 11    'Table header of a staging sheet
-    Public Const STAGING_FIRST_DATA_ROW As Long = 12    'First staged row
+    Public Const STAGING_FILE_ROW       As Long = 5             'Name of the file loaded last
+    Public Const STAGING_LOADED_ROW     As Long = 6             'When it was loaded
+    Public Const STAGING_RECORDS_ROW    As Long = 7             'Records staged by that load
+    Public Const STAGING_STATUS_ROW     As Long = 8             'Status of the staged rows
+    Public Const STAGING_MARK_ROW       As Long = 9             'Fingerprint of the staged rows at their last load
+    Public Const STAGING_CHECK_COLUMN   As Long = 4             'Table column of the fingerprint of the last validation (#527)
+    Public Const STAGING_HEADER_ROW     As Long = 11            'Table header of a staging sheet
+    Public Const STAGING_FIRST_DATA_ROW As Long = 12            'First staged row
 
     'Status of a staging sheet
     Public Const STAGING_EMPTY          As String = "EMPTY"         'No row was loaded
@@ -135,11 +135,11 @@ Option Private Module
     Public Const OUTPUTS_OUT_OF_DATE    As String = "OUT OF DATE"   'An input, a setting or a parameter changed after the run
     Public Const OUTPUTS_NONE           As String = "NONE"          'No result
     Public Const OUTPUTS_STATE_PREFIX   As String = "Outputs: "     'Text before the state in its cell
-    Public Const OUTPUTS_STATE_ROW      As Long = 1     'Row of the state and of the fingerprint: the brand bar
-    Public Const RESULTS_STATE_COLUMN   As Long = 9     'Sheet column of the state on Results (I)
-    Public Const SUMMARY_STATE_COLUMN   As Long = 5     'Sheet column of the state on Out_Summary (E)
-    Public Const RESULTS_MARK_COLUMN    As Long = 4     'Sheet column of the hidden fingerprint on Results (D)
-    Public Const RUN_MARK_PREFIX        As String = "FP"    'Before the digits, so that no host reads them as a number
+    Public Const OUTPUTS_STATE_ROW      As Long = 1                 'Row of the state and of the fingerprint: the brand bar
+    Public Const RESULTS_STATE_COLUMN   As Long = 9                 'Sheet column of the state on Results (I)
+    Public Const SUMMARY_STATE_COLUMN   As Long = 5                 'Sheet column of the state on Out_Summary (E)
+    Public Const RESULTS_MARK_COLUMN    As Long = 4                 'Sheet column of the hidden fingerprint on Results (D)
+    Public Const RUN_MARK_PREFIX        As String = "FP"            'Before the digits, so that no host reads them as a number
 
     'Completeness of the results (#640): RESULT_STATUS on Out_Summary is INCOMPLETE when the
     'loaders rejected an input row, and Cover and Results then show the warning
@@ -156,8 +156,8 @@ Option Private Module
     'The Cover sheet (#611): a workbook name that the workbook module sets to TRUE while macros run,
     'and the table of Control that names the entity and the classification shown on the cover; the
     'run does not read the table
-    Public Const NAME_MACROS_ENABLED    As String = "FRTB_MacrosEnabled"  'FALSE in every saved file
-    Public Const TAG_IDENTITY           As String = "IDENTITY"    'Tag of the identity table of Control
+    Public Const NAME_MACROS_ENABLED    As String = "FRTB_MacrosEnabled"    'FALSE in every saved file
+    Public Const TAG_IDENTITY           As String = "IDENTITY"              'Tag of the identity table of Control
 
     'The two triangles in B1 that hide and show the navigation bar (#353)
     Public Const NAV_TOGGLE_HIDE As String = "NavToggleHide"  'Shown while the bar is shown
@@ -194,14 +194,14 @@ Option Private Module
     Public Const LOG_COLUMNS            As Long = 8         'Log: level, source, message, row, reference, code, field, origin
 
     'Risk classes implemented by the SBM engine (in reporting order)
-    Public Const RC_GIRR    As String = "GIRR"      'General interest rate risk
-    Public Const RC_CSR     As String = "CSR_NS"    'Credit spread risk, non-securitization
-    Public Const RC_CSR_SEC As String = "CSR_SEC_NCTP" 'Credit spread risk, securitization not in the ACTP
-    Public Const RC_CSR_CTP As String = "CSR_SEC_CTP" 'Credit spread risk, securitization in the ACTP
-    Public Const RC_EQ      As String = "EQ"        'Equity risk
-    Public Const RC_COM     As String = "COM"       'Commodity risk
-    Public Const RC_FX      As String = "FX"        'Foreign exchange risk
-    Public Const RC_COUNT   As Long = 7             'Number of risk classes
+    Public Const RC_GIRR    As String = "GIRR"          'General interest rate risk
+    Public Const RC_CSR     As String = "CSR_NS"        'Credit spread risk, non-securitization
+    Public Const RC_CSR_SEC As String = "CSR_SEC_NCTP"  'Credit spread risk, securitization not in the ACTP
+    Public Const RC_CSR_CTP As String = "CSR_SEC_CTP"   'Credit spread risk, securitization in the ACTP
+    Public Const RC_EQ      As String = "EQ"            'Equity risk
+    Public Const RC_COM     As String = "COM"           'Commodity risk
+    Public Const RC_FX      As String = "FX"            'Foreign exchange risk
+    Public Const RC_COUNT   As Long = 7                 'Number of risk classes
 
     'SBM components
     Public Const COMP_DELTA As Long = 1 'Delta
@@ -217,19 +217,19 @@ Option Private Module
 
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 '                                 CODE LOOKUPS
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Public Function ManagedSheets() As Variant
 
 '
-'------------------------------------------------------------------------------
-'                           LIST THE MANAGED SHEETS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                            LIST THE MANAGED SHEETS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the names of the sheets the workbook manages, in workbook order.
 '
@@ -255,13 +255,16 @@ Public Function ManagedSheets() As Variant
 '   The hidden sheet Delivered (SH_DELIVERED) is not in the list: only the build writes
 '   it, and it stays protected and hidden (#534).
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-19
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Build the sheet list in workbook order
         ManagedSheets = Array(SH_COVER, SH_HOME, SH_CONTROL, SH_RESULTS, _
             SH_IN_DELTA, SH_IN_VEGA, SH_IN_CURV, SH_IN_DRC, SH_IN_DRC_SEC, SH_IN_RRAO, _
@@ -275,9 +278,9 @@ End Function
 Public Function RiskClassCode(ByVal i As Long) As String
 
 '
-'------------------------------------------------------------------------------
-'                           RESOLVE RISK CLASS CODE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                            RESOLVE RISK CLASS CODE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the code of the risk class at a position of the reporting order.
 '
@@ -303,13 +306,16 @@ Public Function RiskClassCode(ByVal i As Long) As String
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Translate the position into its code
         Select Case i
             Case 1
@@ -335,9 +341,9 @@ End Function
 Public Function RiskClassIndex(ByVal rc As String) As Long
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                           RESOLVE RISK CLASS INDEX
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the position of a risk class code in the reporting order.
 '
@@ -363,20 +369,23 @@ Public Function RiskClassIndex(ByVal rc As String) As Long
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_Config.RiskClassIndex"
 
     Dim ClassIndex              As Long         'Position being tested
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SEARCH
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return 0 unless a code matches
         RiskClassIndex = 0
     'Test each risk class code in reporting order
@@ -392,9 +401,9 @@ End Function
 Public Function ComponentName(ByVal comp As Long) As String
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                            RESOLVE COMPONENT NAME
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the name of an SBM component.
 '
@@ -420,13 +429,16 @@ Public Function ComponentName(ByVal comp As Long) As String
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Translate the component into its name
         Select Case comp
             Case COMP_DELTA
@@ -444,9 +456,9 @@ End Function
 Public Function ScenarioName(ByVal scen As Long) As String
 
 '
-'------------------------------------------------------------------------------
-'                            RESOLVE SCENARIO NAME
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                             RESOLVE SCENARIO NAME
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the name of a correlation scenario.
 '
@@ -472,13 +484,16 @@ Public Function ScenarioName(ByVal scen As Long) As String
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Translate the scenario into its name
         Select Case scen
             Case SCEN_LOW
@@ -496,9 +511,9 @@ End Function
 Public Function HasNumericBuckets(ByVal rc As String) As Boolean
 
 '
-'------------------------------------------------------------------------------
-'                          TEST FOR NUMBERED BUCKETS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                           TEST FOR NUMBERED BUCKETS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns True for the risk classes whose buckets are numbered: CSR, CSR
 '   securitization, equity and commodity.
@@ -526,13 +541,16 @@ Public Function HasNumericBuckets(ByVal rc As String) As Boolean
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Flag the risk classes with numbered buckets
         HasNumericBuckets = (rc = RC_CSR Or rc = RC_CSR_SEC Or rc = RC_CSR_CTP Or rc = RC_EQ Or rc = RC_COM)
 

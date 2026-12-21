@@ -4,9 +4,9 @@ Option Explicit
 Option Private Module
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' MODULE: CORE_CsvSchema
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Holds the format of the six CSV input files for the reader of the workbook: the limits,
 '   the files with their columns, and the findings with their messages.
@@ -50,35 +50,36 @@ Option Private Module
 '
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PUBLIC CONSTANTS
-'------------------------------------------------------------------------------
-    Public Const CSV_MAX_BYTES          As Long = 67108864    'Largest file, in bytes
-    Public Const CSV_MAX_RECORDS        As Long = 100000      'Most records after the header
-    Public Const CSV_MAX_TEXT_LENGTH    As Long = 500         'Longest value, in UTF-16 code units
-    Public Const CSV_MAX_DIGITS         As Long = 15          'Most significant digits of a number
-    Public Const CSV_DELIMITER          As String = ";"       'Between two fields
-    Public Const CSV_QUOTE              As String = """"      'Around a quoted field
-    Public Const CSV_FORMULA_PREFIXES   As String = "=+-@"    'First characters a text cannot have
-    Public Const CSV_LIST_SEPARATOR     As String = "|"       'Between the items of a list of this module
-    Public Const CSV_KINDS              As String = "Delta|Vega|Curvature|DRC|DRC_SEC|RRAO"    'Kinds of file, in the order of the workbook
+'-------------------------------------------------------------------------------
+    Public Const CSV_MAX_BYTES          As Long = 67108864                                  'Largest file, in bytes
+    Public Const CSV_MAX_RECORDS        As Long = 100000                                    'Most records after the header
+    Public Const CSV_MAX_TEXT_LENGTH    As Long = 500                                       'Longest value, in UTF-16 code units
+    Public Const CSV_MAX_DIGITS         As Long = 15                                        'Most significant digits of a number
+    Public Const CSV_DELIMITER          As String = ";"                                     'Between two fields
+    Public Const CSV_QUOTE              As String = """"                                    'Around a quoted field
+    Public Const CSV_FORMULA_PREFIXES   As String = "=+-@"                                  'First characters a text cannot have
+    Public Const CSV_LIST_SEPARATOR     As String = "|"                                     'Between the items of a list of this module
+    Public Const CSV_KINDS              As String = "Delta|Vega|Curvature|DRC|DRC_SEC|RRAO" 'Kinds of file, in the order of the workbook
+
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
-'                                 PUBLIC DATA
+'                                  PUBLIC DATA
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Public Function CsvSheetName(ByVal kind As String) As String
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                          RETURN THE SHEET OF A KIND
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the input sheet that the files of a kind fill.
 '
@@ -105,13 +106,16 @@ Public Function CsvSheetName(ByVal kind As String) As String
 ' NOTES
 '   Generated: do not edit by hand.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the input sheet of the kind
         Select Case kind
             Case "Delta"
@@ -135,9 +139,9 @@ End Function
 Public Function CsvColumnNames(ByVal kind As String) As String
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                         RETURN THE COLUMNS OF A KIND
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the columns of the files of a kind, in the order of the input sheet.
 '
@@ -164,13 +168,16 @@ Public Function CsvColumnNames(ByVal kind As String) As String
 ' NOTES
 '   Generated: do not edit by hand.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the column names of the kind
         Select Case kind
             Case "Delta"
@@ -194,9 +201,9 @@ End Function
 Public Function CsvColumnTypes(ByVal kind As String) As String
 
 '
-'------------------------------------------------------------------------------
-'                      RETURN THE COLUMN TYPES OF A KIND
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                       RETURN THE COLUMN TYPES OF A KIND
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the type of each column of a kind: T for a text, N for a number, C for a code
 '   of a fixed list.
@@ -224,13 +231,16 @@ Public Function CsvColumnTypes(ByVal kind As String) As String
 ' NOTES
 '   Generated: do not edit by hand.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return one type letter per column of the kind
         Select Case kind
             Case "Delta"
@@ -254,9 +264,9 @@ End Function
 Public Function CsvColumnRequired(ByVal kind As String) As String
 
 '
-'------------------------------------------------------------------------------
-'                    RETURN THE REQUIRED COLUMNS OF A KIND
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                     RETURN THE REQUIRED COLUMNS OF A KIND
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns, for each column of a kind, whether every record needs a value: Y or N.
 '
@@ -283,13 +293,16 @@ Public Function CsvColumnRequired(ByVal kind As String) As String
 ' NOTES
 '   Generated: do not edit by hand.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return one letter per column of the kind
         Select Case kind
             Case "Delta"
@@ -313,9 +326,9 @@ End Function
 Public Function CsvAllowedValues(ByVal kind As String, ByVal columnName As String) As String
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                      RETURN THE VALUES OF A CODE COLUMN
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the values a code column of a kind admits.
 '
@@ -345,13 +358,16 @@ Public Function CsvAllowedValues(ByVal kind As String, ByVal columnName As Strin
 ' NOTES
 '   Generated: do not edit by hand.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the values of the code column
         Select Case kind & CSV_LIST_SEPARATOR & columnName
             Case "Delta|RiskClass"
@@ -377,9 +393,9 @@ End Function
 Public Function CsvErrorMessage(ByVal code As String) As String
 
 '
-'------------------------------------------------------------------------------
-'                       RETURN THE MESSAGE OF A FINDING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                        RETURN THE MESSAGE OF A FINDING
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the message of a finding, with a name in braces where the reader puts a value.
 '
@@ -406,13 +422,16 @@ Public Function CsvErrorMessage(ByVal code As String) As String
 ' NOTES
 '   Generated: do not edit by hand.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the message of the code
         Select Case code
             Case "CSV-TOO-LARGE"
@@ -460,9 +479,9 @@ End Function
 Public Function CsvErrorIsStructural(ByVal code As String) As Boolean
 
 '
-'------------------------------------------------------------------------------
-'                          TELL A STRUCTURAL FINDING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                           TELL A STRUCTURAL FINDING
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Tells whether a finding is structural: the file cannot be staged.
 '
@@ -489,13 +508,16 @@ Public Function CsvErrorIsStructural(ByVal code As String) As Boolean
 ' NOTES
 '   Generated: do not edit by hand.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return whether the code is structural
         Select Case code
             Case "CSV-TOO-LARGE"

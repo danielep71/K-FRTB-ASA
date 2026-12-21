@@ -104,6 +104,27 @@ from both `.github/requirements.txt` and `tests/requirements.txt`. See
 [validation](docs/validation.md) for LibreOffice prerequisites and the
 separate outstanding Excel evidence.
 
+The VBA modules follow one house style: 80-column comment banners, a
+documentation header on every module and procedure, section banners in each
+procedure body and statements under one-line intent comments. A procedure
+header ends with the `AUTHOR` field, the person responsible for the
+procedure, then the `UPDATED` field, the date of its last change in behavior:
+
+```vba
+'
+' AUTHOR
+'   Daniele Penza
+'
+' UPDATED
+'   2026-12-21
+'-------------------------------------------------------------------------------
+```
+
+`tools/vba_lint.py` rejects a procedure header without `AUTHOR` right before
+`UPDATED`. Keep the date when a change leaves the behavior as it was.
+`tools/build_csv_modules.py` and `tools/build_acceptance_data.py` write both
+fields in the modules they generate.
+
 ## Compatibility and evidence
 
 State any change to documented inputs, outputs, defaults, errors, file formats,

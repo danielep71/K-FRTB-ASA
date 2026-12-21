@@ -79,6 +79,7 @@ Option Private Module
     Private Const PARAMETERS_AS_DELIVERED   As String = "AS DELIVERED"  'Every compared value as delivered
     Private Const PARAMETERS_MODIFIED       As String = "MODIFIED"      'A key or row differs from the delivered table
     Private Const PARAMETERS_NOT_COMPARED   As String = "NOT COMPARED"  'A table has no delivered copy
+    Private Const BINARY_COMPARE            As Long = 0                 'vbBinaryCompare: the codes match exactly
 
 '-------------------------------------------------------------------------------
 ' PRIVATE STATE
@@ -167,18 +168,18 @@ Option Private Module
     Private mCsrSecOtherAdded   As Boolean      'True when an OTHER bucket is added outside the square root (OTHER_ADDED)
 
     'CSR securitization included in the ACTP
-    Private mCsrCtpN            As Long         'Number of rows of CSR_SEC_CTP_BUCKETS
-    Private mCsrCtpIdx          As Collection   'Row of each bucket, keyed by bucket label
-    Private mCsrCtpLabel()      As String       'Bucket label of each row
-    Private mCsrCtpRating()     As String       'Rating group of each row
-    Private mCsrCtpGroup()      As String       'Sector group of each row, a group of CSR_GAMMA_SECTOR
-    Private mCsrCtpType()       As String       'Type of each row: NAME or OTHER
-    Private mCsrCtpRW()         As Double       'Risk weight of each row
-    Private mCsrCtpRhoName      As Double       'Name correlation (RHO_NAME)
-    Private mCsrCtpRhoTenor     As Double       'Tenor correlation (RHO_TENOR)
-    Private mCsrCtpRhoBasis     As Double       'Basis correlation (RHO_BASIS)
-    Private mCsrCtpRatingIdx    As Collection   'Row of each rating group in the rating matrix
-    Private mCsrCtpRatingGamma() As Double      'Rating factor matrix
+    Private mCsrCtpN                As Long         'Number of rows of CSR_SEC_CTP_BUCKETS
+    Private mCsrCtpIdx              As Collection   'Row of each bucket, keyed by bucket label
+    Private mCsrCtpLabel()          As String       'Bucket label of each row
+    Private mCsrCtpRating()         As String       'Rating group of each row
+    Private mCsrCtpGroup()          As String       'Sector group of each row, a group of CSR_GAMMA_SECTOR
+    Private mCsrCtpType()           As String       'Type of each row: NAME or OTHER
+    Private mCsrCtpRW()             As Double       'Risk weight of each row
+    Private mCsrCtpRhoName          As Double       'Name correlation (RHO_NAME)
+    Private mCsrCtpRhoTenor         As Double       'Tenor correlation (RHO_TENOR)
+    Private mCsrCtpRhoBasis         As Double       'Basis correlation (RHO_BASIS)
+    Private mCsrCtpRatingIdx        As Collection   'Row of each rating group in the rating matrix
+    Private mCsrCtpRatingGamma()    As Double       'Rating factor matrix
 
     'Equity
     Private mEqN            As Long     'Highest equity bucket number
@@ -226,10 +227,10 @@ Option Private Module
     Private mDrcEquityAnyMat    As Boolean      'True when a cash equity may take any maturity (EQUITY_ANY_MATURITY)
 
     'DRC of the securitizations
-    Private mDrcSecRwFactor     As Double       'Factor of the non-trading book risk weight (RW_FACTOR)
-    Private mDrcSecNegFactor    As Double       'Factor of a negative ACTP bucket (ACTP_NEGATIVE_FACTOR)
-    Private mDrcSecBuckets      As Collection   'Position of each bucket not in the ACTP, keyed by bucket name
-    Private mDrcSecBucketNames() As String      'Bucket names in table order
+    Private mDrcSecRwFactor         As Double       'Factor of the non-trading book risk weight (RW_FACTOR)
+    Private mDrcSecNegFactor        As Double       'Factor of a negative ACTP bucket (ACTP_NEGATIVE_FACTOR)
+    Private mDrcSecBuckets          As Collection   'Position of each bucket not in the ACTP, keyed by bucket name
+    Private mDrcSecBucketNames()    As String       'Bucket names in table order
 
     'RRAO
     Private mRraoRW     As Collection   'Risk weight by category
@@ -239,7 +240,7 @@ Option Private Module
 '
 '-------------------------------------------------------------------------------
 '
-'                                   LOADING
+'                                    LOADING
 '
 '-------------------------------------------------------------------------------
 '
@@ -443,9 +444,9 @@ Private Sub NameTable( _
     ByVal keyColumns As String, _
     ByVal comparedColumns As String)
 '
-'------------------------------------------------------------------------------
-'                           NAME A PARAMETER TABLE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                            NAME A PARAMETER TABLE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Adds the sheet and the tag of a table to the list of ParameterTableNames.
 '
@@ -467,13 +468,16 @@ Private Sub NameTable( _
 ' RETURNS
 '   Nothing
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-17
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ADD NAME
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Add the sheet and the tag in the next row
         tableCount = tableCount + 1
         tableNames(tableCount, 1) = sheetName
@@ -484,10 +488,11 @@ Private Sub NameTable( _
 End Sub
 
 Public Function DeliveredTableNames() As Variant
+
 '
-'------------------------------------------------------------------------------
-'                       NAME THE DELIVERED COPIES OF THE TABLES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                    NAME THE DELIVERED COPIES OF THE TABLES
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the list of ParameterTableNames with the hidden sheet Delivered in place of
 '   the sheet of each table.
@@ -504,25 +509,36 @@ Public Function DeliveredTableNames() As Variant
 '   An array with the bounds and the columns of ParameterTableNames, column 1 holding
 '   SH_DELIVERED.
 '
+' BEHAVIOR
+'   Takes ParameterTableNames and writes SH_DELIVERED in the sheet column of each row.
+'
 ' ERROR POLICY
 '   None
 '
 ' DEPENDENCIES
 '   ParameterTableNames; SH_DELIVERED (CORE_Config).
 '
+' NOTES
+'   None
+'
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-17
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Params.DeliveredTableNames"
+
     Dim TableNames              As Variant  'Sheet, tag and columns of each table
     Dim TableIndex              As Long     'Table being renamed
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' NAME COPIES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Name the hidden sheet in place of the sheet of each table
         TableNames = ParameterTableNames()
         For TableIndex = LBound(TableNames, 1) To UBound(TableNames, 1)
@@ -536,9 +552,9 @@ Public Function CompareDeliveredParameters( _
     ByRef tables As Variant, _
     ByRef delivered As Variant) As String
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '               COMPARE THE PARAMETERS WITH THE DELIVERED VALUES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Compares every setting and parameter table of the run with its delivered copy,
 '   logs one warning for each key or row that differs, and returns whether the
@@ -589,21 +605,26 @@ Public Function CompareDeliveredParameters( _
 '   The values are compared as the run reads them: numbers by value, flags by their
 '   meaning, texts in upper case without the spaces around them.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-17
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Params.CompareDeliveredParameters"
+
     Dim TableNames              As Variant  'Sheet, tag and columns of each table
     Dim TableIndex              As Long     'Table being compared
     Dim Modified                As Long     'Keys and rows that differ
     Dim Missing                 As Long     'Tables without a delivered copy
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' COMPARE TABLES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Compare each table that has a delivered copy, and count the tables that have none
         TableNames = ParameterTableNames()
         For TableIndex = LBound(TableNames, 1) To UBound(TableNames, 1)
@@ -629,9 +650,9 @@ Public Function CompareDeliveredParameters( _
             Next TableIndex
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Keep and return the result
         If Modified > 0 Then
             mParametersStatus = PARAMETERS_MODIFIED
@@ -645,27 +666,37 @@ Public Function CompareDeliveredParameters( _
 End Function
 
 Public Function ParametersStatus() As String
+
 '
-'------------------------------------------------------------------------------
-'                  TELL WHETHER THE PARAMETERS ARE AS DELIVERED
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                 TELL WHETHER THE PARAMETERS ARE AS DELIVERED
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the result of the last CompareDeliveredParameters call.
+'
+' INPUTS
+'   None
 '
 ' RETURNS
 '   PARAMETERS_AS_DELIVERED, PARAMETERS_MODIFIED or PARAMETERS_NOT_COMPARED; the last
 '   one before any comparison.
 '
+' ERROR POLICY
+'   None
+'
 ' DEPENDENCIES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-17
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the result kept by the last comparison
         If mParametersStatus = vbNullString Then
             ParametersStatus = PARAMETERS_NOT_COMPARED
@@ -682,12 +713,16 @@ Private Function CompareTable( _
     ByVal keyColumns As String, _
     ByVal comparedColumns As String) As Long
 '
-'------------------------------------------------------------------------------
-'                  COMPARE ONE TABLE WITH ITS DELIVERED COPY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                   COMPARE ONE TABLE WITH ITS DELIVERED COPY
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Logs one warning for each row of a table that differs from its delivered copy, is
 '   not in it, or is missing from the table, and returns their number.
+'
+' WHY THIS EXISTS
+'   CompareDeliveredParameters compares each parameter table with its delivered copy;
+'   this function does it for one table, so that each row that changed has its own warning.
 '
 ' INPUTS
 '   tables, delivered
@@ -706,6 +741,12 @@ Private Function CompareTable( _
 ' RETURNS
 '   The number of warnings logged.
 '
+' BEHAVIOR
+'   Takes the rows of the table and of its copy, and indexes the rows of the copy by their
+'   key, the first row of a key only. Logs a warning for each row of the table that differs
+'   from the copy or is not in it, then one for each row of the copy that the table does not
+'   have.
+'
 ' ERROR POLICY
 '   None
 '
@@ -721,13 +762,18 @@ Private Function CompareTable( _
 '   delivered copy differs too: its warning starts with the two positions, and its field
 '   is the first key column.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-17
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Params.CompareTable"
+
     Dim SheetName               As String       'Sheet of the table
     Dim Tag                     As String       'Tag of the table
     Dim Current                 As Variant      'Rows of the table
@@ -748,9 +794,9 @@ Private Function CompareTable( _
     Dim KeyField                As String       'Caption of the first key column
     Dim Logged                  As Long         'Warnings logged
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ TABLES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Take the rows of the table and of its copy
         SheetName = CStr(tables(tableIndex, TABLE_FIELD_SHEET))
         Tag = CStr(tables(tableIndex, TABLE_FIELD_TAG))
@@ -770,9 +816,9 @@ Private Function CompareTable( _
             If Not KeyExists(CopyIndex, KeyText) Then CopyIndex.Add RowIndex, KeyText
         Next RowIndex
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' COMPARE ROWS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Log each row of the table that differs from the copy or is not in it
         Set Seen = New Collection
         For RowIndex = 1 To CurrentRows
@@ -785,7 +831,8 @@ Private Function CompareTable( _
                         findingReference:=KeyShown, findingCode:="PARAM-ADDED", findingField:=KeyField
                     Logged = Logged + 1
                 Else
-                    Detail = RowDifferences(Current, RowIndex, CurrentColumns, CopyData, CLng(CopyIndex.Item(KeyText)), _
+                    Detail = RowDifferences(Current, RowIndex, CurrentColumns, CopyData, _
+                        CLng(CopyIndex.Item(KeyText)), _
                         CopyColumns, Captions, comparedColumns, DetailField)
                     'A matrix gives the column of each group by the position of its row: a moved row counts
                     If comparedColumns = "*" And CLng(CopyIndex.Item(KeyText)) <> RowIndex Then
@@ -813,29 +860,36 @@ Private Function CompareTable( _
             End If
         Next RowIndex
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the number of warnings
         CompareTable = Logged
+    'Release the object references
+        Set CopyIndex = Nothing
+        Set Seen = Nothing
 
 End Function
 
 Private Function IsExcludedKey(ByVal tag As String, ByVal keyText As String) As Boolean
+
 '
-'------------------------------------------------------------------------------
-'                          TELL A KEY THAT IS NOT COMPARED
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                        TELL A KEY THAT IS NOT COMPARED
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns True for REPORTING_CCY on SETTINGS: a choice of the run, not a parameter.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-17
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Leave out the reporting currency
         IsExcludedKey = (tag = "SETTINGS" And keyText = "REPORTING_CCY")
 
@@ -848,9 +902,9 @@ Private Function DeliveredRowKey( _
     ByRef keys As Variant, _
     ByVal shown As Boolean) As String
 '
-'------------------------------------------------------------------------------
-'                              NAME A ROW BY ITS KEY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                             NAME A ROW BY ITS KEY
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the key of a row: the values of its key columns, separated by a comma and
 '   a space.
@@ -871,19 +925,22 @@ Private Function DeliveredRowKey( _
 ' DEPENDENCIES
 '   CellOf, ValueKey, ValueShown
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-17
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Dim KeyIndex                As Long     'Key column being read
     Dim Part                    As String   'Value of the key column
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' BUILD KEY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Join the values of the key columns
         For KeyIndex = LBound(keys) To UBound(keys)
             If shown Then
@@ -908,12 +965,16 @@ Private Function RowDifferences( _
     ByVal comparedColumns As String, _
     ByRef firstField As String) As String
 '
-'------------------------------------------------------------------------------
-'                     DESCRIBE HOW A ROW DIFFERS FROM ITS COPY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                   DESCRIBE HOW A ROW DIFFERS FROM ITS COPY
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns, for each compared column whose value differs from the delivered one, the
 '   column, the value and the delivered value; an empty text when none differs.
+'
+' WHY THIS EXISTS
+'   CompareTable logs one warning per row; this function writes the part of the warning
+'   that names the values that differ.
 '
 ' INPUTS
 '   tableRows, tableRow, tableColumns
@@ -936,16 +997,31 @@ Private Function RowDifferences( _
 '   "<column> is <value> (delivered <value>)" for each column that differs, separated
 '   by a semicolon and a space; a column of a matrix is named "column <caption>".
 '
+' BEHAVIOR
+'   Lists the compared columns, every column after the first for a matrix, then describes
+'   each column whose value is not the delivered one (SameParameterValue).
+'
+' ERROR POLICY
+'   None
+'
 ' DEPENDENCIES
 '   CellOf, ColumnCaption, SameParameterValue, ValueShown
 '
+' NOTES
+'   None
+'
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-17
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Params.RowDifferences"
+
     Dim ComparedList            As Variant  'Columns compared
     Dim ListIndex               As Long     'Position in the list
     Dim LastColumn              As Long     'Last column of a matrix
@@ -954,9 +1030,9 @@ Private Function RowDifferences( _
     Dim TableValue              As Variant  'Value of the table
     Dim CopyValue               As Variant  'Value of the copy
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' LIST COLUMNS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Take every column after the first for a matrix, none for a list
         firstField = vbNullString
         If comparedColumns = vbNullString Then Exit Function
@@ -972,9 +1048,9 @@ Private Function RowDifferences( _
             ComparedList = Split(comparedColumns, ",")
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' COMPARE COLUMNS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Describe each column whose value differs
         For ListIndex = LBound(ComparedList) To UBound(ComparedList)
             ColumnNumber = CLng(ComparedList(ListIndex))
@@ -993,10 +1069,11 @@ Private Function RowDifferences( _
 End Function
 
 Private Function ColumnCaption(ByRef captions As Variant, ByVal columnNumber As Long) As String
+
 '
-'------------------------------------------------------------------------------
-'                          NAME A COLUMN OF A TABLE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                           NAME A COLUMN OF A TABLE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the caption of a column of the delivered header, or its number when the
 '   header has no such column.
@@ -1004,13 +1081,16 @@ Private Function ColumnCaption(ByRef captions As Variant, ByVal columnNumber As 
 ' DEPENDENCIES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-17
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Take the caption, else the number
         ColumnCaption = CStr(columnNumber)
         If IsArray(captions) Then
@@ -1027,19 +1107,22 @@ Private Function CellOf( _
     ByVal columnNumber As Long, _
     ByVal columnCount As Long) As Variant
 '
-'------------------------------------------------------------------------------
-'                          TAKE ONE CELL OF A TABLE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                           TAKE ONE CELL OF A TABLE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the value of a cell of a table, or Empty for a column the table does not have.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-17
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return Empty beyond the last column
         If columnNumber <= columnCount And IsArray(tableData) Then
             CellOf = tableData(rowIndex, columnNumber)
@@ -1050,12 +1133,17 @@ Private Function CellOf( _
 End Function
 
 Private Function SameParameterValue(ByVal deliveredValue As Variant, ByVal currentValue As Variant) As Boolean
+
 '
-'------------------------------------------------------------------------------
-'                    TELL WHETHER A VALUE IS THE DELIVERED ONE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                   TELL WHETHER A VALUE IS THE DELIVERED ONE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns True when a value means what the delivered value means, as the run reads it.
+'
+' WHY THIS EXISTS
+'   A value written in another form that the run reads in the same way, such as YES for
+'   TRUE, is not a change of the parameters.
 '
 ' INPUTS
 '   deliveredValue
@@ -1070,24 +1158,38 @@ Private Function SameParameterValue(ByVal deliveredValue As Variant, ByVal curre
 '   value is a number and the value is the same number within a relative 1E-12; else
 '   when both have the same text in upper case without the spaces around it.
 '
+' BEHAVIOR
+'   Compares blanks first, then flags, numbers and texts, as RETURNS lists them.
+'
+' ERROR POLICY
+'   None
+'
 ' DEPENDENCIES
 '   IsBlank, IsNumber, ToDouble, ToText (CORE_Util)
 '
+' NOTES
+'   A text that is neither flag leaves the flag empty, so it differs from a delivered flag.
+'
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-17
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Params.SameParameterValue"
+
     Dim Flag                    As String   'Value read as a flag: TRUE, FALSE or empty
     Dim DeliveredNumber         As Double   'Delivered number
     Dim CurrentNumber           As Double   'Number of the table
     Dim Magnitude               As Double   'Magnitude for the tolerance
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' COMPARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Compare blanks, then flags, numbers and texts
         If IsError(deliveredValue) Or IsError(currentValue) Then
             SameParameterValue = False
@@ -1102,6 +1204,8 @@ Private Function SameParameterValue(ByVal deliveredValue As Variant, ByVal curre
                         Flag = "TRUE"
                     Case "FALSE", "NO", "N", "0"
                         Flag = "FALSE"
+                    Case Else
+                        'Any other text is neither flag: Flag stays empty and the values differ
                 End Select
             End If
             SameParameterValue = (Flag = IIf(CBool(deliveredValue), "TRUE", "FALSE"))
@@ -1119,10 +1223,11 @@ Private Function SameParameterValue(ByVal deliveredValue As Variant, ByVal curre
 End Function
 
 Private Function ValueKey(ByVal v As Variant) As String
+
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                        WRITE A VALUE AS PART OF A KEY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the text that matches a key value: a number by its value, a flag as TRUE or
 '   FALSE, any other value in upper case without the spaces around it.
@@ -1130,13 +1235,16 @@ Private Function ValueKey(ByVal v As Variant) As String
 ' DEPENDENCIES
 '   IsNumber, ToDouble, ToText (CORE_Util)
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-17
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the value
         If IsError(v) Then
             ValueKey = "#ERROR"
@@ -1151,10 +1259,11 @@ Private Function ValueKey(ByVal v As Variant) As String
 End Function
 
 Private Function ValueShown(ByVal v As Variant) As String
+
 '
-'------------------------------------------------------------------------------
-'                          WRITE A VALUE FOR THE LOG
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                           WRITE A VALUE FOR THE LOG
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns a value as a warning shows it: (blank), TRUE or FALSE, a number as text, or
 '   the text without the spaces around it.
@@ -1166,13 +1275,16 @@ Private Function ValueShown(ByVal v As Variant) As String
 ' DEPENDENCIES
 '   IsBlank (CORE_Util)
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-17
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the value
         If IsError(v) Then
             ValueShown = "(error)"
@@ -1195,9 +1307,9 @@ Private Sub RequireCurrency( _
     ByVal sheetName As String, _
     ByVal rowIndex As Long)
 '
-'------------------------------------------------------------------------------
-'                     REQUIRE A CURRENCY OF THE CURRENCY TABLE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                   REQUIRE A CURRENCY OF THE CURRENCY TABLE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Stops the run when a currency that a parameter table names is not in CURRENCIES.
 '
@@ -1230,20 +1342,23 @@ Private Sub RequireCurrency( _
 ' NOTES
 '   LoadGeneral reads CURRENCIES before the loaders that call this procedure.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-17
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_Params.RequireCurrency"
 
     Dim Place                   As String   'Table, row and sheet that name the currency
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' TEST THE CURRENCY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Stop the run when the table of currencies does not list the currency
         If Not KeyExists(mCurrencies, ccy) Then
             If rowIndex > 0 Then
@@ -1252,7 +1367,7 @@ Private Sub RequireCurrency( _
                 Place = "[" & tableName & "] (" & sheetName & ")"
             End If
             Err.Raise vbObjectError + ERR_APP, source, _
-                Place & ": the currency " & ccy & " is not in CURRENCIES (" & SH_P_GENERAL & ")"
+                Place & ": the currency " & ccy & " is not in CURRENCIES (" & SH_P_GENERAL & ")" 'style-ignore: RaiseSource
         End If
 
 End Sub
@@ -1260,9 +1375,9 @@ End Sub
 Private Sub LoadSettings(ByRef tables As Variant)
 
 '
-'------------------------------------------------------------------------------
-'                            LOAD THE RUN SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                             LOAD THE RUN SETTINGS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Reads the run settings of the Control sheet: the reporting currency, the discretion
 '   switches and the multiplier of the total requirement.
@@ -1301,20 +1416,23 @@ Private Sub LoadSettings(ByRef tables As Variant)
 '   MARKET_RISK_MULTIPLIER is 1 unless the institution applies the multiplier of Article
 '   495v of Delegated Regulation (EU) 2026/1221, which it calibrates outside the workbook.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-13
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_Params.LoadSettings"
 
     Dim KeyValues               As Collection   'Key and value pairs of the SETTINGS table
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ SETTINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Read the SETTINGS table of the Control sheet
         Set KeyValues = ParameterKeyValues(tables, SH_CONTROL, "SETTINGS")
     'Store the reporting currency in upper case and reject a blank one
@@ -1334,15 +1452,17 @@ Private Sub LoadSettings(ByRef tables As Variant)
             Err.Raise vbObjectError + ERR_APP, "LoadSettings", _
                 "[SETTINGS] (" & SH_CONTROL & "): MARKET_RISK_MULTIPLIER must be greater than zero"
         End If
+    'Release the object reference
+        Set KeyValues = Nothing
 
 End Sub
 
 Private Sub LoadGeneral(ByRef tables As Variant)
 
 '
-'------------------------------------------------------------------------------
-'                         LOAD THE GENERAL PARAMETERS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                          LOAD THE GENERAL PARAMETERS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Reads the general parameters of P_General: the correlation scenario multipliers, the
 '   vega parameters, the vega risk weights, the vertex lists, the multiplier of the
@@ -1387,13 +1507,16 @@ Private Sub LoadGeneral(ByRef tables As Variant)
 ' NOTES
 '   LoadSettings runs first: the reporting currency is the one it read.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-17
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_Params.LoadGeneral"
 
     Dim KeyValues               As Collection   'Key and value pairs of the table being read
@@ -1406,24 +1529,24 @@ Private Sub LoadGeneral(ByRef tables As Variant)
     Dim Ccy                     As String       'Currency code of a row of CURRENCIES
     Dim CharIndex               As Long         'Character of the code being tested
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ CORRELATION SCENARIOS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Read the multipliers of the high and low correlation scenarios
         Set KeyValues = ParameterKeyValues(tables, SH_P_GENERAL, "CORR_SCENARIOS")
         mHighMult = KVNumber(KeyValues, "HIGH_MULTIPLIER", SH_P_GENERAL)
         mLowMult = KVNumber(KeyValues, "LOW_MULTIPLIER", SH_P_GENERAL)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ VEGA PARAMETERS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Read the vega alpha
         Set KeyValues = ParameterKeyValues(tables, SH_P_GENERAL, "VEGA")
         mVegaAlpha = KVNumber(KeyValues, "ALPHA", SH_P_GENERAL)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ VEGA RISK WEIGHTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Read the vega risk weight table and size one array per column
         TableData = ParameterTable(tables, SH_P_GENERAL, "VEGA_RW", RowCount, ColumnCount)
         mVegaRWCount = RowCount
@@ -1447,9 +1570,9 @@ Private Sub LoadGeneral(ByRef tables As Variant)
             mVegaRWValue(RowIndex) = TableNumber(TableData, RowIndex, 3, SH_P_GENERAL, "VEGA_RW")
         Next RowIndex
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ VERTEX LISTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Read the tenor lists of the GIRR, CSR and commodity risk classes and the vega maturities
         Set KeyValues = ParameterKeyValues(tables, SH_P_GENERAL, "VERTICES")
         mGirrTenorN = ParseNumberList(KVText(KeyValues, "GIRR_TENORS", vbNullString), mGirrTenors, _
@@ -1461,9 +1584,9 @@ Private Sub LoadGeneral(ByRef tables As Variant)
         mVegaMatN = ParseNumberList(KVText(KeyValues, "VEGA_MATURITIES", vbNullString), mVegaMats, _
             "VEGA_MATURITIES (" & SH_P_GENERAL & ")")
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ AGGREGATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Read the multiplier of the sensitivities-based method and reject zero or a negative number
         Set KeyValues = ParameterKeyValues(tables, SH_P_GENERAL, "AGGREGATION")
         mSbmMult = KVNumber(KeyValues, "SBM_MULTIPLIER", SH_P_GENERAL)
@@ -1472,9 +1595,9 @@ Private Sub LoadGeneral(ByRef tables As Variant)
                 "[AGGREGATION] (" & SH_P_GENERAL & "): SBM_MULTIPLIER must be greater than zero"
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ CURRENCIES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Rebuild the currencies, keeping each code once and rejecting a code that is not three letters
         Set mCurrencies = New Collection
         TableData = ParameterTable(tables, SH_P_GENERAL, "CURRENCIES", RowCount, ColumnCount)
@@ -1492,15 +1615,18 @@ Private Sub LoadGeneral(ByRef tables As Variant)
         Next RowIndex
     'Stop the run when the reporting currency is not one of them
         RequireCurrency mReportingCcy, "LoadGeneral", "SETTINGS", SH_CONTROL, 0
+    'Release the object references
+        Set KeyValues = Nothing
+        Set SeenRows = Nothing
 
 End Sub
 
 Private Sub LoadGirr(ByRef tables As Variant)
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                           LOAD THE GIRR PARAMETERS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Reads the GIRR parameters of P_GIRR: the risk weights by tenor, the correlation and
 '   weight parameters, the specified currencies, the admitted cross-currency bases and the
@@ -1553,13 +1679,16 @@ Private Sub LoadGirr(ByRef tables As Variant)
 '   LoadGeneral runs first: the vertices of GIRR_TENORS are those it read. Two tenors
 '   are the same when they differ by less than 0.000001, as in GirrRiskWeight.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-17
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_Params.LoadGirr"
 
     Dim KeyValues               As Collection   'Key and value pairs of the GIRR_PARAMS table
@@ -1571,9 +1700,9 @@ Private Sub LoadGirr(ByRef tables As Variant)
     Dim CcyA                    As String       'First currency of a pair
     Dim CcyB                    As String       'Second currency of a pair
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ RISK WEIGHTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Read the risk weight table and reject one without rows
         TableData = ParameterTable(tables, SH_P_GIRR, "GIRR_RW", RowCount, ColumnCount)
         If RowCount = 0 Then
@@ -1608,9 +1737,9 @@ Private Sub LoadGirr(ByRef tables As Variant)
             End If
         Next OtherIndex
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ PARAMETERS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Read the correlation, weight, gamma and divisor parameters
         Set KeyValues = ParameterKeyValues(tables, SH_P_GIRR, "GIRR_PARAMS")
         mGirrTheta = KVNumber(KeyValues, "THETA", SH_P_GIRR)
@@ -1633,9 +1762,9 @@ Private Sub LoadGirr(ByRef tables As Variant)
                     "[GIRR_PARAMS] (" & SH_P_GIRR & "): INFLATION_RISK_FACTOR must be CURRENCY or CURVE"
         End Select
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ SPECIFIED CURRENCIES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Rebuild the specified currencies, keeping each currency once
         Set mGirrSpecCcy = New Collection
         TableData = ParameterTable(tables, SH_P_GIRR, "GIRR_SPECIFIED_CCY", RowCount, ColumnCount)
@@ -1646,9 +1775,9 @@ Private Sub LoadGirr(ByRef tables As Variant)
             End If
         Next RowIndex
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ CROSS-CURRENCY BASES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Rebuild the admitted bases, keeping each currency once; a table without rows admits every basis
         Set mGirrXccyBases = New Collection
         mGirrXccyBaseList = vbNullString
@@ -1663,9 +1792,9 @@ Private Sub LoadGirr(ByRef tables As Variant)
             End If
         Next RowIndex
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ PAIR GAMMAS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Rebuild the currency pairs with a gamma of their own, keyed in both orders
         Set mGirrGammaPairIdx = New Collection
         TableData = ParameterTable(tables, SH_P_GIRR, "GIRR_GAMMA_PAIRS", RowCount, ColumnCount)
@@ -1689,15 +1818,17 @@ Private Sub LoadGirr(ByRef tables As Variant)
             AddKey mGirrGammaPairIdx, CcyA & "|" & CcyB, RowIndex
             AddKey mGirrGammaPairIdx, CcyB & "|" & CcyA, RowIndex
         Next RowIndex
+    'Release the object reference
+        Set KeyValues = Nothing
 
 End Sub
 
 Private Sub LoadCsr(ByRef tables As Variant)
 
 '
-'------------------------------------------------------------------------------
-'                           LOAD THE CSR PARAMETERS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                            LOAD THE CSR PARAMETERS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Reads the CSR non-securitization parameters of P_CSR: the bucket table, the
 '   correlation parameters and the sector matrix.
@@ -1743,13 +1874,16 @@ Private Sub LoadCsr(ByRef tables As Variant)
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-13
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_Params.LoadCsr"
 
     Dim KeyValues               As Collection   'Key and value pairs of the CSR_PARAMS table
@@ -1763,9 +1897,9 @@ Private Sub LoadCsr(ByRef tables As Variant)
     Dim IsSubBucket             As Boolean      'True when the label is a sub-bucket
     Dim HasPlainRow()           As Boolean      'True when a bucket has a row labeled by its number
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ BUCKETS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Read the bucket table and reject one without rows
         TableData = ParameterTable(tables, SH_P_CSR, "CSR_BUCKETS", RowCount, ColumnCount)
         If RowCount = 0 Then
@@ -1829,9 +1963,9 @@ Private Sub LoadCsr(ByRef tables As Variant)
             End If
         Next RowIndex
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ PARAMETERS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Read the correlation parameters
         Set KeyValues = ParameterKeyValues(tables, SH_P_CSR, "CSR_PARAMS")
         mCsrRhoName = KVNumber(KeyValues, "RHO_NAME", SH_P_CSR)
@@ -1839,9 +1973,9 @@ Private Sub LoadCsr(ByRef tables As Variant)
         mCsrRhoTenor = KVNumber(KeyValues, "RHO_TENOR", SH_P_CSR)
         mCsrRhoBasis = KVNumber(KeyValues, "RHO_BASIS", SH_P_CSR)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ SECTOR MATRIX
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Sector matrix: first column holds the row group, header holds the column groups
         TableData = ParameterTable(tables, SH_P_CSR, "CSR_GAMMA_SECTOR", RowCount, ColumnCount)
     'Reject a matrix without rows, or with fewer columns than its rows need
@@ -1872,9 +2006,9 @@ Private Sub LoadCsr(ByRef tables As Variant)
             Next ColumnIndex
         Next RowIndex
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ RATING MATRIX
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Rating matrix: first column holds the row group, header holds the column groups
         TableData = ParameterTable(tables, SH_P_CSR, "CSR_GAMMA_RATING", RowCount, ColumnCount)
     'Reject a matrix without rows, or with fewer columns than its rows need
@@ -1905,9 +2039,9 @@ Private Sub LoadCsr(ByRef tables As Variant)
             Next ColumnIndex
         Next RowIndex
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CHECK GROUPS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Every bucket's sector group and rating group needs a row in its matrix
         For BucketNumber = 1 To mCsrN
             If mCsrType(BucketNumber) <> vbNullString Then
@@ -1923,15 +2057,17 @@ Private Sub LoadCsr(ByRef tables As Variant)
                 End If
             End If
         Next BucketNumber
+    'Release the object reference
+        Set KeyValues = Nothing
 
 End Sub
 
 Private Sub LoadCsrSec(ByRef tables As Variant)
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '               LOAD THE CSR SECURITIZATION (NON-ACTP) PARAMETERS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Reads the parameters of securitization positions not included in the ACTP from
 '   P_CSR_SEC: the bucket table and the correlations.
@@ -1973,13 +2109,16 @@ Private Sub LoadCsrSec(ByRef tables As Variant)
 '   The rows are kept by row and found by bucket label through a collection, so a large
 '   bucket number sizes no array.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_Params.LoadCsrSec"
 
     Dim KeyValues               As Collection   'Key and value pairs of the CSR_SEC_NCTP_PARAMS table
@@ -1990,9 +2129,9 @@ Private Sub LoadCsrSec(ByRef tables As Variant)
     Dim BucketValue             As Double       'Bucket number of the row, as read
     Dim Label                   As String       'Bucket label of the row
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ BUCKETS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Read the bucket table and reject one without rows
         TableData = ParameterTable(tables, SH_P_CSR_SEC, "CSR_SEC_NCTP_BUCKETS", RowCount, ColumnCount)
         If RowCount = 0 Then
@@ -2004,7 +2143,8 @@ Private Sub LoadCsrSec(ByRef tables As Variant)
         ReDim mCsrSecType(1 To RowCount)
         ReDim mCsrSecRW(1 To RowCount)
         Set mCsrSecIdx = New Collection
-    'Store the type and the risk weight of each row; reject a bucket that is not a whole number, a bucket on two rows and an unknown type
+    'Store the type and the risk weight of each row; reject a bucket that is not a whole number, a
+    'bucket on two rows and an unknown type
         For RowIndex = 1 To RowCount
             BucketValue = TableNumber(TableData, RowIndex, 1, SH_P_CSR_SEC, "CSR_SEC_NCTP_BUCKETS")
             If BucketValue < 1# Or BucketValue > 999999999# Or BucketValue <> Fix(BucketValue) Then
@@ -2027,9 +2167,9 @@ Private Sub LoadCsrSec(ByRef tables As Variant)
             AddKey mCsrSecIdx, Label, RowIndex
         Next RowIndex
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ PARAMETERS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Read the correlations
         Set KeyValues = ParameterKeyValues(tables, SH_P_CSR_SEC, "CSR_SEC_NCTP_PARAMS")
         mCsrSecRhoTranche = KVNumber(KeyValues, "RHO_TRANCHE", SH_P_CSR_SEC)
@@ -2042,15 +2182,17 @@ Private Sub LoadCsrSec(ByRef tables As Variant)
                 "[CSR_SEC_NCTP_PARAMS] (" & SH_P_CSR_SEC & "): OTHER_ADDED is missing"
         End If
         mCsrSecOtherAdded = KVBool(KeyValues, "OTHER_ADDED", False, SH_P_CSR_SEC)
+    'Release the object reference
+        Set KeyValues = Nothing
 
 End Sub
 
 Private Sub LoadCsrCtp(ByRef tables As Variant)
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                 LOAD THE CSR SECURITIZATION (ACTP) PARAMETERS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Reads the parameters of securitization positions included in the ACTP from
 '   P_CSR_SEC: the bucket table, the correlations and the rating factor matrix.
@@ -2095,13 +2237,16 @@ Private Sub LoadCsrCtp(ByRef tables As Variant)
 ' NOTES
 '   Runs after LoadCsr, whose sector matrix it shares.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_Params.LoadCsrCtp"
 
     Dim KeyValues               As Collection   'Key and value pairs of the CSR_SEC_CTP_PARAMS table
@@ -2113,9 +2258,9 @@ Private Sub LoadCsrCtp(ByRef tables As Variant)
     Dim BucketValue             As Double       'Bucket number of the row, as read
     Dim Label                   As String       'Bucket label of the row, or group of a matrix row
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ BUCKETS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Read the bucket table and reject one without rows
         TableData = ParameterTable(tables, SH_P_CSR_SEC, "CSR_SEC_CTP_BUCKETS", RowCount, ColumnCount)
         If RowCount = 0 Then
@@ -2130,7 +2275,8 @@ Private Sub LoadCsrCtp(ByRef tables As Variant)
         ReDim mCsrCtpType(1 To RowCount)
         ReDim mCsrCtpRW(1 To RowCount)
         Set mCsrCtpIdx = New Collection
-    'Store the groups, the type and the risk weight of each row; reject a bucket that is not a whole number, a bucket on two rows and an unknown type
+    'Store the groups, the type and the risk weight of each row; reject a bucket that is not a whole
+    'number, a bucket on two rows and an unknown type
         For RowIndex = 1 To RowCount
             BucketValue = TableNumber(TableData, RowIndex, 1, SH_P_CSR_SEC, "CSR_SEC_CTP_BUCKETS")
             If BucketValue < 1# Or BucketValue > 999999999# Or BucketValue <> Fix(BucketValue) Then
@@ -2156,18 +2302,18 @@ Private Sub LoadCsrCtp(ByRef tables As Variant)
             AddKey mCsrCtpIdx, Label, RowIndex
         Next RowIndex
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ PARAMETERS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Read the correlations
         Set KeyValues = ParameterKeyValues(tables, SH_P_CSR_SEC, "CSR_SEC_CTP_PARAMS")
         mCsrCtpRhoName = KVNumber(KeyValues, "RHO_NAME", SH_P_CSR_SEC)
         mCsrCtpRhoTenor = KVNumber(KeyValues, "RHO_TENOR", SH_P_CSR_SEC)
         mCsrCtpRhoBasis = KVNumber(KeyValues, "RHO_BASIS", SH_P_CSR_SEC)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ RATING MATRIX
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Rating matrix: first column holds the row group, header holds the column groups
         TableData = ParameterTable(tables, SH_P_CSR_SEC, "CSR_SEC_CTP_GAMMA_RATING", RowCount, ColumnCount)
     'Reject a matrix without rows, or with fewer columns than its rows need
@@ -2193,14 +2339,15 @@ Private Sub LoadCsrCtp(ByRef tables As Variant)
         ReDim mCsrCtpRatingGamma(1 To RowCount, 1 To RowCount)
         For RowIndex = 1 To RowCount
             For ColumnIndex = 1 To RowCount
-                mCsrCtpRatingGamma(RowIndex, ColumnIndex) = TableNumber(TableData, RowIndex, ColumnIndex + 1, SH_P_CSR_SEC, _
+                mCsrCtpRatingGamma(RowIndex, ColumnIndex) = TableNumber(TableData, RowIndex, ColumnIndex + 1, _
+                    SH_P_CSR_SEC, _
                     "CSR_SEC_CTP_GAMMA_RATING")
             Next ColumnIndex
         Next RowIndex
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CHECK GROUPS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Every bucket's rating group needs a row in the rating matrix, and its sector group a row in CSR_GAMMA_SECTOR
         For RowIndex = 1 To mCsrCtpN
             If KeyIndex(mCsrCtpRatingIdx, mCsrCtpRating(RowIndex)) = 0 Then
@@ -2214,15 +2361,17 @@ Private Sub LoadCsrCtp(ByRef tables As Variant)
                     " has sector group '" & mCsrCtpGroup(RowIndex) & "', which has no row in CSR_GAMMA_SECTOR (" & SH_P_CSR & ")"
             End If
         Next RowIndex
+    'Release the object reference
+        Set KeyValues = Nothing
 
 End Sub
 
 Private Sub LoadEquity(ByRef tables As Variant)
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                          LOAD THE EQUITY PARAMETERS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Reads the equity parameters of P_EQ: the bucket table, the spot-repo correlation and
 '   the cross-bucket gamma matrix.
@@ -2268,13 +2417,16 @@ Private Sub LoadEquity(ByRef tables As Variant)
 '   of EQ_GAMMA are checked before the arrays are sized, so a bucket number above them
 '   stops the run with the message of the matrix and not with the host's out of memory.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-13
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_Params.LoadEquity"
 
     Dim KeyValues               As Collection   'Key and value pairs of the EQ_PARAMS table
@@ -2291,9 +2443,9 @@ Private Sub LoadEquity(ByRef tables As Variant)
     Dim HasRow()                As Boolean      'True when a bucket number has a row in EQ_BUCKETS
     Dim HasGammaRow()           As Boolean      'True when a bucket number has a row in EQ_GAMMA
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ BUCKETS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Read the bucket table and reject one without rows
         TableData = ParameterTable(tables, SH_P_EQ, "EQ_BUCKETS", RowCount, ColumnCount)
         If RowCount = 0 Then
@@ -2337,16 +2489,16 @@ Private Sub LoadEquity(ByRef tables As Variant)
             mEqRhoName(BucketNumber) = TableNumber(TableData, RowIndex, 6, SH_P_EQ, "EQ_BUCKETS")
         Next RowIndex
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ PARAMETERS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Read the spot-repo correlation
         Set KeyValues = ParameterKeyValues(tables, SH_P_EQ, "EQ_PARAMS")
         mEqRhoSpotRepo = KVNumber(KeyValues, "RHO_SPOT_REPO", SH_P_EQ)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ GAMMA MATRIX
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Store each row under its bucket number; reject a bucket without a row in EQ_BUCKETS and a bucket on two rows
         ReDim mEqGamma(1 To mEqN, 1 To mEqN)
         ReDim HasGammaRow(1 To mEqN)
@@ -2378,15 +2530,17 @@ Private Sub LoadEquity(ByRef tables As Variant)
                     "[EQ_BUCKETS] (" & SH_P_EQ & "): bucket " & BucketNumber & " has no row in EQ_GAMMA"
             End If
         Next BucketNumber
+    'Release the object reference
+        Set KeyValues = Nothing
 
 End Sub
 
 Private Sub LoadCommodity(ByRef tables As Variant)
 
 '
-'------------------------------------------------------------------------------
-'                        LOAD THE COMMODITY PARAMETERS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                         LOAD THE COMMODITY PARAMETERS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Reads the commodity parameters of P_COM: the bucket table, the tenor and basis
 '   correlations, the vertex of a spot sensitivity and the cross-bucket gamma matrix.
@@ -2425,13 +2579,16 @@ Private Sub LoadCommodity(ByRef tables As Variant)
 ' NOTES
 '   LoadGeneral runs first: SPOT_VERTEX is checked against the vertices it loaded.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-13
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_Params.LoadCommodity"
 
     Dim KeyValues               As Collection   'Key and value pairs of the COM_PARAMS table
@@ -2444,9 +2601,9 @@ Private Sub LoadCommodity(ByRef tables As Variant)
     Dim GammaIdx                As Collection   'Row of each bucket in COM_GAMMA, keyed by bucket label
     Dim Labels()                As String       'Bucket label of each row of COM_BUCKETS
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ BUCKETS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Read the bucket table and size the bucket arrays by its rows
         TableData = ParameterTable(tables, SH_P_COM, "COM_BUCKETS", RowCount, ColumnCount)
         If RowCount = 0 Then
@@ -2483,9 +2640,9 @@ Private Sub LoadCommodity(ByRef tables As Variant)
             End If
         Next RowIndex
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ PARAMETERS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Read the tenor and basis correlations
         Set KeyValues = ParameterKeyValues(tables, SH_P_COM, "COM_PARAMS")
         mComRhoTenor = KVNumber(KeyValues, "RHO_TENOR", SH_P_COM)
@@ -2499,9 +2656,9 @@ Private Sub LoadCommodity(ByRef tables As Variant)
             End If
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ GAMMA MATRIX
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Read the gamma matrix, whose columns follow the order of its rows
         TableData = ParameterTable(tables, SH_P_COM, "COM_GAMMA", RowCount, ColumnCount)
         If ColumnCount < RowCount + 1 Then
@@ -2533,6 +2690,9 @@ Private Sub LoadCommodity(ByRef tables As Variant)
                     "[COM_BUCKETS] (" & SH_P_COM & "): bucket " & Labels(RowIndex) & " has no row in COM_GAMMA"
             End If
         Next RowIndex
+    'Release the object references
+        Set KeyValues = Nothing
+        Set GammaIdx = Nothing
 
 End Sub
 
@@ -2654,9 +2814,9 @@ End Sub
 Private Sub LoadFx(ByRef tables As Variant)
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                            LOAD THE FX PARAMETERS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Reads the FX parameters of P_FX: the risk weight, the gamma, the two divisors, the
 '   currency pairs with a risk weight of their own and the specified currency pairs.
@@ -2699,13 +2859,16 @@ Private Sub LoadFx(ByRef tables As Variant)
 '   The tables carry the CRR values as parameters: Article 325av(2), (3) and (5) for the
 '   pairs with a risk weight of their own, Article 325av(4) for the specified pairs.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-17
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_Params.LoadFx"
 
     Dim KeyValues               As Collection   'Key and value pairs of the FX_PARAMS table
@@ -2718,9 +2881,9 @@ Private Sub LoadFx(ByRef tables As Variant)
     Dim CcyA                    As String       'First currency of a pair
     Dim CcyB                    As String       'Second currency of a pair
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ PARAMETERS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Read the risk weight, the gamma and the two divisors
         Set KeyValues = ParameterKeyValues(tables, SH_P_FX, "FX_PARAMS")
         mFxRW = KVNumber(KeyValues, "RW", SH_P_FX)
@@ -2734,9 +2897,9 @@ Private Sub LoadFx(ByRef tables As Variant)
         End If
         mFxCrossesOn = KVBool(KeyValues, "FIRST_ORDER_CROSSES", False, SH_P_FX)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ PAIR RISK WEIGHTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Rebuild the currency pairs with a risk weight of their own, keyed in both orders
         Set mFxPairIdx = New Collection
         TableData = ParameterTable(tables, SH_P_FX, "FX_RW_PAIRS", RowCount, ColumnCount)
@@ -2747,7 +2910,7 @@ Private Sub LoadFx(ByRef tables As Variant)
         End If
         For RowIndex = 1 To RowCount
             PairText = ToText(TableData(RowIndex, 1))
-            SlashAt = InStr(PairText, "/")
+            SlashAt = InStr(1, PairText, "/", BINARY_COMPARE)
             CcyA = vbNullString
             CcyB = vbNullString
             If SlashAt > 0 Then
@@ -2787,15 +2950,15 @@ Private Sub LoadFx(ByRef tables As Variant)
             AddKey mFxPairIdx, CcyB & "/" & CcyA, RowIndex
         Next RowIndex
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ SPECIFIED PAIRS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Rebuild the specified pairs, keeping each pair once
         Set mFxSpecPairs = New Collection
         TableData = ParameterTable(tables, SH_P_FX, "FX_SPECIFIED_PAIRS", RowCount, ColumnCount)
         For RowIndex = 1 To RowCount
             PairText = ToText(TableData(RowIndex, 1))
-            SlashAt = InStr(PairText, "/")
+            SlashAt = InStr(1, PairText, "/", BINARY_COMPARE)
             If SlashAt > 0 Then
                 RequireCurrency Trim$(Left$(PairText, SlashAt - 1)), "LoadFx", "FX_SPECIFIED_PAIRS", SH_P_FX, RowIndex
                 RequireCurrency Trim$(Mid$(PairText, SlashAt + 1)), "LoadFx", "FX_SPECIFIED_PAIRS", SH_P_FX, RowIndex
@@ -2806,15 +2969,17 @@ Private Sub LoadFx(ByRef tables As Variant)
                 AddKey mFxSpecPairs, ToText(TableData(RowIndex, 1)), True
             End If
         Next RowIndex
+    'Release the object reference
+        Set KeyValues = Nothing
 
 End Sub
 
 Private Sub LoadDrc(ByRef tables As Variant)
 
 '
-'------------------------------------------------------------------------------
-'                           LOAD THE DRC PARAMETERS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                            LOAD THE DRC PARAMETERS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Reads the DRC parameters of P_DRC: the risk weights by credit quality, the seniority
 '   ranks and loss given default, the buckets, the maturity limits and the maturity a
@@ -2852,13 +3017,16 @@ Private Sub LoadDrc(ByRef tables As Variant)
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-13
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_Params.LoadDrc"
 
     Dim KeyValues               As Collection   'Key and value pairs of the DRC_PARAMS table
@@ -2868,9 +3036,9 @@ Private Sub LoadDrc(ByRef tables As Variant)
     Dim RowIndex                As Long         'Row being read
     Dim RowKey                  As String       'Key of the row: its credit quality, seniority or bucket
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ RISK WEIGHTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Read the risk weight of each credit quality and reject a credit quality on two rows
         Set mDrcRW = New Collection
         TableData = ParameterTable(tables, SH_P_DRC, "DRC_RW", RowCount, ColumnCount)
@@ -2883,9 +3051,9 @@ Private Sub LoadDrc(ByRef tables As Variant)
             AddKey mDrcRW, RowKey, TableNumber(TableData, RowIndex, 2, SH_P_DRC, "DRC_RW")
         Next RowIndex
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ SENIORITIES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Read the rank and the loss given default of each seniority and reject a seniority on two rows
         Set mDrcLGD = New Collection
         Set mDrcRank = New Collection
@@ -2900,9 +3068,9 @@ Private Sub LoadDrc(ByRef tables As Variant)
             AddKey mDrcLGD, RowKey, TableNumber(TableData, RowIndex, 3, SH_P_DRC, "DRC_SENIORITY")
         Next RowIndex
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ BUCKETS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Read the bucket table and reject one without rows
         Set mDrcBuckets = New Collection
         TableData = ParameterTable(tables, SH_P_DRC, "DRC_BUCKETS", RowCount, ColumnCount)
@@ -2921,9 +3089,9 @@ Private Sub LoadDrc(ByRef tables As Variant)
             mDrcBucketNames(RowIndex) = RowKey
         Next RowIndex
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ PARAMETERS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Read the minimum and maximum maturity and reject a minimum above the maximum
         Set KeyValues = ParameterKeyValues(tables, SH_P_DRC, "DRC_PARAMS")
         mDrcMinMat = KVNumber(KeyValues, "MIN_MATURITY", SH_P_DRC)
@@ -2938,15 +3106,17 @@ Private Sub LoadDrc(ByRef tables As Variant)
                 "[DRC_PARAMS] (" & SH_P_DRC & "): EQUITY_ANY_MATURITY is missing"
         End If
         mDrcEquityAnyMat = KVBool(KeyValues, "EQUITY_ANY_MATURITY", False, SH_P_DRC)
+    'Release the object reference
+        Set KeyValues = Nothing
 
 End Sub
 
 Private Sub LoadDrcSec(ByRef tables As Variant)
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                    LOAD THE SECURITIZATION DRC PARAMETERS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Reads the default risk parameters of the securitizations from P_DRC: the risk weight
 '   factor, the factor of a negative ACTP bucket and the buckets of the securitizations
@@ -2981,13 +3151,16 @@ Private Sub LoadDrcSec(ByRef tables As Variant)
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_Params.LoadDrcSec"
 
     Dim KeyValues               As Collection   'Key and value pairs of DRC_SEC_PARAMS
@@ -2997,9 +3170,9 @@ Private Sub LoadDrcSec(ByRef tables As Variant)
     Dim RowIndex                As Long         'Row being read
     Dim RowKey                  As String       'Bucket of the row
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ PARAMETERS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Read the two factors and reject a negative one
         Set KeyValues = ParameterKeyValues(tables, SH_P_DRC, "DRC_SEC_PARAMS")
         mDrcSecRwFactor = KVNumber(KeyValues, "RW_FACTOR", SH_P_DRC)
@@ -3013,9 +3186,9 @@ Private Sub LoadDrcSec(ByRef tables As Variant)
                 "[DRC_SEC_PARAMS] (" & SH_P_DRC & "): ACTP_NEGATIVE_FACTOR must not be below zero"
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ BUCKETS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Read the bucket table and reject one without rows
         Set mDrcSecBuckets = New Collection
         TableData = ParameterTable(tables, SH_P_DRC, "DRC_SEC_BUCKETS", RowCount, ColumnCount)
@@ -3033,15 +3206,17 @@ Private Sub LoadDrcSec(ByRef tables As Variant)
             AddKey mDrcSecBuckets, RowKey, RowIndex
             mDrcSecBucketNames(RowIndex) = RowKey
         Next RowIndex
+    'Release the object reference
+        Set KeyValues = Nothing
 
 End Sub
 
 Private Sub LoadRrao(ByRef tables As Variant)
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                           LOAD THE RRAO PARAMETERS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Reads the RRAO risk weight and multiplier of each category from P_RRAO.
 '
@@ -3071,13 +3246,16 @@ Private Sub LoadRrao(ByRef tables As Variant)
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-13
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_Params.LoadRrao"
 
     Dim TableData               As Variant  'Rows of the RRAO_RW table
@@ -3086,9 +3264,9 @@ Private Sub LoadRrao(ByRef tables As Variant)
     Dim RowIndex                As Long     'Row being read
     Dim RowKey                  As String   'Category of the row
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ RISK WEIGHTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Read the risk weight and the multiplier of each RRAO category and reject a category on two rows
         Set mRraoRW = New Collection
         Set mRraoMult = New Collection
@@ -3106,19 +3284,19 @@ Private Sub LoadRrao(ByRef tables As Variant)
 End Sub
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 '                        SETTINGS AND GENERAL ACCESSORS
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Public Function ReportingCcy() As String
 
 '
-'------------------------------------------------------------------------------
-'                        RETURN THE REPORTING CURRENCY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                         RETURN THE REPORTING CURRENCY
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the reporting currency of the run.
 '
@@ -3144,13 +3322,16 @@ Public Function ReportingCcy() As String
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-10-28
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the stored value
         ReportingCcy = mReportingCcy
 
@@ -3159,9 +3340,9 @@ End Function
 Public Function FxCurvatureDivisor(ByVal refReportingCcy As Boolean) As Double
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                       RESOLVE THE FX CURVATURE DIVISOR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the divisor that applies to an FX curvature charge under the supervisory
 '   discretion.
@@ -3195,13 +3376,16 @@ Public Function FxCurvatureDivisor(ByVal refReportingCcy As Boolean) As Double
 '   1.5; Article 325q(6): all FX instruments only with supervisory approval (the _ALL
 '   switch).
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-12
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Apply the divisor to all FX instruments, or to options not referencing the reporting currency
         If mFxCurvDivisorAllOn Or (mFxCurvDivisorOn And Not refReportingCcy) Then
             FxCurvatureDivisor = mFxCurvDivisor
@@ -3214,9 +3398,9 @@ End Function
 Public Function ScenarioCorrelation(ByVal rho As Double, ByVal scen As Long) As Double
 
 '
-'------------------------------------------------------------------------------
-'                     TRANSFORM A CORRELATION BY SCENARIO
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                      TRANSFORM A CORRELATION BY SCENARIO
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns a correlation transformed for a correlation scenario.
 '
@@ -3252,13 +3436,16 @@ Public Function ScenarioCorrelation(ByVal rho As Double, ByVal scen As Long) As 
 '   max(2 rho - 1, 0.75 rho), medium = rho. The multipliers 1.25 and 0.75 are read from
 '   P_General.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-12
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Transform the correlation for the scenario
         Select Case scen
             Case SCEN_HIGH
@@ -3274,9 +3461,9 @@ End Function
 Public Function SbmMultiplier() As Double
 
 '
-'------------------------------------------------------------------------------
-'          RETURN THE MULTIPLIER OF THE SENSITIVITIES-BASED METHOD
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'            RETURN THE MULTIPLIER OF THE SENSITIVITIES-BASED METHOD
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the multiplier applied to the result of the sensitivities-based method.
 '
@@ -3302,13 +3489,16 @@ Public Function SbmMultiplier() As Double
 '   0.9 until December 31, 2029 (Article 495s(1) of Delegated Regulation (EU) 2026/1221,
 '   on the result of CRR Article 325h(4)); 1 afterwards.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-12
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the stored value
         SbmMultiplier = mSbmMult
 
@@ -3317,9 +3507,9 @@ End Function
 Public Function MarketRiskMultiplier() As Double
 
 '
-'------------------------------------------------------------------------------
-'             RETURN THE MULTIPLIER OF THE TOTAL REQUIREMENT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                RETURN THE MULTIPLIER OF THE TOTAL REQUIREMENT
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the multiplier applied to the total own funds requirement.
 '
@@ -3346,13 +3536,16 @@ Public Function MarketRiskMultiplier() As Double
 '   Regulation (EU) 2026/1221, until December 31, 2029. The institution calibrates it
 '   every three months outside the workbook (Article 495v(5)).
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-12
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the stored value
         MarketRiskMultiplier = mMarketRiskMult
 
@@ -3361,9 +3554,9 @@ End Function
 Public Function VegaAlpha() As Double
 
 '
-'------------------------------------------------------------------------------
-'                            RETURN THE VEGA ALPHA
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                             RETURN THE VEGA ALPHA
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the vega alpha parameter.
 '
@@ -3388,13 +3581,16 @@ Public Function VegaAlpha() As Double
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-10-28
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the stored value
         VegaAlpha = mVegaAlpha
 
@@ -3403,9 +3599,9 @@ End Function
 Public Function VegaRiskWeight(ByVal rc As String, ByVal bucket As String) As Double
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                         RESOLVE THE VEGA RISK WEIGHT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the vega risk weight of a risk class and bucket.
 '
@@ -3443,28 +3639,31 @@ Public Function VegaRiskWeight(ByVal rc As String, ByVal bucket As String) As Do
 '   equity large cap and indices. A set of rules with a liquidity horizon formula enters
 '   the results of its formula.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-12
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_Params.VegaRiskWeight"
 
     Dim RowIndex                As Long     'Vega risk weight row being tested
     Dim Weight                  As Double   'Risk weight found
     Dim WeightFound             As Boolean  'True when a row matched
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Start without a matching row
         WeightFound = False
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FIND THE EXACT BUCKET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Look for a row with the same risk class and bucket
         For RowIndex = 1 To mVegaRWCount
             If mVegaRWClass(RowIndex) = rc And mVegaRWBucket(RowIndex) = bucket Then
@@ -3474,9 +3673,9 @@ Public Function VegaRiskWeight(ByVal rc As String, ByVal bucket As String) As Do
             End If
         Next RowIndex
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FIND THE WILDCARD BUCKET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Fall back to the row of the risk class that matches every bucket
         If Not WeightFound Then
             For RowIndex = 1 To mVegaRWCount
@@ -3488,18 +3687,18 @@ Public Function VegaRiskWeight(ByVal rc As String, ByVal bucket As String) As Do
             Next RowIndex
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE ROW
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Reject a risk class and bucket without a vega risk weight
         If Not WeightFound Then
             Err.Raise vbObjectError + ERR_APP, "VegaRiskWeight", _
                 "No vega risk weight for " & rc & " bucket " & bucket
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the risk weight of the row
         VegaRiskWeight = Weight
 
@@ -3508,9 +3707,9 @@ End Function
 Public Function IsValidGirrTenor(ByVal t As Double) As Boolean
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                           TEST A GIRR VERTEX TENOR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns True when a tenor is one of the GIRR vertex tenors.
 '
@@ -3536,13 +3735,16 @@ Public Function IsValidGirrTenor(ByVal t As Double) As Boolean
 ' NOTES
 '   The list is loaded by LoadGeneral from GIRR_TENORS.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-10-28
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Test the tenor against the loaded vertex list
         IsValidGirrTenor = InNumberList(t, mGirrTenors, mGirrTenorN)
 
@@ -3551,9 +3753,9 @@ End Function
 Public Function IsValidCsrTenor(ByVal t As Double) As Boolean
 
 '
-'------------------------------------------------------------------------------
-'                           TEST A CSR VERTEX TENOR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                            TEST A CSR VERTEX TENOR
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns True when a tenor is one of the CSR vertex tenors.
 '
@@ -3579,13 +3781,16 @@ Public Function IsValidCsrTenor(ByVal t As Double) As Boolean
 ' NOTES
 '   The list is loaded by LoadGeneral from CSR_TENORS.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-10-28
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Test the tenor against the loaded vertex list
         IsValidCsrTenor = InNumberList(t, mCsrTenors, mCsrTenorN)
 
@@ -3594,9 +3799,9 @@ End Function
 Public Function IsValidComTenor(ByVal t As Double) As Boolean
 
 '
-'------------------------------------------------------------------------------
-'                        TEST A COMMODITY VERTEX TENOR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                         TEST A COMMODITY VERTEX TENOR
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns True when a tenor is one of the commodity vertex tenors.
 '
@@ -3622,13 +3827,16 @@ Public Function IsValidComTenor(ByVal t As Double) As Boolean
 ' NOTES
 '   The list is loaded by LoadGeneral from COM_TENORS.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-10-28
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Test the tenor against the loaded vertex list
         IsValidComTenor = InNumberList(t, mComTenors, mComTenorN)
 
@@ -3637,9 +3845,9 @@ End Function
 Public Function IsValidVegaMaturity(ByVal t As Double) As Boolean
 
 '
-'------------------------------------------------------------------------------
-'                         TEST A VEGA VERTEX MATURITY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                          TEST A VEGA VERTEX MATURITY
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns True when a tenor is one of the vega vertex maturities.
 '
@@ -3665,32 +3873,35 @@ Public Function IsValidVegaMaturity(ByVal t As Double) As Boolean
 ' NOTES
 '   The list is loaded by LoadGeneral from VEGA_MATURITIES.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-10-28
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Test the tenor against the loaded vertex list
         IsValidVegaMaturity = InNumberList(t, mVegaMats, mVegaMatN)
 
 End Function
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 '                     BUCKET VALIDATION AND CLASSIFICATION
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Public Function IsValidBucket(ByVal rc As String, ByVal bucket As String) As Boolean
 
 '
-'------------------------------------------------------------------------------
-'                             TEST A BUCKET LABEL
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                              TEST A BUCKET LABEL
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns True when a bucket label is valid for a risk class.
 '
@@ -3733,26 +3944,29 @@ Public Function IsValidBucket(ByVal rc As String, ByVal bucket As String) As Boo
 '   CURRENCIES holds the codes as LoadGeneral reads them, in upper case; the bucket label
 '   is in upper case too (BucketLabel).
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-17
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_Params.IsValidBucket"
 
     Dim BucketNumber            As Long 'Numeric value of the bucket label
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Start with an invalid bucket
         IsValidBucket = False
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE BUCKET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Validate the label according to the risk class
         Select Case rc
             Case RC_GIRR, RC_FX
@@ -3877,9 +4091,9 @@ End Function
 Public Function IsOtherBucket(ByVal rc As String, ByVal bucket As String) As Boolean
 
 '
-'------------------------------------------------------------------------------
-'                       TEST FOR AN OTHER SECTOR BUCKET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                        TEST FOR AN OTHER SECTOR BUCKET
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns True when a bucket is the "other sector" bucket of its risk class.
 '
@@ -3916,19 +4130,22 @@ Public Function IsOtherBucket(ByVal rc As String, ByVal bucket As String) As Boo
 '   the parameter tables (CRR Articles 325aj, Table 5, and 325ar(b)) (#458). Bucket 25 of
 '   non-ACTP securitizations is added outside it (Article 325ao(2)): IsAddedBucket tells.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Start with a regular bucket
         IsOtherBucket = False
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CLASSIFY BUCKET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Compare the bucket type with OTHER for CSR and equity
         Select Case rc
             Case RC_CSR
@@ -3948,9 +4165,9 @@ End Function
 Public Function IsAddedBucket(ByVal rc As String, ByVal bucket As String) As Boolean
 
 '
-'------------------------------------------------------------------------------
-'                    TEST FOR A BUCKET ADDED OUTSIDE THE ROOT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                   TEST FOR A BUCKET ADDED OUTSIDE THE ROOT
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns True when the requirement of a bucket is added to the risk class requirement
 '   outside the square root of the aggregation across buckets.
@@ -3984,13 +4201,16 @@ Public Function IsAddedBucket(ByVal rc As String, ByVal bucket As String) As Boo
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Flag an other-sector bucket of non-ACTP securitizations when the flag is on
         IsAddedBucket = False
         If rc = RC_CSR_SEC Then IsAddedBucket = mCsrSecOtherAdded And IsOtherBucket(rc, bucket)
@@ -3998,19 +4218,19 @@ Public Function IsAddedBucket(ByVal rc As String, ByVal bucket As String) As Boo
 End Function
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 '                              DELTA RISK WEIGHTS
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Public Function GirrRiskWeight(ByVal ccy As String, ByVal subType As String, ByVal tenor As Double) As Double
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                         RESOLVE THE GIRR RISK WEIGHT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the GIRR delta risk weight of a currency, sub-type and tenor.
 '
@@ -4049,21 +4269,24 @@ Public Function GirrRiskWeight(ByVal ccy As String, ByVal subType As String, ByV
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-12
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_Params.GirrRiskWeight"
 
     Dim TenorIndex              As Long     'Risk weight row being tested
     Dim Weight                  As Double   'Risk weight being resolved
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE WEIGHT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Pick the weight of the sub-type, or look the tenor up in the risk weight table
         Select Case subType
             Case "INFLATION"
@@ -4084,17 +4307,17 @@ Public Function GirrRiskWeight(ByVal ccy As String, ByVal subType As String, ByV
                 End If
         End Select
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' APPLY SPECIFIED DIVISOR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'The divisor covers the tenor, inflation and cross-currency basis weights (#29)
         If mGirrSpecifiedOn Then
             If KeyExists(mGirrSpecCcy, ccy) Or ccy = mReportingCcy Then Weight = Weight / mGirrSpecDivisor
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the weight
         GirrRiskWeight = Weight
 
@@ -4103,9 +4326,9 @@ End Function
 Public Function CsrRiskWeight(ByVal bucket As String) As Double
 
 '
-'------------------------------------------------------------------------------
-'                         RESOLVE THE CSR RISK WEIGHT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                          RESOLVE THE CSR RISK WEIGHT
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the CSR delta risk weight of a bucket or sub-bucket label.
 '
@@ -4132,20 +4355,23 @@ Public Function CsrRiskWeight(ByVal bucket As String) As Double
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-12
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_Params.CsrRiskWeight"
 
     Dim RowIndex                As Long     'Row of the label in CSR_BUCKETS
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Look the value up by label
         RowIndex = KeyIndex(mCsrRWIdx, bucket)
         If RowIndex = 0 Then
@@ -4158,9 +4384,9 @@ End Function
 Public Function CsrSecRiskWeight(ByVal bucket As String) As Double
 
 '
-'------------------------------------------------------------------------------
-'               RESOLVE THE CSR SECURITIZATION (NON-ACTP) RISK WEIGHT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'             RESOLVE THE CSR SECURITIZATION (NON-ACTP) RISK WEIGHT
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the delta risk weight of a bucket of securitization positions not included
 '   in the ACTP.
@@ -4189,13 +4415,16 @@ Public Function CsrSecRiskWeight(ByVal bucket As String) As Double
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the weight of the row of the bucket
         CsrSecRiskWeight = mCsrSecRW(KeyIndex(mCsrSecIdx, bucket))
 
@@ -4204,9 +4433,9 @@ End Function
 Public Function CsrCtpRiskWeight(ByVal bucket As String) As Double
 
 '
-'------------------------------------------------------------------------------
-'                RESOLVE THE CSR SECURITIZATION (ACTP) RISK WEIGHT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'               RESOLVE THE CSR SECURITIZATION (ACTP) RISK WEIGHT
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the delta risk weight of a bucket of securitization positions included in
 '   the ACTP.
@@ -4235,13 +4464,16 @@ Public Function CsrCtpRiskWeight(ByVal bucket As String) As Double
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the weight of the row of the bucket
         CsrCtpRiskWeight = mCsrCtpRW(KeyIndex(mCsrCtpIdx, bucket))
 
@@ -4250,9 +4482,9 @@ End Function
 Public Function CsrHasRiskWeight(ByVal bucket As String) As Boolean
 
 '
-'------------------------------------------------------------------------------
-'                      TEST A CSR RISK WEIGHT LABEL
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                         TEST A CSR RISK WEIGHT LABEL
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns True when a CSR bucket or sub-bucket label has a delta risk weight of its own.
 '
@@ -4280,13 +4512,16 @@ Public Function CsrHasRiskWeight(ByVal bucket As String) As Boolean
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-12
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Test the label against the loaded rows
         CsrHasRiskWeight = (KeyIndex(mCsrRWIdx, bucket) > 0)
 
@@ -4295,9 +4530,9 @@ End Function
 Public Function CsrBucketOf(ByVal bucket As String) As String
 
 '
-'------------------------------------------------------------------------------
-'                        RESOLVE THE CSR BUCKET NUMBER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                         RESOLVE THE CSR BUCKET NUMBER
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the bucket that a CSR bucket or sub-bucket label belongs to.
 '
@@ -4324,13 +4559,16 @@ Public Function CsrBucketOf(ByVal bucket As String) As String
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-12
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the bucket number as a label
         CsrBucketOf = CStr(CsrBucketNumber(bucket))
 
@@ -4339,9 +4577,9 @@ End Function
 Public Function CsrSubBuckets(ByVal bucket As String) As String
 
 '
-'------------------------------------------------------------------------------
-'                        LIST THE SUB-BUCKETS OF A BUCKET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                       LIST THE SUB-BUCKETS OF A BUCKET
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the sub-bucket labels of a CSR bucket, for the Log.
 '
@@ -4369,20 +4607,23 @@ Public Function CsrSubBuckets(ByVal bucket As String) As String
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-12
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_Params.CsrSubBuckets"
 
     Dim BucketNumber            As Long     'Bucket number of the label
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the stored list of the bucket
         CsrSubBuckets = vbNullString
         BucketNumber = CsrBucketNumber(bucket)
@@ -4393,9 +4634,9 @@ End Function
 Private Function CsrBucketNumber(ByVal label As String) As Long
 
 '
-'------------------------------------------------------------------------------
-'                       PARSE A CSR BUCKET LABEL
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                           PARSE A CSR BUCKET LABEL
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the bucket number of a CSR bucket or sub-bucket label.
 '
@@ -4423,21 +4664,24 @@ Private Function CsrBucketNumber(ByVal label As String) As Long
 ' NOTES
 '   A number of more than nine digits returns 0.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-12
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_Params.CsrBucketNumber"
 
     Dim DigitCount              As Long     'Number of leading digits
     Dim CharIndex               As Long     'Character being checked
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Count the leading digits
         CsrBucketNumber = 0
         DigitCount = 0
@@ -4457,9 +4701,9 @@ End Function
 Public Function EqRiskWeight(ByVal bucket As String, ByVal subType As String) As Double
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                        RESOLVE THE EQUITY RISK WEIGHT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the equity delta risk weight of a bucket and sub-type.
 '
@@ -4489,13 +4733,16 @@ Public Function EqRiskWeight(ByVal bucket As String, ByVal subType As String) As
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-10-28
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the repo weight for REPO, the spot weight otherwise
         If subType = "REPO" Then
             EqRiskWeight = mEqRWRepo(CLng(Val(bucket)))
@@ -4508,9 +4755,9 @@ End Function
 Public Function ComRiskWeight(ByVal bucket As String) As Double
 
 '
-'------------------------------------------------------------------------------
-'                      RESOLVE THE COMMODITY RISK WEIGHT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                       RESOLVE THE COMMODITY RISK WEIGHT
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the commodity delta risk weight of a bucket.
 '
@@ -4536,13 +4783,16 @@ Public Function ComRiskWeight(ByVal bucket As String) As Double
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-12
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Look the value up by the row of the bucket
         ComRiskWeight = mComRW(ComRow(bucket))
 
@@ -4551,9 +4801,9 @@ End Function
 Public Function FxRiskWeight(ByVal ccy As String) As Double
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                          RESOLVE THE FX RISK WEIGHT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the FX delta risk weight of a currency.
 '
@@ -4584,21 +4834,24 @@ Public Function FxRiskWeight(ByVal ccy As String) As Double
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-12
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_Params.FxRiskWeight"
 
     Dim Weight                  As Double   'Risk weight being resolved
     Dim PairRow                 As Long     'Row of the pair in FX_RW_PAIRS, 0 when it has none
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE WEIGHT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Start from the FX risk weight
         Weight = mFxRW
     'Look the pair with the reporting currency up among the pairs with a risk weight of their own
@@ -4615,9 +4868,9 @@ Public Function FxRiskWeight(ByVal ccy As String) As Double
             If IsSpecifiedFxPair(ccy, mReportingCcy) Then Weight = Weight / mFxSpecDivisor
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the weight
         FxRiskWeight = Weight
 
@@ -4626,9 +4879,9 @@ End Function
 Private Function IsSpecifiedFxPair(ByVal ccyA As String, ByVal ccyB As String) As Boolean
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                         TEST FOR A SPECIFIED FX PAIR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns True when a currency pair is a specified pair: it is listed in either
 '   direction or, when first-order crosses count, both currencies are paired with USD.
@@ -4648,13 +4901,16 @@ Private Function IsSpecifiedFxPair(ByVal ccyA As String, ByVal ccyB As String) A
 '   cross of two currencies that are each listed against USD is specified too (MAR21.88,
 '   fn 23); the CRR lists every pair (Article 325av(4)), so the parameter is off.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-12
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' TEST
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'A listed pair is specified in either direction; a first-order cross only when crosses count
         If KeyExists(mFxSpecPairs, ccyA & "/" & ccyB) Or KeyExists(mFxSpecPairs, ccyB & "/" & ccyA) Then
             IsSpecifiedFxPair = True
@@ -4669,9 +4925,9 @@ End Function
 Private Function IsUsdPaired(ByVal ccy As String) As Boolean
 
 '
-'------------------------------------------------------------------------------
-'                     TEST FOR A CURRENCY PAIRED WITH USD
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                      TEST FOR A CURRENCY PAIRED WITH USD
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns True when a currency is USD or is listed against USD in either direction.
 '
@@ -4682,32 +4938,35 @@ Private Function IsUsdPaired(ByVal ccy As String) As Boolean
 ' RETURNS
 '   True when ccy is USD or USD/ccy or ccy/USD is a specified pair.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-10-28
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' TEST
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Test for USD itself, then for the pair in either direction
         IsUsdPaired = (ccy = "USD") Or KeyExists(mFxSpecPairs, "USD/" & ccy) Or KeyExists(mFxSpecPairs, ccy & "/USD")
 
 End Function
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
-'                      DELTA CORRELATION BUILDING BLOCKS
+'                       DELTA CORRELATION BUILDING BLOCKS
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Public Function GirrTenorCorrelation(ByVal ta As Double, ByVal tb As Double) As Double
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                      RESOLVE THE GIRR TENOR CORRELATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the medium-scenario correlation between two GIRR tenors.
 '
@@ -4739,13 +4998,16 @@ Public Function GirrTenorCorrelation(ByVal ta As Double, ByVal tb As Double) As 
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-10-28
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return 1 for equal tenors, otherwise the decayed correlation with its floor
         If Abs(ta - tb) < 0.000001 Then
             GirrTenorCorrelation = 1#
@@ -4758,9 +5020,9 @@ End Function
 Public Function GirrRhoDiffCurve() As Double
 
 '
-'------------------------------------------------------------------------------
-'                 RETURN THE GIRR DIFFERENT-CURVE CORRELATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                  RETURN THE GIRR DIFFERENT-CURVE CORRELATION
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the GIRR correlation between different curves.
 '
@@ -4785,13 +5047,16 @@ Public Function GirrRhoDiffCurve() As Double
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-10-28
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the stored value
         GirrRhoDiffCurve = mGirrRhoDiffCurve
 
@@ -4800,9 +5065,9 @@ End Function
 Public Function GirrRhoInflation() As Double
 
 '
-'------------------------------------------------------------------------------
-'                    RETURN THE GIRR INFLATION CORRELATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                     RETURN THE GIRR INFLATION CORRELATION
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the GIRR correlation of the inflation risk factor.
 '
@@ -4827,13 +5092,16 @@ Public Function GirrRhoInflation() As Double
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-10-28
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the stored value
         GirrRhoInflation = mGirrRhoInflation
 
@@ -4842,9 +5110,9 @@ End Function
 Public Function GirrRhoXccy() As Double
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                  RETURN THE GIRR CROSS-CURRENCY CORRELATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the GIRR correlation of the cross-currency basis risk factor.
 '
@@ -4869,13 +5137,16 @@ Public Function GirrRhoXccy() As Double
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-10-28
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the stored value
         GirrRhoXccy = mGirrRhoXccy
 
@@ -4884,9 +5155,9 @@ End Function
 Public Function GirrInflationPerCurrency() As Boolean
 
 '
-'------------------------------------------------------------------------------
-'                 TEST FOR ONE INFLATION FACTOR PER CURRENCY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                  TEST FOR ONE INFLATION FACTOR PER CURRENCY
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns True when the inflation of a currency is a single GIRR risk factor.
 '
@@ -4912,13 +5183,16 @@ Public Function GirrInflationPerCurrency() As Boolean
 ' NOTES
 '   CURRENCY is the value of CRR Article 325l(5).
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-12
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the stored value
         GirrInflationPerCurrency = mGirrInflPerCcy
 
@@ -4927,9 +5201,9 @@ End Function
 Public Function GirrXccyBaseAdmitted(ByVal baseCcy As String) As Boolean
 
 '
-'------------------------------------------------------------------------------
-'                  TEST FOR AN ADMITTED CROSS-CURRENCY BASIS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                   TEST FOR AN ADMITTED CROSS-CURRENCY BASIS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns True when a GIRR cross-currency basis risk factor may be a basis over the
 '   given currency.
@@ -4957,13 +5231,16 @@ Public Function GirrXccyBaseAdmitted(ByVal baseCcy As String) As Boolean
 ' NOTES
 '   CRR Article 325l(6) admits the basis over the euro and the basis over the US dollar.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-12
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Admit every basis when no basis is listed, otherwise only a listed one
         If mGirrXccyBases.Count = 0 Then
             GirrXccyBaseAdmitted = True
@@ -4976,9 +5253,9 @@ End Function
 Public Function GirrXccyBases() As String
 
 '
-'------------------------------------------------------------------------------
-'                  RETURN THE ADMITTED CROSS-CURRENCY BASES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                   RETURN THE ADMITTED CROSS-CURRENCY BASES
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the admitted cross-currency bases as text.
 '
@@ -5003,13 +5280,16 @@ Public Function GirrXccyBases() As String
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-12
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the stored value
         GirrXccyBases = mGirrXccyBaseList
 
@@ -5018,9 +5298,9 @@ End Function
 Public Function CsrNameCorrelation(ByVal bucket As String) As Double
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                       RESOLVE THE CSR NAME CORRELATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the CSR correlation between two names of one bucket.
 '
@@ -5047,13 +5327,16 @@ Public Function CsrNameCorrelation(ByVal bucket As String) As Double
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-10-28
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the index correlation for an index bucket, the name correlation otherwise
         If mCsrType(CLng(Val(bucket))) = "INDEX" Then
             CsrNameCorrelation = mCsrRhoNameIndex
@@ -5066,9 +5349,9 @@ End Function
 Public Function CsrRhoTenor() As Double
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                       RETURN THE CSR TENOR CORRELATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the CSR correlation between tenors.
 '
@@ -5093,13 +5376,16 @@ Public Function CsrRhoTenor() As Double
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-10-28
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the stored value
         CsrRhoTenor = mCsrRhoTenor
 
@@ -5108,9 +5394,9 @@ End Function
 Public Function CsrRhoBasis() As Double
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                       RETURN THE CSR BASIS CORRELATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the CSR correlation between bases.
 '
@@ -5135,13 +5421,16 @@ Public Function CsrRhoBasis() As Double
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-10-28
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the stored value
         CsrRhoBasis = mCsrRhoBasis
 
@@ -5150,9 +5439,9 @@ End Function
 Public Function CsrSecRhoTranche() As Double
 
 '
-'------------------------------------------------------------------------------
-'              RETURN THE CSR SECURITIZATION TRANCHE CORRELATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'               RETURN THE CSR SECURITIZATION TRANCHE CORRELATION
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the correlation between two different tranches of a non-ACTP bucket.
 '
@@ -5177,13 +5466,16 @@ Public Function CsrSecRhoTranche() As Double
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the stored value
         CsrSecRhoTranche = mCsrSecRhoTranche
 
@@ -5192,9 +5484,9 @@ End Function
 Public Function CsrSecRhoTenor() As Double
 
 '
-'------------------------------------------------------------------------------
-'               RETURN THE CSR SECURITIZATION TENOR CORRELATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                RETURN THE CSR SECURITIZATION TENOR CORRELATION
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the non-ACTP securitization correlation between tenors.
 '
@@ -5219,13 +5511,16 @@ Public Function CsrSecRhoTenor() As Double
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the stored value
         CsrSecRhoTenor = mCsrSecRhoTenor
 
@@ -5234,9 +5529,9 @@ End Function
 Public Function CsrSecRhoBasis() As Double
 
 '
-'------------------------------------------------------------------------------
-'               RETURN THE CSR SECURITIZATION BASIS CORRELATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                RETURN THE CSR SECURITIZATION BASIS CORRELATION
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the non-ACTP securitization correlation between two different curves.
 '
@@ -5261,13 +5556,16 @@ Public Function CsrSecRhoBasis() As Double
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the stored value
         CsrSecRhoBasis = mCsrSecRhoBasis
 
@@ -5276,9 +5574,9 @@ End Function
 Public Function CsrCtpRhoName() As Double
 
 '
-'------------------------------------------------------------------------------
-'            RETURN THE CSR SECURITIZATION (ACTP) NAME CORRELATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'             RETURN THE CSR SECURITIZATION (ACTP) NAME CORRELATION
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the correlation between two different names of an ACTP bucket.
 '
@@ -5303,13 +5601,16 @@ Public Function CsrCtpRhoName() As Double
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the stored value
         CsrCtpRhoName = mCsrCtpRhoName
 
@@ -5318,9 +5619,9 @@ End Function
 Public Function CsrCtpRhoTenor() As Double
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '            RETURN THE CSR SECURITIZATION (ACTP) TENOR CORRELATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the ACTP correlation between tenors.
 '
@@ -5345,13 +5646,16 @@ Public Function CsrCtpRhoTenor() As Double
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the stored value
         CsrCtpRhoTenor = mCsrCtpRhoTenor
 
@@ -5360,9 +5664,9 @@ End Function
 Public Function CsrCtpRhoBasis() As Double
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '            RETURN THE CSR SECURITIZATION (ACTP) BASIS CORRELATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the ACTP correlation between two different curves (bond and CDS).
 '
@@ -5387,13 +5691,16 @@ Public Function CsrCtpRhoBasis() As Double
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the stored value
         CsrCtpRhoBasis = mCsrCtpRhoBasis
 
@@ -5402,9 +5709,9 @@ End Function
 Public Function EqNameCorrelation(ByVal bucket As String) As Double
 
 '
-'------------------------------------------------------------------------------
-'                     RESOLVE THE EQUITY NAME CORRELATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                      RESOLVE THE EQUITY NAME CORRELATION
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the equity correlation between two names of one bucket.
 '
@@ -5430,13 +5737,16 @@ Public Function EqNameCorrelation(ByVal bucket As String) As Double
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-10-28
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Look the value up by bucket number
         EqNameCorrelation = mEqRhoName(CLng(Val(bucket)))
 
@@ -5445,9 +5755,9 @@ End Function
 Public Function EqRhoSpotRepo() As Double
 
 '
-'------------------------------------------------------------------------------
-'                   RETURN THE EQUITY SPOT-REPO CORRELATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                    RETURN THE EQUITY SPOT-REPO CORRELATION
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the equity correlation between the spot and repo risk factors.
 '
@@ -5472,13 +5782,16 @@ Public Function EqRhoSpotRepo() As Double
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-10-28
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the stored value
         EqRhoSpotRepo = mEqRhoSpotRepo
 
@@ -5487,9 +5800,9 @@ End Function
 Public Function ComCommodityCorrelation(ByVal bucket As String) As Double
 
 '
-'------------------------------------------------------------------------------
-'                      RESOLVE THE COMMODITY CORRELATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                       RESOLVE THE COMMODITY CORRELATION
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the commodity correlation between two commodities of one bucket.
 '
@@ -5515,13 +5828,16 @@ Public Function ComCommodityCorrelation(ByVal bucket As String) As Double
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-12
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Look the value up by the row of the bucket
         ComCommodityCorrelation = mComRhoCty(ComRow(bucket))
 
@@ -5530,9 +5846,9 @@ End Function
 Public Function ComRhoTenor(ByVal bucket As String) As Double
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                    RETURN THE COMMODITY TENOR CORRELATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the commodity correlation between two tenors in a bucket.
 '
@@ -5560,13 +5876,16 @@ Public Function ComRhoTenor(ByVal bucket As String) As Double
 ' NOTES
 '   LoadCommodity rejects a divisor that is not positive.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-12
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Divide the tenor correlation by the divisor of the bucket
         ComRhoTenor = mComRhoTenor / mComTenorDiv(ComRow(bucket))
 
@@ -5575,9 +5894,9 @@ End Function
 Public Function ComSpotVertex() As Double
 
 '
-'------------------------------------------------------------------------------
-'                 RETURN THE VERTEX OF A COMMODITY SPOT SENSITIVITY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'               RETURN THE VERTEX OF A COMMODITY SPOT SENSITIVITY
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the vertex that takes a commodity delta sensitivity with a tenor of 0.
 '
@@ -5603,13 +5922,16 @@ Public Function ComSpotVertex() As Double
 ' NOTES
 '   LoadCommodity accepts 0 or a vertex of COM_TENORS.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-12
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the stored value
         ComSpotVertex = mComSpotVertex
 
@@ -5618,9 +5940,9 @@ End Function
 Private Function ComRow(ByVal bucket As String) As Long
 
 '
-'------------------------------------------------------------------------------
-'                     FIND THE ROW OF A COMMODITY BUCKET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                      FIND THE ROW OF A COMMODITY BUCKET
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the row of a commodity bucket in COM_BUCKETS.
 '
@@ -5648,13 +5970,16 @@ Private Function ComRow(ByVal bucket As String) As Long
 ' NOTES
 '   LoadCommodity clears the kept answer.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-12
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Look the label up unless it is the label of the previous call
         If mComLastRow = 0 Or bucket <> mComLastLabel Then
             mComLastRow = KeyIndex(mComIdx, bucket)
@@ -5668,9 +5993,9 @@ End Function
 Public Function ComRhoBasis() As Double
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                    RETURN THE COMMODITY BASIS CORRELATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the commodity correlation between bases.
 '
@@ -5695,32 +6020,35 @@ Public Function ComRhoBasis() As Double
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-10-28
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the stored value
         ComRhoBasis = mComRhoBasis
 
 End Function
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
-'                          CROSS-BUCKET CORRELATIONS
+'                           CROSS-BUCKET CORRELATIONS
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Public Function BucketGamma(ByVal rc As String, ByVal b As String, ByVal c As String) As Double
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                        RESOLVE THE CROSS-BUCKET GAMMA
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the medium-scenario correlation (gamma) between two buckets of a risk class.
 '
@@ -5768,21 +6096,24 @@ Public Function BucketGamma(ByVal rc As String, ByVal b As String, ByVal c As St
 '   the decision O3 of docs/crr3-differences.md: 50% between the index buckets 19 and 20,
 '   and between bucket 1 and each index bucket.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_Params.BucketGamma"
 
     Dim IndexB                  As Long     'Bucket number of the first bucket, or row of a GIRR currency pair
     Dim IndexC                  As Long     'Bucket number of the second bucket
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE GAMMA
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Resolve the gamma according to the risk class
         Select Case rc
             Case RC_GIRR
@@ -5820,19 +6151,19 @@ Public Function BucketGamma(ByVal rc As String, ByVal b As String, ByVal c As St
 End Function
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 '                            DRC AND RRAO ACCESSORS
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Public Function DrcRiskWeight(ByVal quality As String, ByRef found As Boolean) As Double
 
 '
-'------------------------------------------------------------------------------
-'                         RESOLVE THE DRC RISK WEIGHT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                          RESOLVE THE DRC RISK WEIGHT
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the DRC risk weight of a credit quality.
 '
@@ -5863,13 +6194,16 @@ Public Function DrcRiskWeight(ByVal quality As String, ByRef found As Boolean) A
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-10-28
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Report whether the quality is listed
         found = KeyExists(mDrcRW, quality)
     'Return the value when it is listed, 0 otherwise
@@ -5884,9 +6218,9 @@ End Function
 Public Function DrcLGD(ByVal seniority As String, ByRef found As Boolean) As Double
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                      RESOLVE THE DRC LOSS GIVEN DEFAULT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the DRC loss given default of a seniority.
 '
@@ -5917,13 +6251,16 @@ Public Function DrcLGD(ByVal seniority As String, ByRef found As Boolean) As Dou
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-10-28
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Report whether the seniority is listed
         found = KeyExists(mDrcLGD, seniority)
     'Return the value when it is listed, 0 otherwise
@@ -5938,9 +6275,9 @@ End Function
 Public Function DrcSeniorityRank(ByVal seniority As String) As Long
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                          RESOLVE THE SENIORITY RANK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the DRC rank of a seniority.
 '
@@ -5966,13 +6303,16 @@ Public Function DrcSeniorityRank(ByVal seniority As String) As Long
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-10-28
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Look the rank up by seniority
         DrcSeniorityRank = KeyIndex(mDrcRank, seniority)
 
@@ -5981,9 +6321,9 @@ End Function
 Public Function DrcMaxRank() As Long
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                      RESOLVE THE HIGHEST SENIORITY RANK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the highest DRC seniority rank.
 '
@@ -6009,30 +6349,33 @@ Public Function DrcMaxRank() As Long
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-10-28
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_Params.DrcMaxRank"
 
     Dim RankIndex               As Long 'Collection item being read
     Dim MaxRank                 As Long 'Highest rank found
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SCAN RANKS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Start at 0 and keep the largest rank in the collection
         MaxRank = 0
         For RankIndex = 1 To mDrcRank.Count
             If CLng(mDrcRank.Item(RankIndex)) > MaxRank Then MaxRank = CLng(mDrcRank.Item(RankIndex))
         Next RankIndex
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the highest rank
         DrcMaxRank = MaxRank
 
@@ -6041,9 +6384,9 @@ End Function
 Public Function IsValidDrcBucket(ByVal bucket As String) As Boolean
 
 '
-'------------------------------------------------------------------------------
-'                              TEST A DRC BUCKET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                               TEST A DRC BUCKET
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns True when a bucket name is a loaded DRC bucket.
 '
@@ -6069,13 +6412,16 @@ Public Function IsValidDrcBucket(ByVal bucket As String) As Boolean
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-10-28
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Look the bucket up by name
         IsValidDrcBucket = KeyExists(mDrcBuckets, bucket)
 
@@ -6084,9 +6430,9 @@ End Function
 Public Function DrcBucketCount() As Long
 
 '
-'------------------------------------------------------------------------------
-'                            COUNT THE DRC BUCKETS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                             COUNT THE DRC BUCKETS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the number of loaded DRC buckets.
 '
@@ -6112,13 +6458,16 @@ Public Function DrcBucketCount() As Long
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-10-28
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the number of buckets
         DrcBucketCount = mDrcBuckets.Count
 
@@ -6127,9 +6476,9 @@ End Function
 Public Function DrcBucketIndex(ByVal bucket As String) As Long
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                         RESOLVE THE DRC BUCKET INDEX
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the position of a DRC bucket in the bucket table.
 '
@@ -6155,13 +6504,16 @@ Public Function DrcBucketIndex(ByVal bucket As String) As Long
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-10-28
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Look the position up by bucket name
         DrcBucketIndex = KeyIndex(mDrcBuckets, bucket)
 
@@ -6170,9 +6522,9 @@ End Function
 Public Function DrcBucketName(ByVal i As Long) As String
 
 '
-'------------------------------------------------------------------------------
-'                         RESOLVE THE DRC BUCKET NAME
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                          RESOLVE THE DRC BUCKET NAME
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the name of a DRC bucket from its position.
 '
@@ -6198,13 +6550,16 @@ Public Function DrcBucketName(ByVal i As Long) As String
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-10-28
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the name at the position
         DrcBucketName = mDrcBucketNames(i)
 
@@ -6213,9 +6568,9 @@ End Function
 Public Function DrcMinMaturity() As Double
 
 '
-'------------------------------------------------------------------------------
-'                       RETURN THE DRC MINIMUM MATURITY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                        RETURN THE DRC MINIMUM MATURITY
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the minimum maturity of the DRC maturity scaling.
 '
@@ -6240,13 +6595,16 @@ Public Function DrcMinMaturity() As Double
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-10-28
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the stored value
         DrcMinMaturity = mDrcMinMat
 
@@ -6255,9 +6613,9 @@ End Function
 Public Function DrcEquityAnyMaturity() As Boolean
 
 '
-'------------------------------------------------------------------------------
-'               REPORT WHETHER A CASH EQUITY TAKES ANY MATURITY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                REPORT WHETHER A CASH EQUITY TAKES ANY MATURITY
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns True when a cash equity position of the DRC may take any maturity.
 '
@@ -6284,13 +6642,16 @@ Public Function DrcEquityAnyMaturity() As Boolean
 '   hedges a derivative take the maturity of that derivative, the discretion of Article
 '   495q(a) of Delegated Regulation (EU) 2026/1221, until December 31, 2029.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-12
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the stored value
         DrcEquityAnyMaturity = mDrcEquityAnyMat
 
@@ -6299,9 +6660,9 @@ End Function
 Public Function DrcMaxMaturity() As Double
 
 '
-'------------------------------------------------------------------------------
-'                       RETURN THE DRC MAXIMUM MATURITY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                        RETURN THE DRC MAXIMUM MATURITY
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the maximum maturity of the DRC maturity scaling.
 '
@@ -6326,13 +6687,16 @@ Public Function DrcMaxMaturity() As Double
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-10-28
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the stored value
         DrcMaxMaturity = mDrcMaxMat
 
@@ -6341,9 +6705,9 @@ End Function
 Public Function DrcSecRwFactor() As Double
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                 RETURN THE SECURITIZATION RISK WEIGHT FACTOR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the factor that turns the non-trading book risk weight of a securitization
 '   into its default risk weight (CRR Article 325aa(1)).
@@ -6369,13 +6733,16 @@ Public Function DrcSecRwFactor() As Double
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the stored value
         DrcSecRwFactor = mDrcSecRwFactor
 
@@ -6384,9 +6751,9 @@ End Function
 Public Function DrcSecNegativeFactor() As Double
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                    RETURN THE ACTP NEGATIVE BUCKET FACTOR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the factor that weighs a negative bucket requirement of the ACTP (CRR Article
 '   325ad(4)).
@@ -6412,13 +6779,16 @@ Public Function DrcSecNegativeFactor() As Double
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the stored value
         DrcSecNegativeFactor = mDrcSecNegFactor
 
@@ -6427,9 +6797,9 @@ End Function
 Public Function DrcSecBucketCount() As Long
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                     COUNT THE SECURITIZATION DRC BUCKETS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the number of buckets of the securitizations not in the ACTP.
 '
@@ -6454,13 +6824,16 @@ Public Function DrcSecBucketCount() As Long
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the number of buckets
         DrcSecBucketCount = mDrcSecBuckets.Count
 
@@ -6469,9 +6842,9 @@ End Function
 Public Function DrcSecBucketIndex(ByVal bucket As String) As Long
 
 '
-'------------------------------------------------------------------------------
-'                 RESOLVE THE SECURITIZATION DRC BUCKET INDEX
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                  RESOLVE THE SECURITIZATION DRC BUCKET INDEX
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the position of a bucket of the securitizations not in the ACTP.
 '
@@ -6497,13 +6870,16 @@ Public Function DrcSecBucketIndex(ByVal bucket As String) As Long
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Look the bucket up by name
         DrcSecBucketIndex = KeyIndex(mDrcSecBuckets, bucket)
 
@@ -6512,9 +6888,9 @@ End Function
 Public Function DrcSecBucketName(ByVal i As Long) As String
 
 '
-'------------------------------------------------------------------------------
-'                   RETURN A SECURITIZATION DRC BUCKET NAME
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                    RETURN A SECURITIZATION DRC BUCKET NAME
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the name of the bucket at a position of DRC_SEC_BUCKETS.
 '
@@ -6540,13 +6916,16 @@ Public Function DrcSecBucketName(ByVal i As Long) As String
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the name
         DrcSecBucketName = mDrcSecBucketNames(i)
 
@@ -6555,9 +6934,9 @@ End Function
 Public Function RraoRiskWeight(ByVal category As String, ByRef found As Boolean) As Double
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                         RESOLVE THE RRAO RISK WEIGHT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the RRAO risk weight of a category.
 '
@@ -6588,13 +6967,16 @@ Public Function RraoRiskWeight(ByVal category As String, ByRef found As Boolean)
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-10-28
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Report whether the category is listed
         found = KeyExists(mRraoRW, category)
     'Return the risk weight when it is listed, 0 otherwise
@@ -6609,9 +6991,9 @@ End Function
 Public Function RraoMultiplier(ByVal category As String) As Double
 
 '
-'------------------------------------------------------------------------------
-'                         RESOLVE THE RRAO MULTIPLIER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                          RESOLVE THE RRAO MULTIPLIER
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the RRAO multiplier of a category.
 '
@@ -6640,13 +7022,16 @@ Public Function RraoMultiplier(ByVal category As String) As Double
 '   A multiplier of 0 is the transitional rule of Article 495p of Delegated Regulation
 '   (EU) 2026/1221 and the hedge exemption of CRR Article 325u(4a).
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-12
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESOLVE VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the multiplier when the category is listed, 0 otherwise
         If KeyExists(mRraoMult, category) Then
             RraoMultiplier = CDbl(mRraoMult.Item(UCase$(category)))

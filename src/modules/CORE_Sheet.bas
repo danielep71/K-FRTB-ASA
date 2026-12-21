@@ -4,9 +4,9 @@ Option Explicit
 Option Private Module
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' MODULE: CORE_Sheet
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   The sheet layer: looks a sheet up, returns the cells of its table area, formats
 '   tables in the workbook palette, writes the empty state of an output sheet and
@@ -70,11 +70,11 @@ Option Private Module
 '
 ' UPDATED
 '   2026-12-13
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PRIVATE STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Private mWriteDepth             As Long         'Open write windows; the sheets are unprotected above 0
     Private mScreenHeld             As Boolean      'True while the outermost write window holds screen updating off
     Private mScreenBeforeWrite      As Boolean      'ScreenUpdating before the outermost write window opened
@@ -84,19 +84,19 @@ Option Private Module
 
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 '                                    SHEETS
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Public Function SheetExists(ByVal sheetName As String) As Boolean
 
 '
-'------------------------------------------------------------------------------
-'                         TEST WHETHER A SHEET EXISTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                          TEST WHETHER A SHEET EXISTS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns True when the workbook has a worksheet with the given name.
 '
@@ -124,20 +124,23 @@ Public Function SheetExists(ByVal sheetName As String) As Boolean
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_Sheet.SheetExists"
 
     Dim FoundSheet              As Object   'Worksheet with the requested name, or Nothing
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' LOOK UP SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Start with no sheet
         Set FoundSheet = Nothing
     'Look the sheet up by name; a missing sheet leaves Nothing
@@ -146,20 +149,22 @@ Public Function SheetExists(ByVal sheetName As String) As Boolean
         Err.Clear
         On Error GoTo 0
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Report whether a sheet was found
         SheetExists = Not (FoundSheet Is Nothing)
+    'Release the object reference
+        Set FoundSheet = Nothing
 
 End Function
 
 Public Function GetSheet(ByVal sheetName As String) As Object
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                            RETURN A SHEET BY NAME
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the worksheet of the given name.
 '
@@ -186,27 +191,30 @@ Public Function GetSheet(ByVal sheetName As String) As Object
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_Sheet.GetSheet"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Reject a missing sheet
         If Not SheetExists(sheetName) Then
             Err.Raise vbObjectError + ERR_APP, PROC_NAME, _
                 "Sheet not found: " & sheetName
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the worksheet
         Set GetSheet = ThisWorkbook.Worksheets(sheetName)
 
@@ -215,9 +223,9 @@ End Function
 Public Function TableCell(ByVal ws As Object, ByVal r As Long, ByVal k As Long) As Object
 
 '
-'------------------------------------------------------------------------------
-'                             RETURN A TABLE CELL
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                              RETURN A TABLE CELL
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the cell in column k of a table that starts in LAYOUT_FIRST_COL, in row r.
 '
@@ -249,13 +257,16 @@ Public Function TableCell(ByVal ws As Object, ByVal r As Long, ByVal k As Long) 
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the cell at the table column
         Set TableCell = ws.Cells(r, LAYOUT_FIRST_COL + k - 1)
 
@@ -264,9 +275,9 @@ End Function
 Public Sub ClearTableArea(ByVal ws As Object)
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                             CLEAR THE TABLE AREA
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Clears everything from the table header row down, keeping the banner rows and column A.
 '
@@ -297,19 +308,22 @@ Public Sub ClearTableArea(ByVal ws As Object)
 '   navigation bar and holds no data, so Clear must not reach it: it would leave the bar on
 '   white below the banner, on every output sheet after a run.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-27
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CLEAR CELLS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Clear the cells from the header row down, in columns 2 to 60: column A keeps its fill
         ws.Range(ws.Cells(LAYOUT_HEADER_ROW, 2), ws.Cells(ws.Rows.Count, 60)).Clear
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESTORE FORMAT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Restore the font and the vertical centering by column, ignoring host errors
         On Error Resume Next
         With ws.Range(ws.Columns(1), ws.Columns(60))
@@ -321,11 +335,11 @@ Public Sub ClearTableArea(ByVal ws As Object)
 End Sub
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 '                   TABLE FORMATTING IN THE WORKBOOK PALETTE
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Public Sub WriteTableHeader( _
@@ -334,9 +348,9 @@ Public Sub WriteTableHeader( _
     ByVal headers As Variant, _
     ByVal headerColor As Long)
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                             WRITE A TABLE HEADER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes a header row starting at column C and formats it: white bold text on
 '   headerColor.
@@ -378,21 +392,24 @@ Public Sub WriteTableHeader( _
 ' NOTES
 '   The alignment value -4108 is xlCenter and -4131 is xlLeft.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_Sheet.WriteTableHeader"
 
     Dim HeaderIndex             As Long 'Caption being written
     Dim ColumnCount             As Long 'Columns written
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE CAPTIONS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the caption of each header
         ColumnCount = 0
         For HeaderIndex = LBound(headers) To UBound(headers)
@@ -400,9 +417,9 @@ Public Sub WriteTableHeader( _
             TableCell(ws, r, ColumnCount).Value = HeaderCaption(headers(HeaderIndex))
         Next HeaderIndex
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FORMAT HEADER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Format the header cells, ignoring host errors; the key column is left-aligned
         On Error Resume Next
         With ws.Range(TableCell(ws, r, 1), TableCell(ws, r, ColumnCount))
@@ -418,9 +435,9 @@ Public Sub WriteTableHeader( _
         ws.Rows(r).RowHeight = HEADER_ROW_HEIGHT
         On Error GoTo 0
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DRAW BORDERS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Draw the borders and extend the print area
         FormatBorders ws.Range(TableCell(ws, r, 1), TableCell(ws, r, ColumnCount)), COLOR_GRID, 1
         ExtendPrintArea ws, r, LAYOUT_FIRST_COL + ColumnCount - 1
@@ -430,9 +447,9 @@ End Sub
 Public Sub WriteHeaderNotes(ByVal ws As Object, ByVal r As Long, ByVal notes As Variant)
 
 '
-'------------------------------------------------------------------------------
-'                       WRITE THE NOTES OF A HEADER ROW
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                        WRITE THE NOTES OF A HEADER ROW
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Puts a note on each cell of a table header row, which Excel shows when the pointer
 '   rests on the header.
@@ -476,13 +493,16 @@ Public Sub WriteHeaderNotes(ByVal ws As Object, ByVal r As Long, ByVal notes As 
 '   removing and adding them each time (#425). A kept note keeps its size, which follows
 '   its text.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-05
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_Sheet.WriteHeaderNotes"
     Const NOTE_WIDTH            As Double = 300     'Width of a note, in points
     Const NOTE_LINE_HEIGHT      As Double = 12.75   'Height of one line of a note, in points
@@ -496,9 +516,9 @@ Public Sub WriteHeaderNotes(ByVal ws As Object, ByVal r As Long, ByVal notes As 
     Dim Opened                  As Boolean      'True once the protection was asked to lift
     Dim WasLifted               As Boolean      'True when the sheet was protected and is open for the notes
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE THE NOTES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Ignore errors from the host
         On Error Resume Next
     'Replace the note of each header cell that differs, sized to the lines of its text
@@ -528,6 +548,8 @@ Public Sub WriteHeaderNotes(ByVal ws As Object, ByVal r As Long, ByVal notes As 
     'Protect the sheet again and restore normal error handling
         If WasLifted Then RestoreSheetProtection ws
         On Error GoTo 0
+    'Release the object reference
+        Set NoteCell = Nothing
 
 End Sub
 
@@ -540,9 +562,9 @@ Public Sub FormatDataRows( _
     ByVal numberFormat As String, _
     ByVal isInput As Boolean)
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                            FORMAT TABLE DATA ROWS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Formats rows r1 to r2 of a table of nCols columns: thin grey borders, 10 pt, an
 '   optional number format for columns firstNumCol to nCols, and the input fill when the
@@ -588,19 +610,22 @@ Public Sub FormatDataRows( _
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE RANGE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Do nothing for an empty row range
         If r2 < r1 Then Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FORMAT ROWS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Format the cells, ignoring host errors; an input cell stays editable on a protected sheet (#349)
         On Error Resume Next
         With ws.Range(TableCell(ws, r1, 1), TableCell(ws, r2, nCols))
@@ -619,9 +644,9 @@ Public Sub FormatDataRows( _
         End If
         On Error GoTo 0
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXTEND PRINT AREA
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Grow the print area to the formatted rows
         ExtendPrintArea ws, r2, LAYOUT_FIRST_COL + nCols - 1
 
@@ -630,9 +655,9 @@ End Sub
 Public Sub ExtendPrintArea(ByVal ws As Object, ByVal lastRow As Long, ByVal lastCol As Long)
 
 '
-'------------------------------------------------------------------------------
-'                            EXTEND THE PRINT AREA
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                             EXTEND THE PRINT AREA
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Grows a bounded print area with the explicitly formatted tables.
 '
@@ -668,27 +693,30 @@ Public Sub ExtendPrintArea(ByVal ws As Object, ByVal lastRow As Long, ByVal last
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_Sheet.ExtendPrintArea"
 
     Dim CurrentArea             As Object   'Existing print area
     Dim OldLast                 As Long     'Last row or column of the existing print area
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SKIP OUTPUT SHEETS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Leave the output sheets unbounded
         If ws.Name = SH_RESULTS Or ws.Name = SH_LOG Or Left$(ws.Name, 4) = "Out_" Then Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SET PRINT AREA
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Keep an existing print area inside the new one, ignoring host errors
         On Error Resume Next
         If ws.PageSetup.PrintArea <> vbNullString Then
@@ -701,15 +729,17 @@ Public Sub ExtendPrintArea(ByVal ws As Object, ByVal lastRow As Long, ByVal last
     'Set the print area from column B to the last row and column
         ws.PageSetup.PrintArea = ws.Range(ws.Cells(1, 2), ws.Cells(lastRow, lastCol)).Address
         On Error GoTo 0
+    'Release the object reference
+        Set CurrentArea = Nothing
 
 End Sub
 
 Public Sub FormatBorders(ByVal target As Object, ByVal color As Long, ByVal lineStyle As Long)
 
 '
-'------------------------------------------------------------------------------
-'                         DRAW THE BORDERS OF A RANGE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                          DRAW THE BORDERS OF A RANGE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Draws thin borders on every edge of a range, addressing each edge explicitly.
 '
@@ -742,20 +772,23 @@ Public Sub FormatBorders(ByVal target As Object, ByVal color As Long, ByVal line
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_Sheet.FormatBorders"
 
     Dim EdgeIndex               As Long 'Border index being set
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DRAW BORDERS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Draw each edge, ignoring host errors
         On Error Resume Next
         For EdgeIndex = 7 To 12
@@ -770,11 +803,11 @@ Public Sub FormatBorders(ByVal target As Object, ByVal color As Long, ByVal line
 End Sub
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
-'                             OUTPUT PLACEHOLDERS
+'                              OUTPUT PLACEHOLDERS
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Public Sub WriteOutputPlaceholder( _
@@ -782,9 +815,9 @@ Public Sub WriteOutputPlaceholder( _
     Optional ByVal note As String = "No results yet: press Run FRTB-ASA.", _
     Optional ByVal isAlert As Boolean = False)
 '
-'------------------------------------------------------------------------------
-'                         WRITE AN OUTPUT PLACEHOLDER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                          WRITE AN OUTPUT PLACEHOLDER
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes the empty state of an output sheet (Results, Out_*, Log) below a cleared
 '   table area: the column headers in the header row (on Out_DRC also the bucket table
@@ -826,13 +859,16 @@ Public Sub WriteOutputPlaceholder( _
 ' NOTES
 '   The alignment value -4108 is xlCenter.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_Sheet.WriteOutputPlaceholder"
 
     Dim Headers                 As Variant  'Column headers of the sheet
@@ -841,9 +877,9 @@ Public Sub WriteOutputPlaceholder( _
     Dim BucketColumn            As Long     'Sheet column of the first bucket header
     Dim BucketRange             As Object   'Cells of the bucket header
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CHOOSE HEADERS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Pick the column headers of the output sheet
         Select Case ws.Name
             Case SH_RESULTS
@@ -871,19 +907,20 @@ Public Sub WriteOutputPlaceholder( _
                     "Not an output sheet: " & ws.Name
         End Select
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE HEADER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the header row
         WriteTableHeader ws, LAYOUT_HEADER_ROW, Headers, COLOR_OUTPUT_HEADER
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE BUCKET HEADER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'On Out_DRC and Out_DRC_SEC, write the bucket table header from column J or N
         If BucketColumn > 0 Then
             For ColumnIndex = 0 To UBound(BucketHeaders)
-                ws.Cells(LAYOUT_HEADER_ROW, BucketColumn + ColumnIndex).Value = HeaderCaption(BucketHeaders(ColumnIndex))
+                ws.Cells(LAYOUT_HEADER_ROW, BucketColumn + ColumnIndex).Value = _
+                    HeaderCaption(BucketHeaders(ColumnIndex))
             Next ColumnIndex
             Set BucketRange = ws.Range(ws.Cells(LAYOUT_HEADER_ROW, BucketColumn), _
                 ws.Cells(LAYOUT_HEADER_ROW, BucketColumn + UBound(BucketHeaders)))
@@ -902,9 +939,9 @@ Public Sub WriteOutputPlaceholder( _
             FormatBorders BucketRange, COLOR_GRID, 1
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE NOTE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the note in the first data row
         TableCell(ws, LAYOUT_FIRST_DATA_ROW, 1).Value = note
     'Show the note in italics, in the fail colors for an alert, ignoring host errors
@@ -920,23 +957,25 @@ Public Sub WriteOutputPlaceholder( _
             End If
         End With
         On Error GoTo 0
+    'Release the object reference
+        Set BucketRange = Nothing
 
 End Sub
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 '                                  PROTECTION
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Public Sub BeginWrite()
 
 '
-'------------------------------------------------------------------------------
-'                             OPEN A WRITE WINDOW
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                              OPEN A WRITE WINDOW
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Opens a write window: a command may write to locked cells and to the workbook structure
 '   until the outermost window closes.
@@ -973,22 +1012,25 @@ Public Sub BeginWrite()
 '   workbook closes: the first window of a session applies it again, which takes a moment;
 '   after that a window costs only the structure.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-27
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_Sheet.BeginWrite"
 
     Dim ErrorNumber             As Long     'Number of the error of SetProtection
     Dim ErrorSource             As String   'Source of the error of SetProtection
     Dim ErrorDescription        As String   'Description of the error of SetProtection
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' OPEN WINDOW
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'At the outermost window, hold the screen, lift the protection and keep any error
         If mWriteDepth = 0 Then
             On Error Resume Next
@@ -1006,7 +1048,7 @@ Public Sub BeginWrite()
                 mScreenHeld = False
             End If
             On Error GoTo 0
-            If ErrorNumber <> 0 Then Err.Raise ErrorNumber, ErrorSource, ErrorDescription
+            If ErrorNumber <> 0 Then Err.Raise ErrorNumber, ErrorSource, ErrorDescription 'style-ignore: RaiseSource
         End If
     'Count the open window
         mWriteDepth = mWriteDepth + 1
@@ -1016,9 +1058,9 @@ End Sub
 Public Sub EndWrite()
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                             CLOSE A WRITE WINDOW
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Closes a write window and, with the outermost one, protects the sheets and the
 '   workbook structure again.
@@ -1050,13 +1092,16 @@ Public Sub EndWrite()
 ' NOTES
 '   Screen updating is touched only when an outermost window held it off.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-27
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CLOSE WINDOW
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Count the closed window
         If mWriteDepth > 0 Then mWriteDepth = mWriteDepth - 1
     'With the outermost window, protect again and give the screen back, ignoring errors
@@ -1075,9 +1120,9 @@ End Sub
 Public Sub CloseWriteWindows()
 
 '
-'------------------------------------------------------------------------------
-'                           CLOSE ALL WRITE WINDOWS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                            CLOSE ALL WRITE WINDOWS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Closes every open write window at once and protects the sheets again.
 '
@@ -1103,13 +1148,16 @@ Public Sub CloseWriteWindows()
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CLOSE WINDOWS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Collapse the open windows to one, then close it
         mWriteDepth = 1
         EndWrite
@@ -1119,9 +1167,9 @@ End Sub
 Private Sub SetProtection(ByVal turnOn As Boolean)
 
 '
-'------------------------------------------------------------------------------
-'                      PROTECT OR UNPROTECT THE WORKBOOK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                       PROTECT OR UNPROTECT THE WORKBOOK
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Protects or unprotects every managed sheet and the workbook structure, all without a
 '   password; in Excel the sheets are protected for the interface only.
@@ -1166,13 +1214,16 @@ Private Sub SetProtection(ByVal turnOn As Boolean)
 '   interface only is not saved in the file: a workbook opens protected as before, and
 '   its first window protects it that way again.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-27
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_Sheet.SetProtection"
 
     Dim SheetNames              As Variant  'Names of the managed sheets
@@ -1181,15 +1232,15 @@ Private Sub SetProtection(ByVal turnOn As Boolean)
     Dim BlockedNames            As String   'Names of the sheets that refused, separated by commas
     Dim ErrorText               As String   'Message for the sheets and the structure that refused
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' LIST SHEETS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Get the managed sheets
         SheetNames = ManagedSheets()
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PROCESS SHEETS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Unprotect each sheet, and protect it again when turning on; record a sheet that refuses
         For SheetIndex = LBound(SheetNames) To UBound(SheetNames)
             If SheetExists(CStr(SheetNames(SheetIndex))) Then
@@ -1239,9 +1290,9 @@ Private Sub SetProtection(ByVal turnOn As Boolean)
             End If
         Next SheetIndex
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PROCESS WORKBOOK STRUCTURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Unprotect the workbook structure, and protect it again when turning on
         On Error Resume Next
         Err.Clear
@@ -1257,9 +1308,9 @@ Private Sub SetProtection(ByVal turnOn As Boolean)
         End If
         On Error GoTo 0
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RAISE FOR REFUSALS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Name the sheets that refuse
         If BlockedNames <> vbNullString Then
             ErrorText = ErrorText & "The sheet(s) " & BlockedNames & " have a password of their own. "
@@ -1269,15 +1320,17 @@ Private Sub SetProtection(ByVal turnOn As Boolean)
             Err.Raise vbObjectError + ERR_APP, "CORE_Sheet", ErrorText & _
                 "Remove it (Review > Unprotect Sheet or Protect Workbook) and run again: the workbook itself needs no password."
         End If
+    'Release the object reference
+        Set TargetSheet = Nothing
 
 End Sub
 
 Private Sub UnlockInputCells(ByVal ws As Object)
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                            UNLOCK THE INPUT CELLS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Unlocks the cells in the input fill on the sheets that hold input cells, once,
 '   before the first protection.
@@ -1311,13 +1364,16 @@ Private Sub UnlockInputCells(ByVal ws As Object)
 '   The pre-formatted input rows are empty, which a host may leave out of the used
 '   range.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_Sheet.UnlockInputCells"
 
     Dim InputCell               As Object   'Cell being tested
@@ -1326,9 +1382,9 @@ Private Sub UnlockInputCells(ByVal ws As Object)
     Dim LastColumn              As Long     'Last column to test
     Dim ColumnIndex             As Long     'Column of an input sheet whose rows below the fill are unlocked
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SELECT SHEETS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Leave the sheets that hold no input cells alone
         If Not (ws.Name = SH_CONTROL Or Left$(ws.Name, 3) = "In_" Or Left$(ws.Name, 2) = "P_") Then Exit Sub
     'Leave a sheet alone when some cells are unlocked already (Null) or none are locked
@@ -1336,9 +1392,9 @@ Private Sub UnlockInputCells(ByVal ws As Object)
         If VarType(LockState) <> vbBoolean Then Exit Sub
         If Not LockState Then Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FIND RANGE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Find the last row and column of the used range
         LastRow = ws.UsedRange.Row + ws.UsedRange.Rows.Count - 1
         LastColumn = ws.UsedRange.Column + ws.UsedRange.Columns.Count - 1
@@ -1347,9 +1403,9 @@ Private Sub UnlockInputCells(ByVal ws As Object)
             LastRow = LAYOUT_FIRST_DATA_ROW + INPUT_ROWS - 1
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' UNLOCK CELLS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Unlock each cell in the input fill
         For Each InputCell In ws.Range(ws.Cells(1, 1), ws.Cells(LastRow, LastColumn)).Cells
             If InputCell.Interior.Color = COLOR_INPUT_CELL Then InputCell.Locked = False
@@ -1369,9 +1425,9 @@ End Sub
 Public Function LiftSheetProtection(ByVal ws As Object) As Boolean
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                        LIFT THE PROTECTION OF A SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Unprotects a sheet for a change that protection for the interface only does not allow a
 '   macro to make, and tells the caller whether it has to protect the sheet again.
@@ -1400,13 +1456,16 @@ Public Function LiftSheetProtection(ByVal ws As Object) As Boolean
 ' NOTES
 '   Pair every call that returns True with RestoreSheetProtection.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-28
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' LIFT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Unprotect a protected sheet and report whether it is open now
         On Error Resume Next
         If ws.ProtectContents Then
@@ -1420,9 +1479,9 @@ End Function
 Public Sub RestoreSheetProtection(ByVal ws As Object)
 
 '
-'------------------------------------------------------------------------------
-'                      RESTORE THE PROTECTION OF A SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                       RESTORE THE PROTECTION OF A SHEET
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Protects a sheet that LiftSheetProtection opened, as every other sheet is protected.
 '
@@ -1450,13 +1509,16 @@ Public Sub RestoreSheetProtection(ByVal ws As Object)
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-28
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESTORE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Protect the sheet
         On Error Resume Next
         ProtectSheet ws
@@ -1467,9 +1529,9 @@ End Sub
 Public Sub AllowShapeChanges(ByVal ws As Object)
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                   LET A MACRO CHANGE THE SHAPES OF A SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Protects a sheet for the interface only again when it lost that option, so a macro can
 '   move a shape and change its fill.
@@ -1501,13 +1563,16 @@ Public Sub AllowShapeChanges(ByVal ws As Object)
 ' NOTES
 '   SetProtection does the same for every sheet at the first write window of a session.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-06
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PROTECT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Protect the sheet again for the interface only when it lost the option
         If KeepsInterfaceOnly() Then
             If ws.ProtectContents And Not ws.ProtectionMode Then
@@ -1521,9 +1586,9 @@ End Sub
 Private Sub ProtectSheet(ByVal ws As Object)
 
 '
-'------------------------------------------------------------------------------
-'                               PROTECT A SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                                PROTECT A SHEET
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Protects a sheet without a password: the input sheets and the staging sheets accept
 '   inserted rows, sorting and the autofilter on their unlocked cells; every other sheet
@@ -1543,18 +1608,21 @@ Private Sub ProtectSheet(ByVal ws As Object)
 ' NOTES
 '   UserInterfaceOnly is set in Excel only: the other hosts do not take it.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Dim TakesRows               As Boolean      'True for a sheet whose rows a person fills: In_* and Import_*
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PROTECT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Tell the sheets whose rows a person fills
         TakesRows = (Left$(ws.Name, 3) = "In_" Or Left$(ws.Name, Len(STAGING_PREFIX)) = STAGING_PREFIX)
     'Protect the sheet, allowing rows, sorting and filtering on those sheets, for the interface only in Excel
@@ -1577,9 +1645,9 @@ End Sub
 Private Function KeepsInterfaceOnly() As Boolean
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '               TELL A HOST THAT PROTECTS FOR THE INTERFACE ONLY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns True when the host protects a sheet for the interface only: Excel.
 '
@@ -1608,18 +1676,21 @@ Private Function KeepsInterfaceOnly() As Boolean
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-27
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Dim Mode                    As Variant      'ProtectionMode of the first sheet, read to test the host
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ THE HOST
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Read the property the first time: a host that does not know it protects the old way
         If Not mHostRead Then
             On Error Resume Next
@@ -1630,9 +1701,9 @@ Private Function KeepsInterfaceOnly() As Boolean
             mHostRead = True
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the answer
         KeepsInterfaceOnly = mHostKnowsMode And Not mUiOnlyRefused
 

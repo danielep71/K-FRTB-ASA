@@ -35,8 +35,9 @@ DATA = REPO_ROOT / "tests" / "modules" / "TEST_CsvData.bas"
 CASES = REPO_ROOT / "tests" / "csv" / "cases.json"
 
 UPDATED = "2026-12-14"  # the date of the last change to the layout of the modules
-RULE = "'" + "-" * 78
-EQUALS = "'" + "=" * 78
+AUTHOR = "Daniele Penza"  # the person responsible for the generated procedures
+RULE = "'" + "-" * 79
+EQUALS = "'" + "=" * 79
 SEPARATOR = "|"         # between the items of a list held in one text
 TYPE_LETTERS = {"text": "T", "number": "N", "code": "C"}
 VARIANTS = (("as written", 0), ("with a byte order mark", 1), ("with CRLF line ends", 2))
@@ -50,10 +51,11 @@ PART_SIZE = 12000       # characters of code in one procedure of cases, which Ex
 # ------------------------------------------------------------------ layout
 
 
-def _fields(pairs: list[tuple[str, list[str]]]) -> list[str]:
-    """The documentation fields of the house style, UPDATED last."""
+def _fields(pairs: list[tuple[str, list[str]]], procedure: bool = False) -> list[str]:
+    """The documentation fields of the house style, UPDATED last, after AUTHOR in a procedure header."""
     lines: list[str] = []
-    for label, text in [*pairs, ("UPDATED", [UPDATED])]:
+    author = [("AUTHOR", [AUTHOR])] if procedure else []
+    for label, text in [*pairs, *author, ("UPDATED", [UPDATED])]:
         lines.append("' " + label)
         lines += ["'   " + line if line else "'" for line in text]
         lines.append("'")
@@ -61,7 +63,7 @@ def _fields(pairs: list[tuple[str, list[str]]]) -> list[str]:
 
 
 def _centered(title: str) -> str:
-    return "'" + " " * ((78 - len(title)) // 2) + title
+    return "'" + " " * ((79 - len(title)) // 2) + title
 
 
 def _group(title: str) -> list[str]:
@@ -72,7 +74,19 @@ def _group(title: str) -> list[str]:
 def _procedure(signature: str, title: str, pairs: list[tuple[str, list[str]]], body: list[str]) -> list[str]:
     """One procedure with its banner, documentation block and body."""
     kind = "Function" if " Function " in f" {signature} " else "Sub"
-    return [signature, "", "'", RULE, _centered(title), RULE, *_fields(pairs), RULE, "", *body, "", f"End {kind}"]
+    return [signature, "", "'", RULE, _centered(title), RULE, *_fields(pairs, procedure=True), RULE, "", *body, "", f"End {kind}"]
+
+
+def _declarations(rows: list[tuple[str, str, str]]) -> list[str]:
+    """One group of declarations, (name part, As part, comment), with As and the comments each in one
+    column, on a multiple of 4."""
+    def column(width: int) -> int:
+        return -(-(width + 1) // 4) * 4
+    names = [f"    {name}" for name, _, _ in rows]
+    as_column = column(max(len(name) for name in names))
+    codes = [name.ljust(as_column) + kind for name, (_, kind, _) in zip(names, rows)]
+    comment_column = column(max(len(code) for code in codes))
+    return [code.ljust(comment_column) + "'" + comment for code, (_, _, comment) in zip(codes, rows)]
 
 
 def _section(title: str) -> list[str]:
@@ -80,9 +94,11 @@ def _section(title: str) -> list[str]:
 
 
 def vba_text(value: str) -> str:
-    """A VBA string literal; the modules are ASCII, so the text must be."""
+    """A VBA string literal, vbNullString for an empty text; the modules are ASCII, so the text must be."""
     if not value.isascii() or any(ord(ch) < 32 for ch in value):
         raise ValueError(f"not a printable ASCII text: {value!r}")
+    if not value:
+        return "vbNullString"
     return '"' + value.replace('"', '""') + '"'
 
 
@@ -174,20 +190,21 @@ def render_schema(contract: dict[str, Any]) -> str:
         ]),
         RULE, "",
         *_section("PUBLIC CONSTANTS"),
-        f"    Public Const CSV_MAX_BYTES          As Long = {form['max_bytes']}    'Largest file, in bytes",
-        f"    Public Const CSV_MAX_RECORDS        As Long = {form['max_records']}      'Most records after the header",
-        f"    Public Const CSV_MAX_TEXT_LENGTH    As Long = {form['max_text_length']}         "
-        "'Longest value, in UTF-16 code units",
-        f"    Public Const CSV_MAX_DIGITS         As Long = {form['max_digits']}          "
-        "'Most significant digits of a number",
-        f"    Public Const CSV_DELIMITER          As String = {vba_text(form['delimiter'])}       'Between two fields",
-        f"    Public Const CSV_QUOTE              As String = {vba_text(form['quote'])}      'Around a quoted field",
-        f"    Public Const CSV_FORMULA_PREFIXES   As String = {vba_text(''.join(form['formula_prefixes']))}    "
-        "'First characters a text cannot have",
-        f"    Public Const CSV_LIST_SEPARATOR     As String = {vba_text(SEPARATOR)}       "
-        "'Between the items of a list of this module",
-        f"    Public Const CSV_KINDS              As String = {vba_text(SEPARATOR.join(i['kind'] for i in files))}"
-        "    'Kinds of file, in the order of the workbook",
+        *_declarations([
+            ("Public Const CSV_MAX_BYTES", f"As Long = {form['max_bytes']}", "Largest file, in bytes"),
+            ("Public Const CSV_MAX_RECORDS", f"As Long = {form['max_records']}", "Most records after the header"),
+            ("Public Const CSV_MAX_TEXT_LENGTH", f"As Long = {form['max_text_length']}",
+             "Longest value, in UTF-16 code units"),
+            ("Public Const CSV_MAX_DIGITS", f"As Long = {form['max_digits']}", "Most significant digits of a number"),
+            ("Public Const CSV_DELIMITER", f"As String = {vba_text(form['delimiter'])}", "Between two fields"),
+            ("Public Const CSV_QUOTE", f"As String = {vba_text(form['quote'])}", "Around a quoted field"),
+            ("Public Const CSV_FORMULA_PREFIXES", f"As String = {vba_text(''.join(form['formula_prefixes']))}",
+             "First characters a text cannot have"),
+            ("Public Const CSV_LIST_SEPARATOR", f"As String = {vba_text(SEPARATOR)}",
+             "Between the items of a list of this module"),
+            ("Public Const CSV_KINDS", f"As String = {vba_text(SEPARATOR.join(i['kind'] for i in files))}",
+             "Kinds of file, in the order of the workbook"),
+        ]),
     ]
     procedures = [
         _data_function(
@@ -241,7 +258,7 @@ def render_schema(contract: dict[str, Any]) -> str:
                     [(code, "True" if error["structural"] else "False") for code, error in contract["errors"].items()],
                     "False")),
     ]
-    lines = [*header, *_group("PUBLIC DATA")]
+    lines = [*header, "", *_group("PUBLIC DATA")]
     for index, procedure in enumerate(procedures):
         if index:
             lines.append("")
@@ -462,7 +479,7 @@ def render_data(contract: dict[str, Any], cases: list[dict[str, Any]]) -> str:
         "    'Return the collection",
         "        Set CsvCases = Items",
     ])
-    lines = [*header, *_group("PUBLIC DATA"), *cases_procedure, *_group("PRIVATE DATA")]
+    lines = [*header, "", *_group("PUBLIC DATA"), *cases_procedure, *_group("PRIVATE DATA")]
     for number, part in enumerate(parts, start=1):
         if number > 1:
             lines.append("")

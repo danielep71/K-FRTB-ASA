@@ -19,7 +19,9 @@ Excel's "Debug > Compile" for the subset of VBA used in this project:
 * files are ASCII, so the Windows-1252 import in Excel is lossless;
 * no number has sixteen or more digits before its decimal point: the VBE
   writes such a number in exponent form (1E+15), so the exported module would
-  differ from the source (#600).
+  differ from the source (#600);
+* every procedure header names its author: an AUTHOR field with the name on
+  the next line and a lone apostrophe right before the UPDATED field (#643).
 
 It is a heuristic, not a VBA parser. Usage: python3 tools/vba_lint.py
 """
@@ -72,6 +74,9 @@ IDENT_RE = re.compile(r"(?<![\w.])([A-Za-z_]\w*\$?)")
 # A number the VBE rewrites in exponent form: sixteen digits or more before any point
 LONG_NUMBER_RE = re.compile(r"(?<![\w.$])\d{16,}")
 LABEL_RE = re.compile(r"^\s*([A-Za-z_]\w*):\s*$")
+# The first line of a procedure signature, which may go on over continuation lines
+SIGNATURE_RE = re.compile(r"^(?:(?:Public|Private|Friend)\s+)?(?:Static\s+)?(?:Sub|Function|Property\s+(?:Get|Let|Set))\s+"
+                          r"([A-Za-z_]\w*)", re.I)
 
 
 @dataclass
@@ -150,6 +155,40 @@ def declared_names(decl_body: str) -> list[str]:
         if m:
             out.append(m.group(1))
     return out
+
+
+def header_errors(path: Path, text: str) -> list[str]:
+    """Procedure headers without the AUTHOR field right before UPDATED.
+
+    The header is the run of comment lines after the signature. Its UPDATED
+    field must follow ' AUTHOR, a line with the name ('   Name) and a lone
+    apostrophe, as the house style of the modules writes it (#643).
+    """
+    errors = []
+    lines = text.splitlines()
+    index = 0
+    while index < len(lines):
+        match = SIGNATURE_RE.match(lines[index])
+        if not match:
+            index += 1
+            continue
+        start = index + 1
+        while lines[index].rstrip().endswith(" _"):
+            index += 1
+        header = []
+        index += 1
+        while index < len(lines) and (not lines[index].strip() or lines[index].startswith("'")):
+            header.append(lines[index].rstrip())
+            index += 1
+        updated = [k for k, line in enumerate(header) if line == "' UPDATED"]
+        if len(updated) != 1:
+            errors.append(f"{path.name}:{start}: {match.group(1)} header needs one UPDATED field")
+            continue
+        k = updated[0]
+        author = header[k - 3:k] if k >= 3 else []
+        if len(author) != 3 or author[0] != "' AUTHOR" or not re.match(r"^'   \S", author[1]) or author[2] != "'":
+            errors.append(f"{path.name}:{start}: {match.group(1)} header needs the AUTHOR field right before UPDATED")
+    return errors
 
 
 def parse(  # noqa: C901 -- one pass over the lines; a branch per statement kind
@@ -269,6 +308,7 @@ def main() -> int:
         mod, errs = parse(path)
         modules.append(mod)
         errors.extend(errs)
+        errors.extend(header_errors(path, path.read_bytes().decode("cp1252")))
     all_public: dict[str, str] = {}
     private_procs: dict[str, str] = {}
     for mod in modules:

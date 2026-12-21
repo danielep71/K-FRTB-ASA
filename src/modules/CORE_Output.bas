@@ -65,18 +65,18 @@ Option Private Module
 '   2026-12-21
 '-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PRIVATE CONSTANTS
-'------------------------------------------------------------------------------
-    Private Const DRC_BUCKET_COL    As Long = 8 'Bucket table of Out_DRC: 8th table column (J)
-    Private Const DRC_SEC_BUCKET_COL As Long = 12 'Bucket table of Out_DRC_SEC: 12th table column (N)
+'-------------------------------------------------------------------------------
+    Private Const DRC_BUCKET_COL        As Long = 8     'Bucket table of Out_DRC: 8th table column (J)
+    Private Const DRC_SEC_BUCKET_COL    As Long = 12    'Bucket table of Out_DRC_SEC: 12th table column (N)
 
 Public Sub WriteLog()
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                               WRITE THE RUN LOG
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes the lines of the current run to the Log sheet.
 '
@@ -122,13 +122,16 @@ Public Sub WriteLog()
 '   The sheet shows what LogMessage wrote line by line before #475: the same cells,
 '   formats and order.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-16
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_Output.WriteLog"
     Const MAX_LINK_TEXT         As Long = 200       'Longest reference a link shows; a text in a formula holds 255 characters
 
@@ -147,9 +150,9 @@ Public Sub WriteLog()
     Dim Links()                 As String   'HYPERLINK formula of each line, blank for none
     Dim LinkCount               As Long     'Lines with a link
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESET LOG SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Get the Log sheet, clear it and write the header
         Set LogSheet = GetSheet(SH_LOG)
         ClearTableArea LogSheet
@@ -159,9 +162,9 @@ Public Sub WriteLog()
         LineCount = LogLineCount()
         If LineCount = 0 Then Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' BUILD BLOCK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Size the block: one row per line, one column per column of the Log
         FirstRow = LAYOUT_HEADER_ROW + 1
         ReDim Block(1 To LineCount, 1 To LOG_COLUMNS)
@@ -169,55 +172,55 @@ Public Sub WriteLog()
     'Fill the block line by line
         For LineIndex = 1 To LineCount
             'Level, source and message
-                Block(LineIndex, 1) = LogLineField(LineIndex, 1)
-                Block(LineIndex, 2) = LogLineField(LineIndex, 2)
-                Block(LineIndex, 3) = LogLineField(LineIndex, 3)
+            Block(LineIndex, 1) = LogLineField(LineIndex, 1)
+            Block(LineIndex, 2) = LogLineField(LineIndex, 2)
+            Block(LineIndex, 3) = LogLineField(LineIndex, 3)
             'Row, when there is one
-                SheetRow = CLng(LogLineField(LineIndex, 4))
-                If SheetRow > 0 Then Block(LineIndex, 4) = SheetRow
+            SheetRow = CLng(LogLineField(LineIndex, 4))
+            If SheetRow > 0 Then Block(LineIndex, 4) = SheetRow
             'Reference; without one, the ID of the row the line names
-                ReferenceText = CStr(LogLineField(LineIndex, 5))
-                LookupSheet = CStr(LogLineField(LineIndex, 9))
-                If ReferenceText = vbNullString And LookupSheet <> vbNullString Then
-                    ReferenceText = RowReference(LookupSheet, SheetRow)
-                End If
+            ReferenceText = CStr(LogLineField(LineIndex, 5))
+            LookupSheet = CStr(LogLineField(LineIndex, 9))
+            If ReferenceText = vbNullString And LookupSheet <> vbNullString Then
+                ReferenceText = RowReference(LookupSheet, SheetRow)
+            End If
             'A line with a link shows its cell as a link; a formula, unlike a hyperlink
             'object, goes with the value when the next run clears the Log
-                LinkText = CStr(LogLineField(LineIndex, 11))
-                If LinkText <> vbNullString Then
-                    ShownText = ReferenceText
-                    If ShownText = vbNullString Or Len(ShownText) > MAX_LINK_TEXT Then
-                        ShownText = Mid$(LinkText, InStrRev(LinkText, "!") + 1)
-                    End If
-                    Links(LineIndex) = "=HYPERLINK(""#" & LinkText & """,""" & _
-                        Replace(ShownText, """", """""") & """)"
-                    LinkCount = LinkCount + 1
-            'Keep any other reference as text, so that an ID such as 00123 stays text
-                ElseIf ReferenceText <> vbNullString Then
-                    On Error Resume Next
-                    TableCell(LogSheet, FirstRow + LineIndex - 1, 5).NumberFormat = "@"
-                    On Error GoTo 0
-                    Block(LineIndex, 5) = ReferenceText
+            LinkText = CStr(LogLineField(LineIndex, 11))
+            If LinkText <> vbNullString Then
+                ShownText = ReferenceText
+                If ShownText = vbNullString Or Len(ShownText) > MAX_LINK_TEXT Then
+                    ShownText = Mid$(LinkText, InStrRev(LinkText, "!") + 1)
                 End If
+                Links(LineIndex) = "=HYPERLINK(""#" & LinkText & """,""" & _
+                    Replace(ShownText, """", """""") & """)"
+                LinkCount = LinkCount + 1
+            'Keep any other reference as text, so that an ID such as 00123 stays text
+            ElseIf ReferenceText <> vbNullString Then
+                On Error Resume Next
+                TableCell(LogSheet, FirstRow + LineIndex - 1, 5).NumberFormat = "@"
+                On Error GoTo 0
+                Block(LineIndex, 5) = ReferenceText
+            End If
             'Code, field and origin, when the line has them
-                For ColumnIndex = 6 To 8
-                    If CStr(LogLineField(LineIndex, ColumnIndex)) <> vbNullString Then
-                        Block(LineIndex, ColumnIndex) = LogLineField(LineIndex, ColumnIndex)
-                    End If
-                Next ColumnIndex
+            For ColumnIndex = 6 To 8
+                If CStr(LogLineField(LineIndex, ColumnIndex)) <> vbNullString Then
+                    Block(LineIndex, ColumnIndex) = LogLineField(LineIndex, ColumnIndex)
+                End If
+            Next ColumnIndex
         Next LineIndex
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE BLOCK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the block at once, or cell by cell when the host refuses it
         WriteBlock LogSheet, FirstRow, 1, Block, LineCount, LOG_COLUMNS
     'Write the links as formulas
         If LinkCount > 0 Then WriteLinks LogSheet, FirstRow, Links, LineCount
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FORMAT LINES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Format the lines
         FormatDataRows LogSheet, FirstRow, FirstRow + LineCount - 1, LOG_COLUMNS, 0, vbNullString, False
     'Color the level cell of each error and warning, ignoring host errors
@@ -236,15 +239,17 @@ Public Sub WriteLog()
             End Select
         Next LineIndex
         On Error GoTo 0
+    'Release the object reference
+        Set LogSheet = Nothing
 
 End Sub
 
 Public Sub WriteSbmBucketOutput()
 
 '
-'------------------------------------------------------------------------------
-'                        WRITE THE BUCKET OUTPUT SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                         WRITE THE BUCKET OUTPUT SHEET
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes Out_Buckets from the rows CORE_SBM keeps: one row per risk class,
 '   component, scenario and bucket with Kb, Sb, the number of risk factors and a note.
@@ -278,22 +283,25 @@ Public Sub WriteSbmBucketOutput()
 '   The sheet shows what CORE_SBM wrote cell by cell before #475: the same cells,
 '   formats and order.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-13
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_Output.WriteSbmBucketOutput"
 
     Dim OutputSheet             As Object   'Out_Buckets sheet
     Dim BucketRows              As Variant  'Bucket rows of the last run
     Dim BucketCount             As Long     'Number of bucket rows
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESET OUTPUT SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Locate the output sheet
         Set OutputSheet = GetSheet(SH_OUT_BUCKETS)
     'Clear the table area
@@ -302,18 +310,18 @@ Public Sub WriteSbmBucketOutput()
         WriteTableHeader OutputSheet, LAYOUT_HEADER_ROW, _
             Array("RiskClass", "Component", "Scenario", "Bucket", "Kb", "Sb", "RiskFactors", "Note"), COLOR_OUTPUT_HEADER
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE ROWS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write one row per risk class, component, scenario and bucket
         BucketRows = SbmBucketRows(BucketCount)
         If BucketCount > 0 Then
             WriteBlock OutputSheet, LAYOUT_FIRST_DATA_ROW, 1, BucketRows, BucketCount, SBM_BUCKET_COLUMNS
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FORMAT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Format the data rows
         FormatDataRows OutputSheet, LAYOUT_FIRST_DATA_ROW, LAYOUT_HEADER_ROW + BucketCount, _
             SBM_BUCKET_COLUMNS, 5, "#,##0", False
@@ -324,15 +332,17 @@ Public Sub WriteSbmBucketOutput()
         OutputSheet.Range(TableCell(OutputSheet, LAYOUT_FIRST_DATA_ROW, 4), _
             TableCell(OutputSheet, LAYOUT_HEADER_ROW + BucketCount, 4)).HorizontalAlignment = -4108
         On Error GoTo 0
+    'Release the object reference
+        Set OutputSheet = Nothing
 
 End Sub
 
 Public Sub WriteSbmRiskClassOutput()
 
 '
-'------------------------------------------------------------------------------
-'                      WRITE THE RISK CLASS OUTPUT SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                       WRITE THE RISK CLASS OUTPUT SHEET
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes Out_RiskClass from the rows CORE_SBM keeps: the capital of every risk
 '   class, component and scenario, with the number of buckets and a Y or N flag for
@@ -366,22 +376,25 @@ Public Sub WriteSbmRiskClassOutput()
 ' NOTES
 '   The flag column is centered because of #206.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-13
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_Output.WriteSbmRiskClassOutput"
 
     Dim OutputSheet             As Object   'Out_RiskClass sheet
     Dim ClassRows               As Variant  'Risk class rows of the last run
     Dim ClassCount              As Long     'Number of those rows
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESET OUTPUT SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Locate the output sheet
         Set OutputSheet = GetSheet(SH_OUT_CLASS)
     'Clear the table area
@@ -390,16 +403,16 @@ Public Sub WriteSbmRiskClassOutput()
         WriteTableHeader OutputSheet, LAYOUT_HEADER_ROW, _
             Array("RiskClass", "Component", "Scenario", "Capital", "Buckets", "AltSbUsed"), COLOR_OUTPUT_HEADER
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE ROWS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write one row per risk class, component and scenario
         ClassRows = SbmRiskClassRows(ClassCount)
         WriteBlock OutputSheet, LAYOUT_FIRST_DATA_ROW, 1, ClassRows, ClassCount, SBM_CLASS_COLUMNS
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FORMAT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Format the data rows
         FormatDataRows OutputSheet, LAYOUT_FIRST_DATA_ROW, LAYOUT_HEADER_ROW + ClassCount, _
             SBM_CLASS_COLUMNS, 4, "#,##0", False
@@ -408,15 +421,17 @@ Public Sub WriteSbmRiskClassOutput()
         OutputSheet.Range(TableCell(OutputSheet, LAYOUT_FIRST_DATA_ROW, 6), _
             TableCell(OutputSheet, LAYOUT_HEADER_ROW + ClassCount, 6)).HorizontalAlignment = -4108
         On Error GoTo 0
+    'Release the object reference
+        Set OutputSheet = Nothing
 
 End Sub
 
 Public Sub WriteDrcOutput()
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                          WRITE THE DRC OUTPUT SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes Out_DRC from the rows CORE_DRC keeps: the obligor table (obligor, bucket,
 '   credit quality, risk weight, net long and net short) and, to its right, the
@@ -454,13 +469,16 @@ Public Sub WriteDrcOutput()
 '   The sheet shows what RunDRC wrote cell by cell before #475: the same cells,
 '   formats and order.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-13
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_Output.WriteDrcOutput"
 
     Dim OutputSheet             As Object   'Out_DRC sheet
@@ -469,9 +487,9 @@ Public Sub WriteDrcOutput()
     Dim BucketRows              As Variant  'Bucket rows of the last run
     Dim BucketCount             As Long     'Number of bucket rows
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESET OUTPUT SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Locate the output sheet
         Set OutputSheet = GetSheet(SH_OUT_DRC)
     'Clear the table area
@@ -480,9 +498,9 @@ Public Sub WriteDrcOutput()
         WriteTableHeader OutputSheet, LAYOUT_HEADER_ROW, _
             Array("Obligor", "Bucket", "CreditQuality", "RW", "NetLong", "NetShort"), COLOR_OUTPUT_HEADER
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE OBLIGOR TABLE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write one row per obligor
         ObligorRows = DrcObligorRows(ObligorCount)
         If ObligorCount > 0 Then
@@ -499,9 +517,9 @@ Public Sub WriteDrcOutput()
         End If
         On Error GoTo 0
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE BUCKET TABLE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the header, one row per bucket and the formats of the rows
         WriteBucketHeader OutputSheet, DRC_BUCKET_COL, _
             Array("Bucket", "NetLong", "NetShort", "HBR", "WeightedLong", "WeightedShort", "DRC")
@@ -510,15 +528,17 @@ Public Sub WriteDrcOutput()
             WriteBlock OutputSheet, LAYOUT_FIRST_DATA_ROW, DRC_BUCKET_COL, BucketRows, BucketCount, DRC_BUCKET_COLUMNS
         End If
         FormatBucketRows OutputSheet, BucketCount, DRC_BUCKET_COL, DRC_BUCKET_COLUMNS, 3, 1
+    'Release the object reference
+        Set OutputSheet = Nothing
 
 End Sub
 
 Public Sub WriteDrcSecOutput()
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                   WRITE THE SECURITIZATION DRC OUTPUT SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes Out_DRC_SEC from the rows CORE_DRC keeps: the table of the netted
 '   securitization groups (portfolio, pool, tranche, product, bucket, risk weight,
@@ -560,13 +580,16 @@ Public Sub WriteDrcSecOutput()
 '   the ratio of the bucket outside the ACTP and the ratio of the whole ACTP inside
 '   it (CRR Articles 325aa(6), 325ad(3)).
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_Output.WriteDrcSecOutput"
 
     Dim OutputSheet             As Object   'Out_DRC_SEC sheet
@@ -575,9 +598,9 @@ Public Sub WriteDrcSecOutput()
     Dim BucketRows              As Variant  'Bucket rows of the last run
     Dim BucketCount             As Long     'Number of bucket rows
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESET OUTPUT SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Locate the output sheet
         Set OutputSheet = GetSheet(SH_OUT_DRC_SEC)
     'Clear the table area
@@ -586,9 +609,9 @@ Public Sub WriteDrcSecOutput()
         WriteTableHeader OutputSheet, LAYOUT_HEADER_ROW, Array("Portfolio", "Pool", "Tranche", "Product", "Bucket", _
             "RW", "NetLong", "NetShort", "Weighted", "Capped"), COLOR_OUTPUT_HEADER
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE GROUP TABLE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write one row per netted group
         GroupRows = DrcSecGroupRows(GroupCount)
         If GroupCount > 0 Then
@@ -607,17 +630,20 @@ Public Sub WriteDrcSecOutput()
         End If
         On Error GoTo 0
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE BUCKET TABLE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the header, one row per bucket and the formats of the rows
         WriteBucketHeader OutputSheet, DRC_SEC_BUCKET_COL, _
             Array("Portfolio", "Bucket", "NetLong", "NetShort", "WtS", "WeightedLong", "WeightedShort", "DRC")
         BucketRows = DrcSecBucketRows(BucketCount)
         If BucketCount > 0 Then
-            WriteBlock OutputSheet, LAYOUT_FIRST_DATA_ROW, DRC_SEC_BUCKET_COL, BucketRows, BucketCount, DRC_SEC_BUCKET_COLUMNS
+            WriteBlock OutputSheet, LAYOUT_FIRST_DATA_ROW, DRC_SEC_BUCKET_COL, BucketRows, BucketCount, _
+                DRC_SEC_BUCKET_COLUMNS
         End If
         FormatBucketRows OutputSheet, BucketCount, DRC_SEC_BUCKET_COL, DRC_SEC_BUCKET_COLUMNS, 4, 2
+    'Release the object reference
+        Set OutputSheet = Nothing
 
 End Sub
 
@@ -740,9 +766,9 @@ End Sub
 Public Sub WriteResultsOutput()
 
 '
-'------------------------------------------------------------------------------
-'                           WRITE THE RESULTS SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                            WRITE THE RESULTS SHEET
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes Results: the capital by risk class, component and scenario, the
 '   capital requirement block, the run note and, on a scenario tie, the tie
@@ -786,13 +812,16 @@ Public Sub WriteResultsOutput()
 '   Ties resolve in the order low, medium, high: a reporting convention, not a
 '   reading of CRR Article 325h(4), since the capital is the same (#29, item 5).
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-13
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_Output.WriteResultsOutput"
 
     Dim ResultsSheet            As Object        'Results sheet
@@ -805,9 +834,9 @@ Public Sub WriteResultsOutput()
     Dim TiedNames               As String        'Names of the tied scenarios
     Dim TiedCount               As Long          'Number of tied scenarios
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PREPARE THE SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Read the binding scenario
         BestScenario = TotalScenario()
     'Clear the sheet and write the header
@@ -816,9 +845,9 @@ Public Sub WriteResultsOutput()
         WriteTableHeader ResultsSheet, LAYOUT_HEADER_ROW, Array("Risk class", "Component", "Low", "Medium", "High"), _
             COLOR_OUTPUT_HEADER
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE THE CAPITAL TABLE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write one row per risk class and component
         RowIndex = LAYOUT_HEADER_ROW
         For ClassIndex = 1 To RC_COUNT
@@ -846,9 +875,9 @@ Public Sub WriteResultsOutput()
         TableCell(ResultsSheet, RowIndex, 2 + BestScenario).Font.Color = COLOR_INPUT_HEADER
         On Error GoTo 0
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE THE REQUIREMENT BLOCK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the capital requirement rows
         BlockRow = RowIndex + 2
         WriteKeyRow ResultsSheet, BlockRow + 1, "Binding correlation scenario", ScenarioName(BestScenario)
@@ -867,9 +896,9 @@ Public Sub WriteResultsOutput()
     'Add the heading after the rows, so that their borders do not replace its rule (#206)
         WriteSectionHeading ResultsSheet, BlockRow, "Capital requirement", 3
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE THE NOTES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the run note
         TableCell(ResultsSheet, BlockRow + 12, 1).Value = "Last run " & Format(Now, "yyyy-mm-dd hh:mm:ss") & _
             " - " & LogErrorCount() & " error(s), " & LogWarningCount() & " warning(s) on Log"
@@ -888,15 +917,17 @@ Public Sub WriteResultsOutput()
                 ScenarioName(BestScenario) & " reported; ties resolve in the order low, medium, high"
             StyleNote TableCell(ResultsSheet, BlockRow + 13, 1), False
         End If
+    'Release the object reference
+        Set ResultsSheet = Nothing
 
 End Sub
 
 Private Sub WriteBucketHeader(ByVal ws As Object, ByVal firstCol As Long, ByVal headers As Variant)
 
 '
-'------------------------------------------------------------------------------
-'                        WRITE THE BUCKET TABLE HEADER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                         WRITE THE BUCKET TABLE HEADER
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes and formats the header of the bucket table of Out_DRC or Out_DRC_SEC.
 '
@@ -931,21 +962,24 @@ Private Sub WriteBucketHeader(ByVal ws As Object, ByVal firstCol As Long, ByVal 
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-13
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_Output.WriteBucketHeader"
 
     Dim ColumnIndex             As Long          'Column being written
     Dim LastOffset              As Long          'Offset of the last caption
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE CAPTIONS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the caption of each column
         LastOffset = UBound(headers) - LBound(headers)
         For ColumnIndex = 0 To LastOffset
@@ -953,9 +987,9 @@ Private Sub WriteBucketHeader(ByVal ws As Object, ByVal firstCol As Long, ByVal 
                 HeaderCaption(headers(LBound(headers) + ColumnIndex))
         Next ColumnIndex
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FORMAT HEADER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Format the header cells; ignore formatting errors, then draw the borders
         On Error Resume Next
         With ws.Range(TableCell(ws, LAYOUT_HEADER_ROW, firstCol), _
@@ -981,11 +1015,10 @@ Private Sub FormatBucketRows( _
     ByVal columnCount As Long, _
     ByVal ratioOffset As Long, _
     ByVal textCount As Long)
-
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                            FORMAT THE BUCKET ROWS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Formats the data rows of the bucket table of Out_DRC or Out_DRC_SEC.
 '
@@ -1018,13 +1051,16 @@ Private Sub FormatBucketRows( _
 ' ERROR POLICY
 '   Formatting errors are ignored (On Error Resume Next).
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-13
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FORMAT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Do nothing when there are no bucket rows; format the others and ignore formatting errors
         If nB < 1 Then Exit Sub
         On Error Resume Next
@@ -1047,9 +1083,9 @@ End Sub
 Private Sub PutSummary(ByVal ws As Object, ByVal i As Long, ByVal item As String, ByVal value As Variant)
 
 '
-'------------------------------------------------------------------------------
-'                             WRITE A SUMMARY ROW
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                              WRITE A SUMMARY ROW
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes one item name and its value to a row of Out_Summary.
 '
@@ -1066,13 +1102,16 @@ Private Sub PutSummary(ByVal ws As Object, ByVal i As Long, ByVal item As String
 ' RETURNS
 '   Nothing
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the item and its value
         TableCell(ws, LAYOUT_HEADER_ROW + i, 1).Value = item
         TableCell(ws, LAYOUT_HEADER_ROW + i, 2).Value = value
@@ -1082,9 +1121,9 @@ End Sub
 Private Sub WriteKeyRow(ByVal ws As Object, ByVal r As Long, ByVal label As String, ByVal value As Variant)
 
 '
-'------------------------------------------------------------------------------
-'                               WRITE A KEY ROW
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                                WRITE A KEY ROW
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes a label and a value of the capital requirement block and merges the
 '   label cells.
@@ -1105,13 +1144,16 @@ Private Sub WriteKeyRow(ByVal ws As Object, ByVal r As Long, ByVal label As Stri
 ' NOTES
 '   A scenario name aligns with the amounts (#206).
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the label and the value
         TableCell(ws, r, 1).Value = label
         TableCell(ws, r, 3).Value = value
@@ -1127,9 +1169,9 @@ End Sub
 Private Sub WriteSectionHeading(ByVal ws As Object, ByVal r As Long, ByVal text As String, ByVal nCols As Long)
 
 '
-'------------------------------------------------------------------------------
-'                           WRITE A SECTION HEADING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                            WRITE A SECTION HEADING
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes a heading with a rule under it, across a number of columns.
 '
@@ -1149,13 +1191,16 @@ Private Sub WriteSectionHeading(ByVal ws As Object, ByVal r As Long, ByVal text 
 ' ERROR POLICY
 '   Formatting errors are ignored (On Error Resume Next).
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the heading text
         TableCell(ws, r, 1).Value = text
     'Format the text and draw the rule, ignoring errors
@@ -1178,9 +1223,9 @@ End Sub
 Private Sub StyleTotalRow(ByVal ws As Object, ByVal r As Long, ByVal nCols As Long)
 
 '
-'------------------------------------------------------------------------------
-'                              STYLE A TOTAL ROW
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                               STYLE A TOTAL ROW
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Makes a row bold on the total fill.
 '
@@ -1197,13 +1242,16 @@ Private Sub StyleTotalRow(ByVal ws As Object, ByVal r As Long, ByVal nCols As Lo
 ' ERROR POLICY
 '   Formatting errors are ignored (On Error Resume Next).
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FORMAT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Style the row, ignoring errors
         On Error Resume Next
         With ws.Range(TableCell(ws, r, 1), TableCell(ws, r, nCols))
@@ -1217,9 +1265,9 @@ End Sub
 Private Sub StyleNote(ByVal cell As Object, ByVal isAlert As Boolean)
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                                 STYLE A NOTE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Formats a note cell in italics, as an alert or not.
 '
@@ -1236,13 +1284,16 @@ Private Sub StyleNote(ByVal cell As Object, ByVal isAlert As Boolean)
 ' ERROR POLICY
 '   Formatting errors are ignored (On Error Resume Next).
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FORMAT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Format the note, ignoring errors
         On Error Resume Next
         cell.Font.Italic = True
@@ -1262,11 +1313,10 @@ Private Sub WriteLinks( _
     ByVal firstRow As Long, _
     ByRef links() As String, _
     ByVal lineCount As Long)
-
 '
-'------------------------------------------------------------------------------
-'                        WRITE THE LINKS OF THE LOG LINES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                       WRITE THE LINKS OF THE LOG LINES
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes the HYPERLINK formula of each Log line that has one in its Reference cell.
 '
@@ -1305,13 +1355,16 @@ Private Sub WriteLinks( _
 '   The findings of a validation are consecutive lines, so a validation writes few
 '   runs.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-16
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_Output.WriteLinks"
     Const REFERENCE_COLUMN      As Long = 5         'Table column of Reference
 
@@ -1321,9 +1374,9 @@ Private Sub WriteLinks( _
     Dim LineIndex               As Long         'Line being taken
     Dim RunRefused              As Boolean      'True when the host refused the run
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Take each run of lines with a link
         RunStart = 1
         Do While RunStart <= lineCount
@@ -1365,9 +1418,9 @@ Private Sub WriteBlock( _
     ByVal rowCount As Long, _
     ByVal columnCount As Long)
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                      WRITE A BLOCK OF VALUES TO A SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes the rows of a table to a sheet in one pass.
 '
@@ -1410,13 +1463,16 @@ Private Sub WriteBlock( _
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-13
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_Output.WriteBlock"
 
     Dim Target                  As Object   'Cells of the block
@@ -1424,9 +1480,9 @@ Private Sub WriteBlock( _
     Dim ColumnIndex             As Long     'Column being written
     Dim BlockRefused            As Boolean  'True when the host refused the block
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE BLOCK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the block at once
         Set Target = targetSheet.Range(TableCell(targetSheet, firstRow, firstColumn), _
             TableCell(targetSheet, firstRow + rowCount - 1, firstColumn + columnCount - 1))
@@ -1446,15 +1502,17 @@ Private Sub WriteBlock( _
                 Next ColumnIndex
             Next RowIndex
         End If
+    'Release the object reference
+        Set Target = Nothing
 
 End Sub
 
 Private Function RowReference(ByVal sheetName As String, ByVal sheetRow As Long) As String
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                             READ THE ID OF A ROW
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the ID in the first column of a row of an input sheet, trimmed; blank when
 '   there is none.
@@ -1473,13 +1531,16 @@ Private Function RowReference(ByVal sheetName As String, ByVal sheetRow As Long)
 ' ERROR POLICY
 '   Errors are ignored (On Error Resume Next).
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-13
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ REFERENCE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Read the first table cell of the row when the sheet exists, ignoring errors
         On Error Resume Next
         If SheetExists(sheetName) Then
@@ -1492,11 +1553,11 @@ Private Function RowReference(ByVal sheetName As String, ByVal sheetRow As Long)
 End Function
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
-'                            THE STATE OF THE OUTPUTS
+'                           THE STATE OF THE OUTPUTS
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Public Sub WriteOutputsState(ByVal state As String)
@@ -1572,7 +1633,8 @@ Public Sub WriteOutputsState(ByVal state As String)
         StateColumns = Array(RESULTS_STATE_COLUMN, SUMMARY_STATE_COLUMN)
         For SheetIndex = LBound(SheetNames) To UBound(SheetNames)
             If SheetExists(CStr(SheetNames(SheetIndex))) Then
-                Set StateCell = GetSheet(CStr(SheetNames(SheetIndex))).Cells(OUTPUTS_STATE_ROW, CLng(StateColumns(SheetIndex)))
+                Set StateCell = GetSheet(CStr(SheetNames(SheetIndex))).Cells(OUTPUTS_STATE_ROW, _
+                    CLng(StateColumns(SheetIndex)))
                 StateCell.Value = OUTPUTS_STATE_PREFIX & state
                 On Error Resume Next
                 StateCell.HorizontalAlignment = -4152  'xlRight
@@ -1596,9 +1658,9 @@ End Sub
 Public Function ShownOutputsState() As String
 
 '
-'------------------------------------------------------------------------------
-'                     READ THE STATE THE OUTPUTS SHOW
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                        READ THE STATE THE OUTPUTS SHOW
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the state of the outputs as Results shows it.
 '
@@ -1625,20 +1687,23 @@ Public Function ShownOutputsState() As String
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-18
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_Output.ShownOutputsState"
 
     Dim Shown                   As String       'Text of the state cell
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Read the cell and drop the prefix
         On Error Resume Next
         If SheetExists(SH_RESULTS) Then
@@ -1654,9 +1719,9 @@ End Function
 Public Sub WriteRunFingerprint(ByVal fingerprint As String)
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                     KEEP THE FINGERPRINT OF THE LAST RUN
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes the fingerprint of what the last run read in a hidden cell of Results, or
 '   clears it.
@@ -1687,20 +1752,23 @@ Public Sub WriteRunFingerprint(ByVal fingerprint As String)
 ' NOTES
 '   The caller opens the write window.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-18
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_Output.WriteRunFingerprint"
 
     Dim MarkCell                As Object       'Cell of the fingerprint
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the fingerprint, or clear it, and keep it out of sight
         Set MarkCell = GetSheet(SH_RESULTS).Cells(OUTPUTS_STATE_ROW, RESULTS_MARK_COLUMN)
         If Len(fingerprint) = 0 Then
@@ -1712,15 +1780,17 @@ Public Sub WriteRunFingerprint(ByVal fingerprint As String)
         MarkCell.NumberFormat = ";;;"
         MarkCell.FormulaHidden = True
         On Error GoTo 0
+    'Release the object reference
+        Set MarkCell = Nothing
 
 End Sub
 
 Public Function StoredRunFingerprint() As String
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                     READ THE FINGERPRINT OF THE LAST RUN
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the fingerprint that the last successful run kept on Results.
 '
@@ -1750,21 +1820,24 @@ Public Function StoredRunFingerprint() As String
 '   it, once the workbook is saved and opened again, and Excel may return no Formula
 '   for a cell whose formula is hidden on a protected sheet.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-18
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_Output.StoredRunFingerprint"
 
     Dim MarkCell                As Object       'Cell of the fingerprint
     Dim Stored                  As String       'Text of the hidden cell
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Read the cell, ignoring a missing sheet
         On Error Resume Next
         If SheetExists(SH_RESULTS) Then
@@ -1776,5 +1849,7 @@ Public Function StoredRunFingerprint() As String
         If Left$(Stored, Len(RUN_MARK_PREFIX)) = RUN_MARK_PREFIX Then
             StoredRunFingerprint = Mid$(Stored, Len(RUN_MARK_PREFIX) + 1)
         End If
+    'Release the object reference
+        Set MarkCell = Nothing
 
 End Function

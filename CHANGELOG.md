@@ -45,6 +45,13 @@ Unreleased describe integrated work, not a published version.
   the text of the MPL-2.0, every file with a license header carries its notice, and the README
   gives the notice for the files without one. Releases up to 0.5.0 stay under the MIT License
   (#638).
+- Every VBA procedure header names its author in an `AUTHOR` field right before `UPDATED`, and
+  `tools/vba_lint.py` rejects a header without it; the two generators of test modules write it
+  too (#643). The modules were reformatted in the house style with no change in behavior:
+  80-column banners, centered titles, the missing header fields and body sections, aligned
+  declarations, released object references, explicit compare modes and lines of at most 120
+  characters. A re-raise that keeps the source of the first error is marked as a deliberate
+  exception.
 
 ## [0.5.0] - 2026-12-19
 
