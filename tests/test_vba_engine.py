@@ -1284,6 +1284,9 @@ def test_undefined_vega_and_curvature_sub_types_are_rejected(lo_default_run, lo_
         return {r[0]: r[1] for r in sheet_rows(book, "Out_Summary")}
     after, before = summary(result), summary(lo_default_run)
     assert after.pop("ERRORS") == 9 and before.pop("ERRORS") == 0
+    # The nine rows are left out, so the results are incomplete (#640)
+    assert (after.pop("RESULT_STATUS"), after.pop("REJECTED_ROWS")) == ("INCOMPLETE", 9)
+    assert (before.pop("RESULT_STATUS"), before.pop("REJECTED_ROWS")) == ("COMPLETE", 0)
     # The time of each run is its own (#611)
     assert after.pop("LAST_RUN") >= before.pop("LAST_RUN")
     # The first run computed sqrt(2) and this one reads it from the saved book, which holds 15
