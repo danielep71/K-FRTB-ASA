@@ -76,7 +76,7 @@ the contracts.
 > rule in another way, and they run in LibreOffice, not in Excel
 > ([validation](validation.md#not-validated)).
 
-The contracts cover 6 input sheets with 66 rules, 149 example rows that break them and 21 examples of accepted rows; 37 tables of settings and parameters with 90 rules that stop the run, 133 examples that break them and 18 accepted shapes; and 7 output sheets.
+The contracts cover 6 input sheets with 69 rules, 153 example rows that break them and 21 examples of accepted rows; 38 tables of settings and parameters with 95 rules that stop the run, 138 examples that break them and 20 accepted shapes; and 7 output sheets.
 
 ## Inputs
 
@@ -100,7 +100,8 @@ Rules, in the order the run applies them; `Field` is the caption the `Log` shows
 | Code | Level | Field | When | Effect | Message |
 | --- | --- | --- | --- | --- | --- |
 | `SBM-CLASS-UNKNOWN` | ERROR | Risk class | The risk class is blank or any other text | Row skipped | `Unknown risk class '{value}'; row skipped` |
-| `SBM-BUCKET-INVALID` | ERROR | Bucket | The bucket is not one the risk class accepts; a number that is not whole matches no bucket; a `GIRR` or `FX` bucket that is not in `CURRENCIES` on `P_General`, such as a mistyped code | Row skipped | `Invalid bucket '{bucket}' for {class}; row skipped` |
+| `SBM-METAL-INVALID` | ERROR | Bucket | A `GIRR` or `FX` bucket that `CURRENCY_MAP` on `P_General` gives to a commodity bucket, such as `XAU` (gold) in bucket 7 (CRR Article 325as, Table 9). The row is skipped, not moved to `COM`: the bank enters the metal as a `COM` row of that bucket | Row skipped | `{code} is a commodity of bucket {bucket} (CURRENCY_MAP, {sheet}, CRR Article 325as, Table 9): enter it as a COM row of bucket {bucket}; row skipped` |
+| `SBM-BUCKET-INVALID` | ERROR | Bucket | The bucket is not one the risk class accepts; a number that is not whole matches no bucket; a `GIRR` or `FX` bucket that is not in `CURRENCIES` on `P_General` and that `CURRENCY_MAP` does not read as a currency, such as a mistyped code | Row skipped | `Invalid bucket '{bucket}' for {class}; row skipped` |
 | `SBM-FX-REPORTING-CCY` | ERROR | Bucket | An `FX` row whose bucket is `REPORTING_CCY` of `Control` | Row skipped | `FX bucket equals the reporting currency {currency}; row skipped` |
 | `SBM-DELTA-NOT-NUMERIC` | ERROR | Sensitivity | The sensitivity is blank or not a number | Row skipped | `Sensitivity is not numeric; row skipped` |
 | `SBM-TENOR-NOT-NUMERIC` | ERROR | Tenor | The tenor is neither blank nor a number, on a row of any risk class | Row skipped | `Tenor is not numeric; row skipped` |
@@ -147,7 +148,8 @@ Rules, in the order the run applies them; `Field` is the caption the `Log` shows
 | Code | Level | Field | When | Effect | Message |
 | --- | --- | --- | --- | --- | --- |
 | `SBM-CLASS-UNKNOWN` | ERROR | Risk class | The risk class is blank or any other text | Row skipped | `Unknown risk class '{value}'; row skipped` |
-| `SBM-BUCKET-INVALID` | ERROR | Bucket | The bucket is not one the risk class accepts; a number that is not whole matches no bucket; a `GIRR` or `FX` bucket that is not in `CURRENCIES` on `P_General`, such as a mistyped code | Row skipped | `Invalid bucket '{bucket}' for {class}; row skipped` |
+| `SBM-METAL-INVALID` | ERROR | Bucket | A `GIRR` or `FX` bucket that `CURRENCY_MAP` on `P_General` gives to a commodity bucket, such as `XAU` (gold) in bucket 7 (CRR Article 325as, Table 9). The row is skipped, not moved to `COM`: the bank enters the metal as a `COM` row of that bucket | Row skipped | `{code} is a commodity of bucket {bucket} (CURRENCY_MAP, {sheet}, CRR Article 325as, Table 9): enter it as a COM row of bucket {bucket}; row skipped` |
+| `SBM-BUCKET-INVALID` | ERROR | Bucket | The bucket is not one the risk class accepts; a number that is not whole matches no bucket; a `GIRR` or `FX` bucket that is not in `CURRENCIES` on `P_General` and that `CURRENCY_MAP` does not read as a currency, such as a mistyped code | Row skipped | `Invalid bucket '{bucket}' for {class}; row skipped` |
 | `SBM-FX-REPORTING-CCY` | ERROR | Bucket | An `FX` row whose bucket is `REPORTING_CCY` of `Control` | Row skipped | `FX bucket equals the reporting currency {currency}; row skipped` |
 | `SBM-VEGA-NOT-NUMERIC` | ERROR | Sensitivity | The sensitivity is blank or not a number | Row skipped | `Vega sensitivity is not numeric; row skipped` |
 | `SBM-MATURITY-NOT-NUMERIC` | ERROR | Option maturity (years), Underlying maturity (years) | The option maturity or the underlying maturity is neither blank nor a number, on a row of any risk class; the field is the option maturity when it is the one at fault | Row skipped | `Option or underlying maturity is not numeric; row skipped` |
@@ -189,7 +191,8 @@ Rules, in the order the run applies them; `Field` is the caption the `Log` shows
 | Code | Level | Field | When | Effect | Message |
 | --- | --- | --- | --- | --- | --- |
 | `SBM-CLASS-UNKNOWN` | ERROR | Risk class | The risk class is blank or any other text | Row skipped | `Unknown risk class '{value}'; row skipped` |
-| `SBM-BUCKET-INVALID` | ERROR | Bucket | The bucket is not one the risk class accepts; a number that is not whole matches no bucket; a `GIRR` or `FX` bucket that is not in `CURRENCIES` on `P_General`, such as a mistyped code | Row skipped | `Invalid bucket '{bucket}' for {class}; row skipped` |
+| `SBM-METAL-INVALID` | ERROR | Bucket | A `GIRR` or `FX` bucket that `CURRENCY_MAP` on `P_General` gives to a commodity bucket, such as `XAU` (gold) in bucket 7 (CRR Article 325as, Table 9). The row is skipped, not moved to `COM`: the bank enters the metal as a `COM` row of that bucket | Row skipped | `{code} is a commodity of bucket {bucket} (CURRENCY_MAP, {sheet}, CRR Article 325as, Table 9): enter it as a COM row of bucket {bucket}; row skipped` |
+| `SBM-BUCKET-INVALID` | ERROR | Bucket | The bucket is not one the risk class accepts; a number that is not whole matches no bucket; a `GIRR` or `FX` bucket that is not in `CURRENCIES` on `P_General` and that `CURRENCY_MAP` does not read as a currency, such as a mistyped code | Row skipped | `Invalid bucket '{bucket}' for {class}; row skipped` |
 | `SBM-FX-REPORTING-CCY` | ERROR | Bucket | An `FX` row whose bucket is `REPORTING_CCY` of `Control` | Row skipped | `FX bucket equals the reporting currency {currency}; row skipped` |
 | `SBM-CVR-NOT-NUMERIC` | ERROR | CVR up, CVR down | CVR up or CVR down is blank or not a number; the field is CVR up when it is the one at fault | Row skipped | `CVR up and CVR down must both be numeric; row skipped` |
 | `SBM-REF-REPORTING-CCY` | ERROR | References reporting ccy | The flag is anything but `TRUE`, `FALSE` or blank, on a row of any risk class: `YES`, `NO`, `Y`, `N`, and 1 or 0 in a number format are rejected | Row skipped | `References reporting ccy (RefReportingCcy) must be TRUE, FALSE or blank; row skipped` |
@@ -497,7 +500,7 @@ Accepted as well:
 
 ### `P_General` `[CURRENCIES]`: Currencies a GIRR or FX bucket may name
 
-A list, read by `CORE_Params.LoadGeneral`. One row per currency; a code on two rows counts once. The defaults are the active currencies of ISO 4217 (List One published on 2026-09-17) without fund codes, precious metals, units of account and test codes, and `BGN` and `HRK`, which `FX_SPECIFIED_PAIRS` names. Another code is added as a row; an offshore code such as `CNH` then becomes a bucket of its own, while CRR Article 325q(4) makes it one risk factor with its onshore currency. A `GIRR` or `FX` row whose bucket is not in the table is skipped with `SBM-BUCKET-INVALID`, and the reporting currency and every currency of `GIRR_SPECIFIED_CCY`, `GIRR_XCCY_BASES`, `GIRR_GAMMA_PAIRS`, `FX_RW_PAIRS` and `FX_SPECIFIED_PAIRS` must be in it.
+A list, read by `CORE_Params.LoadGeneral`. One row per currency; a code on two rows counts once. The defaults are the active currencies of ISO 4217 (List One published on 2026-09-17) without fund codes, precious metals, units of account and test codes, and `BGN` and `HRK`, which `FX_SPECIFIED_PAIRS` names. Another code is added as a row and becomes a bucket of its own; an offshore code such as `CNH`, which CRR Article 325q(4) makes one risk factor with its onshore currency, goes to `CURRENCY_MAP` instead. A `GIRR` or `FX` row whose bucket is not in the table is skipped with `SBM-BUCKET-INVALID`, and the reporting currency and every currency of `GIRR_SPECIFIED_CCY`, `GIRR_XCCY_BASES`, `GIRR_GAMMA_PAIRS`, `FX_RW_PAIRS` and `FX_SPECIFIED_PAIRS` must be in it.
 
 | Column | Caption | Type | Unit | Accepts |
 | --- | --- | --- | --- | --- |
@@ -512,8 +515,34 @@ Stops the run:
 
 Accepted as well:
 
-- A code that ISO 4217 does not assign added as a row, `CNH`.
+- A code that ISO 4217 no longer assigns added as a row, `ZWL`.
 - A code in lower case with spaces around it.
+
+### `P_General` `[CURRENCY_MAP]`: Codes a GIRR or FX bucket may name in place of a currency
+
+A table, read by `CORE_Params.LoadCurrencyMap`. One row per code of the bank's systems, with a regulatory currency or a commodity bucket, never both (#640). The defaults read `CNH` as `CNY` (CRR Article 325q(4)) and give `XAU`, `XAG`, `XPT` and `XPD` to commodity bucket 7 (CRR Article 325as, Table 9). A `GIRR` or `FX` row that names a mapped currency code is read on that currency, its risk weight, specified currency and pairs included, and logged once per code with `SBM-CCY-MAPPED`; a row that names a code of a commodity bucket is skipped with `SBM-METAL-INVALID`. The table may have no rows. A code also in `CURRENCIES` is mapped, with the warning `PARAM-CURRENCY-MAPPED`.
+
+| Column | Caption | Type | Unit | Accepts |
+| --- | --- | --- | --- | --- |
+| C | Source code | Code | — | The code as the bank's systems write it, compared in upper case and without the spaces around it |
+| D | Regulatory currency | Code | — | A currency of `CURRENCIES`, or blank when the row has a commodity bucket |
+| E | Commodity bucket | Code | — | A bucket of `COM_BUCKETS` on `P_COM`, such as 7, or blank when the row has a regulatory currency |
+| F | Treatment | Text | — | A note on the row; the run does not read it |
+
+Stops the run:
+
+| When | Message |
+| --- | --- |
+| A source code is on two rows | `[CURRENCY_MAP] data row {row} ({sheet}): the code {code} repeats` |
+| A row has both a regulatory currency and a commodity bucket | `[CURRENCY_MAP] data row {row} ({sheet}): the code {code} has both a regulatory currency and a commodity bucket` |
+| A row has neither a regulatory currency nor a commodity bucket | `[CURRENCY_MAP] data row {row} ({sheet}): the code {code} has neither a regulatory currency nor a commodity bucket` |
+| The regulatory currency is not in `CURRENCIES` on `P_General` | `[CURRENCY_MAP] data row {row} ({sheet}): the currency {currency} is not in CURRENCIES (P_General)` |
+| The commodity bucket is not in `COM_BUCKETS` on `P_COM` | `[CURRENCY_MAP] data row {row} ({sheet}): the commodity bucket {bucket} is not in COM_BUCKETS (P_COM)` |
+
+Accepted as well:
+
+- A table without rows: no code is mapped.
+- A code in lower case with spaces around it, and the bucket as text.
 
 ### `P_GIRR` `[GIRR_RW]`: Delta risk weights by tenor
 
@@ -1367,6 +1396,7 @@ Every code the run writes to `Code` on the `Log`. The rule of a code is in the t
 | `SBM-GIRR-XCCY-BASE` | ERROR | Row skipped | `In_Delta`, `In_Vega` |
 | `SBM-GIRR-XCCY-OWN` | ERROR | Row skipped | `In_Delta`, `In_Vega` |
 | `SBM-MATURITY-NOT-NUMERIC` | ERROR | Row skipped | `In_Vega` |
+| `SBM-METAL-INVALID` | ERROR | Row skipped | `In_Delta`, `In_Vega`, `In_Curvature` |
 | `SBM-OPTION-MATURITY` | ERROR | Row skipped | `In_Vega` |
 | `SBM-QUALIFIER-REQUIRED` | ERROR | Row skipped | `In_Delta`, `In_Vega`, `In_Curvature` |
 | `SBM-REF-REPORTING-CCY` | ERROR | Row skipped | `In_Curvature` |
@@ -1392,11 +1422,13 @@ Every code the run writes to `Code` on the `Log`. The rule of a code is in the t
 | `IMPORT-COMMIT-FAILED` | ERROR | CommitStaging | The commit failed, with its outcome line (`docs/csv/CSV_CONTRACT.md`): the input sheets were put back and the rollback field says whether they read as they were. A rollback that was not verified also clears the outputs | `The commit failed: {outcome}` |
 | `IMPORT-PARAMETERS` | ERROR | Parameters | A parameter or a setting that would stop a run stops the rules of the run in a validation of the staged rows: every staging sheet with rows is `INVALID` | `{error}; the staged rows were not checked against the rules of the run` |
 | `PARAM-DUPLICATE-KEY` | WARN | The parameter sheet | A key repeats in the first column of a `Code \| Value` table: the first value is used. `Reference` is the key and `Field` is `Code` | `Duplicate key ignored in [{table}]: {key}` |
+| `PARAM-CURRENCY-MAPPED` | WARN | P_General | A source code of `CURRENCY_MAP` on `P_General` is also in `CURRENCIES`: the map prevails, so a `GIRR` or `FX` row that names the code is read as the map says. `Reference` is the code and `Field` is `Code` | `[CURRENCY_MAP] data row {row} ({sheet}): the code {code} is also in CURRENCIES; the map prevails` |
 | `PARAM-MODIFIED` | WARN | The sheet of the table | A value the run reads in a row of a setting or parameter table differs from its delivered value on the hidden sheet `Delivered`, which the build of the template writes. The run goes on, and `PARAMETERS` on `Out_Summary` is `MODIFIED` (#534); **Reset parameters** writes the delivered values back, the settings of `Control` included (#598). Numbers are compared by value, flags by their meaning and texts in upper case without the spaces around them; `REPORTING_CCY` is not compared. The message names each column that differs, with both values; a column of a correlation matrix is `column {caption}`, and a row of a matrix at another position than in the delivered matrix starts with `position is {position} (delivered {position})`, since the columns of a matrix follow the order of its rows. `Reference` is the key of the row and `Field` the first column that differs | `[{table}] row {key}: {column} is {value} (delivered {delivered})` |
 | `PARAM-ADDED` | WARN | The sheet of the table | A row of a setting or parameter table has a key that the delivered table on the hidden sheet `Delivered`, which the build of the template writes. The run goes on, and `PARAMETERS` on `Out_Summary` is `MODIFIED` (#534). `Reference` is the key and `Field` the first key column | `[{table}] row {key} is not in the delivered table` |
 | `PARAM-REMOVED` | WARN | The sheet of the table | A row of the delivered table is not in the setting or parameter table; the delivered table is on the hidden sheet `Delivered`, which the build of the template writes. The run goes on, and `PARAMETERS` on `Out_Summary` is `MODIFIED` (#534). `Reference` is the key and `Field` the first key column | `[{table}] row {key} of the delivered table is missing` |
 | `PARAM-TABLE-NOT-DELIVERED` | WARN | The sheet of the table | The hidden sheet `Delivered` has no copy of a table that the run reads: the table is not compared, and `PARAMETERS` on `Out_Summary` is `NOT COMPARED` unless another table differs. The run goes on. `Reference` is the tag and `Field` is `Delivered` (#534) | `[{table}] has no delivered copy on {sheet}; not compared` |
 | `PARAM-DELIVERED-MISSING` | WARN | Delivered | The workbook has no delivered parameters at all, for example a workbook built before #534 or one whose sheet `Delivered` was removed: nothing is compared, `PARAMETERS` on `Out_Summary` is `NOT COMPARED`, and the run goes on. `Field` is `Delivered` (#534) | `The workbook keeps no delivered parameters (sheet {sheet}); the parameters were not compared` |
+| `SBM-CCY-MAPPED` | INFO | The input sheets of the rows that name the code, separated by commas | A `GIRR` or `FX` row names a code that `CURRENCY_MAP` on `P_General` reads as a currency, such as `CNH` as `CNY` (CRR Article 325q(4)): one line per code for a run, Validate inputs or Validate staging, after the rows, with the number of rows that name it. The rows are kept and read on the currency. The line of a code a `GIRR` row names adds that the curves keep their qualifier. `Reference` is the code and `Field` is `Bucket` | `{code} is read as {currency} (CURRENCY_MAP, {sheet}) on {rows} rows`<br>`{code} is read as {currency} (CURRENCY_MAP, {sheet}) on {rows} rows; GIRR curves keep their qualifier, so distinct curves stay distinct` |
 
 ## CSV import
 

@@ -457,7 +457,11 @@ A cell rule is narrower or wider than the run in these places:
   `P_General` (#532): a three-letter text outside the table passes the rule,
   and the run rejects the row. Add a code that ISO 4217 does not assign as a
   row of the table; the reporting currency and the currencies of the GIRR and FX
-  parameter tables must be in it too, or the run stops.
+  parameter tables must be in it too, or the run stops. A code of your systems
+  that stands for a currency, such as the offshore `CNH`, or that is a precious
+  metal, such as `XAU`, goes to `CURRENCY_MAP` on `P_General` instead: the run
+  reads `CNH` as `CNY` and skips a GIRR or FX row of a metal, which belongs to
+  commodity bucket 7 (#640, [methodology](methodology.md)).
 - Text lists are case-sensitive in Excel while the run ignores case.
 - A value of the `In_DRC` bucket, credit quality and seniority, of the
   `In_DRC_SEC` bucket and credit quality and of the `In_RRAO` category that

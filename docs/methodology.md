@@ -148,13 +148,35 @@ Regulation (EU) 2022/2058 still names among the most liquid pairs. A row
 whose bucket is not in the table, such as a mistyped `EUT`, is rejected and
 logged (`SBM-BUCKET-INVALID`) in delta, vega and curvature instead of
 becoming a bucket of its own. A code the run must accept and ISO 4217 does
-not assign is added as a row; an offshore code such as `CNH` added this way
-becomes a bucket of its own, while the paragraph above makes it one risk
-factor with its onshore currency. The reporting
+not assign is added as a row, and becomes a bucket of its own. The reporting
 currency and every currency of `GIRR_SPECIFIED_CCY`, `GIRR_XCCY_BASES`,
 `GIRR_GAMMA_PAIRS`, `FX_RW_PAIRS` and `FX_SPECIFIED_PAIRS` must be in the
 table, or the run stops, since a parameter about a currency the run rejects
 would never apply.
+
+The codes of a bank's systems that are not currencies of the table go to
+`CURRENCY_MAP` on `P_General` (#640), each with a regulatory currency or a
+commodity bucket, never both:
+
+- An offshore code is read as its onshore currency, which the paragraph
+  above makes one risk factor: the default reads `CNH` as `CNY`. A GIRR or FX
+  row that names it is read on `CNY` before any other check, so the risk
+  weight, the specified currencies and the currency pairs are those of
+  `CNY`, and the FX rows of `CNH` and `CNY` net. A GIRR row keeps its curve as
+  qualifier, so a `CNH` curve and a `CNY` curve stay two risk factors of the
+  bucket. The log says once per code how many rows it read that way
+  (`SBM-CCY-MAPPED`, `INFO`).
+- Gold, silver, platinum and palladium are commodities of bucket 7 (CRR
+  Article 325as, Table 9), not currencies: the default gives `XAU`, `XAG`,
+  `XPT` and `XPD` to bucket 7. A GIRR or FX row that names one of them is
+  skipped (`SBM-METAL-INVALID`) and counts as rejected. The run does not move
+  it to the commodity risk class: the price sensitivity of the metal is a
+  `COM` row of bucket 7, which the run accepts.
+
+The currency of a row must be in `CURRENCIES` and the bucket in
+`COM_BUCKETS`, or the run stops. A code on both `CURRENCY_MAP` and
+`CURRENCIES` is read as the map says, with a warning
+(`PARAM-CURRENCY-MAPPED`).
 
 GIRR inflation is one risk factor per currency (CRR Article 325l(5)): the
 run does not read the qualifier of an `INFLATION` row, and all inflation

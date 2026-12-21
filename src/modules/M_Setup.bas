@@ -5435,13 +5435,13 @@ End Function
 Private Sub WriteParamGeneral()
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                         WRITE THE GENERAL PARAMETERS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes the P_General sheet: correlation scenarios, vega parameters, vega risk
-'   weights, regulatory vertices, the multiplier of the sensitivities-based method and the
-'   currencies a run accepts.
+'   weights, regulatory vertices, the multiplier of the sensitivities-based method, the
+'   currencies a run accepts and the map of the codes of the bank's systems.
 '
 ' WHY THIS EXISTS
 '   The engine reads these tagged tables from the sheet; the defaults are written here.
@@ -5453,7 +5453,7 @@ Private Sub WriteParamGeneral()
 '   Nothing
 '
 ' BEHAVIOR
-'   Writes six tagged tables:
+'   Writes seven tagged tables:
 '     - CORR_SCENARIOS: the high and low correlation multipliers (CRR Article 325h(2))
 '     - VEGA: the option maturity correlation parameter (CRR Article 325ay(1))
 '     - VEGA_RW: the vega risk weights by risk class and bucket (CRR Article 325ax(2),
@@ -5467,6 +5467,10 @@ Private Sub WriteParamGeneral()
 '       active currencies of ISO 4217 (list published on September 17, 2026), without fund
 '       codes, precious metals, units of account and test codes, and BGN and HRK, which Annex
 '       II of Delegated Regulation (EU) 2022/2058 still names in FX_SPECIFIED_PAIRS (#532)
+'     - CURRENCY_MAP: the codes a GIRR or FX bucket may name in place of a currency, each
+'       with the regulatory currency it stands for or the commodity bucket it belongs to:
+'       CNH as CNY (CRR Article 325q(4)) and XAU, XAG, XPT and XPD in commodity bucket 7
+'       (CRR Article 325as, Table 9) (#640)
 '
 ' ERROR POLICY
 '   Formatting is best effort inside the helpers; the cell writes raise normally.
@@ -5475,17 +5479,20 @@ Private Sub WriteParamGeneral()
 '   ParamSheet, SetWidths, PutTable, PutRow, FormatParamRows; TableCell (CORE_Sheet).
 '
 ' NOTES
-'   A code that ISO 4217 does not assign is added as a row. An offshore code such as
-'   CNH then becomes a bucket of its own, while CRR Article 325q(4) makes the onshore and
-'   offshore variants one risk factor.
+'   A code that ISO 4217 does not assign is added to CURRENCY_MAP, not to CURRENCIES: a
+'   row of CURRENCIES is a bucket of its own, while CRR Article 325q(4) makes the onshore
+'   and offshore variants one risk factor.
+'
+' AUTHOR
+'   Daniele Penza
 '
 ' UPDATED
-'   2026-12-17
-'------------------------------------------------------------------------------
+'   2026-12-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.WriteParamGeneral"
 
     Dim GeneralSheet            As Object       'P_General sheet
@@ -5495,33 +5502,33 @@ Private Sub WriteParamGeneral()
     Dim Parts                   As Variant      'Code and name of an entry
     Dim Index                   As Long         'Loop counter
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE THE FRAME
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the frame of the sheet and set the column widths
         Set GeneralSheet = ParamSheet(SH_P_GENERAL, "Correlation scenarios, vega parameters, regulatory vertices, aggregation and currencies. Codes in column C are read by the engine.", 7)
         SetWidths GeneralSheet, Array(22, 30, 10, 60)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CORR_SCENARIOS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the correlation scenario multipliers
         RowIndex = PutTable(GeneralSheet, LAYOUT_HEADER_ROW, "CORR_SCENARIOS", "Correlation scenarios", Array("Code", "Value", "Reference"))
         PutRow GeneralSheet, RowIndex, Array("HIGH_MULTIPLIER", 1.25, "Article 325h(2)(b): rho_high = min(1.25 x rho, 100%)")
         PutRow GeneralSheet, RowIndex + 1, Array("LOW_MULTIPLIER", 0.75, "Article 325h(2)(c): rho_low = max(2 x rho - 100%, 75% x rho)")
         FormatParamRows GeneralSheet, RowIndex, RowIndex + 1, 3, 2, 2, "", True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VEGA
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the vega maturity correlation parameter
         RowIndex = PutTable(GeneralSheet, RowIndex + 3, "VEGA", "Vega maturity correlation", Array("Code", "Value", "Reference"))
         PutRow GeneralSheet, RowIndex, Array("ALPHA", 0.01, "Article 325ay(1): option maturity correlation parameter")
         FormatParamRows GeneralSheet, RowIndex, RowIndex, 3, 2, 2, "2", True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VEGA_RW
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the vega risk weights; the bucket * stands for every bucket without a row of its own
         RowIndex = PutTable(GeneralSheet, RowIndex + 2, "VEGA_RW", "Vega risk weights (* = every other bucket)", Array("RiskClass", "Bucket", "RW", "Reference"))
         PutRow GeneralSheet, RowIndex, Array("GIRR", "*", 1, "Article 325ax(2), Table 1")
@@ -5536,9 +5543,9 @@ Private Sub WriteParamGeneral()
         PutRow GeneralSheet, RowIndex + 9, Array("FX", "*", 1, "Article 325ax(2), Table 1")
         FormatParamRows GeneralSheet, RowIndex, RowIndex + 9, 4, 3, 3, "3"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VERTICES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the regulatory vertices
         RowIndex = PutTable(GeneralSheet, RowIndex + 10, "VERTICES", "Regulatory vertices (years)", Array("Code", "Value", "Reference"))
         PutRow GeneralSheet, RowIndex, Array("GIRR_TENORS", "0.25,0.5,1,2,3,5,10,15,20,30", "Article 325l(1)")
@@ -5547,17 +5554,17 @@ Private Sub WriteParamGeneral()
         PutRow GeneralSheet, RowIndex + 3, Array("VEGA_MATURITIES", "0.5,1,3,5,10", "Articles 325l(7), 325m(2), 325o(3), 325p(3), 325q(2)")
         FormatParamRows GeneralSheet, RowIndex, RowIndex + 3, 3, 2, 2, "", True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' AGGREGATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the multiplier of the sensitivities-based method
         RowIndex = PutTable(GeneralSheet, RowIndex + 5, "AGGREGATION", "Aggregation", Array("Code", "Value", "Reference"))
         PutRow GeneralSheet, RowIndex, Array("SBM_MULTIPLIER", 0.9, "Article 495s(1) of Delegated Regulation (EU) 2026/1221: 0.9 until 2029-12-31, then 1")
         FormatParamRows GeneralSheet, RowIndex, RowIndex, 3, 2, 2, "", True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CURRENCIES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Define the currencies with their names, in code order
         Entries = "AED:UAE Dirham;AFN:Afghani;ALL:Lek;AMD:Armenian Dram;AOA:Kwanza;ARS:Argentine Peso"
         Entries = Entries & ";AUD:Australian Dollar;AWG:Aruban Florin;AZN:Azerbaijan Manat;BAM:Convertible Mark"
@@ -5600,6 +5607,22 @@ Private Sub WriteParamGeneral()
             TableCell(GeneralSheet, RowIndex + Index, 2).Value = Parts(1)
         Next Index
         FormatParamRows GeneralSheet, RowIndex, RowIndex + UBound(Currencies), 2, 1, 2, ""
+
+'-------------------------------------------------------------------------------
+' CURRENCY MAP
+'-------------------------------------------------------------------------------
+    'Write the codes of the bank's systems that stand for a currency or belong to a commodity bucket
+        RowIndex = PutTable(GeneralSheet, RowIndex + UBound(Currencies) + 2, "CURRENCY_MAP", _
+            "Codes a GIRR or FX bucket may name in place of a currency: a currency or a commodity bucket, never both", _
+            Array("Source code", "Regulatory currency", "Commodity bucket", "Treatment"))
+        PutRow GeneralSheet, RowIndex, Array("CNH", "CNY", Empty, "Offshore renminbi: one risk factor with CNY (CRR Article 325q(4))")
+        PutRow GeneralSheet, RowIndex + 1, Array("XAU", Empty, 7, "Gold: commodity bucket 7 (CRR Article 325as, Table 9)")
+        PutRow GeneralSheet, RowIndex + 2, Array("XAG", Empty, 7, "Silver: commodity bucket 7")
+        PutRow GeneralSheet, RowIndex + 3, Array("XPT", Empty, 7, "Platinum: commodity bucket 7")
+        PutRow GeneralSheet, RowIndex + 4, Array("XPD", Empty, 7, "Palladium: commodity bucket 7")
+        FormatParamRows GeneralSheet, RowIndex, RowIndex + 4, 4, 1, 4, ""
+    'Release the sheet
+        Set GeneralSheet = Nothing
 
 End Sub
 

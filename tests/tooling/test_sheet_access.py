@@ -369,7 +369,7 @@ class RepositoryTests(unittest.TestCase):
         loaders = re.findall(r"^        (Load\w+) tables\r$", source, re.MULTILINE)
         order = [name for name in re.findall(r"^Private Sub (Load\w+)\(ByRef tables As Variant\)", source, re.MULTILINE)]
         self.assertEqual(loaders, order)
-        self.assertEqual(len(loaders), 12)
+        self.assertEqual(len(loaders), 13)
 
     def test_no_calculation_module_reaches_a_worksheet_and_the_sheet_layer_holds_the_helpers(self) -> None:
         loaded = sheet_access.load(ROOT)
