@@ -1,4 +1,7 @@
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License,
+# v. 2.0. If a copy of the MPL was not distributed with this file, You can
+# obtain one at https://mozilla.org/MPL/2.0/.
 """The contracts name only what the VBA source and the template have (#474).
 
 The contracts of the repository must pass, and one deliberate defect of each
@@ -474,7 +477,7 @@ class ParameterShape(unittest.TestCase):
 class ParameterTables(unittest.TestCase):
     def test_every_tagged_table_of_the_template_has_a_contract(self) -> None:
         shown = contracts.template_tables(KNOWN["template"])
-        self.assertEqual(len(shown), 37)
+        self.assertEqual(len(shown), 38)
         self.assertEqual(set(shown), {(item["sheet"], item["table"]) for item in DATA["parameters"]["tables"]})
         self.assertEqual({sheet for sheet, _ in shown}, set(traceability.PARAMETER_SHEETS))
 
@@ -556,13 +559,13 @@ class Stops(unittest.TestCase):
     def test_every_error_the_source_raises_is_a_rule(self) -> None:
         written = [item for item in contracts.raised(KNOWN["bodies"])
                    if item["procedure"].split(".")[0] not in contracts.OTHER_CONTRACTS]
-        self.assertEqual(len(written), 90)
+        self.assertEqual(len(written), 94)
         self.assertTrue(all(item["message"] for item in written))
         parameters = DATA["parameters"]
         rules = parameters["stops"] + parameters["other_stops"] + [
             found for item in parameters["tables"] for found in item["rules"]]
         self.assertEqual({item["procedure"] for item in written}, {found["procedure"] for found in rules})
-        self.assertEqual(sum(len(found["messages"]) for found in rules), 95)
+        self.assertEqual(sum(len(found["messages"]) for found in rules), 100)
 
     def test_a_rule_the_source_does_not_raise_fails(self) -> None:
         def change(data: dict[str, Any]) -> None:

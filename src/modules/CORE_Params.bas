@@ -4,9 +4,9 @@ Option Explicit
 Option Private Module
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' MODULE: CORE_Params
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Loads the run settings (Control sheet) and every regulatory parameter table (P_*
 '   sheets) into module storage, and exposes typed accessors: risk weights, correlation
@@ -57,7 +57,8 @@ Option Private Module
 '   LoadAllParameters; ParameterTableNames, DeliveredTableNames;
 '   CompareDeliveredParameters, ParametersStatus; ReportingCcy, FxCurvatureDivisor,
 '   MarketRiskMultiplier,
-'   ScenarioCorrelation, SbmMultiplier, VegaAlpha, VegaRiskWeight; IsValid* vertex and
+'   ScenarioCorrelation, SbmMultiplier, VegaAlpha, VegaRiskWeight; MappedCurrency,
+'   MappedCommodityBucket; IsValid* vertex and
 '   bucket checks, IsOtherBucket, IsAddedBucket; *RiskWeight; correlation accessors; BucketGamma; Drc*,
 '   RraoRiskWeight and RraoMultiplier.
 '
@@ -68,20 +69,20 @@ Option Private Module
 '   source, and M_Setup only writes their defaults.
 '
 ' UPDATED
-'   2026-12-17
-'------------------------------------------------------------------------------
+'   2026-12-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PRIVATE CONSTANTS
-'------------------------------------------------------------------------------
-    Private Const PARAMETER_TABLES  As Long = 37    'Tables that LoadAllParameters loads
+'-------------------------------------------------------------------------------
+    Private Const PARAMETER_TABLES          As Long = 38                'Tables that LoadAllParameters loads
     Private Const PARAMETERS_AS_DELIVERED   As String = "AS DELIVERED"  'Every compared value as delivered
     Private Const PARAMETERS_MODIFIED       As String = "MODIFIED"      'A key or row differs from the delivered table
     Private Const PARAMETERS_NOT_COMPARED   As String = "NOT COMPARED"  'A table has no delivered copy
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PRIVATE STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Comparison with the delivered tables (#534)
     Private mParametersStatus   As String   'Result of the last CompareDeliveredParameters call
 
@@ -94,23 +95,27 @@ Option Private Module
     Private mMarketRiskMult     As Double   'Multiplier of the total requirement (MARKET_RISK_MULTIPLIER)
 
     'General
-    Private mHighMult       As Double   'Multiplier of the high correlation scenario
-    Private mLowMult        As Double   'Multiplier of the low correlation scenario
-    Private mSbmMult        As Double   'Multiplier of the sensitivities-based method (SBM_MULTIPLIER)
+    Private mHighMult       As Double       'Multiplier of the high correlation scenario
+    Private mLowMult        As Double       'Multiplier of the low correlation scenario
+    Private mSbmMult        As Double       'Multiplier of the sensitivities-based method (SBM_MULTIPLIER)
     Private mCurrencies     As Collection   'Currencies of CURRENCIES, the GIRR and FX buckets a run accepts
-    Private mVegaAlpha      As Double   'Vega alpha
-    Private mVegaRWCount    As Long     'Number of vega risk weight rows
-    Private mVegaRWClass()  As String   'Risk class of each vega risk weight row
-    Private mVegaRWBucket() As String   'Bucket label of each vega risk weight row, * for every other bucket
-    Private mVegaRWValue()  As Double   'Vega risk weight of each row
-    Private mGirrTenors()   As Double   'GIRR vertex tenors
-    Private mGirrTenorN     As Long     'Number of GIRR vertex tenors
-    Private mCsrTenors()    As Double   'CSR vertex tenors
-    Private mCsrTenorN      As Long     'Number of CSR vertex tenors
-    Private mComTenors()    As Double   'Commodity vertex tenors
-    Private mComTenorN      As Long     'Number of commodity vertex tenors
-    Private mVegaMats()     As Double   'Vega vertex maturities
-    Private mVegaMatN       As Long     'Number of vega vertex maturities
+    Private mMapN           As Long         'Rows of CURRENCY_MAP
+    Private mMapIdx         As Collection   'Row of each source code of CURRENCY_MAP, keyed by the code
+    Private mMapCcy()       As String       'Regulatory currency of each row of CURRENCY_MAP, blank for a commodity
+    Private mMapBucket()    As String       'Commodity bucket of each row of CURRENCY_MAP, blank for a currency
+    Private mVegaAlpha      As Double       'Vega alpha
+    Private mVegaRWCount    As Long         'Number of vega risk weight rows
+    Private mVegaRWClass()  As String       'Risk class of each vega risk weight row
+    Private mVegaRWBucket() As String       'Bucket label of each vega risk weight row, * for every other bucket
+    Private mVegaRWValue()  As Double       'Vega risk weight of each row
+    Private mGirrTenors()   As Double       'GIRR vertex tenors
+    Private mGirrTenorN     As Long         'Number of GIRR vertex tenors
+    Private mCsrTenors()    As Double       'CSR vertex tenors
+    Private mCsrTenorN      As Long         'Number of CSR vertex tenors
+    Private mComTenors()    As Double       'Commodity vertex tenors
+    Private mComTenorN      As Long         'Number of commodity vertex tenors
+    Private mVegaMats()     As Double       'Vega vertex maturities
+    Private mVegaMatN       As Long         'Number of vega vertex maturities
 
     'GIRR
     Private mGirrRWTenor()      As Double       'Tenor of each GIRR risk weight row
@@ -232,19 +237,19 @@ Option Private Module
 
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 '                                   LOADING
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Public Sub LoadAllParameters(ByRef tables As Variant)
 
 '
-'------------------------------------------------------------------------------
-'                             LOAD ALL PARAMETERS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                              LOAD ALL PARAMETERS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Loads the run settings and every parameter table into module storage.
 '
@@ -270,6 +275,7 @@ Public Sub LoadAllParameters(ByRef tables As Variant)
 '     - LoadCsrCtp
 '     - LoadEquity
 '     - LoadCommodity
+'     - LoadCurrencyMap, after the currencies and the commodity buckets it checks
 '     - LoadFx
 '     - LoadDrc
 '     - LoadDrcSec
@@ -281,19 +287,22 @@ Public Sub LoadAllParameters(ByRef tables As Variant)
 '
 ' DEPENDENCIES
 '   LoadSettings, LoadGeneral, LoadGirr, LoadCsr, LoadCsrSec, LoadCsrCtp, LoadEquity,
-'   LoadCommodity, LoadFx, LoadDrc, LoadDrcSec, LoadRrao.
+'   LoadCommodity, LoadCurrencyMap, LoadFx, LoadDrc, LoadDrcSec, LoadRrao.
 '
 ' NOTES
 '   The module does not reach a worksheet (#475): the caller reads the tables and
 '   passes them.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
-'   2026-12-14
-'------------------------------------------------------------------------------
+'   2026-12-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' LOAD PARAMETERS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Read the run settings of the Control sheet
         LoadSettings tables
     'Read the general parameters
@@ -310,6 +319,8 @@ Public Sub LoadAllParameters(ByRef tables As Variant)
         LoadEquity tables
     'Read the commodity parameters
         LoadCommodity tables
+    'Read the map of the codes of the bank's systems, after the currencies and buckets it names
+        LoadCurrencyMap tables
     'Read the FX parameters
         LoadFx tables
     'Read the DRC parameters
@@ -324,9 +335,9 @@ End Sub
 Public Function ParameterTableNames() As Variant
 
 '
-'------------------------------------------------------------------------------
-'                        NAME THE PARAMETER TABLES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                           NAME THE PARAMETER TABLES
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the sheet and the tag of every table that LoadAllParameters loads.
 '
@@ -357,21 +368,24 @@ Public Function ParameterTableNames() As Variant
 '   A table that a loader takes and this list does not name stops the run
 '   (CORE_Util.ParameterTable); a repository test compares the two.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
-'   2026-12-17
-'------------------------------------------------------------------------------
+'   2026-12-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_Params.ParameterTableNames"
 
     Dim TableNames()            As Variant  'Sheet and tag of each table
     Dim TableCount              As Long     'Tables named so far
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' NAME TABLES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Name each table by its sheet and its tag
         ReDim TableNames(1 To PARAMETER_TABLES, 1 To 4)
         NameTable TableNames, TableCount, SH_CONTROL, "SETTINGS", "1", "2"
@@ -401,6 +415,7 @@ Public Function ParameterTableNames() As Variant
         NameTable TableNames, TableCount, SH_P_COM, "COM_BUCKETS", "1", "3,4,5"
         NameTable TableNames, TableCount, SH_P_COM, "COM_PARAMS", "1", "2"
         NameTable TableNames, TableCount, SH_P_COM, "COM_GAMMA", "1", "*"
+        NameTable TableNames, TableCount, SH_P_GENERAL, "CURRENCY_MAP", "1", "2,3"
         NameTable TableNames, TableCount, SH_P_FX, "FX_PARAMS", "1", "2"
         NameTable TableNames, TableCount, SH_P_FX, "FX_RW_PAIRS", "1", "2,3"
         NameTable TableNames, TableCount, SH_P_FX, "FX_SPECIFIED_PAIRS", "1", ""
@@ -412,9 +427,9 @@ Public Function ParameterTableNames() As Variant
         NameTable TableNames, TableCount, SH_P_DRC, "DRC_SEC_BUCKETS", "1", ""
         NameTable TableNames, TableCount, SH_P_RRAO, "RRAO_RW", "1", "2,3"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the names
         ParameterTableNames = TableNames
 
@@ -2521,6 +2536,121 @@ Private Sub LoadCommodity(ByRef tables As Variant)
 
 End Sub
 
+Private Sub LoadCurrencyMap(ByRef tables As Variant)
+
+'
+'-------------------------------------------------------------------------------
+'                             LOAD THE CURRENCY MAP
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Reads CURRENCY_MAP of P_General: the codes of the bank's systems that a GIRR or FX
+'   row may name in place of a currency of CURRENCIES, each with the regulatory currency
+'   it stands for or the commodity bucket it belongs to.
+'
+' WHY THIS EXISTS
+'   An offshore code such as CNH and its onshore currency are one risk factor (CRR
+'   Article 325q(4)), and gold and the other precious metals are commodities of bucket 7
+'   (CRR Article 325as, Table 9). Adding those codes to CURRENCIES would make each a
+'   bucket of its own (#640).
+'
+' INPUTS
+'   tables
+'     Parameter tables that the input layer read (CORE_Input.ReadParameterTables)
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Rebuilds the map from the rows of CURRENCY_MAP. For each row:
+'     - reads the source code (column 1), the regulatory currency (2) and the commodity
+'       bucket (3); the treatment (4) is a note that the run does not read
+'     - stops the run when the code repeats, when the row has both a currency and a
+'       bucket, when it has neither, when the currency is not in CURRENCIES or when the
+'       bucket is not in COM_BUCKETS
+'     - logs a warning when the code is also in CURRENCIES: the map prevails
+'
+' ERROR POLICY
+'   Raises vbObjectError + ERR_APP on the stops above, RequireCurrency for a currency
+'   outside CURRENCIES. The warning does not stop the run.
+'
+' DEPENDENCIES
+'   ParameterTable, ToText, BucketLabel, KeyExists, KeyIndex, AddKey, LogMessage
+'   (CORE_Util); RequireCurrency; SH_P_GENERAL, SH_P_COM, ERR_APP (CORE_Config).
+'
+' NOTES
+'   LoadGeneral and LoadCommodity run first: the currencies and the commodity buckets
+'   are the ones they read. A table without rows maps no code.
+'
+' AUTHOR
+'   Daniele Penza
+'
+' UPDATED
+'   2026-12-21
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Params.LoadCurrencyMap"
+
+    Dim TableData               As Variant      'Rows of CURRENCY_MAP
+    Dim RowCount                As Long         'Rows of the table
+    Dim ColumnCount             As Long         'Columns of the table
+    Dim RowIndex                As Long         'Row being read
+    Dim Code                    As String       'Source code of the row
+    Dim Place                   As String       'Table, row and sheet of the row, for the messages
+
+'-------------------------------------------------------------------------------
+' INITIALIZE
+'-------------------------------------------------------------------------------
+    'Forget the map of the last run and size it for the rows of the table
+        Set mMapIdx = New Collection
+        TableData = ParameterTable(tables, SH_P_GENERAL, "CURRENCY_MAP", RowCount, ColumnCount)
+        mMapN = RowCount
+        If RowCount > 0 Then
+            ReDim mMapCcy(1 To RowCount)
+            ReDim mMapBucket(1 To RowCount)
+        End If
+
+'-------------------------------------------------------------------------------
+' READ THE MAP
+'-------------------------------------------------------------------------------
+    'Read each row and stop the run when it maps a code twice, to both or to nothing
+        For RowIndex = 1 To RowCount
+            Place = "[CURRENCY_MAP] data row " & RowIndex & " (" & SH_P_GENERAL & ")"
+            Code = ToText(TableData(RowIndex, 1))
+            mMapCcy(RowIndex) = ToText(TableData(RowIndex, 2))
+            mMapBucket(RowIndex) = BucketLabel(TableData(RowIndex, 3))
+            If KeyIndex(mMapIdx, Code) > 0 Then
+                Err.Raise vbObjectError + ERR_APP, PROC_NAME, _
+                    Place & ": the code " & Code & " repeats"
+            End If
+            If Len(mMapCcy(RowIndex)) > 0 And Len(mMapBucket(RowIndex)) > 0 Then
+                Err.Raise vbObjectError + ERR_APP, PROC_NAME, _
+                    Place & ": the code " & Code & " has both a regulatory currency and a commodity bucket"
+            End If
+            If Len(mMapCcy(RowIndex)) = 0 And Len(mMapBucket(RowIndex)) = 0 Then
+                Err.Raise vbObjectError + ERR_APP, PROC_NAME, _
+                    Place & ": the code " & Code & " has neither a regulatory currency nor a commodity bucket"
+            End If
+            If Len(mMapCcy(RowIndex)) > 0 Then
+                RequireCurrency mMapCcy(RowIndex), PROC_NAME, "CURRENCY_MAP", SH_P_GENERAL, RowIndex
+            End If
+            If Len(mMapBucket(RowIndex)) > 0 And KeyIndex(mComIdx, mMapBucket(RowIndex)) = 0 Then
+                Err.Raise vbObjectError + ERR_APP, PROC_NAME, _
+                    Place & ": the commodity bucket " & mMapBucket(RowIndex) & " is not in COM_BUCKETS (" & SH_P_COM & ")"
+            End If
+            AddKey mMapIdx, Code, RowIndex
+    'Warn when the code is also a currency of CURRENCIES, which the map overrides
+            If KeyExists(mCurrencies, Code) Then
+                LogMessage "WARN", SH_P_GENERAL, Place & ": the code " & Code & _
+                    " is also in CURRENCIES; the map prevails", _
+                    findingReference:=Code, findingCode:="PARAM-CURRENCY-MAPPED", findingField:="Code"
+            End If
+        Next RowIndex
+
+End Sub
+
 Private Sub LoadFx(ByRef tables As Variant)
 
 '
@@ -3656,6 +3786,91 @@ Public Function IsValidBucket(ByVal rc As String, ByVal bucket As String) As Boo
             Case Else
                 'Nothing is done for any other risk class
         End Select
+
+End Function
+
+Public Function MappedCurrency(ByVal code As String) As String
+
+'
+'-------------------------------------------------------------------------------
+'                 RETURN THE CURRENCY A MAPPED CODE STANDS FOR
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the regulatory currency that CURRENCY_MAP gives to a code.
+'
+' INPUTS
+'   code
+'     Code read from a GIRR or FX bucket, in upper case
+'
+' RETURNS
+'   The currency, or vbNullString when the map does not give the code a currency.
+'
+' ERROR POLICY
+'   None
+'
+' AUTHOR
+'   Daniele Penza
+'
+' UPDATED
+'   2026-12-21
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Params.MappedCurrency"
+
+    Dim MapRow                  As Long         'Row of the code in CURRENCY_MAP, 0 when absent
+
+'-------------------------------------------------------------------------------
+' RETURN VALUE
+'-------------------------------------------------------------------------------
+    'Return the currency of the row of the code, if any
+        MapRow = KeyIndex(mMapIdx, code)
+        If MapRow > 0 Then MappedCurrency = mMapCcy(MapRow)
+
+End Function
+
+Public Function MappedCommodityBucket(ByVal code As String) As String
+
+'
+'-------------------------------------------------------------------------------
+'                 RETURN THE COMMODITY BUCKET OF A MAPPED CODE
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the commodity bucket that CURRENCY_MAP gives to a code, such as bucket 7 for
+'   gold.
+'
+' INPUTS
+'   code
+'     Code read from a GIRR or FX bucket, in upper case
+'
+' RETURNS
+'   The bucket label, or vbNullString when the map does not give the code a bucket.
+'
+' ERROR POLICY
+'   None
+'
+' AUTHOR
+'   Daniele Penza
+'
+' UPDATED
+'   2026-12-21
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Params.MappedCommodityBucket"
+
+    Dim MapRow                  As Long         'Row of the code in CURRENCY_MAP, 0 when absent
+
+'-------------------------------------------------------------------------------
+' RETURN VALUE
+'-------------------------------------------------------------------------------
+    'Return the bucket of the row of the code, if any
+        MapRow = KeyIndex(mMapIdx, code)
+        If MapRow > 0 Then MappedCommodityBucket = mMapBucket(MapRow)
 
 End Function
 

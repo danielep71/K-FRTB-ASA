@@ -735,6 +735,7 @@ Public Function AcceptanceValidation() As Collection
         Items.Add Array("P_General", "D21", 7, 1, "Invalid parameter")
         Items.Add Array("P_General", "D35", 7, 1, "Invalid parameter")
         Items.Add Array("P_General", "E16", 7, 2, "Check the risk weight")
+        Items.Add Array("P_General", "E200", 7, 1, "Invalid parameter")
         Items.Add Array("P_GIRR", "C7", 7, 1, "Invalid parameter")
         Items.Add Array("P_GIRR", "D7", 7, 2, "Check the risk weight")
         Items.Add Array("P_GIRR", "D20", 7, 1, "Invalid parameter")

@@ -515,6 +515,30 @@ def test_fx_reporting_currency_is_not_a_risk_factor(p):
     assert ref.delta_risk_factors(p, [["1", "FX", "EUR", "EUR", None, None, 1_000]]) == []
 
 
+def test_currency_map_reads_cnh_as_cny_and_skips_metals(p):
+    # #640: CURRENCY_MAP reads the offshore code CNH as CNY (CRR Article 325q(4)): the FX rows net
+    # into one risk factor, the GIRR curves stay apart, and the CNY risk weight applies. A precious
+    # metal named as a GIRR or FX bucket belongs to commodity bucket 7 (CRR Article 325as, Table 9):
+    # its row is skipped, while a COM row of bucket 7 is kept
+    delta = [["1", "FX", "CNH", "CNH", None, None, 1_000],
+             ["2", "FX", "CNY", "CNY", None, None, -400],
+             ["3", "GIRR", "CNH", "CNH_OIS", "YIELD", 5, 100],
+             ["4", "GIRR", "CNY", "CNY_REPO", "YIELD", 5, 50],
+             ["5", "FX", "XAU", "XAU", None, None, 1_000],
+             ["6", "GIRR", "XPT", "XPT_LEASE", "YIELD", 5, 100],
+             ["7", "COM", 7, "XAU", "LONDON", 0.25, 1_000]]
+    fx = [f for f in ref.delta_risk_factors(p, delta) if f.rc == "FX"]
+    assert [(f.bucket, f.qual, f.a1) for f in fx] == [("CNY", "CNY", 600)]
+    assert fx[0].rw == ref.delta_rw(p, ref.RF("FX", "CNY", "CNY", "", 0.0, 0.0, 1.0))
+    girr = [(f.bucket, f.qual) for f in ref.delta_risk_factors(p, delta) if f.rc == "GIRR"]
+    assert sorted(girr) == [("CNY", "CNH_OIS"), ("CNY", "CNY_REPO")]
+    assert [(f.rc, f.bucket) for f in ref.delta_risk_factors(p, delta) if f.rc == "COM"] == [("COM", "7")]
+    inputs = {"delta": delta, "vega": [], "curvature": [], "drc": [], "rrao": []}
+    assert ref.rejected_rows(p, inputs) == 2
+    assert ref.mapped_codes(p, inputs) == {"CNH": ("CNY", 2, ["In_Delta"], True)}
+    assert ref.mapped_bucket(p, "COM", "XAU") == "XAU"  # only GIRR and FX buckets are mapped
+
+
 # --------------------------------------------------------------------------
 # Vega
 # --------------------------------------------------------------------------

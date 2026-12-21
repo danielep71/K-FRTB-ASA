@@ -4,9 +4,9 @@ Option Explicit
 Option Private Module
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' MODULE: CORE_Util
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Provides lookups on the parameter tables the input layer read, keyed lookups on
 '   Collections, value conversions, the sorting of bucket labels and the run log. No
@@ -31,7 +31,8 @@ Option Private Module
 '       tenor keys and number lists
 '     - sorting of bucket labels
 '     - the captions of the column keys
-'     - the run log, kept in memory, and its error and warning counters
+'     - the run log, kept in memory, its error and warning counters and the count of
+'       the input rows the loaders rejected
 '
 ' ERROR POLICY
 '   ParameterTable raises the error the input layer met when it read the table;
@@ -60,16 +61,17 @@ Option Private Module
 '   Sorting: BucketLess, SortLabels.
 '   Captions: HeaderCaption.
 '   Log: ResetLog, LogMessage, KeepLogLine, RewriteLogLine, LogLineCount, LogLineField,
-'   RowId, LogErrorCount, LogWarningCount.
+'   RowId, LogErrorCount, LogWarningCount, CountRejectedRows, RejectedRowCount.
 '
 ' STATE OWNERSHIP
-'   Owns the lines of the log and the error and warning counters of the current run
-'   (mLogLines, mLogCount, mLogCapacity, mErrorCount, mWarningCount); ResetLog resets
-'   them, and CORE_Output.WriteLog writes the lines to the Log sheet (#475).
+'   Owns the lines of the log, the error and warning counters and the count of the
+'   rejected input rows of the current run (mLogLines, mLogCount, mLogCapacity,
+'   mErrorCount, mWarningCount, mRejectedRowCount); ResetLog resets them, and
+'   CORE_Output.WriteLog writes the lines to the Log sheet (#475).
 '
 ' UPDATED
-'   2026-12-17
-'------------------------------------------------------------------------------
+'   2026-12-21
+'-------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' PRIVATE CONSTANTS
@@ -103,6 +105,7 @@ Option Private Module
     Private mLogCapacity            As Long         'Log lines mLogLines has room for; 0 before the first line
     Private mErrorCount             As Long         'ERROR lines of the current run
     Private mWarningCount           As Long         'WARN lines of the current run
+    Private mRejectedRowCount       As Long         'Input rows the loaders rejected in the current run
 
 
 '
@@ -2114,14 +2117,14 @@ End Function
 Public Sub ResetLog()
 
 '
-'------------------------------------------------------------------------------
-'                              RESET THE RUN LOG
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                               RESET THE RUN LOG
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Empties the lines of the log kept in memory and resets the counters.
 '
 ' WHY THIS EXISTS
-'   Each run starts with an empty log and zero errors and warnings.
+'   Each run starts with an empty log, zero errors and warnings and no rejected row.
 '
 ' INPUTS
 '   None
@@ -2130,9 +2133,10 @@ Public Sub ResetLog()
 '   Nothing
 '
 ' BEHAVIOR
-'   Sizes the lines for the first block, without a line, and sets the two counters to
-'   0. The Log sheet is not touched: CORE_Output.WriteLog clears it and writes the
-'   lines when the run ends (#475).
+'   Sizes the lines for the first block, without a line, and sets the error and
+'   warning counters and the count of rejected rows to 0. The Log sheet is not
+'   touched: CORE_Output.WriteLog clears it and writes the lines when the run ends
+'   (#475).
 '
 ' ERROR POLICY
 '   None
@@ -2143,19 +2147,23 @@ Public Sub ResetLog()
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
-'   2026-12-13
-'------------------------------------------------------------------------------
+'   2026-12-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESET STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Size the lines for the first block and reset the counters
         mLogCapacity = LOG_FIRST_LINES
         ReDim mLogLines(1 To LOG_FIELDS, 1 To mLogCapacity)
         mLogCount = 0
         mErrorCount = 0
         mWarningCount = 0
+        mRejectedRowCount = 0
 
 End Sub
 
@@ -2792,5 +2800,102 @@ Public Function LogWarningCount() As Long
 '------------------------------------------------------------------------------
     'Return the warning count
         LogWarningCount = mWarningCount
+
+End Function
+
+Public Sub CountRejectedRows(ByVal rowCount As Long)
+
+'
+'-------------------------------------------------------------------------------
+'                         COUNT THE REJECTED INPUT ROWS
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Adds rowCount input rows to the rows the loaders rejected in the current run.
+'
+' WHY THIS EXISTS
+'   A rejected row leaves its exposure out of the capital requirement, so the run
+'   reports how many rows it left out and marks its results incomplete (#640). The
+'   ERROR lines of the log cannot give that number: one row can log several errors,
+'   and some errors do not reject a row.
+'
+' INPUTS
+'   rowCount
+'     The number of input rows rejected; 0 or less adds nothing.
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Adds rowCount to mRejectedRowCount when it is positive.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   The loaders of CORE_SBM, CORE_DRC and CORE_RRAO call it where they leave a row
+'   out of the run, once per row; a rule that drops a group of rows that were kept
+'   until then calls it once with the size of the group.
+'
+' AUTHOR
+'   Daniele Penza
+'
+' UPDATED
+'   2026-12-21
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' COUNT THE ROWS
+'-------------------------------------------------------------------------------
+    'Add the rejected rows to the count of the run
+        If rowCount > 0 Then mRejectedRowCount = mRejectedRowCount + rowCount
+
+End Sub
+
+Public Function RejectedRowCount() As Long
+
+'
+'-------------------------------------------------------------------------------
+'                       RETURN THE COUNT OF REJECTED ROWS
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the number of input rows the loaders rejected in the current run.
+'
+' WHY THIS EXISTS
+'   The count stays private to the module; the outputs read it here to mark the
+'   results complete or incomplete (#640).
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   The count since the last ResetLog; 0 when no row was rejected.
+'
+' BEHAVIOR
+'   Returns mRejectedRowCount.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   None
+'
+' AUTHOR
+'   Daniele Penza
+'
+' UPDATED
+'   2026-12-21
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' RETURN VALUE
+'-------------------------------------------------------------------------------
+    'Return the count of rejected rows
+        RejectedRowCount = mRejectedRowCount
 
 End Function

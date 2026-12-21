@@ -245,4 +245,7 @@ I closed v0.5.0 on December 19, 2026, eight weeks before its due date, with
 its exit condition reached: the full Excel check on `4baa23d` passed 43 of 43
 with the flow of a user, from the sample to the cleared portfolio data
 ([closeout record](evidence/2026-12-19-v0.5.0-closeout.md), #600). The tag
-`v0.5.0` follows the integration of `release/v0.5.0` into `main`.
+`v0.5.0` is on `0e72811`, the integration of `release/v0.5.0` into `main`
+(#626), and the
+[v0.5.0 release](https://github.com/danielep71/K-FRTB-ASA/releases/tag/v0.5.0)
+publishes its workbook since December 20, 2026 (#631).

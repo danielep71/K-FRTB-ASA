@@ -255,7 +255,7 @@ empty template's extent.
 | Purple | `Import_Delta`, `Import_Vega`, `Import_Curvature`, `Import_DRC`, `Import_DRC_SEC`, `Import_RRAO` | Staging sheets of the CSV import: the records of the file loaded last, as text, under a block with the file, the time, the count, the status and the fingerprint of the load; a run does not read them ([format](csv/CSV_CONTRACT.md#staging)); `ValidateStaging` checks them and marks the cells of its findings ([validation](csv/CSV_CONTRACT.md#validation)); `CommitStaging` copies validated rows to the input sheets ([commit](csv/CSV_CONTRACT.md#commit)) |
 | Gold | `P_General`, `P_GIRR`, `P_CSR`, `P_CSR_SEC`, `P_EQ`, `P_COM`, `P_FX`, `P_DRC`, `P_RRAO` | Regulatory parameters in tagged tables (`[TAG]` heading, header row, data rows), with CRR article references; the [contracts](contracts.md#settings-and-parameters) have the columns, the keys and the rules of each table |
 | Blue | `Results` | Capital by risk class, component and scenario; the binding correlation scenario, SBM, DRC, the RRAO before and after the multipliers of its categories, and the total; the run note, and a note when scenarios tie (#138) |
-| Blue | `Out_Summary` | Key/value results used by tests, and `PARAMETERS`: whether the settings and parameters of the run are the delivered values |
+| Blue | `Out_Summary` | Key/value results used by tests, `PARAMETERS`: whether the settings and parameters of the run are the delivered values, and `RESULT_STATUS` and `REJECTED_ROWS`: whether the run left input rows out ([incomplete results](#incomplete-results)) |
 | Blue | `Out_RiskClass` | Capital per risk class, component and scenario |
 | Blue | `Out_Buckets` | The aggregation of each bucket |
 | Blue | `Out_DRC` | Net long and short per obligor; hedge benefit ratio and requirement per bucket |
@@ -306,6 +306,10 @@ on one A4 page, landscape. Its text sits on the left, in a grid of narrow
 columns and low rows; a mosaic fills the right. It shows:
 
 * the product name, the version, a subtitle and the scope of the workbook;
+* after a run that rejected input rows, a warning in red:
+  `⚠ INCOMPLETE RESULTS - N input rows have been rejected. Capital
+  requirements may be understated. Review the Log sheet before using these
+  results.` ([incomplete results](#incomplete-results));
 * under **STATUS**, the reporting currency, the state of the outputs
   (`Current: the outputs match the workbook`, `Out of date: run again` or
   `No run yet`), the time of the last run, the total capital requirement, the
@@ -453,7 +457,11 @@ A cell rule is narrower or wider than the run in these places:
   `P_General` (#532): a three-letter text outside the table passes the rule,
   and the run rejects the row. Add a code that ISO 4217 does not assign as a
   row of the table; the reporting currency and the currencies of the GIRR and FX
-  parameter tables must be in it too, or the run stops.
+  parameter tables must be in it too, or the run stops. A code of your systems
+  that stands for a currency, such as the offshore `CNH`, or that is a precious
+  metal, such as `XAU`, goes to `CURRENCY_MAP` on `P_General` instead: the run
+  reads `CNH` as `CNY` and skips a GIRR or FX row of a metal, which belongs to
+  commodity bucket 7 (#640, [methodology](methodology.md)).
 - Text lists are case-sensitive in Excel while the run ignores case.
 - A value of the `In_DRC` bucket, credit quality and seniority, of the
   `In_DRC_SEC` bucket and credit quality and of the `In_RRAO` category that
@@ -537,6 +545,29 @@ input cell; typing and filtering by a person are not part of a run.
   (`M_Main.RegressionTestAvailable`, #597).
 * `ResetParameters` rewrites the `P_*` sheets and the settings of `Control` with the
   delivered values ([restore](#restore-the-delivered-values)).
+
+<a id="incomplete-results"></a>
+
+### Incomplete results
+
+A run never stops on a bad input row: it logs the row as `ERROR` on `Log` and
+leaves it out. Its exposure is then missing from the capital requirement, so
+the run counts the rows it left out (#640):
+
+* each row that a loader skips, with an `ERROR` ending in `row skipped`, on
+  the sensitivity sheets, `In_DRC`, `In_DRC_SEC` and `In_RRAO`;
+* each position of an obligor, or of a securitization, whose positions sit in
+  several buckets (`DRC-OBLIGOR-SPLIT`, `DRC-SEC-GROUP-SPLIT`): the run drops
+  all of them.
+
+`Out_Summary` gives the count as `REJECTED_ROWS` and `RESULT_STATUS` as
+`INCOMPLETE` when it is above zero, `COMPLETE` otherwise
+([contract](contracts.md#out_summary-calculation-summary)). On an incomplete
+run, `Cover` and `Results` (row 4, above the table) show the warning in red,
+the figures stay visible, and the message at the end of **Run FRTB-ASA** opens
+with the same warning. Both warnings are formulas on `Out_Summary`, so
+**Clear outputs** removes them. A warning on `Log` (`WARN`) does not make the
+results incomplete: the row is kept.
 
 <a id="delivered-parameters"></a>
 
@@ -628,7 +659,9 @@ A portfolio can come from CSV files instead of being typed or pasted: one file
 per input sheet, with a semicolon between the fields, in the
 [CSV import format](csv/CSV_CONTRACT.md). Start from the blank template of a
 kind, the **CSV templates** menu of the ribbon or `docs/csv/templates`, or from
-the sample portfolio as files, `docs/csv/examples`. The rows reach an input
+the sample portfolio as files, `docs/csv/examples`. A long-format export, one
+row per instrument and risk factor, is converted into these files first
+([long-format files](csv/LONG_FORMAT.md)). The rows reach an input
 sheet in three steps, each on the ribbon (**CSV import** group) and as a button
 on every staging sheet:
 

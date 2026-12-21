@@ -280,15 +280,19 @@
       "formula": "vertices 0.25, 0.5, 1, 2, 3, 5, 10, 15, 20, 30 years",
       "parameters": [
         "P_General.VERTICES.GIRR_TENORS",
-        "P_General.CURRENCIES"
+        "P_General.CURRENCIES",
+        "P_General.CURRENCY_MAP"
       ],
       "vba": [
         "CORE_SBM.LoadDelta",
         "CORE_Params.IsValidGirrTenor",
-        "CORE_Params.IsValidBucket"
+        "CORE_Params.IsValidBucket",
+        "CORE_SBM.ValidateCommon",
+        "CORE_Params.MappedCurrency"
       ],
       "reference": [
-        "delta_risk_factors"
+        "delta_risk_factors",
+        "mapped_bucket"
       ],
       "tests": [
         "tests/test_reference.py::test_girr_same_curve_two_tenors",
@@ -296,7 +300,9 @@
         "tests/test_reference.py::test_girr_and_csr_tenors_off_the_vertices_are_rejected",
         "tests/test_vba_engine.py::test_parameter_sheets_match_regulatory_defaults",
         "tests/test_vba_engine.py::test_default_run_reconciles_with_reference",
-        "tests/test_vba_engine.py::test_girr_and_fx_buckets_are_currencies_of_the_table"
+        "tests/test_vba_engine.py::test_girr_and_fx_buckets_are_currencies_of_the_table",
+        "tests/test_reference.py::test_currency_map_reads_cnh_as_cny_and_skips_metals",
+        "tests/test_vba_engine.py::test_currency_map_reads_offshore_codes_and_skips_metals"
       ],
       "expected": [],
       "status": "covered",
@@ -1385,6 +1391,34 @@
       "note": ""
     },
     {
+      "id": "COM-PRECIOUS-METALS",
+      "area": "Commodity delta",
+      "requirement": "Gold and the other precious metals are commodities of bucket 7, not currencies",
+      "source": "CRR Article 325as, Table 9",
+      "mar": "MAR21.82",
+      "formula": "a GIRR or FX row whose bucket CURRENCY_MAP gives to a commodity bucket is skipped",
+      "parameters": [
+        "P_General.CURRENCY_MAP",
+        "P_COM.COM_BUCKETS"
+      ],
+      "vba": [
+        "CORE_SBM.ValidateCommon",
+        "CORE_Params.MappedCommodityBucket",
+        "CORE_Params.LoadCurrencyMap"
+      ],
+      "reference": [
+        "mapped_bucket"
+      ],
+      "tests": [
+        "tests/test_reference.py::test_currency_map_reads_cnh_as_cny_and_skips_metals",
+        "tests/test_vba_engine.py::test_currency_map_reads_offshore_codes_and_skips_metals"
+      ],
+      "expected": [],
+      "status": "covered",
+      "issue": null,
+      "note": "The row is not moved to the commodity risk class: the bank enters the metal as a COM row of bucket 7."
+    },
+    {
       "id": "COM-RHO",
       "area": "Commodity delta",
       "requirement": "Correlation within a bucket",
@@ -1482,28 +1516,33 @@
       "formula": "the reporting currency is no risk factor",
       "parameters": [
         "Control.SETTINGS.REPORTING_CCY",
-        "P_General.CURRENCIES"
+        "P_General.CURRENCIES",
+        "P_General.CURRENCY_MAP"
       ],
       "vba": [
         "CORE_SBM.LoadDelta",
         "CORE_Params.ReportingCcy",
         "CORE_SBM.ValidateCommon",
-        "CORE_Params.IsValidBucket"
+        "CORE_Params.IsValidBucket",
+        "CORE_Params.MappedCurrency"
       ],
       "reference": [
         "delta_risk_factors",
-        "_bucket_valid"
+        "_bucket_valid",
+        "mapped_bucket"
       ],
       "tests": [
         "tests/test_reference.py::test_fx_reporting_currency_is_not_a_risk_factor",
         "tests/test_reference.py::test_delta_fx_takes_no_sub_type",
         "tests/test_vba_engine.py::test_default_run_reconciles_with_reference",
-        "tests/test_vba_engine.py::test_girr_and_fx_buckets_are_currencies_of_the_table"
+        "tests/test_vba_engine.py::test_girr_and_fx_buckets_are_currencies_of_the_table",
+        "tests/test_reference.py::test_currency_map_reads_cnh_as_cny_and_skips_metals",
+        "tests/test_vba_engine.py::test_currency_map_reads_offshore_codes_and_skips_metals"
       ],
       "expected": [],
       "status": "covered",
       "issue": null,
-      "note": "Onshore and offshore variants of a currency are one risk factor: enter them under one code (Article 325q(4))."
+      "note": "Onshore and offshore variants of a currency are one risk factor (Article 325q(4)): CURRENCY_MAP reads an offshore code such as CNH as its onshore currency."
     },
     {
       "id": "FX-RW",

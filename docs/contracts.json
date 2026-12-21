@@ -224,12 +224,64 @@
           ]
         },
         {
+          "code": "SBM-METAL-INVALID",
+          "level": "ERROR",
+          "fields": [
+            "Bucket"
+          ],
+          "when": "A `GIRR` or `FX` bucket that `CURRENCY_MAP` on `P_General` gives to a commodity bucket, such as `XAU` (gold) in bucket 7 (CRR Article 325as, Table 9). The row is skipped, not moved to `COM`: the bank enters the metal as a `COM` row of that bucket",
+          "effect": "row-skipped",
+          "messages": [
+            "{code} is a commodity of bucket {bucket} (CURRENCY_MAP, {sheet}, CRR Article 325as, Table 9): enter it as a COM row of bucket {bucket}; row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-D50",
+                  "FX",
+                  "XAU",
+                  "XAU",
+                  null,
+                  null,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-D50",
+                "field": "Bucket",
+                "message": "XAU is a commodity of bucket 7 (CURRENCY_MAP, P_General, CRR Article 325as, Table 9): enter it as a COM row of bucket 7; row skipped"
+              }
+            },
+            {
+              "rows": [
+                [
+                  "E-D51",
+                  "GIRR",
+                  "XAG",
+                  "XAG_LEASE",
+                  "YIELD",
+                  5,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-D51",
+                "field": "Bucket",
+                "message": "XAG is a commodity of bucket 7 (CURRENCY_MAP, P_General, CRR Article 325as, Table 9): enter it as a COM row of bucket 7; row skipped"
+              }
+            }
+          ]
+        },
+        {
           "code": "SBM-BUCKET-INVALID",
           "level": "ERROR",
           "fields": [
             "Bucket"
           ],
-          "when": "The bucket is not one the risk class accepts; a number that is not whole matches no bucket; a `GIRR` or `FX` bucket that is not in `CURRENCIES` on `P_General`, such as a mistyped code",
+          "when": "The bucket is not one the risk class accepts; a number that is not whole matches no bucket; a `GIRR` or `FX` bucket that is not in `CURRENCIES` on `P_General` and that `CURRENCY_MAP` does not read as a currency, such as a mistyped code",
           "effect": "row-skipped",
           "messages": [
             "Invalid bucket '{bucket}' for {class}; row skipped"
@@ -1835,12 +1887,46 @@
           ]
         },
         {
+          "code": "SBM-METAL-INVALID",
+          "level": "ERROR",
+          "fields": [
+            "Bucket"
+          ],
+          "when": "A `GIRR` or `FX` bucket that `CURRENCY_MAP` on `P_General` gives to a commodity bucket, such as `XAU` (gold) in bucket 7 (CRR Article 325as, Table 9). The row is skipped, not moved to `COM`: the bank enters the metal as a `COM` row of that bucket",
+          "effect": "row-skipped",
+          "messages": [
+            "{code} is a commodity of bucket {bucket} (CURRENCY_MAP, {sheet}, CRR Article 325as, Table 9): enter it as a COM row of bucket {bucket}; row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-V40",
+                  "FX",
+                  "XPT",
+                  "XPT",
+                  null,
+                  1,
+                  null,
+                  1000
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-V40",
+                "field": "Bucket",
+                "message": "XPT is a commodity of bucket 7 (CURRENCY_MAP, P_General, CRR Article 325as, Table 9): enter it as a COM row of bucket 7; row skipped"
+              }
+            }
+          ]
+        },
+        {
           "code": "SBM-BUCKET-INVALID",
           "level": "ERROR",
           "fields": [
             "Bucket"
           ],
-          "when": "The bucket is not one the risk class accepts; a number that is not whole matches no bucket; a `GIRR` or `FX` bucket that is not in `CURRENCIES` on `P_General`, such as a mistyped code",
+          "when": "The bucket is not one the risk class accepts; a number that is not whole matches no bucket; a `GIRR` or `FX` bucket that is not in `CURRENCIES` on `P_General` and that `CURRENCY_MAP` does not read as a currency, such as a mistyped code",
           "effect": "row-skipped",
           "messages": [
             "Invalid bucket '{bucket}' for {class}; row skipped"
@@ -2031,8 +2117,8 @@
                 [
                   "E-V37",
                   "FX",
-                  "XAU",
-                  "XAU",
+                  "XYZ",
+                  "XYZ",
                   null,
                   1,
                   null,
@@ -2043,7 +2129,7 @@
                 "row": 0,
                 "reference": "E-V37",
                 "field": "Bucket",
-                "message": "Invalid bucket 'XAU' for FX; row skipped"
+                "message": "Invalid bucket 'XYZ' for FX; row skipped"
               }
             }
           ]
@@ -3094,12 +3180,46 @@
           ]
         },
         {
+          "code": "SBM-METAL-INVALID",
+          "level": "ERROR",
+          "fields": [
+            "Bucket"
+          ],
+          "when": "A `GIRR` or `FX` bucket that `CURRENCY_MAP` on `P_General` gives to a commodity bucket, such as `XAU` (gold) in bucket 7 (CRR Article 325as, Table 9). The row is skipped, not moved to `COM`: the bank enters the metal as a `COM` row of that bucket",
+          "effect": "row-skipped",
+          "messages": [
+            "{code} is a commodity of bucket {bucket} (CURRENCY_MAP, {sheet}, CRR Article 325as, Table 9): enter it as a COM row of bucket {bucket}; row skipped"
+          ],
+          "cases": [
+            {
+              "rows": [
+                [
+                  "E-C33",
+                  "GIRR",
+                  "XPD",
+                  "XPD_LEASE",
+                  null,
+                  1000,
+                  800,
+                  null
+                ]
+              ],
+              "logged": {
+                "row": 0,
+                "reference": "E-C33",
+                "field": "Bucket",
+                "message": "XPD is a commodity of bucket 7 (CURRENCY_MAP, P_General, CRR Article 325as, Table 9): enter it as a COM row of bucket 7; row skipped"
+              }
+            }
+          ]
+        },
+        {
           "code": "SBM-BUCKET-INVALID",
           "level": "ERROR",
           "fields": [
             "Bucket"
           ],
-          "when": "The bucket is not one the risk class accepts; a number that is not whole matches no bucket; a `GIRR` or `FX` bucket that is not in `CURRENCIES` on `P_General`, such as a mistyped code",
+          "when": "The bucket is not one the risk class accepts; a number that is not whole matches no bucket; a `GIRR` or `FX` bucket that is not in `CURRENCIES` on `P_General` and that `CURRENCY_MAP` does not read as a currency, such as a mistyped code",
           "effect": "row-skipped",
           "messages": [
             "Invalid bucket '{bucket}' for {class}; row skipped"
@@ -6107,6 +6227,18 @@
               "type": "text",
               "unit": "",
               "meaning": "The date and time of the run, as the text `yyyy-mm-dd hh:mm:ss`, which `Cover` shows (#611)"
+            },
+            {
+              "key": "RESULT_STATUS",
+              "type": "code",
+              "unit": "",
+              "meaning": "`INCOMPLETE` when the run rejected at least one input row, otherwise `COMPLETE`; `Cover` and `Results` then show a warning that the capital requirements may be understated (#640)"
+            },
+            {
+              "key": "REJECTED_ROWS",
+              "type": "number",
+              "unit": "Rows",
+              "meaning": "The input rows the run left out: each row skipped with an `ERROR` on `Log`, and each position of an obligor or a securitization split across buckets (#640)"
             }
           ]
         }
@@ -6770,6 +6902,16 @@
       ]
     },
     {
+      "code": "PARAM-CURRENCY-MAPPED",
+      "level": "WARN",
+      "source": "P_General",
+      "procedure": "CORE_Params.LoadCurrencyMap",
+      "when": "A source code of `CURRENCY_MAP` on `P_General` is also in `CURRENCIES`: the map prevails, so a `GIRR` or `FX` row that names the code is read as the map says. `Reference` is the code and `Field` is `Code`",
+      "messages": [
+        "[CURRENCY_MAP] data row {row} ({sheet}): the code {code} is also in CURRENCIES; the map prevails"
+      ]
+    },
+    {
       "code": "PARAM-MODIFIED",
       "level": "WARN",
       "source": "The sheet of the table",
@@ -6817,6 +6959,17 @@
       "when": "The workbook has no delivered parameters at all, for example a workbook built before #534 or one whose sheet `Delivered` was removed: nothing is compared, `PARAMETERS` on `Out_Summary` is `NOT COMPARED`, and the run goes on. `Field` is `Delivered` (#534)",
       "messages": [
         "The workbook keeps no delivered parameters (sheet {sheet}); the parameters were not compared"
+      ]
+    },
+    {
+      "code": "SBM-CCY-MAPPED",
+      "level": "INFO",
+      "source": "The input sheets of the rows that name the code, separated by commas",
+      "procedure": "CORE_SBM.LogMappedCodes",
+      "when": "A `GIRR` or `FX` row names a code that `CURRENCY_MAP` on `P_General` reads as a currency, such as `CNH` as `CNY` (CRR Article 325q(4)): one line per code for a run, Validate inputs or Validate staging, after the rows, with the number of rows that name it. The rows are kept and read on the currency. The line of a code a `GIRR` row names adds that the curves keep their qualifier. `Reference` is the code and `Field` is `Bucket`",
+      "messages": [
+        "{code} is read as {currency} (CURRENCY_MAP, {sheet}) on {rows} rows",
+        "{code} is read as {currency} (CURRENCY_MAP, {sheet}) on {rows} rows; GIRR curves keep their qualifier, so distinct curves stay distinct"
       ]
     }
   ],
@@ -7863,7 +8016,7 @@
         "title": "Currencies a GIRR or FX bucket may name",
         "kind": "list",
         "procedure": "CORE_Params.LoadGeneral",
-        "rows": "One row per currency; a code on two rows counts once. The defaults are the active currencies of ISO 4217 (List One published on 2026-09-17) without fund codes, precious metals, units of account and test codes, and `BGN` and `HRK`, which `FX_SPECIFIED_PAIRS` names. Another code is added as a row; an offshore code such as `CNH` then becomes a bucket of its own, while CRR Article 325q(4) makes it one risk factor with its onshore currency. A `GIRR` or `FX` row whose bucket is not in the table is skipped with `SBM-BUCKET-INVALID`, and the reporting currency and every currency of `GIRR_SPECIFIED_CCY`, `GIRR_XCCY_BASES`, `GIRR_GAMMA_PAIRS`, `FX_RW_PAIRS` and `FX_SPECIFIED_PAIRS` must be in it",
+        "rows": "One row per currency; a code on two rows counts once. The defaults are the active currencies of ISO 4217 (List One published on 2026-09-17) without fund codes, precious metals, units of account and test codes, and `BGN` and `HRK`, which `FX_SPECIFIED_PAIRS` names. Another code is added as a row and becomes a bucket of its own; an offshore code such as `CNH`, which CRR Article 325q(4) makes one risk factor with its onshore currency, goes to `CURRENCY_MAP` instead. A `GIRR` or `FX` row whose bucket is not in the table is skipped with `SBM-BUCKET-INVALID`, and the reporting currency and every currency of `GIRR_SPECIFIED_CCY`, `GIRR_XCCY_BASES`, `GIRR_GAMMA_PAIRS`, `FX_RW_PAIRS` and `FX_SPECIFIED_PAIRS` must be in it",
         "columns": [
           {
             "caption": "Currency",
@@ -7924,17 +8077,17 @@
         ],
         "accepted": [
           {
-            "what": "A code that ISO 4217 does not assign added as a row, `CNH`",
+            "what": "A code that ISO 4217 no longer assigns added as a row, `ZWL`",
             "edits": [
               {
                 "row": 158,
                 "column": 1,
-                "value": "CNH"
+                "value": "ZWL"
               },
               {
                 "row": 158,
                 "column": 2,
-                "value": "Offshore yuan"
+                "value": "Zimbabwe Dollar"
               }
             ]
           },
@@ -7952,6 +8105,182 @@
                 "row": 1,
                 "column": 1,
                 "value": "AED"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "sheet": "P_General",
+        "table": "CURRENCY_MAP",
+        "title": "Codes a GIRR or FX bucket may name in place of a currency",
+        "kind": "table",
+        "procedure": "CORE_Params.LoadCurrencyMap",
+        "rows": "One row per code of the bank's systems, with a regulatory currency or a commodity bucket, never both (#640). The defaults read `CNH` as `CNY` (CRR Article 325q(4)) and give `XAU`, `XAG`, `XPT` and `XPD` to commodity bucket 7 (CRR Article 325as, Table 9). A `GIRR` or `FX` row that names a mapped currency code is read on that currency, its risk weight, specified currency and pairs included, and logged once per code with `SBM-CCY-MAPPED`; a row that names a code of a commodity bucket is skipped with `SBM-METAL-INVALID`. The table may have no rows. A code also in `CURRENCIES` is mapped, with the warning `PARAM-CURRENCY-MAPPED`",
+        "columns": [
+          {
+            "caption": "Source code",
+            "type": "code",
+            "unit": "—",
+            "accepts": "The code as the bank's systems write it, compared in upper case and without the spaces around it",
+            "read": true
+          },
+          {
+            "caption": "Regulatory currency",
+            "type": "code",
+            "unit": "—",
+            "accepts": "A currency of `CURRENCIES`, or blank when the row has a commodity bucket",
+            "read": true
+          },
+          {
+            "caption": "Commodity bucket",
+            "type": "code",
+            "unit": "—",
+            "accepts": "A bucket of `COM_BUCKETS` on `P_COM`, such as 7, or blank when the row has a regulatory currency",
+            "read": true
+          },
+          {
+            "caption": "Treatment",
+            "type": "text",
+            "unit": "—",
+            "accepts": "A note on the row; the run does not read it",
+            "read": false
+          }
+        ],
+        "keys": [],
+        "rules": [
+          {
+            "procedure": "CORE_Params.LoadCurrencyMap",
+            "when": "A source code is on two rows",
+            "messages": [
+              "[CURRENCY_MAP] data row {row} ({sheet}): the code {code} repeats"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "row": 2,
+                    "column": 1,
+                    "value": "CNH"
+                  }
+                ],
+                "message": "[CURRENCY_MAP] data row 2 (P_General): the code CNH repeats"
+              }
+            ]
+          },
+          {
+            "procedure": "CORE_Params.LoadCurrencyMap",
+            "when": "A row has both a regulatory currency and a commodity bucket",
+            "messages": [
+              "[CURRENCY_MAP] data row {row} ({sheet}): the code {code} has both a regulatory currency and a commodity bucket"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "row": 1,
+                    "column": 3,
+                    "value": 7
+                  }
+                ],
+                "message": "[CURRENCY_MAP] data row 1 (P_General): the code CNH has both a regulatory currency and a commodity bucket"
+              }
+            ]
+          },
+          {
+            "procedure": "CORE_Params.LoadCurrencyMap",
+            "when": "A row has neither a regulatory currency nor a commodity bucket",
+            "messages": [
+              "[CURRENCY_MAP] data row {row} ({sheet}): the code {code} has neither a regulatory currency nor a commodity bucket"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "row": 2,
+                    "column": 3,
+                    "value": null
+                  }
+                ],
+                "message": "[CURRENCY_MAP] data row 2 (P_General): the code XAU has neither a regulatory currency nor a commodity bucket"
+              }
+            ]
+          },
+          {
+            "procedure": "CORE_Params.RequireCurrency",
+            "when": "The regulatory currency is not in `CURRENCIES` on `P_General`",
+            "messages": [
+              "[CURRENCY_MAP] data row {row} ({sheet}): the currency {currency} is not in CURRENCIES (P_General)"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "row": 1,
+                    "column": 2,
+                    "value": "CNX"
+                  }
+                ],
+                "message": "[CURRENCY_MAP] data row 1 (P_General): the currency CNX is not in CURRENCIES (P_General)"
+              }
+            ]
+          },
+          {
+            "procedure": "CORE_Params.LoadCurrencyMap",
+            "when": "The commodity bucket is not in `COM_BUCKETS` on `P_COM`",
+            "messages": [
+              "[CURRENCY_MAP] data row {row} ({sheet}): the commodity bucket {bucket} is not in COM_BUCKETS (P_COM)"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "row": 2,
+                    "column": 3,
+                    "value": 12
+                  }
+                ],
+                "message": "[CURRENCY_MAP] data row 2 (P_General): the commodity bucket 12 is not in COM_BUCKETS (P_COM)"
+              }
+            ]
+          }
+        ],
+        "accepted": [
+          {
+            "what": "A table without rows: no code is mapped",
+            "edits": [
+              {
+                "clear": [
+                  1,
+                  5
+                ]
+              }
+            ]
+          },
+          {
+            "what": "A code in lower case with spaces around it, and the bucket as text",
+            "edits": [
+              {
+                "row": 2,
+                "column": 1,
+                "value": " xau "
+              },
+              {
+                "row": 2,
+                "column": 3,
+                "value": "7"
+              }
+            ],
+            "same_as": [
+              {
+                "row": 2,
+                "column": 1,
+                "value": "XAU"
+              },
+              {
+                "row": 2,
+                "column": 3,
+                "value": 7
               }
             ]
           }

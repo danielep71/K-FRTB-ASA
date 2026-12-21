@@ -1,4 +1,7 @@
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License,
+# v. 2.0. If a copy of the MPL was not distributed with this file, You can
+# obtain one at https://mozilla.org/MPL/2.0/.
 """The calculation modules reach a worksheet only where the plan says (#475).
 
 The plan of the repository must pass, and one deliberate defect of each kind
@@ -366,7 +369,7 @@ class RepositoryTests(unittest.TestCase):
         loaders = re.findall(r"^        (Load\w+) tables\r$", source, re.MULTILINE)
         order = [name for name in re.findall(r"^Private Sub (Load\w+)\(ByRef tables As Variant\)", source, re.MULTILINE)]
         self.assertEqual(loaders, order)
-        self.assertEqual(len(loaders), 12)
+        self.assertEqual(len(loaders), 13)
 
     def test_no_calculation_module_reaches_a_worksheet_and_the_sheet_layer_holds_the_helpers(self) -> None:
         loaded = sheet_access.load(ROOT)

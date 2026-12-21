@@ -5,6 +5,47 @@ Unreleased describe integrated work, not a published version.
 
 ## [Unreleased]
 
+### Added
+
+- `tools/convert_sensitivities.py` converts a long-format sensitivity file, one row per instrument and
+  risk factor, into the Delta, Vega and Curvature files of the CSV import, with a mapping file: it adds up
+  the rows of each risk factor, pairs curvature up and down, moves rows the mapping says (inflation and
+  basis buckets, carbon allowances to `3A`), puts the GIRR and FX rows of currencies outside `CURRENCIES`
+  in files of their own and lists every row it leaves out with its reason
+  ([`docs/csv/LONG_FORMAT.md`](docs/csv/LONG_FORMAT.md), #639).
+- A run that rejects input rows says that its results are incomplete: `Out_Summary` gains
+  `RESULT_STATUS` (`COMPLETE` or `INCOMPLETE`) and `REJECTED_ROWS`, the rows skipped with an `ERROR`
+  and the positions of an obligor or a securitization split across buckets; `Cover` and `Results`
+  then show a warning in red that the capital requirements may be understated, and so does the
+  message at the end of the run. The figures stay visible
+  ([incomplete results](docs/workbook-guide.md#incomplete-results), #640).
+- `CURRENCY_MAP` on `P_General` names the codes of a bank's systems that a GIRR or FX bucket may
+  hold in place of a currency (#640). The default reads the offshore `CNH` as `CNY` (CRR Article
+  325q(4)), logged once per code with `SBM-CCY-MAPPED`, and gives `XAU`, `XAG`, `XPT` and `XPD` to
+  commodity bucket 7 (CRR Article 325as, Table 9): a GIRR or FX row of a metal is skipped with
+  `SBM-METAL-INVALID`. The run stops on a row with both or neither of a currency and a bucket, a
+  repeated code, a currency outside `CURRENCIES` or a bucket outside `COM_BUCKETS`, and warns on a
+  code also in `CURRENCIES` (`PARAM-CURRENCY-MAPPED`). The long-format converter reads the map, so
+  `CNH` rows no longer go to the `_unlisted` files, while the rows of a metal stay there even when
+  `CURRENCIES` lists it. A workbook built before needs the table:
+  rebuild it or start from the template ([methodology](docs/methodology.md)).
+- The user manual of 0.5.0, in pandoc Markdown, for someone who receives only the released
+  workbook ([`docs/user-manual/v0.5.0/`](docs/user-manual/v0.5.0/README.md), #634): the cover, the
+  state of the outputs, the restore of the settings, **Clear portfolio data** and how to pass on a
+  workbook without its data. Its PDF is attached to the 0.5.0 release with a checksum file of its
+  own; the tag does not hold it.
+
+### Changed
+
+- The documents name the published v0.5.0 release, with its workbook and its checksum: the
+  badge and the current stage of `RELEASING.md`, the README status and quick start,
+  `docs/SCOPE.md`, the roadmap, and an addendum to the v0.5.0 closeout record. Its user manual
+  follows (#631).
+- The repository is now under the Mozilla Public License 2.0, not the MIT License: `LICENSE` holds
+  the text of the MPL-2.0, every file with a license header carries its notice, and the README
+  gives the notice for the files without one. Releases up to 0.5.0 stay under the MIT License
+  (#638).
+
 ## [0.5.0] - 2026-12-19
 
 The third tagged version. It closes v0.5.0 - Guided workbook workflow: the state of the outputs,

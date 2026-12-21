@@ -14,7 +14,7 @@
 [![Status](https://img.shields.io/badge/Status-Prototype_0.5.0-D93F0B?style=for-the-badge)](#status)
 [![Reconciliation](https://img.shields.io/badge/Reconciliation-LibreOffice_checked-2ea44f?style=for-the-badge)](docs/validation.md)
 [![Excel evidence](https://img.shields.io/badge/Excel_evidence-recorded_4baa23d-2ea44f?style=for-the-badge)](docs/evidence/2026-12-19-excel-check-4baa23d.md)
-[![License](https://img.shields.io/badge/License-MIT-2ea44f?style=for-the-badge)](LICENSE)
+[![License](https://img.shields.io/badge/License-MPL--2.0-2ea44f?style=for-the-badge)](LICENSE)
 
 <br>
 
@@ -90,9 +90,9 @@
 > ([evidence](docs/evidence/2026-12-19-excel-check-4baa23d.md)); the
 > [v0.5.0 closeout](docs/evidence/2026-12-19-v0.5.0-closeout.md#-evidence) lists
 > the checks of the milestone, and the tag records the full check of its own
-> commit. The [v0.4.0 release](https://github.com/danielep71/K-FRTB-ASA/releases/tag/v0.4.0) carries the
-> production workbook built on the tagged commit and its user manual. No result
-> is validated for regulatory use ([validation](docs/validation.md)).
+> commit. The [v0.5.0 release](https://github.com/danielep71/K-FRTB-ASA/releases/tag/v0.5.0) carries the
+> production workbook built on the tagged commit and its user manual. No
+> result is validated for regulatory use ([validation](docs/validation.md)).
 
 > [!NOTE]
 > The macro-enabled workbook is **not stored in the repository**.
@@ -171,17 +171,17 @@ need to **check** an FRTB-SA number:
 # ⚡ Quick start
 
 To use the released workbook without building it, download
-`K-FRTB-ASA_0.4.0.xlsm` and `SHA256SUMS.txt` from the
-[0.4.0 release](https://github.com/danielep71/K-FRTB-ASA/releases/tag/v0.4.0), compare the hash and unblock the
+`K-FRTB-ASA_0.5.0.xlsm` and `SHA256SUMS.txt` from the
+[0.5.0 release](https://github.com/danielep71/K-FRTB-ASA/releases/tag/v0.5.0), compare the hash and unblock the
 file, then go to [section 3](#3-run):
 
 ```powershell
-(Get-FileHash .\K-FRTB-ASA_0.4.0.xlsm -Algorithm SHA256).Hash.ToLower()
-Unblock-File .\K-FRTB-ASA_0.4.0.xlsm
+(Get-FileHash .\K-FRTB-ASA_0.5.0.xlsm -Algorithm SHA256).Hash.ToLower()
+Unblock-File .\K-FRTB-ASA_0.5.0.xlsm
 ```
 
 It is a production workbook, without the test modules. The user manual of the
-release, `K-FRTB-ASA_User_Manual_0.4.0.pdf`, describes it. The steps below
+release, `K-FRTB-ASA_User_Manual_0.5.0.pdf`, describes it. The steps below
 build the workbook from source.
 
 ## 1. Clone and check
@@ -385,8 +385,19 @@ use the new name.
 
 ## 📄 License
 
-This project is distributed under the [MIT License](LICENSE), except the files
-listed in [THIRD_PARTY_NOTICES.txt](docs/licenses/THIRD_PARTY_NOTICES.txt),
-which remain under the Mozilla Public License 2.0 (MPL-2.0).
+Copyright 2026 Daniele Penza.
+
+This project is distributed under the [Mozilla Public License 2.0](LICENSE)
+(MPL-2.0). A file without a notice of its own, such as a VBA module, the
+workbook template or a document, is covered by this notice:
+
+> This Source Code Form is subject to the terms of the Mozilla Public License,
+> v. 2.0. If a copy of the MPL was not distributed with this file, You can
+> obtain one at https://mozilla.org/MPL/2.0/.
+
+Releases up to 0.5.0 were published under the MIT License and stay available
+under it. Some files are adapted from another project, also under the
+MPL-2.0; [THIRD_PARTY_NOTICES.txt](docs/licenses/THIRD_PARTY_NOTICES.txt)
+lists them.
 
 Maintained by [Daniele Penza](https://github.com/danielep71).

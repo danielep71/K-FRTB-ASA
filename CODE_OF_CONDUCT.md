@@ -1,7 +1,7 @@
 # 🤝 Code of conduct
 
 [![Participation: respectful](https://img.shields.io/badge/participation-respectful-1D76DB)](CONTRIBUTING.md)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![License: MPL-2.0](https://img.shields.io/badge/license-MPL--2.0-blue)](LICENSE)
 
 ## 🌱 Expected behavior
 

@@ -70,6 +70,10 @@ def reconcile(wb):  # noqa: C901 -- one pass over every output table of the engi
                 problems.append(f"summary {key}: vba={summary.get(key)} ref={value}")
         elif not close(summary.get(key), value):
             problems.append(f"summary {key}: vba={summary.get(key)} ref={value}")
+    # #640: the rows left out of the run mark the results incomplete
+    for key, value in res["completeness"].items():
+        if summary.get(key) != value:
+            problems.append(f"summary {key}: vba={summary.get(key)} ref={value}")
 
     drc_rows = sheet_rows(wb, "Out_DRC")
     vba_obl = {r[0]: r[1:6] for r in drc_rows}
@@ -361,6 +365,8 @@ def test_parameter_sheets_match_regulatory_defaults(lo_default_run):
     assert (got.sbm_multiplier, got.market_risk_multiplier) == (0.9, 1.0)
     assert (got.sbm_multiplier, got.market_risk_multiplier) == (exp.sbm_multiplier, exp.market_risk_multiplier)
     assert got.currencies == exp.currencies
+    assert (got.currency_map, got.currency_map_com) == (exp.currency_map, exp.currency_map_com)
+    assert not (set(got.currency_map) | set(got.currency_map_com)) & got.currencies
     assert got.girr_rw == pytest.approx(exp.girr_rw)
     assert got.girr == pytest.approx(exp.girr)
     assert got.girr_specified == exp.girr_specified
@@ -441,6 +447,11 @@ def test_variant_run_logs_every_invalid_row(lo_variant_run):
     assert [r[5] for r in warnings if r[5].startswith("PARAM-")] == ["PARAM-MODIFIED"]
     drc = {r[0]: r for r in sheet_rows(lo_variant_run, "Out_DRC")}
     assert "BANK_B" not in drc and drc["BANK_A"][2] == "CQS3"
+    # #640: every row skipped with an ERROR and each position of BANK_B are left out of the run
+    skipped = sum(r[2].endswith("; row skipped") for r in errors)
+    bank_b = sum(r[1] == "BANK_B" for r in sheet_rows(lo_variant_run, "In_DRC"))
+    summary = {r[0]: r[1] for r in sheet_rows(lo_variant_run, "Out_Summary")}
+    assert bank_b > 1 and (summary["RESULT_STATUS"], summary["REJECTED_ROWS"]) == ("INCOMPLETE", skipped + bank_b)
 
 
 def test_variant_run_applies_discretions(lo_variant_run, lo_default_run):
@@ -598,40 +609,83 @@ def append_table_row(wb, sheet, tag, values):
 
 def test_girr_and_fx_buckets_are_currencies_of_the_table(lo_default_path, tmp_path):
     # #532: a GIRR or FX bucket must be a currency of CURRENCIES on P_General. A mistyped code
-    # is skipped with SBM-BUCKET-INVALID in delta, vega and curvature; a market code added
-    # as a row, CNH, is accepted as its own bucket
+    # is skipped with SBM-BUCKET-INVALID in delta, vega and curvature; a code added as a row,
+    # ZWL, which ISO 4217 no longer lists, is accepted as its own bucket
     rows = {
-        "In_Delta": [["K1", "GIRR", "CNH", "CNH_OIS", "YIELD", 5, 1_000_000],
+        "In_Delta": [["K1", "GIRR", "ZWL", "ZWL_OIS", "YIELD", 5, 1_000_000],
                      ["K2", "GIRR", "EUT", "ESTR", "YIELD", 5, 1_000_000],
-                     ["K3", "FX", "cnh", "CNH", None, None, 1_000_000],
+                     ["K3", "FX", "zwl", "ZWL", None, None, 1_000_000],
                      ["K4", "FX", "USX", "USX", None, None, 1_000_000]],
-        "In_Vega": [["K5", "GIRR", "CNH", "CNH_OIS", None, 1, 5, 100_000],
-                    ["K6", "FX", "XAU", "XAU", None, 1, None, 100_000]],
-        "In_Curvature": [["K7", "FX", "CNH", "CNH", None, 1000, 800, None],
+        "In_Vega": [["K5", "GIRR", "ZWL", "ZWL_OIS", None, 1, 5, 100_000],
+                    ["K6", "FX", "XDR", "XDR", None, 1, None, 100_000]],
+        "In_Curvature": [["K7", "FX", "ZWL", "ZWL", None, 1000, 800, None],
                          ["K8", "GIRR", "EUT", "ESTR", None, 1000, 800, None]],
     }
 
     def edit(wb):
-        append_table_row(wb, "P_General", "CURRENCIES", ["CNH", "Offshore yuan"])
+        append_table_row(wb, "P_General", "CURRENCIES", ["ZWL", "Zimbabwe Dollar"])
 
     result = run_rows(lo_default_path, tmp_path, "currencies", rows, edit)
     assert reconcile(result) == []
     found = [(r[4], r[5], r[6]) for r in log_rows(result, "ERROR")]
     assert found == [(ref_id, "SBM-BUCKET-INVALID", "Bucket") for ref_id in ("K2", "K4", "K6", "K8")]
-    assert set(bucket_rows(result, "GIRR", "DELTA")) == {"CNH"}
-    assert set(bucket_rows(result, "FX", "DELTA")) == {"CNH"}
-    assert set(bucket_rows(result, "GIRR", "VEGA")) == {"CNH"}
-    assert set(bucket_rows(result, "FX", "CURVATURE")) == {"CNH"}
+    assert set(bucket_rows(result, "GIRR", "DELTA")) == {"ZWL"}
+    assert set(bucket_rows(result, "FX", "DELTA")) == {"ZWL"}
+    assert set(bucket_rows(result, "GIRR", "VEGA")) == {"ZWL"}
+    assert set(bucket_rows(result, "FX", "CURVATURE")) == {"ZWL"}
     assert bucket_rows(result, "GIRR", "CURVATURE") == {} and bucket_rows(result, "FX", "VEGA") == {}
+
+
+def test_currency_map_reads_offshore_codes_and_skips_metals(lo_default_path, tmp_path):
+    # #640: CURRENCY_MAP on P_General reads CNH as CNY in GIRR and FX (CRR Article 325q(4)), the
+    # GIRR curves keeping their qualifier, and skips a precious metal named as a GIRR or FX
+    # bucket, which belongs to commodity bucket 7 (CRR Article 325as, Table 9). CNH added to
+    # CURRENCIES as well gets a warning, and the map prevails. Validate inputs runs first, so the
+    # run must count its mapped rows afresh.
+    rows = {
+        "In_Delta": [["M1", "GIRR", "CNH", "CNH_OIS", "YIELD", 5, 1_000_000],
+                     ["M2", "GIRR", "CNY", "CNY_REPO", "YIELD", 5, 500_000],
+                     ["M3", "FX", "cnh", "CNH", None, None, 1_000_000],
+                     ["M4", "FX", "CNY", "CNY", None, None, -400_000],
+                     ["M5", "FX", "XAU", "XAU", None, None, 1_000_000],
+                     ["M6", "COM", 7, "XAU", "LONDON", 0.25, 1_000_000]],
+        "In_Vega": [["M7", "FX", "CNH", "CNH", None, 1, None, 100_000]],
+        "In_Curvature": [["M8", "GIRR", "XAG", "XAG_LEASE", None, 1000, 800, None]],
+    }
+
+    def edit(wb):
+        append_table_row(wb, "P_General", "CURRENCIES", ["CNH", "Offshore yuan"])
+
+    result = run_rows(lo_default_path, tmp_path, "currency-map", rows, edit,
+                      macros=("M_Main.ValidateInputs_Silent", "M_Main.RunFRTB_Silent"))
+    assert reconcile(result) == []
+    errors = [(r[4], r[5], r[6]) for r in log_rows(result, "ERROR")]
+    assert errors == [("M5", "SBM-METAL-INVALID", "Bucket"), ("M8", "SBM-METAL-INVALID", "Bucket")]
+    assert "enter it as a COM row of bucket 7" in log_rows(result, "ERROR")[0][2]
+    warnings = [(r[1], r[4], r[5]) for r in log_rows(result, "WARN")]
+    assert warnings == [("P_General", "CNH", "PARAM-CURRENCY-MAPPED"), ("P_General", "CNH", "PARAM-ADDED")]
+    mapped = [r for r in log_rows(result, "INFO") if r[5] == "SBM-CCY-MAPPED"]
+    assert [(r[1], r[4]) for r in mapped] == [("In_Delta, In_Vega", "CNH")]
+    assert mapped[0][2] == ("CNH is read as CNY (CURRENCY_MAP, P_General) on 3 rows; GIRR curves keep their "
+                            "qualifier, so distinct curves stay distinct")
+    p = ref.params_from_workbook(result)
+    assert ref.mapped_codes(p, ref.inputs_from_workbook(result)) == {"CNH": ("CNY", 3, ["In_Delta", "In_Vega"], True)}
+    counts = {(r[0], r[1], str(r[3])): r[6] for r in sheet_rows(result, "Out_Buckets") if r[2] == "MEDIUM"}
+    assert counts[("GIRR", "DELTA", "CNY")] == 2  # two curves, two risk factors
+    assert counts[("FX", "DELTA", "CNY")] == 1    # CNH and CNY net into one risk factor
+    assert counts[("FX", "VEGA", "CNY")] == 1 and counts[("COM", "DELTA", "7")] == 1
+    assert not any("CNH" in key or "XAU" in key or "XAG" in key for key in counts)
+    summary = {r[0]: r[1] for r in sheet_rows(result, "Out_Summary")}
+    assert (summary["RESULT_STATUS"], summary["REJECTED_ROWS"]) == ("INCOMPLETE", 2)
 
 
 def test_the_reference_takes_girr_and_fx_buckets_from_the_currency_table():
     p = reg.build_params()
     assert ref._bucket_valid(p, "GIRR", "EUR") and ref._bucket_valid(p, "FX", "USD")
-    assert not ref._bucket_valid(p, "GIRR", "EUT") and not ref._bucket_valid(p, "FX", "CNH")
+    assert not ref._bucket_valid(p, "GIRR", "EUT") and not ref._bucket_valid(p, "FX", "ZWL")
     assert not ref._bucket_valid(p, "FX", "EUR")  # the reporting currency is not an FX bucket
-    p.currencies.add("CNH")
-    assert ref._bucket_valid(p, "GIRR", "CNH") and ref._bucket_valid(p, "FX", "CNH")
+    p.currencies.add("ZWL")
+    assert ref._bucket_valid(p, "GIRR", "ZWL") and ref._bucket_valid(p, "FX", "ZWL")
 
 
 # --------------------------------------------------------------------------
@@ -827,6 +881,8 @@ def test_drc_securitizations_reconcile_and_log_every_rejected_row(lo_default_pat
     assert buckets[("NCTP", "OTHER_WHOLESALE_ASIA")][5] == 0
     summary = {r[0]: r[1] for r in sheet_rows(result, "Out_Summary")}
     assert summary["DRC"] == pytest.approx(summary["DRC_NONSEC"] + summary["DRC_SEC_NCTP"] + summary["DRC_SEC_CTP"])
+    # #640: twelve rows rejected one by one and the two positions of the split group S5 and S6
+    assert (summary["RESULT_STATUS"], summary["REJECTED_ROWS"]) == ("INCOMPLETE", 14)
 
 
 def test_drc_cash_equity_takes_any_maturity_with_the_parameter(lo_default_path, tmp_path):
@@ -991,7 +1047,11 @@ def test_aggregation_multipliers_on_the_sample(lo_default_run):
     summary = {r[0]: r[1] for r in sheet_rows(lo_default_run, "Out_Summary")}
     assert list(summary) == ["SBM_LOW", "SBM_MEDIUM", "SBM_HIGH", "SBM_SCENARIO", "SBM", "SBM_AFTER_MULTIPLIER",
                              "DRC_NONSEC", "DRC_SEC_NCTP", "DRC_SEC_CTP", "DRC", "RRAO_BEFORE_MULTIPLIER", "RRAO",
-                             "TOTAL_BEFORE_MULTIPLIER", "TOTAL", "ERRORS", "WARNINGS", "PARAMETERS", "LAST_RUN"]
+                             "TOTAL_BEFORE_MULTIPLIER", "TOTAL", "ERRORS", "WARNINGS", "PARAMETERS", "LAST_RUN",
+                             "RESULT_STATUS", "REJECTED_ROWS"]
+    # No row of the sample is rejected, so the results are complete and Results shows no warning (#640)
+    assert (summary["RESULT_STATUS"], summary["REJECTED_ROWS"]) == ("COMPLETE", 0)
+    assert lo_default_run["Results"]["C4"].value in (None, "")
     # The time of the run is text, so that no host turns it into a date (#611)
     assert re.fullmatch(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}", summary["LAST_RUN"])
     # The template carries the delivered parameters (#534)
@@ -1269,6 +1329,9 @@ def test_undefined_vega_and_curvature_sub_types_are_rejected(lo_default_run, lo_
         return {r[0]: r[1] for r in sheet_rows(book, "Out_Summary")}
     after, before = summary(result), summary(lo_default_run)
     assert after.pop("ERRORS") == 9 and before.pop("ERRORS") == 0
+    # The nine rows are left out, so the results are incomplete (#640)
+    assert (after.pop("RESULT_STATUS"), after.pop("REJECTED_ROWS")) == ("INCOMPLETE", 9)
+    assert (before.pop("RESULT_STATUS"), before.pop("REJECTED_ROWS")) == ("COMPLETE", 0)
     # The time of each run is its own (#611)
     assert after.pop("LAST_RUN") >= before.pop("LAST_RUN")
     # The first run computed sqrt(2) and this one reads it from the saved book, which holds 15
@@ -1486,6 +1549,8 @@ def test_writing_the_state_of_the_outputs_calculates_the_cover():
     body = source[source.index("Public Sub WriteOutputsState"):]
     body = body[:body.index("End Sub")]
     assert body.index("Next SheetIndex") < body.index("GetSheet(SH_COVER).Calculate")
+    # Results too, whose warning of incomplete results reads Out_Summary (#640)
+    assert body.index("Next SheetIndex") < body.index("GetSheet(SH_RESULTS).Calculate")
     # The user flow of the Excel check reads Cover with manual calculation, and no
     # calculation of the application hides a cover left behind
     flow = (Path(__file__).resolve().parents[1] / "tests" / "modules" / "TEST_Acceptance.bas").read_text("cp1252")

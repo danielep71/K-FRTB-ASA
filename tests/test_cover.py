@@ -1,4 +1,7 @@
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public License,
+# v. 2.0. If a copy of the MPL was not distributed with this file, You can
+# obtain one at https://mozilla.org/MPL/2.0/.
 """The Cover sheet (#611): layout, mosaic, status formulas, notice and identity."""
 
 from __future__ import annotations
@@ -170,7 +173,7 @@ def test_cover_is_a_grid_of_small_cells_without_grid_headings_or_panes(template:
     assert view.showGridLines is False and view.showRowColHeaders is False
     assert ws.freeze_panes is None and view.pane is None
     assert ws.sheet_properties.tabColor is not None and ws.sheet_properties.tabColor.rgb == "FF1F3864"
-    text_rows = {15: 13.5, 18: 36, 21: 24, 24: 15, 28: 13.5, 29: 13.5, 30: 13.5, 31: 13.5, 32: 13.5, 33: 13.5,
+    text_rows = {15: 13.5, 18: 36, 21: 24, 24: 15, 26: 13.5, 28: 13.5, 29: 13.5, 30: 13.5, 31: 13.5, 32: 13.5, 33: 13.5,
                  34: 13.5, 37: 13.5, 38: 13.5, 40: 13.5, 84: 12}
     assert {row: ws.row_dimensions[row].height for row in range(1, 87)} == {
         row: text_rows.get(row, 9.75) for row in range(1, 87)}
@@ -241,6 +244,23 @@ def test_the_status_formulas_find_their_values_by_key(template: openpyxl.Workboo
     assert str(ws["U32"].value).startswith("=IFERROR(FIXED(INDEX(Out_Summary!$D:$D,")
 
 
+def test_cover_and_results_warn_of_incomplete_results_from_out_summary(template: openpyxl.Workbook,
+                                                                      template_values: openpyxl.Workbook) -> None:
+    # #640: the warning reads RESULT_STATUS and REJECTED_ROWS by key, so it shows after a run that
+    # rejected rows and goes away when the outputs are cleared; red and bold, above the status block
+    # and above the table of Results
+    for sheet, address in (("Cover", "C26"), ("Results", "C4")):
+        formula = str(template[sheet][address].value)
+        assert formula.startswith('=IFERROR(IF(INDEX(Out_Summary!$D:$D,MATCH("RESULT_STATUS",Out_Summary!$C:$C,0))'
+                                  '="INCOMPLETE","\u26a0 INCOMPLETE RESULTS - "&'), sheet
+        assert 'MATCH("REJECTED_ROWS",Out_Summary!$C:$C,0))&" input rows have been rejected. Capital requirements ' \
+               'may be understated. Review the Log sheet before using these results.",""),"")' in formula, sheet
+        font = template[sheet][address].font
+        assert font.bold and str(font.color.rgb)[-6:] == "9C0006", sheet
+        assert template_values[sheet][address].value in (None, ""), sheet
+    assert template["Cover"].row_dimensions[26].height == 13.5
+
+
 def test_the_template_shows_no_run_the_notice_and_where_to_set_the_identity(template_values: openpyxl.Workbook) -> None:
     ws = template_values["Cover"]
     assert [ws.cell(row, 3).value for row in range(29, 35)] == STATUS_LABELS
@@ -263,6 +283,8 @@ def test_a_run_fills_the_status(lo_default_run: openpyxl.Workbook) -> None:
     assert ws["U33"].value == (f"{errors} error{'s' if errors != 1 else ''}, "
                                f"{warnings} warning{'s' if warnings != 1 else ''}")
     assert ws["U34"].value == summary["PARAMETERS"] == "AS DELIVERED"
+    # No row of the sample is rejected: no warning (#640)
+    assert summary["RESULT_STATUS"] == "COMPLETE" and ws["C26"].value in (None, "")
 
 
 def test_the_notice_reads_a_workbook_name_that_every_saved_file_holds_false(template: openpyxl.Workbook) -> None:
@@ -327,6 +349,33 @@ def test_the_footer_shows_the_identity_and_restore_keeps_it(tmp_path: Path) -> N
     assert control.cell(rows["ENTITY"], 4).value == "Example entity"
     assert control.cell(rows["CLASSIFICATION"], 4).value == "Internal"
     assert result["Cover"]["C84"].value == "Example entity \u00b7 Internal"
+
+
+INCOMPLETE_WARNING = ("\u26a0 INCOMPLETE RESULTS - 2 input rows have been rejected. Capital requirements may be "
+                      "understated. Review the Log sheet before using these results.")
+
+
+def test_a_run_that_rejects_rows_warns_on_cover_and_results_until_the_outputs_are_cleared(tmp_path: Path) -> None:
+    # #640: two RRAO rows of the sample made invalid are left out of the run; the figures stay,
+    # and Cover and Results show the warning until Clear outputs
+    require_libreoffice()
+    book = tmp_path / "rejected.xlsx"
+    wb = openpyxl.load_workbook(build_template.TEMPLATE)
+    wb["In_RRAO"]["D6"].value = "NOT_A_CATEGORY"
+    wb["In_RRAO"]["E7"].value = -1
+    wb.save(book)
+    out = tmp_path / "run.xlsx"
+    assert lo_runner.run(out, ["M_Main.RunFRTB_Silent"], input_book=book) == []
+    result = openpyxl.load_workbook(out, data_only=True)
+    summary = {row[2]: row[3] for row in result["Out_Summary"].iter_rows(min_row=6, values_only=True) if row[2]}
+    assert (summary["RESULT_STATUS"], summary["REJECTED_ROWS"]) == ("INCOMPLETE", 2)
+    assert float(str(summary["TOTAL"])) > 0
+    assert result["Cover"]["C26"].value == INCOMPLETE_WARNING
+    assert result["Results"]["C4"].value == INCOMPLETE_WARNING
+    cleared = tmp_path / "cleared.xlsx"
+    assert lo_runner.run(cleared, ["M_Main.RunFRTB_Silent", "M_Main.ClearOutputs"], input_book=book) == []
+    result = openpyxl.load_workbook(cleared, data_only=True)
+    assert result["Cover"]["C26"].value in (None, "") and result["Results"]["C4"].value in (None, "")
 
 
 def test_the_template_defines_the_name_once_as_false() -> None:

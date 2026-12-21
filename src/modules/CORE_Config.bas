@@ -4,9 +4,9 @@ Option Explicit
 Option Private Module
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' MODULE: CORE_Config
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Holds the workbook-wide constants: product name, sheet names, sheet layout,
 '   color palette, risk class codes, SBM components and correlation scenarios,
@@ -48,8 +48,8 @@ Option Private Module
 '   None: constants and pure functions only.
 '
 ' UPDATED
-'   2026-12-19
-'------------------------------------------------------------------------------
+'   2026-12-21
+'-------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' PUBLIC CONSTANTS
@@ -140,6 +140,18 @@ Option Private Module
     Public Const SUMMARY_STATE_COLUMN   As Long = 5     'Sheet column of the state on Out_Summary (E)
     Public Const RESULTS_MARK_COLUMN    As Long = 4     'Sheet column of the hidden fingerprint on Results (D)
     Public Const RUN_MARK_PREFIX        As String = "FP"    'Before the digits, so that no host reads them as a number
+
+    'Completeness of the results (#640): RESULT_STATUS on Out_Summary is INCOMPLETE when the
+    'loaders rejected an input row, and Cover and Results then show the warning
+    Public Const RESULT_COMPLETE        As String = "COMPLETE"      'No input row was rejected
+    Public Const RESULT_INCOMPLETE      As String = "INCOMPLETE"    'At least one input row was rejected
+    Public Const RESULTS_BANNER_ROW     As Long = 4                 'Row of the warning on Results, above the table
+    Public Const COVER_BANNER_ROW       As Long = 26                'Row of the warning on Cover, above the status block
+
+    'The warning is the two texts around the number of rejected rows
+    Public Const INCOMPLETE_LEAD        As String = "INCOMPLETE RESULTS - "    'Text before the number
+
+    Public Const INCOMPLETE_TAIL        As String = " input rows have been rejected. Capital requirements may be understated. Review the Log sheet before using these results."    'Text after the number
 
     'The Cover sheet (#611): a workbook name that the workbook module sets to TRUE while macros run,
     'and the table of Control that names the entity and the classification shown on the cover; the

@@ -489,7 +489,8 @@ def test_the_normal_style_is_aptos_11_and_the_text_sheets_start_at_46_points():
                 assert 'defaultRowHeight="15"' in archive.read(part).decode("utf-8"), part
     wb = openpyxl.load_workbook(build_template.TEMPLATE)
     assert wb["Home"].row_dimensions[6].height == 46 and wb["README"].row_dimensions[6].height == 46
-    assert all(round(ws.row_dimensions[4].height, 2) == 9.95 for ws in framed(wb))
+    # Results raises row 4 for the warning of incomplete results (#640)
+    assert all(round(ws.row_dimensions[4].height, 2) == (15 if ws.title == "Results" else 9.95) for ws in framed(wb))
 
 
 def test_table_headers_are_30_points_high_like_the_reference_template():

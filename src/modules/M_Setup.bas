@@ -3,9 +3,9 @@ Attribute VB_Name = "M_Setup"
 Option Explicit
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' MODULE: M_Setup
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Builds the workbook from an empty one: the cover (#611), every other sheet with the
 '   K-FRTB-ASA frame (brand bar, title bar, subtitle, tab color), the default regulatory
@@ -75,8 +75,8 @@ Option Explicit
 '   them against the regulation that applies to you before relying on any result.
 '
 ' UPDATED
-'   2026-12-19
-'------------------------------------------------------------------------------
+'   2026-12-21
+'-------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' PRIVATE CONSTANTS
@@ -2833,9 +2833,9 @@ End Function
 Private Sub BuildCover()
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                             BUILD THE COVER SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes the first sheet of the workbook: what the file is, the state of its last run,
 '   links to the sheets to start from and a mosaic of small square cells on the right.
@@ -2854,6 +2854,8 @@ Private Sub BuildCover()
 '   Lays out a grid of narrow columns and low rows, raises the rows that hold text, then
 '   writes in column C:
 '     - the label with the version, the product name, the subtitle and the scope
+'     - the warning of incomplete results in row COVER_BANNER_ROW, the formula of
+'       IncompleteBannerFormula, empty unless the last run rejected input rows (#640)
 '     - the status block: formulas that find each value by its key on Control and
 '       Out_Summary, with a text of their own when the value is missing; the values sit
 '       in column U
@@ -2869,21 +2871,24 @@ Private Sub BuildCover()
 '   Resume Next).
 '
 ' DEPENDENCIES
-'   GetSheet (CORE_Sheet); PaintCoverMosaic, CoverKeyValue; APP_NAME, APP_VERSION, the
-'   sheet names, NAME_MACROS_ENABLED, TAG_IDENTITY, the OUTPUTS_* states and the palette
-'   (CORE_Config).
+'   GetSheet (CORE_Sheet); PaintCoverMosaic, CoverKeyValue, IncompleteBannerFormula;
+'   APP_NAME, APP_VERSION, the sheet names, NAME_MACROS_ENABLED, TAG_IDENTITY, the
+'   OUTPUTS_* states, COVER_BANNER_ROW and the palette (CORE_Config).
 '
 ' NOTES
 '   The text overflows to the right across the empty cells of the grid. The text uses
 '   ChrW for the middle dot and the dash, so the module stays ASCII.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
-'   2026-12-19
-'------------------------------------------------------------------------------
+'   2026-12-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.BuildCover"
 
     Dim CoverSheet              As Object       'Cover sheet
@@ -2898,9 +2903,9 @@ Private Sub BuildCover()
     Dim LinkColumns             As Variant      'Column of each link
     Dim Index                   As Long         'Loop counter
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' LAY OUT THE GRID
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Locate the Cover sheet
         Set CoverSheet = GetSheet(SH_COVER)
     'Ignore formatting errors
@@ -2918,6 +2923,7 @@ Private Sub BuildCover()
         CoverSheet.Rows(18).RowHeight = 36
         CoverSheet.Rows(21).RowHeight = 24
         CoverSheet.Rows(24).RowHeight = 15
+        CoverSheet.Rows(COVER_BANNER_ROW).RowHeight = 13.5
         CoverSheet.Rows("28:34").RowHeight = 13.5
         CoverSheet.Rows("37:38").RowHeight = 13.5
         CoverSheet.Rows(40).RowHeight = 13.5
@@ -2939,9 +2945,9 @@ Private Sub BuildCover()
     'Restore normal error handling
         On Error GoTo 0
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE THE TITLE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the label, the product name, the subtitle and the scope
         CoverSheet.Range("C15").Value = UCase$(APP_NAME) & " " & ChrW(183) & " VERSION " & APP_VERSION
         CoverSheet.Range("C18").Value = APP_NAME
@@ -2965,9 +2971,23 @@ Private Sub BuildCover()
         End With
         On Error GoTo 0
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+' WRITE THE WARNING
+'-------------------------------------------------------------------------------
+    'Write the warning of incomplete results, empty after a complete run (#640)
+        CoverSheet.Cells(COVER_BANNER_ROW, LAYOUT_FIRST_COL).Formula = IncompleteBannerFormula()
+    'Style it in red and bold; ignore formatting errors
+        On Error Resume Next
+        With CoverSheet.Cells(COVER_BANNER_ROW, LAYOUT_FIRST_COL).Font
+            .Size = 10
+            .Bold = True
+            .Color = COLOR_FAIL_TEXT
+        End With
+        On Error GoTo 0
+
+'-------------------------------------------------------------------------------
 ' WRITE THE STATUS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Build the formulas that find the values by their key
         CurrencyValue = CoverKeyValue(SH_CONTROL, "REPORTING_CCY")
         StateText = "MID('" & SH_OUT_SUMMARY & "'!$" & Chr$(64 + SUMMARY_STATE_COLUMN) & "$" & _
@@ -2987,7 +3007,7 @@ Private Sub BuildCover()
         CoverSheet.Range("U30").Formula = "=IF(" & StateText & "=""" & OUTPUTS_CURRENT & """,""Current: the outputs match the workbook""," & _
             "IF(" & StateText & "=""" & OUTPUTS_OUT_OF_DATE & """,""Out of date: run again"",""No run yet""))"
         CoverSheet.Range("U31").Formula = "=IFERROR(" & CoverKeyValue(SH_OUT_SUMMARY, "LAST_RUN") & "&"""",""No run yet"")"
-        'The total is text, so a long figure runs into the empty cells on its right (#611)
+    'The total is text, so a long figure runs into the empty cells on its right (#611)
         CoverSheet.Range("U32").Formula = "=IFERROR(FIXED(" & CoverKeyValue(SH_OUT_SUMMARY, "TOTAL") & ",0),""" & ChrW(8211) & """)"
         CoverSheet.Range("U33").Formula = "=IFERROR(" & Errors & "&IF(" & Errors & "=1,"" error, "","" errors, "")&" & _
             Warnings & "&IF(" & Warnings & "=1,"" warning"","" warnings""),""No run yet"")"
@@ -3006,9 +3026,9 @@ Private Sub BuildCover()
         End With
         On Error GoTo 0
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE THE LINKS, THE NOTICE AND THE FOOTER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the heading and one link per sheet to start from, side by side
         CoverSheet.Range("C37").Value = "START HERE"
         Links = Array(SH_HOME, SH_RESULTS, SH_OUT_SUMMARY, SH_README)
@@ -3053,11 +3073,13 @@ Private Sub BuildCover()
         End With
         On Error GoTo 0
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FILL THE MOSAIC
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Fill the mosaic on the right of the text
         PaintCoverMosaic CoverSheet
+    'Release the sheet
+        Set CoverSheet = Nothing
 
 End Sub
 
@@ -3196,6 +3218,61 @@ Private Function CoverKeyValue(ByVal sheetName As String, ByVal key As String) A
         CoverKeyValue = "INDEX('" & sheetName & "'!$" & Chr$(64 + LAYOUT_FIRST_COL + 1) & ":$" & _
             Chr$(64 + LAYOUT_FIRST_COL + 1) & ",MATCH(""" & key & """,'" & sheetName & "'!$" & _
             Chr$(64 + LAYOUT_FIRST_COL) & ":$" & Chr$(64 + LAYOUT_FIRST_COL) & ",0))"
+
+End Function
+
+Private Function IncompleteBannerFormula() As String
+
+'
+'-------------------------------------------------------------------------------
+'                  BUILD THE FORMULA OF THE INCOMPLETE WARNING
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the formula that shows the warning of incomplete results on Cover and
+'   Results: the warning when RESULT_STATUS on Out_Summary is INCOMPLETE, otherwise an
+'   empty text.
+'
+' WHY THIS EXISTS
+'   A rejected input row leaves its exposure out of the capital requirement, so a
+'   reader must see that the results are incomplete before using them (#640). Both
+'   sheets show the same text from the same formula.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   =IFERROR(IF(<RESULT_STATUS>="INCOMPLETE","<sign> INCOMPLETE RESULTS - "&
+'   <REJECTED_ROWS>&" input rows have been rejected. ...",""),""), where the values are
+'   found by key on Out_Summary.
+'
+' BEHAVIOR
+'   Joins the lookups of RESULT_STATUS and REJECTED_ROWS with the warning sign,
+'   INCOMPLETE_LEAD and INCOMPLETE_TAIL.
+'
+' ERROR POLICY
+'   None: the formula gives an empty text when Out_Summary has no run.
+'
+' DEPENDENCIES
+'   CoverKeyValue; SH_OUT_SUMMARY, RESULT_INCOMPLETE, INCOMPLETE_LEAD, INCOMPLETE_TAIL
+'   (CORE_Config).
+'
+' NOTES
+'   The warning sign is ChrW(9888), so the module stays ASCII.
+'
+' AUTHOR
+'   Daniele Penza
+'
+' UPDATED
+'   2026-12-21
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' RETURN VALUE
+'-------------------------------------------------------------------------------
+    'Join the test of the status and the text around the number of rejected rows
+        IncompleteBannerFormula = "=IFERROR(IF(" & CoverKeyValue(SH_OUT_SUMMARY, "RESULT_STATUS") & "=""" & _
+            RESULT_INCOMPLETE & """,""" & ChrW(9888) & " " & INCOMPLETE_LEAD & """&" & _
+            CoverKeyValue(SH_OUT_SUMMARY, "REJECTED_ROWS") & "&""" & INCOMPLETE_TAIL & """,""""),"""")"
 
 End Function
 
@@ -4424,9 +4501,9 @@ End Sub
 Private Sub BuildOutputSheets()
 
 '
-'------------------------------------------------------------------------------
-'                           BUILD THE OUTPUT SHEETS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                            BUILD THE OUTPUT SHEETS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes the frame and the placeholder of the seven output sheets: Results, Out_Summary,
 '   Out_RiskClass, Out_Buckets, Out_DRC, Out_DRC_SEC and Log.
@@ -4442,77 +4519,96 @@ Private Sub BuildOutputSheets()
 '
 ' BEHAVIOR
 '   For each sheet: writes the frame with its title and subtitle, sets the column widths and
-'   writes the output placeholder. Then shows the state of the outputs as NONE (#596).
+'   writes the output placeholder. On Results, row RESULTS_BANNER_ROW, between the
+'   subtitle and the table, takes the formula of IncompleteBannerFormula, in red and bold,
+'   and is raised to fit it (#640). Then shows the state of the outputs as NONE (#596).
 '
 ' ERROR POLICY
-'   Formatting is best effort inside the helpers; the text writes raise normally.
+'   Formatting is best effort inside the helpers and for the warning (On Error Resume
+'   Next); the text writes raise normally.
 '
 ' DEPENDENCIES
-'   ApplyFrame, SetWidths; WriteOutputPlaceholder (CORE_Sheet); WriteRunFingerprint,
-'   WriteOutputsState (CORE_Output).
+'   ApplyFrame, SetWidths, IncompleteBannerFormula; WriteOutputPlaceholder (CORE_Sheet);
+'   WriteRunFingerprint, WriteOutputsState (CORE_Output); RESULTS_BANNER_ROW,
+'   COLOR_FAIL_TEXT (CORE_Config).
 '
 ' NOTES
-'   None
+'   The warning is a formula on Out_Summary, so it shows after a run that rejected rows
+'   and goes away when the outputs are cleared, without code of the run.
+'
+' AUTHOR
+'   Daniele Penza
 '
 ' UPDATED
-'   2026-12-18
-'------------------------------------------------------------------------------
+'   2026-12-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.BuildOutputSheets"
 
     Dim OutputSheet             As Object       'Output sheet being built
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' BUILD RESULTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Build the Results sheet
         Set OutputSheet = GetSheet(SH_RESULTS)
         ApplyFrame OutputSheet, "Results", "Capital by risk class, component and correlation scenario (CRR Article 325h), reporting currency.", 9
         SetWidths OutputSheet, Array(26, 14, 16, 16, 16)
         WriteOutputPlaceholder OutputSheet
+    'Write the warning of incomplete results above the table (#640)
+        OutputSheet.Cells(RESULTS_BANNER_ROW, LAYOUT_FIRST_COL).Formula = IncompleteBannerFormula()
+    'Style the warning and raise its row to fit it; ignore formatting errors
+        On Error Resume Next
+        OutputSheet.Rows(RESULTS_BANNER_ROW).RowHeight = 15
+        With OutputSheet.Cells(RESULTS_BANNER_ROW, LAYOUT_FIRST_COL).Font
+            .Bold = True
+            .Size = 10
+            .Color = COLOR_FAIL_TEXT
+        End With
+        On Error GoTo 0
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' BUILD OUT_SUMMARY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Build the Out_Summary sheet
         Set OutputSheet = GetSheet(SH_OUT_SUMMARY)
         ApplyFrame OutputSheet, "Out_Summary", "Key results of the last run, read by the regression test and automation.", 5
         SetWidths OutputSheet, Array(28, 20)
         WriteOutputPlaceholder OutputSheet
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' BUILD OUT_RISKCLASS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Build the Out_RiskClass sheet
         Set OutputSheet = GetSheet(SH_OUT_CLASS)
         ApplyFrame OutputSheet, "Out_RiskClass", "Capital per risk class, component and scenario; Alternative Sb used = Y when the alternative Sb of CRR Article 325f(8) applied.", 9
         SetWidths OutputSheet, Array(12, 13, 11, 16, 9, 13)
         WriteOutputPlaceholder OutputSheet
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' BUILD OUT_BUCKETS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Build the Out_Buckets sheet
         Set OutputSheet = GetSheet(SH_OUT_BUCKETS)
         ApplyFrame OutputSheet, "Out_Buckets", "Kb and Sb per bucket. Notes: ALT_SB alternative Sb, UP/DOWN selected curvature scenario, OTHER other-sector bucket.", 11
         SetWidths OutputSheet, Array(12, 13, 11, 9, 16, 16, 11, 16)
         WriteOutputPlaceholder OutputSheet
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' BUILD OUT_DRC
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Build the Out_DRC sheet
         Set OutputSheet = GetSheet(SH_OUT_DRC)
         ApplyFrame OutputSheet, "Out_DRC", "Net jump-to-default per obligor after seniority netting, and the hedge benefit ratio and charge per bucket (CRR Articles 325x, 325y).", 18
         SetWidths OutputSheet, Array(16, 9, 13, 9, 14, 14, 3, 9, 14, 14, 10, 14, 14, 14)
         WriteOutputPlaceholder OutputSheet
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' BUILD OUT_DRC_SEC
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Build the Out_DRC_SEC sheet
         Set OutputSheet = GetSheet(SH_OUT_DRC_SEC)
         ApplyFrame OutputSheet, "Out_DRC_SEC", "Net jump-to-default per securitization tranche after netting, and the hedge benefit ratio and charge per bucket, " & _
@@ -4520,9 +4616,9 @@ Private Sub BuildOutputSheets()
         SetWidths OutputSheet, Array(10, 18, 10, 14, 20, 8, 14, 14, 14, 8, 3, 10, 20, 14, 14, 9, 14, 14, 14)
         WriteOutputPlaceholder OutputSheet
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' BUILD LOG
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Build the Log sheet
         Set OutputSheet = GetSheet(SH_LOG)
         ApplyFrame OutputSheet, "Log", "Every rejected input row with the reason, warnings and the run status; Row and Reference name the row and its ID, " & _
@@ -4530,12 +4626,14 @@ Private Sub BuildOutputSheets()
         SetWidths OutputSheet, Array(9, 24, 110, 7, 24, 28, 16, 9)
         WriteOutputPlaceholder OutputSheet
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE THE STATE OF THE OUTPUTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'No result yet: no fingerprint, and NONE on Results and Out_Summary (#596)
         WriteRunFingerprint vbNullString
         WriteOutputsState OUTPUTS_NONE
+    'Release the sheet
+        Set OutputSheet = Nothing
 
 End Sub
 
@@ -5337,13 +5435,13 @@ End Function
 Private Sub WriteParamGeneral()
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                         WRITE THE GENERAL PARAMETERS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes the P_General sheet: correlation scenarios, vega parameters, vega risk
-'   weights, regulatory vertices, the multiplier of the sensitivities-based method and the
-'   currencies a run accepts.
+'   weights, regulatory vertices, the multiplier of the sensitivities-based method, the
+'   currencies a run accepts and the map of the codes of the bank's systems.
 '
 ' WHY THIS EXISTS
 '   The engine reads these tagged tables from the sheet; the defaults are written here.
@@ -5355,7 +5453,7 @@ Private Sub WriteParamGeneral()
 '   Nothing
 '
 ' BEHAVIOR
-'   Writes six tagged tables:
+'   Writes seven tagged tables:
 '     - CORR_SCENARIOS: the high and low correlation multipliers (CRR Article 325h(2))
 '     - VEGA: the option maturity correlation parameter (CRR Article 325ay(1))
 '     - VEGA_RW: the vega risk weights by risk class and bucket (CRR Article 325ax(2),
@@ -5369,6 +5467,10 @@ Private Sub WriteParamGeneral()
 '       active currencies of ISO 4217 (list published on September 17, 2026), without fund
 '       codes, precious metals, units of account and test codes, and BGN and HRK, which Annex
 '       II of Delegated Regulation (EU) 2022/2058 still names in FX_SPECIFIED_PAIRS (#532)
+'     - CURRENCY_MAP: the codes a GIRR or FX bucket may name in place of a currency, each
+'       with the regulatory currency it stands for or the commodity bucket it belongs to:
+'       CNH as CNY (CRR Article 325q(4)) and XAU, XAG, XPT and XPD in commodity bucket 7
+'       (CRR Article 325as, Table 9) (#640)
 '
 ' ERROR POLICY
 '   Formatting is best effort inside the helpers; the cell writes raise normally.
@@ -5377,17 +5479,20 @@ Private Sub WriteParamGeneral()
 '   ParamSheet, SetWidths, PutTable, PutRow, FormatParamRows; TableCell (CORE_Sheet).
 '
 ' NOTES
-'   A code that ISO 4217 does not assign is added as a row. An offshore code such as
-'   CNH then becomes a bucket of its own, while CRR Article 325q(4) makes the onshore and
-'   offshore variants one risk factor.
+'   A code that ISO 4217 does not assign is added to CURRENCY_MAP, not to CURRENCIES: a
+'   row of CURRENCIES is a bucket of its own, while CRR Article 325q(4) makes the onshore
+'   and offshore variants one risk factor.
+'
+' AUTHOR
+'   Daniele Penza
 '
 ' UPDATED
-'   2026-12-17
-'------------------------------------------------------------------------------
+'   2026-12-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Setup.WriteParamGeneral"
 
     Dim GeneralSheet            As Object       'P_General sheet
@@ -5397,33 +5502,33 @@ Private Sub WriteParamGeneral()
     Dim Parts                   As Variant      'Code and name of an entry
     Dim Index                   As Long         'Loop counter
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE THE FRAME
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the frame of the sheet and set the column widths
         Set GeneralSheet = ParamSheet(SH_P_GENERAL, "Correlation scenarios, vega parameters, regulatory vertices, aggregation and currencies. Codes in column C are read by the engine.", 7)
         SetWidths GeneralSheet, Array(22, 30, 10, 60)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CORR_SCENARIOS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the correlation scenario multipliers
         RowIndex = PutTable(GeneralSheet, LAYOUT_HEADER_ROW, "CORR_SCENARIOS", "Correlation scenarios", Array("Code", "Value", "Reference"))
         PutRow GeneralSheet, RowIndex, Array("HIGH_MULTIPLIER", 1.25, "Article 325h(2)(b): rho_high = min(1.25 x rho, 100%)")
         PutRow GeneralSheet, RowIndex + 1, Array("LOW_MULTIPLIER", 0.75, "Article 325h(2)(c): rho_low = max(2 x rho - 100%, 75% x rho)")
         FormatParamRows GeneralSheet, RowIndex, RowIndex + 1, 3, 2, 2, "", True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VEGA
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the vega maturity correlation parameter
         RowIndex = PutTable(GeneralSheet, RowIndex + 3, "VEGA", "Vega maturity correlation", Array("Code", "Value", "Reference"))
         PutRow GeneralSheet, RowIndex, Array("ALPHA", 0.01, "Article 325ay(1): option maturity correlation parameter")
         FormatParamRows GeneralSheet, RowIndex, RowIndex, 3, 2, 2, "2", True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VEGA_RW
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the vega risk weights; the bucket * stands for every bucket without a row of its own
         RowIndex = PutTable(GeneralSheet, RowIndex + 2, "VEGA_RW", "Vega risk weights (* = every other bucket)", Array("RiskClass", "Bucket", "RW", "Reference"))
         PutRow GeneralSheet, RowIndex, Array("GIRR", "*", 1, "Article 325ax(2), Table 1")
@@ -5438,9 +5543,9 @@ Private Sub WriteParamGeneral()
         PutRow GeneralSheet, RowIndex + 9, Array("FX", "*", 1, "Article 325ax(2), Table 1")
         FormatParamRows GeneralSheet, RowIndex, RowIndex + 9, 4, 3, 3, "3"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VERTICES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the regulatory vertices
         RowIndex = PutTable(GeneralSheet, RowIndex + 10, "VERTICES", "Regulatory vertices (years)", Array("Code", "Value", "Reference"))
         PutRow GeneralSheet, RowIndex, Array("GIRR_TENORS", "0.25,0.5,1,2,3,5,10,15,20,30", "Article 325l(1)")
@@ -5449,17 +5554,17 @@ Private Sub WriteParamGeneral()
         PutRow GeneralSheet, RowIndex + 3, Array("VEGA_MATURITIES", "0.5,1,3,5,10", "Articles 325l(7), 325m(2), 325o(3), 325p(3), 325q(2)")
         FormatParamRows GeneralSheet, RowIndex, RowIndex + 3, 3, 2, 2, "", True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' AGGREGATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the multiplier of the sensitivities-based method
         RowIndex = PutTable(GeneralSheet, RowIndex + 5, "AGGREGATION", "Aggregation", Array("Code", "Value", "Reference"))
         PutRow GeneralSheet, RowIndex, Array("SBM_MULTIPLIER", 0.9, "Article 495s(1) of Delegated Regulation (EU) 2026/1221: 0.9 until 2029-12-31, then 1")
         FormatParamRows GeneralSheet, RowIndex, RowIndex, 3, 2, 2, "", True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CURRENCIES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Define the currencies with their names, in code order
         Entries = "AED:UAE Dirham;AFN:Afghani;ALL:Lek;AMD:Armenian Dram;AOA:Kwanza;ARS:Argentine Peso"
         Entries = Entries & ";AUD:Australian Dollar;AWG:Aruban Florin;AZN:Azerbaijan Manat;BAM:Convertible Mark"
@@ -5502,6 +5607,22 @@ Private Sub WriteParamGeneral()
             TableCell(GeneralSheet, RowIndex + Index, 2).Value = Parts(1)
         Next Index
         FormatParamRows GeneralSheet, RowIndex, RowIndex + UBound(Currencies), 2, 1, 2, ""
+
+'-------------------------------------------------------------------------------
+' CURRENCY MAP
+'-------------------------------------------------------------------------------
+    'Write the codes of the bank's systems that stand for a currency or belong to a commodity bucket
+        RowIndex = PutTable(GeneralSheet, RowIndex + UBound(Currencies) + 2, "CURRENCY_MAP", _
+            "Codes a GIRR or FX bucket may name in place of a currency: a currency or a commodity bucket, never both", _
+            Array("Source code", "Regulatory currency", "Commodity bucket", "Treatment"))
+        PutRow GeneralSheet, RowIndex, Array("CNH", "CNY", Empty, "Offshore renminbi: one risk factor with CNY (CRR Article 325q(4))")
+        PutRow GeneralSheet, RowIndex + 1, Array("XAU", Empty, 7, "Gold: commodity bucket 7 (CRR Article 325as, Table 9)")
+        PutRow GeneralSheet, RowIndex + 2, Array("XAG", Empty, 7, "Silver: commodity bucket 7")
+        PutRow GeneralSheet, RowIndex + 3, Array("XPT", Empty, 7, "Platinum: commodity bucket 7")
+        PutRow GeneralSheet, RowIndex + 4, Array("XPD", Empty, 7, "Palladium: commodity bucket 7")
+        FormatParamRows GeneralSheet, RowIndex, RowIndex + 4, 4, 1, 4, ""
+    'Release the sheet
+        Set GeneralSheet = Nothing
 
 End Sub
 

@@ -4,9 +4,9 @@ Option Explicit
 Option Private Module
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' MODULE: CORE_SBM
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Calculates the sensitivities-based method (CRR Articles 325d-325h): delta, vega and
 '   curvature capital for GIRR, CSR non-securitization, CSR securitization not included in
@@ -31,8 +31,8 @@ Option Private Module
 '     - across buckets: aggregates with gamma (alternative Sb when needed)
 '
 ' ERROR POLICY
-'   Invalid input rows are logged as ERROR and skipped, never counted as zero. Missing
-'   parameters raise from CORE_Params.
+'   Invalid input rows are logged as ERROR, skipped and counted as rejected, never taken
+'   as zero. Missing parameters raise from CORE_Params.
 '
 ' DEPENDENCIES
 '   CORE_Config, CORE_Util, CORE_Params (the parameters must be loaded).
@@ -53,19 +53,20 @@ Option Private Module
 '   SBM_BUCKET_COLUMNS and SBM_CLASS_COLUMNS.
 '
 ' STATE OWNERSHIP
-'   Owns the netted risk factors of the component being processed, and the capital
-'   and the bucket rows of the last run. Logs rejected rows.
+'   Owns the netted risk factors of the component being processed, the capital and the
+'   bucket rows of the last run, and the codes that CURRENCY_MAP read as a currency in
+'   the last run or validation (#640). Logs rejected rows.
 '
 ' REFERENCE
 '   CRR (Regulation (EU) No 575/2013), Articles 325d-325h, 325l-325q and 325ae-325ay.
 '
 ' UPDATED
-'   2026-12-14
-'------------------------------------------------------------------------------
+'   2026-12-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PUBLIC CONSTANTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Public Const SBM_DELTA_COLUMNS      As Long = 7 'Columns of In_Delta the calculation reads, from the ID to the sensitivity
     Public Const SBM_VEGA_COLUMNS       As Long = 8 'Columns of In_Vega the calculation reads, from the ID to the sensitivity
     Public Const SBM_CURV_COLUMNS       As Long = 8 'Columns of In_Curvature the calculation reads, from the ID to the flag
@@ -73,14 +74,15 @@ Option Private Module
     Public Const SBM_BUCKET_COLUMNS     As Long = 8 'Bucket row: risk class, component, scenario, bucket, Kb, Sb, risk factors, note
     Public Const SBM_CLASS_COLUMNS      As Long = 6 'Risk class row: risk class, component, scenario, capital, buckets, alternative Sb
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PRIVATE CONSTANTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+    Private Const BINARY_COMPARE        As Long = 0     'vbBinaryCompare: codes and sheet names match exactly
     Private Const BUCKET_FIRST_ROWS     As Long = 256   'Bucket rows the module makes room for at first
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PRIVATE STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Netted risk factors of the component being processed
     Private mN          As Long         'Number of netted risk factors
     Private mRC()       As String       'Risk class of each risk factor
@@ -105,13 +107,22 @@ Option Private Module
     Private mOutCount       As Long     'Number of bucket rows
     Private mOutCapacity    As Long     'Number of bucket rows mOutRows has room for
 
+    'Codes that CURRENCY_MAP read as a currency in the current run or validation (#640)
+    Private mMapCodes       As Collection   'Index of each mapped code, keyed by the code
+    Private mMapCodeN       As Long         'Number of mapped codes
+    Private mMapCode()      As String       'Each mapped code
+    Private mMapTo()        As String       'Currency each mapped code stands for
+    Private mMapRows()      As Long         'Input rows that named each mapped code
+    Private mMapSheets()    As String       'Input sheets of those rows, separated by commas
+    Private mMapGirr()      As Boolean      'True when a GIRR row named the code
+
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 '                                 ENTRY POINT
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Public Sub RunSBM( _
@@ -121,11 +132,10 @@ Public Sub RunSBM( _
     ByVal vegaCount As Long, _
     ByRef curvatureRows As Variant, _
     ByVal curvatureCount As Long)
-
 '
-'------------------------------------------------------------------------------
-'                          CALCULATE THE SBM CAPITAL
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                           CALCULATE THE SBM CAPITAL
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Runs the sensitivities-based method on the delta, vega and curvature rows: computes
 '   the capital of each risk class, component and scenario and keeps the bucket rows.
@@ -161,10 +171,11 @@ Public Sub RunSBM( _
 '
 ' BEHAVIOR
 '   In order:
-'     - clears the capital, the alternative-Sb flags, the bucket counts and the bucket
-'       rows of the last run
+'     - clears the capital, the alternative-Sb flags, the bucket counts, the bucket
+'       rows and the mapped codes of the last run
 '     - for delta, vega and curvature in turn: loads and validates the rows, then
 '       computes the component, which keeps one row per bucket and scenario
+'     - logs once each code that CURRENCY_MAP read as a currency (#640)
 '
 ' ERROR POLICY
 '   Does not handle errors. Invalid input rows are logged as ERROR and skipped by the
@@ -172,8 +183,9 @@ Public Sub RunSBM( _
 '   here.
 '
 ' DEPENDENCIES
-'   LoadDelta, LoadVega, LoadCurvature, ComputeComponent; RC_COUNT, COMP_COUNT,
-'   SCEN_COUNT, COMP_DELTA, COMP_VEGA, COMP_CURV (CORE_Config).
+'   LoadDelta, LoadVega, LoadCurvature, ComputeComponent, ResetMappedCodes,
+'   LogMappedCodes; RC_COUNT, COMP_COUNT, SCEN_COUNT, COMP_DELTA, COMP_VEGA, COMP_CURV
+'   (CORE_Config).
 '
 ' NOTES
 '   The parameters must be loaded before the call.
@@ -181,22 +193,25 @@ Public Sub RunSBM( _
 '   The module writes no sheet (#475): after the call, CORE_Output writes Out_Buckets
 '   and Out_RiskClass from SbmBucketRows and SbmRiskClassRows.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
-'   2026-12-13
-'------------------------------------------------------------------------------
+'   2026-12-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_SBM.RunSBM"
 
     Dim ClassIndex              As Long          'Risk class being reset
     Dim ComponentIndex          As Long          'Component being reset
     Dim ScenarioIndex           As Long          'Scenario being reset
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESET RESULTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Clear the capital, the alternative-Sb flags and the bucket counts of the last run
         For ClassIndex = 1 To RC_COUNT
             For ComponentIndex = 1 To COMP_COUNT
@@ -207,12 +222,13 @@ Public Sub RunSBM( _
                 Next ScenarioIndex
             Next ComponentIndex
         Next ClassIndex
-    'Forget the bucket rows of the last run
+    'Forget the bucket rows and the mapped codes of the last run
         mOutCount = 0
+        ResetMappedCodes
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' COMPUTE COMPONENTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Load the delta rows and compute the delta capital
         LoadDelta deltaRows, deltaCount
         ComputeComponent COMP_DELTA
@@ -223,6 +239,12 @@ Public Sub RunSBM( _
         LoadCurvature curvatureRows, curvatureCount
         ComputeComponent COMP_CURV
 
+'-------------------------------------------------------------------------------
+' LOG MAPPED CODES
+'-------------------------------------------------------------------------------
+    'Log once each code that CURRENCY_MAP read as a currency
+        LogMappedCodes
+
 End Sub
 
 Public Sub ValidateSBM( _
@@ -232,11 +254,10 @@ Public Sub ValidateSBM( _
     ByVal vegaCount As Long, _
     ByRef curvatureRows As Variant, _
     ByVal curvatureCount As Long)
-
 '
-'------------------------------------------------------------------------------
-'                        VALIDATE THE SENSITIVITY ROWS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                         VALIDATE THE SENSITIVITY ROWS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Validates the rows of In_Delta, In_Vega and In_Curvature as a run does, logging
 '   every rejected row, and calculates nothing.
@@ -269,35 +290,43 @@ Public Sub ValidateSBM( _
 '   Nothing. The findings are in the log kept in memory.
 '
 ' BEHAVIOR
-'   Calls LoadDelta, LoadVega and LoadCurvature, which reset the store of risk factors
-'   and validate each row.
+'   Forgets the mapped codes of the last run or validation, calls LoadDelta, LoadVega
+'   and LoadCurvature, which reset the store of risk factors and validate each row, then
+'   logs once each code that CURRENCY_MAP read as a currency (#640).
 '
 ' ERROR POLICY
 '   Does not raise for a bad row; errors from the callees are not handled here.
 '
 ' DEPENDENCIES
-'   LoadDelta, LoadVega, LoadCurvature.
+'   LoadDelta, LoadVega, LoadCurvature, ResetMappedCodes, LogMappedCodes.
 '
 ' NOTES
 '   The parameters must be loaded before the call. The bucket and risk class tables of
 '   the last run are left as they are.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
-'   2026-12-13
-'------------------------------------------------------------------------------
+'   2026-12-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_SBM.ValidateSBM"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+    'Forget the mapped codes of the last run or validation
+        ResetMappedCodes
     'Validate the rows of the three sensitivity sheets
         LoadDelta deltaRows, deltaCount
         LoadVega vegaRows, vegaCount
         LoadCurvature curvatureRows, curvatureCount
+    'Log once each code that CURRENCY_MAP read as a currency
+        LogMappedCodes
 
 End Sub
 
@@ -641,13 +670,13 @@ End Sub
 
 Private Function ValidateCommon( _
     ByVal rc As String, _
-    ByVal bucket As String, _
+    ByRef bucket As String, _
     ByVal src As String, _
     ByVal ref As String) As Boolean
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                        VALIDATE RISK CLASS AND BUCKET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Checks the risk class and the bucket of an input row and logs the reason when the row is
 '   rejected.
@@ -660,7 +689,8 @@ Private Function ValidateCommon( _
 '     Risk class code read from the row
 '
 '   bucket
-'     Bucket label read from the row
+'     Bucket label read from the row; a GIRR or FX code that CURRENCY_MAP reads as a
+'     currency is replaced with that currency
 '
 '   src
 '     Source reference for the Log message (sheet and row)
@@ -674,6 +704,10 @@ Private Function ValidateCommon( _
 ' BEHAVIOR
 '   Rejects, in this order:
 '     - an unknown risk class
+'     - a GIRR or FX bucket that CURRENCY_MAP gives to a commodity bucket, such as gold
+'       (#640)
+'   Then replaces a GIRR or FX code that CURRENCY_MAP reads as a currency with that
+'   currency, such as CNH with CNY, and counts it (NoteMappedCode). Then rejects:
 '     - a bucket that IsValidBucket does not accept for the risk class
 '     - an FX bucket equal to the reporting currency
 '
@@ -681,24 +715,40 @@ Private Function ValidateCommon( _
 '   Does not raise. Each rejection is logged as ERROR with the text row skipped.
 '
 ' DEPENDENCIES
-'   IsValidBucket, ReportingCcy (CORE_Params); LogMessage (CORE_Util).
+'   IsValidBucket, ReportingCcy, MappedCurrency, MappedCommodityBucket (CORE_Params);
+'   LogMessage (CORE_Util); NoteMappedCode.
 '
 ' NOTES
-'   None
+'   A precious metal is a commodity (CRR Article 325as, Table 9): the row is skipped and
+'   not moved to the commodity risk class, which the bank enters as a COM row. The
+'   mapped currency is the one the risk weights, the specified currencies and the pairs
+'   are read on. The qualifier of a GIRR row keeps its curve, so distinct curves of CNH
+'   and CNY stay distinct risk factors.
+'
+' AUTHOR
+'   Daniele Penza
 '
 ' UPDATED
-'   2026-12-14
-'------------------------------------------------------------------------------
+'   2026-12-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_SBM.ValidateCommon"
+
+    Dim CommodityBucket         As String       'Commodity bucket the map gives to the bucket, if any
+    Dim MappedCcy               As String       'Currency the map gives to the bucket, if any
+
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Reject the row until every check has passed
         ValidateCommon = False
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALIDATE RISK CLASS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Accept the implemented risk classes and reject the others
         Select Case rc
             Case RC_GIRR, RC_CSR, RC_CSR_SEC, RC_CSR_CTP, RC_EQ, RC_COM, RC_FX
@@ -709,9 +759,28 @@ Private Function ValidateCommon( _
                 Exit Function
         End Select
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+' MAP THE CODE
+'-------------------------------------------------------------------------------
+    'Reject a GIRR or FX bucket that the map gives to a commodity bucket
+        If rc = RC_GIRR Or rc = RC_FX Then CommodityBucket = MappedCommodityBucket(bucket)
+        If Len(CommodityBucket) > 0 Then
+            LogMessage "ERROR", src, bucket & " is a commodity of bucket " & CommodityBucket & _
+                " (CURRENCY_MAP, " & SH_P_GENERAL & ", CRR Article 325as, Table 9): enter it as a COM row of bucket " & _
+                CommodityBucket & "; row skipped", _
+                findingReference:=ref, findingCode:="SBM-METAL-INVALID", findingField:="Bucket"
+            Exit Function
+        End If
+    'Read a GIRR or FX code that the map gives to a currency as that currency
+        If rc = RC_GIRR Or rc = RC_FX Then MappedCcy = MappedCurrency(bucket)
+        If Len(MappedCcy) > 0 Then
+            NoteMappedCode bucket, MappedCcy, rc, src
+            bucket = MappedCcy
+        End If
+
+'-------------------------------------------------------------------------------
 ' VALIDATE BUCKET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Reject a bucket that is not valid for the risk class
         If Not IsValidBucket(rc, bucket) Then
             LogMessage "ERROR", src, "Invalid bucket '" & bucket & "' for " & rc & "; row skipped", _
@@ -725,22 +794,213 @@ Private Function ValidateCommon( _
             Exit Function
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Accept the row
         ValidateCommon = True
 
 End Function
 
+Private Sub ResetMappedCodes()
+
+'
+'-------------------------------------------------------------------------------
+'                            FORGET THE MAPPED CODES
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Empties the list of the codes that CURRENCY_MAP read as a currency.
+'
+' AUTHOR
+'   Daniele Penza
+'
+' UPDATED
+'   2026-12-21
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' RESET
+'-------------------------------------------------------------------------------
+    'Start a new list of codes
+        Set mMapCodes = New Collection
+        mMapCodeN = 0
+
+End Sub
+
+Private Sub NoteMappedCode( _
+    ByVal code As String, _
+    ByVal ccy As String, _
+    ByVal rc As String, _
+    ByVal src As String)
+'
+'-------------------------------------------------------------------------------
+'                     COUNT A ROW THAT NAMED A MAPPED CODE
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Counts a GIRR or FX row whose bucket CURRENCY_MAP read as a currency, with the input
+'   sheet of the row.
+'
+' WHY THIS EXISTS
+'   The log says once per code, for a run or a validation, which currency the code was
+'   read as and on how many rows (#640).
+'
+' INPUTS
+'   code
+'     Code read from the bucket of the row
+'
+'   ccy
+'     Currency the map gives to the code
+'
+'   rc
+'     Risk class of the row, GIRR or FX
+'
+'   src
+'     Source reference of the row, the input sheet and the row
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Adds the code to the list the first time it is seen, then adds one row, the input
+'   sheet when it is new for the code, and notes a GIRR row.
+'
+' ERROR POLICY
+'   None of its own.
+'
+' DEPENDENCIES
+'   KeyIndex, AddKey (CORE_Util); RC_GIRR (CORE_Config).
+'
+' NOTES
+'   The list holds a few codes, so it grows by one entry at a time. A new
+'   entry is cleared field by field: ReDim Preserve keeps the values of an
+'   earlier run or validation in the same session.
+'
+' AUTHOR
+'   Daniele Penza
+'
+' UPDATED
+'   2026-12-21
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_SBM.NoteMappedCode"
+
+    Dim CodeIndex               As Long         'Position of the code in the list
+    Dim SheetName               As String       'Input sheet of the row
+    Dim RowPosition             As Long         'Position of " row " in the source reference
+
+'-------------------------------------------------------------------------------
+' FIND THE CODE
+'-------------------------------------------------------------------------------
+    'Add the code to the list the first time it is seen, with no rows yet
+        CodeIndex = KeyIndex(mMapCodes, code)
+        If CodeIndex = 0 Then
+            mMapCodeN = mMapCodeN + 1
+            CodeIndex = mMapCodeN
+            ReDim Preserve mMapCode(1 To CodeIndex)
+            ReDim Preserve mMapTo(1 To CodeIndex)
+            ReDim Preserve mMapRows(1 To CodeIndex)
+            ReDim Preserve mMapSheets(1 To CodeIndex)
+            ReDim Preserve mMapGirr(1 To CodeIndex)
+            mMapCode(CodeIndex) = code
+            mMapTo(CodeIndex) = ccy
+            mMapRows(CodeIndex) = 0
+            mMapSheets(CodeIndex) = vbNullString
+            mMapGirr(CodeIndex) = False
+            AddKey mMapCodes, code, CodeIndex
+        End If
+
+'-------------------------------------------------------------------------------
+' COUNT THE ROW
+'-------------------------------------------------------------------------------
+    'Read the input sheet of the row from its source reference
+        SheetName = src
+        RowPosition = InStr(1, src, " row ", BINARY_COMPARE)
+        If RowPosition > 0 Then SheetName = Left$(src, RowPosition - 1)
+    'Count the row, its sheet when it is new for the code and a GIRR row
+        mMapRows(CodeIndex) = mMapRows(CodeIndex) + 1
+        If Len(mMapSheets(CodeIndex)) = 0 Then
+            mMapSheets(CodeIndex) = SheetName
+        ElseIf InStr(1, ", " & mMapSheets(CodeIndex) & ", ", ", " & SheetName & ", ", BINARY_COMPARE) = 0 Then
+            mMapSheets(CodeIndex) = mMapSheets(CodeIndex) & ", " & SheetName
+        End If
+        If rc = RC_GIRR Then mMapGirr(CodeIndex) = True
+
+End Sub
+
+Private Sub LogMappedCodes()
+
+'
+'-------------------------------------------------------------------------------
+'                             LOG THE MAPPED CODES
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Logs one INFO line per code that CURRENCY_MAP read as a currency in the run or the
+'   validation, with the currency, the number of rows and their input sheets.
+'
+' WHY THIS EXISTS
+'   A mapped code changes no figure of a row by itself, but it joins the risk factors of
+'   the currency, so the log records it once per code rather than once per row (#640).
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   For each code of the list, in the order the rows named them, logs SBM-CCY-MAPPED
+'   with the code as reference. The line of a code that a GIRR row named adds that the
+'   curves keep their qualifier.
+'
+' ERROR POLICY
+'   None of its own.
+'
+' DEPENDENCIES
+'   LogMessage (CORE_Util); SH_P_GENERAL (CORE_Config).
+'
+' NOTES
+'   A mapped row is counted when its bucket is read, so a row that a later check skips
+'   is counted too.
+'
+' AUTHOR
+'   Daniele Penza
+'
+' UPDATED
+'   2026-12-21
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_SBM.LogMappedCodes"
+
+    Dim CodeIndex               As Long         'Code being logged
+    Dim CurveNote               As String       'Note on the GIRR curves, blank without a GIRR row
+
+'-------------------------------------------------------------------------------
+' LOG THE CODES
+'-------------------------------------------------------------------------------
+    'Log one line per code
+        For CodeIndex = 1 To mMapCodeN
+            CurveNote = vbNullString
+            If mMapGirr(CodeIndex) Then CurveNote = "; GIRR curves keep their qualifier, so distinct curves stay distinct"
+            LogMessage "INFO", mMapSheets(CodeIndex), mMapCode(CodeIndex) & " is read as " & mMapTo(CodeIndex) & _
+                " (CURRENCY_MAP, " & SH_P_GENERAL & ") on " & mMapRows(CodeIndex) & " rows" & CurveNote, _
+                findingReference:=mMapCode(CodeIndex), findingCode:="SBM-CCY-MAPPED", findingField:="Bucket"
+        Next CodeIndex
+
+End Sub
+
 Private Sub LoadDelta( _
     ByRef inputRows As Variant, _
     ByVal rowCount As Long)
-
 '
-'------------------------------------------------------------------------------
-'                             LOAD THE DELTA ROWS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                              LOAD THE DELTA ROWS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Loads the delta sensitivities of In_Delta into the risk factor store and computes their
 '   weighted sensitivities.
@@ -783,20 +1043,21 @@ Private Sub LoadDelta( _
 '     - commodity: moves a tenor of 0 to the vertex the parameters name for a spot
 '       sensitivity, with a warning, before the tenor is checked
 '     - rejects a row without a qualifier
-'     - adds the valid row as a risk factor, which nets identical ones
+'     - adds the valid row as a risk factor, which nets identical ones, and counts a
+'       rejected row with CountRejectedRows (#640)
 '   After the rows, sets the weighted sensitivity of each risk factor to its delta risk
 '   weight times its amount.
 '
 ' ERROR POLICY
-'   Invalid rows are logged as ERROR and skipped, never counted as zero. Errors from the
-'   callees (for example a missing parameter) are not handled here.
+'   Invalid rows are logged as ERROR, skipped and counted as rejected, never taken as
+'   zero. Errors from the callees (for example a missing parameter) are not handled here.
 '
 ' DEPENDENCIES
-'   IsNumber, IsBlankOrNumber, ToText, ToDouble, BucketLabel, RowId, LogMessage
-'   (CORE_Util); LAYOUT_FIRST_DATA_ROW (CORE_Config); IsValidGirrTenor, IsValidCsrTenor,
-'   IsValidComTenor, ComSpotVertex, CsrHasRiskWeight, CsrSubBuckets, CsrBucketOf,
-'   GirrInflationPerCurrency, GirrXccyBaseAdmitted, GirrXccyBases (CORE_Params);
-'   ResetStore, ValidateCommon, AddRiskFactor, DeltaRiskWeight.
+'   IsNumber, IsBlankOrNumber, ToText, ToDouble, BucketLabel, RowId, LogMessage,
+'   CountRejectedRows (CORE_Util); LAYOUT_FIRST_DATA_ROW (CORE_Config); IsValidGirrTenor,
+'   IsValidCsrTenor, IsValidComTenor, ComSpotVertex, CsrHasRiskWeight, CsrSubBuckets,
+'   CsrBucketOf, GirrInflationPerCurrency, GirrXccyBaseAdmitted, GirrXccyBases
+'   (CORE_Params); ResetStore, ValidateCommon, AddRiskFactor, DeltaRiskWeight.
 '
 ' NOTES
 '   The granularity of the inflation risk factor and the admitted bases are parameters of
@@ -806,13 +1067,16 @@ Private Sub LoadDelta( _
 '   than 80% overlap in notional terms (Article 325an(1)) is the bank's when it fills the
 '   qualifier.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
-'   2026-12-14
-'------------------------------------------------------------------------------
+'   2026-12-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_SBM.LoadDelta"
 
     Dim Index                   As Long          'Row of inputRows being read
@@ -827,15 +1091,15 @@ Private Sub LoadDelta( _
     Dim RowIsValid              As Boolean       'True while the row is usable
     Dim RiskWeightKey           As String        'CSR: bucket or sub-bucket label of the risk weight
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Empty the risk factor store
         ResetStore
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ AND VALIDATE ROWS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Validate each row; every finding names the sheet row and the ID of the row
         For Index = 1 To rowCount
             RowIndex = LAYOUT_FIRST_DATA_ROW + Index - 1
@@ -964,12 +1228,14 @@ Private Sub LoadDelta( _
             If RowIsValid Then
                 AddRiskFactor RiskClass, Bucket, Qualifier, SubType, Tenor, 0#, _
                     ToDouble(inputRows(Index, 7), 0#), 0#, RiskWeightKey
+            Else
+                CountRejectedRows 1
             End If
         Next Index
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WEIGHT SENSITIVITIES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Weight each risk factor by its delta risk weight
         For RowIndex = 1 To mN
             mWS(RowIndex) = DeltaRiskWeight(RowIndex) * mA1(RowIndex)
@@ -1117,11 +1383,10 @@ End Function
 Private Sub LoadVega( _
     ByRef inputRows As Variant, _
     ByVal rowCount As Long)
-
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                              LOAD THE VEGA ROWS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Loads the vega sensitivities of In_Vega into the risk factor store and computes their
 '   weighted sensitivities.
@@ -1156,31 +1421,35 @@ Private Sub LoadVega( _
 '       commodity check the sub-type with IsNameSubType and drop it; FX takes no sub-type
 '       and uses the bucket as qualifier
 '     - rejects a row without a qualifier, except for GIRR
-'     - adds the valid row as a risk factor, which nets identical ones
+'     - adds the valid row as a risk factor, which nets identical ones, and counts a
+'       rejected row with CountRejectedRows (#640)
 '   After the rows, sets the weighted sensitivity of each risk factor to its vega risk
 '   weight times its amount.
 '
 ' ERROR POLICY
-'   Invalid rows are logged as ERROR and skipped, never counted as zero. Errors from the
-'   callees (for example a missing parameter) are not handled here.
+'   Invalid rows are logged as ERROR, skipped and counted as rejected, never taken as
+'   zero. Errors from the callees (for example a missing parameter) are not handled here.
 '
 ' DEPENDENCIES
-'   IsBlank, IsNumber, IsBlankOrNumber, ToText, ToDouble, BucketLabel, RowId, LogMessage
-'   (CORE_Util); LAYOUT_FIRST_DATA_ROW (CORE_Config); IsValidVegaMaturity, VegaRiskWeight,
-'   CsrBucketOf,
-'   GirrInflationPerCurrency, GirrXccyBaseAdmitted, GirrXccyBases (CORE_Params);
-'   ResetStore, ValidateCommon, IsNameSubType, AddRiskFactor.
+'   IsBlank, IsNumber, IsBlankOrNumber, ToText, ToDouble, BucketLabel, RowId, LogMessage,
+'   CountRejectedRows (CORE_Util); LAYOUT_FIRST_DATA_ROW (CORE_Config);
+'   IsValidVegaMaturity, VegaRiskWeight, CsrBucketOf, GirrInflationPerCurrency,
+'   GirrXccyBaseAdmitted, GirrXccyBases (CORE_Params); ResetStore, ValidateCommon,
+'   IsNameSubType, AddRiskFactor.
 '
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
-'   2026-12-14
-'------------------------------------------------------------------------------
+'   2026-12-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_SBM.LoadVega"
 
     Dim Index                   As Long          'Row of inputRows being read
@@ -1195,15 +1464,15 @@ Private Sub LoadVega( _
     Dim UnderlyingMaturity      As Double        'Underlying maturity of the row in years
     Dim RowIsValid              As Boolean       'True while the row is usable
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Empty the risk factor store
         ResetStore
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ AND VALIDATE ROWS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Validate each row; every finding names the sheet row and the ID of the row
         For Index = 1 To rowCount
             RowIndex = LAYOUT_FIRST_DATA_ROW + Index - 1
@@ -1307,12 +1576,14 @@ Private Sub LoadVega( _
             If RowIsValid Then
                 AddRiskFactor RiskClass, Bucket, Qualifier, SubType, OptionMaturity, UnderlyingMaturity, _
                     ToDouble(inputRows(Index, 8), 0#), 0#, vbNullString
+            Else
+                CountRejectedRows 1
             End If
         Next Index
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WEIGHT SENSITIVITIES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Weight each risk factor by its vega risk weight
         For RowIndex = 1 To mN
             mWS(RowIndex) = VegaRiskWeight(mRC(RowIndex), mBucket(RowIndex)) * mA1(RowIndex)
@@ -1323,11 +1594,10 @@ End Sub
 Private Sub LoadCurvature( _
     ByRef inputRows As Variant, _
     ByVal rowCount As Long)
-
 '
-'------------------------------------------------------------------------------
-'                           LOAD THE CURVATURE ROWS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                            LOAD THE CURVATURE ROWS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Loads the curvature risk positions (CVR up and CVR down) of In_Curvature into the risk
 '   factor store.
@@ -1359,28 +1629,32 @@ Private Sub LoadCurvature( _
 '       IsNameSubType and drop it; FX takes no sub-type, uses the bucket as qualifier and
 '       divides both amounts by FxCurvatureDivisor
 '     - rejects a row without a qualifier, except for GIRR
-'     - adds the valid row as a risk factor, which nets identical ones
+'     - adds the valid row as a risk factor, which nets identical ones, and counts a
+'       rejected row with CountRejectedRows (#640)
 '
 ' ERROR POLICY
-'   Invalid rows are logged as ERROR and skipped, never counted as zero. Errors from the
-'   callees (for example a missing parameter) are not handled here.
+'   Invalid rows are logged as ERROR, skipped and counted as rejected, never taken as
+'   zero. Errors from the callees (for example a missing parameter) are not handled here.
 '
 ' DEPENDENCIES
-'   IsNumber, IsBlankOrBool, ToBool, ToText, ToDouble, BucketLabel, RowId, LogMessage
-'   (CORE_Util); LAYOUT_FIRST_DATA_ROW (CORE_Config); FxCurvatureDivisor, CsrBucketOf
-'   (CORE_Params);
-'   ResetStore, ValidateCommon, IsNameSubType, AddRiskFactor.
+'   IsNumber, IsBlankOrBool, ToBool, ToText, ToDouble, BucketLabel, RowId, LogMessage,
+'   CountRejectedRows (CORE_Util); LAYOUT_FIRST_DATA_ROW (CORE_Config);
+'   FxCurvatureDivisor, CsrBucketOf (CORE_Params); ResetStore, ValidateCommon,
+'   IsNameSubType, AddRiskFactor.
 '
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
-'   2026-12-14
-'------------------------------------------------------------------------------
+'   2026-12-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_SBM.LoadCurvature"
 
     Dim Index                   As Long          'Row of inputRows being read
@@ -1396,15 +1670,15 @@ Private Sub LoadCurvature( _
     Dim RowIsValid              As Boolean       'True while the row is usable
     Dim RefersToReportingCcy    As Boolean       'Reporting currency flag of the row
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Empty the risk factor store
         ResetStore
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ AND VALIDATE ROWS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Validate each row; every finding names the sheet row and the ID of the row
         For Index = 1 To rowCount
             RowIndex = LAYOUT_FIRST_DATA_ROW + Index - 1
@@ -1470,7 +1744,11 @@ Private Sub LoadCurvature( _
                     RowIsValid = False
                 End If
             End If
-            If RowIsValid Then AddRiskFactor RiskClass, Bucket, Qualifier, SubType, 0#, 0#, CvrUp, CvrDown, vbNullString
+            If RowIsValid Then
+                AddRiskFactor RiskClass, Bucket, Qualifier, SubType, 0#, 0#, CvrUp, CvrDown, vbNullString
+            Else
+                CountRejectedRows 1
+            End If
         Next Index
 
 End Sub

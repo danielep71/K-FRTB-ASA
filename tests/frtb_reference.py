@@ -73,6 +73,9 @@ class Params:
     fx_curv_divisor_all_on: bool = False
     market_risk_multiplier: float = 1.0  # SETTINGS, MARKET_RISK_MULTIPLIER (Article 495v)
     currencies: set[str] = field(default_factory=set)  # CURRENCIES: the GIRR and FX buckets a run accepts (#532)
+    # CURRENCY_MAP (#640): a code a GIRR or FX bucket may name, read as a currency or given to a commodity bucket
+    currency_map: dict[str, str] = field(default_factory=dict)
+    currency_map_com: dict[str, str] = field(default_factory=dict)
     sbm_multiplier: float = 1.0  # AGGREGATION, SBM_MULTIPLIER (Article 495s(1))
     high_mult: float = 1.25
     low_mult: float = 0.75
@@ -271,6 +274,59 @@ def _require_currencies(p: Params, tables, sheet: str, specs) -> None:
                     _require_currency(p, ccy.strip(), f"[{tag}] data row {i} ({sheet})")
 
 
+def _read_currency_map(p: Params, tables) -> None:
+    """CURRENCY_MAP on P_General (#640), after CURRENCIES and COM_BUCKETS, with the stops of
+    CORE_Params.LoadCurrencyMap in its order."""
+    seen: set[str] = set()
+    for i, r in enumerate(tables["CURRENCY_MAP"][1], 1):
+        r = list(r) + [None] * (3 - len(r))
+        place = f"[CURRENCY_MAP] data row {i} (P_General)"
+        code, ccy, bucket = _text(r[0]), _text(r[1]), _label(r[2])
+        if code in seen:
+            raise ValueError(f"{place}: the code {code} repeats")
+        if ccy and bucket:
+            raise ValueError(f"{place}: the code {code} has both a regulatory currency and a commodity bucket")
+        if not ccy and not bucket:
+            raise ValueError(f"{place}: the code {code} has neither a regulatory currency nor a commodity bucket")
+        if ccy:
+            _require_currency(p, ccy, place)
+            p.currency_map[code] = ccy
+        if bucket:
+            if bucket not in p.com_buckets:
+                raise ValueError(f"{place}: the commodity bucket {bucket} is not in COM_BUCKETS (P_COM)")
+            p.currency_map_com[code] = bucket
+        seen.add(code)
+
+
+def mapped_bucket(p: Params, rc: str, b: str) -> str | None:
+    """The bucket a row is read in (#640): a GIRR or FX code of CURRENCY_MAP as its currency (CNH
+    as CNY, CRR Article 325q(4)); None for a code the map gives to a commodity bucket, a precious
+    metal (CRR Article 325as, Table 9), whose row is skipped."""
+    if rc not in ("GIRR", "FX"):
+        return b
+    if b in p.currency_map_com:
+        return None
+    return p.currency_map.get(b, b)
+
+
+def mapped_codes(p: Params, inputs: dict[str, Any]) -> dict[str, tuple[str, int, list[str], bool]]:
+    """The INFO lines SBM-CCY-MAPPED of a run (#640): per code the map reads as a currency, in the
+    order the rows name them, the currency, the rows that name it, their sheets and whether a GIRR
+    row names it."""
+    out: dict[str, list[Any]] = {}
+    for sheet, key in (("In_Delta", "delta"), ("In_Vega", "vega"), ("In_Curvature", "curvature")):
+        for r in inputs.get(key, []):
+            rc, b = _text(r[1]), _label(r[2])
+            if rc not in ("GIRR", "FX") or b not in p.currency_map:
+                continue
+            entry = out.setdefault(b, [p.currency_map[b], 0, [], False])
+            entry[1] += 1
+            if sheet not in entry[2]:
+                entry[2].append(sheet)
+            entry[3] = entry[3] or rc == "GIRR"
+    return {code: (ccy, rows, sheets, girr) for code, (ccy, rows, sheets, girr) in out.items()}
+
+
 def params_from_workbook(wb) -> Params:
     p = Params()
     s = _kv(_tables(wb["Control"]), "SETTINGS")
@@ -332,6 +388,7 @@ def params_from_workbook(wb) -> Params:
         p.com_buckets[_label(r[0])] = {"rw": float(r[2]), "rho": float(r[3]), "div": float(r[4])}
     p.com = {k: float(v) for k, v in _kv(t, "COM_PARAMS").items()}
     p.com_gamma = _matrix(t, "COM_GAMMA", _label)
+    _read_currency_map(p, _tables(wb["P_General"]))
 
     t = _tables(wb["P_FX"])
     kv = _kv(t, "FX_PARAMS")
@@ -502,13 +559,25 @@ def _net(rfs):
     return list(out.values())
 
 
-def delta_risk_factors(  # noqa: C901 -- follows the CRR steps in order, to be read against the regulation
+def delta_risk_factors(p: Params, rows):
+    rfs = _net(_delta_rows(p, rows))
+    for f in rfs:
+        f.rw = delta_rw(p, f)
+    return rfs
+
+
+def _delta_rows(  # noqa: C901 -- follows the CRR steps in order, to be read against the regulation
     p: Params, rows
-):
+) -> list[RF]:
+    """One risk factor per delta row the engine keeps, before netting; a rejected row has none."""
     rfs = []
     for r in rows:
         rc, b, q, sub = _text(r[1]), _label(r[2]), _text(r[3]), _text(r[4])
         rw_key = ""
+        mapped = mapped_bucket(p, rc, b)
+        if mapped is None:
+            continue
+        b = mapped
         t = _num(r[5]) if _is_num(r[5]) else 0.0
         if rc not in RISK_CLASSES or not _bucket_valid(p, rc, b) or not _is_num(r[6]):
             continue
@@ -555,9 +624,6 @@ def delta_risk_factors(  # noqa: C901 -- follows the CRR steps in order, to be r
         if not q:
             continue
         rfs.append(RF(rc, b, q, sub, t, 0.0, _num(r[6]), rw_key=rw_key))
-    rfs = _net(rfs)
-    for f in rfs:
-        f.rw = delta_rw(p, f)
     return rfs
 
 
@@ -658,10 +724,22 @@ def _girr_vega_factor(p: Params, r, b: str, q: str, sub: str, tund: float) -> tu
 
 
 def vega_risk_factors(p: Params, rows):
+    rfs = _net(_vega_rows(p, rows))
+    for f in rfs:
+        f.rw = vega_rw(p, f.rc, f.bucket)
+    return rfs
+
+
+def _vega_rows(p: Params, rows) -> list[RF]:
+    """One risk factor per vega row the engine keeps, before netting; a rejected row has none."""
     rfs = []
     mats = p.vertices["VEGA_MATURITIES"]
     for r in rows:
         rc, b, q, sub = _text(r[1]), _label(r[2]), _text(r[3]), _text(r[4])
+        mapped = mapped_bucket(p, rc, b)
+        if mapped is None:
+            continue
+        b = mapped
         if not (_blank_or_num(r[5]) and _blank_or_num(r[6])):
             continue
         topt, tund = _num(r[5]), _num(r[6])
@@ -686,17 +764,23 @@ def vega_risk_factors(p: Params, rows):
             if not q:
                 continue
         rfs.append(RF(rc, b, q, sub, topt, tund, _num(r[7])))
-    rfs = _net(rfs)
-    for f in rfs:
-        f.rw = vega_rw(p, f.rc, f.bucket)
     return rfs
 
 
 def curvature_risk_factors(p: Params, rows):
+    return _net(_curvature_rows(p, rows))
+
+
+def _curvature_rows(p: Params, rows) -> list[RF]:
+    """One risk factor per curvature row the engine keeps, before netting; a rejected row has none."""
     rfs = []
     for r in rows:
         r = list(r) + [None] * (8 - len(r))
         rc, b, q, sub = _text(r[1]), _label(r[2]), _text(r[3]), _text(r[4])
+        mapped = mapped_bucket(p, rc, b)
+        if mapped is None:
+            continue
+        b = mapped
         if rc not in RISK_CLASSES or not _bucket_valid(p, rc, b) or not (_is_num(r[5]) and _is_num(r[6])):
             continue
         b = aggregation_bucket(rc, b)
@@ -722,7 +806,7 @@ def curvature_risk_factors(p: Params, rows):
         if rc != "GIRR" and not q:
             continue
         rfs.append(RF(rc, b, q, sub, 0.0, 0.0, up, dn))
-    return _net(rfs)
+    return rfs
 
 
 # ---------------------------------------------------------------------------
@@ -992,8 +1076,8 @@ def sbm_component(  # noqa: C901 -- follows the CRR steps in order, to be read a
 # ---------------------------------------------------------------------------
 # DRC and RRAO
 # ---------------------------------------------------------------------------
-def drc(p: Params, rows):
-    """Return (total, obligors{name: (bucket, quality, rw, long, short)}, buckets{b: (...)})."""
+def _drc_positions(p: Params, rows) -> list[tuple[str, str, str, int, float]]:
+    """The positions of the DRC rows the engine keeps: (obligor, bucket, quality, rank, jtd)."""
     positions = []
     for r in rows:
         obl, bucket, quality, sen = _text(r[1]), _text(r[2]), _text(r[3]), _text(r[4])
@@ -1013,7 +1097,20 @@ def drc(p: Params, rows):
         jtd = max(jtd, 0.0) if notional >= 0 else min(jtd, 0.0)
         w = min(max(maturity, p.drc["MIN_MATURITY"]), p.drc["MAX_MATURITY"]) / p.drc["MAX_MATURITY"]
         positions.append((obl, bucket, quality, p.drc_seniority[sen][0], jtd * w))
+    return positions
 
+
+def _drc_split_obligors(positions) -> set[str]:
+    """The obligors with positions in several buckets (CRR Article 325y(3))."""
+    buckets: dict[str, set[str]] = {}
+    for obl, bucket, *_ in positions:
+        buckets.setdefault(obl, set()).add(bucket)
+    return {obl for obl, names in buckets.items() if len(names) > 1}
+
+
+def drc(p: Params, rows):
+    """Return (total, obligors{name: (bucket, quality, rw, long, short)}, buckets{b: (...)})."""
+    positions = _drc_positions(p, rows)
     obligors: OrderedDict[str, dict[str, Any]] = OrderedDict()
     for obl, bucket, quality, rank, jtd in positions:
         o = obligors.setdefault(obl, {"buckets": set(), "quality": quality, "pos": []})
@@ -1071,22 +1168,39 @@ def rrao(p: Params, rows, multipliers: bool = True) -> float:
     total = 0.0
     for r in rows:
         cat = _text(r[1])
-        if cat in p.rrao_rw and _is_num(r[2]) and _num(r[2]) >= 0:
+        if _rrao_row_valid(p, r):
             total += p.rrao_rw[cat] * _num(r[2]) * (p.rrao_multiplier[cat] if multipliers else 1.0)
     return total
+
+
+def _rrao_row_valid(p: Params, r) -> bool:
+    """True when the engine keeps the RRAO row: a known category and a gross notional of zero or more."""
+    return _text(r[1]) in p.rrao_rw and _is_num(r[2]) and _num(r[2]) >= 0
+
+
+def rejected_rows(p: Params, inputs: dict[str, Any]) -> int:
+    """The number of input rows the engine leaves out of the run (#640): the rows each loader
+    rejects, and the positions of an obligor or a securitization group split across buckets."""
+    count = len(inputs["delta"]) - len(_delta_rows(p, inputs["delta"]))
+    count += len(inputs["vega"]) - len(_vega_rows(p, inputs["vega"]))
+    count += len(inputs["curvature"]) - len(_curvature_rows(p, inputs["curvature"]))
+    positions = _drc_positions(p, inputs["drc"])
+    split = _drc_split_obligors(positions)
+    count += len(inputs["drc"]) - len(positions) + sum(1 for position in positions if position[0] in split)
+    sec_rows = inputs.get("drc_sec", [])
+    sec_positions = _drc_sec_positions(p, sec_rows)
+    sec_split = _drc_sec_split_groups(sec_positions)
+    count += len(sec_rows) - len(sec_positions) + sum(1 for position in sec_positions if position[0] in sec_split)
+    count += sum(1 for r in inputs["rrao"] if not _rrao_row_valid(p, r))
+    return count
 
 
 # ---------------------------------------------------------------------------
 # Full run
 # ---------------------------------------------------------------------------
-def drc_sec(p: Params, rows):
-    """The default risk charge for securitizations (CRR Articles 325z to 325ad).
-
-    Returns {"NCTP": total, "CTP": total, "groups": {key: (...)}, "buckets": {(portfolio, b): (...)}}.
-    A row is (ID, portfolio, pool, tranche, bucket, product, risk weight, credit quality, market
-    value, maturity, cash). A group is a portfolio, pool, tranche and product: the exposures that
-    net (Articles 325z(2) and 325ac(4)).
-    """
+def _drc_sec_positions(p: Params, rows) -> list[tuple[tuple[str, str, str, str], str, float, float, float, bool]]:
+    """The positions of the securitization rows the engine keeps: (group, bucket, weight, jtd,
+    market value, cash)."""
     positions = []
     for r in rows:
         portfolio, pool, tranche, bucket = _text(r[1]), _text(r[2]), _text(r[3]), _text(r[4])
@@ -1117,6 +1231,26 @@ def drc_sec(p: Params, rows):
         # of the tranche
         w = min(max(maturity, p.drc["MIN_MATURITY"]), p.drc["MAX_MATURITY"]) / p.drc["MAX_MATURITY"]
         positions.append(((portfolio, pool, tranche, product), bucket, weight, mv * w, mv, cash == "Y"))
+    return positions
+
+
+def _drc_sec_split_groups(positions) -> set[tuple[str, str, str, str]]:
+    """The groups with positions in several buckets, an input error as a split obligor."""
+    buckets: dict[tuple[str, str, str, str], set[str]] = {}
+    for key, bucket, *_ in positions:
+        buckets.setdefault(key, set()).add(bucket)
+    return {key for key, names in buckets.items() if len(names) > 1}
+
+
+def drc_sec(p: Params, rows):
+    """The default risk charge for securitizations (CRR Articles 325z to 325ad).
+
+    Returns {"NCTP": total, "CTP": total, "groups": {key: (...)}, "buckets": {(portfolio, b): (...)}}.
+    A row is (ID, portfolio, pool, tranche, bucket, product, risk weight, credit quality, market
+    value, maturity, cash). A group is a portfolio, pool, tranche and product: the exposures that
+    net (Articles 325z(2) and 325ac(4)).
+    """
+    positions = _drc_sec_positions(p, rows)
 
     groups: OrderedDict[tuple[str, str, str, str], dict[str, Any]] = OrderedDict()
     for key, bucket, weight, jtd, mv, is_cash in positions:
@@ -1215,11 +1349,14 @@ def run(p: Params, inputs: dict[str, Any]) -> dict[str, Any]:
         "TOTAL_BEFORE_MULTIPLIER": total_before,
         "TOTAL": total_before * p.market_risk_multiplier,
     }
+    rejected = rejected_rows(p, inputs)
     return {
         "capital": capital,
         "alt": alt,
         "buckets": buckets,
         "summary": summary,
+        # Out_Summary marks the results incomplete when a row was left out (#640)
+        "completeness": {"RESULT_STATUS": "INCOMPLETE" if rejected else "COMPLETE", "REJECTED_ROWS": rejected},
         "drc_obligors": drc_obl,
         "drc_buckets": drc_buckets,
         "drc_sec_groups": sec["groups"],
@@ -1261,6 +1398,7 @@ PARAMETER_TABLES: tuple[tuple[str, str, tuple[int, ...], tuple[int, ...] | str],
     ("P_COM", "COM_BUCKETS", (1,), (3, 4, 5)),
     ("P_COM", "COM_PARAMS", (1,), (2,)),
     ("P_COM", "COM_GAMMA", (1,), "*"),
+    ("P_General", "CURRENCY_MAP", (1,), (2, 3)),
     ("P_FX", "FX_PARAMS", (1,), (2,)),
     ("P_FX", "FX_RW_PAIRS", (1,), (2, 3)),
     ("P_FX", "FX_SPECIFIED_PAIRS", (1,), ()),
