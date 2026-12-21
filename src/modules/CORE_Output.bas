@@ -68,8 +68,8 @@ Option Private Module
 '-------------------------------------------------------------------------------
 ' PRIVATE CONSTANTS
 '-------------------------------------------------------------------------------
-    Private Const DRC_BUCKET_COL    As Long = 8 'Bucket table of Out_DRC: 8th table column (J)
-    Private Const DRC_SEC_BUCKET_COL As Long = 12 'Bucket table of Out_DRC_SEC: 12th table column (N)
+    Private Const DRC_BUCKET_COL        As Long = 8     'Bucket table of Out_DRC: 8th table column (J)
+    Private Const DRC_SEC_BUCKET_COL    As Long = 12    'Bucket table of Out_DRC_SEC: 12th table column (N)
 
 Public Sub WriteLog()
 
@@ -172,42 +172,42 @@ Public Sub WriteLog()
     'Fill the block line by line
         For LineIndex = 1 To LineCount
             'Level, source and message
-                Block(LineIndex, 1) = LogLineField(LineIndex, 1)
-                Block(LineIndex, 2) = LogLineField(LineIndex, 2)
-                Block(LineIndex, 3) = LogLineField(LineIndex, 3)
+            Block(LineIndex, 1) = LogLineField(LineIndex, 1)
+            Block(LineIndex, 2) = LogLineField(LineIndex, 2)
+            Block(LineIndex, 3) = LogLineField(LineIndex, 3)
             'Row, when there is one
-                SheetRow = CLng(LogLineField(LineIndex, 4))
-                If SheetRow > 0 Then Block(LineIndex, 4) = SheetRow
+            SheetRow = CLng(LogLineField(LineIndex, 4))
+            If SheetRow > 0 Then Block(LineIndex, 4) = SheetRow
             'Reference; without one, the ID of the row the line names
-                ReferenceText = CStr(LogLineField(LineIndex, 5))
-                LookupSheet = CStr(LogLineField(LineIndex, 9))
-                If ReferenceText = vbNullString And LookupSheet <> vbNullString Then
-                    ReferenceText = RowReference(LookupSheet, SheetRow)
-                End If
+            ReferenceText = CStr(LogLineField(LineIndex, 5))
+            LookupSheet = CStr(LogLineField(LineIndex, 9))
+            If ReferenceText = vbNullString And LookupSheet <> vbNullString Then
+                ReferenceText = RowReference(LookupSheet, SheetRow)
+            End If
             'A line with a link shows its cell as a link; a formula, unlike a hyperlink
             'object, goes with the value when the next run clears the Log
-                LinkText = CStr(LogLineField(LineIndex, 11))
-                If LinkText <> vbNullString Then
-                    ShownText = ReferenceText
-                    If ShownText = vbNullString Or Len(ShownText) > MAX_LINK_TEXT Then
-                        ShownText = Mid$(LinkText, InStrRev(LinkText, "!") + 1)
-                    End If
-                    Links(LineIndex) = "=HYPERLINK(""#" & LinkText & """,""" & _
-                        Replace(ShownText, """", """""") & """)"
-                    LinkCount = LinkCount + 1
-            'Keep any other reference as text, so that an ID such as 00123 stays text
-                ElseIf ReferenceText <> vbNullString Then
-                    On Error Resume Next
-                    TableCell(LogSheet, FirstRow + LineIndex - 1, 5).NumberFormat = "@"
-                    On Error GoTo 0
-                    Block(LineIndex, 5) = ReferenceText
+            LinkText = CStr(LogLineField(LineIndex, 11))
+            If LinkText <> vbNullString Then
+                ShownText = ReferenceText
+                If ShownText = vbNullString Or Len(ShownText) > MAX_LINK_TEXT Then
+                    ShownText = Mid$(LinkText, InStrRev(LinkText, "!") + 1)
                 End If
+                Links(LineIndex) = "=HYPERLINK(""#" & LinkText & """,""" & _
+                    Replace(ShownText, """", """""") & """)"
+                LinkCount = LinkCount + 1
+            'Keep any other reference as text, so that an ID such as 00123 stays text
+            ElseIf ReferenceText <> vbNullString Then
+                On Error Resume Next
+                TableCell(LogSheet, FirstRow + LineIndex - 1, 5).NumberFormat = "@"
+                On Error GoTo 0
+                Block(LineIndex, 5) = ReferenceText
+            End If
             'Code, field and origin, when the line has them
-                For ColumnIndex = 6 To 8
-                    If CStr(LogLineField(LineIndex, ColumnIndex)) <> vbNullString Then
-                        Block(LineIndex, ColumnIndex) = LogLineField(LineIndex, ColumnIndex)
-                    End If
-                Next ColumnIndex
+            For ColumnIndex = 6 To 8
+                If CStr(LogLineField(LineIndex, ColumnIndex)) <> vbNullString Then
+                    Block(LineIndex, ColumnIndex) = LogLineField(LineIndex, ColumnIndex)
+                End If
+            Next ColumnIndex
         Next LineIndex
 
 '-------------------------------------------------------------------------------

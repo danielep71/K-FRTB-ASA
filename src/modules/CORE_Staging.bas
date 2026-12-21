@@ -642,7 +642,6 @@ Public Sub FailNextStagingWrite()
 
 End Sub
 
-
 '
 '-------------------------------------------------------------------------------
 '
@@ -1674,7 +1673,7 @@ Private Function StagedText(ByVal value As Variant) As String
             StagedText = vbNullString
         ElseIf IsError(value) Then
             'Compare the text of the error: Excel refuses to compare two errors
-                ErrorText = CStr(value)
+            ErrorText = CStr(value)
             Select Case ErrorText
                 Case CStr(CVErr(2042))
                     StagedText = "#N/A"
@@ -2593,7 +2592,7 @@ Private Function ValidationFingerprint() As String
                 CStr(Tables(TableIndex, TABLE_FIELD_TAG)) & "!" & CStr(Tables(TableIndex, TABLE_FIELD_ERROR)) & "!" & _
                 CStr(Tables(TableIndex, TABLE_FIELD_ERROR_TEXT)) & "!" & _
                 RowsFingerprint(Tables(TableIndex, TABLE_FIELD_DATA), CLng(Tables(TableIndex, TABLE_FIELD_ROWS)), _
-                    CLng(Tables(TableIndex, TABLE_FIELD_COLUMNS)))
+                CLng(Tables(TableIndex, TABLE_FIELD_COLUMNS)))
         Next TableIndex
 
 '-------------------------------------------------------------------------------
@@ -2705,7 +2704,7 @@ Public Function RunFingerprint(ByRef parameterTables As Variant, ByRef tableName
                     CStr(parameterTables(TableIndex, TABLE_FIELD_ERROR)) & "!" & _
                     CStr(parameterTables(TableIndex, TABLE_FIELD_ERROR_TEXT)) & "!" & _
                     RowsFingerprint(Projected, CLng(parameterTables(TableIndex, TABLE_FIELD_ROWS)), _
-                        ProjectedColumns, True)
+                    ProjectedColumns, True)
             Next TableIndex
         End If
 

@@ -60,12 +60,12 @@ Option Explicit
 '-------------------------------------------------------------------------------
 ' PRIVATE CONSTANTS
 '-------------------------------------------------------------------------------
-    Private Const BINARY_COMPARE    As Long = 0             'vbBinaryCompare
-    Private Const TEXT_COMPARE      As Long = 1             'vbTextCompare
-    Private Const KIND_RRAO         As String = "RRAO"      'Kind of most files of the test
-    Private Const HEADER_RRAO       As String = "ID;Category;GrossNotional;Comment"   'Header of an RRAO file
-    Private Const FIRST_ROW         As Long = 12            'First staged row, STAGING_FIRST_DATA_ROW
-    Private Const TEXT_FORMAT       As String = "@"         'Number format of a cell that keeps what is written as text
+    Private Const BINARY_COMPARE    As Long = 0                                     'vbBinaryCompare
+    Private Const TEXT_COMPARE      As Long = 1                                     'vbTextCompare
+    Private Const KIND_RRAO         As String = "RRAO"                              'Kind of most files of the test
+    Private Const HEADER_RRAO       As String = "ID;Category;GrossNotional;Comment" 'Header of an RRAO file
+    Private Const FIRST_ROW         As Long = 12                                    'First staged row, STAGING_FIRST_DATA_ROW
+    Private Const TEXT_FORMAT       As String = "@"                                 'Number format of a cell that keeps what is written as text
 
 '-------------------------------------------------------------------------------
 ' PRIVATE STATE
@@ -376,7 +376,6 @@ Failed:
 
 End Function
 
-
 Private Function CommandStates( _
     ByVal stage As String, _
     ByVal canValidate As Boolean, _
@@ -573,7 +572,7 @@ Private Sub CheckFirstLoad()
 '-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Staging.CheckFirstLoad"
 
-    Dim ws                      As Object       'Import_RRAO
+    Dim StagingSheet            As Object       'Import_RRAO
 
 '-------------------------------------------------------------------------------
 ' STAGE AND CHECK
@@ -581,22 +580,22 @@ Private Sub CheckFirstLoad()
     'Stage the file
         WriteMainFile
         CheckSame "first load", "RESULT=LOADED; records=4; findings=3", ImportCsv_Silent(KIND_RRAO, TestFilePath())
-        Set ws = GetSheet(SH_IMP_RRAO)
+        Set StagingSheet = GetSheet(SH_IMP_RRAO)
     'The rows, the block and the status
-        CheckMainRows ws, "first load"
-        CheckSame "first load: file name", "frtb-asa-csv-test.csv", CStr(TableCell(ws, STAGING_FILE_ROW, 2).Value)
-        CheckSame "first load: records", "4", CStr(TableCell(ws, STAGING_RECORDS_ROW, 2).Value)
-        CheckTrue "first load: loaded at", Len(CStr(TableCell(ws, STAGING_LOADED_ROW, 2).Value)) = 19
+        CheckMainRows StagingSheet, "first load"
+        CheckSame "first load: file name", "frtb-asa-csv-test.csv", CStr(TableCell(StagingSheet, STAGING_FILE_ROW, 2).Value)
+        CheckSame "first load: records", "4", CStr(TableCell(StagingSheet, STAGING_RECORDS_ROW, 2).Value)
+        CheckTrue "first load: loaded at", Len(CStr(TableCell(StagingSheet, STAGING_LOADED_ROW, 2).Value)) = 19
         CheckSame "first load: status", STAGING_LOADED, StagingStatus(KIND_RRAO)
-        CheckSame "first load: fingerprint", StagingFingerprint(KIND_RRAO), CStr(TableCell(ws, STAGING_MARK_ROW, 2).Value)
+        CheckSame "first load: fingerprint", StagingFingerprint(KIND_RRAO), CStr(TableCell(StagingSheet, STAGING_MARK_ROW, 2).Value)
         CheckTrue "first load: fingerprint length", Len(StagingFingerprint(KIND_RRAO)) = 16
         CheckSame "first load: row count", "4", CStr(StagedRowCount(KIND_RRAO))
         CheckTrue "first load: no edit", Not StagingHasEdits(KIND_RRAO)
         CheckSame "first load: refreshed status", STAGING_LOADED, RefreshStagingStatus(KIND_RRAO)
-        CheckSame "first load: text format", "@", CStr(TableCell(ws, FIRST_ROW, 2).NumberFormat)
-        CheckTrue "first load: below the rows", IsEmpty(TableCell(ws, FIRST_ROW + 4, 2).Value)
+        CheckSame "first load: text format", "@", CStr(TableCell(StagingSheet, FIRST_ROW, 2).NumberFormat)
+        CheckTrue "first load: below the rows", IsEmpty(TableCell(StagingSheet, FIRST_ROW + 4, 2).Value)
     'Release the object reference
-        Set ws = Nothing
+        Set StagingSheet = Nothing
 
 End Sub
 
@@ -649,7 +648,7 @@ Private Sub CheckEdits()
     Const PROC_NAME             As String = "TEST_Staging.CheckEdits"
     Const RECORD_COLUMNS        As Long = 5             'The line, then the four columns of In_RRAO
 
-    Dim ws                      As Object       'Import_RRAO
+    Dim StagingSheet            As Object       'Import_RRAO
     Dim KeptLine                As Variant      'Line number of the first record
     Dim FirstRecord             As Variant      'Cells of the first record
     Dim LastRecord              As Variant      'Cells of the fourth record
@@ -658,21 +657,21 @@ Private Sub CheckEdits()
 ' EDIT AND REFUSE
 '-------------------------------------------------------------------------------
     'Edit a cell meant to be edited: no event runs, the rows tell
-        Set ws = GetSheet(SH_IMP_RRAO)
-        TableCell(ws, FIRST_ROW + 1, 2).Value = "changed"
+        Set StagingSheet = GetSheet(SH_IMP_RRAO)
+        TableCell(StagingSheet, FIRST_ROW + 1, 2).Value = "changed"
         CheckTrue "edit: found", StagingHasEdits(KIND_RRAO)
         CheckSame "edit: status not yet refreshed", STAGING_LOADED, StagingStatus(KIND_RRAO)
     'The silent import refuses and marks the sheet
         CheckSame "edit: refused", "RESULT=REFUSED; reason=" & SH_IMP_RRAO & " has changes since its last load", _
             ImportCsv_Silent(KIND_RRAO, TestFilePath())
         CheckSame "edit: status", STAGING_EDITED, StagingStatus(KIND_RRAO)
-        CheckSame "edit: kept", "changed", CStr(TableCell(ws, FIRST_ROW + 1, 2).Value)
+        CheckSame "edit: kept", "changed", CStr(TableCell(StagingSheet, FIRST_ROW + 1, 2).Value)
 
 '-------------------------------------------------------------------------------
 ' UNDO
 '-------------------------------------------------------------------------------
     'The value of the file again: the rows are those of the load
-        TableCell(ws, FIRST_ROW + 1, 2).Value = "R2"
+        TableCell(StagingSheet, FIRST_ROW + 1, 2).Value = "R2"
         CheckTrue "undo: no edit", Not StagingHasEdits(KIND_RRAO)
         CheckSame "undo: status", STAGING_LOADED, RefreshStagingStatus(KIND_RRAO)
 
@@ -680,9 +679,9 @@ Private Sub CheckEdits()
 ' FORMULA THAT SHOWS NOTHING
 '-------------------------------------------------------------------------------
     'A formula below the last row shows no value and is still an edit
-        TableCell(ws, FIRST_ROW + 4, 3).Formula = "="""""
+        TableCell(StagingSheet, FIRST_ROW + 4, 3).Formula = "="""""
         CheckTrue "empty formula below: found", StagingHasEdits(KIND_RRAO)
-        TableCell(ws, FIRST_ROW + 4, 3).ClearContents
+        TableCell(StagingSheet, FIRST_ROW + 4, 3).ClearContents
         CheckTrue "empty formula below: cleared", Not StagingHasEdits(KIND_RRAO)
     'So is one on a sheet never loaded
         TableCell(GetSheet(SH_IMP_CURV), FIRST_ROW, 2).Formula = "="""""
@@ -694,39 +693,39 @@ Private Sub CheckEdits()
 ' WHOLE RECORDS
 '-------------------------------------------------------------------------------
     'Every cell of a record is unlocked, the line too, so that a sort moves whole records (#541)
-        CheckTrue "record: line unlocked", Not TableCell(ws, FIRST_ROW, 1).Locked
-        CheckTrue "record: value unlocked", Not TableCell(ws, FIRST_ROW, 2).Locked
-        CheckTrue "record: header locked", TableCell(ws, FIRST_ROW - 1, 1).Locked
+        CheckTrue "record: line unlocked", Not TableCell(StagingSheet, FIRST_ROW, 1).Locked
+        CheckTrue "record: value unlocked", Not TableCell(StagingSheet, FIRST_ROW, 2).Locked
+        CheckTrue "record: header locked", TableCell(StagingSheet, FIRST_ROW - 1, 1).Locked
     'A changed line number is an edit
-        KeptLine = TableCell(ws, FIRST_ROW, 1).Value
-        TableCell(ws, FIRST_ROW, 1).Value = 99
+        KeptLine = TableCell(StagingSheet, FIRST_ROW, 1).Value
+        TableCell(StagingSheet, FIRST_ROW, 1).Value = 99
         CheckTrue "record: changed line found", StagingHasEdits(KIND_RRAO)
-        TableCell(ws, FIRST_ROW, 1).Value = KeptLine
+        TableCell(StagingSheet, FIRST_ROW, 1).Value = KeptLine
         CheckTrue "record: line back", Not StagingHasEdits(KIND_RRAO)
     'Two records in another order, as a sort leaves them, are an edit
-        FirstRecord = ws.Range(TableCell(ws, FIRST_ROW, 1), TableCell(ws, FIRST_ROW, RECORD_COLUMNS)).Value2
-        LastRecord = ws.Range(TableCell(ws, FIRST_ROW + 3, 1), TableCell(ws, FIRST_ROW + 3, RECORD_COLUMNS)).Value2
-        ws.Range(TableCell(ws, FIRST_ROW, 1), TableCell(ws, FIRST_ROW, RECORD_COLUMNS)).Value = LastRecord
-        ws.Range(TableCell(ws, FIRST_ROW + 3, 1), TableCell(ws, FIRST_ROW + 3, RECORD_COLUMNS)).Value = FirstRecord
-        CheckSame "record: moved with its line", "6", CStr(TableCell(ws, FIRST_ROW, 1).Value)
+        FirstRecord = StagingSheet.Range(TableCell(StagingSheet, FIRST_ROW, 1), TableCell(StagingSheet, FIRST_ROW, RECORD_COLUMNS)).Value2
+        LastRecord = StagingSheet.Range(TableCell(StagingSheet, FIRST_ROW + 3, 1), TableCell(StagingSheet, FIRST_ROW + 3, RECORD_COLUMNS)).Value2
+        StagingSheet.Range(TableCell(StagingSheet, FIRST_ROW, 1), TableCell(StagingSheet, FIRST_ROW, RECORD_COLUMNS)).Value = LastRecord
+        StagingSheet.Range(TableCell(StagingSheet, FIRST_ROW + 3, 1), TableCell(StagingSheet, FIRST_ROW + 3, RECORD_COLUMNS)).Value = FirstRecord
+        CheckSame "record: moved with its line", "6", CStr(TableCell(StagingSheet, FIRST_ROW, 1).Value)
         CheckTrue "record: other order found", StagingHasEdits(KIND_RRAO)
-        ws.Range(TableCell(ws, FIRST_ROW, 1), TableCell(ws, FIRST_ROW, RECORD_COLUMNS)).Value = FirstRecord
-        ws.Range(TableCell(ws, FIRST_ROW + 3, 1), TableCell(ws, FIRST_ROW + 3, RECORD_COLUMNS)).Value = LastRecord
+        StagingSheet.Range(TableCell(StagingSheet, FIRST_ROW, 1), TableCell(StagingSheet, FIRST_ROW, RECORD_COLUMNS)).Value = FirstRecord
+        StagingSheet.Range(TableCell(StagingSheet, FIRST_ROW + 3, 1), TableCell(StagingSheet, FIRST_ROW + 3, RECORD_COLUMNS)).Value = LastRecord
         CheckTrue "record: order back", Not StagingHasEdits(KIND_RRAO)
 
 '-------------------------------------------------------------------------------
 ' REPLACE
 '-------------------------------------------------------------------------------
     'Edit again and replace when asked
-        TableCell(ws, FIRST_ROW + 3, 5).Value = "typed"
+        TableCell(StagingSheet, FIRST_ROW + 3, 5).Value = "typed"
         CheckSame "replace: refreshed status", STAGING_EDITED, RefreshStagingStatus(KIND_RRAO)
         CheckSame "replace: loaded", "RESULT=LOADED; records=4; findings=3", ImportCsvFile(KIND_RRAO, TestFilePath(), True)
         ClearCsvResult
-        CheckMainRows ws, "replace"
+        CheckMainRows StagingSheet, "replace"
         CheckSame "replace: status", STAGING_LOADED, StagingStatus(KIND_RRAO)
         CheckTrue "replace: no edit", Not StagingHasEdits(KIND_RRAO)
     'Release the object reference
-        Set ws = Nothing
+        Set StagingSheet = Nothing
 
 End Sub
 
@@ -778,10 +777,10 @@ Private Sub CheckRollback()
 ' DECLARE
 '-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Staging.CheckRollback"
-    Const SHOWN_FORMULA         As String = "=""R""&""2"""  'A formula that shows the loaded text R2
-    Const LINE_FORMULA          As String = "=4+1"              'A formula in the line column
+    Const SHOWN_FORMULA         As String = "=""R""&""2"""                  'A formula that shows the loaded text R2
+    Const LINE_FORMULA          As String = "=4+1"                          'A formula in the line column
 
-    Dim ws                      As Object       'Import_RRAO
+    Dim StagingSheet            As Object       'Import_RRAO
     Dim MarkBefore              As String       'Fingerprint of the rows before the failed write
     Dim KeptBefore              As String       'Fingerprint kept in the block before it
 
@@ -789,45 +788,45 @@ Private Sub CheckRollback()
 ' FAIL OVER A FORMULA AND A NUMBER
 '-------------------------------------------------------------------------------
     'A formula that shows the loaded text, and a number in place of a text
-        Set ws = GetSheet(SH_IMP_RRAO)
+        Set StagingSheet = GetSheet(SH_IMP_RRAO)
         BeginWrite
-        With TableCell(ws, FIRST_ROW + 1, 2)
+        With TableCell(StagingSheet, FIRST_ROW + 1, 2)
             .NumberFormat = "General"
             .Formula = SHOWN_FORMULA
         End With
-        With TableCell(ws, FIRST_ROW + 2, 4)
+        With TableCell(StagingSheet, FIRST_ROW + 2, 4)
             .NumberFormat = "General"
             .Value = 42
         End With
-        With TableCell(ws, FIRST_ROW + 5, 3)
+        With TableCell(StagingSheet, FIRST_ROW + 5, 3)
             .NumberFormat = "General"
             .Formula = "="""""
         End With
-        With TableCell(ws, FIRST_ROW + 3, 1)
+        With TableCell(StagingSheet, FIRST_ROW + 3, 1)
             .NumberFormat = "General"
             .Formula = LINE_FORMULA
         End With
         EndWrite
-        CheckSame "formula: shows the text", "R2", CStr(TableCell(ws, FIRST_ROW + 1, 2).Value)
+        CheckSame "formula: shows the text", "R2", CStr(TableCell(StagingSheet, FIRST_ROW + 1, 2).Value)
         CheckTrue "formula: an edit", StagingHasEdits(KIND_RRAO)
         CheckSame "formula: status", STAGING_EDITED, RefreshStagingStatus(KIND_RRAO)
     'Make a load of one record fail
         MarkBefore = StagingFingerprint(KIND_RRAO)
-        KeptBefore = CStr(TableCell(ws, STAGING_MARK_ROW, 2).Value)
+        KeptBefore = CStr(TableCell(StagingSheet, STAGING_MARK_ROW, 2).Value)
         WriteFile "Comment;GrossNotional;Category;ID" & vbLf & "note;250;EXOTIC;R9" & vbLf, vbNullString
         FailedLoad "rollback 1"
     'The rows, the formula, the number and the block are back
         CheckSame "rollback 1: fingerprint", MarkBefore, StagingFingerprint(KIND_RRAO)
-        CheckTrue "rollback 1: formula", TableCell(ws, FIRST_ROW + 1, 2).HasFormula
-        CheckSame "rollback 1: formula text", SHOWN_FORMULA, CStr(TableCell(ws, FIRST_ROW + 1, 2).Formula)
-        CheckTrue "rollback 1: number", VarType(TableCell(ws, FIRST_ROW + 2, 4).Value) <> vbString
-        CheckSame "rollback 1: number value", "42", CStr(TableCell(ws, FIRST_ROW + 2, 4).Value)
-        CheckSame "rollback 1: formula below the rows", "=""""", CStr(TableCell(ws, FIRST_ROW + 5, 3).Formula)
-        CheckSame "rollback 1: line formula", LINE_FORMULA, CStr(TableCell(ws, FIRST_ROW + 3, 1).Formula)
-        CheckSame "rollback 1: text", "1E5", CStr(TableCell(ws, FIRST_ROW, 4).Value)
-        CheckSame "rollback 1: apostrophe", "'quoted", CStr(TableCell(ws, FIRST_ROW + 1, 5).Value)
-        CheckSame "rollback 1: kept fingerprint", KeptBefore, CStr(TableCell(ws, STAGING_MARK_ROW, 2).Value)
-        CheckSame "rollback 1: records", "4", CStr(TableCell(ws, STAGING_RECORDS_ROW, 2).Value)
+        CheckTrue "rollback 1: formula", TableCell(StagingSheet, FIRST_ROW + 1, 2).HasFormula
+        CheckSame "rollback 1: formula text", SHOWN_FORMULA, CStr(TableCell(StagingSheet, FIRST_ROW + 1, 2).Formula)
+        CheckTrue "rollback 1: number", VarType(TableCell(StagingSheet, FIRST_ROW + 2, 4).Value) <> vbString
+        CheckSame "rollback 1: number value", "42", CStr(TableCell(StagingSheet, FIRST_ROW + 2, 4).Value)
+        CheckSame "rollback 1: formula below the rows", "=""""", CStr(TableCell(StagingSheet, FIRST_ROW + 5, 3).Formula)
+        CheckSame "rollback 1: line formula", LINE_FORMULA, CStr(TableCell(StagingSheet, FIRST_ROW + 3, 1).Formula)
+        CheckSame "rollback 1: text", "1E5", CStr(TableCell(StagingSheet, FIRST_ROW, 4).Value)
+        CheckSame "rollback 1: apostrophe", "'quoted", CStr(TableCell(StagingSheet, FIRST_ROW + 1, 5).Value)
+        CheckSame "rollback 1: kept fingerprint", KeptBefore, CStr(TableCell(StagingSheet, STAGING_MARK_ROW, 2).Value)
+        CheckSame "rollback 1: records", "4", CStr(TableCell(StagingSheet, STAGING_RECORDS_ROW, 2).Value)
         CheckSame "rollback 1: status", STAGING_EDITED, StagingStatus(KIND_RRAO)
         CheckSame "rollback 1: row count", "4", CStr(StagedRowCount(KIND_RRAO))
 
@@ -837,15 +836,15 @@ Private Sub CheckRollback()
     'Stage the file of one record, whose columns are in another order
         CheckSame "one record: loaded", "RESULT=LOADED; records=1; findings=0", ImportCsvFile(KIND_RRAO, TestFilePath(), True)
         ClearCsvResult
-        CheckSame "one record: line", "2", CStr(TableCell(ws, FIRST_ROW, 1).Value)
-        CheckSame "one record: ID", "R9", CStr(TableCell(ws, FIRST_ROW, 2).Value)
-        CheckSame "one record: Category", "EXOTIC", CStr(TableCell(ws, FIRST_ROW, 3).Value)
-        CheckSame "one record: GrossNotional", "250", CStr(TableCell(ws, FIRST_ROW, 4).Value)
-        CheckSame "one record: Comment", "note", CStr(TableCell(ws, FIRST_ROW, 5).Value)
-        CheckTrue "one record: formula gone", Not TableCell(ws, FIRST_ROW + 1, 2).HasFormula
-        CheckTrue "one record: formula below gone", Not TableCell(ws, FIRST_ROW + 5, 3).HasFormula
-        CheckTrue "one record: line formula gone", Not TableCell(ws, FIRST_ROW + 3, 1).HasFormula
-        CheckTrue "one record: rows below cleared", IsEmpty(TableCell(ws, FIRST_ROW + 1, 2).Value)
+        CheckSame "one record: line", "2", CStr(TableCell(StagingSheet, FIRST_ROW, 1).Value)
+        CheckSame "one record: ID", "R9", CStr(TableCell(StagingSheet, FIRST_ROW, 2).Value)
+        CheckSame "one record: Category", "EXOTIC", CStr(TableCell(StagingSheet, FIRST_ROW, 3).Value)
+        CheckSame "one record: GrossNotional", "250", CStr(TableCell(StagingSheet, FIRST_ROW, 4).Value)
+        CheckSame "one record: Comment", "note", CStr(TableCell(StagingSheet, FIRST_ROW, 5).Value)
+        CheckTrue "one record: formula gone", Not TableCell(StagingSheet, FIRST_ROW + 1, 2).HasFormula
+        CheckTrue "one record: formula below gone", Not TableCell(StagingSheet, FIRST_ROW + 5, 3).HasFormula
+        CheckTrue "one record: line formula gone", Not TableCell(StagingSheet, FIRST_ROW + 3, 1).HasFormula
+        CheckTrue "one record: rows below cleared", IsEmpty(TableCell(StagingSheet, FIRST_ROW + 1, 2).Value)
         CheckSame "one record: row count", "1", CStr(StagedRowCount(KIND_RRAO))
     'Make a load of four records fail over it
         MarkBefore = StagingFingerprint(KIND_RRAO)
@@ -853,11 +852,11 @@ Private Sub CheckRollback()
         FailedLoad "rollback 2"
         CheckSame "rollback 2: fingerprint", MarkBefore, StagingFingerprint(KIND_RRAO)
         CheckSame "rollback 2: row count", "1", CStr(StagedRowCount(KIND_RRAO))
-        CheckTrue "rollback 2: rows below cleared", IsEmpty(TableCell(ws, FIRST_ROW + 3, 5).Value)
+        CheckTrue "rollback 2: rows below cleared", IsEmpty(TableCell(StagingSheet, FIRST_ROW + 3, 5).Value)
         CheckSame "rollback 2: status", STAGING_LOADED, RefreshStagingStatus(KIND_RRAO)
-        CheckSame "rollback 2: records", "1", CStr(TableCell(ws, STAGING_RECORDS_ROW, 2).Value)
+        CheckSame "rollback 2: records", "1", CStr(TableCell(StagingSheet, STAGING_RECORDS_ROW, 2).Value)
     'Release the object reference
-        Set ws = Nothing
+        Set StagingSheet = Nothing
 
 End Sub
 
@@ -906,14 +905,14 @@ Private Sub CheckOtherFiles()
 '-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Staging.CheckOtherFiles"
 
-    Dim ws                      As Object       'Import_RRAO, Import_Delta, then Import_DRC_SEC
+    Dim StagingSheet            As Object       'Import_RRAO, Import_Delta, then Import_DRC_SEC
     Dim MarkBefore              As String       'Fingerprint of the rows before the rejected file
 
 '-------------------------------------------------------------------------------
 ' REJECTED FILE
 '-------------------------------------------------------------------------------
     'A structural finding writes nothing
-        Set ws = GetSheet(SH_IMP_RRAO)
+        Set StagingSheet = GetSheet(SH_IMP_RRAO)
         MarkBefore = StagingFingerprint(KIND_RRAO)
         WriteFile "ID;Category;GrossNotional" & vbLf & "R1;EXOTIC;5" & vbLf, vbNullString
         CheckSame "rejected", "RESULT=REJECTED; findings=1; first=CSV-HEADER-MISSING|1|0|Comment", _
@@ -928,8 +927,8 @@ Private Sub CheckOtherFiles()
         WriteFile HEADER_RRAO & vbLf, vbNullString
         CheckSame "header only", "RESULT=LOADED; records=0; findings=0", ImportCsv_Silent(KIND_RRAO, TestFilePath())
         CheckSame "header only: row count", "0", CStr(StagedRowCount(KIND_RRAO))
-        CheckSame "header only: fingerprint", vbNullString, CStr(TableCell(ws, STAGING_MARK_ROW, 2).Value)
-        CheckSame "header only: records", "0", CStr(TableCell(ws, STAGING_RECORDS_ROW, 2).Value)
+        CheckSame "header only: fingerprint", vbNullString, CStr(TableCell(StagingSheet, STAGING_MARK_ROW, 2).Value)
+        CheckSame "header only: records", "0", CStr(TableCell(StagingSheet, STAGING_RECORDS_ROW, 2).Value)
         CheckSame "header only: status", STAGING_LOADED, RefreshStagingStatus(KIND_RRAO)
 
 '-------------------------------------------------------------------------------
@@ -939,14 +938,14 @@ Private Sub CheckOtherFiles()
         WriteFile "Sensitivity;ID;RiskClass;Bucket;Qualifier;SubType;Tenor;Comment" & vbLf & _
             "-1500.25;D1;GIRR;EUR;OIS;;0.25;" & vbLf, vbNullString
         CheckSame "delta", "RESULT=LOADED; records=1; findings=0", ImportCsv_Silent("Delta", TestFilePath())
-        Set ws = GetSheet(SH_IMP_DELTA)
-        CheckSame "delta: line", "2", CStr(TableCell(ws, FIRST_ROW, 1).Value)
-        CheckSame "delta: ID", "D1", CStr(TableCell(ws, FIRST_ROW, 2).Value)
-        CheckSame "delta: Bucket", "EUR", CStr(TableCell(ws, FIRST_ROW, 4).Value)
-        CheckTrue "delta: empty SubType", IsEmpty(TableCell(ws, FIRST_ROW, 6).Value)
-        CheckSame "delta: Tenor", "0.25", CStr(TableCell(ws, FIRST_ROW, 7).Value)
-        CheckTrue "delta: Sensitivity as text", VarType(TableCell(ws, FIRST_ROW, 8).Value) = vbString
-        CheckSame "delta: Sensitivity", "-1500.25", CStr(TableCell(ws, FIRST_ROW, 8).Value)
+        Set StagingSheet = GetSheet(SH_IMP_DELTA)
+        CheckSame "delta: line", "2", CStr(TableCell(StagingSheet, FIRST_ROW, 1).Value)
+        CheckSame "delta: ID", "D1", CStr(TableCell(StagingSheet, FIRST_ROW, 2).Value)
+        CheckSame "delta: Bucket", "EUR", CStr(TableCell(StagingSheet, FIRST_ROW, 4).Value)
+        CheckTrue "delta: empty SubType", IsEmpty(TableCell(StagingSheet, FIRST_ROW, 6).Value)
+        CheckSame "delta: Tenor", "0.25", CStr(TableCell(StagingSheet, FIRST_ROW, 7).Value)
+        CheckTrue "delta: Sensitivity as text", VarType(TableCell(StagingSheet, FIRST_ROW, 8).Value) = vbString
+        CheckSame "delta: Sensitivity", "-1500.25", CStr(TableCell(StagingSheet, FIRST_ROW, 8).Value)
         CheckSame "delta: status", STAGING_LOADED, StagingStatus("Delta")
         CheckSame "delta: RRAO untouched", STAGING_LOADED, StagingStatus(KIND_RRAO)
 
@@ -958,19 +957,19 @@ Private Sub CheckOtherFiles()
         WriteFile "ID;Portfolio;Pool;Tranche;Bucket;Product;RiskWeight;CreditQuality;MarketValue;Maturity;Cash;Comment" & _
             vbLf & "S1;NCTP;Q|A;B;RMBS_EUROPE;;0.2;;-1000;0.5;Y;" & vbLf, vbNullString
         CheckSame "drc_sec", "RESULT=LOADED; records=1; findings=0", ImportCsv_Silent("DRC_SEC", TestFilePath())
-        Set ws = GetSheet(SH_IMP_DRC_SEC)
-        CheckSame "drc_sec: line", "2", CStr(TableCell(ws, FIRST_ROW, 1).Value)
-        CheckSame "drc_sec: Pool", "Q|A", CStr(TableCell(ws, FIRST_ROW, 4).Value)
-        CheckSame "drc_sec: Bucket", "RMBS_EUROPE", CStr(TableCell(ws, FIRST_ROW, 6).Value)
-        CheckTrue "drc_sec: empty Product", IsEmpty(TableCell(ws, FIRST_ROW, 7).Value)
-        CheckSame "drc_sec: RiskWeight", "0.2", CStr(TableCell(ws, FIRST_ROW, 8).Value)
-        CheckTrue "drc_sec: MarketValue as text", VarType(TableCell(ws, FIRST_ROW, 10).Value) = vbString
-        CheckSame "drc_sec: MarketValue", "-1000", CStr(TableCell(ws, FIRST_ROW, 10).Value)
-        CheckSame "drc_sec: Cash", "Y", CStr(TableCell(ws, FIRST_ROW, 12).Value)
+        Set StagingSheet = GetSheet(SH_IMP_DRC_SEC)
+        CheckSame "drc_sec: line", "2", CStr(TableCell(StagingSheet, FIRST_ROW, 1).Value)
+        CheckSame "drc_sec: Pool", "Q|A", CStr(TableCell(StagingSheet, FIRST_ROW, 4).Value)
+        CheckSame "drc_sec: Bucket", "RMBS_EUROPE", CStr(TableCell(StagingSheet, FIRST_ROW, 6).Value)
+        CheckTrue "drc_sec: empty Product", IsEmpty(TableCell(StagingSheet, FIRST_ROW, 7).Value)
+        CheckSame "drc_sec: RiskWeight", "0.2", CStr(TableCell(StagingSheet, FIRST_ROW, 8).Value)
+        CheckTrue "drc_sec: MarketValue as text", VarType(TableCell(StagingSheet, FIRST_ROW, 10).Value) = vbString
+        CheckSame "drc_sec: MarketValue", "-1000", CStr(TableCell(StagingSheet, FIRST_ROW, 10).Value)
+        CheckSame "drc_sec: Cash", "Y", CStr(TableCell(StagingSheet, FIRST_ROW, 12).Value)
         CheckSame "drc_sec: status", STAGING_LOADED, StagingStatus("DRC_SEC")
         CheckSame "drc_sec: Delta untouched", STAGING_LOADED, StagingStatus("Delta")
     'Release the object reference
-        Set ws = Nothing
+        Set StagingSheet = Nothing
 
 End Sub
 
@@ -1108,7 +1107,6 @@ Private Sub CheckFindingsText()
 
 End Sub
 
-
 '
 '-------------------------------------------------------------------------------
 '
@@ -1180,7 +1178,7 @@ Private Sub CheckValidation()
     Const HEADER_DRC            As String = "ID;Obligor;Bucket;CreditQuality;Seniority;Notional;MarketValue;Maturity;LGD;Comment"
     Const VALID_OUTCOME         As String = "RESULT=VALID; errors=0; warnings=1; rows=3"
 
-    Dim ws                      As Object       'Import_Delta
+    Dim StagingSheet            As Object       'Import_Delta
     Dim Kinds                   As Variant      'Kinds of file
     Dim KindIndex               As Long         'Kind being emptied
     Dim Kept                    As Variant      'Value of a cell before the test changes it
@@ -1194,11 +1192,11 @@ Private Sub CheckValidation()
             ClearStaging CStr(Kinds(KindIndex))
         Next KindIndex
         CheckSame "validate: nothing staged", "RESULT=REFUSED; reason=nothing is staged", ValidateStaging_Silent()
-        Set ws = GetSheet(SH_IMP_DELTA)
-        TableCell(ws, FIRST_ROW, 2).Formula = "=1+1"
+        Set StagingSheet = GetSheet(SH_IMP_DELTA)
+        TableCell(StagingSheet, FIRST_ROW, 2).Formula = "=1+1"
         CheckSame "validate: formula", "RESULT=REFUSED; reason=" & SH_IMP_DELTA & " holds a formula", _
             ValidateStaging_Silent()
-        TableCell(ws, FIRST_ROW, 2).ClearContents
+        TableCell(StagingSheet, FIRST_ROW, 2).ClearContents
 
 '-------------------------------------------------------------------------------
 ' VALID ROWS
@@ -1217,18 +1215,18 @@ Private Sub CheckValidation()
     'The warning is on the staged cell of the tenor, with its CSV line and a link to it
         CheckLogLine "validate: warning", "SBM-COM-SPOT-VERTEX", "WARN", SH_IMP_DELTA & " row 13", _
             "Commodity tenor 0 is assigned to the 0.25-year vertex (CSV line 3)", "D2", SH_IMP_DELTA & "'!I13"
-        CheckFill "validate: warning cell", ws, FIRST_ROW + 1, 7, COLOR_WARN_FILL
-        CheckFill "validate: other cell", ws, FIRST_ROW + 1, 8, COLOR_INPUT_CELL
+        CheckFill "validate: warning cell", StagingSheet, FIRST_ROW + 1, 7, COLOR_WARN_FILL
+        CheckFill "validate: other cell", StagingSheet, FIRST_ROW + 1, 8, COLOR_INPUT_CELL
 
 '-------------------------------------------------------------------------------
 ' OUT OF DATE
 '-------------------------------------------------------------------------------
     'A staged cell: every sheet with rows is out of date, and stays so when the cell is put back
-        TableCell(ws, FIRST_ROW, 8).Value = "6000000"
+        TableCell(StagingSheet, FIRST_ROW, 8).Value = "6000000"
         CheckSame "staged cell: delta", STAGING_OUT_OF_DATE, RefreshStagingStatus("Delta")
         CheckSame "staged cell: rrao", STAGING_OUT_OF_DATE, RefreshStagingStatus(KIND_RRAO)
         CheckTrue "staged cell: not current", Not StagingValidationCurrent()
-        TableCell(ws, FIRST_ROW, 8).Value = "5000000"
+        TableCell(StagingSheet, FIRST_ROW, 8).Value = "5000000"
         CheckSame "staged cell: put back", STAGING_OUT_OF_DATE, RefreshStagingStatus("Delta")
         CheckSame "staged cell: validated again", VALID_OUTCOME, ValidateStaging_Silent()
         CheckTrue "staged cell: current again", StagingValidationCurrent()
@@ -1252,14 +1250,14 @@ Private Sub CheckValidation()
 ' ERRORS
 '-------------------------------------------------------------------------------
     'A value the format refuses, and a row added by hand with a tenor the run rejects
-        TableCell(ws, FIRST_ROW, 8).Value = "1,5"
-        TableCell(ws, FIRST_ROW + 2, 2).Value = "D3"
-        TableCell(ws, FIRST_ROW + 2, 3).Value = "GIRR"
-        TableCell(ws, FIRST_ROW + 2, 4).Value = "EUR"
-        TableCell(ws, FIRST_ROW + 2, 5).Value = "ESTR"
-        TableCell(ws, FIRST_ROW + 2, 6).Value = "YIELD"
-        TableCell(ws, FIRST_ROW + 2, 7).Value = "7"
-        TableCell(ws, FIRST_ROW + 2, 8).Value = "100"
+        TableCell(StagingSheet, FIRST_ROW, 8).Value = "1,5"
+        TableCell(StagingSheet, FIRST_ROW + 2, 2).Value = "D3"
+        TableCell(StagingSheet, FIRST_ROW + 2, 3).Value = "GIRR"
+        TableCell(StagingSheet, FIRST_ROW + 2, 4).Value = "EUR"
+        TableCell(StagingSheet, FIRST_ROW + 2, 5).Value = "ESTR"
+        TableCell(StagingSheet, FIRST_ROW + 2, 6).Value = "YIELD"
+        TableCell(StagingSheet, FIRST_ROW + 2, 7).Value = "7"
+        TableCell(StagingSheet, FIRST_ROW + 2, 8).Value = "100"
         CheckSame "errors: outcome", "RESULT=INVALID; errors=2; warnings=1; rows=4; first=CSV-NUMBER|" & _
             SH_IMP_DELTA & "!J12", ValidateStaging_Silent()
         CheckSame "errors: delta status", STAGING_INVALID, StagingStatus("Delta")
@@ -1272,22 +1270,22 @@ Private Sub CheckValidation()
             SH_IMP_DELTA & "'!I14"
         CheckLogLine "errors: warning", "SBM-COM-SPOT-VERTEX", "WARN", SH_IMP_DELTA & " row 13", _
             "Commodity tenor 0 is assigned to the 0.25-year vertex (CSV line 3)", "D2", SH_IMP_DELTA & "'!I13"
-        CheckFill "errors: format cell", ws, FIRST_ROW, 8, COLOR_FAIL_FILL
-        CheckFill "errors: run cell", ws, FIRST_ROW + 2, 7, COLOR_FAIL_FILL
-        CheckFill "errors: warning cell", ws, FIRST_ROW + 1, 7, COLOR_WARN_FILL
+        CheckFill "errors: format cell", StagingSheet, FIRST_ROW, 8, COLOR_FAIL_FILL
+        CheckFill "errors: run cell", StagingSheet, FIRST_ROW + 2, 7, COLOR_FAIL_FILL
+        CheckFill "errors: warning cell", StagingSheet, FIRST_ROW + 1, 7, COLOR_WARN_FILL
     'Put the rows back: valid again, and the marks of the errors gone
-        TableCell(ws, FIRST_ROW, 8).Value = "5000000"
-        ws.Range(TableCell(ws, FIRST_ROW + 2, 1), TableCell(ws, FIRST_ROW + 2, 9)).ClearContents
+        TableCell(StagingSheet, FIRST_ROW, 8).Value = "5000000"
+        StagingSheet.Range(TableCell(StagingSheet, FIRST_ROW + 2, 1), TableCell(StagingSheet, FIRST_ROW + 2, 9)).ClearContents
         CheckSame "errors: corrected", VALID_OUTCOME, ValidateStaging_Silent()
-        CheckFill "errors: format cell unmarked", ws, FIRST_ROW, 8, COLOR_INPUT_CELL
-        CheckTrue "errors: run cell unmarked", TableCell(ws, FIRST_ROW + 2, 7).Interior.Color <> COLOR_FAIL_FILL
+        CheckFill "errors: format cell unmarked", StagingSheet, FIRST_ROW, 8, COLOR_INPUT_CELL
+        CheckTrue "errors: run cell unmarked", TableCell(StagingSheet, FIRST_ROW + 2, 7).Interior.Color <> COLOR_FAIL_FILL
 
 '-------------------------------------------------------------------------------
 ' SEVERAL ROWS AND THE PARAMETERS
 '-------------------------------------------------------------------------------
     'Two DRC rows of one obligor in two buckets: one finding about the sheet
         ClearStaging "Delta"
-        CheckSame "obligor: delta emptied", vbNullString, CStr(TableCell(ws, STAGING_MARK_ROW, STAGING_CHECK_COLUMN).Value)
+        CheckSame "obligor: delta emptied", vbNullString, CStr(TableCell(StagingSheet, STAGING_MARK_ROW, STAGING_CHECK_COLUMN).Value)
         WriteFile HEADER_DRC & vbLf & "J1;OBLIGOR_X;CORP;CQS2;SENIOR;1000;1000;1;;" & vbLf & _
             "J2;OBLIGOR_X;SOV;CQS2;SENIOR;1000;1000;1;;" & vbLf, vbNullString
         CheckSame "obligor: staged", "RESULT=LOADED; records=2; findings=0", ImportCsv_Silent("DRC", TestFilePath())
@@ -1312,7 +1310,7 @@ Private Sub CheckValidation()
         Next KindIndex
         CheckSame "validate: emptied", STAGING_EMPTY, StagingStatus(KIND_RRAO)
     'Release the object reference
-        Set ws = Nothing
+        Set StagingSheet = Nothing
 
 End Sub
 
@@ -1544,7 +1542,7 @@ Private Function SetLooked(ByVal sheetName As String, ByVal key As String, ByVal
     Const MAX_ROWS              As Long = 300       'Rows looked at
     Const MAX_COLUMNS           As Long = 8         'Columns looked at
 
-    Dim ws                      As Object       'Sheet to change
+    Dim TargetSheet             As Object       'Sheet to change
     Dim Target                  As Object       'Cell to change
     Dim RowIndex                As Long         'Row being looked at
     Dim ColumnIndex             As Long         'Column being looked at
@@ -1553,14 +1551,14 @@ Private Function SetLooked(ByVal sheetName As String, ByVal key As String, ByVal
 ' FIND THE CELL
 '-------------------------------------------------------------------------------
     'The first cell of the first data row, or the right neighbour of the key
-        Set ws = GetSheet(sheetName)
+        Set TargetSheet = GetSheet(sheetName)
         If Len(key) = 0 Then
-            Set Target = TableCell(ws, LAYOUT_FIRST_DATA_ROW, 1)
+            Set Target = TableCell(TargetSheet, LAYOUT_FIRST_DATA_ROW, 1)
         Else
             For RowIndex = 1 To MAX_ROWS
                 For ColumnIndex = 1 To MAX_COLUMNS
-                    If CStr(ws.Cells(RowIndex, ColumnIndex).Value) = key Then
-                        Set Target = ws.Cells(RowIndex, ColumnIndex + 1)
+                    If CStr(TargetSheet.Cells(RowIndex, ColumnIndex).Value) = key Then
+                        Set Target = TargetSheet.Cells(RowIndex, ColumnIndex + 1)
                         Exit For
                     End If
                 Next ColumnIndex
@@ -1582,7 +1580,7 @@ Private Function SetLooked(ByVal sheetName As String, ByVal key As String, ByVal
         End If
         EndWrite
     'Release the object references
-        Set ws = Nothing
+        Set TargetSheet = Nothing
         Set Target = Nothing
 
 End Function
@@ -1767,22 +1765,22 @@ Private Sub CheckEmptySheet(ByVal stepName As String)
 '-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Staging.CheckEmptySheet"
 
-    Dim ws                      As Object       'Import_RRAO
+    Dim StagingSheet            As Object       'Import_RRAO
 
 '-------------------------------------------------------------------------------
 ' CHECK
 '-------------------------------------------------------------------------------
     'No row, no load, EMPTY
-        Set ws = GetSheet(SH_IMP_RRAO)
+        Set StagingSheet = GetSheet(SH_IMP_RRAO)
         CheckSame stepName & ": status", STAGING_EMPTY, StagingStatus(KIND_RRAO)
         CheckSame stepName & ": rows", "0", CStr(StagedRowCount(KIND_RRAO))
-        CheckSame stepName & ": file", vbNullString, CStr(TableCell(ws, STAGING_FILE_ROW, 2).Value)
-        CheckSame stepName & ": fingerprint", vbNullString, CStr(TableCell(ws, STAGING_MARK_ROW, 2).Value)
+        CheckSame stepName & ": file", vbNullString, CStr(TableCell(StagingSheet, STAGING_FILE_ROW, 2).Value)
+        CheckSame stepName & ": fingerprint", vbNullString, CStr(TableCell(StagingSheet, STAGING_MARK_ROW, 2).Value)
         CheckTrue stepName & ": no edit", Not StagingHasEdits(KIND_RRAO)
         CheckSame stepName & ": Delta status", STAGING_EMPTY, StagingStatus("Delta")
         CheckSame stepName & ": DRC_SEC status", STAGING_EMPTY, StagingStatus("DRC_SEC")
     'Release the object reference
-        Set ws = Nothing
+        Set StagingSheet = Nothing
 
 End Sub
 
@@ -2141,7 +2139,7 @@ Private Sub CheckCommit()
     Const NO_VALIDATION         As String = "RESULT=REFUSED; reason=no current VALID validation of the staged rows"
     Const COMMITTED_OUTCOME     As String = "RESULT=COMMITTED; delta=3; vega=0; curvature=1; drc=0; drc_sec=0; rrao=2"
     Const RESULTS_NOTE          As String = "No results yet: the input sheets changed with a commit of the import; " & _
-                                            "press Run FRTB-ASA."
+        "press Run FRTB-ASA."
     Const LONG_COUNT            As Long = 202   'RRAO rows of the long file: two past the formatted rows
 
     Dim Kinds                   As Variant      'Kinds of file
@@ -2451,7 +2449,7 @@ Private Function InputSnapshot(ByVal sheetName As String) As String
     Const SNAPSHOT_ROWS         As Long = 220       'Rows read: past the formatted rows
     Const SNAPSHOT_COLUMNS      As Long = 12        'Columns read
 
-    Dim ws                      As Object       'The sheet
+    Dim InputSheet              As Object       'The sheet
     Dim Values                  As Variant      'Values of the block
     Dim Formulas                As Variant      'Formulas of the block
     Dim RowIndex                As Long         'Row being read
@@ -2462,9 +2460,9 @@ Private Function InputSnapshot(ByVal sheetName As String) As String
 ' RETURN VALUE
 '-------------------------------------------------------------------------------
     'Each cell as its type, its text and its formula
-        Set ws = GetSheet(sheetName)
-        With ws.Range(TableCell(ws, LAYOUT_FIRST_DATA_ROW, 1), _
-            TableCell(ws, LAYOUT_FIRST_DATA_ROW + SNAPSHOT_ROWS - 1, SNAPSHOT_COLUMNS))
+        Set InputSheet = GetSheet(sheetName)
+        With InputSheet.Range(TableCell(InputSheet, LAYOUT_FIRST_DATA_ROW, 1), _
+            TableCell(InputSheet, LAYOUT_FIRST_DATA_ROW + SNAPSHOT_ROWS - 1, SNAPSHOT_COLUMNS))
             Values = .Value
             Formulas = .Formula
         End With
@@ -2477,7 +2475,7 @@ Private Function InputSnapshot(ByVal sheetName As String) As String
         Next RowIndex
         InputSnapshot = Lines
     'Release the object reference
-        Set ws = Nothing
+        Set InputSheet = Nothing
 
 End Function
 
@@ -2595,18 +2593,18 @@ Private Function BucketFormats() As String
     Const PROC_NAME             As String = "TEST_Staging.BucketFormats"
     Const BUCKET_COLUMN         As Long = 3         'Bucket of In_Delta
 
-    Dim ws                      As Object       'In_Delta
+    Dim InputSheet              As Object       'In_Delta
 
 '-------------------------------------------------------------------------------
 ' RETURN VALUE
 '-------------------------------------------------------------------------------
     'The formats of the buckets of three rows
-        Set ws = GetSheet(SH_IN_DELTA)
-        BucketFormats = CStr(TableCell(ws, LAYOUT_FIRST_DATA_ROW, BUCKET_COLUMN).NumberFormat) & "|" & _
-            CStr(TableCell(ws, LAYOUT_FIRST_DATA_ROW + 1, BUCKET_COLUMN).NumberFormat) & "|" & _
-            CStr(TableCell(ws, LAYOUT_FIRST_DATA_ROW + 10, BUCKET_COLUMN).NumberFormat)
+        Set InputSheet = GetSheet(SH_IN_DELTA)
+        BucketFormats = CStr(TableCell(InputSheet, LAYOUT_FIRST_DATA_ROW, BUCKET_COLUMN).NumberFormat) & "|" & _
+            CStr(TableCell(InputSheet, LAYOUT_FIRST_DATA_ROW + 1, BUCKET_COLUMN).NumberFormat) & "|" & _
+            CStr(TableCell(InputSheet, LAYOUT_FIRST_DATA_ROW + 10, BUCKET_COLUMN).NumberFormat)
     'Release the object reference
-        Set ws = Nothing
+        Set InputSheet = Nothing
 
 End Function
 

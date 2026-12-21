@@ -67,29 +67,29 @@ Option Private Module
 '-------------------------------------------------------------------------------
 ' PUBLIC CONSTANTS
 '-------------------------------------------------------------------------------
-    Public Const DRC_INPUT_COLUMNS      As Long = 9 'Columns of In_DRC the calculation reads, from the ID to the LGD
-    Public Const DRC_OBLIGOR_COLUMNS    As Long = 6 'Obligor row: obligor, bucket, credit quality, RW, net long, net short
-    Public Const DRC_BUCKET_COLUMNS     As Long = 7 'Bucket row: bucket, net long and short, HBR, weighted long and short, DRC
-    Public Const DRC_SEC_INPUT_COLUMNS  As Long = 11 'Columns of In_DRC_SEC the calculation reads, from the ID to the cash flag
-    Public Const DRC_SEC_GROUP_COLUMNS  As Long = 10 'Group row: portfolio, pool, tranche, product, bucket, RW, net long and short, weighted, capped
-    Public Const DRC_SEC_BUCKET_COLUMNS As Long = 8 'Bucket row: portfolio, bucket, net long and short, WtS, weighted long and short, DRC
+    Public Const DRC_INPUT_COLUMNS      As Long = 9                 'Columns of In_DRC the calculation reads, from the ID to the LGD
+    Public Const DRC_OBLIGOR_COLUMNS    As Long = 6                 'Obligor row: obligor, bucket, credit quality, RW, net long, net short
+    Public Const DRC_BUCKET_COLUMNS     As Long = 7                 'Bucket row: bucket, net long and short, HBR, weighted long and short, DRC
+    Public Const DRC_SEC_INPUT_COLUMNS  As Long = 11                'Columns of In_DRC_SEC the calculation reads, from the ID to the cash flag
+    Public Const DRC_SEC_GROUP_COLUMNS  As Long = 10                'Group row: portfolio, pool, tranche, product, bucket, RW, net long and short, weighted, capped
+    Public Const DRC_SEC_BUCKET_COLUMNS As Long = 8                 'Bucket row: portfolio, bucket, net long and short, WtS, weighted long and short, DRC
     Public Const DRC_SEC_NCTP           As String = "DRC_SEC_NCTP"  'Securitizations not in the ACTP, for DrcSecTotal
     Public Const DRC_SEC_CTP            As String = "DRC_SEC_CTP"   'The ACTP, for DrcSecTotal
 
 '-------------------------------------------------------------------------------
 ' PRIVATE STATE
 '-------------------------------------------------------------------------------
-    Private mTotal          As Double   'DRC of the last run
-    Private mObligorRows()  As Variant  'Obligor rows of the last run (1 To mObligorCount, 1 To DRC_OBLIGOR_COLUMNS)
-    Private mObligorCount   As Long     'Number of obligor rows
-    Private mBucketRows()   As Variant  'Bucket rows of the last run (1 To mBucketCount, 1 To DRC_BUCKET_COLUMNS)
-    Private mBucketCount    As Long     'Number of bucket rows
-    Private mSecNctpTotal   As Double   'DRC of the securitizations not in the ACTP of the last run
-    Private mSecCtpTotal    As Double   'DRC of the ACTP of the last run
-    Private mSecGroupRows() As Variant  'Group rows of the last run (1 To mSecGroupCount, 1 To DRC_SEC_GROUP_COLUMNS)
-    Private mSecGroupCount  As Long     'Number of group rows
-    Private mSecBucketRows() As Variant 'Securitization bucket rows (1 To mSecBucketCount, 1 To DRC_SEC_BUCKET_COLUMNS)
-    Private mSecBucketCount As Long     'Number of securitization bucket rows
+    Private mTotal              As Double   'DRC of the last run
+    Private mObligorRows()      As Variant  'Obligor rows of the last run (1 To mObligorCount, 1 To DRC_OBLIGOR_COLUMNS)
+    Private mObligorCount       As Long     'Number of obligor rows
+    Private mBucketRows()       As Variant  'Bucket rows of the last run (1 To mBucketCount, 1 To DRC_BUCKET_COLUMNS)
+    Private mBucketCount        As Long     'Number of bucket rows
+    Private mSecNctpTotal       As Double   'DRC of the securitizations not in the ACTP of the last run
+    Private mSecCtpTotal        As Double   'DRC of the ACTP of the last run
+    Private mSecGroupRows()     As Variant  'Group rows of the last run (1 To mSecGroupCount, 1 To DRC_SEC_GROUP_COLUMNS)
+    Private mSecGroupCount      As Long     'Number of group rows
+    Private mSecBucketRows()    As Variant  'Securitization bucket rows (1 To mSecBucketCount, 1 To DRC_SEC_BUCKET_COLUMNS)
+    Private mSecBucketCount     As Long     'Number of securitization bucket rows
 
 Public Function DrcTotal() As Double
 

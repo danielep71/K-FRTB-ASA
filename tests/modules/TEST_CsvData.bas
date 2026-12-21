@@ -67,6 +67,7 @@ Option Explicit
     Public Const CSV_HASH_FACTOR    As Long = 31        'Factor of the checksum
     Public Const CSV_HASH_MODULUS   As Long = 1000003   'Modulus of the checksum
 
+
 '
 '-------------------------------------------------------------------------------
 '

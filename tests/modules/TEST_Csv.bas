@@ -61,8 +61,8 @@ Option Explicit
 '-------------------------------------------------------------------------------
 ' PRIVATE CONSTANTS
 '-------------------------------------------------------------------------------
-    Private Const BINARY_COMPARE    As Long = 0     'vbBinaryCompare
-    Private Const FILE_NAME         As String = "frtb-asa-csv-test.csv"   'File the cases are written to
+    Private Const BINARY_COMPARE    As Long = 0                         'vbBinaryCompare
+    Private Const FILE_NAME         As String = "frtb-asa-csv-test.csv" 'File the cases are written to
 
     'Fields of a case of TEST_CsvData.CsvCases, from the lower bound of its Array
     Private Const CASE_NAME         As Long = 0     'Name
@@ -254,7 +254,6 @@ Failed:
         Test_CsvReader_Report = "FAIL: " & Err.Description
 
 End Function
-
 
 '
 '-------------------------------------------------------------------------------
@@ -712,7 +711,6 @@ Private Sub CheckFailures()
         AssertSame "unknown kind: names the kind", CStr(True), CStr(InStr(1, Returned, "'delta'", BINARY_COMPARE) > 0)
 
 End Sub
-
 
 '
 '-------------------------------------------------------------------------------

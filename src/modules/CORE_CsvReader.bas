@@ -75,13 +75,13 @@ Option Private Module
 '-------------------------------------------------------------------------------
 ' PRIVATE CONSTANTS
 '-------------------------------------------------------------------------------
-    Private Const BINARY_COMPARE    As Long = 0     'vbBinaryCompare
-    Private Const BYTE_TAB          As Long = 9     'Tab
-    Private Const BYTE_LF           As Long = 10    'Line feed
-    Private Const BYTE_CR           As Long = 13    'Carriage return
-    Private Const BYTE_SPACE        As Long = 32    'Space; a lower character is a control character
-    Private Const BYTE_DELETE       As Long = 127   'Delete, the last control character of ASCII
-    Private Const FIRST_BLOCK       As Long = 64    'Records, findings or fields the first block holds; each further block doubles it
+    Private Const BINARY_COMPARE    As Long = 0         'vbBinaryCompare
+    Private Const BYTE_TAB          As Long = 9         'Tab
+    Private Const BYTE_LF           As Long = 10        'Line feed
+    Private Const BYTE_CR           As Long = 13        'Carriage return
+    Private Const BYTE_SPACE        As Long = 32        'Space; a lower character is a control character
+    Private Const BYTE_DELETE       As Long = 127       'Delete, the last control character of ASCII
+    Private Const FIRST_BLOCK       As Long = 64        'Records, findings or fields the first block holds; each further block doubles it
     Private Const EXPONENT_CAP      As Long = 100000    'An exponent is not read beyond this: the number is out of range long before
 
     'Type letters of CORE_CsvSchema.CsvColumnTypes
@@ -657,7 +657,6 @@ Public Sub ClearCsvResult()
         Erase mFieldEscaped
 
 End Sub
-
 
 '
 '-------------------------------------------------------------------------------
@@ -1366,7 +1365,6 @@ Public Function CsvFindingText(ByVal findingIndex As Long) As String
 
 End Function
 
-
 '
 '-------------------------------------------------------------------------------
 '
@@ -1711,7 +1709,6 @@ Private Function FindingMessage( _
         FindingMessage = Filled & Mid$(Template, ReadFrom)
 
 End Function
-
 
 '
 '-------------------------------------------------------------------------------
@@ -2778,7 +2775,6 @@ Private Function DecodeField( _
         DecodeField = Decoded
 
 End Function
-
 
 '
 '-------------------------------------------------------------------------------

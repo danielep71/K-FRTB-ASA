@@ -148,6 +148,7 @@ Option Explicit
     Private Const PRESS_REDRAW_SECONDS  As Double = 0.08    'Wait after the release, so the button is drawn back
     Private Const MESSAGE_DELAY_SECONDS As Double = 0.25    'Idle time before the end message: Excel draws the button back
     Private Const SECONDS_PER_DAY       As Double = 86400   'Seconds in a day, for a time of Application.OnTime
+    Private Const BINARY_COMPARE        As Long = 0         'vbBinaryCompare: the outcome texts match exactly
 
 '-------------------------------------------------------------------------------
 ' PRIVATE STATE
@@ -1781,8 +1782,8 @@ Public Sub ValidateInputs()
     'Validate the inputs and report the counts
         If ExecuteValidation() Then
             MsgBox "Validation complete; nothing was calculated." & vbCrLf & _
-                   "Errors: " & LogErrorCount() & "   Warnings: " & LogWarningCount() & vbCrLf & _
-                   "See the Log sheet.", vbInformation, APP_NAME
+                "Errors: " & LogErrorCount() & "   Warnings: " & LogWarningCount() & vbCrLf & _
+                "See the Log sheet.", vbInformation, APP_NAME
         Else
             MsgBox "Validation failed: " & mLastValidation, vbCritical, APP_NAME
         End If
@@ -3318,7 +3319,7 @@ Public Sub WriteCsvTemplateAsked(ByVal kind As String)
             MsgBox "The blank " & kind & " CSV template was saved as " & CStr(Picked) & ".", _
                 vbInformation, APP_NAME
         Else
-            MsgBox "The template was not saved: " & Mid$(Outcome, InStr(1, Outcome, "error=") + 6), _
+            MsgBox "The template was not saved: " & Mid$(Outcome, InStr(1, Outcome, "error=", BINARY_COMPARE) + 6), _
                 vbCritical, APP_NAME
         End If
 
@@ -3451,7 +3452,7 @@ Public Sub ValidateStaging()
                 vbCrLf & "First: " & OutcomeField(Outcome, "first") & vbCrLf & "See the Log sheet.", _
                 vbExclamation, APP_NAME
         Else
-            MsgBox "The staged rows were not validated: " & Mid$(Outcome, InStr(1, Outcome, "=") + 1), _
+            MsgBox "The staged rows were not validated: " & Mid$(Outcome, InStr(1, Outcome, "=", BINARY_COMPARE) + 1), _
                 vbCritical, APP_NAME
         End If
 
@@ -3753,7 +3754,7 @@ Public Sub CommitStaging()
                     "The input sheets are as they were.", vbCritical, APP_NAME
             End If
         Else
-            MsgBox "Nothing was committed: " & Mid$(Outcome, InStr(1, Outcome, "=") + 1), vbExclamation, APP_NAME
+            MsgBox "Nothing was committed: " & Mid$(Outcome, InStr(1, Outcome, "=", BINARY_COMPARE) + 1), vbExclamation, APP_NAME
         End If
 
 '-------------------------------------------------------------------------------
@@ -3833,7 +3834,7 @@ Private Function ExecuteStagingCommit() As String
     Const PROC_NAME             As String = "M_Main.ExecuteStagingCommit"
     Const RESULT_COMMITTED      As String = "RESULT=COMMITTED"  'Start of the outcome of a commit
     Const RESULTS_NOTE          As String = "No results yet: the input sheets changed with a commit of the import; " & _
-                                            "press Run FRTB-ASA."    'Note on Results after a commit
+        "press Run FRTB-ASA."    'Note on Results after a commit
 
     Dim SavedScreen             As Boolean       'ScreenUpdating before the commit
     Dim SavedCalculation        As Long          'Calculation mode before the commit
@@ -5412,7 +5413,7 @@ Public Sub OutputSheetShown(ByVal sheetName As String)
 '     Name of the sheet just shown
 '
 ' RETURNS
-'   None
+'   Nothing
 '
 ' BEHAVIOR
 '   For Results, Out_Summary and Cover, whose status reads the state on Out_Summary
@@ -5475,7 +5476,7 @@ Public Sub WorkbookOpened()
 '   None
 '
 ' RETURNS
-'   None
+'   Nothing
 '
 ' BEHAVIOR
 '   Keeps the Saved flag, activates Cover (Home in a workbook without it), sets the name
@@ -5539,7 +5540,7 @@ Public Sub WorkbookSaving()
 '   None
 '
 ' RETURNS
-'   None
+'   Nothing
 '
 ' ERROR POLICY
 '   Does not raise: an event handler must not stop the save.
@@ -5580,7 +5581,7 @@ Public Sub WorkbookSaved(ByVal success As Boolean)
 '     True when the save succeeded
 '
 ' RETURNS
-'   None
+'   Nothing
 '
 ' BEHAVIOR
 '   Sets the name to TRUE and, after a save that succeeded, sets the Saved flag again, so

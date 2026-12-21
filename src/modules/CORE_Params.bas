@@ -79,6 +79,7 @@ Option Private Module
     Private Const PARAMETERS_AS_DELIVERED   As String = "AS DELIVERED"  'Every compared value as delivered
     Private Const PARAMETERS_MODIFIED       As String = "MODIFIED"      'A key or row differs from the delivered table
     Private Const PARAMETERS_NOT_COMPARED   As String = "NOT COMPARED"  'A table has no delivered copy
+    Private Const BINARY_COMPARE            As Long = 0                 'vbBinaryCompare: the codes match exactly
 
 '-------------------------------------------------------------------------------
 ' PRIVATE STATE
@@ -167,18 +168,18 @@ Option Private Module
     Private mCsrSecOtherAdded   As Boolean      'True when an OTHER bucket is added outside the square root (OTHER_ADDED)
 
     'CSR securitization included in the ACTP
-    Private mCsrCtpN            As Long         'Number of rows of CSR_SEC_CTP_BUCKETS
-    Private mCsrCtpIdx          As Collection   'Row of each bucket, keyed by bucket label
-    Private mCsrCtpLabel()      As String       'Bucket label of each row
-    Private mCsrCtpRating()     As String       'Rating group of each row
-    Private mCsrCtpGroup()      As String       'Sector group of each row, a group of CSR_GAMMA_SECTOR
-    Private mCsrCtpType()       As String       'Type of each row: NAME or OTHER
-    Private mCsrCtpRW()         As Double       'Risk weight of each row
-    Private mCsrCtpRhoName      As Double       'Name correlation (RHO_NAME)
-    Private mCsrCtpRhoTenor     As Double       'Tenor correlation (RHO_TENOR)
-    Private mCsrCtpRhoBasis     As Double       'Basis correlation (RHO_BASIS)
-    Private mCsrCtpRatingIdx    As Collection   'Row of each rating group in the rating matrix
-    Private mCsrCtpRatingGamma() As Double      'Rating factor matrix
+    Private mCsrCtpN                As Long         'Number of rows of CSR_SEC_CTP_BUCKETS
+    Private mCsrCtpIdx              As Collection   'Row of each bucket, keyed by bucket label
+    Private mCsrCtpLabel()          As String       'Bucket label of each row
+    Private mCsrCtpRating()         As String       'Rating group of each row
+    Private mCsrCtpGroup()          As String       'Sector group of each row, a group of CSR_GAMMA_SECTOR
+    Private mCsrCtpType()           As String       'Type of each row: NAME or OTHER
+    Private mCsrCtpRW()             As Double       'Risk weight of each row
+    Private mCsrCtpRhoName          As Double       'Name correlation (RHO_NAME)
+    Private mCsrCtpRhoTenor         As Double       'Tenor correlation (RHO_TENOR)
+    Private mCsrCtpRhoBasis         As Double       'Basis correlation (RHO_BASIS)
+    Private mCsrCtpRatingIdx        As Collection   'Row of each rating group in the rating matrix
+    Private mCsrCtpRatingGamma()    As Double       'Rating factor matrix
 
     'Equity
     Private mEqN            As Long     'Highest equity bucket number
@@ -226,10 +227,10 @@ Option Private Module
     Private mDrcEquityAnyMat    As Boolean      'True when a cash equity may take any maturity (EQUITY_ANY_MATURITY)
 
     'DRC of the securitizations
-    Private mDrcSecRwFactor     As Double       'Factor of the non-trading book risk weight (RW_FACTOR)
-    Private mDrcSecNegFactor    As Double       'Factor of a negative ACTP bucket (ACTP_NEGATIVE_FACTOR)
-    Private mDrcSecBuckets      As Collection   'Position of each bucket not in the ACTP, keyed by bucket name
-    Private mDrcSecBucketNames() As String      'Bucket names in table order
+    Private mDrcSecRwFactor         As Double       'Factor of the non-trading book risk weight (RW_FACTOR)
+    Private mDrcSecNegFactor        As Double       'Factor of a negative ACTP bucket (ACTP_NEGATIVE_FACTOR)
+    Private mDrcSecBuckets          As Collection   'Position of each bucket not in the ACTP, keyed by bucket name
+    Private mDrcSecBucketNames()    As String       'Bucket names in table order
 
     'RRAO
     Private mRraoRW     As Collection   'Risk weight by category
@@ -1143,6 +1144,8 @@ Private Function SameParameterValue(ByVal deliveredValue As Variant, ByVal curre
                         Flag = "TRUE"
                     Case "FALSE", "NO", "N", "0"
                         Flag = "FALSE"
+                    Case Else
+                        'Any other text is neither flag: Flag stays empty and the values differ
                 End Select
             End If
             SameParameterValue = (Flag = IIf(CBool(deliveredValue), "TRUE", "FALSE"))
@@ -2844,7 +2847,7 @@ Private Sub LoadFx(ByRef tables As Variant)
         End If
         For RowIndex = 1 To RowCount
             PairText = ToText(TableData(RowIndex, 1))
-            SlashAt = InStr(PairText, "/")
+            SlashAt = InStr(1, PairText, "/", BINARY_COMPARE)
             CcyA = vbNullString
             CcyB = vbNullString
             If SlashAt > 0 Then
@@ -2892,7 +2895,7 @@ Private Sub LoadFx(ByRef tables As Variant)
         TableData = ParameterTable(tables, SH_P_FX, "FX_SPECIFIED_PAIRS", RowCount, ColumnCount)
         For RowIndex = 1 To RowCount
             PairText = ToText(TableData(RowIndex, 1))
-            SlashAt = InStr(PairText, "/")
+            SlashAt = InStr(1, PairText, "/", BINARY_COMPARE)
             If SlashAt > 0 Then
                 RequireCurrency Trim$(Left$(PairText, SlashAt - 1)), "LoadFx", "FX_SPECIFIED_PAIRS", SH_P_FX, RowIndex
                 RequireCurrency Trim$(Mid$(PairText, SlashAt + 1)), "LoadFx", "FX_SPECIFIED_PAIRS", SH_P_FX, RowIndex

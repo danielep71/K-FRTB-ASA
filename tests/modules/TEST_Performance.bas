@@ -515,7 +515,7 @@ Private Function CopySheetRows(ByVal ws As Object, ByVal copies As Long) As Long
     'Write them in one call
         ws.Range(ws.Cells(LAYOUT_FIRST_DATA_ROW, LAYOUT_FIRST_COL), _
             ws.Cells(LAYOUT_FIRST_DATA_ROW + SampleRows * copies - 1, _
-                LAYOUT_FIRST_COL + ColumnCount - 1)).Value = Copied
+            LAYOUT_FIRST_COL + ColumnCount - 1)).Value = Copied
         CopySheetRows = SampleRows * copies
 
 End Function

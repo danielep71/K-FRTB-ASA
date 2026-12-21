@@ -91,7 +91,7 @@ Option Explicit
     Private Const SH_ACCEPTANCE         As String = "Acceptance"        'Name of the report sheet
 
     Private Const CLEARED_NOTE          As String = "No results yet: press Run FRTB-ASA."    'Note an output sheet shows after Clear outputs
-    Private Const FAILED_NOTE           As String = "Run failed (see the Log sheet): "      'Start of the alert Results shows after a failed run
+    Private Const FAILED_NOTE           As String = "Run failed (see the Log sheet): "       'Start of the alert Results shows after a failed run
 
     Private Const AMOUNT_TOLERANCE      As Double = 0.01    'Out_Summary amounts, in currency units
     Private Const TEXT_COMPARE          As Long = 1         'vbTextCompare

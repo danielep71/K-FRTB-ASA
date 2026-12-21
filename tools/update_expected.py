@@ -58,8 +58,8 @@ def generated_block(items: Sequence[tuple[str, float]], newline: str) -> str:
     lines = [BEGIN]
     for i, (name, value) in enumerate(items):
         catalogue = ", ".join(f'"{text}"' for text in test_catalogue.describe(name))
-        lines.append(f'    PutRow ws, r + {i}, Array("{name}", {vba_literal(value)}, Empty, Empty, Empty, {catalogue})')
-    lines.append(f"    WriteExpectedRows = {len(items)}")
+        lines.append(f'        PutRow ws, r + {i}, Array("{name}", {vba_literal(value)}, Empty, Empty, Empty, {catalogue})')
+    lines.append(f"        WriteExpectedRows = {len(items)}")
     lines.append(END)
     return newline.join(lines)
 

@@ -55,15 +55,16 @@ Option Private Module
 '-------------------------------------------------------------------------------
 ' PUBLIC CONSTANTS
 '-------------------------------------------------------------------------------
-    Public Const CSV_MAX_BYTES          As Long = 67108864    'Largest file, in bytes
-    Public Const CSV_MAX_RECORDS        As Long = 100000      'Most records after the header
-    Public Const CSV_MAX_TEXT_LENGTH    As Long = 500         'Longest value, in UTF-16 code units
-    Public Const CSV_MAX_DIGITS         As Long = 15          'Most significant digits of a number
-    Public Const CSV_DELIMITER          As String = ";"       'Between two fields
-    Public Const CSV_QUOTE              As String = """"      'Around a quoted field
-    Public Const CSV_FORMULA_PREFIXES   As String = "=+-@"    'First characters a text cannot have
-    Public Const CSV_LIST_SEPARATOR     As String = "|"       'Between the items of a list of this module
-    Public Const CSV_KINDS              As String = "Delta|Vega|Curvature|DRC|DRC_SEC|RRAO"    'Kinds of file, in the order of the workbook
+    Public Const CSV_MAX_BYTES          As Long = 67108864                                  'Largest file, in bytes
+    Public Const CSV_MAX_RECORDS        As Long = 100000                                    'Most records after the header
+    Public Const CSV_MAX_TEXT_LENGTH    As Long = 500                                       'Longest value, in UTF-16 code units
+    Public Const CSV_MAX_DIGITS         As Long = 15                                        'Most significant digits of a number
+    Public Const CSV_DELIMITER          As String = ";"                                     'Between two fields
+    Public Const CSV_QUOTE              As String = """"                                    'Around a quoted field
+    Public Const CSV_FORMULA_PREFIXES   As String = "=+-@"                                  'First characters a text cannot have
+    Public Const CSV_LIST_SEPARATOR     As String = "|"                                     'Between the items of a list of this module
+    Public Const CSV_KINDS              As String = "Delta|Vega|Curvature|DRC|DRC_SEC|RRAO" 'Kinds of file, in the order of the workbook
+
 
 '
 '-------------------------------------------------------------------------------

@@ -184,7 +184,7 @@ Public Sub Test_RunRegression()
             ShowMessageLater "Regression test PASSED (" & TotalCount & " items).", vbInformation
         Else
             ShowMessageLater "Regression test FAILED: " & FailureCount & " of " & TotalCount & " items differ." & vbCrLf & _
-                   "See the " & SH_TEST & " sheet.", vbCritical
+                "See the " & SH_TEST & " sheet.", vbCritical
         End If
 
 End Sub
@@ -582,7 +582,7 @@ Private Function ActualValue(ByVal item As String) As Variant
             Do While Not IsBlank(TableCell(OutputSheet, RowIndex, 1).Value)
                 If CStr(TableCell(OutputSheet, RowIndex, 1).Value) = KeyParts(0) And _
                     CStr(TableCell(OutputSheet, RowIndex, 2).Value) = KeyParts(1) _
-                   And CStr(TableCell(OutputSheet, RowIndex, 3).Value) = KeyParts(2) Then
+                    And CStr(TableCell(OutputSheet, RowIndex, 3).Value) = KeyParts(2) Then
                     ActualValue = TableCell(OutputSheet, RowIndex, 4).Value
                     Exit Function
                 End If
