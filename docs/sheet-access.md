@@ -66,7 +66,7 @@ None of its 7 procedures reaches a worksheet.
 
 ### CORE_Util
 
-None of its 40 procedures reaches a worksheet.
+None of its 42 procedures reaches a worksheet.
 
 ## Other modules
 

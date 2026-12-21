@@ -125,15 +125,24 @@ def same(a: Any, b: Any) -> bool:
     return bool(close(a, b))
 
 
+def figures(result: dict[str, Any]) -> dict[str, Any]:
+    """The result without its completeness, which counts the rows left out (#640)."""
+    return {key: value for key, value in result.items() if key != "completeness"}
+
+
 @pytest.mark.parametrize("item", rejections(), ids=case_id)
 def test_reference_follows_each_rule(item):
     sheet, rule, case = item
     result = reference_result(sheet, case["rows"])
+    empty = figures(reference_result())
     if rule["effect"] == contracts.KEPT:
-        assert same(result, reference_result(sheet, case["equivalent"]))
-        assert not same(result, reference_result()), "the equivalent rows add nothing either"
+        equivalent = reference_result(sheet, case["equivalent"])
+        assert same(figures(result), figures(equivalent))
+        assert not same(figures(result), empty), "the equivalent rows add nothing either"
+        assert result["completeness"] == equivalent["completeness"]
     else:
-        assert same(result, reference_result()), "the reference used a row the rule rejects"
+        assert same(figures(result), empty), "the reference used a row the rule rejects"
+        assert result["completeness"]["RESULT_STATUS"] == "INCOMPLETE" and result["completeness"]["REJECTED_ROWS"] > 0
 
 
 @pytest.mark.parametrize("sheet, accepted", [(sheet["sheet"], accepted) for sheet in DATA["inputs"]
@@ -142,7 +151,8 @@ def test_reference_follows_each_rule(item):
 def test_reference_reads_an_accepted_row_as_its_equivalent(sheet, accepted):
     result = reference_result(sheet, accepted["rows"])
     assert same(result, reference_result(sheet, accepted["equivalent"]))
-    assert not same(result, reference_result()), "the rows add nothing"
+    assert not same(figures(result), figures(reference_result())), "the rows add nothing"
+    assert result["completeness"] == {"RESULT_STATUS": "COMPLETE", "REJECTED_ROWS": 0}
 
 
 # --------------------------------------------------------------------------
@@ -521,7 +531,10 @@ def test_out_summary_has_the_items_of_the_contract(lo_default_run):
         assert isinstance(row[1], str if item["type"] in ("code", "text") else (int, float)), item["key"]
     result = ref.run(ref.params_from_workbook(lo_default_run), ref.inputs_from_workbook(lo_default_run))
     assert list(result["summary"]) == [item["key"] for item in items
-                                       if item["key"] not in ("ERRORS", "WARNINGS", "PARAMETERS", "LAST_RUN")]
+                                       if item["key"] not in ("ERRORS", "WARNINGS", "PARAMETERS", "LAST_RUN",
+                                                              "RESULT_STATUS", "REJECTED_ROWS")]
+    # The completeness of the results is that of the rows the reference leaves out (#640)
+    assert {key: dict(row[:2] for row in rows)[key] for key in result["completeness"]} == result["completeness"]
     # The status of the parameters is that of the comparison with the delivered values (#534)
     assert dict(row[:2] for row in rows)["PARAMETERS"] == ref.parameter_findings(lo_default_run)[0]
 

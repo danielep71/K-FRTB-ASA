@@ -6107,6 +6107,18 @@
               "type": "text",
               "unit": "",
               "meaning": "The date and time of the run, as the text `yyyy-mm-dd hh:mm:ss`, which `Cover` shows (#611)"
+            },
+            {
+              "key": "RESULT_STATUS",
+              "type": "code",
+              "unit": "",
+              "meaning": "`INCOMPLETE` when the run rejected at least one input row, otherwise `COMPLETE`; `Cover` and `Results` then show a warning that the capital requirements may be understated (#640)"
+            },
+            {
+              "key": "REJECTED_ROWS",
+              "type": "number",
+              "unit": "Rows",
+              "meaning": "The input rows the run left out: each row skipped with an `ERROR` on `Log`, and each position of an obligor or a securitization split across buckets (#640)"
             }
           ]
         }

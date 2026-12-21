@@ -70,6 +70,10 @@ def reconcile(wb):  # noqa: C901 -- one pass over every output table of the engi
                 problems.append(f"summary {key}: vba={summary.get(key)} ref={value}")
         elif not close(summary.get(key), value):
             problems.append(f"summary {key}: vba={summary.get(key)} ref={value}")
+    # #640: the rows left out of the run mark the results incomplete
+    for key, value in res["completeness"].items():
+        if summary.get(key) != value:
+            problems.append(f"summary {key}: vba={summary.get(key)} ref={value}")
 
     drc_rows = sheet_rows(wb, "Out_DRC")
     vba_obl = {r[0]: r[1:6] for r in drc_rows}
@@ -441,6 +445,11 @@ def test_variant_run_logs_every_invalid_row(lo_variant_run):
     assert [r[5] for r in warnings if r[5].startswith("PARAM-")] == ["PARAM-MODIFIED"]
     drc = {r[0]: r for r in sheet_rows(lo_variant_run, "Out_DRC")}
     assert "BANK_B" not in drc and drc["BANK_A"][2] == "CQS3"
+    # #640: every row skipped with an ERROR and each position of BANK_B are left out of the run
+    skipped = sum(r[2].endswith("; row skipped") for r in errors)
+    bank_b = sum(r[1] == "BANK_B" for r in sheet_rows(lo_variant_run, "In_DRC"))
+    summary = {r[0]: r[1] for r in sheet_rows(lo_variant_run, "Out_Summary")}
+    assert bank_b > 1 and (summary["RESULT_STATUS"], summary["REJECTED_ROWS"]) == ("INCOMPLETE", skipped + bank_b)
 
 
 def test_variant_run_applies_discretions(lo_variant_run, lo_default_run):
@@ -827,6 +836,8 @@ def test_drc_securitizations_reconcile_and_log_every_rejected_row(lo_default_pat
     assert buckets[("NCTP", "OTHER_WHOLESALE_ASIA")][5] == 0
     summary = {r[0]: r[1] for r in sheet_rows(result, "Out_Summary")}
     assert summary["DRC"] == pytest.approx(summary["DRC_NONSEC"] + summary["DRC_SEC_NCTP"] + summary["DRC_SEC_CTP"])
+    # #640: twelve rows rejected one by one and the two positions of the split group S5 and S6
+    assert (summary["RESULT_STATUS"], summary["REJECTED_ROWS"]) == ("INCOMPLETE", 14)
 
 
 def test_drc_cash_equity_takes_any_maturity_with_the_parameter(lo_default_path, tmp_path):
@@ -991,7 +1002,11 @@ def test_aggregation_multipliers_on_the_sample(lo_default_run):
     summary = {r[0]: r[1] for r in sheet_rows(lo_default_run, "Out_Summary")}
     assert list(summary) == ["SBM_LOW", "SBM_MEDIUM", "SBM_HIGH", "SBM_SCENARIO", "SBM", "SBM_AFTER_MULTIPLIER",
                              "DRC_NONSEC", "DRC_SEC_NCTP", "DRC_SEC_CTP", "DRC", "RRAO_BEFORE_MULTIPLIER", "RRAO",
-                             "TOTAL_BEFORE_MULTIPLIER", "TOTAL", "ERRORS", "WARNINGS", "PARAMETERS", "LAST_RUN"]
+                             "TOTAL_BEFORE_MULTIPLIER", "TOTAL", "ERRORS", "WARNINGS", "PARAMETERS", "LAST_RUN",
+                             "RESULT_STATUS", "REJECTED_ROWS"]
+    # No row of the sample is rejected, so the results are complete and Results shows no warning (#640)
+    assert (summary["RESULT_STATUS"], summary["REJECTED_ROWS"]) == ("COMPLETE", 0)
+    assert lo_default_run["Results"]["C4"].value in (None, "")
     # The time of the run is text, so that no host turns it into a date (#611)
     assert re.fullmatch(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}", summary["LAST_RUN"])
     # The template carries the delivered parameters (#534)
@@ -1269,6 +1284,9 @@ def test_undefined_vega_and_curvature_sub_types_are_rejected(lo_default_run, lo_
         return {r[0]: r[1] for r in sheet_rows(book, "Out_Summary")}
     after, before = summary(result), summary(lo_default_run)
     assert after.pop("ERRORS") == 9 and before.pop("ERRORS") == 0
+    # The nine rows are left out, so the results are incomplete (#640)
+    assert (after.pop("RESULT_STATUS"), after.pop("REJECTED_ROWS")) == ("INCOMPLETE", 9)
+    assert (before.pop("RESULT_STATUS"), before.pop("REJECTED_ROWS")) == ("COMPLETE", 0)
     # The time of each run is its own (#611)
     assert after.pop("LAST_RUN") >= before.pop("LAST_RUN")
     # The first run computed sqrt(2) and this one reads it from the saved book, which holds 15
@@ -1486,6 +1504,8 @@ def test_writing_the_state_of_the_outputs_calculates_the_cover():
     body = source[source.index("Public Sub WriteOutputsState"):]
     body = body[:body.index("End Sub")]
     assert body.index("Next SheetIndex") < body.index("GetSheet(SH_COVER).Calculate")
+    # Results too, whose warning of incomplete results reads Out_Summary (#640)
+    assert body.index("Next SheetIndex") < body.index("GetSheet(SH_RESULTS).Calculate")
     # The user flow of the Excel check reads Cover with manual calculation, and no
     # calculation of the application hides a cover left behind
     flow = (Path(__file__).resolve().parents[1] / "tests" / "modules" / "TEST_Acceptance.bas").read_text("cp1252")

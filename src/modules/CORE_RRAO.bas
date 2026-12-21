@@ -4,9 +4,9 @@ Option Explicit
 Option Private Module
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' MODULE: CORE_RRAO
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Calculates the residual risk add-on (RRAO): the gross notional of each row of
 '   In_RRAO times the risk weight and the multiplier of its residual risk category,
@@ -27,7 +27,7 @@ Option Private Module
 '   totals of the last run: the add-on, and the add-on before the multipliers.
 '
 ' ERROR POLICY
-'   Invalid rows are logged as ERROR and skipped.
+'   Invalid rows are logged as ERROR, skipped and counted as rejected.
 '
 ' DEPENDENCIES
 '   CORE_Config, CORE_Util, CORE_Params (the parameters must be loaded).
@@ -53,8 +53,8 @@ Option Private Module
 '   Owns the two totals of the last run. Logs rejected rows.
 '
 ' UPDATED
-'   2026-12-13
-'------------------------------------------------------------------------------
+'   2026-12-21
+'-------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' PUBLIC CONSTANTS
@@ -155,9 +155,9 @@ End Function
 Public Sub RunRRAO(ByRef inputRows As Variant, ByVal rowCount As Long)
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                              CALCULATE THE RRAO
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Calculates the RRAO of the rows of In_RRAO and stores the total, with and without
 '   the multipliers of the categories.
@@ -183,6 +183,7 @@ Public Sub RunRRAO(ByRef inputRows As Variant, ByVal rowCount As Long)
 '     - an unknown category is logged as ERROR and skipped
 '     - a gross notional that is not a number is logged as ERROR and skipped
 '     - a negative gross notional is logged as ERROR and skipped
+'     - a skipped row is counted with CountRejectedRows (#640)
 '     - otherwise the risk weight of the category times the gross notional is
 '       added to the total before the multipliers, and the same amount times the
 '       multiplier of the category to the total
@@ -193,20 +194,23 @@ Public Sub RunRRAO(ByRef inputRows As Variant, ByVal rowCount As Long)
 '   Does not raise for a bad row.
 '
 ' DEPENDENCIES
-'   IsNumber, ToText, ToDouble, RowId, LogMessage (CORE_Util); RraoRiskWeight,
-'   RraoMultiplier (CORE_Params).
+'   IsNumber, ToText, ToDouble, RowId, LogMessage, CountRejectedRows (CORE_Util);
+'   RraoRiskWeight, RraoMultiplier (CORE_Params).
 '
 ' NOTES
 '   The parameters must be loaded before the call. The procedure does not reach a
 '   worksheet (#475).
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
-'   2026-12-13
-'------------------------------------------------------------------------------
+'   2026-12-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_RRAO.RunRRAO"
 
     Dim Index                   As Long         'Row of inputRows being read
@@ -218,16 +222,16 @@ Public Sub RunRRAO(ByRef inputRows As Variant, ByVal rowCount As Long)
     Dim Calculated              As Double       'Gross notional of the row times the risk weight
     Dim Found                   As Boolean      'True when the category is defined
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Start the totals at zero
         mTotal = 0#
         mGross = 0#
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SUM ROWS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Walk the rows
         For Index = 1 To rowCount
             'Name the row for the Log by its sheet row and its ID
@@ -241,12 +245,15 @@ Public Sub RunRRAO(ByRef inputRows As Variant, ByVal rowCount As Long)
             If Not Found Then
                 LogMessage "ERROR", Source, "Unknown RRAO category '" & Category & "'; row skipped", _
                     findingReference:=Reference, findingCode:="RRAO-CATEGORY-UNKNOWN", findingField:="Category"
+                CountRejectedRows 1
             ElseIf Not IsNumber(inputRows(Index, 3)) Then
                 LogMessage "ERROR", Source, "Gross notional is not numeric; row skipped", _
                     findingReference:=Reference, findingCode:="RRAO-NOTIONAL-NOT-NUMERIC", findingField:="GrossNotional"
+                CountRejectedRows 1
             ElseIf ToDouble(inputRows(Index, 3), 0#) < 0# Then
                 LogMessage "ERROR", Source, "Gross notional must be non-negative; row skipped", _
                     findingReference:=Reference, findingCode:="RRAO-NOTIONAL-NEGATIVE", findingField:="GrossNotional"
+                CountRejectedRows 1
             Else
                 Calculated = RiskWeight * ToDouble(inputRows(Index, 3), 0#)
                 mGross = mGross + Calculated
