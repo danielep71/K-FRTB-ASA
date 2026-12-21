@@ -871,7 +871,9 @@ Private Sub NoteMappedCode( _
 '   KeyIndex, AddKey (CORE_Util); RC_GIRR (CORE_Config).
 '
 ' NOTES
-'   The list holds a few codes, so it grows by one entry at a time.
+'   The list holds a few codes, so it grows by one entry at a time. A new
+'   entry is cleared field by field: ReDim Preserve keeps the values of an
+'   earlier run or validation in the same session.
 '
 ' AUTHOR
 '   Daniele Penza
@@ -892,7 +894,7 @@ Private Sub NoteMappedCode( _
 '-------------------------------------------------------------------------------
 ' FIND THE CODE
 '-------------------------------------------------------------------------------
-    'Add the code to the list the first time it is seen
+    'Add the code to the list the first time it is seen, with no rows yet
         CodeIndex = KeyIndex(mMapCodes, code)
         If CodeIndex = 0 Then
             mMapCodeN = mMapCodeN + 1
@@ -904,6 +906,9 @@ Private Sub NoteMappedCode( _
             ReDim Preserve mMapGirr(1 To CodeIndex)
             mMapCode(CodeIndex) = code
             mMapTo(CodeIndex) = ccy
+            mMapRows(CodeIndex) = 0
+            mMapSheets(CodeIndex) = vbNullString
+            mMapGirr(CodeIndex) = False
             AddKey mMapCodes, code, CodeIndex
         End If
 

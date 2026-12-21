@@ -640,7 +640,8 @@ def test_currency_map_reads_offshore_codes_and_skips_metals(lo_default_path, tmp
     # #640: CURRENCY_MAP on P_General reads CNH as CNY in GIRR and FX (CRR Article 325q(4)), the
     # GIRR curves keeping their qualifier, and skips a precious metal named as a GIRR or FX
     # bucket, which belongs to commodity bucket 7 (CRR Article 325as, Table 9). CNH added to
-    # CURRENCIES as well gets a warning, and the map prevails.
+    # CURRENCIES as well gets a warning, and the map prevails. Validate inputs runs first, so the
+    # run must count its mapped rows afresh.
     rows = {
         "In_Delta": [["M1", "GIRR", "CNH", "CNH_OIS", "YIELD", 5, 1_000_000],
                      ["M2", "GIRR", "CNY", "CNY_REPO", "YIELD", 5, 500_000],
@@ -655,7 +656,8 @@ def test_currency_map_reads_offshore_codes_and_skips_metals(lo_default_path, tmp
     def edit(wb):
         append_table_row(wb, "P_General", "CURRENCIES", ["CNH", "Offshore yuan"])
 
-    result = run_rows(lo_default_path, tmp_path, "currency-map", rows, edit)
+    result = run_rows(lo_default_path, tmp_path, "currency-map", rows, edit,
+                      macros=("M_Main.ValidateInputs_Silent", "M_Main.RunFRTB_Silent"))
     assert reconcile(result) == []
     errors = [(r[4], r[5], r[6]) for r in log_rows(result, "ERROR")]
     assert errors == [("M5", "SBM-METAL-INVALID", "Bucket"), ("M8", "SBM-METAL-INVALID", "Bucket")]
