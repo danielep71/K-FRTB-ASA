@@ -190,7 +190,7 @@ Public Sub BuildWorkbook()
     'Close the write window
         EndWrite
     'Raise the error of the build again
-        If ErrorNumber <> 0 Then Err.Raise ErrorNumber, ErrorSource, ErrorDescription
+        If ErrorNumber <> 0 Then Err.Raise ErrorNumber, ErrorSource, ErrorDescription 'style-ignore: RaiseSource
 
 End Sub
 
@@ -362,7 +362,7 @@ Public Sub FinishWorkbook()
     'Close the write window
         EndWrite
     'Raise the error of the run again
-        If ErrorNumber <> 0 Then Err.Raise ErrorNumber, ErrorSource, ErrorDescription
+        If ErrorNumber <> 0 Then Err.Raise ErrorNumber, ErrorSource, ErrorDescription 'style-ignore: RaiseSource
 
 End Sub
 
@@ -598,7 +598,7 @@ Public Function RestoreParameters() As String
     'Close the write window
         EndWrite
     'Raise the error of the run again
-        If ErrorNumber <> 0 Then Err.Raise ErrorNumber, ErrorSource, ErrorDescription
+        If ErrorNumber <> 0 Then Err.Raise ErrorNumber, ErrorSource, ErrorDescription 'style-ignore: RaiseSource
     'Return the note
         RestoreParameters = RestoreNote
 
@@ -963,7 +963,7 @@ Public Sub ClearTestActuals()
     'Close the write window
         EndWrite
     'Raise the error of the write again
-        If ErrorNumber <> 0 Then Err.Raise ErrorNumber, ErrorSource, ErrorDescription
+        If ErrorNumber <> 0 Then Err.Raise ErrorNumber, ErrorSource, ErrorDescription 'style-ignore: RaiseSource
 
 End Sub
 
@@ -1042,7 +1042,7 @@ Private Sub RebuildInputSheets(ByVal withSample As Boolean)
     'Close the write window
         EndWrite
     'Raise the error of the run again
-        If ErrorNumber <> 0 Then Err.Raise ErrorNumber, ErrorSource, ErrorDescription
+        If ErrorNumber <> 0 Then Err.Raise ErrorNumber, ErrorSource, ErrorDescription 'style-ignore: RaiseSource
 
 End Sub
 
@@ -5608,7 +5608,7 @@ Private Sub WriteDeliveredParameters()
         For TableIndex = LBound(Tables, 1) To UBound(Tables, 1)
             If Tables(TableIndex, TABLE_FIELD_ERROR) <> 0 Then
                 Err.Raise Tables(TableIndex, TABLE_FIELD_ERROR), Tables(TableIndex, TABLE_FIELD_ERROR_SOURCE), _
-                    Tables(TableIndex, TABLE_FIELD_ERROR_TEXT)
+                    Tables(TableIndex, TABLE_FIELD_ERROR_TEXT) 'The table names its own source; style-ignore: RaiseSource
             End If
         Next TableIndex
 

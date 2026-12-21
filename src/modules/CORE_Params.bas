@@ -1367,7 +1367,7 @@ Private Sub RequireCurrency( _
                 Place = "[" & tableName & "] (" & sheetName & ")"
             End If
             Err.Raise vbObjectError + ERR_APP, source, _
-                Place & ": the currency " & ccy & " is not in CURRENCIES (" & SH_P_GENERAL & ")"
+                Place & ": the currency " & ccy & " is not in CURRENCIES (" & SH_P_GENERAL & ")" 'style-ignore: RaiseSource
         End If
 
 End Sub

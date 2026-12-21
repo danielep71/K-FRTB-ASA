@@ -528,7 +528,7 @@ Private Sub ExecuteClear()
     'Close the write window and raise a held-back error
         On Error GoTo 0
         EndWrite
-        If ErrorNumber <> 0 Then Err.Raise ErrorNumber, ErrorSource, ErrorDescription
+        If ErrorNumber <> 0 Then Err.Raise ErrorNumber, ErrorSource, ErrorDescription 'style-ignore: RaiseSource
 
 End Sub
 

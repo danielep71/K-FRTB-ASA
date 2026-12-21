@@ -305,7 +305,7 @@ Failed:
             Err.Raise vbObjectError + ERR_APP, PROC_NAME, _
                 "Cannot read the file '" & path & "': " & ErrorText
         End If
-        Err.Raise ErrorNumber, ErrorSource, ErrorText
+        Err.Raise ErrorNumber, ErrorSource, ErrorText 'Keeps the source of the first error; style-ignore: RaiseSource
 
 End Function
 

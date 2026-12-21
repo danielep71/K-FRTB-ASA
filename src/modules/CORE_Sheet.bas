@@ -1048,7 +1048,7 @@ Public Sub BeginWrite()
                 mScreenHeld = False
             End If
             On Error GoTo 0
-            If ErrorNumber <> 0 Then Err.Raise ErrorNumber, ErrorSource, ErrorDescription
+            If ErrorNumber <> 0 Then Err.Raise ErrorNumber, ErrorSource, ErrorDescription 'style-ignore: RaiseSource
         End If
     'Count the open window
         mWriteDepth = mWriteDepth + 1

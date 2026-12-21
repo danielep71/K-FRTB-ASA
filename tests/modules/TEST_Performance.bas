@@ -328,7 +328,7 @@ CleanUp:
         FillInputs 0
         ClearOutputs
         On Error GoTo 0
-        Err.Raise ErrorNumber, ErrorSource, ErrorDescription
+        Err.Raise ErrorNumber, ErrorSource, ErrorDescription 'Keeps the source of the first error; style-ignore: RaiseSource
 
 End Function
 
@@ -402,7 +402,7 @@ Private Function FillInputs(ByVal copies As Long) As Long
         ErrorDescription = Err.Description
         On Error GoTo 0
         EndWrite
-        If ErrorNumber <> 0 Then Err.Raise ErrorNumber, ErrorSource, ErrorDescription
+        If ErrorNumber <> 0 Then Err.Raise ErrorNumber, ErrorSource, ErrorDescription 'style-ignore: RaiseSource
         LoadSampleData
     'Write the copies of each sheet
         BeginWrite
@@ -415,7 +415,7 @@ Private Function FillInputs(ByVal copies As Long) As Long
         ErrorDescription = Err.Description
         On Error GoTo 0
         EndWrite
-        If ErrorNumber <> 0 Then Err.Raise ErrorNumber, ErrorSource, ErrorDescription
+        If ErrorNumber <> 0 Then Err.Raise ErrorNumber, ErrorSource, ErrorDescription 'style-ignore: RaiseSource
 
 '-------------------------------------------------------------------------------
 ' RETURN VALUE

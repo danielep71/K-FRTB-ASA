@@ -330,7 +330,7 @@ Private Function ExecuteRegressionTest(ByRef total As Long) As Long
     'Close the window and raise a held-back error
         On Error GoTo 0
         EndWrite
-        If ErrorNumber <> 0 Then Err.Raise ErrorNumber, ErrorSource, ErrorDescription
+        If ErrorNumber <> 0 Then Err.Raise ErrorNumber, ErrorSource, ErrorDescription 'style-ignore: RaiseSource
 
 '-------------------------------------------------------------------------------
 ' RETURN VALUE

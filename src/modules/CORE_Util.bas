@@ -200,7 +200,7 @@ Public Function ParameterTable( _
                 If tables(TableIndex, TABLE_FIELD_SHEET) = sheetName And tables(TableIndex, TABLE_FIELD_TAG) = tag Then
                     If tables(TableIndex, TABLE_FIELD_ERROR) <> 0 Then
                         Err.Raise tables(TableIndex, TABLE_FIELD_ERROR), tables(TableIndex, TABLE_FIELD_ERROR_SOURCE), _
-                            tables(TableIndex, TABLE_FIELD_ERROR_TEXT)
+                            tables(TableIndex, TABLE_FIELD_ERROR_TEXT) 'The table names its own source; style-ignore: RaiseSource
                     End If
                     nRows = tables(TableIndex, TABLE_FIELD_ROWS)
                     nCols = tables(TableIndex, TABLE_FIELD_COLUMNS)

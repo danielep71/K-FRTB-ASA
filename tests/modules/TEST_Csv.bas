@@ -447,7 +447,7 @@ Failed:
         ErrorSource = Err.Source
         ErrorText = Err.Description
         DeleteFile FilePath
-        Err.Raise ErrorNumber, ErrorSource, ErrorText
+        Err.Raise ErrorNumber, ErrorSource, ErrorText 'Keeps the source of the first error; style-ignore: RaiseSource
 
 End Sub
 
@@ -1273,7 +1273,7 @@ Failed:
         On Error Resume Next
         If IsOpen Then Close #FileNumber
         On Error GoTo 0
-        Err.Raise ErrorNumber, ErrorSource, ErrorText
+        Err.Raise ErrorNumber, ErrorSource, ErrorText 'Keeps the source of the first error; style-ignore: RaiseSource
 
 End Sub
 

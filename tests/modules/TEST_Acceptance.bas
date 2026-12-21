@@ -1992,7 +1992,7 @@ CleanUp:
         End If
         On Error GoTo 0
     'Raise a kept error for RunCheck
-        If ErrorNumber <> 0 Then Err.Raise ErrorNumber, ErrorSource, ErrorDescription
+        If ErrorNumber <> 0 Then Err.Raise ErrorNumber, ErrorSource, ErrorDescription 'style-ignore: RaiseSource
 
 '-------------------------------------------------------------------------------
 ' RETURN
@@ -2146,7 +2146,7 @@ CleanUp:
         On Error Resume Next
         ReleaseShape
         On Error GoTo 0
-        If ErrorNumber <> 0 Then Err.Raise ErrorNumber, ErrorSource, ErrorDescription
+        If ErrorNumber <> 0 Then Err.Raise ErrorNumber, ErrorSource, ErrorDescription 'style-ignore: RaiseSource
 
 '-------------------------------------------------------------------------------
 ' RETURN
@@ -2747,7 +2747,7 @@ Private Function CheckNumericText(ByRef detail As String) As String
 ' RETURN VALUE
 '-------------------------------------------------------------------------------
     'Raise the error again when the check failed
-        If ErrorNumber <> 0 Then Err.Raise ErrorNumber, ErrorSource, ErrorDescription
+        If ErrorNumber <> 0 Then Err.Raise ErrorNumber, ErrorSource, ErrorDescription 'style-ignore: RaiseSource
     'Return the result of the check
         CheckNumericText = CheckResult
 
@@ -4693,7 +4693,7 @@ Private Function CheckVariant(ByRef detail As String) As String
 ' RETURN VALUE
 '-------------------------------------------------------------------------------
     'Raise the error again when the check failed
-        If ErrorNumber <> 0 Then Err.Raise ErrorNumber, ErrorSource, ErrorDescription
+        If ErrorNumber <> 0 Then Err.Raise ErrorNumber, ErrorSource, ErrorDescription 'style-ignore: RaiseSource
     'Return the result of the check
         CheckVariant = CheckResult
 

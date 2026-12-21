@@ -434,7 +434,7 @@ Public Function StageCsvRead(ByVal kind As String, ByVal path As String) As Stri
 ' RETURN VALUE
 '-------------------------------------------------------------------------------
     'Raise the error of the write again, or return the outcome
-        If ErrorNumber <> 0 Then Err.Raise ErrorNumber, ErrorSource, ErrorDescription & RestoreProblem
+        If ErrorNumber <> 0 Then Err.Raise ErrorNumber, ErrorSource, ErrorDescription & RestoreProblem 'style-ignore: RaiseSource
         StageCsvRead = "RESULT=LOADED; records=" & CStr(NewCount) & "; findings=" & CStr(CsvFindingCount())
     'Release the object reference
         Set TargetSheet = Nothing
@@ -513,7 +513,7 @@ Public Sub ClearStaging(ByVal kind As String)
     'Close the write window
         EndWrite
     'Raise the error of the write again
-        If ErrorNumber <> 0 Then Err.Raise ErrorNumber, ErrorSource, ErrorDescription
+        If ErrorNumber <> 0 Then Err.Raise ErrorNumber, ErrorSource, ErrorDescription 'style-ignore: RaiseSource
     'Release the object reference
         Set TargetSheet = Nothing
 
@@ -1032,7 +1032,7 @@ Private Sub SetStatus(ByVal ws As Object, ByVal status As String)
     'Close the write window
         EndWrite
     'Raise the error of the write again
-        If ErrorNumber <> 0 Then Err.Raise ErrorNumber, ErrorSource, ErrorDescription
+        If ErrorNumber <> 0 Then Err.Raise ErrorNumber, ErrorSource, ErrorDescription 'style-ignore: RaiseSource
 
 End Sub
 
@@ -3161,7 +3161,7 @@ Failed:
         On Error Resume Next
         If IsOpen Then Close #FileNumber
         On Error GoTo 0
-        Err.Raise ErrorNumber, ErrorSource, ErrorDescription
+        Err.Raise ErrorNumber, ErrorSource, ErrorDescription 'Keeps the source of the first error; style-ignore: RaiseSource
 
 End Function
 
