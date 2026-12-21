@@ -1504,6 +1504,8 @@ def test_writing_the_state_of_the_outputs_calculates_the_cover():
     body = source[source.index("Public Sub WriteOutputsState"):]
     body = body[:body.index("End Sub")]
     assert body.index("Next SheetIndex") < body.index("GetSheet(SH_COVER).Calculate")
+    # Results too, whose warning of incomplete results reads Out_Summary (#640)
+    assert body.index("Next SheetIndex") < body.index("GetSheet(SH_RESULTS).Calculate")
     # The user flow of the Excel check reads Cover with manual calculation, and no
     # calculation of the application hides a cover left behind
     flow = (Path(__file__).resolve().parents[1] / "tests" / "modules" / "TEST_Acceptance.bas").read_text("cp1252")

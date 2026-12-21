@@ -1502,9 +1502,9 @@ End Function
 Public Sub WriteOutputsState(ByVal state As String)
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                        WRITE THE STATE OF THE OUTPUTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Shows the state of the outputs in the brand bar of Results and Out_Summary.
 '
@@ -1522,10 +1522,11 @@ Public Sub WriteOutputsState(ByVal state As String)
 ' BEHAVIOR
 '   Writes "Outputs: " and the state, right-aligned and in bold, in the state cell of
 '   each of the two sheets that exists: light green for CURRENT, light amber for OUT OF
-'   DATE and grey for NONE. Then calculates Cover, whose status reads these sheets.
+'   DATE and grey for NONE. Then calculates Cover, whose status reads these sheets, and
+'   Results, whose warning of incomplete results reads Out_Summary (#640).
 '
 ' ERROR POLICY
-'   The text writes raise; the formatting and the calculation of Cover are best effort.
+'   The text writes raise; the formatting and the calculations are best effort.
 '
 ' DEPENDENCIES
 '   SheetExists, GetSheet (CORE_Sheet); SH_RESULTS, SH_OUT_SUMMARY, SH_COVER, OUTPUTS_*,
@@ -1533,16 +1534,19 @@ Public Sub WriteOutputsState(ByVal state As String)
 '
 ' NOTES
 '   The caller opens the write window: the sheets are protected. Every command that
-'   changes the outputs ends here, so calculating Cover here keeps its status, total and
-'   last run current also when Excel calculates by hand.
+'   changes the outputs ends here, so calculating Cover and Results here keeps their
+'   status, total, last run and warning current also when Excel calculates by hand.
+'
+' AUTHOR
+'   Daniele Penza
 '
 ' UPDATED
-'   2026-12-19
-'------------------------------------------------------------------------------
+'   2026-12-21
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "CORE_Output.WriteOutputsState"
 
     Dim SheetNames              As Variant      'The two sheets
@@ -1551,9 +1555,9 @@ Public Sub WriteOutputsState(ByVal state As String)
     Dim StateCell               As Object       'Cell of the state
     Dim TextColor               As Long         'Color of the text
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Pick the color of the state
         Select Case state
             Case OUTPUTS_CURRENT
@@ -1578,12 +1582,14 @@ Public Sub WriteOutputsState(ByVal state As String)
                 On Error GoTo 0
             End If
         Next SheetIndex
-    'Calculate Cover, which Excel leaves as it was when it calculates by hand
-        If SheetExists(SH_COVER) Then
-            On Error Resume Next
-            GetSheet(SH_COVER).Calculate
-            On Error GoTo 0
-        End If
+    'Calculate Cover and the warning of Results, which Excel leaves as they were when it
+    'calculates by hand (#640)
+        On Error Resume Next
+        If SheetExists(SH_COVER) Then GetSheet(SH_COVER).Calculate
+        If SheetExists(SH_RESULTS) Then GetSheet(SH_RESULTS).Calculate
+        On Error GoTo 0
+    'Release the cell
+        Set StateCell = Nothing
 
 End Sub
 
