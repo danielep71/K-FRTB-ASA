@@ -702,6 +702,9 @@ Private Sub RestoreDelivered(ByRef note As String)
                 TableKeyCell(ControlSheet, TAG_IDENTITY, CStr(IdentityKeys(Index))).Offset(0, 1).Value = KeptIdentity(Index)
             End If
         Next Index
+    'Release the object references
+        Set ControlSheet = Nothing
+        Set KeyCell = Nothing
 
 End Sub
 
@@ -1161,6 +1164,9 @@ Private Sub EnsureSheet(ByVal sheetName As String)
             Set NewSheet = Book.Worksheets.Add(After:=Book.Worksheets(Book.Worksheets.Count))
             NewSheet.Name = sheetName
         End If
+    'Release the object references
+        Set NewSheet = Nothing
+        Set Book = Nothing
 
 End Sub
 
@@ -1260,6 +1266,8 @@ Private Sub RemoveDefaultSheets()
                 End If
             End If
         Next Index
+    'Release the object reference
+        Set CurrentSheet = Nothing
 
 End Sub
 
@@ -1972,6 +1980,9 @@ Private Sub MarkDuplicateKeys(ByVal ws As Object, ByVal r1 As Long, ByVal r2 As 
         If WasLifted Then RestoreSheetProtection ws
     'Restore normal error handling
         On Error GoTo 0
+    'Release the object references
+        Set KeyRange = Nothing
+        Set FormatRule = Nothing
 
 End Sub
 
@@ -2034,6 +2045,9 @@ Private Function LocalFormula(ByVal ws As Object, ByVal english As String) As St
         On Error GoTo 0
     'Fall back to the English form when there is no local form
         If LocalFormula = vbNullString Then LocalFormula = english
+    'Release the object references
+        Set ScratchCell = Nothing
+        Set UsedArea = Nothing
 
 End Function
 
@@ -2470,6 +2484,8 @@ Private Sub AddButtonRow(ByVal ws As Object)
         Next Index
     'Restore normal error handling
         On Error GoTo 0
+    'Release the object reference
+        Set Button = Nothing
 
 End Sub
 
@@ -2724,6 +2740,8 @@ Private Sub ApplyWindowSettings()
         Next Index
     'Restore normal error handling
         On Error GoTo 0
+    'Release the object reference
+        Set CurrentSheet = Nothing
 
 End Sub
 
@@ -2830,6 +2848,8 @@ Private Sub BuildReadme()
             "Tab colors", "Navy: Cover, Home and README. Gold: inputs and parameters (Control, In_*, P_*); parameter codes in column C are read by the engine, and only cream cells are meant to be changed. Blue: outputs (Results, Out_*, Log). Green: Test_Expected."))
     'Give the first row of text the height Home has, whatever it wraps to
         ReadmeSheet.Rows(LAYOUT_FIRST_DATA_ROW).RowHeight = LAYOUT_LEAD_ROW_HEIGHT
+    'Release the object reference
+        Set ReadmeSheet = Nothing
 
 End Sub
 
@@ -3750,6 +3770,8 @@ Private Sub BuildHome()
             End With
         Next Index
         On Error GoTo 0
+    'Release the object reference
+        Set HomeSheet = Nothing
 
 End Sub
 
@@ -3978,6 +4000,8 @@ Public Sub SetNavigationVisible(ByVal shown As Boolean)
     'Close the write window and give the Saved flag back
         EndWrite
         ThisWorkbook.Saved = WasSaved
+    'Release the object reference
+        Set CurrentSheet = Nothing
 
 End Sub
 
@@ -4473,6 +4497,9 @@ Private Sub AddNavigationBar(ByVal ws As Object)
         Next ToggleStep
     'Restore normal error handling
         On Error GoTo 0
+    'Release the object references
+        Set NavShape = Nothing
+        Set StripShape = Nothing
 
 End Sub
 
@@ -4617,6 +4644,8 @@ Private Sub BuildControl()
         PutRow ControlSheet, RowIndex, Array("ENTITY", "", "Entity the results are for, shown at the foot of Cover; the run does not read it")
         PutRow ControlSheet, RowIndex + 1, Array("CLASSIFICATION", "", "Classification of the file, such as Internal or Confidential, shown at the foot of Cover; the run does not read it")
         FormatParamRows ControlSheet, RowIndex, RowIndex + 1, 3, 2, 2, ""
+    'Release the object reference
+        Set ControlSheet = Nothing
 
 End Sub
 
@@ -4983,6 +5012,8 @@ Private Sub BuildInputSheet( _
             TableCell(InputSheet, LAYOUT_FIRST_DATA_ROW + INPUT_ROWS - 1, 3)).HorizontalAlignment = -4108
     'Restore normal error handling
         On Error GoTo 0
+    'Release the object reference
+        Set InputSheet = Nothing
 
 End Sub
 
@@ -5393,6 +5424,9 @@ Private Sub BuildStagingSheet(ByVal kind As String)
         ExtendPrintArea StagingSheet, STAGING_HEADER_ROW, LAYOUT_FIRST_COL + ColumnCount - 1
     'Restore normal error handling
         On Error GoTo 0
+    'Release the object references
+        Set StagingSheet = Nothing
+        Set InputSheet = Nothing
 
 End Sub
 
@@ -5445,6 +5479,7 @@ Private Sub WriteParameters()
 End Sub
 
 Private Sub WriteDeliveredParameters()
+
 '
 '-------------------------------------------------------------------------------
 '                    KEEP A COPY OF THE DELIVERED PARAMETERS
@@ -5559,6 +5594,9 @@ Private Sub WriteDeliveredParameters()
     'Protect the sheet and hide it
         DeliveredSheet.Protect DrawingObjects:=True, Contents:=True, Scenarios:=True
         DeliveredSheet.Visible = False
+    'Release the object references
+        Set DeliveredSheet = Nothing
+        Set TargetCell = Nothing
 
 End Sub
 
@@ -5615,6 +5653,8 @@ Private Function ParamSheet( _
 '-------------------------------------------------------------------------------
     'Return the sheet
         Set ParamSheet = TargetSheet
+    'Release the object reference
+        Set TargetSheet = Nothing
 
 End Function
 
@@ -5941,6 +5981,8 @@ Private Sub WriteParamGirr()
             Array("CurrencyA", "CurrencyB", "Gamma", "AsOf", "Reference"))
         PutRow GirrSheet, RowIndex, Array("EUR", "DKK", 0.8, "2026-12-12", "Article 325ag(2): ERM II currency, band +/-2.25% (Article 325av(3))")
         FormatParamRows GirrSheet, RowIndex, RowIndex, 5, 1, 5, "3"
+    'Release the object reference
+        Set GirrSheet = Nothing
 
 End Sub
 
@@ -6113,6 +6155,8 @@ Private Sub WriteParamCsr()
         Next RowOffset
     'Format the rows as percentages
         FormatParamRows CsrSheet, RowIndex, RowIndex + 5, 7, 2, 7, "2,3,4,5,6,7"
+    'Release the object reference
+        Set CsrSheet = Nothing
 
 End Sub
 
@@ -6290,6 +6334,8 @@ Private Sub WriteParamCsrSec()
         Next RowOffset
     'Format the rows as percentages
         FormatParamRows SecSheet, RowIndex, RowIndex + 3, 5, 2, 5, "2,3,4,5"
+    'Release the object reference
+        Set SecSheet = Nothing
 
 End Sub
 
@@ -6412,6 +6458,8 @@ Private Sub WriteParamEquity()
         Next BucketRow
     'Format the rows as percentages
         FormatParamRows EquitySheet, RowIndex, RowIndex + 12, 14, 2, 14, "2,3,4,5,6,7,8,9,10,11,12,13,14"
+    'Release the object reference
+        Set EquitySheet = Nothing
 
 End Sub
 
@@ -6542,6 +6590,8 @@ Private Sub WriteParamCommodity()
         Next BucketRow
     'Format the rows as percentages
         FormatParamRows CommoditySheet, RowIndex, RowIndex + UBound(Buckets), 14, 2, 14, "2,3,4,5,6,7,8,9,10,11,12,13,14"
+    'Release the object reference
+        Set CommoditySheet = Nothing
 
 End Sub
 
@@ -6671,6 +6721,8 @@ Private Sub WriteParamFx()
             Next SecondIndex
         Next Index
         FormatParamRows FxSheet, RowIndex, RowIndex + PairCount - 1, 1, 1, 1, ""
+    'Release the object reference
+        Set FxSheet = Nothing
 
 End Sub
 
@@ -6821,6 +6873,8 @@ Private Sub WriteParamDrc()
             Next RegionIndex
         Next ClassIndex
         FormatParamRows DrcSheet, RowIndex, BucketRow, 3, 2, 3, ""
+    'Release the object reference
+        Set DrcSheet = Nothing
 
 End Sub
 
@@ -6889,6 +6943,8 @@ Private Sub WriteParamRrao()
         PutRow RraoSheet, RowIndex + 5, Array("EXOTIC_HEDGE", 0.01, 0, "Article 325u(4a): hedge of an exotic position, with permission, to end 2032")
         PutRow RraoSheet, RowIndex + 6, Array("OTHER_HEDGE", 0.001, 0, "Article 325u(4a): hedge of another residual risk, with permission, to end 2032")
         FormatParamRows RraoSheet, RowIndex, RowIndex + 6, 4, 2, 3, "2"
+    'Release the object reference
+        Set RraoSheet = Nothing
 
 End Sub
 
@@ -7038,6 +7094,8 @@ Private Sub WriteSampleDelta()
         PutSample DeltaSheet, 46, Array("D046", "CSR_SEC_CTP", 14, "MINER_Z", "CDS", 5, -100000, "Credit quality step 11 to 17")
         PutSample DeltaSheet, 47, Array("D047", "CSR_SEC_CTP", 18, "OTHER_U", "BOND", 5, 50000, "Other sector of the ACTP")
         PutSample DeltaSheet, 48, Array("D048", "CSR_SEC_CTP", 18, "OTHER_V", "BOND", 1, -30000, "Other sector of the ACTP")
+    'Release the object reference
+        Set DeltaSheet = Nothing
 
 End Sub
 
@@ -7089,6 +7147,8 @@ Private Sub WriteSampleVega()
         PutSample VegaSheet, 10, Array("V010", "FX", "GBP", "GBP", "", 0.5, "", -80000, "FX options")
         PutSample VegaSheet, 11, Array("V011", "CSR_SEC_NCTP", 1, "RMBS_A1", "BOND", 1, "", 40000, "Options on a securitization tranche")
         PutSample VegaSheet, 12, Array("V012", "CSR_SEC_CTP", 4, "BANK_X", "BOND", 1, "", 30000, "Options on a correlation tranche, by underlying issuer")
+    'Release the object reference
+        Set VegaSheet = Nothing
 
 End Sub
 
@@ -7140,6 +7200,8 @@ Private Sub WriteSampleCurvature()
         PutSample CurvatureSheet, 10, Array("C010", "CSR_SEC_NCTP", 1, "RMBS_A1", "BOND", -9000, 4000, "", "Options on a securitization tranche")
         PutSample CurvatureSheet, 11, Array("C011", "CSR_SEC_NCTP", 25, "OTHER_T1", "", 3000, -2000, "", "Other sector, added outside the root")
         PutSample CurvatureSheet, 12, Array("C012", "CSR_SEC_CTP", 4, "BANK_X", "BOND", -6000, 2500, "", "Options on a correlation tranche, by underlying issuer")
+    'Release the object reference
+        Set CurvatureSheet = Nothing
 
 End Sub
 
@@ -7194,6 +7256,8 @@ Private Sub WriteSampleDrc()
         PutSample DrcSheet, 8, Array("J008", "REGION_X", "LGM", "CQS1", "SENIOR", 2000000, 2010000, 4, "", "Regional bond")
         PutSample DrcSheet, 9, Array("J009", "MISC_CO", "CORP", "UNRATED", "SENIOR", 500000, 480000, 2, "", "Unrated bond")
         PutSample DrcSheet, 10, Array("J010", "BANK_Z", "CORP", "CQS6", "COVERED", 800000, 700000, 1.5, "", "Covered bond")
+    'Release the object reference
+        Set DrcSheet = Nothing
 
 End Sub
 
@@ -7249,6 +7313,8 @@ Private Sub WriteSampleDrcSec()
         PutSample SecSheet, 8, Array("S008", "CTP", "ITRAXX_EU_S40", "", "ITRAXX_EU", "NON_TRANCHED", "", "CQS3", -4000000, 5, "", "Index hedge")
         PutSample SecSheet, 9, Array("S009", "CTP", "CDX_IG_S41", "7-15%", "CDX_IG", "TRANCHED", 0.3, "", -2000000, 5, "", "Short index tranche")
         PutSample SecSheet, 10, Array("S010", "CTP", "CDX_IG_S41", "", "CDX_IG", "NON_TRANCHED", "", "CQS2", 300000, 5, "", "Index long")
+    'Release the object reference
+        Set SecSheet = Nothing
 
 End Sub
 
@@ -7291,6 +7357,8 @@ Private Sub WriteSampleRrao()
         PutSample RraoSheet, 1, Array("R001", "EXOTIC", 5000000, "Weather derivative")
         PutSample RraoSheet, 2, Array("R002", "OTHER", 20000000, "Correlation basket option")
         PutSample RraoSheet, 3, Array("R003", "OTHER", 7500000, "Behavioral prepayment option")
+    'Release the object reference
+        Set RraoSheet = Nothing
 
 End Sub
 
@@ -7376,6 +7444,8 @@ Private Sub WriteExpectedResults()
         FormatDataRows TestSheet, RowIndex, RowIndex + ItemCount - 1, 9, 0, "", False
         TestSheet.Range(TableCell(TestSheet, RowIndex, 2), _
             TableCell(TestSheet, RowIndex + ItemCount - 1, 4)).NumberFormat = "#,##0.00"
+    'Release the object reference
+        Set TestSheet = Nothing
 
 End Sub
 

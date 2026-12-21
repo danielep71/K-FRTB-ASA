@@ -239,6 +239,8 @@ Public Sub WriteLog()
             End Select
         Next LineIndex
         On Error GoTo 0
+    'Release the object reference
+        Set LogSheet = Nothing
 
 End Sub
 
@@ -330,6 +332,8 @@ Public Sub WriteSbmBucketOutput()
         OutputSheet.Range(TableCell(OutputSheet, LAYOUT_FIRST_DATA_ROW, 4), _
             TableCell(OutputSheet, LAYOUT_HEADER_ROW + BucketCount, 4)).HorizontalAlignment = -4108
         On Error GoTo 0
+    'Release the object reference
+        Set OutputSheet = Nothing
 
 End Sub
 
@@ -417,6 +421,8 @@ Public Sub WriteSbmRiskClassOutput()
         OutputSheet.Range(TableCell(OutputSheet, LAYOUT_FIRST_DATA_ROW, 6), _
             TableCell(OutputSheet, LAYOUT_HEADER_ROW + ClassCount, 6)).HorizontalAlignment = -4108
         On Error GoTo 0
+    'Release the object reference
+        Set OutputSheet = Nothing
 
 End Sub
 
@@ -522,6 +528,8 @@ Public Sub WriteDrcOutput()
             WriteBlock OutputSheet, LAYOUT_FIRST_DATA_ROW, DRC_BUCKET_COL, BucketRows, BucketCount, DRC_BUCKET_COLUMNS
         End If
         FormatBucketRows OutputSheet, BucketCount, DRC_BUCKET_COL, DRC_BUCKET_COLUMNS, 3, 1
+    'Release the object reference
+        Set OutputSheet = Nothing
 
 End Sub
 
@@ -633,6 +641,8 @@ Public Sub WriteDrcSecOutput()
             WriteBlock OutputSheet, LAYOUT_FIRST_DATA_ROW, DRC_SEC_BUCKET_COL, BucketRows, BucketCount, DRC_SEC_BUCKET_COLUMNS
         End If
         FormatBucketRows OutputSheet, BucketCount, DRC_SEC_BUCKET_COL, DRC_SEC_BUCKET_COLUMNS, 4, 2
+    'Release the object reference
+        Set OutputSheet = Nothing
 
 End Sub
 
@@ -906,6 +916,8 @@ Public Sub WriteResultsOutput()
                 ScenarioName(BestScenario) & " reported; ties resolve in the order low, medium, high"
             StyleNote TableCell(ResultsSheet, BlockRow + 13, 1), False
         End If
+    'Release the object reference
+        Set ResultsSheet = Nothing
 
 End Sub
 
@@ -1002,7 +1014,6 @@ Private Sub FormatBucketRows( _
     ByVal columnCount As Long, _
     ByVal ratioOffset As Long, _
     ByVal textCount As Long)
-
 '
 '-------------------------------------------------------------------------------
 '                            FORMAT THE BUCKET ROWS
@@ -1301,7 +1312,6 @@ Private Sub WriteLinks( _
     ByVal firstRow As Long, _
     ByRef links() As String, _
     ByVal lineCount As Long)
-
 '
 '-------------------------------------------------------------------------------
 '                       WRITE THE LINKS OF THE LOG LINES
@@ -1491,6 +1501,8 @@ Private Sub WriteBlock( _
                 Next ColumnIndex
             Next RowIndex
         End If
+    'Release the object reference
+        Set Target = Nothing
 
 End Sub
 
@@ -1766,6 +1778,8 @@ Public Sub WriteRunFingerprint(ByVal fingerprint As String)
         MarkCell.NumberFormat = ";;;"
         MarkCell.FormulaHidden = True
         On Error GoTo 0
+    'Release the object reference
+        Set MarkCell = Nothing
 
 End Sub
 
@@ -1833,5 +1847,7 @@ Public Function StoredRunFingerprint() As String
         If Left$(Stored, Len(RUN_MARK_PREFIX)) = RUN_MARK_PREFIX Then
             StoredRunFingerprint = Mid$(Stored, Len(RUN_MARK_PREFIX) + 1)
         End If
+    'Release the object reference
+        Set MarkCell = Nothing
 
 End Function

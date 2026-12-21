@@ -154,6 +154,8 @@ Public Function SheetExists(ByVal sheetName As String) As Boolean
 '-------------------------------------------------------------------------------
     'Report whether a sheet was found
         SheetExists = Not (FoundSheet Is Nothing)
+    'Release the object reference
+        Set FoundSheet = Nothing
 
 End Function
 
@@ -546,6 +548,8 @@ Public Sub WriteHeaderNotes(ByVal ws As Object, ByVal r As Long, ByVal notes As 
     'Protect the sheet again and restore normal error handling
         If WasLifted Then RestoreSheetProtection ws
         On Error GoTo 0
+    'Release the object reference
+        Set NoteCell = Nothing
 
 End Sub
 
@@ -725,6 +729,8 @@ Public Sub ExtendPrintArea(ByVal ws As Object, ByVal lastRow As Long, ByVal last
     'Set the print area from column B to the last row and column
         ws.PageSetup.PrintArea = ws.Range(ws.Cells(1, 2), ws.Cells(lastRow, lastCol)).Address
         On Error GoTo 0
+    'Release the object reference
+        Set CurrentArea = Nothing
 
 End Sub
 
@@ -950,6 +956,8 @@ Public Sub WriteOutputPlaceholder( _
             End If
         End With
         On Error GoTo 0
+    'Release the object reference
+        Set BucketRange = Nothing
 
 End Sub
 
@@ -1311,6 +1319,8 @@ Private Sub SetProtection(ByVal turnOn As Boolean)
             Err.Raise vbObjectError + ERR_APP, "CORE_Sheet", ErrorText & _
                 "Remove it (Review > Unprotect Sheet or Protect Workbook) and run again: the workbook itself needs no password."
         End If
+    'Release the object reference
+        Set TargetSheet = Nothing
 
 End Sub
 

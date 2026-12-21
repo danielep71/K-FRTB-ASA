@@ -297,6 +297,8 @@ Public Function ImportCsvFile(ByVal kind As String, ByVal path As String, ByVal 
         Else
             ImportCsvFile = StageCsvRead(kind, path)
         End If
+    'Release the object reference
+        Set TargetSheet = Nothing
 
 End Function
 
@@ -434,6 +436,8 @@ Public Function StageCsvRead(ByVal kind As String, ByVal path As String) As Stri
     'Raise the error of the write again, or return the outcome
         If ErrorNumber <> 0 Then Err.Raise ErrorNumber, ErrorSource, ErrorDescription & RestoreProblem
         StageCsvRead = "RESULT=LOADED; records=" & CStr(NewCount) & "; findings=" & CStr(CsvFindingCount())
+    'Release the object reference
+        Set TargetSheet = Nothing
 
 End Function
 
@@ -510,6 +514,8 @@ Public Sub ClearStaging(ByVal kind As String)
         EndWrite
     'Raise the error of the write again
         If ErrorNumber <> 0 Then Err.Raise ErrorNumber, ErrorSource, ErrorDescription
+    'Release the object reference
+        Set TargetSheet = Nothing
 
 End Sub
 
@@ -790,6 +796,8 @@ Public Function RefreshStagingStatus(ByVal kind As String, Optional ByVal valida
     'Write the status when it changed, and return it
         SetStatus TargetSheet, Status
         RefreshStagingStatus = Status
+    'Release the object reference
+        Set TargetSheet = Nothing
 
 End Function
 
@@ -1186,6 +1194,8 @@ Public Function StagingRefusal() As String
             RowTotal = RowTotal + ReadStagedRows(TargetSheet, ColumnsOf(CStr(Kinds(KindIndex))), RowValues)
         Next KindIndex
         If RowTotal = 0 Then StagingRefusal = "nothing is staged"
+    'Release the object reference
+        Set TargetSheet = Nothing
 
 End Function
 
@@ -1516,7 +1526,6 @@ Private Function ReadStagedText( _
     ByVal columnCount As Long, _
     ByRef rowText As Variant, _
     ByRef rowLines As Variant) As Long
-
 '
 '-------------------------------------------------------------------------------
 '                         READ THE STAGED ROWS AS TEXT
@@ -1825,7 +1834,6 @@ Private Function EngineRows( _
     ByRef flawedRows() As Variant, _
     ByRef keptRows() As Variant, _
     ByRef rowCount As Long) As Variant
-
 '
 '-------------------------------------------------------------------------------
 '                   BUILD THE ROWS THE RULES OF THE RUN READ
@@ -1938,7 +1946,6 @@ Private Sub RelocateFinding( _
     ByRef markErrors() As Boolean, _
     ByRef markCount As Long, _
     ByRef firstFinding As String)
-
 '
 '-------------------------------------------------------------------------------
 '                 MOVE A FINDING OF THE RULES TO ITS STAGED ROW
@@ -2272,7 +2279,6 @@ Private Sub AddMark( _
     ByVal sheetRow As Long, _
     ByVal tableColumn As Long, _
     ByVal isError As Boolean)
-
 '
 '-------------------------------------------------------------------------------
 '                              KEEP A CELL TO MARK
@@ -2427,7 +2433,6 @@ Private Sub MarkCells( _
     ByRef markColumns() As Long, _
     ByRef markErrors() As Boolean, _
     ByVal markCount As Long)
-
 '
 '-------------------------------------------------------------------------------
 '                        MARK THE CELLS OF THE FINDINGS
@@ -2597,6 +2602,8 @@ Private Function ValidationFingerprint() As String
     'Return the fingerprint of the text
         Whole(1, 1) = Joined
         ValidationFingerprint = RowsFingerprint(Whole, 1, 1)
+    'Release the object reference
+        Set TargetSheet = Nothing
 
 End Function
 
@@ -2718,7 +2725,6 @@ Private Function TableKeptColumns( _
     ByVal keyColumns As String, _
     ByVal comparedColumns As String, _
     ByRef pickedCount As Long) As Variant
-
 '
 '-------------------------------------------------------------------------------
 '                KEEP THE COLUMNS OF A TABLE THAT THE RUN READS
@@ -3539,7 +3545,6 @@ Private Function CommitBlock( _
     ByRef rowText As Variant, _
     ByVal rowCount As Long, _
     ByVal columnCount As Long) As Variant
-
 '
 '-------------------------------------------------------------------------------
 '                    TURN THE STAGED TEXTS INTO INPUT VALUES
@@ -3630,7 +3635,6 @@ Private Function CommitValue( _
     ByVal columnName As String, _
     ByVal columnType As String, _
     ByVal text As String) As Variant
-
 '
 '-------------------------------------------------------------------------------
 '                       TURN ONE STAGED TEXT INTO A VALUE
@@ -3851,6 +3855,8 @@ Private Function FilledInputRows(ByVal ws As Object, ByVal columnCount As Long) 
                 If FilledInputRows > 0 Then Exit Function
             Next ColumnIndex
         Next RowIndex
+    'Release the object reference
+        Set RowCells = Nothing
 
 End Function
 
@@ -3860,7 +3866,6 @@ Private Sub KeepInputRows( _
     ByVal rowCount As Long, _
     ByRef keptValues As Variant, _
     ByRef keptFormulas As Variant)
-
 '
 '-------------------------------------------------------------------------------
 '                        KEEP THE ROWS A COMMIT REPLACES
@@ -3929,6 +3934,8 @@ Private Sub KeepInputRows( _
         ElseIf CBool(HasFormulas) Then
             keptFormulas = RowCells.Formula
         End If
+    'Release the object reference
+        Set RowCells = Nothing
 
 End Sub
 
@@ -4141,7 +4148,6 @@ Private Sub PutInputFormatsBack( _
     ByVal columnCount As Long, _
     ByVal rowCount As Long, _
     ByRef keptFormats As Variant)
-
 '
 '-------------------------------------------------------------------------------
 '                 PUT THE NUMBER FORMATS OF THE INPUT ROWS BACK
@@ -4297,6 +4303,8 @@ Private Sub TypeInputCells(ByVal ws As Object, ByRef block As Variant, ByVal row
                 End If
             End If
         Next ColumnIndex
+    'Release the object reference
+        Set CellRange = Nothing
 
 End Sub
 
@@ -4306,7 +4314,6 @@ Private Sub WriteInputRows( _
     ByRef block As Variant, _
     ByVal rowCount As Long, _
     ByVal oldCount As Long)
-
 '
 '-------------------------------------------------------------------------------
 '                  WRITE THE COMMITTED ROWS TO AN INPUT SHEET
@@ -4415,7 +4422,6 @@ Private Sub CheckInputRows( _
     ByVal columnCount As Long, _
     ByRef block As Variant, _
     ByVal rowCount As Long)
-
 '
 '-------------------------------------------------------------------------------
 '                         READ THE COMMITTED ROWS BACK
@@ -4639,7 +4645,6 @@ Private Function PutInputRowsBack( _
     ByRef keptFormats() As Variant, _
     ByRef touched() As Boolean, _
     ByVal failIt As Boolean) As String
-
 '
 '-------------------------------------------------------------------------------
 '                 PUT THE INPUT SHEETS OF A FAILED COMMIT BACK
@@ -4729,7 +4734,6 @@ Private Function PutInputSheetBack( _
     ByRef keptFormulas As Variant, _
     ByRef keptFormats As Variant, _
     ByVal failIt As Boolean) As String
-
 '
 '-------------------------------------------------------------------------------
 '                     PUT ONE INPUT SHEET BACK AND CHECK IT
@@ -4892,6 +4896,8 @@ Private Function PutInputSheetBack( _
 '-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
 '-------------------------------------------------------------------------------
+    'Release the object reference
+        Set RowCells = Nothing
     'The rows are as they were
         Exit Function
 
@@ -4909,7 +4915,6 @@ Private Sub PutStatusesBack( _
     ByRef statusSet() As Boolean, _
     ByRef oldStatus() As String, _
     ByRef oldCheck() As Variant)
-
 '
 '-------------------------------------------------------------------------------
 '                   PUT THE STATUSES OF A FAILED COMMIT BACK
@@ -4981,7 +4986,6 @@ Private Function InputRowsRange( _
     ByVal firstIndex As Long, _
     ByVal lastIndex As Long, _
     ByVal columnCount As Long) As Object
-
 '
 '-------------------------------------------------------------------------------
 '                      THE RANGE OF ROWS OF AN INPUT SHEET
@@ -5595,7 +5599,6 @@ Private Function RowsFingerprint( _
     ByVal rowCount As Long, _
     ByVal columnCount As Long, _
     Optional ByVal exactNumbers As Boolean = False) As String
-
 '
 '-------------------------------------------------------------------------------
 '                      RETURN THE FINGERPRINT OF SOME ROWS
@@ -6291,7 +6294,6 @@ Private Sub ReplaceStagedRows( _
     ByVal rowCount As Long, _
     ByVal fileName As String, _
     ByVal clearTo As Long)
-
 '
 '-------------------------------------------------------------------------------
 '               REPLACE THE ROWS AND THE BLOCK OF A STAGING SHEET
@@ -6452,7 +6454,6 @@ End Sub
 
 Private Sub ClearStagedRows(ByVal ws As Object, ByVal columnCount As Long, ByVal clearTo As Long, _
     Optional ByVal fromRow As Variant)
-
 '
 '-------------------------------------------------------------------------------
 '                       CLEAR THE ROWS OF A STAGING SHEET
@@ -6537,7 +6538,6 @@ Private Sub WriteStagedRows( _
     ByVal columnCount As Long, _
     ByRef rowValues() As Variant, _
     ByVal rowCount As Long)
-
 '
 '-------------------------------------------------------------------------------
 '                     WRITE ROWS ON A STAGING SHEET AS TEXT
@@ -6621,7 +6621,6 @@ Private Sub CheckStagedRows( _
     ByRef rowValues() As Variant, _
     ByVal rowCount As Long, _
     ByRef readBack As Variant)
-
 '
 '-------------------------------------------------------------------------------
 '                  CHECK THAT THE SHEET HOLDS WHAT WAS WRITTEN
@@ -6730,7 +6729,6 @@ Private Sub WriteBlock( _
     ByVal records As Variant, _
     ByVal status As Variant, _
     ByVal mark As Variant)
-
 '
 '-------------------------------------------------------------------------------
 '                        WRITE THE BLOCK ABOVE THE TABLE
@@ -6808,7 +6806,6 @@ Private Function RestoreStagedRows( _
     ByVal oldHasFormula As Boolean, _
     ByRef oldBlock() As Variant, _
     ByVal clearTo As Long) As String
-
 '
 '-------------------------------------------------------------------------------
 '               PUT A STAGING SHEET BACK AS IT WAS BEFORE A WRITE
@@ -6922,7 +6919,6 @@ Private Sub PutBackRows( _
     ByRef oldFormulas As Variant, _
     ByVal oldHasFormula As Boolean, _
     ByVal clearTo As Long)
-
 '
 '-------------------------------------------------------------------------------
 '                     WRITE BACK THE ROWS OF BEFORE A WRITE
@@ -7045,7 +7041,6 @@ Private Function LastFormulaRow( _
     ByVal usedRows As Long, _
     ByVal columnCount As Long, _
     ByVal valueCount As Long) As Long
-
 '
 '-------------------------------------------------------------------------------
 '                 FIND THE LAST ROW TO PUT BACK BEFORE A WRITE

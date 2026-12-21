@@ -749,6 +749,8 @@ Private Function RunUserFlow(ByVal inExcel As Boolean, ByVal examplesFolder As S
 '-------------------------------------------------------------------------------
     'Restore the calculation mode of the application
         If CalculationSet Then Application.Calculation = UserCalculation
+    'Release the object reference
+        Set TargetCell = Nothing
     'Return the problems, or the steps followed
         If Problems = vbNullString Then
             RunUserFlow = "PASS: " & Steps & " steps, from the sample run to the portfolio data cleared" & _
@@ -781,7 +783,6 @@ Private Function FlowProblems( _
     ByVal screenAtStart As Boolean, _
     ByVal eventsAtStart As Boolean, _
     ByVal calculationAtStart As Long) As String
-
 '
 '-------------------------------------------------------------------------------
 '                        CHECK THE WORKBOOK AFTER A STEP
@@ -903,6 +904,8 @@ Private Function FlowProblems( _
         End If
     'Return the problems
         FlowProblems = Problems
+    'Release the object reference
+        Set MarkCell = Nothing
 
 End Function
 
@@ -911,7 +914,6 @@ Private Function ParameterCell( _
     ByVal tag As String, _
     ByVal key As String, _
     ByVal columnIndex As Long) As Object
-
 '
 '-------------------------------------------------------------------------------
 '                       FIND A CELL OF A PARAMETER TABLE
@@ -980,6 +982,8 @@ Private Function ParameterCell( _
         Loop
     'Raise an error naming the table and the key
         Err.Raise vbObjectError + ERR_APP, "TEST_Acceptance", "[" & tag & "] on " & sheetName & " has no row " & key
+    'Release the object reference
+        Set TableSheet = Nothing
 
 End Function
 
@@ -1400,6 +1404,8 @@ Private Sub WriteReport()
 '-------------------------------------------------------------------------------
     'Protect the structure again
         EndWrite
+    'Release the object reference
+        Set ReportSheet = Nothing
 
 End Sub
 
@@ -1581,6 +1587,9 @@ Private Function CheckFailedRun(ByRef detail As String) As String
 '-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
 '-------------------------------------------------------------------------------
+    'Release the object references
+        Set GirrSheet = Nothing
+        Set TargetCell = Nothing
     'Exit before the error handler
         Exit Function
 
@@ -1830,6 +1839,8 @@ Private Function CheckButtons(ByRef detail As String) As String
             (UBound(SheetNames) - LBound(SheetNames) + 1) & " sheets at their places, each with its macro " & _
             "of this workbook", Problems)
         CheckButtons = IIf(Problems = vbNullString, "PASS", "FAIL")
+    'Release the object reference
+        Set ManagedSheet = Nothing
 
 End Function
 
@@ -1975,6 +1986,9 @@ CleanUp:
 '-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
 '-------------------------------------------------------------------------------
+    'Release the object references
+        Set StartSheet = Nothing
+        Set ManagedSheet = Nothing
     'Leave before the error handler
         Exit Function
 
@@ -2127,6 +2141,8 @@ CleanUp:
 '-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
 '-------------------------------------------------------------------------------
+    'Release the object reference
+        Set ManagedSheet = Nothing
     'Leave before the error handler
         Exit Function
 
@@ -2207,6 +2223,8 @@ Private Function ShapeProblems( _
             ShapeProblems = ShapeProblems & Label & " is at " & Round(Button.Left, 2) & ", " & Round(Button.Top, 2) & _
                 ", not " & Round(expectedLeft, 2) & ", " & Round(expectedTop, 2) & "; "
         End If
+    'Release the object reference
+        Set Button = Nothing
 
 End Function
 
@@ -2436,6 +2454,8 @@ Private Function ClickProblems( _
                 Problems = Problems & Label & " runs " & Button.OnAction & ", which the checks do not know; "
         End Select
         ClickProblems = Problems
+    'Release the object reference
+        Set Button = Nothing
 
 End Function
 
@@ -2828,6 +2848,9 @@ Private Function CheckNumericTextInWindow(ByRef detail As String) As String
 '-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
 '-------------------------------------------------------------------------------
+    'Release the object references
+        Set InputSheet = Nothing
+        Set TargetCell = Nothing
     'Exit before the error handler
         Exit Function
 
@@ -2961,6 +2984,8 @@ Private Function CheckSubTypes(ByRef detail As String) As String
 '-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
 '-------------------------------------------------------------------------------
+    'Release the object reference
+        Set TargetSheet = Nothing
     'Exit before the error handler
         Exit Function
 
@@ -3065,6 +3090,9 @@ Private Function CheckFrozenPanes(ByRef detail As String) As String
     'Return the problems, or the number of sheets on a pass
         detail = IIf(Problems = vbNullString, SheetCount & " sheets frozen as in the template", Problems)
         CheckFrozenPanes = IIf(Problems = vbNullString, "PASS", "FAIL")
+    'Release the object references
+        Set PaneSheet = Nothing
+        Set PaneWindow = Nothing
 
 End Function
 
@@ -3207,6 +3235,8 @@ Private Function CheckAutofilters(ByRef detail As String) As String
             FilterCount & " input and staging sheets filtered as in the template; In_Delta filtered on GIRR shows its " & _
             GirrRowCount & " GIRR rows only", Problems)
         CheckAutofilters = IIf(Problems = vbNullString, "PASS", "FAIL")
+    'Release the object reference
+        Set FilterSheet = Nothing
 
 End Function
 
@@ -3309,6 +3339,8 @@ Private Function CheckControlDescriptions(ByRef detail As String) As String
         detail = "Description column " & Format(SavedWidth, "0.00") & " wide; its texts need " & _
             Format(FittedWidth, "0.00")
         CheckControlDescriptions = IIf(FittedWidth <= SavedWidth + 0.5, "PASS", "FAIL")
+    'Release the object reference
+        Set ControlSheet = Nothing
 
 End Function
 
@@ -3413,6 +3445,8 @@ Private Function CheckDisplayedValues(ByRef detail As String) As String
                 IIf(HashCount > MAX_LISTED, "and more", "")
             CheckDisplayedValues = "FAIL"
         End If
+    'Release the object reference
+        Set ManagedSheet = Nothing
 
 End Function
 
@@ -3506,6 +3540,8 @@ Private Function CheckNoDates(ByRef detail As String) As String
                 IIf(DateCount > MAX_LISTED, "and more", "")
             CheckNoDates = "FAIL"
         End If
+    'Release the object reference
+        Set ManagedSheet = Nothing
 
 End Function
 
@@ -3618,6 +3654,9 @@ Private Function CheckHeaderNotes(ByRef detail As String) As String
         detail = IIf(Problems = vbNullString, NoteCount & " notes on the headers of the six input sheets, " & _
             "kept in place by Load sample data", Problems)
         CheckHeaderNotes = IIf(Problems = vbNullString, "PASS", "FAIL")
+    'Release the object references
+        Set InputSheet = Nothing
+        Set HeaderCell = Nothing
 
 End Function
 
@@ -3712,6 +3751,8 @@ Private Function CheckSheetView(ByRef detail As String) As String
         detail = IIf(Problems = vbNullString, (UBound(SheetNames) - LBound(SheetNames) + 1) & _
             " sheets without gridlines, each with the tab color of its role", Problems)
         CheckSheetView = IIf(Problems = vbNullString, "PASS", "FAIL")
+    'Release the object reference
+        Set ManagedSheet = Nothing
 
 End Function
 
@@ -3885,6 +3926,8 @@ Private Function ReadValidation( _
         ReadValidation = (Err.Number = 0)
         Err.Clear
         On Error GoTo 0
+    'Release the object reference
+        Set CellRule = Nothing
 
 End Function
 
@@ -4136,6 +4179,8 @@ Private Function CheckNavigation(ByRef detail As String) As String
             (SheetCount - 1) & " links, and the cover without a bar, all listed on Home; the buttons as set; " & _
             "the toggle hides and shows column A and the bar in " & Round(ToggleSeconds, 1) & " s", Problems)
         CheckNavigation = IIf(Problems = vbNullString, "PASS", "FAIL")
+    'Release the object reference
+        Set ManagedSheet = Nothing
 
 End Function
 
@@ -4260,6 +4305,10 @@ Private Function CheckKeyHighlights(ByRef detail As String) As String
             " Key | Value tables after Reset parameters: a key is plain, and the same key in the row below is red", _
             Problems)
         CheckKeyHighlights = IIf(Problems = vbNullString, "PASS", "FAIL")
+    'Release the object references
+        Set KeySheet = Nothing
+        Set FirstKeyCell = Nothing
+        Set SecondKeyCell = Nothing
 
 End Function
 
@@ -4430,6 +4479,9 @@ Private Function CheckProtection(ByRef detail As String) As String
             "a header, the user interface cannot", _
             Problems)
         CheckProtection = IIf(Problems = vbNullString, "PASS", "FAIL")
+    'Release the object references
+        Set ManagedSheet = Nothing
+        Set CheckedCells = Nothing
 
 End Function
 
@@ -4520,6 +4572,8 @@ Private Function ShapeExists(ByVal ws As Object, ByVal shapeName As String) As B
         ShapeExists = (Err.Number = 0)
         Err.Clear
         On Error GoTo 0
+    'Release the object reference
+        Set FoundShape = Nothing
 
 End Function
 
@@ -4719,6 +4773,8 @@ Private Function CheckVariantInWindow(ByRef detail As String) As String
             detail = "total " & Format(OutSummaryValue("TOTAL"), "0.00") & ", " & LogErrorCount() & _
                 " errors and " & LogWarningCount() & " warning, as the reference"
         End If
+    'Release the object reference
+        Set TargetSheet = Nothing
 
 End Function
 
@@ -4976,6 +5032,8 @@ Private Function PlaceholderProblems( _
 '-------------------------------------------------------------------------------
     'Return the problems
         PlaceholderProblems = Problems
+    'Release the object reference
+        Set OutputSheet = Nothing
 
 End Function
 
@@ -5099,6 +5157,8 @@ Private Function LogMessageCount(ByVal level As String, ByVal text As String) As
             End If
             RowIndex = RowIndex + 1
         Loop
+    'Release the object reference
+        Set LogSheet = Nothing
 
 End Function
 
@@ -5148,6 +5208,8 @@ Private Sub RemoveRows(ByVal written As Collection)
                 TableCell(TargetSheet, CLng(WrittenRow(1)), CLng(WrittenRow(2)))).ClearContents
         Next WrittenRow
         On Error GoTo 0
+    'Release the object reference
+        Set TargetSheet = Nothing
 
 End Sub
 
@@ -5209,6 +5271,8 @@ Private Function LogHas( _
             End If
             RowIndex = RowIndex + 1
         Loop
+    'Release the object reference
+        Set LogSheet = Nothing
 
 End Function
 
@@ -5501,5 +5565,7 @@ Private Sub SetControlValue(ByVal code As String, ByVal settingValue As Variant)
 '-------------------------------------------------------------------------------
     'Raise an error naming the code
         Err.Raise vbObjectError + ERR_APP, "TEST_Acceptance", "Control has no setting " & code
+    'Release the object reference
+        Set ControlSheet = Nothing
 
 End Sub

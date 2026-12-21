@@ -572,7 +572,6 @@ Public Function KVBool( _
     ByVal key As String, _
     ByVal defaultValue As Boolean, _
     ByVal source As String) As Boolean
-
 '
 '-------------------------------------------------------------------------------
 '                             READ AN OPTIONAL FLAG
@@ -2388,7 +2387,6 @@ Public Sub KeepLogLine( _
     ByVal findingField As String, _
     ByVal findingOrigin As String, _
     ByVal findingLink As String)
-
 '
 '-------------------------------------------------------------------------------
 '                           KEEP A LOG LINE AS GIVEN
@@ -2476,7 +2474,6 @@ Public Sub RewriteLogLine( _
     ByVal findingReference As String, _
     ByVal findingOrigin As String, _
     ByVal findingLink As String)
-
 '
 '-------------------------------------------------------------------------------
 '                        REWRITE WHERE A LOG LINE POINTS
@@ -2567,7 +2564,6 @@ Private Sub AddLogLine( _
     ByVal originText As String, _
     ByVal lookupSheet As String, _
     ByVal linkText As String)
-
 '
 '-------------------------------------------------------------------------------
 '                                ADD A LOG LINE

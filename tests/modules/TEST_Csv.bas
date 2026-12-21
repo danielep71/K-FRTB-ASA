@@ -270,7 +270,6 @@ Private Sub CheckArrayRead( _
     ByVal expected As Variant, _
     ByRef fileBytes() As Byte, _
     ByVal byteCount As Long)
-
 '
 '-------------------------------------------------------------------------------
 '                          CHECK A READ FROM AN ARRAY
@@ -341,7 +340,6 @@ Private Sub CheckFileRead( _
     ByVal expected As Variant, _
     ByRef fileBytes() As Byte, _
     ByVal byteCount As Long)
-
 '
 '-------------------------------------------------------------------------------
 '                           CHECK A READ FROM A FILE

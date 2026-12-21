@@ -157,7 +157,6 @@ Public Function ReadCsvFile( _
     ByVal path As String, _
     Optional ByVal maxBytes As Long = -1, _
     Optional ByVal maxRecords As Long = -1) As Boolean
-
 '
 '-------------------------------------------------------------------------------
 '                                READ A CSV FILE
@@ -316,7 +315,6 @@ Public Function ReadCsvBytes( _
     ByVal byteCount As Long, _
     Optional ByVal maxBytes As Long = -1, _
     Optional ByVal maxRecords As Long = -1) As Boolean
-
 '
 '-------------------------------------------------------------------------------
 '                         READ THE BYTES OF A CSV FILE
@@ -470,7 +468,6 @@ Public Function CheckStagedFields( _
     ByRef rowLines As Variant, _
     ByVal rowCount As Long, _
     Optional ByVal maxRecords As Long = -1) As Boolean
-
 '
 '-------------------------------------------------------------------------------
 '                         CHECK STAGED ROWS AS RECORDS
@@ -1478,7 +1475,6 @@ Private Sub AddFinding( _
     ByVal recordNumber As Long, _
     ByVal columnName As String, _
     ByVal message As String)
-
 '
 '-------------------------------------------------------------------------------
 '                                 ADD A FINDING
@@ -1629,7 +1625,6 @@ Private Function FindingMessage( _
     ByVal firstValue As String, _
     ByVal secondName As String, _
     ByVal secondValue As String) As String
-
 '
 '-------------------------------------------------------------------------------
 '                         FILL THE MESSAGE OF A FINDING
@@ -1731,7 +1726,6 @@ Private Function EncodingFinding( _
     ByVal firstByte As Long, _
     ByVal lastByte As Long, _
     ByVal hasMark As Boolean) As Boolean
-
 '
 '-------------------------------------------------------------------------------
 '                              CHECK THE ENCODING
@@ -1937,7 +1931,6 @@ Private Function SplitRecords( _
     ByVal lastByte As Long, _
     ByRef stopLine As Long, _
     ByRef stopDetail As String) As Boolean
-
 '
 '-------------------------------------------------------------------------------
 '                               SPLIT THE RECORDS
@@ -2413,6 +2406,8 @@ Private Sub ReadHeader(ByRef fileBytes() As Byte, ByVal headerLine As Long)
         Next ColumnIndex
     'Any finding of the header stops the file
         mHeaderStop = (mFindingCount > 0)
+    'Release the object reference
+        Set Seen = Nothing
 
 End Sub
 
@@ -2647,7 +2642,6 @@ Private Function DecodeField( _
     ByVal contentStart As Long, _
     ByVal contentLength As Long, _
     ByVal escaped As Boolean) As String
-
 '
 '-------------------------------------------------------------------------------
 '                            TURN A FIELD INTO TEXT
@@ -2800,7 +2794,6 @@ Private Sub CheckField( _
     ByVal hasControl As Boolean, _
     ByVal recordLine As Long, _
     ByVal recordNumber As Long)
-
 '
 '-------------------------------------------------------------------------------
 '                                 CHECK A VALUE

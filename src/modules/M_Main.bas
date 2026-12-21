@@ -607,6 +607,8 @@ Private Sub ClearResultSheets(ByVal resultsNote As String, ByVal isAlert As Bool
     'No result: drop the fingerprint of the last run and show NONE (#596)
         If SheetExists(SH_RESULTS) Then WriteRunFingerprint vbNullString
         WriteOutputsState OUTPUTS_NONE
+    'Release the object reference
+        Set TargetSheet = Nothing
 
 End Sub
 
@@ -2518,6 +2520,10 @@ Public Function ExportResultsTo(ByVal path As String) As String
 '-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
 '-------------------------------------------------------------------------------
+    'Release the object references
+        Set NewBook = Nothing
+        Set SourceSheet = Nothing
+        Set TargetSheet = Nothing
     'Return the path
         Exit Function
 
@@ -4851,6 +4857,8 @@ Private Function ClickedShape() As Object
         If Not Found Is Nothing Then
             If Found.Type <> MSO_GROUP Then Set ClickedShape = Found
         End If
+    'Release the object reference
+        Set Found = Nothing
 
 End Function
 
@@ -5718,5 +5726,7 @@ Public Function OutSummaryValue(ByVal item As String) As Variant
             End If
             RowIndex = RowIndex + 1
         Loop
+    'Release the object reference
+        Set SummarySheet = Nothing
 
 End Function

@@ -456,6 +456,8 @@ Private Function CompareExpected(ByRef total As Long) As Long
 '-------------------------------------------------------------------------------
     'Return the number of items that differ
         CompareExpected = FailureCount
+    'Release the object reference
+        Set ExpectedSheet = Nothing
 
 End Function
 
@@ -590,5 +592,7 @@ Private Function ActualValue(ByVal item As String) As Variant
             SummaryResult = OutSummaryValue(item)
             If IsNumber(SummaryResult) Then ActualValue = ToDouble(SummaryResult, 0#)
         End If
+    'Release the object reference
+        Set OutputSheet = Nothing
 
 End Function

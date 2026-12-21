@@ -487,6 +487,7 @@ Private Sub NameTable( _
 End Sub
 
 Public Function DeliveredTableNames() As Variant
+
 '
 '-------------------------------------------------------------------------------
 '                    NAME THE DELIVERED COPIES OF THE TABLES
@@ -654,6 +655,7 @@ Public Function CompareDeliveredParameters( _
 End Function
 
 Public Function ParametersStatus() As String
+
 '
 '-------------------------------------------------------------------------------
 '                 TELL WHETHER THE PARAMETERS ARE AS DELIVERED
@@ -833,10 +835,14 @@ Private Function CompareTable( _
 '-------------------------------------------------------------------------------
     'Return the number of warnings
         CompareTable = Logged
+    'Release the object references
+        Set CopyIndex = Nothing
+        Set Seen = Nothing
 
 End Function
 
 Private Function IsExcludedKey(ByVal tag As String, ByVal keyText As String) As Boolean
+
 '
 '-------------------------------------------------------------------------------
 '                        TELL A KEY THAT IS NOT COMPARED
@@ -1017,6 +1023,7 @@ Private Function RowDifferences( _
 End Function
 
 Private Function ColumnCaption(ByRef captions As Variant, ByVal columnNumber As Long) As String
+
 '
 '-------------------------------------------------------------------------------
 '                           NAME A COLUMN OF A TABLE
@@ -1080,6 +1087,7 @@ Private Function CellOf( _
 End Function
 
 Private Function SameParameterValue(ByVal deliveredValue As Variant, ByVal currentValue As Variant) As Boolean
+
 '
 '-------------------------------------------------------------------------------
 '                   TELL WHETHER A VALUE IS THE DELIVERED ONE
@@ -1152,6 +1160,7 @@ Private Function SameParameterValue(ByVal deliveredValue As Variant, ByVal curre
 End Function
 
 Private Function ValueKey(ByVal v As Variant) As String
+
 '
 '-------------------------------------------------------------------------------
 '                        WRITE A VALUE AS PART OF A KEY
@@ -1187,6 +1196,7 @@ Private Function ValueKey(ByVal v As Variant) As String
 End Function
 
 Private Function ValueShown(ByVal v As Variant) As String
+
 '
 '-------------------------------------------------------------------------------
 '                           WRITE A VALUE FOR THE LOG
@@ -1379,6 +1389,8 @@ Private Sub LoadSettings(ByRef tables As Variant)
             Err.Raise vbObjectError + ERR_APP, "LoadSettings", _
                 "[SETTINGS] (" & SH_CONTROL & "): MARKET_RISK_MULTIPLIER must be greater than zero"
         End If
+    'Release the object reference
+        Set KeyValues = Nothing
 
 End Sub
 
@@ -1540,6 +1552,9 @@ Private Sub LoadGeneral(ByRef tables As Variant)
         Next RowIndex
     'Stop the run when the reporting currency is not one of them
         RequireCurrency mReportingCcy, "LoadGeneral", "SETTINGS", SH_CONTROL, 0
+    'Release the object references
+        Set KeyValues = Nothing
+        Set SeenRows = Nothing
 
 End Sub
 
@@ -1740,6 +1755,8 @@ Private Sub LoadGirr(ByRef tables As Variant)
             AddKey mGirrGammaPairIdx, CcyA & "|" & CcyB, RowIndex
             AddKey mGirrGammaPairIdx, CcyB & "|" & CcyA, RowIndex
         Next RowIndex
+    'Release the object reference
+        Set KeyValues = Nothing
 
 End Sub
 
@@ -1977,6 +1994,8 @@ Private Sub LoadCsr(ByRef tables As Variant)
                 End If
             End If
         Next BucketNumber
+    'Release the object reference
+        Set KeyValues = Nothing
 
 End Sub
 
@@ -2099,6 +2118,8 @@ Private Sub LoadCsrSec(ByRef tables As Variant)
                 "[CSR_SEC_NCTP_PARAMS] (" & SH_P_CSR_SEC & "): OTHER_ADDED is missing"
         End If
         mCsrSecOtherAdded = KVBool(KeyValues, "OTHER_ADDED", False, SH_P_CSR_SEC)
+    'Release the object reference
+        Set KeyValues = Nothing
 
 End Sub
 
@@ -2274,6 +2295,8 @@ Private Sub LoadCsrCtp(ByRef tables As Variant)
                     " has sector group '" & mCsrCtpGroup(RowIndex) & "', which has no row in CSR_GAMMA_SECTOR (" & SH_P_CSR & ")"
             End If
         Next RowIndex
+    'Release the object reference
+        Set KeyValues = Nothing
 
 End Sub
 
@@ -2441,6 +2464,8 @@ Private Sub LoadEquity(ByRef tables As Variant)
                     "[EQ_BUCKETS] (" & SH_P_EQ & "): bucket " & BucketNumber & " has no row in EQ_GAMMA"
             End If
         Next BucketNumber
+    'Release the object reference
+        Set KeyValues = Nothing
 
 End Sub
 
@@ -2599,6 +2624,9 @@ Private Sub LoadCommodity(ByRef tables As Variant)
                     "[COM_BUCKETS] (" & SH_P_COM & "): bucket " & Labels(RowIndex) & " has no row in COM_GAMMA"
             End If
         Next RowIndex
+    'Release the object references
+        Set KeyValues = Nothing
+        Set GammaIdx = Nothing
 
 End Sub
 
@@ -2875,6 +2903,8 @@ Private Sub LoadFx(ByRef tables As Variant)
                 AddKey mFxSpecPairs, ToText(TableData(RowIndex, 1)), True
             End If
         Next RowIndex
+    'Release the object reference
+        Set KeyValues = Nothing
 
 End Sub
 
@@ -3010,6 +3040,8 @@ Private Sub LoadDrc(ByRef tables As Variant)
                 "[DRC_PARAMS] (" & SH_P_DRC & "): EQUITY_ANY_MATURITY is missing"
         End If
         mDrcEquityAnyMat = KVBool(KeyValues, "EQUITY_ANY_MATURITY", False, SH_P_DRC)
+    'Release the object reference
+        Set KeyValues = Nothing
 
 End Sub
 
@@ -3108,6 +3140,8 @@ Private Sub LoadDrcSec(ByRef tables As Variant)
             AddKey mDrcSecBuckets, RowKey, RowIndex
             mDrcSecBucketNames(RowIndex) = RowKey
         Next RowIndex
+    'Release the object reference
+        Set KeyValues = Nothing
 
 End Sub
 

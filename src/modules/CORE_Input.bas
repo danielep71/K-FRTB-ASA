@@ -217,6 +217,8 @@ Public Function ReadInputRows( _
 '-------------------------------------------------------------------------------
     'Return the rows
         ReadInputRows = InputRows
+    'Release the object reference
+        Set InputSheet = Nothing
 
 End Function
 
@@ -629,5 +631,7 @@ Private Function ReadTaggedTable( _
 '-------------------------------------------------------------------------------
     'Return the array
         ReadTaggedTable = TableData
+    'Release the object reference
+        Set SourceSheet = Nothing
 
 End Function

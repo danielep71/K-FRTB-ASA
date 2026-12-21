@@ -82,9 +82,11 @@ def _section(title: str) -> list[str]:
 
 
 def vba_text(value: str) -> str:
-    """A VBA string literal; the modules are ASCII, so the text must be."""
+    """A VBA string literal, vbNullString for an empty text; the modules are ASCII, so the text must be."""
     if not value.isascii() or any(ord(ch) < 32 for ch in value):
         raise ValueError(f"not a printable ASCII text: {value!r}")
+    if not value:
+        return "vbNullString"
     return '"' + value.replace('"', '""') + '"'
 
 

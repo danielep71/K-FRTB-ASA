@@ -381,7 +381,6 @@ Private Function CommandStates( _
     ByVal stage As String, _
     ByVal canValidate As Boolean, _
     ByVal canCommit As Boolean) As String
-
 '
 '-------------------------------------------------------------------------------
 '                     CHECK WHICH STAGING COMMANDS CAN RUN
@@ -596,6 +595,8 @@ Private Sub CheckFirstLoad()
         CheckSame "first load: refreshed status", STAGING_LOADED, RefreshStagingStatus(KIND_RRAO)
         CheckSame "first load: text format", "@", CStr(TableCell(ws, FIRST_ROW, 2).NumberFormat)
         CheckTrue "first load: below the rows", IsEmpty(TableCell(ws, FIRST_ROW + 4, 2).Value)
+    'Release the object reference
+        Set ws = Nothing
 
 End Sub
 
@@ -724,6 +725,8 @@ Private Sub CheckEdits()
         CheckMainRows ws, "replace"
         CheckSame "replace: status", STAGING_LOADED, StagingStatus(KIND_RRAO)
         CheckTrue "replace: no edit", Not StagingHasEdits(KIND_RRAO)
+    'Release the object reference
+        Set ws = Nothing
 
 End Sub
 
@@ -853,6 +856,8 @@ Private Sub CheckRollback()
         CheckTrue "rollback 2: rows below cleared", IsEmpty(TableCell(ws, FIRST_ROW + 3, 5).Value)
         CheckSame "rollback 2: status", STAGING_LOADED, RefreshStagingStatus(KIND_RRAO)
         CheckSame "rollback 2: records", "1", CStr(TableCell(ws, STAGING_RECORDS_ROW, 2).Value)
+    'Release the object reference
+        Set ws = Nothing
 
 End Sub
 
@@ -964,6 +969,8 @@ Private Sub CheckOtherFiles()
         CheckSame "drc_sec: Cash", "Y", CStr(TableCell(ws, FIRST_ROW, 12).Value)
         CheckSame "drc_sec: status", STAGING_LOADED, StagingStatus("DRC_SEC")
         CheckSame "drc_sec: Delta untouched", STAGING_LOADED, StagingStatus("Delta")
+    'Release the object reference
+        Set ws = Nothing
 
 End Sub
 
@@ -1304,6 +1311,8 @@ Private Sub CheckValidation()
             ClearStaging CStr(Kinds(KindIndex))
         Next KindIndex
         CheckSame "validate: emptied", STAGING_EMPTY, StagingStatus(KIND_RRAO)
+    'Release the object reference
+        Set ws = Nothing
 
 End Sub
 
@@ -1315,7 +1324,6 @@ Private Sub CheckLogLine( _
     ByVal message As String, _
     ByVal reference As String, _
     ByVal link As String)
-
 '
 '-------------------------------------------------------------------------------
 '                      CHECK A LINE OF A VALIDATION ON LOG
@@ -1413,6 +1421,8 @@ Private Sub CheckLogLine( _
         If Len(link) > 0 Then
             CheckTrue stepName & ": CSV line", Right$(CStr(TableCell(LogSheet, SheetRow, 3).Value), 1) = ")"
         End If
+    'Release the object reference
+        Set LogSheet = Nothing
 
 End Sub
 
@@ -1422,7 +1432,6 @@ Private Sub CheckFill( _
     ByVal sheetRow As Long, _
     ByVal tableColumn As Long, _
     ByVal expected As Long)
-
 '
 '-------------------------------------------------------------------------------
 '                           CHECK THE FILL OF A CELL
@@ -1572,6 +1581,9 @@ Private Function SetLooked(ByVal sheetName As String, ByVal key As String, ByVal
             Target.Value = newValue
         End If
         EndWrite
+    'Release the object references
+        Set ws = Nothing
+        Set Target = Nothing
 
 End Function
 
@@ -1640,7 +1652,6 @@ Private Sub CheckRow( _
     ByVal rowOffset As Long, _
     ByVal fileLine As Long, _
     ByVal values As Variant)
-
 '
 '-------------------------------------------------------------------------------
 '                             CHECK ONE STAGED ROW
@@ -1770,6 +1781,8 @@ Private Sub CheckEmptySheet(ByVal stepName As String)
         CheckTrue stepName & ": no edit", Not StagingHasEdits(KIND_RRAO)
         CheckSame stepName & ": Delta status", STAGING_EMPTY, StagingStatus("Delta")
         CheckSame stepName & ": DRC_SEC status", STAGING_EMPTY, StagingStatus("DRC_SEC")
+    'Release the object reference
+        Set ws = Nothing
 
 End Sub
 
@@ -2305,6 +2318,9 @@ Private Sub CheckCommit()
             ClearStaging CStr(Kinds(KindIndex))
         Next KindIndex
         CheckSame "commit: emptied", STAGING_EMPTY, StagingStatus(KIND_RRAO)
+    'Release the object references
+        Set DeltaSheet = Nothing
+        Set RraoSheet = Nothing
 
 End Sub
 
@@ -2313,7 +2329,6 @@ Private Sub CheckCommitLog( _
     ByVal code As String, _
     ByVal level As String, _
     ByVal messageStart As String)
-
 '
 '-------------------------------------------------------------------------------
 '                        CHECK A LINE OF LOG OF A COMMIT
@@ -2383,6 +2398,8 @@ Private Sub CheckCommitLog( _
         CheckSame stepName & ": level", level, CStr(TableCell(LogSheet, SheetRow, 1).Value)
         CheckSame stepName & ": source", "CommitStaging", CStr(TableCell(LogSheet, SheetRow, 2).Value)
         CheckSame stepName & ": message", messageStart, Left$(CStr(TableCell(LogSheet, SheetRow, 3).Value), Len(messageStart))
+    'Release the object reference
+        Set LogSheet = Nothing
 
 End Sub
 
@@ -2459,6 +2476,8 @@ Private Function InputSnapshot(ByVal sheetName As String) As String
             Lines = Lines & vbLf
         Next RowIndex
         InputSnapshot = Lines
+    'Release the object reference
+        Set ws = Nothing
 
 End Function
 
@@ -2586,6 +2605,8 @@ Private Function BucketFormats() As String
         BucketFormats = CStr(TableCell(ws, LAYOUT_FIRST_DATA_ROW, BUCKET_COLUMN).NumberFormat) & "|" & _
             CStr(TableCell(ws, LAYOUT_FIRST_DATA_ROW + 1, BUCKET_COLUMN).NumberFormat) & "|" & _
             CStr(TableCell(ws, LAYOUT_FIRST_DATA_ROW + 10, BUCKET_COLUMN).NumberFormat)
+    'Release the object reference
+        Set ws = Nothing
 
 End Function
 
