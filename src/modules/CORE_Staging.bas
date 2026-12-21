@@ -765,7 +765,8 @@ Public Function RefreshStagingStatus(ByVal kind As String, Optional ByVal valida
     'Read the status; a validation is out of date once anything it judged changed
         Set TargetSheet = StagingSheetOf(kind)
         Status = CStr(TableCell(TargetSheet, STAGING_STATUS_ROW, 2).Value)
-        If StrComp(Status, STAGING_VALID, BINARY_COMPARE) = 0 Or StrComp(Status, STAGING_INVALID, BINARY_COMPARE) = 0 Then
+        If StrComp(Status, STAGING_VALID, BINARY_COMPARE) = 0 Or _
+            StrComp(Status, STAGING_INVALID, BINARY_COMPARE) = 0 Then
             If IsMissing(validationPrint) Then
                 CurrentPrint = ValidationFingerprint()
             Else
@@ -1035,8 +1036,10 @@ Private Sub SetStatus(ByVal ws As Object, ByVal status As String)
 
 End Sub
 
-Private Function SheetChanged(ByVal ws As Object, ByVal kind As String, Optional ByVal keptColumn As Long = 2) As Boolean
-
+Private Function SheetChanged( _
+    ByVal ws As Object, _
+    ByVal kind As String, _
+    Optional ByVal keptColumn As Long = 2) As Boolean
 '
 '-------------------------------------------------------------------------------
 '               COMPARE THE ROWS OF A SHEET WITH THEIR LAST LOAD
@@ -1365,11 +1368,14 @@ Public Function ValidateStagedRows() As String
                     TableColumn = TableColumnOf(KindName, CsvFindingColumn(FindingIndex))
                     LinkText = CellLink(StageSheets(KindIndex), SheetRow, TableColumn)
                     KeepLogLine "ERROR", StageSheets(KindIndex).Name & " row " & SheetRow, _
-                        CsvFindingMessage(FindingIndex) & LineNote(CLng(RowLines(RecordIndex))), SheetRow, CStr(RowText(RecordIndex, 1)), _
+                        CsvFindingMessage(FindingIndex) & LineNote(CLng(RowLines(RecordIndex))), SheetRow, _
+                        CStr(RowText(RecordIndex, 1)), _
                         CsvFindingCode(FindingIndex), CsvFindingColumn(FindingIndex), "IMPORT", LinkText
                     ErrorCounts(KindIndex) = ErrorCounts(KindIndex) + 1
-                    AddMark MarkSheets, MarkRows, MarkColumns, MarkErrors, MarkCount, KindIndex, SheetRow, TableColumn, True
-                    If Len(FirstFinding) = 0 Then FirstFinding = CsvFindingCode(FindingIndex) & "|" & Replace(LinkText, "'", vbNullString)
+                    AddMark MarkSheets, MarkRows, MarkColumns, MarkErrors, MarkCount, KindIndex, SheetRow, _
+                        TableColumn, True
+                    If Len(FirstFinding) = 0 Then FirstFinding = CsvFindingCode(FindingIndex) & "|" & _
+                        Replace(LinkText, "'", vbNullString)
                 Next FindingIndex
                 ClearCsvResult
                 FlawedRows(KindIndex) = RowFlawed
@@ -1403,7 +1409,8 @@ Public Function ValidateStagedRows() As String
             RunRRAO InputRows, InputCount
     'Move each line the rules logged about an input sheet to the staged row
             For LineIndex = FirstLine To LogLineCount()
-                RelocateFinding LineIndex, Kinds, StageSheets, TextRows, LineRows, KeptRows, ErrorCounts, WarningCounts, _
+                RelocateFinding LineIndex, Kinds, StageSheets, TextRows, LineRows, KeptRows, ErrorCounts, _
+                    WarningCounts, _
                     MarkSheets, MarkRows, MarkColumns, MarkErrors, MarkCount, FirstFinding
             Next LineIndex
         End If
@@ -1413,7 +1420,8 @@ Public Function ValidateStagedRows() As String
 '-------------------------------------------------------------------------------
     'Take the marks of the last validation off every sheet, then mark the cell of each finding
         For KindIndex = 1 To KindCount
-            UnmarkRows StageSheets(KindIndex), ColumnsOf(CStr(Kinds(LBound(Kinds) + KindIndex - 1))), RowCounts(KindIndex)
+            UnmarkRows StageSheets(KindIndex), ColumnsOf(CStr(Kinds(LBound(Kinds) + KindIndex - 1))), _
+                RowCounts(KindIndex)
         Next KindIndex
         MarkCells StageSheets, MarkSheets, MarkRows, MarkColumns, MarkErrors, MarkCount
 
@@ -1510,7 +1518,8 @@ Public Function StagingValidationCurrent() As Boolean
         For KindIndex = LBound(Kinds) To UBound(Kinds)
             If StagedRowCount(CStr(Kinds(KindIndex))) > 0 Then
                 If Len(CurrentPrint) = 0 Then CurrentPrint = ValidationFingerprint()
-                If StrComp(RefreshStagingStatus(CStr(Kinds(KindIndex)), CurrentPrint), STAGING_VALID, BINARY_COMPARE) <> 0 Then
+                If StrComp(RefreshStagingStatus(CStr(Kinds(KindIndex)), CurrentPrint), STAGING_VALID, _
+                    BINARY_COMPARE) <> 0 Then
                     StagingValidationCurrent = False
                     Exit Function
                 End If
@@ -2877,10 +2886,15 @@ Public Function StagingCanValidate() As Boolean
     Dim KindIndex               As Long         'Kind being read
 
 '-------------------------------------------------------------------------------
+' INITIALIZE
+'-------------------------------------------------------------------------------
+    'Enable controlled error handling
+        On Error GoTo Failed
+
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
 '-------------------------------------------------------------------------------
     'Any status but EMPTY; an error is no
-        On Error GoTo Failed
         Kinds = Split(CSV_KINDS, CSV_LIST_SEPARATOR)
         For KindIndex = LBound(Kinds) To UBound(Kinds)
             If StrComp(StagingStatus(CStr(Kinds(KindIndex))), STAGING_EMPTY, BINARY_COMPARE) <> 0 Then
@@ -2888,6 +2902,11 @@ Public Function StagingCanValidate() As Boolean
                 Exit Function
             End If
         Next KindIndex
+
+'-------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'-------------------------------------------------------------------------------
+    'Exit before the error handler
         Exit Function
 
 '-------------------------------------------------------------------------------
@@ -2895,7 +2914,7 @@ Public Function StagingCanValidate() As Boolean
 '-------------------------------------------------------------------------------
 Failed:
     'An error leaves the command disabled
-        StagingCanValidate = False
+        StagingCanValidate = False 'An error means no; style-ignore: ErrorCapture
 
 End Function
 
@@ -2956,10 +2975,15 @@ Public Function StagingCanCommit() As Boolean
     Dim AnyValid                As Boolean      'True once a sheet is VALID
 
 '-------------------------------------------------------------------------------
+' INITIALIZE
+'-------------------------------------------------------------------------------
+    'Enable controlled error handling
+        On Error GoTo Failed
+
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
 '-------------------------------------------------------------------------------
     'Every sheet with rows EMPTY or VALID, and one VALID; an error is no
-        On Error GoTo Failed
         Kinds = Split(CSV_KINDS, CSV_LIST_SEPARATOR)
         For KindIndex = LBound(Kinds) To UBound(Kinds)
             Status = StagingStatus(CStr(Kinds(KindIndex)))
@@ -2970,6 +2994,11 @@ Public Function StagingCanCommit() As Boolean
             End If
         Next KindIndex
         StagingCanCommit = AnyValid
+
+'-------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'-------------------------------------------------------------------------------
+    'Exit before the error handler
         Exit Function
 
 '-------------------------------------------------------------------------------
@@ -2977,7 +3006,7 @@ Public Function StagingCanCommit() As Boolean
 '-------------------------------------------------------------------------------
 Failed:
     'An error leaves the command disabled
-        StagingCanCommit = False
+        StagingCanCommit = False 'An error means no; style-ignore: ErrorCapture
 
 End Function
 
@@ -3101,7 +3130,7 @@ Public Function WriteCsvTemplate(ByVal kind As String, ByVal path As String) As 
     'Build the header line
         Text = CsvTemplateText(kind)
     'Replace the file with the line
-        On Error GoTo Failed
+        On Error GoTo Failed 'Only the file is handled; style-ignore: OnErrorInit
         FileNumber = FreeFile
         Open path For Output As #FileNumber
         IsOpen = True
@@ -3114,6 +3143,11 @@ Public Function WriteCsvTemplate(ByVal kind As String, ByVal path As String) As 
 '-------------------------------------------------------------------------------
     'Return the number of columns
         WriteCsvTemplate = UBound(Split(CsvColumnNames(kind), CSV_LIST_SEPARATOR)) + 1
+
+'-------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'-------------------------------------------------------------------------------
+    'Exit before the error handler
         Exit Function
 
 '-------------------------------------------------------------------------------
@@ -3502,7 +3536,8 @@ Public Function CommitStagedRows() As String
             For KindIndex = 1 To KindCount
                 If NewCounts(KindIndex) > 0 Then
                     OldStatus(KindIndex) = CStr(TableCell(StageSheets(KindIndex), STAGING_STATUS_ROW, 2).Value)
-                    OldCheck(KindIndex) = TableCell(StageSheets(KindIndex), STAGING_MARK_ROW, STAGING_CHECK_COLUMN).Value
+                    OldCheck(KindIndex) = TableCell(StageSheets(KindIndex), STAGING_MARK_ROW, _
+                        STAGING_CHECK_COLUMN).Value
                     StatusSet(KindIndex) = True
                     TableCell(StageSheets(KindIndex), STAGING_MARK_ROW, STAGING_CHECK_COLUMN).Value = _
                         StagingFingerprint(CStr(Kinds(LBound(Kinds) + KindIndex - 1)))
@@ -3520,7 +3555,8 @@ Public Function CommitStagedRows() As String
 '-------------------------------------------------------------------------------
     'Put back the input sheets written and the statuses set, and say whether that held
         If ErrorNumber <> 0 Then
-            Rollback = PutInputRowsBack(InputSheets, InputColumns, KeptCounts, KeptValues, KeptFormulas, KeptFormats, Touched, _
+            Rollback = PutInputRowsBack(InputSheets, InputColumns, KeptCounts, KeptValues, KeptFormulas, _
+                KeptFormats, Touched, _
                 (Fault = "rollback"))
             PutStatusesBack StageSheets, StatusSet, OldStatus, OldCheck
             CommitStagedRows = "RESULT=FAILED; error=" & ErrorDescription & "; rollback=" & Rollback
@@ -3697,7 +3733,8 @@ Private Function CommitValue( _
             CommitValue = Empty
         ElseIf columnType = NUMBER_TYPE Then
             CommitValue = ToDouble(text, 0#)
-        ElseIf columnType = CODE_TYPE And StrComp(CsvAllowedValues(kind, columnName), FLAG_VALUES, BINARY_COMPARE) = 0 Then
+        ElseIf columnType = CODE_TYPE And StrComp(CsvAllowedValues(kind, columnName), FLAG_VALUES, _
+            BINARY_COMPARE) = 0 Then
             CommitValue = (StrComp(UCase$(Trim$(text)), "TRUE", BINARY_COMPARE) = 0)
         Else
             CommitValue = TEXT_MARK & text
@@ -3849,7 +3886,8 @@ Private Function FilledInputRows(ByVal ws As Object, ByVal columnCount As Long) 
                     FilledInputRows = RowIndex
                 End If
                 If FilledInputRows = 0 And IsArray(Formulas) Then
-                    If WasFormula(Formulas(RowIndex, ColumnIndex), Values(RowIndex, ColumnIndex)) Then FilledInputRows = RowIndex
+                    If WasFormula(Formulas(RowIndex, ColumnIndex), _
+                        Values(RowIndex, ColumnIndex)) Then FilledInputRows = RowIndex
                 End If
                 If FilledInputRows > 0 Then Exit Function
             Next ColumnIndex
@@ -4211,14 +4249,18 @@ Private Sub PutInputFormatsBack( _
                 Next RowIndex
             Else
                 ws.Range(TableCell(ws, LAYOUT_FIRST_DATA_ROW, ColumnIndex), _
-                    TableCell(ws, LAYOUT_FIRST_DATA_ROW + rowCount - 1, ColumnIndex)).NumberFormat = keptFormats(ColumnIndex)
+                    TableCell(ws, LAYOUT_FIRST_DATA_ROW + rowCount - 1, ColumnIndex)).NumberFormat = _
+                    keptFormats(ColumnIndex)
             End If
         Next ColumnIndex
 
 End Sub
 
-Private Sub TypeInputCells(ByVal ws As Object, ByRef block As Variant, ByVal rowCount As Long, ByVal columnCount As Long)
-
+Private Sub TypeInputCells( _
+    ByVal ws As Object, _
+    ByRef block As Variant, _
+    ByVal rowCount As Long, _
+    ByVal columnCount As Long)
 '
 '-------------------------------------------------------------------------------
 '                  LET THE INPUT CELLS TAKE A NUMBER OR A FLAG
@@ -4294,7 +4336,8 @@ Private Sub TypeInputCells(ByVal ws As Object, ByRef block As Variant, ByVal row
                 ColumnFormat = ColumnNumberFormat(ws, ColumnIndex, rowCount)
                 If Len(ColumnFormat) = 0 Or ColumnFormat = TEXT_FORMAT Then
                     For RowIndex = 1 To rowCount
-                        If Not IsEmpty(block(RowIndex, ColumnIndex)) And VarType(block(RowIndex, ColumnIndex)) <> vbString Then
+                        If Not IsEmpty(block(RowIndex, ColumnIndex)) And _
+                            VarType(block(RowIndex, ColumnIndex)) <> vbString Then
                             Set CellRange = TableCell(ws, LAYOUT_FIRST_DATA_ROW + RowIndex - 1, ColumnIndex)
                             If CStr(CellRange.NumberFormat) = TEXT_FORMAT Then CellRange.NumberFormat = GENERAL_FORMAT
                         End If
@@ -4401,7 +4444,8 @@ Private Sub WriteInputRows( _
     'refuses a format leaves it as it is
         FormattedRows = INPUT_ROWS
         If rowCount <= FormattedRows Then Exit Sub
-        FormatDataRows ws, LAYOUT_FIRST_DATA_ROW + FormattedRows, LAYOUT_FIRST_DATA_ROW + rowCount - 1, columnCount, 0, _
+        FormatDataRows ws, LAYOUT_FIRST_DATA_ROW + FormattedRows, LAYOUT_FIRST_DATA_ROW + rowCount - 1, _
+            columnCount, 0, _
             vbNullString, True
         On Error Resume Next
         For ColumnIndex = 1 To columnCount
@@ -4484,8 +4528,9 @@ Private Sub CheckInputRows( _
                 Expected = block(RowIndex, ColumnIndex)
                 If VarType(Expected) = vbString Then Expected = Mid$(Expected, Len(TEXT_MARK) + 1)
                 If Not SameCellValue(Grid(RowIndex, ColumnIndex), Expected) Then
-                    Err.Raise vbObjectError + ERR_APP, PROC_NAME, Replace(CellLink(ws, LAYOUT_FIRST_DATA_ROW + RowIndex - 1, _
-                        ColumnIndex), "'", vbNullString) & " does not read as it was written"
+                    Err.Raise vbObjectError + ERR_APP, PROC_NAME, _
+                        Replace(CellLink(ws, LAYOUT_FIRST_DATA_ROW + RowIndex - 1, ColumnIndex), "'", vbNullString) & _
+                        " does not read as it was written"
                 End If
             Next ColumnIndex
         Next RowIndex
@@ -4552,7 +4597,8 @@ Private Function SameCellValue(ByVal found As Variant, ByVal expected As Variant
 '-------------------------------------------------------------------------------
     'Errors first: no other comparison may touch them
         If IsError(found) Or IsError(expected) Then
-            If IsError(found) And IsError(expected) Then SameCellValue = (StrComp(CStr(found), CStr(expected), BINARY_COMPARE) = 0)
+            If IsError(found) And IsError(expected) Then SameCellValue = _
+                (StrComp(CStr(found), CStr(expected), BINARY_COMPARE) = 0)
             Exit Function
         End If
     'Then blank, text, flag and number
@@ -4707,7 +4753,8 @@ Private Function PutInputRowsBack( _
             If touched(KindIndex) Then
                 AnyTouched = True
                 Problems = Problems & PutInputSheetBack(inputSheets(KindIndex), inputColumns(KindIndex), _
-                    keptCounts(KindIndex), keptValues(KindIndex), keptFormulas(KindIndex), keptFormats(KindIndex), failIt)
+                    keptCounts(KindIndex), keptValues(KindIndex), keptFormulas(KindIndex), _
+                    keptFormats(KindIndex), failIt)
             End If
         Next KindIndex
 
@@ -4869,13 +4916,13 @@ Private Function PutInputSheetBack( _
                     keptValues(RowIndex, ColumnIndex))
                 If IsFormula Then
                     If Not IsArray(Formulas) Then
-                        PutInputSheetBack = "; " & Replace(CellLink(ws, LAYOUT_FIRST_DATA_ROW + RowIndex - 1, ColumnIndex), _
-                            "'", vbNullString) & " does not hold its formula again"
+                        PutInputSheetBack = "; " & Replace(CellLink(ws, LAYOUT_FIRST_DATA_ROW + RowIndex - 1, _
+                            ColumnIndex), "'", vbNullString) & " does not hold its formula again"
                         Exit Function
                     ElseIf StrComp(CStr(Formulas(RowIndex, ColumnIndex)), CStr(keptFormulas(RowIndex, ColumnIndex)), _
                         BINARY_COMPARE) <> 0 Then
-                        PutInputSheetBack = "; " & Replace(CellLink(ws, LAYOUT_FIRST_DATA_ROW + RowIndex - 1, ColumnIndex), _
-                            "'", vbNullString) & " does not hold its formula again"
+                        PutInputSheetBack = "; " & Replace(CellLink(ws, LAYOUT_FIRST_DATA_ROW + RowIndex - 1, _
+                            ColumnIndex), "'", vbNullString) & " does not hold its formula again"
                         Exit Function
                     End If
                 ElseIf Not SameCellValue(Grid(RowIndex, ColumnIndex), keptValues(RowIndex, ColumnIndex)) Then
@@ -4884,8 +4931,8 @@ Private Function PutInputSheetBack( _
                     Exit Function
                 ElseIf IsArray(Formulas) Then
                     If WasFormula(Formulas(RowIndex, ColumnIndex), Grid(RowIndex, ColumnIndex)) Then
-                        PutInputSheetBack = "; " & Replace(CellLink(ws, LAYOUT_FIRST_DATA_ROW + RowIndex - 1, ColumnIndex), _
-                            "'", vbNullString) & " holds a formula it did not hold"
+                        PutInputSheetBack = "; " & Replace(CellLink(ws, LAYOUT_FIRST_DATA_ROW + RowIndex - 1, _
+                            ColumnIndex), "'", vbNullString) & " holds a formula it did not hold"
                         Exit Function
                     End If
                 End If
@@ -6596,7 +6643,8 @@ Private Sub WriteStagedRows( _
 '-------------------------------------------------------------------------------
     'Text format first, then the values in one write
         LastRow = STAGING_FIRST_DATA_ROW + rowCount - 1
-        ws.Range(TableCell(ws, STAGING_FIRST_DATA_ROW, 2), TableCell(ws, LastRow, columnCount)).NumberFormat = TEXT_FORMAT
+        ws.Range(TableCell(ws, STAGING_FIRST_DATA_ROW, 2), TableCell(ws, LastRow, columnCount)).NumberFormat = _
+            TEXT_FORMAT
         RowsRange(ws, columnCount, rowCount).Value = rowValues
 
 '-------------------------------------------------------------------------------
@@ -6607,8 +6655,10 @@ Private Sub WriteStagedRows( _
     'Fill the cells of the records, line included, as unlocked cells and align the line numbers,
     'ignoring host errors
         On Error Resume Next
-        ws.Range(TableCell(ws, STAGING_FIRST_DATA_ROW, 1), TableCell(ws, LastRow, columnCount)).Interior.Color = COLOR_INPUT_CELL
-        ws.Range(TableCell(ws, STAGING_FIRST_DATA_ROW, 1), TableCell(ws, LastRow, 1)).HorizontalAlignment = -4131  'xlLeft
+        ws.Range(TableCell(ws, STAGING_FIRST_DATA_ROW, 1), _
+            TableCell(ws, LastRow, columnCount)).Interior.Color = COLOR_INPUT_CELL
+        ws.Range(TableCell(ws, STAGING_FIRST_DATA_ROW, 1), _
+            TableCell(ws, LastRow, 1)).HorizontalAlignment = -4131  'xlLeft
         On Error GoTo 0
 
 End Sub
@@ -6897,7 +6947,8 @@ Private Function RestoreStagedRows( _
     'Read the rows and compare them with those of before
         NowCount = ReadStagedRows(ws, columnCount, NowValues)
         IsBack = (Err.Number = 0 And NowCount = oldCount)
-        If IsBack Then IsBack = (StrComp(RowsFingerprint(NowValues, NowCount, columnCount), MarkBefore, BINARY_COMPARE) = 0)
+        If IsBack Then IsBack = (StrComp(RowsFingerprint(NowValues, NowCount, columnCount), MarkBefore, _
+            BINARY_COMPARE) = 0)
         If IsBack And oldHasFormula Then IsBack = RowsHaveFormula(ws, columnCount, keptCount)
         Err.Clear
     'Rows that are not those of before are rows that changed
@@ -6993,7 +7044,8 @@ Private Sub PutBackRows( _
         For RowIndex = 1 To oldCount
             For ColumnIndex = 1 To columnCount
                 IsOther = False
-                If oldHasFormula Then IsOther = WasFormula(oldFormulas(RowIndex, ColumnIndex), oldValues(RowIndex, ColumnIndex))
+                If oldHasFormula Then IsOther = WasFormula(oldFormulas(RowIndex, ColumnIndex), _
+                    oldValues(RowIndex, ColumnIndex))
                 If IsOther Then
                     OtherCount = OtherCount + 1
                 ElseIf VarType(oldValues(RowIndex, ColumnIndex)) = vbString Then
@@ -7015,7 +7067,8 @@ Private Sub PutBackRows( _
         For RowIndex = 1 To oldCount
             For ColumnIndex = 1 To columnCount
                 IsOther = False
-                If oldHasFormula Then IsOther = WasFormula(oldFormulas(RowIndex, ColumnIndex), oldValues(RowIndex, ColumnIndex))
+                If oldHasFormula Then IsOther = WasFormula(oldFormulas(RowIndex, ColumnIndex), _
+                    oldValues(RowIndex, ColumnIndex))
                 If IsOther Then
                     With TableCell(ws, STAGING_FIRST_DATA_ROW + RowIndex - 1, ColumnIndex)
                         .NumberFormat = "General"
@@ -7023,7 +7076,8 @@ Private Sub PutBackRows( _
                     End With
                 ElseIf ColumnIndex = 1 Then
                     'A line number that is a value was written with the texts
-                ElseIf VarType(oldValues(RowIndex, ColumnIndex)) <> vbString And Not IsEmpty(oldValues(RowIndex, ColumnIndex)) Then
+                ElseIf VarType(oldValues(RowIndex, ColumnIndex)) <> vbString And _
+                    Not IsEmpty(oldValues(RowIndex, ColumnIndex)) Then
                     With TableCell(ws, STAGING_FIRST_DATA_ROW + RowIndex - 1, ColumnIndex)
                         .NumberFormat = "General"
                         .Value = oldValues(RowIndex, ColumnIndex)

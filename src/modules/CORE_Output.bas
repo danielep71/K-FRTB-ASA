@@ -638,7 +638,8 @@ Public Sub WriteDrcSecOutput()
             Array("Portfolio", "Bucket", "NetLong", "NetShort", "WtS", "WeightedLong", "WeightedShort", "DRC")
         BucketRows = DrcSecBucketRows(BucketCount)
         If BucketCount > 0 Then
-            WriteBlock OutputSheet, LAYOUT_FIRST_DATA_ROW, DRC_SEC_BUCKET_COL, BucketRows, BucketCount, DRC_SEC_BUCKET_COLUMNS
+            WriteBlock OutputSheet, LAYOUT_FIRST_DATA_ROW, DRC_SEC_BUCKET_COL, BucketRows, BucketCount, _
+                DRC_SEC_BUCKET_COLUMNS
         End If
         FormatBucketRows OutputSheet, BucketCount, DRC_SEC_BUCKET_COL, DRC_SEC_BUCKET_COLUMNS, 4, 2
     'Release the object reference
@@ -1632,7 +1633,8 @@ Public Sub WriteOutputsState(ByVal state As String)
         StateColumns = Array(RESULTS_STATE_COLUMN, SUMMARY_STATE_COLUMN)
         For SheetIndex = LBound(SheetNames) To UBound(SheetNames)
             If SheetExists(CStr(SheetNames(SheetIndex))) Then
-                Set StateCell = GetSheet(CStr(SheetNames(SheetIndex))).Cells(OUTPUTS_STATE_ROW, CLng(StateColumns(SheetIndex)))
+                Set StateCell = GetSheet(CStr(SheetNames(SheetIndex))).Cells(OUTPUTS_STATE_ROW, _
+                    CLng(StateColumns(SheetIndex)))
                 StateCell.Value = OUTPUTS_STATE_PREFIX & state
                 On Error Resume Next
                 StateCell.HorizontalAlignment = -4152  'xlRight

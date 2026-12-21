@@ -919,7 +919,8 @@ Public Sub WriteOutputPlaceholder( _
     'On Out_DRC and Out_DRC_SEC, write the bucket table header from column J or N
         If BucketColumn > 0 Then
             For ColumnIndex = 0 To UBound(BucketHeaders)
-                ws.Cells(LAYOUT_HEADER_ROW, BucketColumn + ColumnIndex).Value = HeaderCaption(BucketHeaders(ColumnIndex))
+                ws.Cells(LAYOUT_HEADER_ROW, BucketColumn + ColumnIndex).Value = _
+                    HeaderCaption(BucketHeaders(ColumnIndex))
             Next ColumnIndex
             Set BucketRange = ws.Range(ws.Cells(LAYOUT_HEADER_ROW, BucketColumn), _
                 ws.Cells(LAYOUT_HEADER_ROW, BucketColumn + UBound(BucketHeaders)))

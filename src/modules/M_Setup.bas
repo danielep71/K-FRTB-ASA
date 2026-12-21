@@ -699,7 +699,8 @@ Private Sub RestoreDelivered(ByRef note As String)
     'Write the identity of the cover back
         For Index = 0 To 1
             If Not IsEmpty(KeptIdentity(Index)) Then
-                TableKeyCell(ControlSheet, TAG_IDENTITY, CStr(IdentityKeys(Index))).Offset(0, 1).Value = KeptIdentity(Index)
+                TableKeyCell(ControlSheet, TAG_IDENTITY, CStr(IdentityKeys(Index))).Offset(0, 1).Value = _
+                    KeptIdentity(Index)
             End If
         Next Index
     'Release the object references
@@ -975,9 +976,16 @@ Private Sub RebuildInputSheets(ByVal withSample As Boolean)
 ' PURPOSE
 '   Rebuilds the In_* sheets, empty or with the sample portfolio.
 '
+' WHY THIS EXISTS
+'   LoadSampleData and ClearInputData rebuild the same sheets; they differ only in the
+'   sample records.
+'
 ' INPUTS
 '   withSample
 '     True writes the sample records, False leaves the input rows empty.
+'
+' RETURNS
+'   Nothing
 '
 ' BEHAVIOR
 '   Opens a write window and turns alerts off. Rebuilds the input sheets and, when that
@@ -987,6 +995,12 @@ Private Sub RebuildInputSheets(ByVal withSample As Boolean)
 ' ERROR POLICY
 '   The error is captured, alerts are turned on and the write window is closed, then the
 '   same number, source and description are raised again.
+'
+' DEPENDENCIES
+'   SetAlerts, BuildInputSheets, WriteSampleData; BeginWrite, EndWrite (CORE_Sheet).
+'
+' NOTES
+'   None
 '
 ' AUTHOR
 '   Daniele Penza
@@ -1228,12 +1242,27 @@ Private Sub RemoveDefaultSheets()
 '   Deletes the blank worksheets that are not part of the layout, such as the default Sheet1
 '   of a new workbook.
 '
+' WHY THIS EXISTS
+'   A new workbook starts with a default sheet that is not part of the layout.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
 ' BEHAVIOR
 '   Walks the worksheets from the last to the first. A sheet that is not managed and has A1,
 '   A2, B1 and C1 blank is deleted. Sheets with content are never deleted.
 '
 ' ERROR POLICY
 '   A sheet that cannot be deleted is skipped (On Error Resume Next).
+'
+' DEPENDENCIES
+'   IsManaged; IsBlank (CORE_Util); LAYOUT_FIRST_COL (CORE_Config).
+'
+' NOTES
+'   None
 '
 ' AUTHOR
 '   Daniele Penza
@@ -2719,7 +2748,8 @@ Private Sub ApplyWindowSettings()
             Application.ActiveWindow.DisplayHeadings = (CurrentSheet.Name <> SH_COVER)
             If CurrentSheet.Name = SH_COVER Then
                 'No panes: the cover has no table to keep in view
-            ElseIf Left$(CurrentSheet.Name, 3) = "In_" Or Left$(CurrentSheet.Name, 4) = "Out_" Or CurrentSheet.Name = SH_LOG Then
+            ElseIf Left$(CurrentSheet.Name, 3) = "In_" Or Left$(CurrentSheet.Name, 4) = "Out_" Or _
+                CurrentSheet.Name = SH_LOG Then
                 CurrentSheet.Cells(LAYOUT_FIRST_DATA_ROW, LAYOUT_FIRST_COL).Select
                 Application.ActiveWindow.FreezePanes = True
             ElseIf CurrentSheet.Name = SH_RESULTS Then
@@ -3064,7 +3094,8 @@ Private Sub BuildCover()
         CoverSheet.Rows(84).RowHeight = 12
     'Print the cover on one landscape page, centered
         With CoverSheet.PageSetup
-            .PrintArea = CoverSheet.Range(CoverSheet.Cells(1, 1), CoverSheet.Cells(COVER_LAST_ROW, COVER_LAST_COLUMN)).Address
+            .PrintArea = CoverSheet.Range(CoverSheet.Cells(1, 1), _
+                CoverSheet.Cells(COVER_LAST_ROW, COVER_LAST_COLUMN)).Address
             .PrintTitleRows = vbNullString
             .Orientation = 2  'xlLandscape
             .PaperSize = 9  'xlPaperA4
@@ -3250,6 +3281,9 @@ Private Sub PaintCoverMosaic(ByVal coverSheet As Object)
 ' DEPENDENCIES
 '   CoverMosaicFills; the COVER_* constants of this module.
 '
+' NOTES
+'   None
+'
 ' AUTHOR
 '   Daniele Penza
 '
@@ -3260,6 +3294,8 @@ Private Sub PaintCoverMosaic(ByVal coverSheet As Object)
 '-------------------------------------------------------------------------------
 ' DECLARE
 '-------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Setup.PaintCoverMosaic"
+
     Dim Fills                   As Variant      'Color of each cell of the mosaic, -1 for none
     Dim Painted()               As Boolean      'True for a cell already filled
     Dim Fill                    As Long         'Color of the rectangle
@@ -3286,7 +3322,8 @@ Private Sub PaintCoverMosaic(ByVal coverSheet As Object)
                     Fill = Fills(RowIndex, ColumnIndex)
                     Wide = 1
                     Do While ColumnIndex + Wide < COVER_COLUMNS
-                        If Painted(RowIndex, ColumnIndex + Wide) Or Fills(RowIndex, ColumnIndex + Wide) <> Fill Then Exit Do
+                        If Painted(RowIndex, ColumnIndex + Wide) Or _
+                            Fills(RowIndex, ColumnIndex + Wide) <> Fill Then Exit Do
                         Wide = Wide + 1
                     Loop
                     Tall = 1
@@ -3308,7 +3345,8 @@ Private Sub PaintCoverMosaic(ByVal coverSheet As Object)
                         Next Offset
                     Next Lower
                     If Fill >= 0 Then
-                        coverSheet.Range(coverSheet.Cells(COVER_FIRST_ROW + RowIndex, COVER_FIRST_COLUMN + ColumnIndex), _
+                        coverSheet.Range( _
+                            coverSheet.Cells(COVER_FIRST_ROW + RowIndex, COVER_FIRST_COLUMN + ColumnIndex), _
                             coverSheet.Cells(COVER_FIRST_ROW + RowIndex + Tall - 1, _
                             COVER_FIRST_COLUMN + ColumnIndex + Wide - 1)).Interior.Color = Fill
                     End If
@@ -3541,7 +3579,8 @@ Private Function CoverMosaicFills() As Variant
 '-------------------------------------------------------------------------------
     'Weigh the darkness of the tile of each cell and take the nearest shade
         For RowIndex = 0 To COVER_ROWS - 1
-            Vertical = (CoverSmooth(RowIndex + 1, COVER_FADE_TOP) * CoverSmooth(COVER_ROWS - RowIndex, COVER_FADE_BOTTOM)) \ 1000
+            Vertical = (CoverSmooth(RowIndex + 1, COVER_FADE_TOP) * _
+                CoverSmooth(COVER_ROWS - RowIndex, COVER_FADE_BOTTOM)) \ 1000
             For ColumnIndex = 0 To COVER_COLUMNS - 1
                 Weight = (CoverSmooth(ColumnIndex + 1, COVER_FADE_LEFT) * _
                     CoverSmooth(COVER_COLUMNS - ColumnIndex, COVER_FADE_RIGHT)) \ 1000
@@ -4317,10 +4356,11 @@ Private Sub AddNavigationBar(ByVal ws As Object)
 ' BEHAVIOR
 '   Removes the bar the sheet already has. Puts START, Cover and Home at the top of column A, in
 '   the rows that stay in view, then the other sections from below every frozen row (lower
-'   on a staging sheet, which freezes more rows), in the order of NavEntry. For each entry: adds a section heading when the section changes, adds
-'   the entry as a rectangle with its caption and, unless it is the current sheet, a hyperlink
-'   to cell A1 of that sheet, then adds the strip in its color. Then formats the headings,
-'   the entries and the lines of all of them through one ShapeRange each. The current sheet
+'   on a staging sheet, which freezes more rows), in the order of NavEntry. For each entry: adds a
+'   section heading when the section changes, adds the entry as a rectangle with its caption and,
+'   unless it is the current sheet, a hyperlink to cell A1 of that sheet, then adds the strip in its
+'   color. Then formats the headings, the entries and the lines of all of them through one
+'   ShapeRange each. The current sheet
 '   is drawn in the title bar color with white bold text and an amber strip. Last adds two
 '   triangles at the left of B1, grey, running ToggleNavigationBar: NAV_TOGGLE_HIDE points
 '   left and is shown, and NAV_TOGGLE_SHOW points right and is hidden. Both follow their
@@ -4427,7 +4467,8 @@ Private Sub AddNavigationBar(ByVal ws As Object)
             BarNames(BarCount) = NavShape.Name
             BarCount = BarCount + 1
             'A strip of the sheet's role color at the entry's left edge; amber on the current sheet
-            StripColor = IIf(CStr(Entry(1)) = SH_COVER Or CStr(Entry(1)) = SH_HOME Or CStr(Entry(1)) = SH_README, RGB(143, 170, 220), _
+            StripColor = IIf(CStr(Entry(1)) = SH_COVER Or CStr(Entry(1)) = SH_HOME Or _
+                CStr(Entry(1)) = SH_README, RGB(143, 170, 220), _
                 RoleColor(CStr(Entry(1))))
             Set StripShape = ws.Shapes.AddShape(1, BarLeft, BarTop, 2.25, 15.75)
             StripShape.Name = "Nav_" & CStr(Entry(1)) & "_Mark"
@@ -4849,11 +4890,23 @@ Private Sub BuildInputSheets()
 ' WHY THIS EXISTS
 '   Each sheet differs in its subtitle, column captions, column widths and number formats.
 '
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
 ' BEHAVIOR
 '   Calls BuildInputSheet once per sheet with its subtitle, captions, widths and formats.
 '
+' ERROR POLICY
+'   None of its own: an error of BuildInputSheet raises to the caller.
+'
 ' DEPENDENCIES
 '   BuildInputSheet; FMT_AMOUNT, FMT_YEARS.
+'
+' NOTES
+'   None
 '
 ' AUTHOR
 '   Daniele Penza
@@ -4979,7 +5032,8 @@ Private Sub BuildInputSheet( _
     'pre-formatted rows can be typed or pasted on the protected sheet, and lock the frame and the
     'header above the first data row again (#517)
         InputSheet.Range(TableCell(InputSheet, 1, 1), TableCell(InputSheet, 1, ColumnCount)).EntireColumn.Locked = False
-        InputSheet.Range(TableCell(InputSheet, 1, 1), TableCell(InputSheet, LAYOUT_FIRST_DATA_ROW - 1, ColumnCount)).Locked = True
+        InputSheet.Range(TableCell(InputSheet, 1, 1), _
+            TableCell(InputSheet, LAYOUT_FIRST_DATA_ROW - 1, ColumnCount)).Locked = True
     'Write the frame and set the column widths
         ApplyFrame InputSheet, sheetName, subtitle, LAYOUT_FIRST_COL + ColumnCount - 1
         SetWidths InputSheet, widths
@@ -5365,8 +5419,10 @@ Private Sub BuildStagingSheet(ByVal kind As String)
     'Keep the columns of the values as text; unlock the columns of the table, the line included so
     'that a whole record can be sorted, down to the last row of the sheet (#541); then lock the
     'frame, the block and the header above the first staged row again
-        StagingSheet.Range(TableCell(StagingSheet, 1, 2), TableCell(StagingSheet, 1, ColumnCount)).EntireColumn.NumberFormat = "@"
-        StagingSheet.Range(TableCell(StagingSheet, 1, 1), TableCell(StagingSheet, 1, ColumnCount)).EntireColumn.Locked = False
+        StagingSheet.Range(TableCell(StagingSheet, 1, 2), _
+            TableCell(StagingSheet, 1, ColumnCount)).EntireColumn.NumberFormat = "@"
+        StagingSheet.Range(TableCell(StagingSheet, 1, 1), _
+            TableCell(StagingSheet, 1, ColumnCount)).EntireColumn.Locked = False
         StagingSheet.Range(TableCell(StagingSheet, 1, 1), _
             TableCell(StagingSheet, STAGING_FIRST_DATA_ROW - 1, ColumnCount)).Locked = True
     'Write the frame
@@ -5402,7 +5458,8 @@ Private Sub BuildStagingSheet(ByVal kind As String)
                 InputSheet.Columns(LAYOUT_FIRST_COL + ColumnIndex - 2).ColumnWidth
         Next ColumnIndex
     'Show the labels in bold navy and the values at the left of their cells
-        With StagingSheet.Range(TableCell(StagingSheet, STAGING_FILE_ROW, 1), TableCell(StagingSheet, STAGING_MARK_ROW, 1))
+        With StagingSheet.Range(TableCell(StagingSheet, STAGING_FILE_ROW, 1), _
+            TableCell(StagingSheet, STAGING_MARK_ROW, 1))
             .Font.Bold = True
             .Font.Color = COLOR_INPUT_HEADER
         End With
@@ -6275,7 +6332,8 @@ Private Sub WriteParamCsrSec()
 '-------------------------------------------------------------------------------
 ' CSR_SEC_CTP_BUCKETS
 '-------------------------------------------------------------------------------
-    'Write the ACTP buckets and their delta risk weights (Table 6); the sector groups are those of CSR_GAMMA_SECTOR (P_CSR)
+    'Write the ACTP buckets and their delta risk weights (Table 6); the sector groups are those of
+    'CSR_GAMMA_SECTOR (P_CSR)
         RowIndex = PutTable(SecSheet, RowIndex + 6, "CSR_SEC_CTP_BUCKETS", _
             "Buckets and delta risk weights, ACTP (CRR Article 325ak, Table 6)", _
             Array("Bucket", "Description", "RatingGroup", "SectorGroup", "Type", "RW"))
@@ -6314,7 +6372,8 @@ Private Sub WriteParamCsrSec()
 '-------------------------------------------------------------------------------
 ' CSR_SEC_CTP_GAMMA_RATING
 '-------------------------------------------------------------------------------
-    'Define the rating factor across ACTP buckets (Article 325al(2), Article 325aj, points (a) and (b)), symmetric: 50% between
+    'Define the rating factor across ACTP buckets (Article 325al(2), Article 325aj, points (a) and
+    '(b)), symmetric: 50% between
     'the two credit quality categories of Table 6, 1 with the other sector; bucket 1 (ANY) counts as steps 1 to 10
         RatingGroups = Array("ANY", "CQS1_10", "CQS11_17", "OTHER")
         RatingMatrix = Array( _
@@ -7112,8 +7171,23 @@ Private Sub WriteSampleVega()
 '   The regression test compares the engine results on the sample portfolio with its
 '   expected values.
 '
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Locates In_Vega and writes the records one row each.
+'
 ' ERROR POLICY
 '   The writes raise normally.
+'
+' DEPENDENCIES
+'   PutSample; GetSheet (CORE_Sheet); SH_IN_VEGA (CORE_Config).
+'
+' NOTES
+'   None
 '
 ' AUTHOR
 '   Daniele Penza
@@ -7165,8 +7239,23 @@ Private Sub WriteSampleCurvature()
 '   The regression test compares the engine results on the sample portfolio with its
 '   expected values.
 '
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Locates In_Curvature and writes the records one row each.
+'
 ' ERROR POLICY
 '   The writes raise normally.
+'
+' DEPENDENCIES
+'   PutSample; GetSheet (CORE_Sheet); SH_IN_CURV (CORE_Config).
+'
+' NOTES
+'   None
 '
 ' AUTHOR
 '   Daniele Penza

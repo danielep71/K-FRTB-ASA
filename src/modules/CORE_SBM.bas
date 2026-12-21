@@ -1267,6 +1267,10 @@ Private Function DeltaRiskWeight(ByVal i As Long) As Double
 ' PURPOSE
 '   Returns the delta risk weight of one risk factor of the store.
 '
+' WHY THIS EXISTS
+'   The weighted sensitivity of each risk factor needs its risk weight, which each risk
+'   class reads from its own parameters.
+'
 ' INPUTS
 '   i
 '     Index of the risk factor in the store
@@ -1279,6 +1283,16 @@ Private Function DeltaRiskWeight(ByVal i As Long) As Double
 '   Selects the risk weight function by risk class: GirrRiskWeight (bucket, sub-type and
 '   tenor), CsrRiskWeight (bucket or sub-bucket label of the row), CsrSecRiskWeight
 '   (bucket), CsrCtpRiskWeight (bucket), EqRiskWeight (bucket and sub-type), ComRiskWeight, FxRiskWeight.
+'
+' ERROR POLICY
+'   None of its own: an error of a risk weight function raises to the caller.
+'
+' DEPENDENCIES
+'   GirrRiskWeight, CsrRiskWeight, CsrSecRiskWeight, CsrCtpRiskWeight, EqRiskWeight,
+'   ComRiskWeight, FxRiskWeight (CORE_Params); RC_* (CORE_Config); the store of this module.
+'
+' NOTES
+'   None
 '
 ' AUTHOR
 '   Daniele Penza
@@ -2106,6 +2120,10 @@ Private Function UnderlyingCorrelation( _
 '   tranche for non-ACTP securitization, the commodity for commodity (CRR Article 325ay(2) and (5); the reading
 '   follows MAR21.94 and MAR21.100 with their FAQs).
 '
+' WHY THIS EXISTS
+'   Vega and curvature correlations (VegaCorrelation, CurvatureCorrelation) start from
+'   the correlation of the underlyings, which depends on the risk class.
+'
 ' INPUTS
 '   rc
 '     Risk class code
@@ -2121,6 +2139,20 @@ Private Function UnderlyingCorrelation( _
 '   equity, the name correlation of the ACTP, the tranche correlation of non-ACTP
 '   securitization, the commodity correlation for commodity, and 1 for any other risk
 '   class.
+'
+' BEHAVIOR
+'   Returns 1 when the two risk factors have the same qualifier, else the correlation of the
+'   risk class, as RETURNS lists them.
+'
+' ERROR POLICY
+'   None of its own: an error of a correlation function raises to the caller.
+'
+' DEPENDENCIES
+'   CsrNameCorrelation, CsrSecRhoTranche, CsrCtpRhoName, EqNameCorrelation,
+'   ComCommodityCorrelation (CORE_Params); RC_* (CORE_Config); the store of this module.
+'
+' NOTES
+'   None
 '
 ' AUTHOR
 '   Daniele Penza

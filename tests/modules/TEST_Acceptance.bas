@@ -605,7 +605,8 @@ Private Function RunUserFlow(ByVal inExcel As Boolean, ByVal examplesFolder As S
         End If
     'With macros, the workbook opens on Cover (#611)
         If inExcel Then
-            If ThisWorkbook.ActiveSheet.Name <> SH_COVER Then Problems = Problems & "the workbook opened on " & ThisWorkbook.ActiveSheet.Name & "; "
+            If ThisWorkbook.ActiveSheet.Name <> SH_COVER Then Problems = Problems & "the workbook opened on " & _
+                ThisWorkbook.ActiveSheet.Name & "; "
         End If
 
 '-------------------------------------------------------------------------------
@@ -616,26 +617,31 @@ Private Function RunUserFlow(ByVal inExcel As Boolean, ByVal examplesFolder As S
         LoadSampleData
         RunFRTB_Silent
         If LastRunStatus() <> "OK" Then Problems = Problems & StepName & ": " & LastRunStatus() & "; "
-        Problems = Problems & FlowProblems(StepName, OUTPUTS_CURRENT, "AS DELIVERED", inExcel, SavedScreen, SavedEvents, SavedCalculation)
+        Problems = Problems & FlowProblems(StepName, OUTPUTS_CURRENT, "AS DELIVERED", inExcel, SavedScreen, _
+            SavedEvents, SavedCalculation)
         SampleTotal = CDbl(OutSummaryValue("TOTAL"))
         Steps = Steps + 1
     'Change a parameter: the outputs are out of date, and a run reports MODIFIED
         StepName = "parameter changed"
         ParameterCell(SH_P_CSR, "CSR_BUCKETS", "1", 6).Value = 0.01
-        Problems = Problems & FlowProblems(StepName, OUTPUTS_OUT_OF_DATE, "", inExcel, SavedScreen, SavedEvents, SavedCalculation)
+        Problems = Problems & FlowProblems(StepName, OUTPUTS_OUT_OF_DATE, "", inExcel, SavedScreen, SavedEvents, _
+            SavedCalculation)
         Steps = Steps + 1
         StepName = "run with the parameter"
         RunFRTB_Silent
-        Problems = Problems & FlowProblems(StepName, OUTPUTS_CURRENT, "MODIFIED", inExcel, SavedScreen, SavedEvents, SavedCalculation)
+        Problems = Problems & FlowProblems(StepName, OUTPUTS_CURRENT, "MODIFIED", inExcel, SavedScreen, _
+            SavedEvents, SavedCalculation)
         Steps = Steps + 1
     'Restore the delivered values: the outputs are out of date until a run, which reports AS DELIVERED
         StepName = "parameters restored"
         ResetParameters
-        Problems = Problems & FlowProblems(StepName, OUTPUTS_OUT_OF_DATE, "", inExcel, SavedScreen, SavedEvents, SavedCalculation)
+        Problems = Problems & FlowProblems(StepName, OUTPUTS_OUT_OF_DATE, "", inExcel, SavedScreen, SavedEvents, _
+            SavedCalculation)
         Steps = Steps + 1
         StepName = "run as delivered"
         RunFRTB_Silent
-        Problems = Problems & FlowProblems(StepName, OUTPUTS_CURRENT, "AS DELIVERED", inExcel, SavedScreen, SavedEvents, SavedCalculation)
+        Problems = Problems & FlowProblems(StepName, OUTPUTS_CURRENT, "AS DELIVERED", inExcel, SavedScreen, _
+            SavedEvents, SavedCalculation)
         If Abs(CDbl(OutSummaryValue("TOTAL")) - SampleTotal) > AMOUNT_TOLERANCE Then
             Problems = Problems & StepName & ": the total is not the total of the sample; "
         End If
@@ -647,34 +653,40 @@ Private Function RunUserFlow(ByVal inExcel As Boolean, ByVal examplesFolder As S
     'Clear the inputs: no result
         StepName = "inputs cleared"
         ClearInputs
-        Problems = Problems & FlowProblems(StepName, OUTPUTS_NONE, "", inExcel, SavedScreen, SavedEvents, SavedCalculation)
+        Problems = Problems & FlowProblems(StepName, OUTPUTS_NONE, "", inExcel, SavedScreen, SavedEvents, _
+            SavedCalculation)
         Steps = Steps + 1
     'Import the six example files
         StepName = "files imported"
         Kinds = Split(CSV_KINDS, CSV_LIST_SEPARATOR)
         For KindIndex = LBound(Kinds) To UBound(Kinds)
-            Outcome = ImportCsv_Silent(CStr(Kinds(KindIndex)), examplesFolder & FILE_PREFIX & Kinds(KindIndex) & FILE_SUFFIX)
+            Outcome = ImportCsv_Silent(CStr(Kinds(KindIndex)), examplesFolder & FILE_PREFIX & Kinds(KindIndex) & _
+                FILE_SUFFIX)
             If Left$(Outcome, Len("RESULT=LOADED;")) <> "RESULT=LOADED;" Or StagingStatus(CStr(Kinds(KindIndex))) <> STAGING_LOADED Then
                 Problems = Problems & StepName & ": " & Kinds(KindIndex) & ": " & Outcome & "; "
             End If
         Next KindIndex
-        Problems = Problems & FlowProblems(StepName, OUTPUTS_NONE, "", inExcel, SavedScreen, SavedEvents, SavedCalculation)
+        Problems = Problems & FlowProblems(StepName, OUTPUTS_NONE, "", inExcel, SavedScreen, SavedEvents, _
+            SavedCalculation)
         Steps = Steps + 1
     'Validate and commit them
         StepName = "files validated"
         Outcome = ValidateStaging_Silent()
         If Left$(Outcome, Len("RESULT=VALID;")) <> "RESULT=VALID;" Then Problems = Problems & StepName & ": " & Outcome & "; "
-        Problems = Problems & FlowProblems(StepName, OUTPUTS_NONE, "", inExcel, SavedScreen, SavedEvents, SavedCalculation)
+        Problems = Problems & FlowProblems(StepName, OUTPUTS_NONE, "", inExcel, SavedScreen, SavedEvents, _
+            SavedCalculation)
         Steps = Steps + 1
         StepName = "rows committed"
         Outcome = CommitStaging_Silent()
         If Left$(Outcome, Len("RESULT=COMMITTED;")) <> "RESULT=COMMITTED;" Then Problems = Problems & StepName & ": " & Outcome & "; "
-        Problems = Problems & FlowProblems(StepName, OUTPUTS_NONE, "", inExcel, SavedScreen, SavedEvents, SavedCalculation)
+        Problems = Problems & FlowProblems(StepName, OUTPUTS_NONE, "", inExcel, SavedScreen, SavedEvents, _
+            SavedCalculation)
         Steps = Steps + 1
     'Run: the files are the sample
         StepName = "run of the imported files"
         RunFRTB_Silent
-        Problems = Problems & FlowProblems(StepName, OUTPUTS_CURRENT, "AS DELIVERED", inExcel, SavedScreen, SavedEvents, SavedCalculation)
+        Problems = Problems & FlowProblems(StepName, OUTPUTS_CURRENT, "AS DELIVERED", inExcel, SavedScreen, _
+            SavedEvents, SavedCalculation)
         If Abs(CDbl(OutSummaryValue("TOTAL")) - SampleTotal) > AMOUNT_TOLERANCE Then
             Problems = Problems & StepName & ": the total is not the total of the sample; "
         End If
@@ -687,7 +699,8 @@ Private Function RunUserFlow(ByVal inExcel As Boolean, ByVal examplesFolder As S
         StepName = "input changed"
         Set TargetCell = TableCell(GetSheet(SH_IN_DELTA), LAYOUT_FIRST_DATA_ROW, 7)
         TargetCell.Value = 2 * CDbl(TargetCell.Value)
-        Problems = Problems & FlowProblems(StepName, OUTPUTS_OUT_OF_DATE, "", inExcel, SavedScreen, SavedEvents, SavedCalculation)
+        Problems = Problems & FlowProblems(StepName, OUTPUTS_OUT_OF_DATE, "", inExcel, SavedScreen, SavedEvents, _
+            SavedCalculation)
         Steps = Steps + 1
     'A run that fails, on a blank risk weight: no result, and the workbook is left as before
         StepName = "failed run"
@@ -697,18 +710,21 @@ Private Function RunUserFlow(ByVal inExcel As Boolean, ByVal examplesFolder As S
         RunFRTB_Silent
         TargetCell.Value = SavedValue
         If LastRunStatus() = "OK" Then Problems = Problems & StepName & ": the run did not fail; "
-        Problems = Problems & FlowProblems(StepName, OUTPUTS_NONE, "", inExcel, SavedScreen, SavedEvents, SavedCalculation)
+        Problems = Problems & FlowProblems(StepName, OUTPUTS_NONE, "", inExcel, SavedScreen, SavedEvents, _
+            SavedCalculation)
         Steps = Steps + 1
     'A commit with nothing validated to commit is refused and changes nothing
         StepName = "refused commit"
         Outcome = CommitStaging_Silent()
         If Left$(Outcome, Len("RESULT=REFUSED;")) <> "RESULT=REFUSED;" Then Problems = Problems & StepName & ": " & Outcome & "; "
-        Problems = Problems & FlowProblems(StepName, OUTPUTS_NONE, "", inExcel, SavedScreen, SavedEvents, SavedCalculation)
+        Problems = Problems & FlowProblems(StepName, OUTPUTS_NONE, "", inExcel, SavedScreen, SavedEvents, _
+            SavedCalculation)
         Steps = Steps + 1
     'Run again: the changed input gives another total
         StepName = "run after the change"
         RunFRTB_Silent
-        Problems = Problems & FlowProblems(StepName, OUTPUTS_CURRENT, "AS DELIVERED", inExcel, SavedScreen, SavedEvents, SavedCalculation)
+        Problems = Problems & FlowProblems(StepName, OUTPUTS_CURRENT, "AS DELIVERED", inExcel, SavedScreen, _
+            SavedEvents, SavedCalculation)
         If Abs(CDbl(OutSummaryValue("TOTAL")) - SampleTotal) <= AMOUNT_TOLERANCE Then
             Problems = Problems & StepName & ": the total did not change with the input; "
         End If
@@ -724,13 +740,15 @@ Private Function RunUserFlow(ByVal inExcel As Boolean, ByVal examplesFolder As S
             If ExportResultsTo(ExportPath) <> ExportPath Or Len(Dir(ExportPath)) = 0 Then
                 Problems = Problems & StepName & ": no file at " & ExportPath & "; "
             End If
-            Problems = Problems & FlowProblems(StepName, OUTPUTS_CURRENT, "", inExcel, SavedScreen, SavedEvents, SavedCalculation)
+            Problems = Problems & FlowProblems(StepName, OUTPUTS_CURRENT, "", inExcel, SavedScreen, SavedEvents, _
+                SavedCalculation)
             Steps = Steps + 1
         End If
     'Clear the portfolio data: no input row, no staged row, no result
         StepName = "portfolio data cleared"
         ClearPortfolioData
-        Problems = Problems & FlowProblems(StepName, OUTPUTS_NONE, "", inExcel, SavedScreen, SavedEvents, SavedCalculation)
+        Problems = Problems & FlowProblems(StepName, OUTPUTS_NONE, "", inExcel, SavedScreen, SavedEvents, _
+            SavedCalculation)
         InputSheets = Array(SH_IN_DELTA, SH_IN_VEGA, SH_IN_CURV, SH_IN_DRC, SH_IN_DRC_SEC, SH_IN_RRAO)
         For SheetIndex = LBound(InputSheets) To UBound(InputSheets)
             If Len(CStr(TableCell(GetSheet(CStr(InputSheets(SheetIndex))), LAYOUT_FIRST_DATA_ROW, 2).Value)) > 0 Then
@@ -1687,7 +1705,8 @@ Private Function CheckClearOutputs(ByRef detail As String) As String
 ' CHECK COLUMN A
 '-------------------------------------------------------------------------------
     'Require column A to keep the black of the brand bar below the banner on each of them
-        For Each SheetName In Array(SH_RESULTS, SH_OUT_SUMMARY, SH_OUT_CLASS, SH_OUT_BUCKETS, SH_OUT_DRC, SH_OUT_DRC_SEC, SH_LOG)
+        For Each SheetName In Array(SH_RESULTS, SH_OUT_SUMMARY, SH_OUT_CLASS, SH_OUT_BUCKETS, SH_OUT_DRC, _
+            SH_OUT_DRC_SEC, SH_LOG)
             If GetSheet(CStr(SheetName)).Cells(LAYOUT_FIRST_DATA_ROW + 1, 1).Interior.Color <> COLOR_BRAND_BAR Then
                 Problems = Problems & CStr(SheetName) & " lost the black of column A; "
             End If
@@ -1930,7 +1949,7 @@ Private Function CheckButtonClicks(ByRef detail As String) As String
 '-------------------------------------------------------------------------------
     'Remember the active sheet, turn the silent mode on and show the bar
         Set StartSheet = Application.ActiveSheet
-        On Error GoTo Failed
+        On Error GoTo Failed 'Handled once the start sheet is kept; style-ignore: OnErrorInit
         SetSilentMode True
         SetNavigationVisible True
 
@@ -2172,6 +2191,9 @@ Private Function ShapeProblems( _
 '   Returns the problems of one shape with a macro: its macro, its workbook and
 '   its place.
 '
+' WHY THIS EXISTS
+'   CheckButtonClicks checks every button and toggle of the managed sheets the same way.
+'
 ' INPUTS
 '   ws
 '     Sheet of the shape
@@ -2189,7 +2211,17 @@ Private Function ShapeProblems( _
 '   The problems, each naming the sheet and the shape and ending with a
 '   semicolon; empty when there is none.
 '
+' BEHAVIOR
+'   Compares the macro of the shape, the workbook it is bound to and its place, and adds a
+'   problem for each that is not the expected one.
+'
 ' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   MacroOf, BoundHere; PLACE_TOLERANCE.
+'
+' NOTES
 '   None
 '
 ' AUTHOR
@@ -4421,8 +4453,10 @@ Private Function CheckProtection(ByRef detail As String) As String
             If IsInputSheet Then
                 'Below the input fill the table columns are unlocked without a fill (#517)
                 LastFilledRow = LAYOUT_FIRST_DATA_ROW + INPUT_ROWS - 1
-                Set CheckedCells = Application.Intersect(CheckedCells, ManagedSheet.Range(ManagedSheet.Rows(1), ManagedSheet.Rows(LastFilledRow)))
-                If TableCell(ManagedSheet, LastFilledRow + 1, 1).Locked Or TableCell(ManagedSheet, ManagedSheet.Rows.Count, 1).Locked Then
+                Set CheckedCells = Application.Intersect(CheckedCells, ManagedSheet.Range(ManagedSheet.Rows(1), _
+                    ManagedSheet.Rows(LastFilledRow)))
+                If TableCell(ManagedSheet, LastFilledRow + 1, 1).Locked Or _
+                    TableCell(ManagedSheet, ManagedSheet.Rows.Count, 1).Locked Then
                     Problems = Problems & ManagedSheet.Name & " has locked rows below the input fill; "
                 End If
             End If

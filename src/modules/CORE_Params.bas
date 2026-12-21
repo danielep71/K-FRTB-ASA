@@ -509,11 +509,17 @@ Public Function DeliveredTableNames() As Variant
 '   An array with the bounds and the columns of ParameterTableNames, column 1 holding
 '   SH_DELIVERED.
 '
+' BEHAVIOR
+'   Takes ParameterTableNames and writes SH_DELIVERED in the sheet column of each row.
+'
 ' ERROR POLICY
 '   None
 '
 ' DEPENDENCIES
 '   ParameterTableNames; SH_DELIVERED (CORE_Config).
+'
+' NOTES
+'   None
 '
 ' AUTHOR
 '   Daniele Penza
@@ -525,6 +531,8 @@ Public Function DeliveredTableNames() As Variant
 '-------------------------------------------------------------------------------
 ' DECLARE
 '-------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Params.DeliveredTableNames"
+
     Dim TableNames              As Variant  'Sheet, tag and columns of each table
     Dim TableIndex              As Long     'Table being renamed
 
@@ -607,6 +615,8 @@ Public Function CompareDeliveredParameters( _
 '-------------------------------------------------------------------------------
 ' DECLARE
 '-------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Params.CompareDeliveredParameters"
+
     Dim TableNames              As Variant  'Sheet, tag and columns of each table
     Dim TableIndex              As Long     'Table being compared
     Dim Modified                As Long     'Keys and rows that differ
@@ -664,9 +674,15 @@ Public Function ParametersStatus() As String
 ' PURPOSE
 '   Returns the result of the last CompareDeliveredParameters call.
 '
+' INPUTS
+'   None
+'
 ' RETURNS
 '   PARAMETERS_AS_DELIVERED, PARAMETERS_MODIFIED or PARAMETERS_NOT_COMPARED; the last
 '   one before any comparison.
+'
+' ERROR POLICY
+'   None
 '
 ' DEPENDENCIES
 '   None
@@ -704,6 +720,10 @@ Private Function CompareTable( _
 '   Logs one warning for each row of a table that differs from its delivered copy, is
 '   not in it, or is missing from the table, and returns their number.
 '
+' WHY THIS EXISTS
+'   CompareDeliveredParameters compares each parameter table with its delivered copy;
+'   this function does it for one table, so that each row that changed has its own warning.
+'
 ' INPUTS
 '   tables, delivered
 '     Tables of the run and their delivered copies, in the same order
@@ -720,6 +740,12 @@ Private Function CompareTable( _
 '
 ' RETURNS
 '   The number of warnings logged.
+'
+' BEHAVIOR
+'   Takes the rows of the table and of its copy, and indexes the rows of the copy by their
+'   key, the first row of a key only. Logs a warning for each row of the table that differs
+'   from the copy or is not in it, then one for each row of the copy that the table does not
+'   have.
 '
 ' ERROR POLICY
 '   None
@@ -746,6 +772,8 @@ Private Function CompareTable( _
 '-------------------------------------------------------------------------------
 ' DECLARE
 '-------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Params.CompareTable"
+
     Dim SheetName               As String       'Sheet of the table
     Dim Tag                     As String       'Tag of the table
     Dim Current                 As Variant      'Rows of the table
@@ -803,7 +831,8 @@ Private Function CompareTable( _
                         findingReference:=KeyShown, findingCode:="PARAM-ADDED", findingField:=KeyField
                     Logged = Logged + 1
                 Else
-                    Detail = RowDifferences(Current, RowIndex, CurrentColumns, CopyData, CLng(CopyIndex.Item(KeyText)), _
+                    Detail = RowDifferences(Current, RowIndex, CurrentColumns, CopyData, _
+                        CLng(CopyIndex.Item(KeyText)), _
                         CopyColumns, Captions, comparedColumns, DetailField)
                     'A matrix gives the column of each group by the position of its row: a moved row counts
                     If comparedColumns = "*" And CLng(CopyIndex.Item(KeyText)) <> RowIndex Then
@@ -943,6 +972,10 @@ Private Function RowDifferences( _
 '   Returns, for each compared column whose value differs from the delivered one, the
 '   column, the value and the delivered value; an empty text when none differs.
 '
+' WHY THIS EXISTS
+'   CompareTable logs one warning per row; this function writes the part of the warning
+'   that names the values that differ.
+'
 ' INPUTS
 '   tableRows, tableRow, tableColumns
 '     Rows of the table, the row and the number of columns
@@ -964,8 +997,18 @@ Private Function RowDifferences( _
 '   "<column> is <value> (delivered <value>)" for each column that differs, separated
 '   by a semicolon and a space; a column of a matrix is named "column <caption>".
 '
+' BEHAVIOR
+'   Lists the compared columns, every column after the first for a matrix, then describes
+'   each column whose value is not the delivered one (SameParameterValue).
+'
+' ERROR POLICY
+'   None
+'
 ' DEPENDENCIES
 '   CellOf, ColumnCaption, SameParameterValue, ValueShown
+'
+' NOTES
+'   None
 '
 ' AUTHOR
 '   Daniele Penza
@@ -977,6 +1020,8 @@ Private Function RowDifferences( _
 '-------------------------------------------------------------------------------
 ' DECLARE
 '-------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Params.RowDifferences"
+
     Dim ComparedList            As Variant  'Columns compared
     Dim ListIndex               As Long     'Position in the list
     Dim LastColumn              As Long     'Last column of a matrix
@@ -1096,6 +1141,10 @@ Private Function SameParameterValue(ByVal deliveredValue As Variant, ByVal curre
 ' PURPOSE
 '   Returns True when a value means what the delivered value means, as the run reads it.
 '
+' WHY THIS EXISTS
+'   A value written in another form that the run reads in the same way, such as YES for
+'   TRUE, is not a change of the parameters.
+'
 ' INPUTS
 '   deliveredValue
 '     Value of the delivered copy
@@ -1109,8 +1158,17 @@ Private Function SameParameterValue(ByVal deliveredValue As Variant, ByVal curre
 '   value is a number and the value is the same number within a relative 1E-12; else
 '   when both have the same text in upper case without the spaces around it.
 '
+' BEHAVIOR
+'   Compares blanks first, then flags, numbers and texts, as RETURNS lists them.
+'
+' ERROR POLICY
+'   None
+'
 ' DEPENDENCIES
 '   IsBlank, IsNumber, ToDouble, ToText (CORE_Util)
+'
+' NOTES
+'   A text that is neither flag leaves the flag empty, so it differs from a delivered flag.
 '
 ' AUTHOR
 '   Daniele Penza
@@ -1122,6 +1180,8 @@ Private Function SameParameterValue(ByVal deliveredValue As Variant, ByVal curre
 '-------------------------------------------------------------------------------
 ' DECLARE
 '-------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Params.SameParameterValue"
+
     Dim Flag                    As String   'Value read as a flag: TRUE, FALSE or empty
     Dim DeliveredNumber         As Double   'Delivered number
     Dim CurrentNumber           As Double   'Number of the table
@@ -2083,7 +2143,8 @@ Private Sub LoadCsrSec(ByRef tables As Variant)
         ReDim mCsrSecType(1 To RowCount)
         ReDim mCsrSecRW(1 To RowCount)
         Set mCsrSecIdx = New Collection
-    'Store the type and the risk weight of each row; reject a bucket that is not a whole number, a bucket on two rows and an unknown type
+    'Store the type and the risk weight of each row; reject a bucket that is not a whole number, a
+    'bucket on two rows and an unknown type
         For RowIndex = 1 To RowCount
             BucketValue = TableNumber(TableData, RowIndex, 1, SH_P_CSR_SEC, "CSR_SEC_NCTP_BUCKETS")
             If BucketValue < 1# Or BucketValue > 999999999# Or BucketValue <> Fix(BucketValue) Then
@@ -2214,7 +2275,8 @@ Private Sub LoadCsrCtp(ByRef tables As Variant)
         ReDim mCsrCtpType(1 To RowCount)
         ReDim mCsrCtpRW(1 To RowCount)
         Set mCsrCtpIdx = New Collection
-    'Store the groups, the type and the risk weight of each row; reject a bucket that is not a whole number, a bucket on two rows and an unknown type
+    'Store the groups, the type and the risk weight of each row; reject a bucket that is not a whole
+    'number, a bucket on two rows and an unknown type
         For RowIndex = 1 To RowCount
             BucketValue = TableNumber(TableData, RowIndex, 1, SH_P_CSR_SEC, "CSR_SEC_CTP_BUCKETS")
             If BucketValue < 1# Or BucketValue > 999999999# Or BucketValue <> Fix(BucketValue) Then
@@ -2277,7 +2339,8 @@ Private Sub LoadCsrCtp(ByRef tables As Variant)
         ReDim mCsrCtpRatingGamma(1 To RowCount, 1 To RowCount)
         For RowIndex = 1 To RowCount
             For ColumnIndex = 1 To RowCount
-                mCsrCtpRatingGamma(RowIndex, ColumnIndex) = TableNumber(TableData, RowIndex, ColumnIndex + 1, SH_P_CSR_SEC, _
+                mCsrCtpRatingGamma(RowIndex, ColumnIndex) = TableNumber(TableData, RowIndex, ColumnIndex + 1, _
+                    SH_P_CSR_SEC, _
                     "CSR_SEC_CTP_GAMMA_RATING")
             Next ColumnIndex
         Next RowIndex

@@ -1052,7 +1052,8 @@ Public Sub RunDrcSec( _
                 KeptCount = KeptCount + 1
                 ' The pool and the tranche are free text: their lengths keep a "|" in them from
                 ' joining two different groups under one key
-                PosKey(KeptCount) = Portfolio & "|" & Len(Pool) & ":" & Pool & "|" & Len(Tranche) & ":" & Tranche & "|" & Product
+                PosKey(KeptCount) = Portfolio & "|" & Len(Pool) & ":" & Pool & "|" & Len(Tranche) & ":" & _
+                    Tranche & "|" & Product
                 PosName(KeptCount) = Portfolio & "|" & Pool & "|" & Tranche & "|" & Product
                 PosPortfolio(KeptCount) = Portfolio
                 PosPool(KeptCount) = Pool
@@ -1238,7 +1239,8 @@ Public Sub RunDrcSec( _
                 If BucketLong(Index) + BucketShort(Index) > 0# Then
                     BucketRatio(Index) = BucketLong(Index) / (BucketLong(Index) + BucketShort(Index))
                 End If
-                BucketCharge(Index) = MaxD(BucketWeightedLong(Index) - BucketRatio(Index) * BucketWeightedShort(Index), 0#)
+                BucketCharge(Index) = MaxD(BucketWeightedLong(Index) - BucketRatio(Index) * _
+                    BucketWeightedShort(Index), 0#)
                 mSecNctpTotal = mSecNctpTotal + BucketCharge(Index)
             Else
                 BucketRatio(Index) = CtpRatio

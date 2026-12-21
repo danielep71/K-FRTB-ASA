@@ -206,7 +206,8 @@ Public Function ReadInputRows( _
                 If Not IsBlank(CellValue) And Not IsError(CellValue) Then
                     If VarType(CellValue) <> vbBoolean And VarType(CellValue) <> vbString And IsNumeric(CellValue) Then
                         InputRows(RowIndex, flagColumn) = _
-                            ShownFlag(TableCell(InputSheet, LAYOUT_FIRST_DATA_ROW + RowIndex - 1, flagColumn), CellValue)
+                            ShownFlag(TableCell(InputSheet, LAYOUT_FIRST_DATA_ROW + RowIndex - 1, flagColumn), _
+                            CellValue)
                     End If
                 End If
             Next RowIndex

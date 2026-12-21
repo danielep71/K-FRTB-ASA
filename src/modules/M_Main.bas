@@ -90,12 +90,11 @@ Option Explicit
 '   CommitStaging_Silent: replaces the rows of the input sheets with the validated
 '   staged rows, all or nothing, without a dialog. CommitStaging: the same, after a
 '   confirmation.
-'   Ribbon_OnLoad, Ribbon_Run, Ribbon_Validate, Ribbon_Clear, Ribbon_LoadSample,
-'   Ribbon_ClearInputs, Ribbon_ClearPortfolio, Ribbon_ResetParams, Ribbon_Export, Ribbon_Test, Ribbon_IsIdle, Ribbon_ToggleNav,
-'   Ribbon_GoTo, Ribbon_ImportCsv, Ribbon_ValidateStaging, Ribbon_CommitImport,
-'   Ribbon_CanValidateStaging, Ribbon_CanCommit, Ribbon_Template,
-'   Ribbon_NavShown, Ribbon_HasRegressionTest: the callbacks of the FRTB-ASA ribbon tab
-'   (src/ribbon/customUI14.xml,
+'   Ribbon_OnLoad, Ribbon_Run, Ribbon_Validate, Ribbon_Clear, Ribbon_LoadSample, Ribbon_ClearInputs,
+'   Ribbon_ClearPortfolio, Ribbon_ResetParams, Ribbon_Export, Ribbon_Test, Ribbon_IsIdle,
+'   Ribbon_ToggleNav, Ribbon_GoTo, Ribbon_ImportCsv, Ribbon_ValidateStaging, Ribbon_CommitImport,
+'   Ribbon_CanValidateStaging, Ribbon_CanCommit, Ribbon_Template, Ribbon_NavShown,
+'   Ribbon_HasRegressionTest: the callbacks of the FRTB-ASA ribbon tab (src/ribbon/customUI14.xml,
 '   docs/ribbon.md). Each calls one procedure and holds no logic.
 '   RegressionTestAvailable: True when the workbook has the regression test, False in a
 '   production workbook, which has no test modules (#597). RegressionTestCommand: runs
@@ -2489,7 +2488,8 @@ Public Function ExportResultsTo(ByVal path As String) As String
         Set NewBook = Application.Workbooks.Add
         FirstSheets = NewBook.Worksheets.Count
     'Copy each sheet: formats and column widths first, then values, without shapes
-        For Each SheetName In Array(SH_RESULTS, SH_OUT_SUMMARY, SH_OUT_CLASS, SH_OUT_BUCKETS, SH_OUT_DRC, SH_OUT_DRC_SEC, SH_LOG)
+        For Each SheetName In Array(SH_RESULTS, SH_OUT_SUMMARY, SH_OUT_CLASS, SH_OUT_BUCKETS, SH_OUT_DRC, _
+            SH_OUT_DRC_SEC, SH_LOG)
             Set SourceSheet = GetSheet(CStr(SheetName))
             LastRow = SourceSheet.UsedRange.Row + SourceSheet.UsedRange.Rows.Count - 1
             LastColumn = SourceSheet.UsedRange.Column + SourceSheet.UsedRange.Columns.Count - 1
@@ -3129,7 +3129,7 @@ Public Sub ImportCsvAsked(ByVal kind As String)
 ' STAGE THE FILE
 '-------------------------------------------------------------------------------
     'Route errors to the handler
-        On Error GoTo Failed
+        On Error GoTo Failed 'Only the import is handled; style-ignore: OnErrorInit
     'Read the file and stage it, unless the rows of the sheet changed
         SheetName = StagingSheetName(kind)
         Outcome = ImportCsvFile(kind, CStr(Picked), False)
@@ -3232,12 +3232,22 @@ Public Function WriteCsvTemplate_Silent(ByVal kind As String, ByVal path As Stri
     Dim Columns                 As Long         'Columns of the template
 
 '-------------------------------------------------------------------------------
+' INITIALIZE
+'-------------------------------------------------------------------------------
+    'Enable controlled error handling
+        On Error GoTo Failed
+
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
 '-------------------------------------------------------------------------------
     'Write the file and return its number of columns
-        On Error GoTo Failed
         Columns = WriteCsvTemplate(kind, path)
         WriteCsvTemplate_Silent = "RESULT=WRITTEN; columns=" & CStr(Columns)
+
+'-------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'-------------------------------------------------------------------------------
+    'Exit before the error handler
         Exit Function
 
 '-------------------------------------------------------------------------------
@@ -3720,7 +3730,7 @@ Public Sub CommitStaging()
         PressFeedback
         If ButtonBlocked() Then Exit Sub
         If mSilent Then Exit Sub
-        On Error GoTo Failed
+        On Error GoTo Failed 'Only the check is handled; style-ignore: OnErrorInit
         Refusal = CommitRefusal()
         On Error GoTo 0
         If Len(Refusal) > 0 Then
@@ -4215,7 +4225,7 @@ Public Sub PressFeedback()
 '-------------------------------------------------------------------------------
 FeedbackFailed:
     'Put the shape back and let the operation go on
-        On Error Resume Next
+        On Error Resume Next 'The feedback is best effort; style-ignore: ErrorCapture
         mPressing = False
         ReleaseShape
         If SavedKept Then ThisWorkbook.Saved = WasSaved
@@ -4555,9 +4565,14 @@ Public Sub ShowMessageLater(ByVal messageText As String, ByVal messageStyle As L
         mPendingText = messageText
         mPendingStyle = messageStyle
     'Ask Excel to show it a moment after the macro has returned; show it at once if that fails
-        On Error GoTo ShowAtOnce
+        On Error GoTo ShowAtOnce 'Only the schedule is handled; style-ignore: OnErrorInit
         mMessageAt = Date + (Int(Timer + MESSAGE_DELAY_SECONDS) + 1) / SECONDS_PER_DAY
         Application.OnTime mMessageAt, PendingMessageMacro()
+
+'-------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'-------------------------------------------------------------------------------
+    'Exit before the error handler
         Exit Sub
 
 '-------------------------------------------------------------------------------
@@ -4565,7 +4580,7 @@ Public Sub ShowMessageLater(ByVal messageText As String, ByVal messageStyle As L
 '-------------------------------------------------------------------------------
 ShowAtOnce:
     'Show the message now
-        On Error GoTo 0
+        On Error GoTo 0 'Shows the message at once; style-ignore: ErrorCapture
         mMessageAt = 0
         ShowPendingMessage
 
@@ -5289,10 +5304,14 @@ Public Function OutputsState() As String
     Dim Total                   As Variant      'TOTAL of Out_Summary
 
 '-------------------------------------------------------------------------------
-' COMPARE
+' INITIALIZE
 '-------------------------------------------------------------------------------
     'Treat any error as out of date
         On Error GoTo Failed
+
+'-------------------------------------------------------------------------------
+' COMPARE
+'-------------------------------------------------------------------------------
     'Without a fingerprint, a total left on Out_Summary cannot be trusted
         Stored = StoredRunFingerprint()
         If Len(Stored) = 0 Then
@@ -5310,6 +5329,11 @@ Public Function OutputsState() As String
         Else
             OutputsState = OUTPUTS_OUT_OF_DATE
         End If
+
+'-------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'-------------------------------------------------------------------------------
+    'Exit before the error handler
         Exit Function
 
 '-------------------------------------------------------------------------------
@@ -5317,7 +5341,7 @@ Public Function OutputsState() As String
 '-------------------------------------------------------------------------------
 Failed:
     'An error is out of date
-        OutputsState = OUTPUTS_OUT_OF_DATE
+        OutputsState = OUTPUTS_OUT_OF_DATE 'An error means out of date; style-ignore: ErrorCapture
 
 End Function
 

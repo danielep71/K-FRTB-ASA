@@ -426,7 +426,8 @@ Private Sub CheckFileRead( _
             Returned = ReadCsv_Silent(CStr(csvCase(CASE_KIND)), FilePath)
             AssertSame caseLabel & ", file: outcome", Outcome, Returned
         Else
-            ReadCsvFile CStr(csvCase(CASE_KIND)), FilePath, CLng(csvCase(CASE_MAX_BYTES)), CLng(csvCase(CASE_MAX_RECORDS))
+            ReadCsvFile CStr(csvCase(CASE_KIND)), FilePath, CLng(csvCase(CASE_MAX_BYTES)), _
+                CLng(csvCase(CASE_MAX_RECORDS))
         End If
         CompareCsvResult caseLabel & ", file", csvCase, expected
         DeleteFile FilePath

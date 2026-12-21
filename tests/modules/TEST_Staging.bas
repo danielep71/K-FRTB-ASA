@@ -294,14 +294,19 @@ Public Function Test_CommitSample_Report() As String
     Dim Outcome                 As String       'Outcome of a step
 
 '-------------------------------------------------------------------------------
-' IMPORT, VALIDATE AND COMMIT
+' INITIALIZE
 '-------------------------------------------------------------------------------
     'Route errors to the handler
         On Error GoTo Failed
+
+'-------------------------------------------------------------------------------
+' IMPORT, VALIDATE AND COMMIT
+'-------------------------------------------------------------------------------
     'The folder of the files
         Folder = TestFilePath()
         Folder = Left$(Folder, InStrRev(Folder, "/"))
-        If InStr(1, TestFilePath(), "\", BINARY_COMPARE) > 0 Then Folder = Left$(TestFilePath(), InStrRev(TestFilePath(), "\"))
+        If InStr(1, TestFilePath(), "\", BINARY_COMPARE) > 0 Then Folder = Left$(TestFilePath(), _
+            InStrRev(TestFilePath(), "\"))
     'Stage each kind; before, neither command can run
         Outcome = CommandStates("before the import", False, False)
         If Len(Outcome) > 0 Then
@@ -367,9 +372,15 @@ Public Function Test_CommitSample_Report() As String
         End If
         Test_CommitSample_Report = "PASS: " & Outcome
 
+'-------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'-------------------------------------------------------------------------------
     'Return the outcome
         Exit Function
 
+'-------------------------------------------------------------------------------
+' ERROR HANDLER
+'-------------------------------------------------------------------------------
 Failed:
     'Return the error
         Test_CommitSample_Report = "FAIL: " & Err.Description
@@ -482,14 +493,19 @@ Public Function Test_CsvTemplates_Report() As String
     Dim Columns                 As String       'Columns of each kind, separated by commas
 
 '-------------------------------------------------------------------------------
-' WRITE THE TEMPLATES
+' INITIALIZE
 '-------------------------------------------------------------------------------
     'Route errors to the handler
         On Error GoTo Failed
+
+'-------------------------------------------------------------------------------
+' WRITE THE TEMPLATES
+'-------------------------------------------------------------------------------
     'The folder of the files
         Folder = TestFilePath()
         Folder = Left$(Folder, InStrRev(Folder, "/"))
-        If InStr(1, TestFilePath(), "\", BINARY_COMPARE) > 0 Then Folder = Left$(TestFilePath(), InStrRev(TestFilePath(), "\"))
+        If InStr(1, TestFilePath(), "\", BINARY_COMPARE) > 0 Then Folder = Left$(TestFilePath(), _
+            InStrRev(TestFilePath(), "\"))
     'Write each kind
         Kinds = Split(CSV_KINDS, CSV_LIST_SEPARATOR)
         For KindIndex = LBound(Kinds) To UBound(Kinds)
@@ -507,6 +523,11 @@ Public Function Test_CsvTemplates_Report() As String
             Exit Function
         End If
         Test_CsvTemplates_Report = "PASS: columns=" & Columns
+
+'-------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'-------------------------------------------------------------------------------
+    'Exit before the error handler
         Exit Function
 
 '-------------------------------------------------------------------------------
@@ -703,14 +724,20 @@ Private Sub CheckEdits()
         TableCell(StagingSheet, FIRST_ROW, 1).Value = KeptLine
         CheckTrue "record: line back", Not StagingHasEdits(KIND_RRAO)
     'Two records in another order, as a sort leaves them, are an edit
-        FirstRecord = StagingSheet.Range(TableCell(StagingSheet, FIRST_ROW, 1), TableCell(StagingSheet, FIRST_ROW, RECORD_COLUMNS)).Value2
-        LastRecord = StagingSheet.Range(TableCell(StagingSheet, FIRST_ROW + 3, 1), TableCell(StagingSheet, FIRST_ROW + 3, RECORD_COLUMNS)).Value2
-        StagingSheet.Range(TableCell(StagingSheet, FIRST_ROW, 1), TableCell(StagingSheet, FIRST_ROW, RECORD_COLUMNS)).Value = LastRecord
-        StagingSheet.Range(TableCell(StagingSheet, FIRST_ROW + 3, 1), TableCell(StagingSheet, FIRST_ROW + 3, RECORD_COLUMNS)).Value = FirstRecord
+        FirstRecord = StagingSheet.Range(TableCell(StagingSheet, FIRST_ROW, 1), _
+            TableCell(StagingSheet, FIRST_ROW, RECORD_COLUMNS)).Value2
+        LastRecord = StagingSheet.Range(TableCell(StagingSheet, FIRST_ROW + 3, 1), _
+            TableCell(StagingSheet, FIRST_ROW + 3, RECORD_COLUMNS)).Value2
+        StagingSheet.Range(TableCell(StagingSheet, FIRST_ROW, 1), _
+            TableCell(StagingSheet, FIRST_ROW, RECORD_COLUMNS)).Value = LastRecord
+        StagingSheet.Range(TableCell(StagingSheet, FIRST_ROW + 3, 1), _
+            TableCell(StagingSheet, FIRST_ROW + 3, RECORD_COLUMNS)).Value = FirstRecord
         CheckSame "record: moved with its line", "6", CStr(TableCell(StagingSheet, FIRST_ROW, 1).Value)
         CheckTrue "record: other order found", StagingHasEdits(KIND_RRAO)
-        StagingSheet.Range(TableCell(StagingSheet, FIRST_ROW, 1), TableCell(StagingSheet, FIRST_ROW, RECORD_COLUMNS)).Value = FirstRecord
-        StagingSheet.Range(TableCell(StagingSheet, FIRST_ROW + 3, 1), TableCell(StagingSheet, FIRST_ROW + 3, RECORD_COLUMNS)).Value = LastRecord
+        StagingSheet.Range(TableCell(StagingSheet, FIRST_ROW, 1), _
+            TableCell(StagingSheet, FIRST_ROW, RECORD_COLUMNS)).Value = FirstRecord
+        StagingSheet.Range(TableCell(StagingSheet, FIRST_ROW + 3, 1), _
+            TableCell(StagingSheet, FIRST_ROW + 3, RECORD_COLUMNS)).Value = LastRecord
         CheckTrue "record: order back", Not StagingHasEdits(KIND_RRAO)
 
 '-------------------------------------------------------------------------------
@@ -1275,7 +1302,8 @@ Private Sub CheckValidation()
         CheckFill "errors: warning cell", StagingSheet, FIRST_ROW + 1, 7, COLOR_WARN_FILL
     'Put the rows back: valid again, and the marks of the errors gone
         TableCell(StagingSheet, FIRST_ROW, 8).Value = "5000000"
-        StagingSheet.Range(TableCell(StagingSheet, FIRST_ROW + 2, 1), TableCell(StagingSheet, FIRST_ROW + 2, 9)).ClearContents
+        StagingSheet.Range(TableCell(StagingSheet, FIRST_ROW + 2, 1), _
+            TableCell(StagingSheet, FIRST_ROW + 2, 9)).ClearContents
         CheckSame "errors: corrected", VALID_OUTCOME, ValidateStaging_Silent()
         CheckFill "errors: format cell unmarked", StagingSheet, FIRST_ROW, 8, COLOR_INPUT_CELL
         CheckTrue "errors: run cell unmarked", TableCell(StagingSheet, FIRST_ROW + 2, 7).Interior.Color <> COLOR_FAIL_FILL

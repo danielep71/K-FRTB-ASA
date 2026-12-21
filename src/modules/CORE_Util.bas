@@ -743,7 +743,7 @@ Public Function KeyExists(ByVal col As Collection, ByVal key As String) As Boole
 '-------------------------------------------------------------------------------
 Missing:
     'Report the key as missing
-        KeyExists = False
+        KeyExists = False 'A missing key, not an error; style-ignore: ErrorCapture
 
 End Function
 
@@ -821,7 +821,7 @@ Public Function KeyIndex(ByVal col As Collection, ByVal key As String) As Long
 '-------------------------------------------------------------------------------
 Missing:
     'Return 0 for a missing key
-        KeyIndex = 0
+        KeyIndex = 0 'A missing key, not an error; style-ignore: ErrorCapture
 
 End Function
 
@@ -1184,7 +1184,7 @@ Private Function TryNumber(ByVal v As Variant, ByRef parsed As Double) As Boolea
 '-------------------------------------------------------------------------------
 Invalid:
     'Clear the error and report the value as not a number
-        Err.Clear
+        Err.Clear 'Not a number, not an error; style-ignore: ErrorCapture
         TryNumber = False
 
 End Function
