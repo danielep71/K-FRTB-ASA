@@ -7,6 +7,12 @@ Unreleased describe integrated work, not a published version.
 
 ### Added
 
+- `tools/convert_sensitivities.py` converts a long-format sensitivity file, one row per instrument and
+  risk factor, into the Delta, Vega and Curvature files of the CSV import, with a mapping file: it adds up
+  the rows of each risk factor, pairs curvature up and down, moves rows the mapping says (inflation and
+  basis buckets, carbon allowances to `3A`), puts the GIRR and FX rows of currencies outside `CURRENCIES`
+  in files of their own and lists every row it leaves out with its reason
+  ([`docs/csv/LONG_FORMAT.md`](docs/csv/LONG_FORMAT.md), #639).
 - The user manual of 0.5.0, in pandoc Markdown, for someone who receives only the released
   workbook ([`docs/user-manual/v0.5.0/`](docs/user-manual/v0.5.0/README.md), #634): the cover, the
   state of the outputs, the restore of the settings, **Clear portfolio data** and how to pass on a

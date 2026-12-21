@@ -1,0 +1,33 @@
+Instrument;RiskFactor;Vertex1;Vertex2;RiskClass;Bucket;GirrType;CsrName;CsrType;EquityType;DeliveryLocation;SensitivityType;Value;Currency
+SWAP1;EURIBOR6M;5;;GIRR;EUR;Interest Rate;;;;;Delta;1200;EUR
+SWAP2;EURIBOR6M;5;;GIRR;EUR;Interest Rate;;;;;Delta;-200;EUR
+SWAP2;EURIBOR6M;10;;GIRR;EUR;Interest Rate;;;;;Delta;500;EUR
+ILS1;EUR HICPXT;;;GIRR;INFL;Inflation;;;;;Delta;300;EUR
+XCS1;GBPXCCY;;;GIRR;XCCY;Basis;;;;;Delta;-150;EUR
+XCS2;USDXCCY;;;GIRR;XCCY;Basis;;;;;Delta;80;EUR
+GLD1;XAUCURVE;1;;GIRR;XAU;Interest Rate;;;;;Delta;40;EUR
+BOND1;ISSUER_A|SENIOR;3;;CSR (non-sec);4;;ISSUER_A;Bond;;;Delta;-700;EUR
+BOND2;ISSUER_A|SUBORDINATED;3;;CSR (non-sec);4;;ISSUER_A;Bond;;;Delta;-100;EUR
+CDS1;ISSUER_A|SENIOR;5;;CSR (non-sec);4;;ISSUER_A;CDS;;;Delta;250;EUR
+ABS1;TRANCHE_A1;5;;CSR (sec);1;;;Bond;;;Delta;-60;EUR
+EQ1;STOCK_A;;;EQ;8;;;;Spot;;Delta;900;EUR
+EQ1;STOCK_A;;;EQ;8;;;;Repo;;Delta;-20;EUR
+FUT1;POWER_DE;0.5;;CMTY;3;;;;;FINANCIAL;Delta;350;EUR
+FUT2;EUA_DEC27;1;;CMTY;3;;;;;FINANCIAL;Delta;-90;EUR
+FWD1;USD;;;FX;USD;;;;;;Delta;2500;EUR
+FWD2;EUR;;;FX;EUR;;;;;;Delta;100;EUR
+OPT1;EURIBOR6M;1;5;GIRR;EUR;Interest Rate;;;;;Vega;30;EUR
+OPT2;STOCK_A;0.5;;EQ;8;;;;;;Vega;45;EUR
+OPT3;EUR/USD;1;;FX;USD;;;;;;Vega;12;EUR
+OPT1;EURIBOR6M;;;GIRR;EUR;Interest Rate;;;;;Curvature Up;-5;EUR
+OPT1;EURIBOR6M;;;GIRR;EUR;Interest Rate;;;;;Curvature Down;3;EUR
+OPT4;EURIBOR3M;;;GIRR;EUR;Interest Rate;;;;;Curvature Up;-2;EUR
+OPT3;EUR/USD;;;FX;USD;;;;;;Curvature Up;-8;EUR
+OPT3;EUR/USD;;;FX;USD;;;;;;Curvature Down;-6;EUR
+OPT5;GBP/USD;;;FX;USD;;;;;;Curvature Up;2;EUR
+OPT5;GBP/USD;;;FX;USD;;;;;;Curvature Down;1;EUR
+OPT2;STOCK_A;;;EQ;8;;;;;;Curvature Up;-4;EUR
+OPT2;STOCK_A;;;EQ;8;;;;;;Curvature Down;2;EUR
+SWAP3;USDSOFR;2;;GIRR;USD;Interest Rate;;;;;Delta;75;USD
+CVA1;CPTY_X;;;CVA;1;;;;;;Delta;1;EUR
+SWAP4;EURIBOR6M;2;;GIRR;EUR;Interest Rate;;;;;Delta;n/a;EUR
