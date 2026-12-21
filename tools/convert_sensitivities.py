@@ -161,7 +161,9 @@ def read_source(path: Path, mapping: dict[str, Any]) -> list[tuple[int, dict[str
             try:
                 header = next(reader)
                 out = []
-                for n, row in enumerate(reader, start=2):
+                start = reader.line_num + 1  # the physical line a record starts on: a quoted field may span lines
+                for row in reader:
+                    n, start = start, reader.line_num + 1
                     if len(row) > len(header):
                         raise MappingError(f"the source has {len(row)} fields on line {n}, more than its "
                                            f"{len(header)} columns")

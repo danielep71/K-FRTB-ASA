@@ -205,6 +205,19 @@ def test_a_malformed_csv_source_stops_the_tool(tmp_path: Path, tail: str, messag
         cs.convert(source, mapping, tmp_path / "out")
 
 
+def test_a_left_out_row_names_its_physical_line_after_a_multiline_field(tmp_path: Path) -> None:
+    source = tmp_path / "multiline.csv"
+    source.write_text('Class;Type;Bucket;Value;Comment\nFX;Delta;USD;100;"two\nlines"\nFX;Delta;GBP;x;\n',
+                      encoding="utf-8")
+    mapping = tmp_path / "mapping.json"
+    mapping.write_text(json.dumps({
+        "reporting_currency": "EUR",
+        "columns": {"risk_class": "Class", "sensitivity_type": "Type", "bucket": "Bucket", "value": "Value"},
+        "risk_classes": {"FX": "FX"}, "sensitivity_types": {"Delta": "DELTA"}}), encoding="utf-8")
+    result = cs.convert(source, mapping, tmp_path / "out")
+    assert result.left_out == [(4, "value 'x' is not a number")]
+
+
 def test_the_command_refuses_a_folder_that_is_not_empty(tmp_path: Path) -> None:
     (tmp_path / "old.csv").write_text("x", encoding="utf-8")
     assert cs.main([str(SOURCE), str(MAPPING), str(tmp_path)]) == 2
