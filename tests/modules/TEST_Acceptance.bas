@@ -3,9 +3,9 @@ Attribute VB_Name = "TEST_Acceptance"
 Option Explicit
 
 '
-'==============================================================================
+'===============================================================================
 ' MODULE: TEST_Acceptance
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Runs the checks of the Excel acceptance without a person at the keyboard
 '   (#274): the sample run, the state after a failed run and after Clear
@@ -83,11 +83,11 @@ Option Explicit
 '
 ' UPDATED
 '   2026-12-19
-'==============================================================================
+'===============================================================================
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PRIVATE CONSTANTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Private Const SH_ACCEPTANCE         As String = "Acceptance"        'Name of the report sheet
 
     Private Const CLEARED_NOTE          As String = "No results yet: press Run FRTB-ASA."    'Note an output sheet shows after Clear outputs
@@ -112,28 +112,28 @@ Option Explicit
         "AUTOFILTERS,CONTROL_DESCRIPTIONS,DISPLAYED_VALUES,NO_DATES,SHEET_VIEW,HEADER_NOTES,NAVIGATION,PROTECTION," & _
         "INVALID_ROW_VARIANT"                                                                   'The checks of the smoke profile
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PRIVATE STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Private mReport                     As Collection   'Array(check, result, detail, seconds), one per check
     Private mInExcel                    As Boolean      'True: run the Excel-only checks
     Private mOnly                       As String       'Checks to run as ,NAME,NAME, or empty for every check
 
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
-'                                PUBLIC MACROS
+'                                 PUBLIC MACROS
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Public Sub Test_RunAcceptanceInExcel_Silent()
 
 '
-'------------------------------------------------------------------------------
-'                         RUN THE ACCEPTANCE IN EXCEL
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                          RUN THE ACCEPTANCE IN EXCEL
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Runs every acceptance check, including the checks only Excel can make, and
 '   writes the report to the Acceptance sheet.
@@ -166,13 +166,16 @@ Public Sub Test_RunAcceptanceInExcel_Silent()
 '   Changes the workbook it runs in: run it on a copy and close the copy
 '   without saving.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RUN CHECKS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the checks, with the Excel-only checks included
         RunAll True, vbNullString
 
@@ -181,9 +184,9 @@ End Sub
 Public Sub Test_RunAcceptance_Silent()
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                 RUN THE ACCEPTANCE WITHOUT EXCEL-ONLY CHECKS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Runs the acceptance checks that do not depend on Excel and writes the report
 '   to the Acceptance sheet.
@@ -215,13 +218,16 @@ Public Sub Test_RunAcceptance_Silent()
 '   Changes the workbook it runs in: run it on a copy and close the copy
 '   without saving.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RUN CHECKS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the checks, with the Excel-only checks skipped
         RunAll False, vbNullString
 
@@ -230,9 +236,9 @@ End Sub
 Public Sub Test_RunAcceptanceSubset_Silent(ByVal checks As String)
 
 '
-'------------------------------------------------------------------------------
-'                      RUN SOME OF THE ACCEPTANCE CHECKS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                       RUN SOME OF THE ACCEPTANCE CHECKS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Runs the acceptance checks named in a list, with the Excel-only checks included, and
 '   writes the report to the Acceptance sheet.
@@ -265,13 +271,16 @@ Public Sub Test_RunAcceptanceSubset_Silent(ByVal checks As String)
 '   The checks that depend on another check's state (KEY_HIGHLIGHTS after Reset parameters)
 '   rewrite it themselves, so any subset gives the same result as the full run.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-28
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RUN THE CHECKS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the checks of the list, with the Excel-only checks included
         RunAll True, checks
 
@@ -280,9 +289,9 @@ End Sub
 Public Sub Test_TimeNavigationToggle()
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                        TIME THE NAVIGATION BAR TOGGLE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Times an empty write window twice and the two toggles of the navigation bar twice, and
 '   reports the six times in a message.
@@ -313,13 +322,16 @@ Public Sub Test_TimeNavigationToggle()
 '   opened, so that the first window is the first of the session, and again to see the
 '   steady state. It changes only the state of the bar, which it leaves shown.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-27
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Acceptance.Test_TimeNavigationToggle"
 
     Dim Started                 As Double       'Timer when a step started
@@ -330,9 +342,9 @@ Public Sub Test_TimeNavigationToggle()
     Dim HideSecond              As Double       'Seconds of the second toggle that hides the bar
     Dim ShowSecond              As Double       'Seconds of the second toggle that shows it
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' TIME THE STEPS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Time two empty write windows: the first of a session, then one with the sheets already protected
         Started = Timer
         BeginWrite
@@ -356,9 +368,9 @@ Public Sub Test_TimeNavigationToggle()
         SetNavigationVisible True
         ShowSecond = Timer - Started
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REPORT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Report the six times
         MsgBox "Empty write window, first and second: " & Round(FirstWindow, 2) & " s, " & Round(SecondWindow, 2) & " s" & _
             vbCrLf & "Hide the bar, first and second: " & Round(HideFirst, 2) & " s, " & Round(HideSecond, 2) & " s" & _
@@ -369,9 +381,9 @@ End Sub
 Public Function Test_UserFlowInExcel_Silent(ByVal examplesFolder As String) As String
 
 '
-'------------------------------------------------------------------------------
-'                     FOLLOW THE FLOW OF A USER IN EXCEL
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                      FOLLOW THE FLOW OF A USER IN EXCEL
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Follows the flow of a user from start to end, command after command, and checks
 '   the workbook after each one (#600).
@@ -403,13 +415,16 @@ Public Function Test_UserFlowInExcel_Silent(ByVal examplesFolder As String) As S
 '   Changes the workbook it runs in and writes the export next to it: run it on a copy
 '   and close the copy without saving.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-19
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FOLLOW THE FLOW
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Follow it with the Excel-only checks
         Test_UserFlowInExcel_Silent = RunUserFlow(True, examplesFolder)
 
@@ -418,9 +433,9 @@ End Function
 Public Function Test_UserFlow_Report() As String
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                   FOLLOW THE FLOW OF A USER IN LIBREOFFICE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Follows the flow of Test_UserFlowInExcel_Silent without the checks only Excel can
 '   make (#600).
@@ -447,20 +462,23 @@ Public Function Test_UserFlow_Report() As String
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-19
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Acceptance.Test_UserFlow_Report"
 
     Dim FilePath                As String       'A path in the folder of temporary files
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FOLLOW THE FLOW
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'The folder of the example files, with its separator
         FilePath = TestFilePath()
         If InStr(1, FilePath, "\", BINARY_COMPARE) > 0 Then
@@ -474,19 +492,19 @@ Public Function Test_UserFlow_Report() As String
 End Function
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
-'                                  USER FLOW
+'                                   USER FLOW
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Private Function RunUserFlow(ByVal inExcel As Boolean, ByVal examplesFolder As String) As String
 
 '
-'------------------------------------------------------------------------------
-'                         FOLLOW THE FLOW OF A USER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                           FOLLOW THE FLOW OF A USER
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Runs the commands of a user in order and checks the workbook after each one (#600).
 '
@@ -532,13 +550,16 @@ Private Function RunUserFlow(ByVal inExcel As Boolean, ByVal examplesFolder As S
 '   The commands that ask first (the Asked macros of the ribbon) and the file dialogs need
 '   a person: the flow runs the commands they run once the person has answered.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-19
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Acceptance.RunUserFlow"
     Const FILE_PREFIX           As String = "K-FRTB-ASA_"
     Const FILE_SUFFIX           As String = "_example.csv"
@@ -563,9 +584,9 @@ Private Function RunUserFlow(ByVal inExcel As Boolean, ByVal examplesFolder As S
     Dim SheetIndex              As Long         'Input sheet being read
     Dim ExportPath              As String       'File of the export
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Report an error as a FAIL with the step it stopped at
         On Error GoTo Failed
     'Keep the settings of the application that no command may change
@@ -587,9 +608,9 @@ Private Function RunUserFlow(ByVal inExcel As Boolean, ByVal examplesFolder As S
             If ThisWorkbook.ActiveSheet.Name <> SH_COVER Then Problems = Problems & "the workbook opened on " & ThisWorkbook.ActiveSheet.Name & "; "
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' THE SAMPLE AND THE PARAMETERS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Load the sample and run
         StepName = "sample run"
         LoadSampleData
@@ -620,9 +641,9 @@ Private Function RunUserFlow(ByVal inExcel As Boolean, ByVal examplesFolder As S
         End If
         Steps = Steps + 1
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' THE CSV IMPORT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Clear the inputs: no result
         StepName = "inputs cleared"
         ClearInputs
@@ -659,9 +680,9 @@ Private Function RunUserFlow(ByVal inExcel As Boolean, ByVal examplesFolder As S
         End If
         Steps = Steps + 1
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' A CHANGED INPUT, A FAILED RUN AND A REFUSED COMMIT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Change an input: the outputs are out of date until a run
         StepName = "input changed"
         Set TargetCell = TableCell(GetSheet(SH_IN_DELTA), LAYOUT_FIRST_DATA_ROW, 7)
@@ -693,9 +714,9 @@ Private Function RunUserFlow(ByVal inExcel As Boolean, ByVal examplesFolder As S
         End If
         Steps = Steps + 1
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' THE EXPORT AND THE PORTFOLIO DATA
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Export the results next to the workbook (Excel only)
         If inExcel Then
             StepName = "results exported"
@@ -723,9 +744,9 @@ Private Function RunUserFlow(ByVal inExcel As Boolean, ByVal examplesFolder As S
         Next KindIndex
         Steps = Steps + 1
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Restore the calculation mode of the application
         If CalculationSet Then Application.Calculation = UserCalculation
     'Return the problems, or the steps followed
@@ -737,9 +758,9 @@ Private Function RunUserFlow(ByVal inExcel As Boolean, ByVal examplesFolder As S
         End If
         Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 Failed:
     'Keep the error, then write back the risk weight the failed run blanked and the calculation mode
         ErrorText = "error " & Err.Number & ": " & Err.Description
@@ -762,9 +783,9 @@ Private Function FlowProblems( _
     ByVal calculationAtStart As Long) As String
 
 '
-'------------------------------------------------------------------------------
-'                       CHECK THE WORKBOOK AFTER A STEP
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                        CHECK THE WORKBOOK AFTER A STEP
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Checks the workbook after a step of the user flow (#600).
 '
@@ -807,13 +828,16 @@ Private Function FlowProblems( _
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-19
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Acceptance.FlowProblems"
 
     Dim Problems                As String       'Problems found, each ending with a semicolon
@@ -825,9 +849,9 @@ Private Function FlowProblems( _
     Dim MarkCell                As Object       'Hidden cell of the fingerprint on Results
     Dim CurrentPrint            As String       'Fingerprint of the workbook now
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' THE STATE OF THE OUTPUTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'The state, as showing an output sheet or Cover checks it
         State = RefreshOutputsState()
         If State <> expectedState Then
@@ -859,9 +883,9 @@ Private Function FlowProblems( _
             End If
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' THE COMMANDS, THE APPLICATION AND THE PROTECTION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'No command is held busy: the ribbon and the buttons take the next one
         If ButtonBlocked() Then Problems = Problems & stepLabel & ": the commands are still busy; "
     'In Excel, the settings of the application and the protection are as before
@@ -889,9 +913,9 @@ Private Function ParameterCell( _
     ByVal columnIndex As Long) As Object
 
 '
-'------------------------------------------------------------------------------
-'                        FIND A CELL OF A PARAMETER TABLE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                       FIND A CELL OF A PARAMETER TABLE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the cell of a column in the row of a key of a tagged table.
 '
@@ -926,21 +950,24 @@ Private Function ParameterCell( _
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-19
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Acceptance.ParameterCell"
 
     Dim TableSheet              As Object       'Sheet of the table
     Dim RowIndex                As Long         'Row being read
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FIND THE CELL
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Read the rows of the table
         Set TableSheet = GetSheet(sheetName)
         RowIndex = FindTagRow(TableSheet, tag) + 2
@@ -957,19 +984,19 @@ Private Function ParameterCell( _
 End Function
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 '                                    RUNNER
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Private Sub RunAll(ByVal inExcel As Boolean, ByVal only As String)
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                                RUN ALL CHECKS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Runs the twenty checks in order, or those of a list, and writes the report.
 '
@@ -1002,13 +1029,16 @@ Private Sub RunAll(ByVal inExcel As Boolean, ByVal only As String)
 ' NOTES
 '   INVALID_ROW_VARIANT runs last because it adds input rows.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' STORE HOST
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Remember which host runs the checks
         mInExcel = inExcel
     'Remember which checks to run: every one, or the list, where SMOKE stands for the smoke set
@@ -1020,9 +1050,9 @@ Private Sub RunAll(ByVal inExcel As Boolean, ByVal only As String)
     'Start an empty report
         Set mReport = New Collection
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RUN CHECKS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the checks in order; the variant is last because it adds input rows
         RunCheck "SAMPLE_RUN"
         RunCheck "FAILED_RUN"
@@ -1045,15 +1075,15 @@ Private Sub RunAll(ByVal inExcel As Boolean, ByVal only As String)
         RunCheck "PROTECTION"
         RunCheck "INVALID_ROW_VARIANT"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' NOTE THE SUBSET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Report a name that is not a check, and the checks left out
         If mOnly <> vbNullString Then NoteSubset
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE REPORT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the collected lines to the Acceptance sheet
         WriteReport
 
@@ -1062,9 +1092,9 @@ End Sub
 Private Sub RunCheck(ByVal checkName As String)
 
 '
-'------------------------------------------------------------------------------
-'                                RUN ONE CHECK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                                 RUN ONE CHECK
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Runs the check that carries the given name and adds its line to the report.
 '
@@ -1098,22 +1128,25 @@ Private Sub RunCheck(ByVal checkName As String)
 ' NOTES
 '   CloseWriteWindows is called because a check may fail inside a write window.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Acceptance.RunCheck"
 
     Dim CheckDetail             As String       'Detail text the check returns
     Dim CheckResult             As String       'PASS, FAIL or SKIPPED the check returns
     Dim CheckStart              As Double       'Timer when the check started
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Skip a check that the list of checks to run leaves out
         If mOnly <> vbNullString Then
             If InStr(1, mOnly, "," & checkName & ",", TEXT_COMPARE) = 0 Then Exit Sub
@@ -1123,9 +1156,9 @@ Private Sub RunCheck(ByVal checkName As String)
     'Note when the check starts: the seconds it takes are in the report
         CheckStart = Timer
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RUN CHECK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the check that carries this name
         Select Case checkName
             Case "SAMPLE_RUN"
@@ -1172,21 +1205,21 @@ Private Sub RunCheck(ByVal checkName As String)
                 'No other name is run; nothing is done
         End Select
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RECORD RESULT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Add the check, its result and its detail to the report
         mReport.Add Array(checkName, CheckResult, CheckDetail, Round(Timer - CheckStart, 1))
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the error handler
         Exit Sub
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 Failed:
     'Close a write window the failed check left open
         CloseWriteWindows
@@ -1198,9 +1231,9 @@ End Sub
 Private Sub NoteSubset()
 
 '
-'------------------------------------------------------------------------------
-'                         NOTE THE CHECKS OF A SUBSET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                          NOTE THE CHECKS OF A SUBSET
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Adds to the report a FAIL line for each name of the list that is not a check, and one
 '   NOT_RUN line that names the checks the list leaves out.
@@ -1226,21 +1259,24 @@ Private Sub NoteSubset()
 ' NOTES
 '   The LEFT_OUT line is not a check and is never FAIL.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-28
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Acceptance.NoteSubset"
 
     Dim CheckName               As Variant      'Name being read
     Dim LeftOut                 As String       'Checks not run, separated by commas
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' NAME THE UNKNOWN
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'A name of the list that is not a check is a FAIL line
         For Each CheckName In Split(Mid$(mOnly, 2, Len(mOnly) - 2), ",")
             If InStr(1, "," & ALL_CHECKS & ",", "," & CheckName & ",", TEXT_COMPARE) = 0 Then
@@ -1248,9 +1284,9 @@ Private Sub NoteSubset()
             End If
         Next CheckName
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' NAME THE LEFT OUT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'A check that the list leaves out goes to the LEFT_OUT line
         For Each CheckName In Split(ALL_CHECKS, ",")
             If InStr(1, mOnly, "," & CheckName & ",", TEXT_COMPARE) = 0 Then
@@ -1264,9 +1300,9 @@ End Sub
 Private Sub WriteReport()
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                               WRITE THE REPORT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes the collected check lines to the Acceptance sheet and the overall
 '   verdict to cell C2.
@@ -1299,13 +1335,16 @@ Private Sub WriteReport()
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Acceptance.WriteReport"
 
     Dim ReportSheet             As Object       'Acceptance sheet
@@ -1313,15 +1352,15 @@ Private Sub WriteReport()
     Dim ReportRow               As Long         'Row being written
     Dim AnyFailed               As Boolean      'True when a line is FAIL
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' OPEN WRITE WINDOW
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Unprotect the structure, which a new sheet needs (#349)
         BeginWrite
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PREPARE SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Clear the report sheet, or add it after the last sheet
         If SheetExists(SH_ACCEPTANCE) Then
             Set ReportSheet = GetSheet(SH_ACCEPTANCE)
@@ -1331,9 +1370,9 @@ Private Sub WriteReport()
             ReportSheet.Name = SH_ACCEPTANCE
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE LINES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the headers in row 4
         ReportRow = 4
         ReportSheet.Cells(ReportRow, 3).Value = "Check"
@@ -1350,34 +1389,34 @@ Private Sub WriteReport()
             If ReportEntry(1) = "FAIL" Then AnyFailed = True
         Next ReportEntry
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE VERDICT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the overall result in C2
         ReportSheet.Cells(2, 3).Value = IIf(AnyFailed, "RESULT=FAIL", "RESULT=PASS")
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CLOSE WRITE WINDOW
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Protect the structure again
         EndWrite
 
 End Sub
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 '                                    CHECKS
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Private Function CheckSampleRun(ByRef detail As String) As String
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                             CHECK THE SAMPLE RUN
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Runs the sample portfolio and checks that the run ends without error and that
 '   the results are the reference results.
@@ -1393,22 +1432,25 @@ Private Function CheckSampleRun(ByRef detail As String) As String
 ' ERROR POLICY
 '   None. An error raised by the run is caught by RunCheck.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RUN AND COMPARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the calculation
         RunFRTB_Silent
     'Compare the results with the reference; no difference means PASS
         detail = CompareSummary(AcceptanceSampleExpected(), 0, 0)
         CheckSampleRun = IIf(detail = vbNullString, "PASS", "FAIL")
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DESCRIBE PASS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'On a pass, describe the total and the counts
         If detail = vbNullString Then
             detail = "total " & Format(OutSummaryValue("TOTAL"), "0.00") & ", 0 errors, 0 warnings"
@@ -1419,9 +1461,9 @@ End Function
 Private Function CheckFailedRun(ByRef detail As String) As String
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                      CHECK THE STATE AFTER A FAILED RUN
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Blanks the GIRR risk weight, runs, and checks the state a failed run leaves:
 '   Results shows the alert, the Out_* sheets their placeholder, and the Log the
@@ -1460,13 +1502,16 @@ Private Function CheckFailedRun(ByRef detail As String) As String
 ' NOTES
 '   The saved value is restored on success and on error.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Acceptance.CheckFailedRun"
 
     Dim GirrSheet               As Object       'GIRR parameter sheet
@@ -1476,9 +1521,9 @@ Private Function CheckFailedRun(ByRef detail As String) As String
     Dim ErrorNumber             As Long         'Captured error number
     Dim ErrorDescription        As String       'Captured error description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Find the GIRR parameter sheet
         Set GirrSheet = GetSheet(SH_P_GIRR)
     'Point at the cell two rows below the GIRR_RW tag
@@ -1490,9 +1535,9 @@ Private Function CheckFailedRun(ByRef detail As String) As String
     'Write the value back and raise again when an error occurs from here on
         On Error GoTo Restore
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RUN WITH A BLANK WEIGHT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the calculation
         RunFRTB_Silent
     'Require that the run failed
@@ -1502,9 +1547,9 @@ Private Function CheckFailedRun(ByRef detail As String) As String
             Problems = Problems & "the error does not name GIRR_RW; "
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CHECK PLACEHOLDERS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Require the alert on Results and the cleared note on the Out_* sheets
         Problems = Problems & PlaceholderProblems(SH_RESULTS, FAILED_NOTE, True)
         Problems = Problems & PlaceholderProblems(SH_OUT_SUMMARY, CLEARED_NOTE, False)
@@ -1517,31 +1562,31 @@ Private Function CheckFailedRun(ByRef detail As String) As String
             Problems = Problems & "the Log has no GIRR_RW error; "
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESTORE VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the saved value back and restore normal error handling
         TargetCell.Value = SavedValue
         On Error GoTo 0
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the problems, or the first line of Results on a pass
         detail = IIf(Problems = vbNullString, _
             "Results C6: " & CStr(TableCell(GetSheet(SH_RESULTS), LAYOUT_FIRST_DATA_ROW, 1).Value), _
             Problems)
         CheckFailedRun = IIf(Problems = vbNullString, "PASS", "FAIL")
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the error handler
         Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 Restore:
     'Capture the error number
         ErrorNumber = Err.Number
@@ -1557,9 +1602,9 @@ End Function
 Private Function CheckClearOutputs(ByRef detail As String) As String
 
 '
-'------------------------------------------------------------------------------
-'                     CHECK THE STATE AFTER CLEAR OUTPUTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                      CHECK THE STATE AFTER CLEAR OUTPUTS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Runs the sample, calls Clear outputs and checks that the sheets are back to
 '   the template's empty state (#85).
@@ -1591,21 +1636,24 @@ Private Function CheckClearOutputs(ByRef detail As String) As String
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-27
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Acceptance.CheckClearOutputs"
 
     Dim Problems                As String       'Problems found, each ending with a semicolon
     Dim SheetName               As Variant      'Output sheet whose column A is read
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RUN AND CLEAR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the calculation and record a problem when it did not end with OK
         RunFRTB_Silent
         If LastRunStatus() <> "OK" Then
@@ -1614,9 +1662,9 @@ Private Function CheckClearOutputs(ByRef detail As String) As String
     'Clear the outputs
         ClearOutputs
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CHECK PLACEHOLDERS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Require the cleared note on each output sheet and on the Log
         Problems = Problems & PlaceholderProblems(SH_RESULTS, CLEARED_NOTE, False)
         Problems = Problems & PlaceholderProblems(SH_OUT_SUMMARY, CLEARED_NOTE, False)
@@ -1626,9 +1674,9 @@ Private Function CheckClearOutputs(ByRef detail As String) As String
         Problems = Problems & PlaceholderProblems(SH_OUT_DRC_SEC, CLEARED_NOTE, False)
         Problems = Problems & PlaceholderProblems(SH_LOG, CLEARED_NOTE, False)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CHECK COLUMN A
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Require column A to keep the black of the brand bar below the banner on each of them
         For Each SheetName In Array(SH_RESULTS, SH_OUT_SUMMARY, SH_OUT_CLASS, SH_OUT_BUCKETS, SH_OUT_DRC, SH_OUT_DRC_SEC, SH_LOG)
             If GetSheet(CStr(SheetName)).Cells(LAYOUT_FIRST_DATA_ROW + 1, 1).Interior.Color <> COLOR_BRAND_BAR Then
@@ -1636,9 +1684,9 @@ Private Function CheckClearOutputs(ByRef detail As String) As String
             End If
         Next SheetName
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the problems, or the description of the empty state on a pass
         detail = IIf(Problems = vbNullString, _
             "headers in row 5 and the note in row 6 on Results, the Out_* sheets and Log; column A stays black", Problems)
@@ -1649,9 +1697,9 @@ End Function
 Private Function CheckButtons(ByRef detail As String) As String
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                   CHECK THE PLACE AND MACRO OF EACH BUTTON
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Checks that every button and toggle triangle of every sheet is at its place
 '   and runs its macro of this workbook (#436).
@@ -1687,13 +1735,16 @@ Private Function CheckButtons(ByRef detail As String) As String
 '   title bar, right-aligned and never over the title, and the triangles at the
 '   left of B1.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-19
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Acceptance.CheckButtons"
 
     Dim SheetNames              As Variant      'Names of the managed sheets
@@ -1710,9 +1761,9 @@ Private Function CheckButtons(ByRef detail As String) As String
     Dim ShapeCount              As Long         'Shapes checked
     Dim Problems                As String       'Problems found, each ending with a semicolon
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SKIP OUTSIDE EXCEL
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Report SKIPPED outside Excel
         If Not mInExcel Then
             detail = "Excel only: the shapes with a macro that Excel builds"
@@ -1720,9 +1771,9 @@ Private Function CheckButtons(ByRef detail As String) As String
             Exit Function
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CHECK EACH SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Check the buttons, the triangles and any other shape with a macro on each sheet
         SheetNames = ManagedSheets()
         For SheetIndex = LBound(SheetNames) To UBound(SheetNames)
@@ -1771,9 +1822,9 @@ Private Function CheckButtons(ByRef detail As String) As String
             Next Item
         Next SheetIndex
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the problems, or the number of shapes checked on a pass
         detail = IIf(Problems = vbNullString, ShapeCount & " buttons and triangles on " & _
             (UBound(SheetNames) - LBound(SheetNames) + 1) & " sheets at their places, each with its macro " & _
@@ -1785,9 +1836,9 @@ End Function
 Private Function CheckButtonClicks(ByRef detail As String) As String
 
 '
-'------------------------------------------------------------------------------
-'                     CLICK EVERY BUTTON AS A PERSON DOES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                      CLICK EVERY BUTTON AS A PERSON DOES
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Runs every button of every sheet the way a click runs it and checks what the
 '   button promises (#436).
@@ -1828,13 +1879,16 @@ Private Function CheckButtonClicks(ByRef detail As String) As String
 '   Run it with the sample inputs: the run and the regression test compare
 '   with the sample results.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-06
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Acceptance.CheckButtonClicks"
 
     Dim StartSheet              As Object       'Sheet active at the start
@@ -1850,9 +1904,9 @@ Private Function CheckButtonClicks(ByRef detail As String) As String
     Dim ErrorSource             As String       'Its source
     Dim ErrorDescription        As String       'Its description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SKIP OUTSIDE EXCEL
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Report SKIPPED outside Excel
         If Not mInExcel Then
             detail = "Excel only: Application.Run of the macro of each shape"
@@ -1860,18 +1914,18 @@ Private Function CheckButtonClicks(ByRef detail As String) As String
             Exit Function
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PREPARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Remember the active sheet, turn the silent mode on and show the bar
         Set StartSheet = Application.ActiveSheet
         On Error GoTo Failed
         SetSilentMode True
         SetNavigationVisible True
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CLICK EACH BUTTON
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Click the buttons of each sheet in turn
         SheetNames = ManagedSheets()
         For SheetIndex = LBound(SheetNames) To UBound(SheetNames)
@@ -1893,9 +1947,9 @@ Private Function CheckButtonClicks(ByRef detail As String) As String
         Problems = Problems & ClickProblems(GetSheet(SH_CONTROL), NAV_TOGGLE_SHOW, OutputsFilled)
         ClickCount = ClickCount + 4
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESTORE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 CleanUp:
     'Restore the silent mode, a pressed shape, the bar and the active sheet, ignoring errors
         On Error Resume Next
@@ -1910,23 +1964,23 @@ CleanUp:
     'Raise a kept error for RunCheck
         If ErrorNumber <> 0 Then Err.Raise ErrorNumber, ErrorSource, ErrorDescription
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the problems, or the number of clicks on a pass
         detail = IIf(Problems = vbNullString, ClickCount & " clicks: each button did what it promises " & _
             "and left the calculation mode, the events and the screen updating as they were", Problems)
         CheckButtonClicks = IIf(Problems = vbNullString, "PASS", "FAIL")
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Leave before the error handler
         Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 Failed:
     'Keep the error and restore before raising it
         ErrorNumber = Err.Number
@@ -1939,9 +1993,9 @@ End Function
 Private Function CheckPressFeedback(ByRef detail As String) As String
 
 '
-'------------------------------------------------------------------------------
-'                    CHECK THE PRESSED LOOK OF EACH BUTTON
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                     CHECK THE PRESSED LOOK OF EACH BUTTON
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Presses and releases every button and toggle triangle of every sheet and
 '   checks that it moves, changes its fill and comes back (#436).
@@ -1975,13 +2029,16 @@ Private Function CheckPressFeedback(ByRef detail As String) As String
 '   It calls PressShape and ReleaseShape of M_Main: a click is not simulated
 '   here, because PressFeedback ignores a macro run by Application.Run.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-06
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Acceptance.CheckPressFeedback"
 
     Dim SheetNames              As Variant      'Names of the managed sheets
@@ -1998,15 +2055,15 @@ Private Function CheckPressFeedback(ByRef detail As String) As String
     Dim ErrorSource             As String       'Its source
     Dim ErrorDescription        As String       'Its description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Route errors to the handler, which releases a pressed shape
         On Error GoTo Failed
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SKIP OUTSIDE EXCEL
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Report SKIPPED outside Excel
         If Not mInExcel Then
             detail = "Excel only: the shapes Excel moves and fills"
@@ -2014,9 +2071,9 @@ Private Function CheckPressFeedback(ByRef detail As String) As String
             Exit Function
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PRESS AND RELEASE EACH SHAPE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Press each button and triangle, check it, release it and check it again
         SheetNames = ManagedSheets()
         For SheetIndex = LBound(SheetNames) To UBound(SheetNames)
@@ -2048,9 +2105,9 @@ Private Function CheckPressFeedback(ByRef detail As String) As String
             Next Item
         Next SheetIndex
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESTORE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 CleanUp:
     'Release a pressed shape, ignoring errors, and raise a kept error for RunCheck
         On Error Resume Next
@@ -2058,24 +2115,24 @@ CleanUp:
         On Error GoTo 0
         If ErrorNumber <> 0 Then Err.Raise ErrorNumber, ErrorSource, ErrorDescription
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the problems, or the number of shapes on a pass
         If ShapeCount = 0 Then Problems = Problems & "no button or triangle found; "
         detail = IIf(Problems = vbNullString, ShapeCount & " buttons and triangles moved " & PRESS_OFFSET_POINTS & _
             " pt down and to the right with another fill, and came back", Problems)
         CheckPressFeedback = IIf(Problems = vbNullString, "PASS", "FAIL")
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Leave before the error handler
         Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 Failed:
     'Keep the error and release before raising it
         ErrorNumber = Err.Number
@@ -2092,9 +2149,9 @@ Private Function ShapeProblems( _
     ByVal expectedLeft As Double, _
     ByVal expectedTop As Double) As String
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                     CHECK THE PLACE AND MACRO OF A SHAPE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the problems of one shape with a macro: its macro, its workbook and
 '   its place.
@@ -2119,21 +2176,24 @@ Private Function ShapeProblems( _
 ' ERROR POLICY
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-06
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Acceptance.ShapeProblems"
 
     Dim Button                  As Object       'The shape
     Dim Label                   As String       'Sheet!shape, for a problem
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CHECK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Compare the macro, the workbook it is bound to and the place
         Set Button = ws.Shapes(shapeName)
         Label = ws.Name & "!" & shapeName
@@ -2153,9 +2213,9 @@ End Function
 Private Function ExpectedButtonLefts(ByVal ws As Object, ByVal buttonList As Variant) As Variant
 
 '
-'------------------------------------------------------------------------------
-'                  RETURN WHERE THE BUTTONS OF A SHEET START
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                   RETURN WHERE THE BUTTONS OF A SHEET START
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the left edge each button of a sheet is expected at, from the place
 '   M_Setup.AddButtonRow gives them.
@@ -2194,13 +2254,16 @@ Private Function ExpectedButtonLefts(ByVal ws As Object, ByVal buttonList As Var
 '   The end of the title is estimated as M_Setup estimates it: 11 points per
 '   character of the title plus 18.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-06
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Acceptance.ExpectedButtonLefts"
 
     Dim Lefts()                 As Double       'Left edge of each button
@@ -2211,9 +2274,9 @@ Private Function ExpectedButtonLefts(ByVal ws As Object, ByVal buttonList As Var
     Dim ColumnIndex             As Long         'Column being tested
     Dim ButtonLeft              As Double       'Left edge of the next button
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' MEASURE AND PLACE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Add the widths of the buttons and the gaps between them
         For Index = LBound(buttonList) To UBound(buttonList)
             TotalWidth = TotalWidth + 24 + 7.2 * Len(CStr(buttonList(Index)(0))) + IIf(Index < UBound(buttonList), 6, 0)
@@ -2244,9 +2307,9 @@ Private Function ClickProblems( _
     ByVal shapeName As String, _
     ByRef outputsFilled As Boolean) As String
 '
-'------------------------------------------------------------------------------
-'                 CLICK ONE BUTTON AND CHECK WHAT IT PROMISES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                  CLICK ONE BUTTON AND CHECK WHAT IT PROMISES
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Clicks one shape with ClickButton and returns the problems of what its macro
 '   did.
@@ -2290,13 +2353,16 @@ Private Function ClickProblems( _
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-17
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Acceptance.ClickProblems"
 
     Dim Button                  As Object       'The shape clicked
@@ -2307,9 +2373,9 @@ Private Function ClickProblems( _
     Dim ResultLine              As String       'Result line of Test_Expected
     Dim Problems                As String       'Problems found, each ending with a semicolon
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CLICK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Read the application state, then click the shape
         Set Button = ws.Shapes(shapeName)
         Label = ws.Name & "!" & shapeName
@@ -2318,9 +2384,9 @@ Private Function ClickProblems( _
         SavedScreen = Application.ScreenUpdating
         ClickButton ws, Button
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CHECK THE STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Require the calculation mode, the events and the screen updating as they were
         If Application.Calculation <> SavedCalculation Then
             Problems = Problems & Label & " changed the calculation mode; "
@@ -2332,9 +2398,9 @@ Private Function ClickProblems( _
             Problems = Problems & Label & " changed ScreenUpdating; "
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CHECK WHAT IT PROMISES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Compare what the macro did with what its button promises
         Select Case MacroOf(Button)
             Case "RunFRTB"
@@ -2376,9 +2442,9 @@ End Function
 Private Function MacroOf(ByVal button As Object) As String
 
 '
-'------------------------------------------------------------------------------
-'                         RETURN THE MACRO OF A SHAPE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                          RETURN THE MACRO OF A SHAPE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the name of the macro a shape runs, without workbook or module.
 '
@@ -2392,18 +2458,21 @@ Private Function MacroOf(ByVal button As Object) As String
 ' ERROR POLICY
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-06
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Acceptance.MacroOf"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Drop the workbook, then the module
         MacroOf = button.OnAction
         MacroOf = Mid$(MacroOf, InStrRev(MacroOf, "!") + 1)
@@ -2414,9 +2483,9 @@ End Function
 Private Function BoundHere(ByVal button As Object) As Boolean
 
 '
-'------------------------------------------------------------------------------
-'                  TEST WHETHER A SHAPE RUNS A MACRO OF HERE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                   TEST WHETHER A SHAPE RUNS A MACRO OF HERE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns True when the macro of a shape is one of this workbook.
 '
@@ -2448,22 +2517,25 @@ Private Function BoundHere(ByVal button As Object) As Boolean
 '   Only the quotes around the name are taken off; two apostrophes inside it are
 '   one.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-06
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Acceptance.BoundHere"
 
     Dim Action                  As String       'OnAction of the shape
     Dim Position                As Long         'Position of its last "!", or 0
     Dim Target                  As String       'Workbook it names
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' COMPARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'A plain name is this workbook; otherwise compare the workbook before the "!"
         Action = button.OnAction
         Position = InStrRev(Action, "!")
@@ -2484,9 +2556,9 @@ End Function
 Private Sub ClickButton(ByVal ws As Object, ByVal button As Object)
 
 '
-'------------------------------------------------------------------------------
-'                         RUN A SHAPE AS A CLICK DOES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                          RUN A SHAPE AS A CLICK DOES
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Runs the macro of a shape the way a click on it does.
 '
@@ -2514,18 +2586,21 @@ Private Sub ClickButton(ByVal ws As Object, ByVal button As Object)
 '   workbook named 0 and asks for a file. Application.Run does not set
 '   Application.Caller, so PressFeedback presses nothing.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-06
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Acceptance.ClickButton"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CLICK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Make the sheet of the shape the active one, as for a click
         ws.Activate
     'Refuse a shape bound to another workbook, then run its macro of this workbook by name
@@ -2539,9 +2614,9 @@ End Sub
 Private Function CheckNumericText(ByRef detail As String) As String
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                              CHECK NUMERIC TEXT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Runs CheckNumericTextInWindow inside a write window and raises again any
 '   error it produced.
@@ -2576,13 +2651,16 @@ Private Function CheckNumericText(ByRef detail As String) As String
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Acceptance.CheckNumericText"
 
     Dim CheckResult             As String       'Result the inner check returns
@@ -2590,15 +2668,15 @@ Private Function CheckNumericText(ByRef detail As String) As String
     Dim ErrorSource             As String       'Captured error source
     Dim ErrorDescription        As String       'Captured error description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' OPEN WRITE WINDOW
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Unprotect what the check needs: a cell format is locked on a protected sheet (#349)
         BeginWrite
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RUN THE CHECK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the check and keep any error, so the write window is closed first
         On Error Resume Next
         CheckResult = CheckNumericTextInWindow(detail)
@@ -2607,15 +2685,15 @@ Private Function CheckNumericText(ByRef detail As String) As String
         ErrorDescription = Err.Description
         On Error GoTo 0
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CLOSE WRITE WINDOW
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Protect the sheets again
         EndWrite
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Raise the error again when the check failed
         If ErrorNumber <> 0 Then Err.Raise ErrorNumber, ErrorSource, ErrorDescription
     'Return the result of the check
@@ -2626,9 +2704,9 @@ End Function
 Private Function CheckNumericTextInWindow(ByRef detail As String) As String
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                    CHECK NUMERIC TEXT IN THE WRITE WINDOW
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes numeric text in several forms into the first row of In_Delta and
 '   checks which forms the run rejects.
@@ -2664,13 +2742,16 @@ Private Function CheckNumericTextInWindow(ByRef detail As String) As String
 ' NOTES
 '   The original format and value are restored on success and on error.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Acceptance.CheckNumericTextInWindow"
 
     Dim InputSheet              As Object       'In_Delta sheet
@@ -2685,9 +2766,9 @@ Private Function CheckNumericTextInWindow(ByRef detail As String) As String
     Dim ErrorNumber             As Long         'Captured error number
     Dim ErrorDescription        As String       'Captured error description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Find the In_Delta sheet and the Sensitivity cell of the first data row
         Set InputSheet = GetSheet(SH_IN_DELTA)
         Set TargetCell = TableCell(InputSheet, LAYOUT_FIRST_DATA_ROW, _
@@ -2702,9 +2783,9 @@ Private Function CheckNumericTextInWindow(ByRef detail As String) As String
     'Write the original format and value back and raise again when an error occurs from here on
         On Error GoTo Restore
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CHECK TEXT FORMS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write each text, run, and compare the rejection with the expectation
         For CaseIndex = LBound(TextCases) To UBound(TextCases) Step 2
             TargetCell.NumberFormat = "@"
@@ -2717,9 +2798,9 @@ Private Function CheckNumericTextInWindow(ByRef detail As String) As String
             End If
         Next CaseIndex
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CHECK A TYPED NUMBER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the number 0.5 in the original format and run
         TargetCell.NumberFormat = SavedFormat
         TargetCell.Value = 0.5
@@ -2727,32 +2808,32 @@ Private Function CheckNumericTextInWindow(ByRef detail As String) As String
     'Require that the Log holds no ERROR for the row
         If LogHas("ERROR", RowSource, "") Then Problems = Problems & "the typed number 0.5 was rejected; "
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESTORE VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the original format and value back and restore normal error handling
         TargetCell.NumberFormat = SavedFormat
         TargetCell.Value = SavedValue
         On Error GoTo 0
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the problems, or the forms rejected and accepted on a pass
         detail = IIf(Problems = vbNullString, _
             "rejected as text: '0,5', '1.000,5', '1,5'; accepted: '0.5', '-1.25e2' and the number 0.5", _
             Problems)
         CheckNumericTextInWindow = IIf(Problems = vbNullString, "PASS", "FAIL")
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the error handler
         Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 Restore:
     'Capture the error number
         ErrorNumber = Err.Number
@@ -2769,9 +2850,9 @@ End Function
 Private Function CheckSubTypes(ByRef detail As String) As String
 
 '
-'------------------------------------------------------------------------------
-'                        CHECK THE UNDEFINED SUB-TYPES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                         CHECK THE UNDEFINED SUB-TYPES
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Adds rows whose sub-type the CRR does not define, runs, and checks that each is
 '   rejected with its message while the results stay those of the sample
@@ -2809,13 +2890,16 @@ Private Function CheckSubTypes(ByRef detail As String) As String
 '   Element 0 of each row definition is the sheet name; the elements from index
 '   2 on are written to table columns 1 onward, empty ones skipped.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Acceptance.CheckSubTypes"
 
     Dim SubTypeRow              As Variant          'Row definition: sheet name, then the values
@@ -2827,15 +2911,15 @@ Private Function CheckSubTypes(ByRef detail As String) As String
     Dim ErrorNumber             As Long             'Captured error number
     Dim ErrorDescription        As String           'Captured error description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Clear the rows written and raise again when an error occurs from here on
         On Error GoTo Restore
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE ROWS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Append each row below the last data row of its sheet and note where it went
         For Each SubTypeRow In AcceptanceSubTypeRows()
             Set TargetSheet = GetSheet(CStr(SubTypeRow(0)))
@@ -2848,9 +2932,9 @@ Private Function CheckSubTypes(ByRef detail As String) As String
             WrittenRows.Add Array(TargetSheet.Name, TargetRow, UBound(SubTypeRow) - 1)
         Next SubTypeRow
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RUN AND COMPARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the calculation
         RunFRTB_Silent
     'Compare the results with the sample's and the error count with the expected messages
@@ -2858,31 +2942,31 @@ Private Function CheckSubTypes(ByRef detail As String) As String
     'Require each expected message in the Log as many times as expected
         Problems = Problems & MessageProblems(AcceptanceSubTypeErrors())
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REMOVE ROWS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Clear the rows written and restore normal error handling
         RemoveRows WrittenRows
         On Error GoTo 0
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the problems, or the number of rows rejected on a pass
         detail = IIf(Problems = vbNullString, _
             WrittenRows.Count & " rows rejected with their messages; the results are the sample's", _
             Problems)
         CheckSubTypes = IIf(Problems = vbNullString, "PASS", "FAIL")
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Exit before the error handler
         Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 Restore:
     'Capture the error number
         ErrorNumber = Err.Number
@@ -2898,9 +2982,9 @@ End Function
 Private Function CheckFrozenPanes(ByRef detail As String) As String
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                            CHECK THE FROZEN PANES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Checks that every sheet listed by AcceptancePanes keeps the frozen panes of
 '   the committed template (#203).
@@ -2931,13 +3015,16 @@ Private Function CheckFrozenPanes(ByRef detail As String) As String
 ' NOTES
 '   Activates each sheet it checks.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Acceptance.CheckFrozenPanes"
 
     Dim PaneSpec                As Variant      'Array(sheet name, split row, split column)
@@ -2946,9 +3033,9 @@ Private Function CheckFrozenPanes(ByRef detail As String) As String
     Dim Problems                As String       'Problems found, each ending with a semicolon
     Dim SheetCount              As Long         'Number of sheets checked
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CHECK HOST
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Report SKIPPED outside Excel
         If Not mInExcel Then
             detail = "Excel only: the window panes as Excel shows them"
@@ -2956,9 +3043,9 @@ Private Function CheckFrozenPanes(ByRef detail As String) As String
             Exit Function
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CHECK PANES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Activate each sheet and compare its panes with the expected ones
         For Each PaneSpec In AcceptancePanes()
             Set PaneSheet = GetSheet(CStr(PaneSpec(0)))
@@ -2972,9 +3059,9 @@ Private Function CheckFrozenPanes(ByRef detail As String) As String
             SheetCount = SheetCount + 1
         Next PaneSpec
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the problems, or the number of sheets on a pass
         detail = IIf(Problems = vbNullString, SheetCount & " sheets frozen as in the template", Problems)
         CheckFrozenPanes = IIf(Problems = vbNullString, "PASS", "FAIL")
@@ -2984,9 +3071,9 @@ End Function
 Private Function CheckAutofilters(ByRef detail As String) As String
 
 '
-'------------------------------------------------------------------------------
-'                            CHECK THE AUTOFILTERS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                             CHECK THE AUTOFILTERS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Checks that every input sheet has its autofilter and that filtering In_Delta
 '   on GIRR shows exactly the GIRR rows (#28).
@@ -3023,13 +3110,16 @@ Private Function CheckAutofilters(ByRef detail As String) As String
 '   Leaves In_Delta unfiltered when it was filtered by this check. A person's
 '   filter is not run here.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Acceptance.CheckAutofilters"
 
     Dim FilterSpec              As Variant      'Array(sheet name, expected address of the first row)
@@ -3042,9 +3132,9 @@ Private Function CheckAutofilters(ByRef detail As String) As String
     Dim VisibleGirrCount        As Long         'GIRR rows shown after filtering
     Dim VisibleOtherCount       As Long         'Other rows shown after filtering
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CHECK HOST
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Report SKIPPED outside Excel
         If Not mInExcel Then
             detail = "Excel only: the autofilters as Excel applies them"
@@ -3052,9 +3142,9 @@ Private Function CheckAutofilters(ByRef detail As String) As String
             Exit Function
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CHECK SHEET FILTERS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Require an autofilter on the expected range of each input sheet
         For Each FilterSpec In AcceptanceFilters()
             Set FilterSheet = GetSheet(CStr(FilterSpec(0)))
@@ -3068,9 +3158,9 @@ Private Function CheckAutofilters(ByRef detail As String) As String
             FilterCount = FilterCount + 1
         Next FilterSpec
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' COUNT GIRR ROWS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Find the last data row of In_Delta
         Set FilterSheet = GetSheet(SH_IN_DELTA)
         LastRow = LastDataRow(FilterSheet)
@@ -3081,9 +3171,9 @@ Private Function CheckAutofilters(ByRef detail As String) As String
             End If
         Next RowIndex
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FILTER ON GIRR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Open the write window: a script filters the protected sheet, a person's filter is not run here
         BeginWrite
     'Filter the second column on GIRR
@@ -3109,9 +3199,9 @@ Private Function CheckAutofilters(ByRef detail As String) As String
                 GirrRowCount & " GIRR rows and " & VisibleOtherCount & " other rows; "
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the problems, or the description of the filtered view on a pass
         detail = IIf(Problems = vbNullString, _
             FilterCount & " input and staging sheets filtered as in the template; In_Delta filtered on GIRR shows its " & _
@@ -3123,9 +3213,9 @@ End Function
 Private Function CheckControlDescriptions(ByRef detail As String) As String
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                        CHECK THE CONTROL DESCRIPTIONS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Checks that every description on Control fits its column: Excel's own
 '   AutoFit of those cells does not widen the column (#203).
@@ -3157,13 +3247,16 @@ Private Function CheckControlDescriptions(ByRef detail As String) As String
 ' NOTES
 '   The saved width is not restored when an error interrupts the check.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Acceptance.CheckControlDescriptions"
 
     Dim ControlSheet            As Object       'Control sheet
@@ -3173,9 +3266,9 @@ Private Function CheckControlDescriptions(ByRef detail As String) As String
     Dim SavedWidth              As Double       'Column width before AutoFit
     Dim FittedWidth             As Double       'Column width after AutoFit
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CHECK HOST
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Report SKIPPED outside Excel
         If Not mInExcel Then
             detail = "Excel only: the column width depends on Excel's fonts"
@@ -3183,9 +3276,9 @@ Private Function CheckControlDescriptions(ByRef detail As String) As String
             Exit Function
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' LOCATE DESCRIPTIONS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Find the Description column and the rows of the descriptions
         Set ControlSheet = GetSheet(SH_CONTROL)
         DescriptionColumn = LAYOUT_FIRST_COL + _
@@ -3195,9 +3288,9 @@ Private Function CheckControlDescriptions(ByRef detail As String) As String
     'Keep the column width to write it back
         SavedWidth = ControlSheet.Columns(DescriptionColumn).ColumnWidth
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FIT COLUMN
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Open the write window: a column width is locked on a protected sheet
         BeginWrite
     'Apply AutoFit to the description cells and read the fitted width
@@ -3209,9 +3302,9 @@ Private Function CheckControlDescriptions(ByRef detail As String) As String
     'Close the write window
         EndWrite
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Describe the widths and pass when the texts fit within half a unit
         detail = "Description column " & Format(SavedWidth, "0.00") & " wide; its texts need " & _
             Format(FittedWidth, "0.00")
@@ -3222,9 +3315,9 @@ End Function
 Private Function CheckDisplayedValues(ByRef detail As String) As String
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                          CHECK THE DISPLAYED VALUES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   After a sample run, checks that no cell of the managed sheets shows "####":
 '   every column is wide enough for the values Excel displays (#206).
@@ -3256,13 +3349,16 @@ Private Function CheckDisplayedValues(ByRef detail As String) As String
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Acceptance.CheckDisplayedValues"
 
     Dim SheetNames              As Variant      'Names of the managed sheets
@@ -3273,9 +3369,9 @@ Private Function CheckDisplayedValues(ByRef detail As String) As String
     Dim CellCount               As Long         'Cells read
     Dim ListedCells             As String       'Addresses of the first cells found
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CHECK HOST
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Report SKIPPED outside Excel
         If Not mInExcel Then
             detail = "Excel only: the displayed text depends on Excel's fonts and column widths"
@@ -3283,9 +3379,9 @@ Private Function CheckDisplayedValues(ByRef detail As String) As String
             Exit Function
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RUN AND READ CELLS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the calculation
         RunFRTB_Silent
     'Read the displayed text of every used cell of every managed sheet
@@ -3304,9 +3400,9 @@ Private Function CheckDisplayedValues(ByRef detail As String) As String
             Next CurrentCell
         Next SheetIndex
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Describe the cells read on a pass, or the cells found on a fail
         If HashCount = 0 Then
             detail = CellCount & " cells on " & (UBound(SheetNames) - LBound(SheetNames) + 1) & _
@@ -3323,9 +3419,9 @@ End Function
 Private Function CheckNoDates(ByRef detail As String) As String
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                          CHECK THE ABSENCE OF DATES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   After a sample run, checks that no cell of the managed sheets holds a date:
 '   MAR references, codes and tenors stay text or numbers (#206).
@@ -3356,13 +3452,16 @@ Private Function CheckNoDates(ByRef detail As String) As String
 ' NOTES
 '   Runs in Excel and in LibreOffice.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Acceptance.CheckNoDates"
 
     Dim SheetNames              As Variant      'Names of the managed sheets
@@ -3373,9 +3472,9 @@ Private Function CheckNoDates(ByRef detail As String) As String
     Dim CellCount               As Long         'Cells read
     Dim ListedCells             As String       'Addresses of the first cells found
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RUN AND READ CELLS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the calculation
         RunFRTB_Silent
     'Read the value type of every used cell of every managed sheet
@@ -3394,9 +3493,9 @@ Private Function CheckNoDates(ByRef detail As String) As String
             Next CurrentCell
         Next SheetIndex
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Describe the cells read on a pass, or the cells found on a fail
         If DateCount = 0 Then
             detail = CellCount & " cells on " & (UBound(SheetNames) - LBound(SheetNames) + 1) & _
@@ -3413,9 +3512,9 @@ End Function
 Private Function CheckHeaderNotes(ByRef detail As String) As String
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                            CHECK THE HEADER NOTES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Checks that every column header of the six input sheets carries a note that explains
 '   the field (#346), and that Load sample data leaves the notes in place (#425).
@@ -3451,13 +3550,16 @@ Private Function CheckHeaderNotes(ByRef detail As String) As String
 '   but its Range.Comment returns Nothing. Rewrites the input sheets with the sample data,
 '   which they already hold.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-05
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Acceptance.CheckHeaderNotes"
 
     Dim SheetName               As Variant      'Input sheet being checked
@@ -3469,9 +3571,9 @@ Private Function CheckHeaderNotes(ByRef detail As String) As String
     Dim Pass                    As Long         'Reading: 1 before Load sample data, 2 after
     Dim NoteShapes(1 To 2)      As String       'IDs of the shapes of the notes, per reading
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CHECK HOST
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Report SKIPPED outside Excel
         If Not mInExcel Then
             detail = "Excel only: the notes as Excel reads them"
@@ -3479,9 +3581,9 @@ Private Function CheckHeaderNotes(ByRef detail As String) As String
             Exit Function
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CHECK THE NOTES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Read every header of each input sheet, record one without a note, and the shapes of the notes,
     'before and after Load sample data rebuilds the sheets
         For Pass = 1 To 2
@@ -3509,9 +3611,9 @@ Private Function CheckHeaderNotes(ByRef detail As String) As String
     'A note written again has a new shape
         If NoteShapes(2) <> NoteShapes(1) Then Problems = Problems & "Load sample data wrote the notes again; "
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the problems, or the number of notes on a pass
         detail = IIf(Problems = vbNullString, NoteCount & " notes on the headers of the six input sheets, " & _
             "kept in place by Load sample data", Problems)
@@ -3522,9 +3624,9 @@ End Function
 Private Function CheckSheetView(ByRef detail As String) As String
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                             CHECK THE SHEET VIEW
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Checks that every managed sheet hides its gridlines and has the tab color of
 '   its role: README navy, inputs and parameters gold, outputs blue,
@@ -3557,13 +3659,16 @@ Private Function CheckSheetView(ByRef detail As String) As String
 ' NOTES
 '   Activates each sheet it checks.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Acceptance.CheckSheetView"
 
     Dim SheetNames              As Variant      'Names of the managed sheets
@@ -3571,9 +3676,9 @@ Private Function CheckSheetView(ByRef detail As String) As String
     Dim ManagedSheet            As Object       'Sheet being checked
     Dim Problems                As String       'Problems found, each ending with a semicolon
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CHECK HOST
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Report SKIPPED outside Excel
         If Not mInExcel Then
             detail = "Excel only: gridlines and tab colors as Excel shows them"
@@ -3581,9 +3686,9 @@ Private Function CheckSheetView(ByRef detail As String) As String
             Exit Function
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CHECK SHEETS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Activate each managed sheet; require no gridlines and the tab color of its role
         SheetNames = ManagedSheets()
         For SheetIndex = LBound(SheetNames) To UBound(SheetNames)
@@ -3600,9 +3705,9 @@ Private Function CheckSheetView(ByRef detail As String) As String
     'Leave Home active
         GetSheet(SH_HOME).Activate
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the problems, or the number of sheets on a pass
         detail = IIf(Problems = vbNullString, (UBound(SheetNames) - LBound(SheetNames) + 1) & _
             " sheets without gridlines, each with the tab color of its role", Problems)
@@ -3613,9 +3718,9 @@ End Function
 Private Function CheckDataValidation(ByRef detail As String) As String
 
 '
-'------------------------------------------------------------------------------
-'                          CHECK THE DATA VALIDATION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                           CHECK THE DATA VALIDATION
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Checks that every data validation rule of the template is on its sheet, with
 '   the same type, alert style and error title (#348), also after Load sample
@@ -3652,13 +3757,16 @@ Private Function CheckDataValidation(ByRef detail As String) As String
 '   Rewrites the input and parameter sheets with the sample data and the default
 '   parameters.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Acceptance.CheckDataValidation"
 
     Dim RuleSpec                As Variant      'Array(sheet name, address, type, alert style, error title)
@@ -3668,9 +3776,9 @@ Private Function CheckDataValidation(ByRef detail As String) As String
     Dim RuleAlert               As Long         'Alert style of the rule read from the cell
     Dim RuleTitle               As String       'Error title of the rule read from the cell
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CHECK HOST
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Report SKIPPED outside Excel
         If Not mInExcel Then
             detail = "Excel only: the validation rules as Excel reads them"
@@ -3678,16 +3786,16 @@ Private Function CheckDataValidation(ByRef detail As String) As String
             Exit Function
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REWRITE SHEETS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run both commands that rewrite their sheets: the rules must survive
         LoadSampleData
         ResetParameters
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CHECK RULES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Read the rule of each cell and compare its type, alert style and error title
         For Each RuleSpec In AcceptanceValidation()
             RuleCount = RuleCount + 1
@@ -3699,9 +3807,9 @@ Private Function CheckDataValidation(ByRef detail As String) As String
             End If
         Next RuleSpec
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the problems, or the number of rules on a pass
         detail = IIf(Problems = vbNullString, _
             RuleCount & " rules on the input and parameter sheets, as in the template, also after " & _
@@ -3717,9 +3825,9 @@ Private Function ReadValidation( _
     ByRef alert As Long, _
     ByRef title As String) As Boolean
 '
-'------------------------------------------------------------------------------
-'                           READ THE RULE OF A CELL
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                            READ THE RULE OF A CELL
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Reads the data validation rule of a cell: its type, alert style and error
 '   title.
@@ -3747,20 +3855,23 @@ Private Function ReadValidation( _
 '   Errors are suppressed (On Error Resume Next) and the error state is cleared:
 '   a cell without a rule makes the read fail, and that is the False result.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Acceptance.ReadValidation"
 
     Dim CellRule                As Object       'Validation object of the cell
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' READ RULE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Read the rule, ignoring the error a cell without a rule raises
         On Error Resume Next
         Set CellRule = GetSheet(sheetName).Range(address).Validation
@@ -3780,9 +3891,9 @@ End Function
 Private Function CheckNavigation(ByRef detail As String) As String
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                           CHECK THE NAVIGATION BAR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Checks that every sheet carries the navigation bar of #347: a marker for
 '   itself and a link to each of the other sheets, which Load sample data and
@@ -3832,13 +3943,16 @@ Private Function CheckNavigation(ByRef detail As String) As String
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-19
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Acceptance.CheckNavigation"
 
     Dim SheetNames              As Variant      'Names of the managed sheets
@@ -3856,9 +3970,9 @@ Private Function CheckNavigation(ByRef detail As String) As String
     Dim ToggleStart             As Double       'Timer when a toggle started
     Dim ToggleSeconds           As Double       'Seconds the two toggles took, without the checks
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CHECK HOST
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Report SKIPPED outside Excel
         If Not mInExcel Then
             detail = "Excel only: the bar of shapes and links that Excel builds"
@@ -3866,16 +3980,16 @@ Private Function CheckNavigation(ByRef detail As String) As String
             Exit Function
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' COUNT SHEETS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Read the managed sheets and count them
         SheetNames = ManagedSheets()
         SheetCount = UBound(SheetNames) - LBound(SheetNames) + 1
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CHECK BARS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Check the links, the marker, the link shapes and the Home listing of each sheet; the cover
     'has no bar, and its links are formulas (#611)
         For SheetIndex = LBound(SheetNames) To UBound(SheetNames)
@@ -3923,9 +4037,9 @@ Private Function CheckNavigation(ByRef detail As String) As String
             End If
         Next SheetIndex
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CHECK BUTTONS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Compare the buttons of each sheet with the buttons it is defined to have;
     'Empty counts as none, because IIf would evaluate UBound of Empty too
         For SheetIndex = LBound(SheetNames) To UBound(SheetNames)
@@ -3953,9 +4067,9 @@ Private Function CheckNavigation(ByRef detail As String) As String
             Next ShapeIndex
         Next SheetIndex
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CHECK THE TOGGLE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Show the bar first, so the baseline is its shown state whatever state the workbook was in,
     'then hide it and show it again, as the ribbon's toggle does; after each call column A
     'is hidden exactly while the bar is, every Nav shape follows, and shown again column A
@@ -4014,9 +4128,9 @@ Private Function CheckNavigation(ByRef detail As String) As String
             Next SheetIndex
         Next ToggleStep
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the problems, or the description of the bar on a pass
         detail = IIf(Problems = vbNullString, (SheetCount - 1) & " sheets, each with a marker and " & _
             (SheetCount - 1) & " links, and the cover without a bar, all listed on Home; the buttons as set; " & _
@@ -4028,9 +4142,9 @@ End Function
 Private Function CheckKeyHighlights(ByRef detail As String) As String
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                           CHECK THE KEY HIGHLIGHTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Checks that a key that repeats in a Key | Value table is highlighted (#350).
 '   After Reset parameters, which clears the formats of its sheets and applies
@@ -4071,13 +4185,16 @@ Private Function CheckKeyHighlights(ByRef detail As String) As String
 ' NOTES
 '   Each probe restores the cell.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Acceptance.CheckKeyHighlights"
 
     Dim KeySpec                 As Variant      'Array(sheet name, row of the first key, ...)
@@ -4090,9 +4207,9 @@ Private Function CheckKeyHighlights(ByRef detail As String) As String
     Dim IsRed                   As Boolean      'True when the repeated key shows the fail fill
     Dim IsPlain                 As Boolean      'True when the first key does not show the fail fill
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CHECK HOST
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Report SKIPPED outside Excel
         If Not mInExcel Then
             detail = "Excel only: the conditional formats as Excel applies them"
@@ -4100,15 +4217,15 @@ Private Function CheckKeyHighlights(ByRef detail As String) As String
             Exit Function
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RESET PARAMETERS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Clear the formats of the parameter sheets and apply the rule again
         ResetParameters
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CHECK TABLES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Probe each table: the first key is plain and a repeat of it in the row below is red;
     'the repeat is typed inside a write window, because a key is locked on a protected sheet,
     'and the cell is restored
@@ -4135,9 +4252,9 @@ Private Function CheckKeyHighlights(ByRef detail As String) As String
             End If
         Next KeySpec
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the problems, or the number of tables on a pass
         detail = IIf(Problems = vbNullString, TableCount & _
             " Key | Value tables after Reset parameters: a key is plain, and the same key in the row below is red", _
@@ -4149,9 +4266,9 @@ End Function
 Private Function CheckProtection(ByRef detail As String) As String
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                             CHECK THE PROTECTION
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Checks that the sheets and the workbook structure are protected after every
 '   command that ran above, without a password: the input fill marks exactly the
@@ -4199,13 +4316,16 @@ Private Function CheckProtection(ByRef detail As String) As String
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Acceptance.CheckProtection"
 
     Dim SheetNames              As Variant      'Names of the managed sheets
@@ -4221,9 +4341,9 @@ Private Function CheckProtection(ByRef detail As String) As String
     Dim CheckedCells            As Object       'Cells whose locked state is compared with their fill
     Dim LastFilledRow           As Long         'Last pre-formatted row of an input sheet
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CHECK HOST
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Report SKIPPED outside Excel
         If Not mInExcel Then
             detail = "Excel only: the protection as Excel applies and enforces it"
@@ -4231,9 +4351,9 @@ Private Function CheckProtection(ByRef detail As String) As String
             Exit Function
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CHECK SHEETS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Check the protection, the allowed actions and the cell fills of each managed sheet
         SheetNames = ManagedSheets()
         For SheetIndex = LBound(SheetNames) To UBound(SheetNames)
@@ -4269,9 +4389,9 @@ Private Function CheckProtection(ByRef detail As String) As String
             Next CurrentCell
         Next SheetIndex
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CHECK THE WORKBOOK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Require the cells locked against their fill to be none
         If WrongCount > 0 Then
             Problems = Problems & WrongCount & " cells are locked against their fill: " & ListedCells & _
@@ -4299,9 +4419,9 @@ Private Function CheckProtection(ByRef detail As String) As String
             Problems = Problems & "an input cell on In_Delta refused a script's write; "
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the problems, or the description of the protection on a pass
         detail = IIf(Problems = vbNullString, _
             (UBound(SheetNames) - LBound(SheetNames) + 1) & _
@@ -4316,9 +4436,9 @@ End Function
 Private Function WriteRefused(ByVal cell As Object) As Boolean
 
 '
-'------------------------------------------------------------------------------
-'                       TEST WHETHER A WRITE IS REFUSED
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                        TEST WHETHER A WRITE IS REFUSED
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns True when writing the cell's own value back raises; the value is
 '   unchanged.
@@ -4333,13 +4453,16 @@ Private Function WriteRefused(ByVal cell As Object) As Boolean
 ' ERROR POLICY
 '   The error of the write is suppressed (On Error Resume Next) and cleared.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE BACK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the cell's value back to itself, ignoring the error a locked cell raises
         On Error Resume Next
         cell.Value = cell.Value
@@ -4353,9 +4476,9 @@ End Function
 Private Function ShapeExists(ByVal ws As Object, ByVal shapeName As String) As Boolean
 
 '
-'------------------------------------------------------------------------------
-'                         TEST WHETHER A SHAPE EXISTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                          TEST WHETHER A SHAPE EXISTS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns True when the sheet has a shape of the given name.
 '
@@ -4373,20 +4496,23 @@ Private Function ShapeExists(ByVal ws As Object, ByVal shapeName As String) As B
 '   The error of looking up a missing shape is suppressed (On Error Resume Next)
 '   and cleared.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Acceptance.ShapeExists"
 
     Dim FoundShape              As Object       'Shape of the given name, Nothing when the sheet has none
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' LOOK UP SHAPE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Look the shape up by name, ignoring the error a missing shape raises
         On Error Resume Next
         Set FoundShape = ws.Shapes(shapeName)
@@ -4400,9 +4526,9 @@ End Function
 Private Function CheckVariant(ByRef detail As String) As String
 
 '
-'------------------------------------------------------------------------------
-'                        CHECK THE INVALID-ROW VARIANT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                         CHECK THE INVALID-ROW VARIANT
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Runs CheckVariantInWindow inside a write window and raises again any error it
 '   produced.
@@ -4435,13 +4561,16 @@ Private Function CheckVariant(ByRef detail As String) As String
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Acceptance.CheckVariant"
 
     Dim CheckResult             As String       'Result the inner check returns
@@ -4449,15 +4578,15 @@ Private Function CheckVariant(ByRef detail As String) As String
     Dim ErrorSource             As String       'Captured error source
     Dim ErrorDescription        As String       'Captured error description
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' OPEN WRITE WINDOW
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Unprotect what the check needs: a cell format is locked on a protected sheet (#349)
         BeginWrite
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RUN THE CHECK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the check and keep any error, so the write window is closed first
         On Error Resume Next
         CheckResult = CheckVariantInWindow(detail)
@@ -4466,15 +4595,15 @@ Private Function CheckVariant(ByRef detail As String) As String
         ErrorDescription = Err.Description
         On Error GoTo 0
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CLOSE WRITE WINDOW
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Protect the sheets again
         EndWrite
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Raise the error again when the check failed
         If ErrorNumber <> 0 Then Err.Raise ErrorNumber, ErrorSource, ErrorDescription
     'Return the result of the check
@@ -4485,9 +4614,9 @@ End Function
 Private Function CheckVariantInWindow(ByRef detail As String) As String
 
 '
-'------------------------------------------------------------------------------
-'              CHECK THE INVALID-ROW VARIANT IN THE WRITE WINDOW
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'               CHECK THE INVALID-ROW VARIANT IN THE WRITE WINDOW
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Switches the discretions on, adds the invalid rows to the input sheets, runs,
 '   and checks that every invalid row is logged and that the results equal the
@@ -4528,13 +4657,16 @@ Private Function CheckVariantInWindow(ByRef detail As String) As String
 '   Runs last and leaves its rows and settings behind: the rows stay on the input
 '   sheets of the workbook it runs in.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Acceptance.CheckVariantInWindow"
 
     Dim DiscretionCode          As Variant      'Code of a setting on Control
@@ -4543,17 +4675,17 @@ Private Function CheckVariantInWindow(ByRef detail As String) As String
     Dim TargetRow               As Long         'Row being written
     Dim ColumnIndex             As Long         'Element of the row definition being written
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SET DISCRETIONS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Switch each discretion on
         For Each DiscretionCode In AcceptanceDiscretions()
             SetControlValue CStr(DiscretionCode), True
         Next DiscretionCode
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE ROWS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Append each invalid row below the last data row of its sheet
         For Each VariantRow In AcceptanceRows()
             Set TargetSheet = GetSheet(CStr(VariantRow(0)))
@@ -4569,9 +4701,9 @@ Private Function CheckVariantInWindow(ByRef detail As String) As String
             End If
         Next VariantRow
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RUN AND COMPARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the calculation
         RunFRTB_Silent
     'Compare the results and the Log counts with the reference; no difference means PASS
@@ -4579,9 +4711,9 @@ Private Function CheckVariantInWindow(ByRef detail As String) As String
             ACCEPTANCE_VARIANT_WARNINGS)
         CheckVariantInWindow = IIf(detail = vbNullString, "PASS", "FAIL")
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DESCRIBE PASS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'On a pass, describe the total and the counts
         If detail = vbNullString Then
             detail = "total " & Format(OutSummaryValue("TOTAL"), "0.00") & ", " & LogErrorCount() & _
@@ -4591,11 +4723,11 @@ Private Function CheckVariantInWindow(ByRef detail As String) As String
 End Function
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
-'                                   HELPERS
+'                                    HELPERS
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Private Function CompareSummary( _
@@ -4603,9 +4735,9 @@ Private Function CompareSummary( _
     ByVal errors As Long, _
     ByVal warnings As Long) As String
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                    COMPARE THE SUMMARY WITH THE REFERENCE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Compares Out_Summary with the expected items and the Log counts with the
 '   expected counts, and returns the differences.
@@ -4645,28 +4777,31 @@ Private Function CompareSummary( _
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Acceptance.CompareSummary"
 
     Dim ExpectedItem            As Variant      'Array(item, expected value)
     Dim SummaryValue            As Variant      'Value found in Out_Summary
     Dim Problems                As String       'Differences found, each ending with a semicolon
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CHECK RUN STATUS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Record a problem when the run did not end with OK
         If LastRunStatus() <> "OK" Then Problems = "the run failed: " & LastRunStatus() & "; "
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' COMPARE ITEMS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Compare each expected item with its value in Out_Summary
         For Each ExpectedItem In expected
             SummaryValue = OutSummaryValue(CStr(ExpectedItem(0)))
@@ -4683,9 +4818,9 @@ Private Function CompareSummary( _
             End If
         Next ExpectedItem
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' COMPARE LOG COUNTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Compare the error and warning counts of the Log with the expected ones
         If LogErrorCount() <> errors Then
             Problems = Problems & LogErrorCount() & " errors, not " & errors & "; "
@@ -4694,9 +4829,9 @@ Private Function CompareSummary( _
             Problems = Problems & LogWarningCount() & " warnings, not " & warnings & "; "
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the differences
         CompareSummary = Problems
 
@@ -4707,9 +4842,9 @@ Private Function PlaceholderProblems( _
     ByVal note As String, _
     ByVal noteIsPrefix As Boolean) As String
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                       CHECK THE EMPTY STATE OF A SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Checks the empty state of an output sheet: its headers in row 5, the note in
 '   C6 (on Results after a failure, the start of the alert) and nothing below.
@@ -4749,13 +4884,16 @@ Private Function PlaceholderProblems( _
 ' NOTES
 '   For a sheet name not listed, no headers are compared.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Acceptance.PlaceholderProblems"
 
     Dim OutputSheet             As Object       'Sheet being checked
@@ -4764,9 +4902,9 @@ Private Function PlaceholderProblems( _
     Dim Problems                As String       'Problems found, each ending with a semicolon
     Dim ShownNote               As String       'Text in the first data cell
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' LOCATE SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Find the sheet to check
         Set OutputSheet = GetSheet(sheetName)
     'Select the header codes this sheet shows
@@ -4789,9 +4927,9 @@ Private Function PlaceholderProblems( _
                 'Any other sheet name: nothing is done
         End Select
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CHECK HEADERS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Compare each header caption in row 5 with the expected caption
         For HeaderIndex = LBound(HeaderCodes) To UBound(HeaderCodes)
             If CStr(TableCell(OutputSheet, LAYOUT_HEADER_ROW, HeaderIndex + 1).Value) <> _
@@ -4815,9 +4953,9 @@ Private Function PlaceholderProblems( _
             End If
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CHECK NOTE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Read the first data cell
         ShownNote = CStr(TableCell(OutputSheet, LAYOUT_FIRST_DATA_ROW, 1).Value)
     'Compare it with the note, as a prefix or in full
@@ -4833,9 +4971,9 @@ Private Function PlaceholderProblems( _
             Problems = Problems & sheetName & " keeps rows below the note; "
         End If
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the problems
         PlaceholderProblems = Problems
 
@@ -4844,9 +4982,9 @@ End Function
 Private Function MessageProblems(ByVal expected As Collection) As String
 
 '
-'------------------------------------------------------------------------------
-'                      CHECK THE EXPECTED ERROR MESSAGES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                       CHECK THE EXPECTED ERROR MESSAGES
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Checks that each expected ERROR message is logged as many times as it is
 '   expected.
@@ -4877,13 +5015,16 @@ Private Function MessageProblems(ByVal expected As Collection) As String
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Acceptance.MessageProblems"
 
     Dim ExpectedMessage         As Variant      'Message being checked
@@ -4891,9 +5032,9 @@ Private Function MessageProblems(ByVal expected As Collection) As String
     Dim WantedCount             As Long         'Times the message is expected
     Dim Problems                As String       'Problems found, each ending with a semicolon
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CHECK MESSAGES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Count how often each message is expected and compare with the Log
         For Each ExpectedMessage In expected
             WantedCount = 0
@@ -4913,9 +5054,9 @@ End Function
 Private Function LogMessageCount(ByVal level As String, ByVal text As String) As Long
 
 '
-'------------------------------------------------------------------------------
-'                       COUNT THE LOG ROWS OF A MESSAGE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                        COUNT THE LOG ROWS OF A MESSAGE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Counts the Log rows with the given level and exactly the given message.
 '
@@ -4929,21 +5070,24 @@ Private Function LogMessageCount(ByVal level As String, ByVal text As String) As
 ' RETURNS
 '   Number of rows that match both; 0 when none.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Acceptance.LogMessageCount"
 
     Dim LogSheet                As Object       'Log sheet
     Dim RowIndex                As Long         'Row being read
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' COUNT ROWS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Read the rows from the first data row to the first blank first cell
         Set LogSheet = GetSheet(SH_LOG)
         RowIndex = LAYOUT_FIRST_DATA_ROW
@@ -4961,9 +5105,9 @@ End Function
 Private Sub RemoveRows(ByVal written As Collection)
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                         CLEAR THE ROWS A CHECK WROTE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Clears the rows a check wrote.
 '
@@ -4978,21 +5122,24 @@ Private Sub RemoveRows(ByVal written As Collection)
 ' ERROR POLICY
 '   Errors while clearing a row are ignored (On Error Resume Next).
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Acceptance.RemoveRows"
 
     Dim WrittenRow              As Variant      'Array(sheet name, row, number of columns)
     Dim TargetSheet             As Object       'Sheet that holds the row
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CLEAR ROWS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Clear the cells of each row, ignoring errors, then restore normal error handling
         On Error Resume Next
         For Each WrittenRow In written
@@ -5009,9 +5156,9 @@ Private Function LogHas( _
     ByVal source As String, _
     ByVal text As String) As Boolean
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                          TEST THE LOG FOR A MESSAGE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns True when the Log holds a row of the given level whose source starts
 '   with source and whose message contains text.
@@ -5031,21 +5178,24 @@ Private Function LogHas( _
 ' RETURNS
 '   True when a row matches; False otherwise.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Acceptance.LogHas"
 
     Dim LogSheet                As Object       'Log sheet
     Dim RowIndex                As Long         'Row being read
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SEARCH LOG
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Read the rows from the first data row to the first blank first cell
         Set LogSheet = GetSheet(SH_LOG)
         RowIndex = LAYOUT_FIRST_DATA_ROW
@@ -5067,9 +5217,9 @@ Private Function HeaderColumn( _
     ByVal caption As String, _
     ByVal headerRow As Long) As Long
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                             FIND A HEADER COLUMN
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the column, counted from column C as 1, of a header in the header
 '   row of a table.
@@ -5091,20 +5241,23 @@ Private Function HeaderColumn( _
 ' ERROR POLICY
 '   Raises vbObjectError + ERR_APP when no column carries the caption.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Acceptance.HeaderColumn"
 
     Dim ColumnIndex             As Long         'Column being read
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FIND COLUMN
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Read up to 30 columns and return the first whose caption matches
         For ColumnIndex = 1 To 30
             If CStr(TableCell(ws, headerRow, ColumnIndex).Value) = caption Then
@@ -5113,9 +5266,9 @@ Private Function HeaderColumn( _
             End If
         Next ColumnIndex
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REPORT MISSING COLUMN
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Raise an error naming the sheet and the caption
         Err.Raise vbObjectError + ERR_APP, "TEST_Acceptance", _
             ws.Name & " has no column '" & caption & "'"
@@ -5125,9 +5278,9 @@ End Function
 Private Function HeaderCount(ByVal ws As Object) As Long
 
 '
-'------------------------------------------------------------------------------
-'                              COUNT THE HEADERS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                               COUNT THE HEADERS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the number of non-blank headers in the header row, from the first
 '   column to the first blank one.
@@ -5139,20 +5292,23 @@ Private Function HeaderCount(ByVal ws As Object) As Long
 ' RETURNS
 '   The number of headers; at least 1.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Acceptance.HeaderCount"
 
     Dim ColumnCount             As Long         'Headers counted
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' COUNT HEADERS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Count the headers up to the first blank cell
         ColumnCount = 1
         Do While Not IsBlank(TableCell(ws, LAYOUT_HEADER_ROW, ColumnCount + 1).Value)
@@ -5166,9 +5322,9 @@ End Function
 Private Function IsHashes(ByVal shown As String) As Boolean
 
 '
-'------------------------------------------------------------------------------
-'                          TEST FOR A HASH-ONLY TEXT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                           TEST FOR A HASH-ONLY TEXT
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns True when the displayed text of a cell is only "#" characters, as
 '   Excel shows a value too wide for its column.
@@ -5180,13 +5336,16 @@ Private Function IsHashes(ByVal shown As String) As Boolean
 ' RETURNS
 '   True when the text is not empty and holds nothing but "#"; False otherwise.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' TEST
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'An empty text is not a hash-only text
         If Len(shown) = 0 Then Exit Function
     'Remove the # characters; nothing left means a hash-only text
@@ -5197,9 +5356,9 @@ End Function
 Private Function ExpectedTabColor(ByVal sheetName As String) As Long
 
 '
-'------------------------------------------------------------------------------
-'                        RETURN THE EXPECTED TAB COLOR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                         RETURN THE EXPECTED TAB COLOR
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the tab color M_Setup gives a sheet of this name.
 '
@@ -5212,13 +5371,16 @@ Private Function ExpectedTabColor(ByVal sheetName As String) As Long
 '   SH_RESULTS, SH_LOG and the sheets whose name starts with Out_, and TAB_INPUT
 '   for every other sheet.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-19
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SELECT COLOR
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Pick the color of the role of the sheet
         Select Case True
             Case sheetName = SH_README, sheetName = SH_HOME, sheetName = SH_COVER
@@ -5238,9 +5400,9 @@ End Function
 Private Function LastDataRow(ByVal ws As Object) As Long
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                            FIND THE LAST DATA ROW
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the last row below the header with a value in column C or D.
 '
@@ -5253,20 +5415,23 @@ Private Function LastDataRow(ByVal ws As Object) As Long
 '   a value in the first or the second table column; one row above the first
 '   data row when there is none.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Acceptance.LastDataRow"
 
     Dim RowIndex                As Long         'Row being read
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FIND ROW
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Walk down from the first data row while column C or D holds a value
         RowIndex = LAYOUT_FIRST_DATA_ROW
         Do While Not IsBlank(TableCell(ws, RowIndex, 1).Value) Or _
@@ -5281,9 +5446,9 @@ End Function
 Private Sub SetControlValue(ByVal code As String, ByVal settingValue As Variant)
 
 '
-'------------------------------------------------------------------------------
-'                            SET A CONTROL SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                             SET A CONTROL SETTING
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes the value of one setting on Control.
 '
@@ -5303,21 +5468,24 @@ Private Sub SetControlValue(ByVal code As String, ByVal settingValue As Variant)
 ' NOTES
 '   Searches the header row and the 60 rows below it.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-11-20
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Acceptance.SetControlValue"
 
     Dim ControlSheet            As Object       'Control sheet
     Dim RowIndex                As Long         'Row being read
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SET VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Find the Control sheet
         Set ControlSheet = GetSheet(SH_CONTROL)
     'Write the value on the row whose first cell holds the code
@@ -5328,9 +5496,9 @@ Private Sub SetControlValue(ByVal code As String, ByVal settingValue As Variant)
             End If
         Next RowIndex
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REPORT MISSING SETTING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Raise an error naming the code
         Err.Raise vbObjectError + ERR_APP, "TEST_Acceptance", "Control has no setting " & code
 

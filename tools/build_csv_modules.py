@@ -35,8 +35,9 @@ DATA = REPO_ROOT / "tests" / "modules" / "TEST_CsvData.bas"
 CASES = REPO_ROOT / "tests" / "csv" / "cases.json"
 
 UPDATED = "2026-12-14"  # the date of the last change to the layout of the modules
-RULE = "'" + "-" * 78
-EQUALS = "'" + "=" * 78
+AUTHOR = "Daniele Penza"  # the person responsible for the generated procedures
+RULE = "'" + "-" * 79
+EQUALS = "'" + "=" * 79
 SEPARATOR = "|"         # between the items of a list held in one text
 TYPE_LETTERS = {"text": "T", "number": "N", "code": "C"}
 VARIANTS = (("as written", 0), ("with a byte order mark", 1), ("with CRLF line ends", 2))
@@ -50,10 +51,11 @@ PART_SIZE = 12000       # characters of code in one procedure of cases, which Ex
 # ------------------------------------------------------------------ layout
 
 
-def _fields(pairs: list[tuple[str, list[str]]]) -> list[str]:
-    """The documentation fields of the house style, UPDATED last."""
+def _fields(pairs: list[tuple[str, list[str]]], procedure: bool = False) -> list[str]:
+    """The documentation fields of the house style, UPDATED last, after AUTHOR in a procedure header."""
     lines: list[str] = []
-    for label, text in [*pairs, ("UPDATED", [UPDATED])]:
+    author = [("AUTHOR", [AUTHOR])] if procedure else []
+    for label, text in [*pairs, *author, ("UPDATED", [UPDATED])]:
         lines.append("' " + label)
         lines += ["'   " + line if line else "'" for line in text]
         lines.append("'")
@@ -61,7 +63,7 @@ def _fields(pairs: list[tuple[str, list[str]]]) -> list[str]:
 
 
 def _centered(title: str) -> str:
-    return "'" + " " * ((78 - len(title)) // 2) + title
+    return "'" + " " * ((79 - len(title)) // 2) + title
 
 
 def _group(title: str) -> list[str]:
@@ -72,7 +74,7 @@ def _group(title: str) -> list[str]:
 def _procedure(signature: str, title: str, pairs: list[tuple[str, list[str]]], body: list[str]) -> list[str]:
     """One procedure with its banner, documentation block and body."""
     kind = "Function" if " Function " in f" {signature} " else "Sub"
-    return [signature, "", "'", RULE, _centered(title), RULE, *_fields(pairs), RULE, "", *body, "", f"End {kind}"]
+    return [signature, "", "'", RULE, _centered(title), RULE, *_fields(pairs, procedure=True), RULE, "", *body, "", f"End {kind}"]
 
 
 def _section(title: str) -> list[str]:

@@ -3,9 +3,9 @@ Attribute VB_Name = "TEST_Staging"
 Option Explicit
 
 '
-'==============================================================================
+'===============================================================================
 ' MODULE: TEST_Staging
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Stages small CSV files on the staging sheets and checks the rows, the block above
 '   the table, the status and the rollback of a write that fails.
@@ -55,11 +55,11 @@ Option Explicit
 '
 ' UPDATED
 '   2026-12-16
-'==============================================================================
+'===============================================================================
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PRIVATE CONSTANTS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Private Const BINARY_COMPARE    As Long = 0             'vbBinaryCompare
     Private Const TEXT_COMPARE      As Long = 1             'vbTextCompare
     Private Const KIND_RRAO         As String = "RRAO"      'Kind of most files of the test
@@ -67,26 +67,26 @@ Option Explicit
     Private Const FIRST_ROW         As Long = 12            'First staged row, STAGING_FIRST_DATA_ROW
     Private Const TEXT_FORMAT       As String = "@"         'Number format of a cell that keeps what is written as text
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PRIVATE STATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Private mChecks                 As Long         'Checks passed in the current run
 
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
-'                                PUBLIC MACROS
+'                                 PUBLIC MACROS
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Public Function Test_Staging_Silent() As Long
 
 '
-'------------------------------------------------------------------------------
-'                     CHECK THE STAGING OF CSV FILES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                        CHECK THE STAGING OF CSV FILES
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Stages small CSV files and checks the staging sheets after each step.
 '
@@ -118,18 +118,21 @@ Public Function Test_Staging_Silent() As Long
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Staging.Test_Staging_Silent"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RUN THE STEPS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Start from empty sheets and no result of the reader
         mChecks = 0
         ClearCsvResult
@@ -153,9 +156,9 @@ Public Function Test_Staging_Silent() As Long
         CheckEmptySheet "end"
         DeleteFile TestFilePath()
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the number of checks
         Test_Staging_Silent = mChecks
 
@@ -164,9 +167,9 @@ End Function
 Public Function Test_Staging_Report() As String
 
 '
-'------------------------------------------------------------------------------
-'                    REPORT THE CHECK OF THE STAGING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                        REPORT THE CHECK OF THE STAGING
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Runs Test_Staging_Silent and returns the outcome as one text.
 '
@@ -191,36 +194,39 @@ Public Function Test_Staging_Report() As String
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Staging.Test_Staging_Report"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' INITIALIZE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Route errors to the handler
         On Error GoTo Failed
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RUN THE CHECK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Run the check and report the checks passed
         Test_Staging_Report = "PASS: " & CStr(Test_Staging_Silent()) & " checks"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EXIT PROCEDURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Return the outcome
         Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 Failed:
     'Return the first difference
         Test_Staging_Report = "FAIL: " & Err.Description
@@ -230,9 +236,9 @@ End Function
 Public Function Test_CommitSample_Report() As String
 
 '
-'------------------------------------------------------------------------------
-'                     IMPORT, VALIDATE AND COMMIT THE SAMPLE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                    IMPORT, VALIDATE AND COMMIT THE SAMPLE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Stages the six example CSV files, validates them and commits them, checks at each
 '   step whether the ribbon enables Validate staging and Commit import, and returns
@@ -268,13 +274,16 @@ Public Function Test_CommitSample_Report() As String
 ' NOTES
 '   The staging sheets keep the committed rows.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-17
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Staging.Test_CommitSample_Report"
     Const FILE_PREFIX           As String = "K-FRTB-ASA_"
     Const FILE_SUFFIX           As String = "_example.csv"
@@ -284,9 +293,9 @@ Public Function Test_CommitSample_Report() As String
     Dim Folder                  As String       'Folder of the files, with its separator
     Dim Outcome                 As String       'Outcome of a step
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' IMPORT, VALIDATE AND COMMIT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Route errors to the handler
         On Error GoTo Failed
     'The folder of the files
@@ -374,9 +383,9 @@ Private Function CommandStates( _
     ByVal canCommit As Boolean) As String
 
 '
-'------------------------------------------------------------------------------
-'                 CHECK WHICH STAGING COMMANDS CAN RUN
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                     CHECK WHICH STAGING COMMANDS CAN RUN
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Compares the states of Validate staging and Commit import with the expected ones.
 '
@@ -393,18 +402,21 @@ Private Function CommandStates( _
 ' ERROR POLICY
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-17
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Staging.CommandStates"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Name each state that differs
         If StagingCanValidate() <> canValidate Then
             CommandStates = "Validate staging is " & IIf(canValidate, "disabled", "enabled") & " " & stage & "; "
@@ -418,9 +430,9 @@ End Function
 Public Function Test_CsvTemplates_Report() As String
 
 '
-'------------------------------------------------------------------------------
-'                     WRITE THE BLANK CSV TEMPLATES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                         WRITE THE BLANK CSV TEMPLATES
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes the blank template of each kind to the folder of TestFilePath and returns
 '   the outcome as one text.
@@ -451,13 +463,16 @@ Public Function Test_CsvTemplates_Report() As String
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-17
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Staging.Test_CsvTemplates_Report"
     Const RESULT_WRITTEN        As String = "RESULT=WRITTEN; columns="     'Start of the outcome of a written file
     Const UNKNOWN_OUTCOME       As String = "RESULT=FAILED; error=Unknown kind of CSV file 'Gamma': the kinds are "
@@ -468,9 +483,9 @@ Public Function Test_CsvTemplates_Report() As String
     Dim Outcome                 As String       'Outcome of a write
     Dim Columns                 As String       'Columns of each kind, separated by commas
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE THE TEMPLATES
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Route errors to the handler
         On Error GoTo Failed
     'The folder of the files
@@ -496,9 +511,9 @@ Public Function Test_CsvTemplates_Report() As String
         Test_CsvTemplates_Report = "PASS: columns=" & Columns
         Exit Function
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERROR HANDLER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 Failed:
     'Return the error
         Test_CsvTemplates_Report = "FAIL: " & Err.Description
@@ -506,19 +521,19 @@ Failed:
 End Function
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
-'                                  THE STEPS
+'                                   THE STEPS
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Private Sub CheckFirstLoad()
 
 '
-'------------------------------------------------------------------------------
-'                  STAGE A FILE WITH VALUES TO KEEP AS TEXT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                   STAGE A FILE WITH VALUES TO KEEP AS TEXT
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Stages a file whose values a sheet would convert and checks every cell and the
 '   block above the table.
@@ -547,20 +562,23 @@ Private Sub CheckFirstLoad()
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Staging.CheckFirstLoad"
 
     Dim ws                      As Object       'Import_RRAO
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' STAGE AND CHECK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Stage the file
         WriteMainFile
         CheckSame "first load", "RESULT=LOADED; records=4; findings=3", ImportCsv_Silent(KIND_RRAO, TestFilePath())
@@ -584,9 +602,9 @@ End Sub
 Private Sub CheckEdits()
 
 '
-'------------------------------------------------------------------------------
-'                  EDIT STAGED ROWS, REFUSE AND REPLACE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                     EDIT STAGED ROWS, REFUSE AND REPLACE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Checks that an edit is found without events, that the silent import refuses to
 '   replace it, that undoing it clears the status and that a load asked to replace
@@ -617,13 +635,16 @@ Private Sub CheckEdits()
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Staging.CheckEdits"
     Const RECORD_COLUMNS        As Long = 5             'The line, then the four columns of In_RRAO
 
@@ -632,9 +653,9 @@ Private Sub CheckEdits()
     Dim FirstRecord             As Variant      'Cells of the first record
     Dim LastRecord              As Variant      'Cells of the fourth record
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' EDIT AND REFUSE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Edit a cell meant to be edited: no event runs, the rows tell
         Set ws = GetSheet(SH_IMP_RRAO)
         TableCell(ws, FIRST_ROW + 1, 2).Value = "changed"
@@ -646,17 +667,17 @@ Private Sub CheckEdits()
         CheckSame "edit: status", STAGING_EDITED, StagingStatus(KIND_RRAO)
         CheckSame "edit: kept", "changed", CStr(TableCell(ws, FIRST_ROW + 1, 2).Value)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' UNDO
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'The value of the file again: the rows are those of the load
         TableCell(ws, FIRST_ROW + 1, 2).Value = "R2"
         CheckTrue "undo: no edit", Not StagingHasEdits(KIND_RRAO)
         CheckSame "undo: status", STAGING_LOADED, RefreshStagingStatus(KIND_RRAO)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FORMULA THAT SHOWS NOTHING
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'A formula below the last row shows no value and is still an edit
         TableCell(ws, FIRST_ROW + 4, 3).Formula = "="""""
         CheckTrue "empty formula below: found", StagingHasEdits(KIND_RRAO)
@@ -668,9 +689,9 @@ Private Sub CheckEdits()
         TableCell(GetSheet(SH_IMP_CURV), FIRST_ROW, 2).ClearContents
         CheckTrue "empty formula, sheet never loaded: cleared", Not StagingHasEdits("Curvature")
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WHOLE RECORDS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Every cell of a record is unlocked, the line too, so that a sort moves whole records (#541)
         CheckTrue "record: line unlocked", Not TableCell(ws, FIRST_ROW, 1).Locked
         CheckTrue "record: value unlocked", Not TableCell(ws, FIRST_ROW, 2).Locked
@@ -692,9 +713,9 @@ Private Sub CheckEdits()
         ws.Range(TableCell(ws, FIRST_ROW + 3, 1), TableCell(ws, FIRST_ROW + 3, RECORD_COLUMNS)).Value = LastRecord
         CheckTrue "record: order back", Not StagingHasEdits(KIND_RRAO)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REPLACE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Edit again and replace when asked
         TableCell(ws, FIRST_ROW + 3, 5).Value = "typed"
         CheckSame "replace: refreshed status", STAGING_EDITED, RefreshStagingStatus(KIND_RRAO)
@@ -709,9 +730,9 @@ End Sub
 Private Sub CheckRollback()
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '                   PUT A STAGING SHEET BACK AFTER A FAILURE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Makes two writes fail and checks that the rows, their formulas and numbers, the
 '   block and the fingerprint are those of before.
@@ -743,13 +764,16 @@ Private Sub CheckRollback()
 '   A formula and a number need the general format, which only a write window can
 '   set on the protected sheet.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-16
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Staging.CheckRollback"
     Const SHOWN_FORMULA         As String = "=""R""&""2"""  'A formula that shows the loaded text R2
     Const LINE_FORMULA          As String = "=4+1"              'A formula in the line column
@@ -758,9 +782,9 @@ Private Sub CheckRollback()
     Dim MarkBefore              As String       'Fingerprint of the rows before the failed write
     Dim KeptBefore              As String       'Fingerprint kept in the block before it
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FAIL OVER A FORMULA AND A NUMBER
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'A formula that shows the loaded text, and a number in place of a text
         Set ws = GetSheet(SH_IMP_RRAO)
         BeginWrite
@@ -804,9 +828,9 @@ Private Sub CheckRollback()
         CheckSame "rollback 1: status", STAGING_EDITED, StagingStatus(KIND_RRAO)
         CheckSame "rollback 1: row count", "4", CStr(StagedRowCount(KIND_RRAO))
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FAIL OVER FEWER ROWS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Stage the file of one record, whose columns are in another order
         CheckSame "one record: loaded", "RESULT=LOADED; records=1; findings=0", ImportCsvFile(KIND_RRAO, TestFilePath(), True)
         ClearCsvResult
@@ -835,9 +859,9 @@ End Sub
 Private Sub CheckOtherFiles()
 
 '
-'------------------------------------------------------------------------------
-'          STAGE A HEADER ONLY, A REJECTED FILE, DELTA AND DRC_SEC
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'            STAGE A HEADER ONLY, A REJECTED FILE, DELTA AND DRC_SEC
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Checks a structural finding, a file with a header only and files of two other
 '   kinds.
@@ -865,21 +889,24 @@ Private Sub CheckOtherFiles()
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Staging.CheckOtherFiles"
 
     Dim ws                      As Object       'Import_RRAO, Import_Delta, then Import_DRC_SEC
     Dim MarkBefore              As String       'Fingerprint of the rows before the rejected file
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REJECTED FILE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'A structural finding writes nothing
         Set ws = GetSheet(SH_IMP_RRAO)
         MarkBefore = StagingFingerprint(KIND_RRAO)
@@ -889,9 +916,9 @@ Private Sub CheckOtherFiles()
         CheckSame "rejected: rows", MarkBefore, StagingFingerprint(KIND_RRAO)
         CheckSame "rejected: status", STAGING_LOADED, StagingStatus(KIND_RRAO)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' HEADER ONLY
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'A file without records leaves no row and no fingerprint
         WriteFile HEADER_RRAO & vbLf, vbNullString
         CheckSame "header only", "RESULT=LOADED; records=0; findings=0", ImportCsv_Silent(KIND_RRAO, TestFilePath())
@@ -900,9 +927,9 @@ Private Sub CheckOtherFiles()
         CheckSame "header only: records", "0", CStr(TableCell(ws, STAGING_RECORDS_ROW, 2).Value)
         CheckSame "header only: status", STAGING_LOADED, RefreshStagingStatus(KIND_RRAO)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DELTA
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Columns in another order; a negative number stays the text of the file
         WriteFile "Sensitivity;ID;RiskClass;Bucket;Qualifier;SubType;Tenor;Comment" & vbLf & _
             "-1500.25;D1;GIRR;EUR;OIS;;0.25;" & vbLf, vbNullString
@@ -918,9 +945,9 @@ Private Sub CheckOtherFiles()
         CheckSame "delta: status", STAGING_LOADED, StagingStatus("Delta")
         CheckSame "delta: RRAO untouched", STAGING_LOADED, StagingStatus(KIND_RRAO)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DRC_SEC
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'The securitizations of the DRC reach their own sheet; a | in the pool, a blank product and a
     'negative market value stay the text of the file
         WriteFile "ID;Portfolio;Pool;Tranche;Bucket;Product;RiskWeight;CreditQuality;MarketValue;Maturity;Cash;Comment" & _
@@ -943,9 +970,9 @@ End Sub
 Private Sub CheckFailures()
 
 '
-'------------------------------------------------------------------------------
-'                     CHECK THE IMPORTS THAT FAIL
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                          CHECK THE IMPORTS THAT FAIL
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Checks the outcome of a value too long for a cell, a missing file, an unknown
 '   kind and a stage without a file read.
@@ -971,21 +998,24 @@ Private Sub CheckFailures()
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Staging.CheckFailures"
 
     Dim MarkBefore              As String       'Fingerprint of the rows before the failures
     Dim Outcome                 As String       'Outcome or error of a step
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FAIL BEFORE THE WRITE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'One record on the sheet
         WriteFile HEADER_RRAO & vbLf & "R1;EXOTIC;5;kept" & vbLf, vbNullString
         CheckSame "failures: loaded", "RESULT=LOADED; records=1; findings=0", ImportCsv_Silent(KIND_RRAO, TestFilePath())
@@ -1016,9 +1046,9 @@ End Sub
 Private Sub CheckFindingsText()
 
 '
-'------------------------------------------------------------------------------
-'                   CHECK THE LINES OF THE FINDINGS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                        CHECK THE LINES OF THE FINDINGS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Checks the lines that the command with dialogs shows for the findings of a file.
 '
@@ -1045,18 +1075,21 @@ Private Sub CheckFindingsText()
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Staging.CheckFindingsText"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' LIST
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Two lines and the count of the others
         WriteMainFile
         ReadCsvFile KIND_RRAO, TestFilePath()
@@ -1070,19 +1103,19 @@ End Sub
 
 
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
-'                                   HELPERS
+'                                    HELPERS
 '
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 '
 
 Private Sub CheckValidation()
 
 '
-'------------------------------------------------------------------------------
-'                     CHECK THE VALIDATION OF THE STAGED ROWS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                    CHECK THE VALIDATION OF THE STAGED ROWS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Validates staged rows and checks the outcome, the statuses, the lines of Log, the
 '   marks of the cells and what makes a validation out of date.
@@ -1125,13 +1158,16 @@ Private Sub CheckValidation()
 '   The workbook is the one M_Setup.BuildWorkbook builds; every value changed on it is
 '   put back.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-16
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Staging.CheckValidation"
     Const HEADER_DELTA          As String = "ID;RiskClass;Bucket;Qualifier;SubType;Tenor;Sensitivity;Comment"
     Const HEADER_DRC            As String = "ID;Obligor;Bucket;CreditQuality;Seniority;Notional;MarketValue;Maturity;LGD;Comment"
@@ -1142,9 +1178,9 @@ Private Sub CheckValidation()
     Dim KindIndex               As Long         'Kind being emptied
     Dim Kept                    As Variant      'Value of a cell before the test changes it
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REFUSALS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Nothing staged, then a formula among the staged cells
         Kinds = Split(CSV_KINDS, CSV_LIST_SEPARATOR)
         For KindIndex = LBound(Kinds) To UBound(Kinds)
@@ -1157,9 +1193,9 @@ Private Sub CheckValidation()
             ValidateStaging_Silent()
         TableCell(ws, FIRST_ROW, 2).ClearContents
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' VALID ROWS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Two Delta rows, the second with a warning, and one RRAO row
         WriteFile HEADER_DELTA & vbLf & "D1;GIRR;EUR;ESTR;YIELD;1;5000000;" & vbLf & _
             "D2;COM;2;BRENT;ROTTERDAM;0;1000;" & vbLf, vbNullString
@@ -1177,9 +1213,9 @@ Private Sub CheckValidation()
         CheckFill "validate: warning cell", ws, FIRST_ROW + 1, 7, COLOR_WARN_FILL
         CheckFill "validate: other cell", ws, FIRST_ROW + 1, 8, COLOR_INPUT_CELL
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' OUT OF DATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'A staged cell: every sheet with rows is out of date, and stays so when the cell is put back
         TableCell(ws, FIRST_ROW, 8).Value = "6000000"
         CheckSame "staged cell: delta", STAGING_OUT_OF_DATE, RefreshStagingStatus("Delta")
@@ -1205,9 +1241,9 @@ Private Sub CheckValidation()
         SetLooked SH_CONTROL, "GIRR_SPECIFIED_CCY_DISCRETION", Kept
         CheckSame "setting: validated again", VALID_OUTCOME, ValidateStaging_Silent()
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' ERRORS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'A value the format refuses, and a row added by hand with a tenor the run rejects
         TableCell(ws, FIRST_ROW, 8).Value = "1,5"
         TableCell(ws, FIRST_ROW + 2, 2).Value = "D3"
@@ -1239,9 +1275,9 @@ Private Sub CheckValidation()
         CheckFill "errors: format cell unmarked", ws, FIRST_ROW, 8, COLOR_INPUT_CELL
         CheckTrue "errors: run cell unmarked", TableCell(ws, FIRST_ROW + 2, 7).Interior.Color <> COLOR_FAIL_FILL
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' SEVERAL ROWS AND THE PARAMETERS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Two DRC rows of one obligor in two buckets: one finding about the sheet
         ClearStaging "Delta"
         CheckSame "obligor: delta emptied", vbNullString, CStr(TableCell(ws, STAGING_MARK_ROW, STAGING_CHECK_COLUMN).Value)
@@ -1260,9 +1296,9 @@ Private Sub CheckValidation()
         CheckSame "parameters: rrao status", STAGING_INVALID, StagingStatus(KIND_RRAO)
         SetLooked SH_CONTROL, "GIRR_SPECIFIED_CCY_DISCRETION", Kept
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CLEAN UP
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Empty every staging sheet
         For KindIndex = LBound(Kinds) To UBound(Kinds)
             ClearStaging CStr(Kinds(KindIndex))
@@ -1281,9 +1317,9 @@ Private Sub CheckLogLine( _
     ByVal link As String)
 
 '
-'------------------------------------------------------------------------------
-'                       CHECK A LINE OF A VALIDATION ON LOG
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                      CHECK A LINE OF A VALIDATION ON LOG
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Checks the first line of Log with a code: its level, source, message, reference,
 '   link and origin.
@@ -1325,13 +1361,16 @@ Private Sub CheckLogLine( _
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-16
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Staging.CheckLogLine"
     Const MAX_LINES             As Long = 200       'Lines of Log looked at
 
@@ -1340,9 +1379,9 @@ Private Sub CheckLogLine( _
     Dim Found                   As Boolean      'True once the line is found
     Dim Formula                 As String       'Formula of the reference
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FIND THE LINE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Find the first line with the code
         Set LogSheet = GetSheet(SH_LOG)
         For SheetRow = LAYOUT_HEADER_ROW + 1 To LAYOUT_HEADER_ROW + MAX_LINES
@@ -1353,9 +1392,9 @@ Private Sub CheckLogLine( _
         Next SheetRow
         CheckTrue stepName & ": line found", Found
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CHECK THE LINE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Level, source, message, reference and origin
         CheckSame stepName & ": level", level, CStr(TableCell(LogSheet, SheetRow, 1).Value)
         CheckSame stepName & ": source", source, CStr(TableCell(LogSheet, SheetRow, 2).Value)
@@ -1385,9 +1424,9 @@ Private Sub CheckFill( _
     ByVal expected As Long)
 
 '
-'------------------------------------------------------------------------------
-'                          CHECK THE FILL OF A CELL
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                           CHECK THE FILL OF A CELL
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Checks the fill color of a cell of a staging table.
 '
@@ -1420,18 +1459,21 @@ Private Sub CheckFill( _
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-16
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Staging.CheckFill"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CHECK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Compare the fill
         CheckSame stepName, CStr(expected), CStr(TableCell(ws, sheetRow, tableColumn).Interior.Color)
 
@@ -1440,9 +1482,9 @@ End Sub
 Private Function SetLooked(ByVal sheetName As String, ByVal key As String, ByVal newValue As Variant) As Variant
 
 '
-'------------------------------------------------------------------------------
-'                     CHANGE A VALUE OF AN INPUT OR SETTING SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                  CHANGE A VALUE OF AN INPUT OR SETTING SHEET
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes a value next to a key of a sheet, or in the first cell of the first data row
 '   of an input sheet, and returns the value it replaced.
@@ -1479,13 +1521,16 @@ Private Function SetLooked(ByVal sheetName As String, ByVal key As String, ByVal
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-16
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Staging.SetLooked"
     Const MAX_ROWS              As Long = 300       'Rows looked at
     Const MAX_COLUMNS           As Long = 8         'Columns looked at
@@ -1495,9 +1540,9 @@ Private Function SetLooked(ByVal sheetName As String, ByVal key As String, ByVal
     Dim RowIndex                As Long         'Row being looked at
     Dim ColumnIndex             As Long         'Column being looked at
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FIND THE CELL
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'The first cell of the first data row, or the right neighbour of the key
         Set ws = GetSheet(sheetName)
         If Len(key) = 0 Then
@@ -1515,9 +1560,9 @@ Private Function SetLooked(ByVal sheetName As String, ByVal key As String, ByVal
         End If
         If Target Is Nothing Then Err.Raise vbObjectError + 1, PROC_NAME, key & " not found on " & sheetName
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Keep the value and write the new one
         SetLooked = Target.Value
         BeginWrite
@@ -1533,9 +1578,9 @@ End Function
 Private Sub CheckMainRows(ByVal ws As Object, ByVal stepName As String)
 
 '
-'------------------------------------------------------------------------------
-'                    CHECK THE ROWS OF THE MAIN FILE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                        CHECK THE ROWS OF THE MAIN FILE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Checks every staged cell of the main file.
 '
@@ -1565,18 +1610,21 @@ Private Sub CheckMainRows(ByVal ws As Object, ByVal stepName As String)
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Staging.CheckMainRows"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CHECK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Each staged record, then the formula that is only a text
         CheckRow ws, stepName, 0, 2, Array("007", "EXOTIC", "1E5", "plain")
         CheckRow ws, stepName, 1, 3, Array("R2", "=1+1", "1000000", "'quoted")
@@ -1594,9 +1642,9 @@ Private Sub CheckRow( _
     ByVal values As Variant)
 
 '
-'------------------------------------------------------------------------------
-'                         CHECK ONE STAGED ROW
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                             CHECK ONE STAGED ROW
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Checks the line number and the values of one staged row.
 '
@@ -1635,22 +1683,25 @@ Private Sub CheckRow( _
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Staging.CheckRow"
 
     Dim ValueIndex              As Long         'Value being compared
     Dim What                    As String       'Name of the check
     Dim CellValue               As Variant      'Value of the cell
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CHECK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'The line, then each value as a text
         CheckSame stepName & ": line " & CStr(fileLine), CStr(fileLine), CStr(TableCell(ws, FIRST_ROW + rowOffset, 1).Value)
         For ValueIndex = LBound(values) To UBound(values)
@@ -1665,9 +1716,9 @@ End Sub
 Private Sub CheckEmptySheet(ByVal stepName As String)
 
 '
-'------------------------------------------------------------------------------
-'                     CHECK AN EMPTY STAGING SHEET
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                         CHECK AN EMPTY STAGING SHEET
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Checks that Import_RRAO has no row, no load and the status EMPTY.
 '
@@ -1693,20 +1744,23 @@ Private Sub CheckEmptySheet(ByVal stepName As String)
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Staging.CheckEmptySheet"
 
     Dim ws                      As Object       'Import_RRAO
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CHECK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'No row, no load, EMPTY
         Set ws = GetSheet(SH_IMP_RRAO)
         CheckSame stepName & ": status", STAGING_EMPTY, StagingStatus(KIND_RRAO)
@@ -1722,9 +1776,9 @@ End Sub
 Private Sub FailedLoad(ByVal stepName As String)
 
 '
-'------------------------------------------------------------------------------
-'                       MAKE A LOAD FAIL AND CHECK IT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                         MAKE A LOAD FAIL AND CHECK IT
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Stages the test file with the next write made to fail, and checks the error.
 '
@@ -1752,20 +1806,23 @@ Private Sub FailedLoad(ByVal stepName As String)
 ' NOTES
 '   The message has nothing added: the rows were put back exactly.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Staging.FailedLoad"
 
     Dim Outcome                 As String       'Outcome, or the error of the load
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' FAIL
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Stage with the write made to fail, and keep the error
         FailNextStagingWrite
         On Error Resume Next
@@ -1780,9 +1837,9 @@ End Sub
 Private Sub WriteMainFile()
 
 '
-'------------------------------------------------------------------------------
-'                         WRITE THE MAIN TEST FILE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                           WRITE THE MAIN TEST FILE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes the RRAO file of the main checks.
 '
@@ -1810,20 +1867,23 @@ Private Sub WriteMainFile()
 ' NOTES
 '   C3 A9 is e with an acute accent in UTF-8.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Staging.WriteMainFile"
 
     Dim Q                       As String       'A double quote
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'The records, then the bytes of the accented e
         Q = Chr$(34)
         WriteFile HEADER_RRAO & vbLf & "007;EXOTIC;1E5;plain" & vbLf & "R2;=1+1;1000000;'quoted" & vbLf & ";;;" & vbLf & _
@@ -1834,9 +1894,9 @@ End Sub
 Private Sub WriteFile(ByVal asciiText As String, ByVal moreHex As String)
 
 '
-'------------------------------------------------------------------------------
-'                           WRITE THE TEST FILE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                              WRITE THE TEST FILE
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes the test file from an ASCII text and bytes given as hexadecimal digits.
 '
@@ -1865,21 +1925,24 @@ Private Sub WriteFile(ByVal asciiText As String, ByVal moreHex As String)
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Staging.WriteFile"
 
     Dim FileBytes()             As Byte         'Bytes of the file
     Dim ByteCount               As Long         'Their number
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' WRITE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Build the bytes and write them
         ByteCount = TextBytes(asciiText, moreHex, FileBytes)
         WriteBytes TestFilePath(), FileBytes, ByteCount
@@ -1889,9 +1952,9 @@ End Sub
 Private Sub CheckSame(ByVal what As String, ByVal expected As String, ByVal actual As String)
 
 '
-'------------------------------------------------------------------------------
-'                         CHECK THAT TWO TEXTS MATCH
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                          CHECK THAT TWO TEXTS MATCH
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Counts a check when two texts are equal, with case, and raises otherwise.
 '
@@ -1920,18 +1983,21 @@ Private Sub CheckSame(ByVal what As String, ByVal expected As String, ByVal actu
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Staging.CheckSame"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CHECK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Raise on a difference, count a match
         If StrComp(expected, actual, BINARY_COMPARE) <> 0 Then
             Err.Raise vbObjectError + ERR_APP, PROC_NAME, what & ": expected [" & expected & "], got [" & actual & "]"
@@ -1943,9 +2009,9 @@ End Sub
 Private Sub CheckTrue(ByVal what As String, ByVal condition As Boolean)
 
 '
-'------------------------------------------------------------------------------
-'                        CHECK THAT A CONDITION HOLDS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                         CHECK THAT A CONDITION HOLDS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Counts a check when a condition holds, and raises otherwise.
 '
@@ -1974,18 +2040,21 @@ Private Sub CheckTrue(ByVal what As String, ByVal condition As Boolean)
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-14
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Staging.CheckTrue"
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CHECK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Raise when the condition does not hold, count it otherwise
         If Not condition Then Err.Raise vbObjectError + ERR_APP, PROC_NAME, what & ": the condition does not hold"
         mChecks = mChecks + 1
@@ -1995,9 +2064,9 @@ End Sub
 Private Sub CheckCommit()
 
 '
-'------------------------------------------------------------------------------
-'                     CHECK THE COMMIT OF THE VALIDATED ROWS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                    CHECK THE COMMIT OF THE VALIDATED ROWS
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Commits validated staged rows and checks the refusals, the rollback of a commit
 '   that fails at each stage, the rows written, the statuses, the outputs and Log.
@@ -2043,13 +2112,16 @@ Private Sub CheckCommit()
 '   The workbook is the one M_Setup.BuildWorkbook builds, with the sample on the input
 '   sheets; the sample is written back at the end.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-17
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Staging.CheckCommit"
     Const HEADER_DELTA          As String = "ID;RiskClass;Bucket;Qualifier;SubType;Tenor;Sensitivity;Comment"
     Const HEADER_CURVATURE      As String = "ID;RiskClass;Bucket;Qualifier;SubType;CVR_Up;CVR_Down;RefReportingCcy;Comment"
@@ -2071,9 +2143,9 @@ Private Sub CheckCommit()
     Dim RowIndex                As Long         'Row of the long file
     Dim HasFormula              As Variant      'HasFormula of the committed rows: False, True or Null
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' REFUSALS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Nothing staged, then staged rows that no validation holds
         Kinds = Split(CSV_KINDS, CSV_LIST_SEPARATOR)
         For KindIndex = LBound(Kinds) To UBound(Kinds)
@@ -2084,9 +2156,9 @@ Private Sub CheckCommit()
         CheckSame "commit: rrao staged", "RESULT=LOADED; records=2; findings=0", ImportCsv_Silent(KIND_RRAO, TestFilePath())
         CheckSame "commit: not validated", NO_VALIDATION, CommitStaging_Silent()
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' STAGE AND VALIDATE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Delta rows with a bucket number, a number in exponent form and texts a sheet would convert
         WriteFile HEADER_DELTA & vbLf & "K1;GIRR;EUR;ESTR;YIELD;1;5000000;007" & vbLf & _
             "K2;CSR_NS;1;ITALY;BOND;0.5;-1250.5;'quoted" & vbLf & "K3;EQ;8;BANK_A;SPOT;;2E3;TRUE" & vbLf, vbNullString
@@ -2111,9 +2183,9 @@ Private Sub CheckCommit()
             Before(KindIndex) = InputSnapshot(CStr(SheetNames(KindIndex - 1)))
         Next KindIndex
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' A COMMIT THAT FAILS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'At the write: the first input sheet written is put back and checked
         FailNextCommit "write"
         CheckSame "write fault: outcome", "RESULT=FAILED; error=A test asked this commit to fail after its first write; " & _
@@ -2135,9 +2207,9 @@ Private Sub CheckCommit()
         CheckSame "verify fault: rrao status", STAGING_VALID, StagingStatus(KIND_RRAO)
         CheckTrue "verify fault: still current", StagingValidationCurrent()
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' A COMMIT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Commit: three input sheets replaced, the other three unchanged
         CheckSame "commit: outcome", COMMITTED_OUTCOME, CommitStaging_Silent()
         CheckSame "commit: vega unchanged", Before(2), InputSnapshot(SH_IN_VEGA)
@@ -2182,9 +2254,9 @@ Private Sub CheckCommit()
         TableCell(RraoSheet, FIRST_ROW, 4).Value = "1001"
         CheckSame "commit: edited", STAGING_EDITED, RefreshStagingStatus(KIND_RRAO)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' MORE ROWS THAN THE TEMPLATE FORMATS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Commit RRAO rows past the formatted rows of In_RRAO
         For KindIndex = LBound(Kinds) To UBound(Kinds)
             ClearStaging CStr(Kinds(KindIndex))
@@ -2209,9 +2281,9 @@ Private Sub CheckCommit()
             CStr(TableCell(RraoSheet, LAYOUT_FIRST_DATA_ROW + LONG_COUNT - 1, 3).NumberFormat)
         CheckTrue "long: unlocked", Not TableCell(RraoSheet, LAYOUT_FIRST_DATA_ROW + LONG_COUNT - 1, 3).Locked
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' A ROLLBACK THAT FAILS
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'The write-back fails too: the outcome says so, and the outputs are cleared
         Outcome = ValidateStaging_Silent()
         CheckTrue "rollback fault: validated " & Outcome, Left$(Outcome, Len("RESULT=VALID;")) = "RESULT=VALID;"
@@ -2221,9 +2293,9 @@ Private Sub CheckCommit()
         CheckTrue "rollback fault: results note", SheetHolds(SH_RESULTS, RESULTS_NOTE)
         CheckSame "rollback fault: rrao status", STAGING_VALID, StagingStatus(KIND_RRAO)
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CLEAN UP
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Write the sample back and empty every staging sheet
         LoadSampleData
         For KindIndex = 1 To 6
@@ -2243,9 +2315,9 @@ Private Sub CheckCommitLog( _
     ByVal messageStart As String)
 
 '
-'------------------------------------------------------------------------------
-'                     CHECK A LINE OF LOG OF A COMMIT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                        CHECK A LINE OF LOG OF A COMMIT
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Finds the first line of Log with a code and checks its level, its source and the
 '   start of its message.
@@ -2278,13 +2350,16 @@ Private Sub CheckCommitLog( _
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-17
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Staging.CheckCommitLog"
     Const MAX_LINES             As Long = 20        'Lines of Log looked at
 
@@ -2292,9 +2367,9 @@ Private Sub CheckCommitLog( _
     Dim SheetRow                As Long         'Row of the line
     Dim Found                   As Boolean      'True once the line is found
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' CHECK
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Find the first line with the code
         Set LogSheet = GetSheet(SH_LOG)
         For SheetRow = LAYOUT_HEADER_ROW + 1 To LAYOUT_HEADER_ROW + MAX_LINES
@@ -2314,9 +2389,9 @@ End Sub
 Private Function InputSnapshot(ByVal sheetName As String) As String
 
 '
-'------------------------------------------------------------------------------
-'                     AN INPUT SHEET AS ONE TEXT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                          AN INPUT SHEET AS ONE TEXT
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the cells of the input columns of an input sheet, from the first data row
 '   past the formatted rows, as one text: the type and the text of each value, and each
@@ -2345,13 +2420,16 @@ Private Function InputSnapshot(ByVal sheetName As String) As String
 ' NOTES
 '   Twelve columns cover the widest input sheet.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-17
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Staging.InputSnapshot"
     Const SNAPSHOT_ROWS         As Long = 220       'Rows read: past the formatted rows
     Const SNAPSHOT_COLUMNS      As Long = 12        'Columns read
@@ -2363,9 +2441,9 @@ Private Function InputSnapshot(ByVal sheetName As String) As String
     Dim ColumnIndex             As Long         'Column being read
     Dim Lines                   As String       'The text so far
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Each cell as its type, its text and its formula
         Set ws = GetSheet(sheetName)
         With ws.Range(TableCell(ws, LAYOUT_FIRST_DATA_ROW, 1), _
@@ -2387,9 +2465,9 @@ End Function
 Private Function CellsText(ByVal ws As Object, ByVal sheetRow As Long, ByVal columnCount As Long) As String
 
 '
-'------------------------------------------------------------------------------
-'                     A ROW OF AN INPUT SHEET AS ONE TEXT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                      A ROW OF AN INPUT SHEET AS ONE TEXT
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the type and the text of each cell of a row, separated by "|".
 '
@@ -2422,22 +2500,25 @@ Private Function CellsText(ByVal ws As Object, ByVal sheetRow As Long, ByVal col
 ' NOTES
 '   A number is written as CStr writes it; the caller replaces a decimal comma.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-17
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Staging.CellsText"
 
     Dim ColumnIndex             As Long         'Column being read
     Dim Value                   As Variant      'Its value
     Dim Text                    As String       'The text so far
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Each cell as its type and its text
         For ColumnIndex = 1 To columnCount
             Value = TableCell(ws, sheetRow, ColumnIndex).Value
@@ -2451,9 +2532,9 @@ End Function
 Private Function BucketFormats() As String
 
 '
-'------------------------------------------------------------------------------
-'                     THE FORMATS OF THREE BUCKETS OF IN_DELTA
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                   THE FORMATS OF THREE BUCKETS OF IN_DELTA
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns the number formats of the buckets of the first, the second and the
 '   eleventh row of In_Delta, separated by "|".
@@ -2482,21 +2563,24 @@ Private Function BucketFormats() As String
 '   The sample writes its first ten buckets, currencies, in the text format and its
 '   eleventh, a number, in the General format.
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-17
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Staging.BucketFormats"
     Const BUCKET_COLUMN         As Long = 3         'Bucket of In_Delta
 
     Dim ws                      As Object       'In_Delta
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'The formats of the buckets of three rows
         Set ws = GetSheet(SH_IN_DELTA)
         BucketFormats = CStr(TableCell(ws, LAYOUT_FIRST_DATA_ROW, BUCKET_COLUMN).NumberFormat) & "|" & _
@@ -2508,9 +2592,9 @@ End Function
 Private Function SheetHolds(ByVal sheetName As String, ByVal text As String) As Boolean
 
 '
-'------------------------------------------------------------------------------
-'                     TELL WHETHER A SHEET SHOWS A TEXT
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
+'                       TELL WHETHER A SHEET SHOWS A TEXT
+'-------------------------------------------------------------------------------
 ' PURPOSE
 '   Returns True when a cell of the first rows of a sheet holds the text.
 '
@@ -2539,13 +2623,16 @@ Private Function SheetHolds(ByVal sheetName As String, ByVal text As String) As 
 ' NOTES
 '   None
 '
+' AUTHOR
+'   Daniele Penza
+'
 ' UPDATED
 '   2026-12-17
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' DECLARE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Staging.SheetHolds"
     Const LOOKED_ROWS           As Long = 30        'Rows looked at
     Const LOOKED_COLUMNS        As Long = 12        'Columns looked at
@@ -2554,9 +2641,9 @@ Private Function SheetHolds(ByVal sheetName As String, ByVal text As String) As 
     Dim RowIndex                As Long         'Row being looked at
     Dim ColumnIndex             As Long         'Column being looked at
 
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
 ' RETURN VALUE
-'------------------------------------------------------------------------------
+'-------------------------------------------------------------------------------
     'Look at each cell
         With GetSheet(sheetName)
             Values = .Range(.Cells(1, 1), .Cells(LOOKED_ROWS, LOOKED_COLUMNS)).Value

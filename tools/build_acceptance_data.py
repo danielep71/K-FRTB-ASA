@@ -40,14 +40,16 @@ SUMMARY_ITEMS = ("SBM_LOW", "SBM_MEDIUM", "SBM_HIGH", "SBM", "SBM_AFTER_MULTIPLI
                  "RRAO_BEFORE_MULTIPLIER", "RRAO", "TOTAL_BEFORE_MULTIPLIER", "TOTAL")
 
 UPDATED = "2026-11-22"  # the date of the last change to the layout of the module
-RULE = "'" + "-" * 78
-EQUALS = "'" + "=" * 78
+AUTHOR = "Daniele Penza"  # the person responsible for the generated procedures
+RULE = "'" + "-" * 79
+EQUALS = "'" + "=" * 79
 
 
-def _fields(pairs: list[tuple[str, list[str]]]) -> list[str]:
-    """The documentation fields of the house style, UPDATED last."""
+def _fields(pairs: list[tuple[str, list[str]]], procedure: bool = False) -> list[str]:
+    """The documentation fields of the house style, UPDATED last, after AUTHOR in a procedure header."""
     lines: list[str] = []
-    for label, text in [*pairs, ("UPDATED", [UPDATED])]:
+    author = [("AUTHOR", [AUTHOR])] if procedure else []
+    for label, text in [*pairs, *author, ("UPDATED", [UPDATED])]:
         lines.append("' " + label)
         lines += ["'   " + line if line else "'" for line in text]
         lines.append("'")
@@ -108,7 +110,7 @@ def _procedure(
     name: str, title: str, kind: str, purpose: str, returns: str, items: list[str], collection: bool
 ) -> list[str]:
     """One generated function with its banner, documentation block and sections."""
-    centered = "'" + " " * ((78 - len(title)) // 2) + title
+    centered = "'" + " " * ((79 - len(title)) // 2) + title
     lines = [f"Public Function {name}() As {kind}", "", "'", RULE, centered, RULE]
     lines += _fields([
         ("PURPOSE", [purpose]),
@@ -119,7 +121,7 @@ def _procedure(
         ("ERROR POLICY", ["None"]),
         ("DEPENDENCIES", ["None"]),
         ("NOTES", ["Generated: do not edit by hand."]),
-    ])
+    ], procedure=True)
     lines += [RULE, ""]
     if collection:
         lines += [RULE, "' DECLARE", RULE, f'    Const PROC_NAME             As String = "TEST_AcceptanceData.{name}"', "",
@@ -264,7 +266,7 @@ def render() -> str:
                    "Array(sheet, first row, last row) for every table.", key_table_lines(), True),
     ]
     lines = [HEADER, "", RULE, "' PUBLIC CONSTANTS", RULE, *_constants(), "", "", "'", RULE, "'",
-             "'" + " " * ((78 - len("PUBLIC DATA")) // 2) + "PUBLIC DATA", "'", RULE, "'", ""]
+             "'" + " " * ((79 - len("PUBLIC DATA")) // 2) + "PUBLIC DATA", "'", RULE, "'", ""]
     for index, procedure in enumerate(procedures):
         if index:
             lines.append("")
