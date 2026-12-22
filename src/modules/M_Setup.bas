@@ -2401,8 +2401,9 @@ Private Sub AddButtonRow(ByVal ws As Object)
 '   Reads the buttons of the sheet and removes the ones already there. A sheet without
 '   buttons ends there. Otherwise sizes each button from its caption (24 + 7.2 per
 '   character, 6 between them), finds the right end of the title bar by walking back from
-'   column 60, and places the row so that it ends 8 points before that edge but never starts
-'   before the end of the title. Each button is a rounded rectangle named btn_ plus its
+'   column 60, and places the row so that it ends 8 points before that edge, or at
+'   LAYOUT_BUTTONS_RIGHT points when the bar ends further right, but never starts before the
+'   end of the title. Each button is a rounded rectangle named btn_ plus its
 '   macro, with its caption, its macro (OnAction) and placement xlMove, so that it follows
 '   the cells when column A is hidden. The command that runs the calculation is navy with
 '   white text; the others are light blue with navy text. Each has a navy line of 0.75
@@ -2422,7 +2423,7 @@ Private Sub AddButtonRow(ByVal ws As Object)
 '   Daniele Penza
 '
 ' UPDATED
-'   2026-11-27
+'   2026-12-22
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -2473,8 +2474,10 @@ Private Sub AddButtonRow(ByVal ws As Object)
         Next ColumnIndex
     'Estimate where the title text ends
         TitleEnd = ws.Cells(2, LAYOUT_FIRST_COL).Left + 11 * Len(CStr(ws.Cells(2, LAYOUT_FIRST_COL).Value)) + 18
-    'Right-align the row to the bar, but never over the title
+    'Right-align the row to the bar, or end it at LAYOUT_BUTTONS_RIGHT on a wide sheet so it
+    'stays in view, but never over the title (#670)
         ButtonLeft = BarRight - TotalWidth - 8
+        If ButtonLeft + TotalWidth > LAYOUT_BUTTONS_RIGHT Then ButtonLeft = LAYOUT_BUTTONS_RIGHT - TotalWidth
         If ButtonLeft < TitleEnd Then ButtonLeft = TitleEnd
 
 '-------------------------------------------------------------------------------
@@ -2822,7 +2825,7 @@ Private Sub BuildReadme()
 '   Daniele Penza
 '
 ' UPDATED
-'   2026-12-12
+'   2026-12-22
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -2873,7 +2876,7 @@ Private Sub BuildReadme()
         RowIndex = RowIndex + 1
         WriteSectionHeading ReadmeSheet, RowIndex, "Sheet map", 2
         RowIndex = WriteGuideRows(ReadmeSheet, RowIndex + 1, Array( _
-            "Cover", "The first sheet: what the file is, the state of its last run and links to start from. The entity and the classification at its foot come from [IDENTITY] on Control.", _
+            "Cover", "The first sheet: what the file is, the state of its last run and links to start from. The entity and the classification under its links come from [IDENTITY] on Control.", _
             "Where is a sheet", "Home lists every sheet with its role and links to it. On every other sheet but Cover the bar in column A does the same.", _
             "Tab colors", "Navy: Cover, Home and README. Gold: inputs and parameters (Control, In_*, P_*); parameter codes in column C are read by the engine, and only cream cells are meant to be changed. Blue: outputs (Results, Out_*, Log). Green: Test_Expected."))
     'Give the first row of text the height Home has, whatever it wraps to
@@ -3026,7 +3029,8 @@ Private Sub BuildCover()
 '     - the links to Home, Results, Out_Summary and README
 '     - the notice for a workbook opened with macros disabled, a formula on the workbook
 '       name NAME_MACROS_ENABLED, which the build sets to FALSE
-'     - the footer with the entity and the classification of [IDENTITY] on Control
+'     - under the notice, the entity and the classification of [IDENTITY] on Control, in
+'       view without scrolling (#670)
 '   and the mosaic, from PaintCoverMosaic. The sheet has no input cell; SetProtection
 '   locks it like every other sheet.
 '
@@ -3047,7 +3051,7 @@ Private Sub BuildCover()
 '   Daniele Penza
 '
 ' UPDATED
-'   2026-12-21
+'   2026-12-22
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -3091,7 +3095,7 @@ Private Sub BuildCover()
         CoverSheet.Rows("28:34").RowHeight = 13.5
         CoverSheet.Rows("37:38").RowHeight = 13.5
         CoverSheet.Rows(40).RowHeight = 13.5
-        CoverSheet.Rows(84).RowHeight = 12
+        CoverSheet.Rows(42).RowHeight = 12
     'Print the cover on one landscape page, centered
         With CoverSheet.PageSetup
             .PrintArea = CoverSheet.Range(CoverSheet.Cells(1, 1), _
@@ -3209,11 +3213,12 @@ Private Sub BuildCover()
         ThisWorkbook.Names.Add Name:=NAME_MACROS_ENABLED, RefersTo:="=FALSE"
         On Error GoTo 0
         CoverSheet.Range("C40").Formula = "=IF(" & NAME_MACROS_ENABLED & ","""",""Macros are disabled: open the file again and click Enable Content."")"
-    'Write the footer: the entity and the classification, or where to set them
+    'Write the entity and the classification under the links, or where to set them, where the
+    'sheet shows them without scrolling (#670)
         Entity = CoverKeyValue(SH_CONTROL, "ENTITY") & "&"""""
         Classification = CoverKeyValue(SH_CONTROL, "CLASSIFICATION") & "&"""""
         NoIdentity = """Entity and classification: set them in [" & TAG_IDENTITY & "] on " & SH_CONTROL & "."""
-        CoverSheet.Range("C84").Formula = "=IFERROR(IF(LEN(" & Entity & "&" & Classification & ")=0," & NoIdentity & "," & _
+        CoverSheet.Range("C42").Formula = "=IFERROR(IF(LEN(" & Entity & "&" & Classification & ")=0," & NoIdentity & "," & _
             Entity & "&IF(AND(LEN(" & Entity & ")>0,LEN(" & Classification & ")>0),"" " & ChrW(183) & " "","""")&" & _
             Classification & ")," & NoIdentity & ")"
     'Style them; ignore formatting errors
@@ -3232,7 +3237,7 @@ Private Sub BuildCover()
             .Bold = True
             .Color = COLOR_WARN_TEXT
         End With
-        With CoverSheet.Range("C84").Font
+        With CoverSheet.Range("C42").Font
             .Size = 8
             .Color = COLOR_SUBTITLE
         End With
@@ -4620,7 +4625,7 @@ Private Sub BuildControl()
 '   currency, four national-discretion flags and the multiplier of the total requirement,
 '   all with their defaults and references. The Value column is the editable one and is
 '   centered; repeated keys are highlighted. Below it, the [IDENTITY] table with ENTITY and
-'   CLASSIFICATION, blank and editable, which the footer of Cover shows (#611).
+'   CLASSIFICATION, blank and editable, which Cover shows under its links (#611, #670).
 '
 ' ERROR POLICY
 '   Formatting is best effort inside the helpers; the text writes raise normally.
@@ -4640,7 +4645,7 @@ Private Sub BuildControl()
 '   Daniele Penza
 '
 ' UPDATED
-'   2026-12-19
+'   2026-12-22
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -4682,8 +4687,8 @@ Private Sub BuildControl()
 
     'Write the identity table, blank and editable, one row below the settings (#611)
         RowIndex = PutTable(ControlSheet, RowIndex + 7, TAG_IDENTITY, "Identity shown on Cover", Array("Code", "Value", "Description"))
-        PutRow ControlSheet, RowIndex, Array("ENTITY", "", "Entity the results are for, shown at the foot of Cover; the run does not read it")
-        PutRow ControlSheet, RowIndex + 1, Array("CLASSIFICATION", "", "Classification of the file, such as Internal or Confidential, shown at the foot of Cover; the run does not read it")
+        PutRow ControlSheet, RowIndex, Array("ENTITY", "", "Entity the results are for, shown on Cover; the run does not read it")
+        PutRow ControlSheet, RowIndex + 1, Array("CLASSIFICATION", "", "Classification of the file, such as Internal or Confidential, shown on Cover; the run does not read it")
         FormatParamRows ControlSheet, RowIndex, RowIndex + 1, 3, 2, 2, ""
     'Release the object reference
         Set ControlSheet = Nothing
