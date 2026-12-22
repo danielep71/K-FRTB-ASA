@@ -174,7 +174,7 @@ def test_cover_is_a_grid_of_small_cells_without_grid_headings_or_panes(template:
     assert ws.freeze_panes is None and view.pane is None
     assert ws.sheet_properties.tabColor is not None and ws.sheet_properties.tabColor.rgb == "FF1F3864"
     text_rows = {15: 13.5, 18: 36, 21: 24, 24: 15, 26: 13.5, 28: 13.5, 29: 13.5, 30: 13.5, 31: 13.5, 32: 13.5, 33: 13.5,
-                 34: 13.5, 37: 13.5, 38: 13.5, 40: 13.5, 84: 12}
+                 34: 13.5, 37: 13.5, 38: 13.5, 40: 13.5, 42: 12}
     assert {row: ws.row_dimensions[row].height for row in range(1, 87)} == {
         row: text_rows.get(row, 9.75) for row in range(1, 87)}
     # Excel and the template count the padding of a column in its width: 0.92 characters are 1.63
