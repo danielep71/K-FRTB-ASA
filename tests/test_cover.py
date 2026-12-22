@@ -233,12 +233,12 @@ def test_the_links_open_the_sheets_to_start_from(template: openpyxl.Workbook) ->
 # --------------------------------------------------------------------------
 def test_the_status_formulas_find_their_values_by_key(template: openpyxl.Workbook) -> None:
     ws = template["Cover"]
-    formulas = {address: str(ws[address].value) for address in ("U29", "U31", "U32", "U33", "U34", "C84")}
+    formulas = {address: str(ws[address].value) for address in ("U29", "U31", "U32", "U33", "U34", "C42")}
     assert 'MATCH("REPORTING_CCY",Control!$C:$C,0)' in formulas["U29"]
     for address, key in (("U31", "LAST_RUN"), ("U32", "TOTAL"), ("U33", "ERRORS"), ("U33", "WARNINGS"),
                          ("U34", "PARAMETERS")):
         assert f'INDEX(Out_Summary!$D:$D,MATCH("{key}",Out_Summary!$C:$C,0))' in formulas[address], key
-    assert 'MATCH("ENTITY",Control!$C:$C,0)' in formulas["C84"] and 'MATCH("CLASSIFICATION",Control!$C:$C,0)' in formulas["C84"]
+    assert 'MATCH("ENTITY",Control!$C:$C,0)' in formulas["C42"] and 'MATCH("CLASSIFICATION",Control!$C:$C,0)' in formulas["C42"]
     assert str(ws["U30"].value).startswith("=IF(MID(Out_Summary!$E$1,10,40)=\"CURRENT\"")
     assert str(ws["C32"].value) == '="Total capital requirement"&IF(LEN($U$29)=3," ("&$U$29&")","")'
     assert str(ws["U32"].value).startswith("=IFERROR(FIXED(INDEX(Out_Summary!$D:$D,")
@@ -267,7 +267,9 @@ def test_the_template_shows_no_run_the_notice_and_where_to_set_the_identity(temp
     assert [ws.cell(row, 21).value for row in range(29, 35)] == ["EUR", "No run yet", "No run yet", "\u2013",
                                                                  "No run yet", "No run yet"]
     assert ws["C40"].value == NOTICE
-    assert ws["C84"].value == NO_IDENTITY
+    # Under the links, in view without scrolling; nothing is left at the foot of the mosaic (#670)
+    assert ws["C42"].value == NO_IDENTITY
+    assert ws["C84"].value is None
 
 
 def test_a_run_fills_the_status(lo_default_run: openpyxl.Workbook) -> None:
@@ -348,7 +350,7 @@ def test_the_footer_shows_the_identity_and_restore_keeps_it(tmp_path: Path) -> N
     control = result["Control"]
     assert control.cell(rows["ENTITY"], 4).value == "Example entity"
     assert control.cell(rows["CLASSIFICATION"], 4).value == "Internal"
-    assert result["Cover"]["C84"].value == "Example entity \u00b7 Internal"
+    assert result["Cover"]["C42"].value == "Example entity \u00b7 Internal"
 
 
 INCOMPLETE_WARNING = ("\u26a0 INCOMPLETE RESULTS - 2 input rows have been rejected. Capital requirements may be "

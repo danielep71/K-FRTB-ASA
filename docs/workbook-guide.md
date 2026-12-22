@@ -326,8 +326,8 @@ columns and low rows; a mosaic fills the right. It shows:
   sets it to `TRUE` when the file opens with macros, back to `FALSE` before a
   save and to `TRUE` after it, and keeps the `Saved` flag as it was, so the
   notice never makes the file ask to be saved;
-* at its foot, the entity and the classification of the file, from the
-  table `[IDENTITY]` of `Control` (`ENTITY` and `CLASSIFICATION`, blank as
+* under the links and the notice, the entity and the classification of the
+  file, in view without scrolling (#670), from the table `[IDENTITY]` of `Control` (`ENTITY` and `CLASSIFICATION`, blank as
   delivered). The run does not read that table; **Reset parameters** keeps it.
 
 The mosaic on the right is fixed: tiles of steel blue, darker to the right,
@@ -380,7 +380,9 @@ has none until you run
 the links and the list on `Home` back in Excel.
 
 The command buttons follow the same pattern, in the title bar of the sheet they
-act on. Each is a rounded rectangle with its macro assigned, named `btn_` and
+act on, right-aligned to the bar; on a sheet whose bar is wider than a laptop
+screen the row ends 720 points from the left edge instead, so it is in view
+without scrolling (#670). Each is a rounded rectangle with its macro assigned, named `btn_` and
 the macro, in Aptos 11 pt bold: navy with white text for **Run FRTB-ASA**, light
 blue with navy text for the others. It moves with its cells, so it follows the
 navigation bar when you hide it. They are **Run FRTB-ASA**, **Clear outputs** and **Run
