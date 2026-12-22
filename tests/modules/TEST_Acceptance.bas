@@ -2284,13 +2284,14 @@ Private Function ExpectedButtonLefts(ByVal ws As Object, ByVal buttonList As Var
 ' RETURNS
 '   An array with the same bounds as buttonList: one row of buttons 24 + 7.2
 '   points per character of the caption wide and 6 apart, ending 8 points
-'   before the right end of the title bar, but never starting before the end of
-'   the title.
+'   before the right end of the title bar or at LAYOUT_BUTTONS_RIGHT, whichever
+'   is further left, but never starting before the end of the title.
 '
 ' BEHAVIOR
 '   Adds the widths of the buttons and the gaps between them, finds the right
 '   end of the title bar by walking back from column 60 to the first cell with
-'   COLOR_TITLE_BAR, right-aligns the row 8 points before it, moves it after
+'   COLOR_TITLE_BAR, right-aligns the row 8 points before it, moves it left to
+'   end at LAYOUT_BUTTONS_RIGHT when it ends further right, moves it after
 '   the estimated end of the title when it would cover it, then places each
 '   button after the one before it.
 '
@@ -2298,7 +2299,7 @@ Private Function ExpectedButtonLefts(ByVal ws As Object, ByVal buttonList As Var
 '   None
 '
 ' DEPENDENCIES
-'   COLOR_TITLE_BAR, LAYOUT_FIRST_COL.
+'   COLOR_TITLE_BAR, LAYOUT_BUTTONS_RIGHT, LAYOUT_FIRST_COL.
 '
 ' NOTES
 '   The end of the title is estimated as M_Setup estimates it: 11 points per
@@ -2308,7 +2309,7 @@ Private Function ExpectedButtonLefts(ByVal ws As Object, ByVal buttonList As Var
 '   Daniele Penza
 '
 ' UPDATED
-'   2026-12-06
+'   2026-12-22
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -2338,9 +2339,10 @@ Private Function ExpectedButtonLefts(ByVal ws As Object, ByVal buttonList As Var
                 Exit For
             End If
         Next ColumnIndex
-    'Right-align the row to the bar, but never over the title
+    'Right-align the row to the bar, or end it at LAYOUT_BUTTONS_RIGHT, but never over the title
         TitleEnd = ws.Cells(2, LAYOUT_FIRST_COL).Left + 11 * Len(CStr(ws.Cells(2, LAYOUT_FIRST_COL).Value)) + 18
         ButtonLeft = BarRight - TotalWidth - 8
+        If ButtonLeft + TotalWidth > LAYOUT_BUTTONS_RIGHT Then ButtonLeft = LAYOUT_BUTTONS_RIGHT - TotalWidth
         If ButtonLeft < TitleEnd Then ButtonLeft = TitleEnd
     'Place each button after the one before it
         ReDim Lefts(LBound(buttonList) To UBound(buttonList))

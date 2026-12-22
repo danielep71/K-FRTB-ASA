@@ -48,7 +48,7 @@ Option Private Module
 '   None: constants and pure functions only.
 '
 ' UPDATED
-'   2026-12-21
+'   2026-12-22
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -106,6 +106,7 @@ Option Private Module
     Public Const INPUT_ROWS             As Long = 200   'Pre-formatted input rows per input sheet
     Public Const LAYOUT_FIRST_DATA_ROW  As Long = 6     'First data row below the header
     Public Const LAYOUT_LEAD_ROW_HEIGHT As Double = 46  'Height of the first row of text on Home and README
+    Public Const LAYOUT_BUTTONS_RIGHT   As Double = 720 'Right end of a button row at most, in points: in view on a laptop
 
     'Staging sheets (#526): a block of five rows above the table, label in column C and value in
     'column D, then the table with the line of the file in its first column. The fingerprint row
