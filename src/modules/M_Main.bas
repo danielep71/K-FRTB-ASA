@@ -90,10 +90,13 @@ Option Explicit
 '   CommitStaging_Silent: replaces the rows of the input sheets with the validated
 '   staged rows, all or nothing, without a dialog. CommitStaging: the same, after a
 '   confirmation.
+'   ClearAllStaging: empties the six Import_ sheets without a dialog;
+'   ClearAllStagingAsked: the same after a confirmation; ClearStagingSheet: empties
+'   the Import_ sheet shown, after a confirmation (#671).
 '   Ribbon_OnLoad, Ribbon_Run, Ribbon_Validate, Ribbon_Clear, Ribbon_LoadSample, Ribbon_ClearInputs,
 '   Ribbon_ClearPortfolio, Ribbon_ResetParams, Ribbon_Export, Ribbon_Test, Ribbon_IsIdle,
 '   Ribbon_ToggleNav, Ribbon_GoTo, Ribbon_ImportCsv, Ribbon_ValidateStaging, Ribbon_CommitImport,
-'   Ribbon_CanValidateStaging, Ribbon_CanCommit, Ribbon_Template, Ribbon_NavShown,
+'   Ribbon_ClearImport, Ribbon_CanValidateStaging, Ribbon_CanCommit, Ribbon_Template, Ribbon_NavShown,
 '   Ribbon_HasRegressionTest: the callbacks of the FRTB-ASA ribbon tab (src/ribbon/customUI14.xml,
 '   docs/ribbon.md). Each calls one procedure and holds no logic.
 '   RegressionTestAvailable: True when the workbook has the regression test, False in a
@@ -134,7 +137,7 @@ Option Explicit
 '   yet.
 '
 ' UPDATED
-'   2026-12-19
+'   2026-12-22
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1584,6 +1587,53 @@ Public Sub Ribbon_CommitImport(ByVal control As Object)
 '-------------------------------------------------------------------------------
     'Do what the command asks
         CommitStaging
+
+End Sub
+
+Public Sub Ribbon_ClearImport(ByVal control As Object)
+
+'
+'-------------------------------------------------------------------------------
+'                           RIBBON: CLEAR CSV IMPORT
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Ribbon callback of the Clear CSV import command.
+'
+' WHY THIS EXISTS
+'   The FRTB-ASA ribbon tab (src/ribbon/customUI14.xml, docs/ribbon.md) calls
+'   this procedure by name; it holds no logic.
+'
+' INPUTS
+'   control, ribbon, returnedVal and pressed are the arguments the ribbon
+'   passes.
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Calls ClearAllStagingAsked.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   See the module header.
+'
+' NOTES
+'   None
+'
+' AUTHOR
+'   Daniele Penza
+'
+' UPDATED
+'   2026-12-22
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' CALLBACK
+'-------------------------------------------------------------------------------
+    'Do what the command asks
+        ClearAllStagingAsked
 
 End Sub
 
@@ -4003,6 +4053,231 @@ Private Function OutcomeField(ByVal outcome As String, ByVal fieldName As String
         Next FieldIndex
 
 End Function
+
+Public Sub ClearAllStaging()
+
+'
+'-------------------------------------------------------------------------------
+'                         EMPTY EVERY CSV IMPORT SHEET
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Empties the six Import_ sheets, without a dialog.
+'
+' WHY THIS EXISTS
+'   A staged file stays on its Import_ sheet until another file of the kind
+'   replaces it. This command drops every staged file and leaves the input sheets,
+'   the outputs and Log as they are (#671).
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Empties every Import_ sheet with its file name, time, count and fingerprints
+'   (ClearStaging), which leaves its status EMPTY, frees the records of a CSV file
+'   still in memory (ClearCsvResult) and asks the ribbon to read its states again.
+'
+' ERROR POLICY
+'   Raises what ClearStaging raises; the sheets emptied before the error stay
+'   empty.
+'
+' DEPENDENCIES
+'   ClearStaging (CORE_Staging); ClearCsvResult (CORE_CsvReader); CSV_KINDS,
+'   CSV_LIST_SEPARATOR (CORE_CsvSchema).
+'
+' NOTES
+'   ClearAllStagingAsked runs it after a confirmation.
+'
+' AUTHOR
+'   Daniele Penza
+'
+' UPDATED
+'   2026-12-22
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.ClearAllStaging"
+
+    Dim Kinds                   As Variant      'Kinds of CSV file, one Import_ sheet each
+    Dim KindIndex               As Long         'Index in Kinds
+
+'-------------------------------------------------------------------------------
+' CLEAR
+'-------------------------------------------------------------------------------
+    'Empty every Import_ sheet and free the records of a file still in memory
+        Kinds = Split(CSV_KINDS, CSV_LIST_SEPARATOR)
+        For KindIndex = LBound(Kinds) To UBound(Kinds)
+            ClearStaging CStr(Kinds(KindIndex))
+        Next KindIndex
+        ClearCsvResult
+    'The Import_ sheets are empty: the ribbon asks again which commands can run
+        On Error Resume Next
+        If Not mRibbon Is Nothing Then mRibbon.Invalidate
+        On Error GoTo 0
+
+End Sub
+
+Public Sub ClearAllStagingAsked()
+
+'
+'-------------------------------------------------------------------------------
+'               EMPTY EVERY CSV IMPORT SHEET AFTER A CONFIRMATION
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Runs ClearAllStaging after the person confirms.
+'
+' WHY THIS EXISTS
+'   The command deletes staged rows that may not be kept anywhere else, so the
+'   ribbon asks first, with Cancel as the default button, as the other commands that
+'   delete data do (#599, #671).
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Asks for a confirmation that names what is deleted and what stays, and runs
+'   ClearAllStaging when it is given.
+'
+' ERROR POLICY
+'   Raises what ClearAllStaging raises.
+'
+' DEPENDENCIES
+'   ClearAllStaging, APP_NAME.
+'
+' NOTES
+'   None
+'
+' AUTHOR
+'   Daniele Penza
+'
+' UPDATED
+'   2026-12-22
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.ClearAllStagingAsked"
+
+'-------------------------------------------------------------------------------
+' ASK AND RUN
+'-------------------------------------------------------------------------------
+    'Ask first: vbOKCancel + vbExclamation + vbDefaultButton2, so Cancel is the default, and 1 is vbOK
+        If MsgBox("Clear CSV import deletes the rows of the six Import_ sheets. " & _
+            "The input sheets, the outputs, the settings and the parameters stay. Continue?", 305, APP_NAME) = 1 Then ClearAllStaging
+
+End Sub
+
+Public Sub ClearStagingSheet()
+
+'
+'-------------------------------------------------------------------------------
+'                       EMPTY THE CSV IMPORT SHEET SHOWN
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Empties the Import_ sheet whose Clear import button was clicked, after a
+'   confirmation.
+'
+' WHY THIS EXISTS
+'   A file loaded by mistake is dropped from its own sheet without touching the
+'   files staged on the other five (#671). One macro serves the six sheets: a click
+'   makes the sheet of the button the active one.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Shows the press of the clicked button and does nothing more while another
+'   operation holds the workbook or in a silent run, which opens no dialog. Takes
+'   the kind from the name of the active sheet and does nothing on a sheet that is
+'   not an Import_ sheet. Asks for a confirmation with Cancel as the default button,
+'   then empties the sheet with ClearStaging, frees the records of a CSV file still
+'   in memory and asks the ribbon to read its states again.
+'
+' ERROR POLICY
+'   An error of the clear is shown as a message; the sheet may be left partly
+'   emptied.
+'
+' DEPENDENCIES
+'   PressFeedback, ButtonBlocked; StagingSheetName, ClearStaging (CORE_Staging);
+'   ClearCsvResult (CORE_CsvReader); CSV_KINDS, CSV_LIST_SEPARATOR
+'   (CORE_CsvSchema); APP_NAME (CORE_Config).
+'
+' NOTES
+'   None
+'
+' AUTHOR
+'   Daniele Penza
+'
+' UPDATED
+'   2026-12-22
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.ClearStagingSheet"
+
+    Dim SheetName               As String       'Name of the active sheet
+    Dim Kind                    As String       'Kind of the sheet, or empty
+    Dim Kinds                   As Variant      'Kinds of CSV file, one Import_ sheet each
+    Dim KindIndex               As Long         'Index in Kinds
+
+'-------------------------------------------------------------------------------
+' FIND THE SHEET
+'-------------------------------------------------------------------------------
+    'Show the press; a silent run opens no dialog
+        PressFeedback
+        If ButtonBlocked() Then Exit Sub
+        If mSilent Then Exit Sub
+    'Find the kind whose Import_ sheet is the active one
+        SheetName = CStr(Application.ActiveSheet.Name)
+        Kinds = Split(CSV_KINDS, CSV_LIST_SEPARATOR)
+        For KindIndex = LBound(Kinds) To UBound(Kinds)
+            If StrComp(StagingSheetName(CStr(Kinds(KindIndex))), SheetName, BINARY_COMPARE) = 0 Then
+                Kind = CStr(Kinds(KindIndex))
+            End If
+        Next KindIndex
+        If Len(Kind) = 0 Then Exit Sub
+
+'-------------------------------------------------------------------------------
+' ASK AND CLEAR
+'-------------------------------------------------------------------------------
+    'Ask first: vbOKCancel + vbExclamation + vbDefaultButton2, so Cancel is the default, and 1 is vbOK
+        If MsgBox("Clear import deletes the rows of " & SheetName & ". " & _
+            "The other Import_ sheets and the input sheets stay. Continue?", 305, APP_NAME) <> 1 Then Exit Sub
+    'Route errors to the handler
+        On Error GoTo Failed 'Only the clear is handled; style-ignore: OnErrorInit
+    'Empty the sheet and free the records of a file still in memory
+        ClearStaging Kind
+        ClearCsvResult
+    'The status of the sheet changed: the ribbon asks again which commands can run
+        If Not mRibbon Is Nothing Then mRibbon.Invalidate
+
+'-------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'-------------------------------------------------------------------------------
+    'Leave before the handler
+        Exit Sub
+
+'-------------------------------------------------------------------------------
+' ERROR HANDLER
+'-------------------------------------------------------------------------------
+Failed:
+    'Say why the clear failed
+        MsgBox "Clear import failed: " & Err.Description, vbCritical, APP_NAME
+
+End Sub
 
 Public Sub GoToSheet(ByVal sheetName As String)
 

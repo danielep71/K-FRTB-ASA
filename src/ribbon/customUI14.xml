@@ -55,6 +55,10 @@
                   onAction="Ribbon_CommitImport" getEnabled="Ribbon_CanCommit"
                   screentip="Commit import"
                   supertip="After a confirmation, replaces the rows of the input sheets with the validated rows of the Import_ sheets, all or nothing, and empties the outputs. Enabled when every Import_ sheet with rows is VALID."/>
+          <button id="btnClearImport" label="Clear CSV import" size="large" image="clearimport"
+                  onAction="Ribbon_ClearImport" getEnabled="Ribbon_CanValidateStaging"
+                  screentip="Clear CSV import"
+                  supertip="After a confirmation, deletes the rows of every Import_ sheet and sets their status back to EMPTY; the input sheets, the outputs, settings and parameters stay. Enabled when an Import_ sheet holds rows."/>
           <menu id="mnuTemplates" label="CSV templates" size="large" image="templates" itemSize="normal"
                 getEnabled="Ribbon_IsIdle"
                 screentip="CSV templates"

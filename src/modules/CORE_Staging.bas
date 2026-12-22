@@ -477,7 +477,8 @@ Public Sub ClearStaging(ByVal kind As String)
 '   (CORE_Sheet).
 '
 ' NOTES
-'   No command with a dialog calls it yet.
+'   Clear portfolio data, Clear CSV import and the Clear import button of each
+'   Import_ sheet call it (#599, #671).
 '
 ' AUTHOR
 '   Daniele Penza

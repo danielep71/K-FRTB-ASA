@@ -2409,7 +2409,7 @@ Private Function ClickProblems( _
 '   Daniele Penza
 '
 ' UPDATED
-'   2026-12-17
+'   2026-12-22
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -2476,7 +2476,7 @@ Private Function ClickProblems( _
                         IIf(outputsFilled, "a run", "a clear") & "; "
                 End If
             Case "ImportDeltaCsv", "ImportVegaCsv", "ImportCurvatureCsv", "ImportDrcCsv", "ImportDrcSecCsv", _
-                "ImportRraoCsv", "ValidateStaging", "CommitStaging"
+                "ImportRraoCsv", "ValidateStaging", "CommitStaging", "ClearStagingSheet"
                 If StagingStatus(Mid$(ws.Name, Len(STAGING_PREFIX) + 1)) <> STAGING_EMPTY Then
                     Problems = Problems & Label & " changed the status of " & ws.Name & "; "
                 End If

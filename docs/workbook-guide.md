@@ -390,8 +390,8 @@ regression test** on `Control`; **Run FRTB-ASA** and **Clear outputs** on
 `Results`; **Clear outputs** on `Out_Summary`, `Out_RiskClass`, `Out_Buckets`,
 `Out_DRC`, `Out_DRC_SEC` and `Log`; **Run regression test** on `Test_Expected`, it
 and the one of `Control` in the development workbook only (#597);
-**Import Delta file** (and so on for each kind), **Validate staging** and
-**Commit import** on each staging sheet ([CSV import](#-csv-import)). `Load sample
+**Import Delta file** (and so on for each kind), **Validate staging**,
+**Commit import** and **Clear import** on each staging sheet ([CSV import](#-csv-import)). `Load sample
 data`, `Clear inputs`, `Clear portfolio data` and `Reset parameters` have no
 button, because each overwrites or deletes what you typed; run them from the ribbon tab or the macro list. `NAVIGATION` also counts the buttons of
 every sheet and toggles the bar to read where they sit.
@@ -425,11 +425,11 @@ sheets and `Log` next to this one, after a question when the outputs are
 [out of date](#the-state-of-the-outputs)); **Test** (**Run regression test**, shown only
 in the development workbook, #597); and
 **CSV import** (an **Import CSV** menu with one entry per file, **Validate
-staging**, **Commit import** and a **CSV templates** menu,
+staging**, **Commit import**, **Clear CSV import** and a **CSV templates** menu,
 [CSV import](#-csv-import)); **View** (the navigation bar toggle and a **Go to**
 menu of every sheet, `Cover` first). Each command has a screen tip, and the commands are
-disabled while a run is busy; **Validate staging** and **Commit import** also
-wait for the status of the staging sheets.
+disabled while a run is busy; **Validate staging**, **Commit import** and
+**Clear CSV import** also wait for the status of the staging sheets.
 The sheet buttons stay, so the workbook works where a policy removes custom UI.
 [The contract](ribbon.md) lists every control, callback and state, and
 `tests/test_ribbon.py` checks that the part, the contract, the template and
@@ -683,6 +683,14 @@ on every staging sheet:
    with the validated rows, all or nothing, and clears the outputs. An input
    sheet whose staging sheet is empty stays as it is. Then **Run FRTB-ASA**.
 
+To drop a staged file, click **Clear import** on its staging sheet: after a
+confirmation, with **Cancel** as the default button, it deletes the rows of
+that sheet, empties its file name, time, count and fingerprints and sets its
+status back to `EMPTY`; the other staging sheets stay as they are. **Clear CSV
+import** on the ribbon does the same for the six staging sheets at once (#671).
+Neither touches the input sheets, the outputs, `Log`, the settings or the
+parameters: rows already committed stay on the input sheets.
+
 The status in `D8` of each staging sheet, which a note on its `Status` label
 explains, says where it stands:
 
@@ -696,7 +704,8 @@ explains, says where it stands:
 | `OUT OF DATE` | The rows changed since the validation | Validate staging |
 | `COMMITTED` | The rows are on the input sheet | Run FRTB-ASA |
 
-**Validate staging** is enabled when a staging sheet is not `EMPTY`, and
+**Validate staging** and **Clear CSV import** are enabled when a staging sheet
+is not `EMPTY`, and
 **Commit import** when one staging sheet is `VALID` and every other one is
 `EMPTY`, `VALID` or without rows, such as a sheet of a file with a header only
 (#579). The

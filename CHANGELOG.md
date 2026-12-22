@@ -7,6 +7,10 @@ Unreleased describe integrated work, not a published version.
 
 ### Added
 
+- **Clear CSV import** on the ribbon and a **Clear import** button on each `Import_` sheet. After a
+  confirmation with Cancel as the default, the first empties every `Import_` sheet and the second
+  the sheet it is on, which goes back to `EMPTY`; the input sheets, the outputs and the
+  parameters stay (#671).
 - `tools/convert_sensitivities.py` converts a long-format sensitivity file, one row per instrument and
   risk factor, into the Delta, Vega and Curvature files of the CSV import, with a mapping file: it adds up
   the rows of each risk factor, pairs curvature up and down, moves rows the mapping says (inflation and
