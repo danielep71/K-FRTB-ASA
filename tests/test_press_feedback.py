@@ -196,7 +196,8 @@ def test_export_asks_before_it_exports_outputs_out_of_date() -> None:
     assert asked < next(i for i, line in enumerate(body) if "ExportResultsTo(" in line)
 
 
-@pytest.mark.parametrize("name", ["ClearInputsAsked", "ClearPortfolioDataAsked", "ResetParametersAsked"])
+@pytest.mark.parametrize("name", ["ClearInputsAsked", "ClearPortfolioDataAsked", "ResetParametersAsked",
+                                  "ClearAllStagingAsked", "ClearStagingSheet"])
 def test_the_commands_that_delete_data_ask_with_cancel_as_the_default(name: str) -> None:
     # vbOKCancel + vbExclamation + vbDefaultButton2 = 305, so Cancel is the default; 1 is vbOK (#598, #599)
     joined = " ".join(statements(procedure("M_Main", name))).replace(" _ ", " ")

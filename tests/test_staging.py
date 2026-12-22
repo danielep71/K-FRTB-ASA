@@ -207,6 +207,46 @@ def test_the_sample_imported_validated_and_committed_gives_the_result_of_the_sam
         assert result[sheet]["D8"].value == "COMMITTED", sheet
 
 
+def test_clear_csv_import_empties_the_import_sheets_and_keeps_the_inputs(
+        lo_default_run: openpyxl.Workbook, lo_default_path: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """After a CSV import and its commit, Clear CSV import empties every Import_ sheet and its block, and leaves
+    the input sheets with the committed rows (#671)."""
+    files = tmp_path / "files"
+    files.mkdir()
+    for kind in KINDS:
+        example = EXAMPLES / f"K-FRTB-ASA_{kind}_example.csv"
+        shutil.copy(example, files / example.name)
+    monkeypatch.setenv("TMPDIR", str(files))
+    monkeypatch.delenv("TEMP", raising=False)
+    out = tmp_path / "staging_cleared.xlsx"
+    counts = "; ".join(f"{kind.lower()}={len(sheet_rows(lo_default_run, sheet))}" for kind, sheet in zip(KINDS, INPUT_SHEETS))
+    errors = lo_runner.run(out, ["M_Main.ClearInputs", SAMPLE, "M_Main.ClearAllStaging"], input_book=lo_default_path,
+                           expected_results={SAMPLE: f"PASS: RESULT=COMMITTED; {counts}"})
+    assert errors == []
+    result = openpyxl.load_workbook(out, data_only=True)
+    for sheet in KINDS.values():
+        ws = result[sheet]
+        assert [ws.cell(row, 4).value for row in range(5, 10)] == [None, None, None, "EMPTY", None], sheet
+        assert ws["F9"].value is None, sheet
+        assert all(cell.value is None for row in ws.iter_rows(min_row=12) for cell in row), sheet
+    for name in INPUT_SHEETS:
+        assert len(sheet_rows(result, name)) == len(sheet_rows(lo_default_run, name)), name
+
+
+def test_the_clear_import_button_empties_only_the_sheet_it_is_on() -> None:
+    """The button of every Import_ sheet runs one macro, which takes the kind from the sheet shown, asks with
+    Cancel as the default and clears that kind alone; a silent run opens no dialog (#671)."""
+    setup = (ROOT / "src" / "modules" / "M_Setup.bas").read_text(encoding="cp1252")
+    buttons = setup[setup.index("Public Function SheetButtons("):]
+    buttons = buttons[:buttons.index("End Function")]
+    assert buttons.count('Array("Clear import", "ClearStagingSheet")') == len(KINDS)
+    main = (ROOT / "src" / "modules" / "M_Main.bas").read_text(encoding="cp1252")
+    body = main[main.index("Public Sub ClearStagingSheet("):main.index("Public Sub GoToSheet(")]
+    code = [ln.strip() for ln in body.splitlines() if ln.strip() and not ln.strip().startswith("'")]
+    assert code.index("If mSilent Then Exit Sub") < next(i for i, ln in enumerate(code) if ln.startswith("If MsgBox("))
+    assert "ClearStaging Kind" in code and "ClearStaging CStr(Kinds(KindIndex))" not in code
+
+
 PARAMETER_SHEETS = ("Control", "P_General", "P_GIRR", "P_CSR", "P_CSR_SEC", "P_EQ", "P_COM", "P_FX", "P_DRC", "P_RRAO")
 
 

@@ -26,7 +26,7 @@ ICON_DIR = REPO_ROOT / "src" / "ribbon" / "icons"
 ICONS = {"btnRun": "run", "btnValidate": "validate", "btnClear": "clear", "btnSample": "sample",
          "btnClearInputs": "clearinputs", "btnClearPortfolio": "clearportfolio", "btnReset": "reset",
          "mnuImport": "import", "btnValidateStaging": "validatestaging", "btnCommitImport": "commit",
-         "mnuTemplates": "templates",
+         "btnClearImport": "clearimport", "mnuTemplates": "templates",
          "btnExport": "export", "btnTest": "test", "tglNav": "nav", "mnuGoTo": "goto"}
 
 
@@ -68,7 +68,7 @@ def test_the_part_is_valid_and_every_control_has_a_screen_tip():
     found = controls()
     assert [c.get("id") for c in found] == ["btnRun", "btnValidate", "btnClear", "btnSample", "btnClearInputs",
                                              "btnClearPortfolio", "btnReset",
-                                             "btnValidateStaging", "btnCommitImport", "btnExport", "btnTest", "tglNav"]
+                                             "btnValidateStaging", "btnCommitImport", "btnClearImport", "btnExport", "btnTest", "tglNav"]
     for control in [*found, *root.iter(f"{NS}menu")]:
         assert control.get("screentip") and control.get("supertip"), control.get("id")
     ids = [e.get("id") for e in root.iter() if e.get("id")]
@@ -206,7 +206,8 @@ def test_the_import_and_template_menus_have_one_entry_per_kind_of_file():
     root = ET.parse(PART).getroot()
     group = root.find(f".//{NS}group[@id='grpImport']")
     assert group is not None and group.get("label") == "CSV import"
-    assert [c.get("id") for c in group] == ["mnuImport", "btnValidateStaging", "btnCommitImport", "mnuTemplates"]
+    assert [c.get("id") for c in group] == ["mnuImport", "btnValidateStaging", "btnCommitImport", "btnClearImport",
+                                          "mnuTemplates"]
     bodies = procedure_bodies(MAIN)
     for menu_id, callback, label, call in (("mnuImport", "Ribbon_ImportCsv", "{} file...", "ImportCsvAsked control.Tag"),
                                            ("mnuTemplates", "Ribbon_Template", "{} template...", "WriteCsvTemplateAsked control.Tag")):
@@ -221,6 +222,10 @@ def test_the_import_and_template_menus_have_one_entry_per_kind_of_file():
     assert "STAGING_VALID" in " ".join(staging["StagingCanCommit"])
     # A command re-checks when it runs, and a busy workbook refreshes the states
     assert bodies["Ribbon_ValidateStaging"] == ["ValidateStaging"] and bodies["Ribbon_CommitImport"] == ["CommitStaging"]
+    # Clear CSV import is enabled as Validate staging is: while idle and when an Import_ sheet holds rows (#671)
+    clear = group.find(f"{NS}button[@id='btnClearImport']")
+    assert clear is not None and clear.get("getEnabled") == "Ribbon_CanValidateStaging"
+    assert bodies["Ribbon_ClearImport"] == ["ClearAllStagingAsked"]
 
 
 def test_the_tab_is_called_frtb_asa_in_the_part_and_in_the_documents():

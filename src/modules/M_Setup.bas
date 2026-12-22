@@ -2559,13 +2559,14 @@ Public Function SheetButtons(ByVal sheetName As String) As Variant
 '
 ' NOTES
 '   The macros are RunFRTB, ClearOutputs and Test_RunRegression; on the staging sheets
-'   the import command of the kind, ValidateStaging and CommitStaging (#529).
+'   the import command of the kind, ValidateStaging, CommitStaging (#529) and
+'   ClearStagingSheet (#671).
 '
 ' AUTHOR
 '   Daniele Penza
 '
 ' UPDATED
-'   2026-12-17
+'   2026-12-22
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -2607,22 +2608,28 @@ Public Function SheetButtons(ByVal sheetName As String) As Variant
                 SheetButtons = Empty
             Case sheetName = SH_IMP_DELTA
                 SheetButtons = Array(Array("Import Delta file", "ImportDeltaCsv"), _
-                    Array("Validate staging", "ValidateStaging"), Array("Commit import", "CommitStaging"))
+                    Array("Validate staging", "ValidateStaging"), Array("Commit import", "CommitStaging"), _
+                    Array("Clear import", "ClearStagingSheet"))
             Case sheetName = SH_IMP_VEGA
                 SheetButtons = Array(Array("Import Vega file", "ImportVegaCsv"), _
-                    Array("Validate staging", "ValidateStaging"), Array("Commit import", "CommitStaging"))
+                    Array("Validate staging", "ValidateStaging"), Array("Commit import", "CommitStaging"), _
+                    Array("Clear import", "ClearStagingSheet"))
             Case sheetName = SH_IMP_CURV
                 SheetButtons = Array(Array("Import Curvature file", "ImportCurvatureCsv"), _
-                    Array("Validate staging", "ValidateStaging"), Array("Commit import", "CommitStaging"))
+                    Array("Validate staging", "ValidateStaging"), Array("Commit import", "CommitStaging"), _
+                    Array("Clear import", "ClearStagingSheet"))
             Case sheetName = SH_IMP_DRC
                 SheetButtons = Array(Array("Import DRC file", "ImportDrcCsv"), _
-                    Array("Validate staging", "ValidateStaging"), Array("Commit import", "CommitStaging"))
+                    Array("Validate staging", "ValidateStaging"), Array("Commit import", "CommitStaging"), _
+                    Array("Clear import", "ClearStagingSheet"))
             Case sheetName = SH_IMP_DRC_SEC
                 SheetButtons = Array(Array("Import DRC_SEC file", "ImportDrcSecCsv"), _
-                    Array("Validate staging", "ValidateStaging"), Array("Commit import", "CommitStaging"))
+                    Array("Validate staging", "ValidateStaging"), Array("Commit import", "CommitStaging"), _
+                    Array("Clear import", "ClearStagingSheet"))
             Case sheetName = SH_IMP_RRAO
                 SheetButtons = Array(Array("Import RRAO file", "ImportRraoCsv"), _
-                    Array("Validate staging", "ValidateStaging"), Array("Commit import", "CommitStaging"))
+                    Array("Validate staging", "ValidateStaging"), Array("Commit import", "CommitStaging"), _
+                    Array("Clear import", "ClearStagingSheet"))
             Case Else
                 SheetButtons = Empty
         End Select

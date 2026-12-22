@@ -31,6 +31,7 @@ the custom UI part, this table and `M_Main` disagree.
 | Reset parameters | `btnReset` | button | `Ribbon_ResetParams` | `ResetParametersAsked` | while idle (`Ribbon_IsIdle`) | Reset parameters |
 | Validate staging | `btnValidateStaging` | button | `Ribbon_ValidateStaging` | `ValidateStaging` | while idle and an `Import_` sheet holds rows (`Ribbon_CanValidateStaging`) | Validate staging |
 | Commit import | `btnCommitImport` | button | `Ribbon_CommitImport` | `CommitStaging` | while idle and every `Import_` sheet with rows is `VALID` (`Ribbon_CanCommit`) | Commit import |
+| Clear CSV import | `btnClearImport` | button | `Ribbon_ClearImport` | `ClearAllStagingAsked` | while idle and an `Import_` sheet holds rows (`Ribbon_CanValidateStaging`) | Clear CSV import |
 | Export results | `btnExport` | button | `Ribbon_Export` | `ExportResults` | while idle (`Ribbon_IsIdle`) | Export results |
 | Run regression test | `btnTest` | button | `Ribbon_Test` | `RegressionTestCommand` | while idle (`Ribbon_IsIdle`) | Run regression test |
 | Navigation bar | `tglNav` | toggle button | `Ribbon_ToggleNav` | `SetNavigationVisible` | always; pressed while the bar is shown (`Ribbon_NavShown`) | Navigation bar |
@@ -105,6 +106,15 @@ The group `grpImport` holds the three steps of an import (#529), as the
 - **Commit import** (`btnCommitImport`) runs `CommitStaging`, which asks first
   and then replaces the rows of the input sheets with the validated staged
   rows, all or nothing.
+- **Clear CSV import** (`btnClearImport`, image `clearimport`, #671) runs
+  `ClearAllStagingAsked`, which asks first, with **Cancel** as the default
+  button, and then runs `ClearAllStaging`: every `Import_` sheet loses its rows
+  and the file name, time, count and fingerprints of its block
+  (`CORE_Staging.ClearStaging`), and its status goes back to `EMPTY`. The input
+  sheets, the outputs, `Log`, the settings and the parameters stay. The
+  **Clear import** button of each `Import_` sheet runs `ClearStagingSheet`,
+  which does the same, after its own confirmation, for the sheet it is on
+  only; in a silent run it opens no dialog and clears nothing.
 - **CSV templates** (`mnuTemplates`, image `templates`, while idle) has one entry
   per kind, `Delta template...` to `RRAO template...`; `Ribbon_Template` calls
   `WriteCsvTemplateAsked` with the kind, which asks where to save
@@ -112,9 +122,10 @@ The group `grpImport` holds the three steps of an import (#529), as the
   (`CORE_Staging.WriteCsvTemplate`). `docs/csv/templates` holds the same files
   and `docs/csv/examples` a filled example of each kind.
 
-The two commands in the middle are enabled as they can run, from the status
-each `Import_` sheet shows in `D8`: **Validate staging** when a sheet is not
-`EMPTY` (`StagingCanValidate`), **Commit import** when at least one sheet is
+**Validate staging**, **Commit import** and **Clear CSV import** are enabled
+as they can run, from the status each `Import_` sheet shows in `D8`:
+**Validate staging** and **Clear CSV import** when a sheet is not `EMPTY`
+(`StagingCanValidate`), **Commit import** when at least one sheet is
 `VALID` and every sheet with rows that is not `EMPTY` is `VALID`
 (`StagingCanCommit`): a file with a header only leaves its sheet `LOADED`
 without rows, which does not block the commit of the others (#579).
@@ -152,6 +163,7 @@ disagree.
 | `mnuImport` | `import` | an arrow into a tray | `import.svg`, `import.png` |
 | `btnValidateStaging` | `validatestaging` | a table with a tick below it | `validatestaging.svg`, `validatestaging.png` |
 | `btnCommitImport` | `commit` | an arrow into a column of rows | `commit.svg`, `commit.png` |
+| `btnClearImport` | `clearimport` | a cross over a tray | `clearimport.svg`, `clearimport.png` |
 | `mnuTemplates` | `templates` | a page with a folded corner and its header line | `templates.svg`, `templates.png` |
 | `btnExport` | `export` | an arrow out of a tray | `export.svg`, `export.png` |
 | `btnTest` | `test` | a checklist with three ticks | `test.svg`, `test.png` |
