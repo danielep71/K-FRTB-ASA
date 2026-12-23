@@ -50,7 +50,7 @@ Option Explicit
 '   None: no sheet or workbook state is read or changed.
 '
 ' UPDATED
-'   2026-10-21
+'   2026-12-23
 '===============================================================================
 
 '-------------------------------------------------------------------------------
@@ -117,7 +117,7 @@ Public Function Test_NumericContracts_Silent() As Long
 '   Daniele Penza
 '
 ' UPDATED
-'   2026-10-21
+'   2026-12-23
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -146,10 +146,10 @@ Public Function Test_NumericContracts_Silent() As Long
     'Check that each valid text is a number with the expected amount
         For Index = LBound(Inputs) To UBound(Inputs)
             If Not IsNumber(Inputs(Index)) Then
-                Err.Raise vbObjectError + ERR_APP, "TEST_Numeric", "Valid text rejected"
+                Err.Raise vbObjectError + ERR_APP, PROC_NAME, "Valid text rejected"
             End If
             If Not NearlyEqual(ToDouble(Inputs(Index), -99#), ExpectedAmounts(Index)) Then
-                Err.Raise vbObjectError + ERR_APP, "TEST_Numeric", "Numeric text amount changed"
+                Err.Raise vbObjectError + ERR_APP, PROC_NAME, "Numeric text amount changed"
             End If
         Next Index
 
@@ -158,7 +158,7 @@ Public Function Test_NumericContracts_Silent() As Long
 '-------------------------------------------------------------------------------
     'Check that a typed number is accepted
         If Not IsNumber(0.5) Or ToDouble(0.5, -99#) <> 0.5 Then
-            Err.Raise vbObjectError + ERR_APP, "TEST_Numeric", "Typed numeric cell rejected"
+            Err.Raise vbObjectError + ERR_APP, PROC_NAME, "Typed numeric cell rejected"
         End If
 
 '-------------------------------------------------------------------------------
@@ -168,13 +168,13 @@ Public Function Test_NumericContracts_Silent() As Long
         InvalidValues = Array("abc", "0,5", "1,5", "1,000", "1.2junk", "1e", "1e309", "1 2", "$1", "NaN", _
             "Infinity", "&H10", "1%")
         For Each Item In InvalidValues
-            If IsNumber(Item) Then Err.Raise vbObjectError + ERR_APP, "TEST_Numeric", "Invalid text accepted"
+            If IsNumber(Item) Then Err.Raise vbObjectError + ERR_APP, PROC_NAME, "Invalid text accepted"
             On Error Resume Next
             ParsedValue = ToDouble(Item, -99#)
             CapturedError = Err.Number
             Err.Clear
             On Error GoTo 0
-            If CapturedError = 0 Then Err.Raise vbObjectError + ERR_APP, "TEST_Numeric", "Invalid text converted"
+            If CapturedError = 0 Then Err.Raise vbObjectError + ERR_APP, PROC_NAME, "Invalid text converted"
         Next Item
 
 '-------------------------------------------------------------------------------
@@ -191,7 +191,7 @@ Public Function Test_NumericContracts_Silent() As Long
 '-------------------------------------------------------------------------------
     'Check that a Boolean and a date are not numbers
         If IsNumber(True) Or IsNumber(Now) Then
-            Err.Raise vbObjectError + ERR_APP, "TEST_Numeric", "Boolean or date accepted as number"
+            Err.Raise vbObjectError + ERR_APP, PROC_NAME, "Boolean or date accepted as number"
         End If
 
 '-------------------------------------------------------------------------------
@@ -199,7 +199,7 @@ Public Function Test_NumericContracts_Silent() As Long
 '-------------------------------------------------------------------------------
     'Check that an empty or error value returns its default
         If ToDouble(Empty, 99#) <> 99# Or ToDouble(CVErr(2015), 99#) <> 99# Then
-            Err.Raise vbObjectError + ERR_APP, "TEST_Numeric", "Optional default changed"
+            Err.Raise vbObjectError + ERR_APP, PROC_NAME, "Optional default changed"
         End If
 
 '-------------------------------------------------------------------------------
@@ -259,7 +259,7 @@ Private Sub AssertInvalidRequired(ByVal item As Variant)
 '   Daniele Penza
 '
 ' UPDATED
-'   2026-10-21
+'   2026-12-23
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -286,7 +286,7 @@ Private Sub AssertInvalidRequired(ByVal item As Variant)
     'Require an error that names the key and the source
         If CapturedError = 0 Or InStr(1, ErrorDetail, "RW", BINARY_COMPARE) = 0 Or _
             InStr(1, ErrorDetail, "NUMERIC_FIXTURE", BINARY_COMPARE) = 0 Then
-            Err.Raise vbObjectError + ERR_APP, "TEST_Numeric", "Required parameter did not fail with context"
+            Err.Raise vbObjectError + ERR_APP, PROC_NAME, "Required parameter did not fail with context"
         End If
 
 End Sub
