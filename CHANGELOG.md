@@ -7,6 +7,12 @@ Unreleased describe integrated work, not a published version.
 
 ### Added
 
+- A reconciliation of the parameters of the three benchmark implementations with the CRR3
+  parameters of the workbook ([record](docs/evidence/2026-12-23-benchmark-parameters.md), #647):
+  every risk weight, correlation, bucket, specified currency and pair, vega, DRC, RRAO and
+  multiplier value of the overlap, classified as equal, different, absent or not comparable, with
+  the CRR source of mine and whether a run can use my value without a change to their code. No
+  parameter of mine differs from the CRR.
 - The qualification of a third benchmark implementation, a Python project under the GNU AGPL v3
   ([record](docs/evidence/2026-12-23-benchmark-agpl-qualification.md), #646): its capabilities read
   in its code at a pinned commit, its own tests run in an isolated environment (22,799 passed), its
