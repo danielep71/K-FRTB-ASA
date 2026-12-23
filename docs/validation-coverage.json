@@ -1,0 +1,797 @@
+{
+ "sources": [
+  {"id": "vba", "name": "VBA engine", "independent": false, "planned": false, "from": "traceability", "evidence": "The LibreOffice reconciliation of tests/test_vba_engine.py, in CI; the same engine in desktop Excel through the Excel check"},
+  {"id": "reference", "name": "Python reference", "independent": false, "planned": false, "from": "traceability", "evidence": "The functions of tests/frtb_reference.py the traceability matrix names"},
+  {"id": "hand", "name": "Hand-calculated tests", "independent": false, "planned": false, "from": "traceability", "evidence": "The tests of tests/test_reference.py the traceability matrix names"},
+  {"id": "python-mit", "name": "Python implementation, MIT license", "independent": true, "planned": false, "evidence": "#445 under Basel MAR, #488 with its EU regime"},
+  {"id": "rust-gpl", "name": "Rust/Python engine, GPL v3", "independent": true, "planned": false, "evidence": "#446 under Basel MAR, #488 with its CRR2 set"},
+  {"id": "analytical", "name": "Independent analytical calculations", "independent": true, "planned": true, "evidence": "#650 to #656: written from the CRR text, without the reference code"},
+  {"id": "python-agpl", "name": "Python implementation, AGPL", "independent": true, "planned": true, "evidence": "#646 qualifies it; #648 writes its adapter"},
+  {"id": "official", "name": "Official examples and EBA portfolios", "independent": true, "planned": true, "evidence": "#657: a published result is an expected value, a benchmarking distribution only a range"},
+  {"id": "bank", "name": "Bank portfolio", "independent": true, "planned": true, "evidence": "#641: the reconciliation with the bank's own capital figures, recorded without its data"}
+ ],
+ "records": {"445": "evidence/2026-12-11-benchmark-python-mit.md", "446": "evidence/2026-12-11-benchmark-rust-gpl.md", "488": "evidence/2026-12-15-benchmark-crr3.md"},
+ "extra": [
+  {"id": "INPUT-REJECTED-ROWS", "area": "Inputs that change a result", "requirement": "A row that breaks an input rule is rejected, logged and left out of every charge", "source": "Input rules of the workbook", "vba": [], "reference": ["rejected_rows"], "tests": ["tests/test_reference.py::test_girr_and_csr_tenors_off_the_vertices_are_rejected", "tests/test_reference.py::test_drc_obligor_split_across_buckets_is_rejected", "tests/test_vba_engine.py::test_variant_run_logs_every_invalid_row"], "expected": []},
+  {"id": "INPUT-COMPLETENESS", "area": "Inputs that change a result", "requirement": "A run that rejects rows says that its results are incomplete", "source": "#640", "vba": [], "reference": ["run"], "tests": ["tests/test_vba_engine.py::test_variant_run_logs_every_invalid_row"], "expected": []}
+ ],
+ "gaps": {
+  "CSR-RHO": {"gap": "The CSR non-securitization correlations as published", "closed_by": ["#650", "#646"]},
+  "CSR-SEC-OTHER-SECTOR": {"gap": "Bucket 25 of the securitizations not in the ACTP", "closed_by": ["#650", "#646"]},
+  "CSR-CTP-OTHER-SECTOR": {"gap": "The other-sector bucket of the ACTP", "closed_by": ["#650", "#646"]},
+  "DRC-SEC-NCTP-CHARGE": {"gap": "The DRC of the securitizations", "closed_by": ["#654"]},
+  "DRC-SEC-ACTP-CHARGE": {"gap": "The DRC of the securitizations", "closed_by": ["#654"]},
+  "COM-BUCKETS-RW": {"gap": "The separate commodity buckets 3a and 3b", "closed_by": ["#650", "#646"]},
+  "VEGA-RW": {"gap": "The vega risk weight table to the last digit", "closed_by": ["#651"]}
+ },
+ "rows": {
+  "SBM-NET": {
+   "python-mit": ["covered", "{488}: the GIRR, equity, commodity and FX values match at every level and scenario"],
+   "rust-gpl": ["covered", "{488}: with --diagnostic, the classes it carries match at every level and scenario but for the causes recorded"],
+   "analytical": ["planned", "#650"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "SBM-WS": {
+   "python-mit": ["covered", "{488}: the GIRR, equity, commodity and FX values match at every level and scenario"],
+   "rust-gpl": ["covered", "{488}: with --diagnostic, the classes it carries match at every level and scenario but for the causes recorded"],
+   "analytical": ["planned", "#650"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "SBM-KB": {
+   "python-mit": ["covered", "{488}: the GIRR, equity, commodity and FX values match at every level and scenario"],
+   "rust-gpl": ["covered", "{488}: with --diagnostic, the classes it carries match at every level and scenario but for the causes recorded"],
+   "analytical": ["planned", "#650"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "SBM-ACROSS": {
+   "python-mit": ["covered", "{488}: the GIRR, equity, commodity and FX values match at every level and scenario"],
+   "rust-gpl": ["covered", "{488}: with --diagnostic, the classes it carries match at every level and scenario but for the causes recorded"],
+   "analytical": ["planned", "#650"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "SBM-ALT-SB": {
+   "python-mit": ["none", "No case triggers it: no bucket of the three cases has a negative sum under the square root"],
+   "rust-gpl": ["none", "No case triggers it"],
+   "analytical": ["planned", "#650"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "SBM-SCENARIOS": {
+   "python-mit": ["covered", "{488}: the GIRR, equity, commodity and FX values match at every level and scenario"],
+   "rust-gpl": ["covered", "{488}: with --diagnostic, the classes it carries match at every level and scenario but for the causes recorded"],
+   "analytical": ["planned", "#650"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "SBM-SCENARIO-TOTAL": {
+   "python-mit": ["partial", "{488}: SBM differs by the classes it does not carry; the gap is explained, not matched"],
+   "rust-gpl": ["partial", "{488}: SBM differs by the sum of the recorded causes; the binding scenario is LOW on both sides"],
+   "analytical": ["planned", "#650"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["planned", "#657, as a range"],
+   "bank": ["planned", "#641"]
+  },
+  "SBM-LARGEST": {
+   "python-mit": ["partial", "{488}: SBM differs by the classes it does not carry; the gap is explained, not matched"],
+   "rust-gpl": ["partial", "{488}: SBM differs by the sum of the recorded causes; the binding scenario is LOW on both sides"],
+   "analytical": ["planned", "#650"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["planned", "#657, as a range"],
+   "bank": ["planned", "#641"]
+  },
+  "SBM-TIE": {
+   "python-mit": ["none", "No case has two equal scenario totals"],
+   "rust-gpl": ["none", "No case has two equal scenario totals"],
+   "analytical": ["planned", "#650"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "SBM-MULTIPLIER": {
+   "python-mit": ["none", "{488}: run with the multiplier at 1; the comparison is before it"],
+   "rust-gpl": ["none", "{488}: the engine has no SBM multiplier"],
+   "analytical": ["planned", "#656"],
+   "python-agpl": ["none", "#646: no transitional rule of Delegated Regulation (EU) 2026/1221"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["planned", "#641"]
+  },
+  "GIRR-RISK-FACTORS": {
+   "python-mit": ["covered", "{488}: matches"],
+   "rust-gpl": ["covered", "{488}: matches"],
+   "analytical": ["planned", "#650"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "GIRR-RW": {
+   "python-mit": ["covered", "{488}: matches"],
+   "rust-gpl": ["covered", "{488}: matches"],
+   "analytical": ["planned", "#650"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "GIRR-RW-INFLATION-XCCY": {
+   "python-mit": ["covered", "{488}: the inflation and cross-currency basis weights match"],
+   "rust-gpl": ["covered", "{488}: matches"],
+   "analytical": ["planned", "#650"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "GIRR-SQRT2": {
+   "python-mit": ["covered", "{488}: matches, the inflation and basis weights included"],
+   "rust-gpl": ["partial", "{488}: on the tenor weights only; the scope of the √2 is an interpretation"],
+   "analytical": ["planned", "#650"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "GIRR-RHO-TENOR": {
+   "python-mit": ["covered", "{488}: matches"],
+   "rust-gpl": ["covered", "{488}: matches"],
+   "analytical": ["planned", "#650"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "GIRR-RHO-CURVE": {
+   "python-mit": ["covered", "{488}: matches"],
+   "rust-gpl": ["covered", "{488}: matches"],
+   "analytical": ["planned", "#650"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "GIRR-RHO-INFLATION": {
+   "python-mit": ["partial", "{488}: one inflation factor per curve, not per currency (scope)"],
+   "rust-gpl": ["covered", "{488}: matches"],
+   "analytical": ["planned", "#650"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "GIRR-RHO-XCCY": {
+   "python-mit": ["covered", "{488}: matches"],
+   "rust-gpl": ["covered", "{488}: matches"],
+   "analytical": ["planned", "#650"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "GIRR-INFLATION-FACTOR": {
+   "python-mit": ["none", "{488}: one inflation factor per curve (scope)"],
+   "rust-gpl": ["covered", "{488}: one factor per currency; matches"],
+   "analytical": ["planned", "#650"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "GIRR-XCCY-BASES": {
+   "python-mit": ["covered", "{488}: matches"],
+   "rust-gpl": ["covered", "{488}: matches but for the √2 above"],
+   "analytical": ["planned", "#650"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "GIRR-GAMMA": {
+   "python-mit": ["covered", "{488}: matches"],
+   "rust-gpl": ["covered", "{488}: matches"],
+   "analytical": ["planned", "#650"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "GIRR-GAMMA-ERM2": {
+   "python-mit": ["none", "{488}: has no ERM II treatment (scope)"],
+   "rust-gpl": ["covered", "{488}: the 80% of ERM II matches"],
+   "analytical": ["planned", "#650"],
+   "python-agpl": ["planned", "#646, with an ERM II list older than 2026"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "CSR-RISK-FACTORS": {
+   "python-mit": ["partial", "{445}: under Basel MAR only; {488} leaves the class out (18 buckets)"],
+   "rust-gpl": ["covered", "{488}: matches"],
+   "analytical": ["planned", "#650"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "CSR-BUCKETS-RW": {
+   "python-mit": ["partial", "{445}: the 18 buckets of MAR only"],
+   "rust-gpl": ["partial", "{488}: the CRR2 weights, which differ for buckets 9 and 10"],
+   "analytical": ["planned", "#650"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "CSR-BUCKET-10": {
+   "python-mit": ["none", "{488}: not compared"],
+   "rust-gpl": ["none", "{488}: one bucket 10 at 2.5%, without 10A and 10B"],
+   "analytical": ["planned", "#650"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "CSR-RHO": {
+   "python-mit": ["partial", "{445}: the MAR correlations only"],
+   "rust-gpl": ["partial", "{488}: matches only once given my γ; the published correlations are not compared"],
+   "analytical": ["planned", "#650"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "CSR-OTHER-SECTOR": {
+   "python-mit": ["partial", "{445}: under MAR; the bug found there was fixed in #458"],
+   "rust-gpl": ["partial", "{488}: the charge matches; the reported S_b departs from the text (other side)"],
+   "analytical": ["planned", "#650"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "CSR-GAMMA": {
+   "python-mit": ["partial", "{445}: the MAR γ only"],
+   "rust-gpl": ["partial", "{488}: the CRR2 γ differs; matches once given my γ"],
+   "analytical": ["planned", "#650"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "CSR-SEC-RISK-FACTORS": {
+   "python-mit": ["none", "{488}: the adapter carries no securitization"],
+   "rust-gpl": ["partial", "{488}: compared; the bucket values differ by the correlations"],
+   "analytical": ["planned", "#650"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "CSR-SEC-BUCKETS-RW": {
+   "python-mit": ["none", "{488}: the adapter carries no securitization"],
+   "rust-gpl": ["partial", "{488}: compared; bucket 1 differs by the correlations within it"],
+   "analytical": ["planned", "#650"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "CSR-SEC-RHO": {
+   "python-mit": ["none", "{488}: the adapter carries no securitization"],
+   "rust-gpl": ["none", "{488}: the correlations within a bucket depart from the text (other side)"],
+   "analytical": ["planned", "#650"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "CSR-SEC-GAMMA": {
+   "python-mit": ["none", "{488}: the adapter carries no securitization"],
+   "rust-gpl": ["none", "{488}: its γ departs from the text (other side)"],
+   "analytical": ["planned", "#650"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "CSR-SEC-OTHER-SECTOR": {
+   "python-mit": ["none", "{488}: the adapter carries no securitization"],
+   "rust-gpl": ["none", "{488}: bucket 25 is not added outside the square root (other side)"],
+   "analytical": ["planned", "#650"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "CSR-SEC-VEGA-CURVATURE": {
+   "python-mit": ["none", "{488}: the adapter carries no securitization"],
+   "rust-gpl": ["partial", "{488}: the curvature values match; the record does not show the vega"],
+   "analytical": ["planned", "#651, #652"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "CSR-CTP-RISK-FACTORS": {
+   "python-mit": ["none", "{488}: the adapter carries no securitization"],
+   "rust-gpl": ["partial", "{488}: compared; bucket 4 differs by the basis correlation"],
+   "analytical": ["planned", "#650"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "CSR-CTP-BUCKETS-RW": {
+   "python-mit": ["none", "{488}: the adapter carries no securitization"],
+   "rust-gpl": ["partial", "{488}: compared, with the differences of the correlations"],
+   "analytical": ["planned", "#650"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "CSR-CTP-RHO": {
+   "python-mit": ["none", "{488}: the adapter carries no securitization"],
+   "rust-gpl": ["none", "{488}: the bond/CDS basis correlation departs from the text (other side)"],
+   "analytical": ["planned", "#650"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "CSR-CTP-GAMMA": {
+   "python-mit": ["none", "{488}: the adapter carries no securitization"],
+   "rust-gpl": ["partial", "{488}: compared; the class differs by the other-sector bucket"],
+   "analytical": ["planned", "#650"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "CSR-CTP-OTHER-SECTOR": {
+   "python-mit": ["none", "{488}: the adapter carries no securitization"],
+   "rust-gpl": ["none", "{488}: bucket 18 of the ACTP departs from the text (other side)"],
+   "analytical": ["planned", "#650"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "CSR-CTP-VEGA-CURVATURE": {
+   "python-mit": ["none", "{488}: the adapter carries no securitization"],
+   "rust-gpl": ["partial", "{488}: the curvature values match; the record does not show the vega"],
+   "analytical": ["planned", "#651, #652"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "EQ-RISK-FACTORS": {
+   "python-mit": ["covered", "{488}: matches"],
+   "rust-gpl": ["covered", "{488}: matches"],
+   "analytical": ["planned", "#650"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "EQ-BUCKETS-RW": {
+   "python-mit": ["covered", "{488}: matches"],
+   "rust-gpl": ["covered", "{488}: matches"],
+   "analytical": ["planned", "#650"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "EQ-RHO": {
+   "python-mit": ["covered", "{488}: matches"],
+   "rust-gpl": ["covered", "{488}: matches"],
+   "analytical": ["planned", "#650"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "EQ-OTHER-SECTOR": {
+   "python-mit": ["covered", "{488}: matches"],
+   "rust-gpl": ["partial", "{488}: the charge matches; the reported S_b of an other-sector bucket departs ({446})"],
+   "analytical": ["planned", "#650"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "EQ-GAMMA": {
+   "python-mit": ["covered", "{488}: matches"],
+   "rust-gpl": ["covered", "{488}: matches"],
+   "analytical": ["planned", "#650"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "COM-RISK-FACTORS": {
+   "python-mit": ["covered", "{488}: matches"],
+   "rust-gpl": ["covered", "{488}: matches"],
+   "analytical": ["planned", "#650"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "COM-SPOT-VERTEX": {
+   "python-mit": ["none", "No case has a spot row: the case carries the tenor my run reads"],
+   "rust-gpl": ["none", "No case has a spot row"],
+   "analytical": ["planned", "#650"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "COM-BUCKETS-RW": {
+   "python-mit": ["partial", "{488}: the EU ETS and non-EU ETS weights match; 3a and 3b are one bucket with 3 (scope)"],
+   "rust-gpl": ["partial", "{488}: no bucket 3a; both go to bucket 3 at 60% (parameters)"],
+   "analytical": ["planned", "#650"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "COM-PRECIOUS-METALS": {
+   "python-mit": ["covered", "{488}: matches"],
+   "rust-gpl": ["covered", "{488}: matches"],
+   "analytical": ["planned", "#650"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "COM-RHO": {
+   "python-mit": ["covered", "{488}: matches"],
+   "rust-gpl": ["covered", "{488}: matches"],
+   "analytical": ["planned", "#650"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "COM-RHO-TENOR-ETS": {
+   "python-mit": ["covered", "{488}: the divisor of 99.1% of its EU regime matches"],
+   "rust-gpl": ["none", "{488}: the CRR2 set has no such divisor"],
+   "analytical": ["planned", "#656"],
+   "python-agpl": ["none", "#646: no transitional rule of Delegated Regulation (EU) 2026/1221"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "COM-GAMMA": {
+   "python-mit": ["covered", "{488}: matches"],
+   "rust-gpl": ["covered", "{488}: matches"],
+   "analytical": ["planned", "#650"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "FX-RISK-FACTORS": {
+   "python-mit": ["covered", "{488}: matches"],
+   "rust-gpl": ["covered", "{488}: matches"],
+   "analytical": ["planned", "#650"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "FX-RW": {
+   "python-mit": ["partial", "{488}: matches but for ERM II, which it does not have (scope)"],
+   "rust-gpl": ["covered", "{488}: matches, ERM II included"],
+   "analytical": ["planned", "#650"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "FX-SQRT2": {
+   "python-mit": ["covered", "{488}: matches"],
+   "rust-gpl": ["covered", "{488}: matches"],
+   "analytical": ["planned", "#650"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "FX-RW-PAIRS": {
+   "python-mit": ["covered", "{488}: matches"],
+   "rust-gpl": ["covered", "{488}: matches"],
+   "analytical": ["planned", "#650"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "FX-GAMMA": {
+   "python-mit": ["covered", "{488}: matches"],
+   "rust-gpl": ["covered", "{488}: matches"],
+   "analytical": ["planned", "#650"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "VEGA-RISK-FACTORS": {
+   "python-mit": ["covered", "{488}: matches"],
+   "rust-gpl": ["covered", "{488}: matches"],
+   "analytical": ["planned", "#651"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "VEGA-GIRR-INFLATION-XCCY": {
+   "python-mit": ["none", "No case has a GIRR vega row of inflation or basis"],
+   "rust-gpl": ["none", "No case has such a row"],
+   "analytical": ["planned", "#651"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "VEGA-RW": {
+   "python-mit": ["partial", "{488}: the liquidity horizon formula, 77.7817% for 77.78% (parameters)"],
+   "rust-gpl": ["partial", "{488}: the same formula (parameters)"],
+   "analytical": ["planned", "#651"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "VEGA-RHO": {
+   "python-mit": ["covered", "{488}: matches"],
+   "rust-gpl": ["covered", "{488}: matches"],
+   "analytical": ["planned", "#651"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "VEGA-GAMMA": {
+   "python-mit": ["covered", "{488}: matches"],
+   "rust-gpl": ["covered", "{488}: matches"],
+   "analytical": ["planned", "#651"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "VEGA-OTHER-SECTOR": {
+   "python-mit": ["none", "The record does not show an other-sector vega bucket"],
+   "rust-gpl": ["none", "The record does not show it"],
+   "analytical": ["planned", "#651"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "CURV-RISK-FACTORS": {
+   "python-mit": ["covered", "{445}, {488}: matches"],
+   "rust-gpl": ["covered", "{446}, {488}: matches"],
+   "analytical": ["planned", "#652"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "CURV-KB": {
+   "python-mit": ["covered", "{445}, {488}: matches"],
+   "rust-gpl": ["covered", "{446}, {488}: matches"],
+   "analytical": ["planned", "#652"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "CURV-OTHER-SECTOR": {
+   "python-mit": ["covered", "{445}: matches"],
+   "rust-gpl": ["partial", "{488}: the charge matches; the reported S_b departs ({446})"],
+   "analytical": ["planned", "#652"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "CURV-ACROSS": {
+   "python-mit": ["covered", "{445}, {488}: matches"],
+   "rust-gpl": ["covered", "{446}, {488}: matches"],
+   "analytical": ["planned", "#652"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "CURV-RHO": {
+   "python-mit": ["covered", "{445}, {488}: matches"],
+   "rust-gpl": ["covered", "{446}, {488}: matches"],
+   "analytical": ["planned", "#652"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "CURV-SCENARIOS": {
+   "python-mit": ["covered", "{445}, {488}: matches"],
+   "rust-gpl": ["covered", "{446}, {488}: matches"],
+   "analytical": ["planned", "#652"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "CURV-FX-DIVISOR": {
+   "python-mit": ["none", "{445}: run with the divisor off"],
+   "rust-gpl": ["partial", "{446}: the variant ran with the divisor on, under MAR"],
+   "analytical": ["planned", "#652"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "DRC-GROSS-JTD": {
+   "python-mit": ["covered", "{488}: every DRC value matches, with the 0% sovereigns"],
+   "rust-gpl": ["none", "The adapter computes the gross JTD with my LGD"],
+   "analytical": ["planned", "#653"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "DRC-LGD": {
+   "python-mit": ["covered", "{488}: every DRC value matches, with the 0% sovereigns"],
+   "rust-gpl": ["none", "The adapter computes the gross JTD with my LGD"],
+   "analytical": ["planned", "#653"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "DRC-LGD-ROW": {
+   "python-mit": ["none", "It has no LGD input; no case sets one"],
+   "rust-gpl": ["none", "No case sets one"],
+   "analytical": ["planned", "#653"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "DRC-NETTING": {
+   "python-mit": ["covered", "{488}: every DRC value matches, with the 0% sovereigns"],
+   "rust-gpl": ["covered", "{488}: with --diagnostic, every DRC value matches"],
+   "analytical": ["planned", "#653"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "DRC-MATURITY": {
+   "python-mit": ["covered", "{488}: every DRC value matches, with the 0% sovereigns"],
+   "rust-gpl": ["partial", "{488}: its maturity floor and cap depart from the text; matches once given mine"],
+   "analytical": ["planned", "#653"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "DRC-BLANK-MATURITY": {
+   "python-mit": ["none", "The case carries the maturity my run assigns"],
+   "rust-gpl": ["none", "The case carries the maturity my run assigns"],
+   "analytical": ["planned", "#653"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "DRC-EQUITY-MATURITY": {
+   "python-mit": ["none", "The case carries the maturity my run assigns"],
+   "rust-gpl": ["none", "The case carries the maturity my run assigns"],
+   "analytical": ["planned", "#653"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "DRC-RW": {
+   "python-mit": ["covered", "{488}: every DRC value matches, with the 0% sovereigns"],
+   "rust-gpl": ["covered", "{488}: with --diagnostic, every DRC value matches"],
+   "analytical": ["planned", "#653"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "DRC-CREDIT-QUALITY": {
+   "python-mit": ["partial", "{488}: the invalid-rows variant differs for one obligor (interpretation)"],
+   "rust-gpl": ["partial", "{488}: the invalid-rows variant differs for one obligor (interpretation)"],
+   "analytical": ["planned", "#653"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "DRC-ZERO-RW": {
+   "python-mit": ["covered", "{488}: every DRC value matches, with the 0% sovereigns"],
+   "rust-gpl": ["covered", "{488}: with --diagnostic, every DRC value matches"],
+   "analytical": ["planned", "#653"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "DRC-BUCKETS": {
+   "python-mit": ["covered", "{488}: every DRC value matches, with the 0% sovereigns"],
+   "rust-gpl": ["covered", "{488}: with --diagnostic, every DRC value matches"],
+   "analytical": ["planned", "#653"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "DRC-BUCKET-CHARGE": {
+   "python-mit": ["covered", "{488}: every DRC value matches, with the 0% sovereigns"],
+   "rust-gpl": ["covered", "{488}: with --diagnostic, every DRC value matches"],
+   "analytical": ["planned", "#653"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["planned", "#657, as a range"],
+   "bank": ["planned", "#641"]
+  },
+  "DRC-SEC-JTD": {
+   "python-mit": ["none", "{488}: no securitization DRC"],
+   "rust-gpl": ["none", "{488}: derives the weight from a rating table; the adapter does not map it"],
+   "analytical": ["planned", "#654"],
+   "python-agpl": ["none", "#646: the JTD is an input"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "DRC-SEC-RW": {
+   "python-mit": ["none", "{488}: no securitization DRC"],
+   "rust-gpl": ["none", "{488}: derives the weight from a rating table; the adapter does not map it"],
+   "analytical": ["planned", "#654"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "DRC-SEC-GROUP": {
+   "python-mit": ["none", "{488}: no securitization DRC"],
+   "rust-gpl": ["none", "{488}: derives the weight from a rating table; the adapter does not map it"],
+   "analytical": ["planned", "#654"],
+   "python-agpl": ["none", "#646: the JTD is an input"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "DRC-SEC-CAP": {
+   "python-mit": ["none", "{488}: no securitization DRC"],
+   "rust-gpl": ["none", "{488}: derives the weight from a rating table; the adapter does not map it"],
+   "analytical": ["planned", "#654"],
+   "python-agpl": ["none", "#646: the JTD is an input"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "DRC-SEC-BUCKETS": {
+   "python-mit": ["none", "{488}: no securitization DRC"],
+   "rust-gpl": ["none", "{488}: derives the weight from a rating table; the adapter does not map it"],
+   "analytical": ["planned", "#654"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "DRC-SEC-NCTP-CHARGE": {
+   "python-mit": ["none", "{488}: no securitization DRC"],
+   "rust-gpl": ["none", "{488}: derives the weight from a rating table; the adapter does not map it"],
+   "analytical": ["planned", "#654"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "DRC-SEC-ACTP-CHARGE": {
+   "python-mit": ["none", "{488}: no securitization DRC"],
+   "rust-gpl": ["none", "{488}: derives the weight from a rating table; the adapter does not map it"],
+   "analytical": ["planned", "#654"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "DRC-SEC-TOTAL": {
+   "python-mit": ["none", "{488}: no securitization DRC"],
+   "rust-gpl": ["none", "{488}: derives the weight from a rating table; the adapter does not map it"],
+   "analytical": ["planned", "#654"],
+   "python-agpl": ["none", "#646: no total across the components"],
+   "official": ["planned", "#657, as a range"],
+   "bank": ["planned", "#641"]
+  },
+  "RRAO-CHARGE": {
+   "python-mit": ["covered", "{488}: matches"],
+   "rust-gpl": ["covered", "{488}: matches"],
+   "analytical": ["planned", "#655"],
+   "python-agpl": ["planned", "#646"],
+   "official": ["planned", "#657, as a range"],
+   "bank": ["planned", "#641"]
+  },
+  "RRAO-MULTIPLIER": {
+   "python-mit": ["covered", "{488}: matches, through its exemption flag"],
+   "rust-gpl": ["none", "{488}: no such multiplier; the adapter leaves those rows out"],
+   "analytical": ["planned", "#656"],
+   "python-agpl": ["none", "#646: no transitional rule of Delegated Regulation (EU) 2026/1221"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
+  },
+  "TOTAL-SUM": {
+   "python-mit": ["partial", "{488}: the total differs by the classes it does not carry; explained, not matched"],
+   "rust-gpl": ["partial", "{488}: the total differs by the sum of the recorded causes and the DRC securitization"],
+   "analytical": ["planned", "#656"],
+   "python-agpl": ["none", "#646: no total across the components"],
+   "official": ["planned", "#657, as a range"],
+   "bank": ["planned", "#641"]
+  },
+  "TOTAL-MULTIPLIER": {
+   "python-mit": ["none", "{488}: run with the multiplier at 1"],
+   "rust-gpl": ["none", "{488}: the engine has no such multiplier"],
+   "analytical": ["planned", "#656"],
+   "python-agpl": ["none", "#646: no transitional rule of Delegated Regulation (EU) 2026/1221"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["planned", "#641"]
+  },
+  "INPUT-REJECTED-ROWS": {
+   "python-mit": ["none", "The case gives every implementation only the rows my run accepts"],
+   "rust-gpl": ["none", "The case gives every implementation only the rows my run accepts"],
+   "analytical": ["none", "Not in the scope of an analytical calculation"],
+   "python-agpl": ["none", "The case would give it only the rows my run accepts"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["planned", "#641"]
+  },
+  "INPUT-COMPLETENESS": {
+   "python-mit": ["none", "The case gives every implementation only the rows my run accepts"],
+   "rust-gpl": ["none", "The case gives every implementation only the rows my run accepts"],
+   "analytical": ["none", "Not in the scope of an analytical calculation"],
+   "python-agpl": ["none", "The case would give it only the rows my run accepts"],
+   "official": ["none", "No source found yet isolates it (#657)"],
+   "bank": ["planned", "#641"]
+  }
+ }
+}
