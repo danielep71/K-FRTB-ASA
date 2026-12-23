@@ -8,6 +8,7 @@ the independent reference and must be current.
 
 from __future__ import annotations
 
+import re
 import shutil
 import subprocess
 import sys
@@ -58,6 +59,25 @@ def test_the_excel_only_checks_are_skipped_outside_excel(acceptance_report):
     for name in EXCEL_ONLY:
         assert rows[name][0] == "SKIPPED", (name, rows[name])
 
+
+
+def test_a_check_that_raises_reports_its_error_number_and_description(lo_default_path, tmp_path):
+    """A check that raises is a FAIL line with the number and the description of its error: the
+    handler of RunCheck reads them before it closes the write windows, which clears Err (#668).
+    Without README, NO_DATES cannot read every managed sheet and raises."""
+    book = tmp_path / "no-readme.xlsx"
+    wb = openpyxl.load_workbook(lo_default_path)
+    del wb["README"]
+    wb.save(book)
+    out = tmp_path / "acceptance.xlsx"
+    errors = lo_runner.run(out, ["TEST_Acceptance.Test_RunAcceptance_Silent"], input_book=book)
+    assert errors == [], errors
+    ws = openpyxl.load_workbook(out, data_only=True)["Acceptance"]
+    rows = {r[0]: (r[1], r[2]) for r in ws.iter_rows(min_row=5, min_col=3, max_col=5, values_only=True) if r[0]}
+    result, detail = rows["NO_DATES"]
+    match = re.fullmatch(r"Error (-?\d+): (.+)", str(detail))
+    assert result == "FAIL" and match, (result, detail)
+    assert int(match[1]) != 0 and match[2] == "Sheet not found: README", detail
 
 def test_the_log_names_the_row_and_the_reference_of_every_finding(lo_default_path, tmp_path):
     """After the invalid-row variant, the Log carries the sheet row and the ID of each rejected row,

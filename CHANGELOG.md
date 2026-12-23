@@ -78,6 +78,15 @@ Unreleased describe integrated work, not a published version.
   declarations, released object references, explicit compare modes and lines of at most 120
   characters. A re-raise that keeps the source of the first error is marked as a deliberate
   exception.
+- The errors the loaders of the parameters, the risk weight lookups, `CORE_Sheet.SetProtection` and a
+  few test helpers raise name the procedure in full as their source, such as
+  `CORE_Params.LoadGirr` instead of `LoadGirr`. The message of the error is unchanged (#668).
+
+### Fixed
+
+- A check of `TEST_Acceptance` that fails with an error reports the number and the description of
+  that error. Its handler closed the write windows first, which cleared the error, so the line read
+  `Error 0: ` (#668).
 
 ## [0.5.0] - 2026-12-19
 

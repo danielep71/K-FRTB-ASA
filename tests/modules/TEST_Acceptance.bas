@@ -82,7 +82,7 @@ Option Explicit
 '   copy without saving. The variant runs last and leaves its rows behind.
 '
 ' UPDATED
-'   2026-12-19
+'   2026-12-23
 '===============================================================================
 
 '-------------------------------------------------------------------------------
@@ -974,7 +974,7 @@ Private Function ParameterCell( _
 '   Daniele Penza
 '
 ' UPDATED
-'   2026-12-19
+'   2026-12-23
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -999,7 +999,7 @@ Private Function ParameterCell( _
             RowIndex = RowIndex + 1
         Loop
     'Raise an error naming the table and the key
-        Err.Raise vbObjectError + ERR_APP, "TEST_Acceptance", "[" & tag & "] on " & sheetName & " has no row " & key
+        Err.Raise vbObjectError + ERR_APP, PROC_NAME, "[" & tag & "] on " & sheetName & " has no row " & key
     'Release the object reference
         Set TableSheet = Nothing
 
@@ -1141,20 +1141,22 @@ Private Sub RunCheck(ByVal checkName As String)
 '   check took. A name that matches no check adds a line with an empty result and detail.
 '
 ' ERROR POLICY
-'   An error inside the check is caught: CloseWriteWindows runs, and the line is
-'   FAIL with the text "Error <number>: <description>". Nothing is raised.
+'   An error inside the check is caught: its number and description are read
+'   first, CloseWriteWindows runs, and the line is FAIL with the text
+'   "Error <number>: <description>". Nothing is raised.
 '
 ' DEPENDENCIES
 '   The twenty Check functions, CloseWriteWindows (CORE_Sheet), mReport.
 '
 ' NOTES
 '   CloseWriteWindows is called because a check may fail inside a write window.
+'   It clears Err, so the handler reads the error before calling it (#668).
 '
 ' AUTHOR
 '   Daniele Penza
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-23
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1165,6 +1167,8 @@ Private Sub RunCheck(ByVal checkName As String)
     Dim CheckDetail             As String       'Detail text the check returns
     Dim CheckResult             As String       'PASS, FAIL or SKIPPED the check returns
     Dim CheckStart              As Double       'Timer when the check started
+    Dim ErrorNumber             As Long         'Number of the error a check raised
+    Dim ErrorDescription        As String       'Description of that error
 
 '-------------------------------------------------------------------------------
 ' INITIALIZE
@@ -1243,10 +1247,14 @@ Private Sub RunCheck(ByVal checkName As String)
 ' ERROR HANDLER
 '-------------------------------------------------------------------------------
 Failed:
+    'Capture the error number
+        ErrorNumber = Err.Number
+    'Capture the error description
+        ErrorDescription = Err.Description
     'Close a write window the failed check left open
         CloseWriteWindows
     'Add a FAIL line with the error number and description
-        mReport.Add Array(checkName, "FAIL", "Error " & Err.Number & ": " & Err.Description, Round(Timer - CheckStart, 1))
+        mReport.Add Array(checkName, "FAIL", "Error " & ErrorNumber & ": " & ErrorDescription, Round(Timer - CheckStart, 1))
 
 End Sub
 
@@ -1530,7 +1538,7 @@ Private Function CheckFailedRun(ByRef detail As String) As String
 '   Daniele Penza
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-23
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1622,7 +1630,7 @@ Restore:
     'Write the saved value back
         TargetCell.Value = SavedValue
     'Raise the error again
-        Err.Raise ErrorNumber, "TEST_Acceptance", ErrorDescription
+        Err.Raise ErrorNumber, PROC_NAME, ErrorDescription
 
 End Function
 
@@ -2800,7 +2808,7 @@ Private Function CheckNumericTextInWindow(ByRef detail As String) As String
 '   Daniele Penza
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-23
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -2900,7 +2908,7 @@ Restore:
         TargetCell.NumberFormat = SavedFormat
         TargetCell.Value = SavedValue
     'Raise the error again
-        Err.Raise ErrorNumber, "TEST_Acceptance", ErrorDescription
+        Err.Raise ErrorNumber, PROC_NAME, ErrorDescription
 
 End Function
 
@@ -2951,7 +2959,7 @@ Private Function CheckSubTypes(ByRef detail As String) As String
 '   Daniele Penza
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-23
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -3034,7 +3042,7 @@ Restore:
     'Clear the rows written
         RemoveRows WrittenRows
     'Raise the error again
-        Err.Raise ErrorNumber, "TEST_Acceptance", ErrorDescription
+        Err.Raise ErrorNumber, PROC_NAME, ErrorDescription
 
 End Function
 
@@ -5368,7 +5376,7 @@ Private Function HeaderColumn( _
 '   Daniele Penza
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-23
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -5393,7 +5401,7 @@ Private Function HeaderColumn( _
 ' REPORT MISSING COLUMN
 '-------------------------------------------------------------------------------
     'Raise an error naming the sheet and the caption
-        Err.Raise vbObjectError + ERR_APP, "TEST_Acceptance", _
+        Err.Raise vbObjectError + ERR_APP, PROC_NAME, _
             ws.Name & " has no column '" & caption & "'"
 
 End Function
@@ -5595,7 +5603,7 @@ Private Sub SetControlValue(ByVal code As String, ByVal settingValue As Variant)
 '   Daniele Penza
 '
 ' UPDATED
-'   2026-11-20
+'   2026-12-23
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -5623,7 +5631,7 @@ Private Sub SetControlValue(ByVal code As String, ByVal settingValue As Variant)
 ' REPORT MISSING SETTING
 '-------------------------------------------------------------------------------
     'Raise an error naming the code
-        Err.Raise vbObjectError + ERR_APP, "TEST_Acceptance", "Control has no setting " & code
+        Err.Raise vbObjectError + ERR_APP, PROC_NAME, "Control has no setting " & code
     'Release the object reference
         Set ControlSheet = Nothing
 
