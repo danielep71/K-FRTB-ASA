@@ -10,7 +10,7 @@
   {"id": "official", "name": "Official examples and EBA portfolios", "independent": true, "planned": true, "evidence": "#657: a published result is an expected value, a benchmarking distribution only a range"},
   {"id": "bank", "name": "Bank portfolio", "independent": true, "planned": true, "evidence": "#641: the reconciliation with the bank's own capital figures, recorded without its data"}
  ],
- "records": {"445": "evidence/2026-12-11-benchmark-impl-a.md", "446": "evidence/2026-12-11-benchmark-impl-b.md", "488": "evidence/2026-12-15-benchmark-crr3.md"},
+ "records": {"445": "evidence/2026-12-11-benchmark-python-mit.md", "446": "evidence/2026-12-11-benchmark-rust-gpl.md", "488": "evidence/2026-12-15-benchmark-crr3.md"},
  "extra": [
   {"id": "INPUT-REJECTED-ROWS", "area": "Inputs that change a result", "requirement": "A row that breaks an input rule is rejected, logged and left out of every charge", "source": "Input rules of the workbook", "vba": [], "reference": ["rejected_rows"], "tests": ["tests/test_reference.py::test_girr_and_csr_tenors_off_the_vertices_are_rejected", "tests/test_reference.py::test_drc_obligor_split_across_buckets_is_rejected", "tests/test_vba_engine.py::test_variant_run_logs_every_invalid_row"], "expected": []},
   {"id": "INPUT-COMPLETENESS", "area": "Inputs that change a result", "requirement": "A run that rejects rows says that its results are incomplete", "source": "#640", "vba": [], "reference": ["run"], "tests": ["tests/test_vba_engine.py::test_variant_run_logs_every_invalid_row"], "expected": []}
