@@ -467,6 +467,10 @@ CASES: tuple[Case, ...] = (
         ("CURV-ACROSS", "CURV-OTHER-SECTOR", "CURV-RISK-FACTORS"),
         {"In_Curvature": [["K11", "GIRR", "EUR", None, None, -40_000, 20_000, None],
                           ["K12", "GIRR", "USD", None, None, 15_000, -30_000, None],
+                          # Both directions are negative, so GBP and JPY have negative selected sums.
+                          # Their cross term must be suppressed even though their correlation is nonzero.
+                          ["K19", "GIRR", "GBP", None, None, -8_000, -10_000, None],
+                          ["K20", "GIRR", "JPY", None, None, -9_000, -6_000, None],
                           ["K13", "EQ", 5, "RETAIL_K", None, -30_000, 10_000, None],
                           ["K14", "EQ", 11, "OTHER_K", None, 12_000, -8_000, None],
                           ["K15", "CSR_NS", 18, "OTHER_CK", None, -9_000, 4_000, None],
