@@ -471,6 +471,27 @@ def test_commodity_spot_sensitivity_goes_to_the_shortest_vertex(p):
     assert sorted((f.t1, f.a1) for f in ref.delta_risk_factors(p, rows)) == [(0.0, 1_100_000), (0.25, -400_000)]
 
 
+def test_mar_treatment_keeps_a_commodity_spot_sensitivity_at_0(p):
+    # #669: COM_SPOT_TENOR = MAR keeps a tenor of 0 at 0, the first vertex of MAR21.13, without 0 in
+    # COM_TENORS; SPOT_VERTEX stays the vertex of the CRR treatment
+    rows = [["1", "COM", 7, "GOLD", "LONDON", 0, 1_000_000], ["2", "COM", 7, "GOLD", "LONDON", 0.25, -400_000]]
+    p.com_spot_tenor = "MAR"
+    assert sorted((f.t1, f.a1) for f in ref.delta_risk_factors(p, rows)) == [(0.0, 1_000_000), (0.25, -400_000)]
+    assert 0 not in p.vertices["COM_TENORS"] and p.com["SPOT_VERTEX"] == 0.25
+    p.com_spot_tenor = "CRR"
+    assert [(f.t1, f.a1) for f in ref.delta_risk_factors(p, rows)] == [(0.25, 600_000)]
+
+
+def test_offshore_codes_are_currencies_of_their_own_with_the_map_off(p):
+    # #669: OFFSHORE_CCY_MAP = FALSE leaves the currency rows of CURRENCY_MAP out: CNH is read as CNH,
+    # a bucket CURRENCIES does not list; the commodity rows still apply, so a metal stays out of FX
+    assert ref.mapped_bucket(p, "FX", "CNH") == "CNY" and ref.mapped_bucket(p, "FX", "XAU") is None
+    p.offshore_ccy_map = False
+    assert ref.mapped_bucket(p, "FX", "CNH") == "CNH" and ref.mapped_bucket(p, "FX", "XAU") is None
+    assert not ref._bucket_valid(p, "FX", "CNH")
+    assert ref.mapped_codes(p, {"delta": [["1", "FX", "CNH", "CNH", None, None, 1]]}) == {}
+
+
 def test_bucket_labels_sort_by_number_then_text():
     labels = ["10", "3B", "3", "11", "3A", "2", "10B", "10A"]
     assert sorted(labels, key=ref._bucket_sort_key) == ["2", "3", "3A", "3B", "10", "10A", "10B", "11"]

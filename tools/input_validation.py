@@ -223,6 +223,9 @@ def input_rules(wb: Any) -> list[Rule]:
         _flag("Control", "D8:D11"),
         _custom("Control", "D12", "AND(ISNUMBER(D12),D12>0)", "Invalid multiplier",
                 "A number greater than zero: 1, or the multiplier that the institution calibrates."),
+        Rule("Control", "D13", "list", "CRR,MAR", "stop", "Invalid treatment",
+             "CRR puts a commodity tenor of 0 on SPOT_VERTEX; MAR keeps it at 0."),
+        _flag("Control", "D14"),
     ]
     sub_labels = csr_sub_buckets(wb)
     com_labels = com_text_buckets(wb)

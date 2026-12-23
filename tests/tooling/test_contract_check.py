@@ -559,13 +559,13 @@ class Stops(unittest.TestCase):
     def test_every_error_the_source_raises_is_a_rule(self) -> None:
         written = [item for item in contracts.raised(KNOWN["bodies"])
                    if item["procedure"].split(".")[0] not in contracts.OTHER_CONTRACTS]
-        self.assertEqual(len(written), 94)
+        self.assertEqual(len(written), 95)
         self.assertTrue(all(item["message"] for item in written))
         parameters = DATA["parameters"]
         rules = parameters["stops"] + parameters["other_stops"] + [
             found for item in parameters["tables"] for found in item["rules"]]
         self.assertEqual({item["procedure"] for item in written}, {found["procedure"] for found in rules})
-        self.assertEqual(sum(len(found["messages"]) for found in rules), 100)
+        self.assertEqual(sum(len(found["messages"]) for found in rules), 101)
 
     def test_a_rule_the_source_does_not_raise_fails(self) -> None:
         def change(data: dict[str, Any]) -> None:

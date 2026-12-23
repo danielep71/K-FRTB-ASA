@@ -1086,7 +1086,7 @@ Private Sub LoadDelta( _
 '   Daniele Penza
 '
 ' UPDATED
-'   2026-12-21
+'   2026-12-23
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1211,7 +1211,8 @@ Private Sub LoadDelta( _
                         End If
                         Tenor = 0#
                     Case RC_COM
-                        ' A spot sensitivity takes the vertex the parameters name for it
+                        ' A spot sensitivity takes the vertex the parameters name for it, or stays at 0
+                        ' under the MAR treatment of COM_SPOT_TENOR (#669)
                         If Tenor = 0# And ComSpotVertex() <> 0# Then
                             Tenor = ComSpotVertex()
                             LogMessage "WARN", Source, "Commodity tenor 0 is assigned to the " & Tenor & "-year vertex", _

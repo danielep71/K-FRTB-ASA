@@ -5291,8 +5291,9 @@ Private Function ExecuteRun() As Boolean
 '     settings
 '     - opens a write window, clears the outputs and empties the log kept in
 '     memory
-'     - loads the parameters, runs SBM, DRC and RRAO, each on the rows of its
-'     input sheets that ReadInputRows returns, writes Out_Buckets and
+'     - loads the parameters and logs the treatments that COM_SPOT_TENOR and
+'     OFFSHORE_CCY_MAP choose (RUN-TREATMENT, #669)
+'     - runs SBM, DRC and RRAO, each on the rows of its input sheets that ReadInputRows returns, writes Out_Buckets and
 '     Out_RiskClass (WriteSbmBucketOutput, WriteSbmRiskClassOutput) after the
 '     SBM, Out_DRC (WriteDrcOutput) after the DRC and Out_DRC_SEC
 '     (WriteDrcSecOutput) after the securitization DRC, calculates the total
@@ -5324,7 +5325,7 @@ Private Function ExecuteRun() As Boolean
 '   Daniele Penza
 '
 ' UPDATED
-'   2026-12-18
+'   2026-12-23
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -5370,6 +5371,8 @@ Private Function ExecuteRun() As Boolean
         LogMessage "INFO", "RunFRTB", APP_NAME & " " & APP_VERSION & " started", findingCode:="RUN-STARTED"
         ParameterTables = ReadParameterTables(ParameterTableNames())
         LoadAllParameters ParameterTables
+    'Log the treatments the run uses (#669)
+        LogMessage "INFO", "RunFRTB", TreatmentNote(), findingCode:="RUN-TREATMENT"
     'Report each parameter that differs from its delivered value (#534)
         CompareDeliveredParameters ParameterTables, ReadParameterTables(DeliveredTableNames())
         DeltaRows = ReadInputRows(SH_IN_DELTA, SBM_DELTA_COLUMNS, DeltaCount)

@@ -48,7 +48,7 @@ Option Private Module
 '   None: constants and pure functions only.
 '
 ' UPDATED
-'   2026-12-22
+'   2026-12-23
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -141,6 +141,11 @@ Option Private Module
     Public Const SUMMARY_STATE_COLUMN   As Long = 5                 'Sheet column of the state on Out_Summary (E)
     Public Const RESULTS_MARK_COLUMN    As Long = 4                 'Sheet column of the hidden fingerprint on Results (D)
     Public Const RUN_MARK_PREFIX        As String = "FP"            'Before the digits, so that no host reads them as a number
+
+    'Treatment of a commodity delta sensitivity with a tenor of 0, the COM_SPOT_TENOR setting of
+    'Control (#669)
+    Public Const COM_SPOT_CRR           As String = "CRR"             'On SPOT_VERTEX of P_COM (CRR Article 325p(2))
+    Public Const COM_SPOT_MAR           As String = "MAR"             'At 0 years (MAR21.13)
 
     'Completeness of the results (#640): RESULT_STATUS on Out_Summary is INCOMPLETE when the
     'loaders rejected an input row, and Cover and Results then show the warning

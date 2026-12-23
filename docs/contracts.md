@@ -76,7 +76,7 @@ the contracts.
 > rule in another way, and they run in LibreOffice, not in Excel
 > ([validation](validation.md#not-validated)).
 
-The contracts cover 6 input sheets with 69 rules, 153 example rows that break them and 21 examples of accepted rows; 38 tables of settings and parameters with 95 rules that stop the run, 138 examples that break them and 20 accepted shapes; and 7 output sheets.
+The contracts cover 6 input sheets with 69 rules, 153 example rows that break them and 21 examples of accepted rows; 38 tables of settings and parameters with 96 rules that stop the run, 139 examples that break them and 21 accepted shapes; and 7 output sheets.
 
 ## Inputs
 
@@ -392,12 +392,15 @@ A `Code | Value` table, read by `CORE_Params.LoadSettings`. One row per key. The
 | `FX_CURVATURE_DIVISOR` | Flag | — | Optional | `FALSE` | `TRUE` or `FALSE`: a Boolean cell, or the text in any case; `YES`, `Y`, `1` and `-1` read as `TRUE`, `NO`, `N` and `0` as `FALSE`; any other value stops the run | A drop-down; another value is refused |
 | `FX_CURVATURE_DIVISOR_ALL` | Flag | — | Optional | `FALSE` | `TRUE` or `FALSE`: a Boolean cell, or the text in any case; `YES`, `Y`, `1` and `-1` read as `TRUE`, `NO`, `N` and `0` as `FALSE`; any other value stops the run. `TRUE` overrides `FX_CURVATURE_DIVISOR` | A drop-down; another value is refused |
 | `MARKET_RISK_MULTIPLIER` | Number | — | Required | — | A number greater than zero | Checked as typed; another value is refused |
+| `COM_SPOT_TENOR` | Code | — | Optional | `CRR`, when the table has no row for the key or its value is blank | `CRR` or `MAR`, compared in upper case and without the spaces around it; any other value stops the run. `CRR` puts a commodity delta sensitivity with a tenor of 0 on `SPOT_VERTEX` of `P_COM`, with the warning `SBM-COM-SPOT-VERTEX`; `MAR` keeps it at 0, a vertex of its own even when `COM_TENORS` does not list it (MAR21.13, #669) | A drop-down; another value is refused |
+| `OFFSHORE_CCY_MAP` | Flag | — | Optional | `TRUE` | `TRUE` or `FALSE`: a Boolean cell, or the text in any case; `YES`, `Y`, `1` and `-1` read as `TRUE`, `NO`, `N` and `0` as `FALSE`; any other value stops the run. `FALSE` leaves out the currency rows of `CURRENCY_MAP` on `P_General`, so an offshore code such as `CNH` is a currency of its own; its commodity rows still apply (#669) | A drop-down; another value is refused |
 
 Stops the run:
 
 | When | Message |
 | --- | --- |
 | `MARKET_RISK_MULTIPLIER` is zero or less | `[SETTINGS] ({sheet}): MARKET_RISK_MULTIPLIER must be greater than zero` |
+| `COM_SPOT_TENOR` is neither `CRR` nor `MAR` | `[SETTINGS] ({sheet}): COM_SPOT_TENOR must be CRR or MAR` |
 | The row of `REPORTING_CCY` has a blank value | `[SETTINGS] ({sheet}): REPORTING_CCY is blank` |
 | `REPORTING_CCY` is not a currency of `CURRENCIES` on `P_General` | `[SETTINGS] ({sheet}): the currency {currency} is not in CURRENCIES (P_General)` |
 
@@ -408,6 +411,7 @@ Accepted as well:
 - A switch left blank is `FALSE`.
 - A table without the row of `REPORTING_CCY`: `EUR`.
 - The multiplier typed as text with a decimal point.
+- The treatment of a commodity tenor of 0 in lower case.
 
 ### `P_General` `[CORR_SCENARIOS]`: Correlation scenarios
 
@@ -1231,6 +1235,8 @@ Seventeen rows, in this order.
 | `LAST_RUN` | Text | — | The date and time of the run, as the text `yyyy-mm-dd hh:mm:ss`, which `Cover` shows (#611) |
 | `RESULT_STATUS` | Code | — | `INCOMPLETE` when the run rejected at least one input row, otherwise `COMPLETE`; `Cover` and `Results` then show a warning that the capital requirements may be understated (#640) |
 | `REJECTED_ROWS` | Number | Rows | The input rows the run left out: each row skipped with an `ERROR` on `Log`, and each position of an obligor or a securitization split across buckets (#640) |
+| `COM_SPOT_TENOR` | Code | — | The treatment of a commodity delta sensitivity with a tenor of 0 the run used, `CRR` or `MAR`, as `COM_SPOT_TENOR` on `Control` says (#669) |
+| `OFFSHORE_CCY_MAP` | Code | — | `TRUE` when the run read an offshore code of `CURRENCY_MAP` as its currency, `FALSE` when it read it as a currency of its own, as `OFFSHORE_CCY_MAP` on `Control` says; the text, so that every host shows it alike (#669) |
 
 ### `Out_RiskClass`: Capital by risk class
 
@@ -1346,7 +1352,7 @@ Written by `CORE_Output.WriteLog`.
 | I | Field | `Field` | Text | — | The caption of the input column the finding is about, which is also its column in the CSV file | On the lines of the run |
 | J | Origin | `Origin` | Code | — | `IMPORT` for a finding of a validation of the staged rows, whatever its code; otherwise the part of the code before its first hyphen: `SBM`, `DRC`, `RRAO`, `PARAM` or `RUN` | Never |
 
-One line per finding, in the order the run meets them: the start of the run, the parameter tables, `In_Delta`, `In_Vega`, `In_Curvature`, `In_DRC` row by row and then obligor by obligor, `In_RRAO`, and the end of the run. A validation of the staged rows lists the findings of the fields of every staging sheet first, then those of the rules in the same order.
+One line per finding, in the order the run meets them: the start of the run, the treatments it uses, the parameter tables, `In_Delta`, `In_Vega`, `In_Curvature`, `In_DRC` row by row and then obligor by obligor, `In_RRAO`, and the end of the run. A validation of the staged rows lists the findings of the fields of every staging sheet first, then those of the rules in the same order.
 
 ## Log codes
 
@@ -1409,6 +1415,7 @@ Every code the run writes to `Code` on the `Log`. The rule of a code is in the t
 | Code | Level | Source | When | Message |
 | --- | --- | --- | --- | --- |
 | `RUN-STARTED` | INFO | RunFRTB | First line of a run | `{product} {version} started` |
+| `RUN-TREATMENT` | INFO | RunFRTB | Second line of a run, once the parameters are loaded: the treatments `COM_SPOT_TENOR` and `OFFSHORE_CCY_MAP` choose (#669) | `Treatments: COM_SPOT_TENOR {treatment}, OFFSHORE_CCY_MAP {flag}` |
 | `RUN-FINISHED` | INFO | RunFRTB | Last line of a run that reached the end; rejected rows do not prevent it | `Finished with {errors} error(s) and {warnings} warning(s)` |
 | `RUN-FAILED` | ERROR | RunFRTB | The run stopped: a parameter or a setting is missing or invalid, or a sheet could not be read or written. The outputs are cleared | `Error {number}: {description}` |
 | `RUN-VALIDATION-STARTED` | INFO | ValidateInputs | First line of **Validate inputs** | `{product} {version} input validation started` |

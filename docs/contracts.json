@@ -6239,6 +6239,18 @@
               "type": "number",
               "unit": "Rows",
               "meaning": "The input rows the run left out: each row skipped with an `ERROR` on `Log`, and each position of an obligor or a securitization split across buckets (#640)"
+            },
+            {
+              "key": "COM_SPOT_TENOR",
+              "type": "code",
+              "unit": "",
+              "meaning": "The treatment of a commodity delta sensitivity with a tenor of 0 the run used, `CRR` or `MAR`, as `COM_SPOT_TENOR` on `Control` says (#669)"
+            },
+            {
+              "key": "OFFSHORE_CCY_MAP",
+              "type": "code",
+              "unit": "",
+              "meaning": "`TRUE` when the run read an offshore code of `CURRENCY_MAP` as its currency, `FALSE` when it read it as a currency of its own, as `OFFSHORE_CCY_MAP` on `Control` says; the text, so that every host shows it alike (#669)"
             }
           ]
         }
@@ -6754,7 +6766,7 @@
               "blank": "Never"
             }
           ],
-          "rows": "One line per finding, in the order the run meets them: the start of the run, the parameter tables, `In_Delta`, `In_Vega`, `In_Curvature`, `In_DRC` row by row and then obligor by obligor, `In_RRAO`, and the end of the run. A validation of the staged rows lists the findings of the fields of every staging sheet first, then those of the rules in the same order",
+          "rows": "One line per finding, in the order the run meets them: the start of the run, the treatments it uses, the parameter tables, `In_Delta`, `In_Vega`, `In_Curvature`, `In_DRC` row by row and then obligor by obligor, `In_RRAO`, and the end of the run. A validation of the staged rows lists the findings of the fields of every staging sheet first, then those of the rules in the same order",
           "items": []
         }
       ]
@@ -6769,6 +6781,16 @@
       "when": "First line of a run",
       "messages": [
         "{product} {version} started"
+      ]
+    },
+    {
+      "code": "RUN-TREATMENT",
+      "level": "INFO",
+      "source": "RunFRTB",
+      "procedure": "M_Main.ExecuteRun",
+      "when": "Second line of a run, once the parameters are loaded: the treatments `COM_SPOT_TENOR` and `OFFSHORE_CCY_MAP` choose (#669)",
+      "messages": [
+        "Treatments: COM_SPOT_TENOR {treatment}, OFFSHORE_CCY_MAP {flag}"
       ]
     },
     {
@@ -7505,6 +7527,30 @@
               "kind": "custom",
               "alert": "stop"
             }
+          },
+          {
+            "key": "COM_SPOT_TENOR",
+            "type": "code",
+            "unit": "—",
+            "required": false,
+            "default": "`CRR`, when the table has no row for the key or its value is blank",
+            "accepts": "`CRR` or `MAR`, compared in upper case and without the spaces around it; any other value stops the run. `CRR` puts a commodity delta sensitivity with a tenor of 0 on `SPOT_VERTEX` of `P_COM`, with the warning `SBM-COM-SPOT-VERTEX`; `MAR` keeps it at 0, a vertex of its own even when `COM_TENORS` does not list it (MAR21.13, #669)",
+            "validation": {
+              "kind": "list",
+              "alert": "stop"
+            }
+          },
+          {
+            "key": "OFFSHORE_CCY_MAP",
+            "type": "flag",
+            "unit": "—",
+            "required": false,
+            "default": "`TRUE`",
+            "accepts": "`TRUE` or `FALSE`: a Boolean cell, or the text in any case; `YES`, `Y`, `1` and `-1` read as `TRUE`, `NO`, `N` and `0` as `FALSE`; any other value stops the run. `FALSE` leaves out the currency rows of `CURRENCY_MAP` on `P_General`, so an offshore code such as `CNH` is a currency of its own; its commodity rows still apply (#669)",
+            "validation": {
+              "kind": "list",
+              "alert": "stop"
+            }
           }
         ],
         "rules": [
@@ -7534,6 +7580,25 @@
                   }
                 ],
                 "message": "[SETTINGS] (Control): MARKET_RISK_MULTIPLIER must be greater than zero"
+              }
+            ]
+          },
+          {
+            "procedure": "CORE_Params.LoadSettings",
+            "when": "`COM_SPOT_TENOR` is neither `CRR` nor `MAR`",
+            "messages": [
+              "[SETTINGS] ({sheet}): COM_SPOT_TENOR must be CRR or MAR"
+            ],
+            "cases": [
+              {
+                "edits": [
+                  {
+                    "row": 7,
+                    "column": 2,
+                    "value": "BASEL"
+                  }
+                ],
+                "message": "[SETTINGS] (Control): COM_SPOT_TENOR must be CRR or MAR"
               }
             ]
           },
@@ -7659,6 +7724,23 @@
               }
             ],
             "same_as": []
+          },
+          {
+            "what": "The treatment of a commodity tenor of 0 in lower case",
+            "edits": [
+              {
+                "row": 7,
+                "column": 2,
+                "value": " mar "
+              }
+            ],
+            "same_as": [
+              {
+                "row": 7,
+                "column": 2,
+                "value": "MAR"
+              }
+            ]
           }
         ]
       },

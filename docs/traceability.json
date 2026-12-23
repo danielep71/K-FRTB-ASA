@@ -281,14 +281,16 @@
       "parameters": [
         "P_General.VERTICES.GIRR_TENORS",
         "P_General.CURRENCIES",
-        "P_General.CURRENCY_MAP"
+        "P_General.CURRENCY_MAP",
+        "Control.SETTINGS.OFFSHORE_CCY_MAP"
       ],
       "vba": [
         "CORE_SBM.LoadDelta",
         "CORE_Params.IsValidGirrTenor",
         "CORE_Params.IsValidBucket",
         "CORE_SBM.ValidateCommon",
-        "CORE_Params.MappedCurrency"
+        "CORE_Params.MappedCurrency",
+        "CORE_Params.OffshoreCcyMapOn"
       ],
       "reference": [
         "delta_risk_factors",
@@ -302,7 +304,9 @@
         "tests/test_vba_engine.py::test_default_run_reconciles_with_reference",
         "tests/test_vba_engine.py::test_girr_and_fx_buckets_are_currencies_of_the_table",
         "tests/test_reference.py::test_currency_map_reads_cnh_as_cny_and_skips_metals",
-        "tests/test_vba_engine.py::test_currency_map_reads_offshore_codes_and_skips_metals"
+        "tests/test_vba_engine.py::test_currency_map_reads_offshore_codes_and_skips_metals",
+        "tests/test_reference.py::test_offshore_codes_are_currencies_of_their_own_with_the_map_off",
+        "tests/test_vba_engine.py::test_offshore_codes_stay_apart_with_the_map_off"
       ],
       "expected": [],
       "status": "covered",
@@ -1340,11 +1344,14 @@
       "mar": "MAR21.13(1)",
       "formula": "tenor 0 -> 0.25 years, with a warning in the log",
       "parameters": [
-        "P_COM.COM_PARAMS.SPOT_VERTEX"
+        "P_COM.COM_PARAMS.SPOT_VERTEX",
+        "Control.SETTINGS.COM_SPOT_TENOR"
       ],
       "vba": [
         "CORE_Params.ComSpotVertex",
-        "CORE_SBM.LoadDelta"
+        "CORE_SBM.LoadDelta",
+        "CORE_Params.ComSpotTenor",
+        "CORE_Params.IsValidComTenor"
       ],
       "reference": [
         "com_tenor"
@@ -1352,12 +1359,15 @@
       "tests": [
         "tests/test_reference.py::test_commodity_spot_sensitivity_goes_to_the_shortest_vertex",
         "tests/test_vba_engine.py::test_commodity_crr_parameters_reconcile",
-        "tests/test_vba_engine.py::test_commodity_parameters_carry_other_values"
+        "tests/test_vba_engine.py::test_commodity_parameters_carry_other_values",
+        "tests/test_reference.py::test_mar_treatment_keeps_a_commodity_spot_sensitivity_at_0",
+        "tests/test_vba_engine.py::test_mar_treatment_keeps_the_commodity_spot_row_at_0",
+        "tests/test_vba_engine.py::test_an_unknown_spot_treatment_stops_the_run"
       ],
       "expected": [],
       "status": "covered",
       "issue": null,
-      "note": "The CRR has no 0-year vertex, which MAR21.13(1) has: decision O6."
+      "note": "The CRR has no 0-year vertex, which MAR21.13(1) has: decision O6. COM_SPOT_TENOR on Control chooses the treatment: CRR, the default, or MAR, which keeps a tenor of 0 at 0 (#669)."
     },
     {
       "id": "COM-BUCKETS-RW",
@@ -1517,14 +1527,16 @@
       "parameters": [
         "Control.SETTINGS.REPORTING_CCY",
         "P_General.CURRENCIES",
-        "P_General.CURRENCY_MAP"
+        "P_General.CURRENCY_MAP",
+        "Control.SETTINGS.OFFSHORE_CCY_MAP"
       ],
       "vba": [
         "CORE_SBM.LoadDelta",
         "CORE_Params.ReportingCcy",
         "CORE_SBM.ValidateCommon",
         "CORE_Params.IsValidBucket",
-        "CORE_Params.MappedCurrency"
+        "CORE_Params.MappedCurrency",
+        "CORE_Params.OffshoreCcyMapOn"
       ],
       "reference": [
         "delta_risk_factors",
@@ -1537,12 +1549,14 @@
         "tests/test_vba_engine.py::test_default_run_reconciles_with_reference",
         "tests/test_vba_engine.py::test_girr_and_fx_buckets_are_currencies_of_the_table",
         "tests/test_reference.py::test_currency_map_reads_cnh_as_cny_and_skips_metals",
-        "tests/test_vba_engine.py::test_currency_map_reads_offshore_codes_and_skips_metals"
+        "tests/test_vba_engine.py::test_currency_map_reads_offshore_codes_and_skips_metals",
+        "tests/test_reference.py::test_offshore_codes_are_currencies_of_their_own_with_the_map_off",
+        "tests/test_vba_engine.py::test_offshore_codes_stay_apart_with_the_map_off"
       ],
       "expected": [],
       "status": "covered",
       "issue": null,
-      "note": "Onshore and offshore variants of a currency are one risk factor (Article 325q(4)): CURRENCY_MAP reads an offshore code such as CNH as its onshore currency."
+      "note": "Onshore and offshore variants of a currency are one risk factor (Article 325q(4)): CURRENCY_MAP reads an offshore code such as CNH as its onshore currency. OFFSHORE_CCY_MAP on Control, TRUE by default, can turn the currency rows of the map off (#669)."
     },
     {
       "id": "FX-RW",

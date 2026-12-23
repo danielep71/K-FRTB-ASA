@@ -387,8 +387,8 @@ def test_template_protects_sheets_and_structure_without_a_password():
     assert problems == []
     # The cells to edit are where the guide says they are
     unlocked = {ws.title: sum(not c.protection.locked for r in ws.iter_rows() for c in r) for ws in wb}
-    # Control: the six settings and the entity and classification of the cover (#611)
-    assert unlocked["Control"] == 8 and unlocked["In_Delta"] > 0
+    # Control: the eight settings (#669) and the entity and classification of the cover (#611)
+    assert unlocked["Control"] == 10 and unlocked["In_Delta"] > 0
     assert all(unlocked[name] == 0 for name in ("Cover", "Home", "Results", "Log", "Test_Expected", "README")
                + tuple(n for n in unlocked if n.startswith("Out_")))
 

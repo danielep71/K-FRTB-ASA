@@ -364,6 +364,7 @@ def test_parameter_sheets_match_regulatory_defaults(lo_default_run):
     assert (got.girr_specified_on, got.fx_specified_on) == (exp.girr_specified_on, exp.fx_specified_on)
     assert (got.sbm_multiplier, got.market_risk_multiplier) == (0.9, 1.0)
     assert (got.sbm_multiplier, got.market_risk_multiplier) == (exp.sbm_multiplier, exp.market_risk_multiplier)
+    assert (got.com_spot_tenor, got.offshore_ccy_map) == ("CRR", True) == (exp.com_spot_tenor, exp.offshore_ccy_map)
     assert got.currencies == exp.currencies
     assert (got.currency_map, got.currency_map_com) == (exp.currency_map, exp.currency_map_com)
     assert not (set(got.currency_map) | set(got.currency_map_com)) & got.currencies
@@ -679,6 +680,33 @@ def test_currency_map_reads_offshore_codes_and_skips_metals(lo_default_path, tmp
     assert (summary["RESULT_STATUS"], summary["REJECTED_ROWS"]) == ("INCOMPLETE", 2)
 
 
+def test_offshore_codes_stay_apart_with_the_map_off(lo_default_path, tmp_path):
+    # #669: OFFSHORE_CCY_MAP = FALSE reads CNH as CNH: a GIRR or FX row of CNH is skipped as an invalid
+    # bucket while CURRENCIES does not list it, and a metal is still skipped as a metal
+    rows = {
+        "In_Delta": [["M1", "GIRR", "CNH", "CNH_OIS", "YIELD", 5, 1_000_000],
+                     ["M2", "FX", "CNH", "CNH", None, None, 1_000_000],
+                     ["M3", "FX", "CNY", "CNY", None, None, -400_000],
+                     ["M4", "FX", "XAU", "XAU", None, None, 1_000_000]],
+    }
+
+    def edit(wb):
+        set_table_value(wb, "Control", "SETTINGS", "OFFSHORE_CCY_MAP", 2, False)
+
+    result = run_rows(lo_default_path, tmp_path, "currency-map-off", rows, edit)
+    assert reconcile(result) == []
+    errors = [(r[4], r[5]) for r in log_rows(result, "ERROR")]
+    assert errors == [("M1", "SBM-BUCKET-INVALID"), ("M2", "SBM-BUCKET-INVALID"), ("M4", "SBM-METAL-INVALID")]
+    assert not [r for r in log_rows(result, "INFO") if r[5] == "SBM-CCY-MAPPED"]
+    treatment = [r[2] for r in log_rows(result, "INFO") if r[5] == "RUN-TREATMENT"]
+    assert treatment == ["Treatments: COM_SPOT_TENOR CRR, OFFSHORE_CCY_MAP FALSE"]
+    summary = {r[0]: r[1] for r in sheet_rows(result, "Out_Summary")}
+    assert (summary["COM_SPOT_TENOR"], summary["OFFSHORE_CCY_MAP"]) == ("CRR", "FALSE")
+    assert (summary["RESULT_STATUS"], summary["REJECTED_ROWS"]) == ("INCOMPLETE", 3)
+    counts = {(r[0], r[1], str(r[3])): r[6] for r in sheet_rows(result, "Out_Buckets") if r[2] == "MEDIUM"}
+    assert list(counts) == [("FX", "DELTA", "CNY")]
+
+
 def test_the_reference_takes_girr_and_fx_buckets_from_the_currency_table():
     p = reg.build_params()
     assert ref._bucket_valid(p, "GIRR", "EUR") and ref._bucket_valid(p, "FX", "USD")
@@ -748,6 +776,33 @@ def test_commodity_parameters_carry_other_values(lo_default_path, tmp_path):
     assert buckets["3A"][0] == pytest.approx(math.sqrt(2 * 400_000.0**2 * (1 - 0.99)))
     a, b = 200_000.0, -80_000.0
     assert buckets["7"] == pytest.approx((math.sqrt(a * a + b * b + 2 * 0.99 * a * b), a + b))
+
+
+def test_mar_treatment_keeps_the_commodity_spot_row_at_0(lo_default_path, tmp_path):
+    # #669: COM_SPOT_TENOR = MAR keeps the spot row at 0, the first vertex of MAR21.13, with no 0 in
+    # COM_TENORS and no SBM-COM-SPOT-VERTEX warning: the same result as the other regime above
+    def edit(wb):
+        set_table_value(wb, "Control", "SETTINGS", "COM_SPOT_TENOR", 2, "mar")
+
+    result = run_rows(lo_default_path, tmp_path, "commodity-mar", COM_ROWS, edit)
+    assert reconcile(result) == []
+    assert ref.params_from_workbook(result).com_spot_tenor == "MAR"
+    assert [r[5] for r in log_rows(result, "WARN")] == ["PARAM-MODIFIED"]
+    a, b = 200_000.0, -80_000.0
+    assert bucket_rows(result, "COM", "DELTA")["7"] == pytest.approx((math.sqrt(a * a + b * b + 2 * 0.99 * a * b), a + b))
+    treatment = [r[2] for r in log_rows(result, "INFO") if r[5] == "RUN-TREATMENT"]
+    assert treatment == ["Treatments: COM_SPOT_TENOR MAR, OFFSHORE_CCY_MAP TRUE"]
+    summary = {r[0]: r[1] for r in sheet_rows(result, "Out_Summary")}
+    assert (summary["COM_SPOT_TENOR"], summary["OFFSHORE_CCY_MAP"]) == ("MAR", "TRUE")
+
+
+def test_an_unknown_spot_treatment_stops_the_run(lo_default_path, tmp_path):
+    def edit(wb):
+        set_table_value(wb, "Control", "SETTINGS", "COM_SPOT_TENOR", 2, "BASEL")
+
+    result = run_rows(lo_default_path, tmp_path, "commodity-basel", COM_ROWS, edit)
+    failed = [r[2] for r in log_rows(result, "ERROR") if r[5] == "RUN-FAILED"]
+    assert len(failed) == 1 and "COM_SPOT_TENOR must be CRR or MAR" in failed[0]
 
 
 VEGA_ROWS: dict[str, list[list[Any]]] = {
@@ -1048,9 +1103,11 @@ def test_aggregation_multipliers_on_the_sample(lo_default_run):
     assert list(summary) == ["SBM_LOW", "SBM_MEDIUM", "SBM_HIGH", "SBM_SCENARIO", "SBM", "SBM_AFTER_MULTIPLIER",
                              "DRC_NONSEC", "DRC_SEC_NCTP", "DRC_SEC_CTP", "DRC", "RRAO_BEFORE_MULTIPLIER", "RRAO",
                              "TOTAL_BEFORE_MULTIPLIER", "TOTAL", "ERRORS", "WARNINGS", "PARAMETERS", "LAST_RUN",
-                             "RESULT_STATUS", "REJECTED_ROWS"]
+                             "RESULT_STATUS", "REJECTED_ROWS", "COM_SPOT_TENOR", "OFFSHORE_CCY_MAP"]
     # No row of the sample is rejected, so the results are complete and Results shows no warning (#640)
     assert (summary["RESULT_STATUS"], summary["REJECTED_ROWS"]) == ("COMPLETE", 0)
+    # The delivered treatments of #669 keep the results of the earlier releases
+    assert (summary["COM_SPOT_TENOR"], summary["OFFSHORE_CCY_MAP"]) == ("CRR", "TRUE")
     assert lo_default_run["Results"]["C4"].value in (None, "")
     # The time of the run is text, so that no host turns it into a date (#611)
     assert re.fullmatch(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}", summary["LAST_RUN"])
@@ -1122,6 +1179,9 @@ def modify_every_setting(wb):
     for key in ("GIRR_SPECIFIED_CCY_DISCRETION", "FX_SPECIFIED_PAIR_DISCRETION", "FX_CURVATURE_DIVISOR"):
         set_table_value(wb, "Control", "SETTINGS", key, 2, key != "FX_CURVATURE_DIVISOR")
     set_table_value(wb, "Control", "SETTINGS", "FX_CURVATURE_DIVISOR_ALL", 1, None)
+    # The two treatments of #669 the other way too
+    set_table_value(wb, "Control", "SETTINGS", "COM_SPOT_TENOR", 2, "MAR")
+    set_table_value(wb, "Control", "SETTINGS", "OFFSHORE_CCY_MAP", 2, False)
 
 
 def test_the_restore_writes_the_delivered_settings_and_keeps_the_reporting_currency(lo_default_path, tmp_path):
@@ -1132,7 +1192,8 @@ def test_the_restore_writes_the_delivered_settings_and_keeps_the_reporting_curre
                       macros=(restore, "M_Main.RunFRTB_Silent"), expected={restore: ""})
     assert settings(result) == {"REPORTING_CCY": "USD", "GIRR_SPECIFIED_CCY_DISCRETION": True,
                                 "FX_SPECIFIED_PAIR_DISCRETION": True, "FX_CURVATURE_DIVISOR": False,
-                                "FX_CURVATURE_DIVISOR_ALL": False, "MARKET_RISK_MULTIPLIER": 1}
+                                "FX_CURVATURE_DIVISOR_ALL": False, "MARKET_RISK_MULTIPLIER": 1,
+                                "COM_SPOT_TENOR": "CRR", "OFFSHORE_CCY_MAP": True}
     assert ref.parameter_findings(result) == ("AS DELIVERED", [])
     assert parameter_warnings(result) == [] and log_rows(result, "ERROR") == []
     summary = {r[0]: r[1] for r in sheet_rows(result, "Out_Summary")}

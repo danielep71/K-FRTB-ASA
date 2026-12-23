@@ -72,6 +72,10 @@ class Params:
     fx_curv_divisor_on: bool = False
     fx_curv_divisor_all_on: bool = False
     market_risk_multiplier: float = 1.0  # SETTINGS, MARKET_RISK_MULTIPLIER (Article 495v)
+    # SETTINGS, COM_SPOT_TENOR (#669): CRR puts a commodity tenor of 0 on SPOT_VERTEX, MAR keeps it at 0
+    com_spot_tenor: str = "CRR"
+    # SETTINGS, OFFSHORE_CCY_MAP (#669): the currency rows of CURRENCY_MAP apply only while it is on
+    offshore_ccy_map: bool = True
     currencies: set[str] = field(default_factory=set)  # CURRENCIES: the GIRR and FX buckets a run accepts (#532)
     # CURRENCY_MAP (#640): a code a GIRR or FX bucket may name, read as a currency or given to a commodity bucket
     currency_map: dict[str, str] = field(default_factory=dict)
@@ -306,6 +310,8 @@ def mapped_bucket(p: Params, rc: str, b: str) -> str | None:
         return b
     if b in p.currency_map_com:
         return None
+    if not p.offshore_ccy_map:
+        return b  # OFFSHORE_CCY_MAP off: the code is a currency of its own (#669)
     return p.currency_map.get(b, b)
 
 
@@ -314,6 +320,8 @@ def mapped_codes(p: Params, inputs: dict[str, Any]) -> dict[str, tuple[str, int,
     order the rows name them, the currency, the rows that name it, their sheets and whether a GIRR
     row names it."""
     out: dict[str, list[Any]] = {}
+    if not p.offshore_ccy_map:
+        return {}
     for sheet, key in (("In_Delta", "delta"), ("In_Vega", "vega"), ("In_Curvature", "curvature")):
         for r in inputs.get(key, []):
             rc, b = _text(r[1]), _label(r[2])
@@ -336,6 +344,11 @@ def params_from_workbook(wb) -> Params:
     p.fx_curv_divisor_on = _bool(s.get("FX_CURVATURE_DIVISOR"))
     p.fx_curv_divisor_all_on = _bool(s.get("FX_CURVATURE_DIVISOR_ALL"))
     p.market_risk_multiplier = float(s["MARKET_RISK_MULTIPLIER"])
+    # A workbook built before #669 has neither switch, and a blank value is the default
+    p.com_spot_tenor = _text(s.get("COM_SPOT_TENOR")) or "CRR"
+    if p.com_spot_tenor not in ("CRR", "MAR"):
+        raise ValueError("[SETTINGS] (Control): COM_SPOT_TENOR must be CRR or MAR")
+    p.offshore_ccy_map = _blank(s.get("OFFSHORE_CCY_MAP")) or _bool(s.get("OFFSHORE_CCY_MAP"))
 
     t = _tables(wb["P_General"])
     kv = _kv(t, "CORR_SCENARIOS")
@@ -522,7 +535,10 @@ def xccy_base_admitted(p: Params, q: str) -> bool:
 
 def com_tenor(p: Params, t: float) -> float:
     """Tenor of a commodity delta sensitivity: a tenor of 0 (spot) takes the vertex
-    SPOT_VERTEX names, since CRR Article 325p(2) has no 0-year vertex; 0 keeps it."""
+    SPOT_VERTEX names, since CRR Article 325p(2) has no 0-year vertex; 0 keeps it. Under the
+    MAR treatment of COM_SPOT_TENOR it stays at 0, the first vertex of MAR21.13 (#669)."""
+    if p.com_spot_tenor == "MAR":
+        return t
     spot = p.com.get("SPOT_VERTEX", 0.0)
     return spot if t == 0.0 and spot else t
 
@@ -615,7 +631,7 @@ def _delta_rows(  # noqa: C901 -- follows the CRR steps in order, to be read aga
             t = 0.0
         elif rc == "COM":
             t = com_tenor(p, t)
-            if not _in(t, p.vertices["COM_TENORS"]):
+            if not (_in(t, p.vertices["COM_TENORS"]) or (t == 0.0 and p.com_spot_tenor == "MAR")):
                 continue
         elif rc == "FX":
             if sub:

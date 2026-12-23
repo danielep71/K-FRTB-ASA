@@ -50,7 +50,7 @@ None of its 10 procedures reaches a worksheet.
 
 ### CORE_Params
 
-None of its 100 procedures reaches a worksheet.
+None of its 103 procedures reaches a worksheet.
 
 ### CORE_RRAO
 

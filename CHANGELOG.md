@@ -7,6 +7,12 @@ Unreleased describe integrated work, not a published version.
 
 ### Added
 
+- Two settings of treatment on `Control` (#669). `COM_SPOT_TENOR`, `CRR` by default, puts a
+  commodity delta sensitivity with a tenor of 0 on `SPOT_VERTEX`, or keeps it at 0 with `MAR`, as
+  MAR21.13 does. `OFFSHORE_CCY_MAP`, `TRUE` by default, reads an offshore code of `CURRENCY_MAP`,
+  such as `CNH`, as its currency, or as a currency of its own with `FALSE`. The log names the
+  treatments of each run (`RUN-TREATMENT`), and `Out_Summary` shows them. A workbook built before
+  reads the defaults, which keep the earlier results.
 - **Clear CSV import** on the ribbon and a **Clear import** button on each `Import_` sheet. After a
   confirmation with Cancel as the default, the first empties every `Import_` sheet and the second
   the sheet it is on, which goes back to `EMPTY`; the input sheets, the outputs and the
