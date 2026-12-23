@@ -101,11 +101,16 @@ class ValidationCoverageTest(unittest.TestCase):
         self.assertIn(f"{name}: no test tests/test_reference.py::test_that_does_not_exist", errors)
         self.assertIn(f"{name}: no reference function no_such_function", errors)
 
-    def test_only_the_two_external_implementations_are_independent_evidence_today(self) -> None:
+    def test_the_independent_evidence_today_is_two_implementations_and_the_eba_portfolios(self) -> None:
         recorded = [s["id"] for s in self.matrix["sources"] if s["independent"] and not s["planned"]]
-        self.assertEqual(recorded, ["impl-a", "impl-b"])
+        self.assertEqual(recorded, ["impl-a", "impl-b", "official"])
         mine = [s["id"] for s in self.matrix["sources"] if not s["independent"]]
         self.assertEqual(mine, list(coverage.DERIVED))
+
+    def test_a_benchmarking_distribution_never_covers_a_requirement(self) -> None:
+        # #657: the banks' results are a range, not an expected value, so the most they give is partial
+        statuses = {row["official"][0] for row in self.matrix["rows"].values()}
+        self.assertNotIn(coverage.COVERED, statuses)
 
 
 if __name__ == "__main__":
