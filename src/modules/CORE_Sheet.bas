@@ -69,7 +69,7 @@ Option Private Module
 '   the host (mUiOnlyRefused, mHostRead, mHostKnowsMode).
 '
 ' UPDATED
-'   2026-12-13
+'   2026-12-23
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1218,7 +1218,7 @@ Private Sub SetProtection(ByVal turnOn As Boolean)
 '   Daniele Penza
 '
 ' UPDATED
-'   2026-11-27
+'   2026-12-23
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1317,7 +1317,7 @@ Private Sub SetProtection(ByVal turnOn As Boolean)
         End If
     'Raise one error for everything that refused
         If ErrorText <> vbNullString Then
-            Err.Raise vbObjectError + ERR_APP, "CORE_Sheet", ErrorText & _
+            Err.Raise vbObjectError + ERR_APP, PROC_NAME, ErrorText & _
                 "Remove it (Review > Unprotect Sheet or Protect Workbook) and run again: the workbook itself needs no password."
         End If
     'Release the object reference
