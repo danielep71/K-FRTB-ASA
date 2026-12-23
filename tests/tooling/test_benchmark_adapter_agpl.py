@@ -50,6 +50,7 @@ VEGA = [
     ["V1", "GIRR", "EUR", "", "", "1.0", "5.0", "400000.0"],
     ["V2", "FX", "GBP", "GBP", "", "0.5", "", "-80000.0"],
     ["V3", "EQ", "8", "EQ_A", "", "3.0", "", "5000.0"],
+    ["V4", "COM", "3", "POWER_DE", "", "1.0", "", "7000.0"],
 ]
 CURVATURE = [
     ["id", "risk_class", "bucket", "qualifier", "sub_type", "cvr_up", "cvr_down",
@@ -200,8 +201,10 @@ class AgplAdapterTest(unittest.TestCase):
         self.assertEqual((self.by_id["D5"]["Bucket"], self.by_id["D5"]["SubBucket"]), ("10", "b"))
         self.assertEqual((self.by_id["D9"]["Bucket"], self.by_id["D9"]["SubBucket"]), ("3", ""))
         self.assertEqual((self.by_id["D10"]["Bucket"], self.by_id["D10"]["SubBucket"]), ("3", "a"))
-        self.assertEqual(self.info["buckets"]["COM|3"], ["3", "3A"])
-        self.assertEqual(self.info["buckets"]["CSR_NS|10"], ["10A", "10B"])
+        self.assertEqual(self.info["buckets"]["MS_CMDelta|3"], ["3", "3A"])
+        self.assertEqual(self.info["buckets"]["MS_CRDelta|10"], ["10A", "10B"])
+        # each measure keeps its own: the commodity vega row is in bucket 3 alone
+        self.assertEqual(self.info["buckets"]["MS_CMVega|3"], ["3"])
 
     def test_other_classes_use_the_values_its_code_accepts(self) -> None:
         self.assertEqual((self.by_id["D4"]["CreditName"], self.by_id["D4"]["CurveType"],
@@ -282,15 +285,18 @@ class AgplAdapterTest(unittest.TestCase):
         erm = adapter.erm2(adapter.read_params(self.case), "EUR")
         self.assertEqual(erm, {"girr_currencies": ["DKK"], "girr_gamma": 0.8,
                                "fx_weights": {"DKK": 0.0225}})
-        self.assertEqual(adapter.erm2(adapter.read_params(self.case), "USD")["fx_weights"], {})
+        # the GIRR γ with the euro holds whatever the reporting currency; FX follows it
+        self.assertEqual(adapter.erm2(adapter.read_params(self.case), "USD"),
+                         {"girr_currencies": ["DKK"], "girr_gamma": 0.8, "fx_weights": {}})
 
     # -- the results -----------------------------------------------------------
 
     def test_results_go_back_to_the_case_buckets(self) -> None:
-        held = {"COM|3": ["3", "3A", "3B"], "CSR_NS|1": ["1"]}
-        self.assertEqual(adapter.case_bucket("COM", "3", held, "EUR"), "3+3A+3B")
-        self.assertEqual(adapter.case_bucket("CSR_NS", "1", held, "EUR"), "1")
-        self.assertEqual(adapter.case_bucket("FX", "GBPEUR", held, "EUR"), "GBP")
+        held = {"MS_CMDelta|3": ["3", "3A", "3B"], "MS_CMVega|3": ["3"], "MS_CRDelta|1": ["1"]}
+        self.assertEqual(adapter.case_bucket("COM", "DELTA", "3", held, "EUR"), "3+3A+3B")
+        self.assertEqual(adapter.case_bucket("COM", "VEGA", "3", held, "EUR"), "3")
+        self.assertEqual(adapter.case_bucket("CSR_NS", "DELTA", "1", held, "EUR"), "1")
+        self.assertEqual(adapter.case_bucket("FX", "VEGA", "GBPEUR", held, "EUR"), "GBP")
 
     def test_results_are_read_by_the_comparison_without_change(self) -> None:
         capitals = [{"RiskClass": "MS_CMDelta", "Correlation": name, "Capital": 10.0 + i}
@@ -299,7 +305,7 @@ class AgplAdapterTest(unittest.TestCase):
                    {"Bucket": "3", "Correlation": "Low", "Kb": 3.0, "Sb": -2.0,
                     "Direction": "Down"}]
         rows = adapter.sbm_results("COM", "DELTA", capitals, buckets, {"3": 2},
-                                   {"COM|3": ["3", "3A"]}, "EUR")
+                                   {"MS_CMDelta|3": ["3", "3A"]}, "EUR")
         obligors = [{"Bucket": "Corporate", "Name": "A", "Rating": "CQS2", "NetJTDLong": 5.0,
                      "NetJTDShort": 0.0, "RiskWeight": 0.03},
                     {"Bucket": "Corporate", "Name": "A", "Rating": "CQS3", "NetJTDLong": 0.0,

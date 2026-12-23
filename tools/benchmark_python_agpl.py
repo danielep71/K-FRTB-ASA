@@ -218,14 +218,14 @@ class Translation:
     def __init__(self) -> None:
         self.tables: dict[str, list[dict[str, object]]] = {}
         self.not_carried: list[str] = []
-        # (case risk class, their bucket) -> the case buckets it holds
+        # (their table, their bucket) -> the case buckets it holds, per risk class and measure
         self.buckets: dict[tuple[str, str], set[str]] = {}
 
     def add(self, table: str, row: dict[str, object], case_class: str = "",
             case_bucket: str = "") -> None:
         self.tables.setdefault(table, []).append(row)
         if case_class:
-            key = (case_class, str(row["Bucket"]))
+            key = (table, str(row["Bucket"]))
             self.buckets.setdefault(key, set()).add(case_bucket)
 
     def skip(self, row_id: str, reason: str) -> None:
@@ -490,11 +490,14 @@ def csr_gamma(params: Mapping[str, Mapping[str, str]]) -> dict[str, dict[str, fl
 
 
 def erm2(params: Mapping[str, Mapping[str, str]], reporting_ccy: str) -> dict[str, Any]:
-    """My ERM II currencies: the GIRR γ with the euro (Article 325ag(2)) and the FX weights
-    (Article 325av(2) and (3)) of the pairs with the reporting currency."""
-    girr = {key.split("|")[0]: float(value)
-            for key, value in params.get("girr_gamma_pairs", {}).items()
-            if key.split("|")[1] == reporting_ccy}
+    """My ERM II currencies: the GIRR γ with the euro (Article 325ag(2)), which holds between
+    bucket currencies whatever the reporting currency, and the FX weights (Article 325av(2) and
+    (3)) of the pairs with the reporting currency."""
+    girr = {}
+    for key, value in params.get("girr_gamma_pairs", {}).items():
+        first, second = key.split("|")
+        if "EUR" in (first, second) and first != second:
+            girr[second if first == "EUR" else first] = float(value)
     pairs = params.get("fx_rw_pairs", {})
     fx = {key.split("|")[0]: float(pairs[f"{key[:-2]}.1"]) for key, value in pairs.items()
           if key.endswith(".0") and value == "RW" and key[:-2].split("|")[1] == reporting_ccy}
@@ -521,11 +524,12 @@ def _row(level: str, measure: str, value: Any, **keys: object) -> dict[str, obje
     return row
 
 
-def case_bucket(case_class: str, bucket: str, held: Mapping[str, Sequence[str]],
-                reporting_ccy: str) -> str:
-    """The case's name for one of its buckets: the one case bucket it holds, or all of them
-    joined with + when it holds several (its sub-buckets)."""
-    names = held.get(f"{case_class}|{bucket}")
+def case_bucket(case_class: str, component: str, bucket: str,
+                held: Mapping[str, Sequence[str]], reporting_ccy: str) -> str:
+    """The case's name for one of its buckets in one measure: the one case bucket it holds,
+    or all of them joined with + when it holds several (its sub-buckets)."""
+    table = f"{SBM_CLASS[case_class]}{MEASURE[component]}"
+    names = held.get(f"{table}|{bucket}")
     if names:
         return "+".join(sorted(names, key=lambda name: (len(name), name)))
     if case_class == "FX" and bucket.endswith(reporting_ccy) and len(bucket) > len(reporting_ccy):
@@ -541,7 +545,7 @@ def sbm_results(case_class: str, component: str, capitals: Sequence[Mapping[str,
                  component=component, scenario=SCENARIO_BACK[item["Correlation"]])
             for item in capitals]
     for item in buckets:
-        bucket = case_bucket(case_class, str(item["Bucket"]), held, reporting_ccy)
+        bucket = case_bucket(case_class, component, str(item["Bucket"]), held, reporting_ccy)
         direction = item.get("Direction")
         keys: dict[str, object] = {"risk_class": case_class, "component": component,
                                    "scenario": SCENARIO_BACK[item["Correlation"]],
