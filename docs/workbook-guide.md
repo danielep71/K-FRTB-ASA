@@ -360,8 +360,11 @@ The workbook opens on `Cover` ([cover](#cover)); `Home` lists every sheet once w
 link to it. On every sheet but `Cover`, column A (18 wide, black) holds a bar of dark
 entries. START, with Cover and Home, sits at the top, in the rows that stay in view when you
 scroll; below them come INPUTS, CSV IMPORT, PARAMETERS, OUTPUTS and TESTS & REFERENCE.
-On a staging sheet, which keeps its first eleven rows in view, they start below
-them. A
+Excel cannot fix a shape to the window, and a shape across the line of the frozen
+rows would be cut in two when the sheet scrolls, so these sections start below the
+frozen rows of the sheet that keeps the most in view (a staging sheet, eleven rows),
+at the same height on every sheet: the bar does not move when you change sheet
+(`M_Setup.FirstScrollingRow`, #674). A
 grey triangle at the left of B1 hides the bar (it points left) and, with the bar
 hidden, shows it again (it points right); the **Navigation bar** button of the
 ribbon does the same. A strip at the left of each entry has the color of the

@@ -47,6 +47,7 @@ Option Explicit
 '   template.
 '   AddNavigationBars: add the bar of links in column A of every sheet but Cover; Excel
 '   only, because the bar is made of shapes (#347).
+'   FirstScrollingRow: the first row below the frozen rows of a sheet (#674).
 '   ActivateFirstSheet: activate Cover, or Home in a workbook built before it (#611).
 '   ResetParameters, RestoreParameters: rewrite the P_* sheets and the settings of Control
 '   with the delivered values; RestoreParameters returns a note for the person.
@@ -75,7 +76,7 @@ Option Explicit
 '   them against the regulation that applies to you before relying on any result.
 '
 ' UPDATED
-'   2026-12-21
+'   2026-12-23
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -2681,6 +2682,73 @@ Private Sub RemoveButtons(ByVal ws As Object)
 
 End Sub
 
+Public Function FirstScrollingRow(ByVal sheetName As String) As Long
+
+'
+'-------------------------------------------------------------------------------
+'                 RETURN THE FIRST ROW OF A SHEET THAT SCROLLS
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the first row below the frozen rows of a managed sheet, or 0 for Cover, which
+'   has no panes.
+'
+' WHY THIS EXISTS
+'   ApplyWindowSettings freezes the rows above it, and the navigation bar starts its lower
+'   part below the deepest of them on every sheet (#674); one rule serves both.
+'
+' INPUTS
+'   sheetName
+'     Name of the sheet
+'
+' RETURNS
+'   0 for Cover; LAYOUT_FIRST_DATA_ROW for the In_*, Out_* sheets, Log and Results;
+'   STAGING_FIRST_DATA_ROW for the Import_* sheets; LAYOUT_HEADER_ROW + 2 for Control,
+'   Test_Expected and the P_* sheets; 4 for any other sheet.
+'
+' BEHAVIOR
+'   Reads the kind of sheet from its name, as ApplyWindowSettings freezes it.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   SH_COVER, SH_LOG, SH_RESULTS, SH_CONTROL, SH_TEST, STAGING_PREFIX, LAYOUT_FIRST_DATA_ROW,
+'   STAGING_FIRST_DATA_ROW, LAYOUT_HEADER_ROW (CORE_Config).
+'
+' NOTES
+'   TEST_Acceptance.CheckNavigation reads it to check the bar against the frozen rows.
+'
+' AUTHOR
+'   Daniele Penza
+'
+' UPDATED
+'   2026-12-23
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Setup.FirstScrollingRow"
+
+'-------------------------------------------------------------------------------
+' RETURN VALUE
+'-------------------------------------------------------------------------------
+    'Choose the row by the kind of sheet
+        If sheetName = SH_COVER Then
+            FirstScrollingRow = 0
+        ElseIf Left$(sheetName, 3) = "In_" Or Left$(sheetName, 4) = "Out_" Or sheetName = SH_LOG Or _
+            sheetName = SH_RESULTS Then
+            FirstScrollingRow = LAYOUT_FIRST_DATA_ROW
+        ElseIf Left$(sheetName, Len(STAGING_PREFIX)) = STAGING_PREFIX Then
+            FirstScrollingRow = STAGING_FIRST_DATA_ROW
+        ElseIf sheetName = SH_CONTROL Or sheetName = SH_TEST Or Left$(sheetName, 2) = "P_" Then
+            FirstScrollingRow = LAYOUT_HEADER_ROW + 2
+        Else
+            FirstScrollingRow = 4
+        End If
+
+End Function
+
 Private Sub ApplyWindowSettings()
 
 '
@@ -2717,7 +2785,7 @@ Private Sub ApplyWindowSettings()
 '   Errors are ignored (On Error Resume Next).
 '
 ' DEPENDENCIES
-'   ActiveWindow of the Excel application; ManagedSheets (CORE_Config).
+'   ActiveWindow of the Excel application; FirstScrollingRow; ManagedSheets (CORE_Config).
 '
 ' NOTES
 '   None
@@ -2726,7 +2794,7 @@ Private Sub ApplyWindowSettings()
 '   Daniele Penza
 '
 ' UPDATED
-'   2026-12-19
+'   2026-12-23
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -2737,6 +2805,7 @@ Private Sub ApplyWindowSettings()
     Dim SheetNames              As Variant      'Names of the managed sheets
     Dim Index                   As Long         'Loop counter
     Dim CurrentSheet            As Object       'Sheet being set up
+    Dim FirstRow                As Long         'First row that scrolls, or 0 for no panes
 
 '-------------------------------------------------------------------------------
 ' PREPARE
@@ -2756,24 +2825,11 @@ Private Sub ApplyWindowSettings()
             Application.ActiveWindow.DisplayGridlines = False
             Application.ActiveWindow.FreezePanes = False
             Application.ActiveWindow.DisplayHeadings = (CurrentSheet.Name <> SH_COVER)
-            If CurrentSheet.Name = SH_COVER Then
-                'No panes: the cover has no table to keep in view
-            ElseIf Left$(CurrentSheet.Name, 3) = "In_" Or Left$(CurrentSheet.Name, 4) = "Out_" Or _
-                CurrentSheet.Name = SH_LOG Then
-                CurrentSheet.Cells(LAYOUT_FIRST_DATA_ROW, LAYOUT_FIRST_COL).Select
-                Application.ActiveWindow.FreezePanes = True
-            ElseIf CurrentSheet.Name = SH_RESULTS Then
-                CurrentSheet.Cells(LAYOUT_FIRST_DATA_ROW, LAYOUT_FIRST_COL).Select
-                Application.ActiveWindow.FreezePanes = True
-            ElseIf Left$(CurrentSheet.Name, Len(STAGING_PREFIX)) = STAGING_PREFIX Then
-                CurrentSheet.Cells(STAGING_FIRST_DATA_ROW, LAYOUT_FIRST_COL).Select
-                Application.ActiveWindow.FreezePanes = True
-            ElseIf CurrentSheet.Name = SH_CONTROL Or CurrentSheet.Name = SH_TEST Or _
-                Left$(CurrentSheet.Name, 2) = "P_" Then
-                CurrentSheet.Cells(LAYOUT_HEADER_ROW + 2, LAYOUT_FIRST_COL).Select
-                Application.ActiveWindow.FreezePanes = True
-            Else
-                CurrentSheet.Cells(4, LAYOUT_FIRST_COL).Select
+            'Freeze the rows above the first row that scrolls; the cover has no table to keep
+            'in view, and no panes
+            FirstRow = FirstScrollingRow(CurrentSheet.Name)
+            If FirstRow > 0 Then
+                CurrentSheet.Cells(FirstRow, LAYOUT_FIRST_COL).Select
                 Application.ActiveWindow.FreezePanes = True
             End If
             CurrentSheet.Cells(1, 1).Select
@@ -4280,17 +4336,20 @@ Public Sub AddNavigationBars()
 '   Nothing
 '
 ' BEHAVIOR
-'   Opens a write window and turns alerts off. Adds the bar to each managed sheet that
-'   exists, except Cover, which has no bar (#611), activates the first sheet, turns alerts
-'   on and closes the write window.
+'   Opens a write window and turns alerts off. Finds where the lower part of every bar
+'   starts: the lowest top, in points, of the row below the first row that scrolls among
+'   the managed sheets that exist, so that it starts at the same height on every sheet and
+'   below the frozen rows of each (#674). Adds the bar to each managed sheet that exists,
+'   except Cover, which has no bar (#611), activates the first sheet, turns alerts on and
+'   closes the write window.
 '
 ' ERROR POLICY
 '   No handler: an error leaves the procedure before alerts are turned on and the write
 '   window is closed.
 '
 ' DEPENDENCIES
-'   BeginWrite, EndWrite, GetSheet, SheetExists (CORE_Sheet); SetAlerts, AddNavigationBar,
-'   ActivateFirstSheet.
+'   BeginWrite, EndWrite, GetSheet, SheetExists (CORE_Sheet); SetAlerts, FirstScrollingRow,
+'   AddNavigationBar, ActivateFirstSheet.
 '
 ' NOTES
 '   Excel only. tools/Build-Workbook.ps1 runs it after FinishWorkbook.
@@ -4299,7 +4358,7 @@ Public Sub AddNavigationBars()
 '   Daniele Penza
 '
 ' UPDATED
-'   2026-12-19
+'   2026-12-23
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -4309,6 +4368,8 @@ Public Sub AddNavigationBars()
 
     Dim SheetNames              As Variant      'Names of the managed sheets
     Dim Index                   As Long         'Loop counter
+    Dim LowerTop                As Double       'Top of the lower part of every bar, in points
+    Dim SheetTop                As Double       'Top of the row below the frozen rows of a sheet
 
 '-------------------------------------------------------------------------------
 ' PREPARE
@@ -4321,11 +4382,19 @@ Public Sub AddNavigationBars()
 '-------------------------------------------------------------------------------
 ' ADD THE BARS
 '-------------------------------------------------------------------------------
-    'Add the bar to each managed sheet that exists, except the cover
+    'Start the lower part of every bar below the frozen rows of the sheet that freezes most
         SheetNames = ManagedSheets()
         For Index = LBound(SheetNames) To UBound(SheetNames)
             If CStr(SheetNames(Index)) <> SH_COVER And SheetExists(CStr(SheetNames(Index))) Then
-                AddNavigationBar GetSheet(CStr(SheetNames(Index)))
+                SheetTop = GetSheet(CStr(SheetNames(Index))).Cells( _
+                    FirstScrollingRow(CStr(SheetNames(Index))) + 1, 1).Top
+                If SheetTop > LowerTop Then LowerTop = SheetTop
+            End If
+        Next Index
+    'Add the bar to each managed sheet that exists, except the cover
+        For Index = LBound(SheetNames) To UBound(SheetNames)
+            If CStr(SheetNames(Index)) <> SH_COVER And SheetExists(CStr(SheetNames(Index))) Then
+                AddNavigationBar GetSheet(CStr(SheetNames(Index))), LowerTop
             End If
         Next Index
 
@@ -4343,8 +4412,9 @@ Public Sub AddNavigationBars()
 
 End Sub
 
-Private Sub AddNavigationBar(ByVal ws As Object)
-
+Private Sub AddNavigationBar( _
+    ByVal ws As Object, _
+    ByVal lowerTop As Double)
 '
 '-------------------------------------------------------------------------------
 '                       ADD THE NAVIGATION BAR OF A SHEET
@@ -4362,13 +4432,18 @@ Private Sub AddNavigationBar(ByVal ws As Object)
 '   ws
 '     Sheet that receives the bar
 '
+'   lowerTop
+'     Top of the other sections, in points: the same on every sheet, below the frozen rows
+'     of each (AddNavigationBars)
+'
 ' RETURNS
 '   Nothing
 '
 ' BEHAVIOR
 '   Removes the bar the sheet already has. Puts START, Cover and Home at the top of column A, in
-'   the rows that stay in view, then the other sections from below every frozen row (lower
-'   on a staging sheet, which freezes more rows), in the order of NavEntry. For each entry: adds a
+'   the rows that stay in view, then the other sections from lowerTop, so that they start at
+'   the same height on every sheet and no shape crosses a freeze line (#674), in the order of
+'   NavEntry. For each entry: adds a
 '   section heading when the section changes, adds the entry as a rectangle with its caption and,
 '   unless it is the current sheet, a hyperlink to cell A1 of that sheet, then adds the strip in its
 '   color. Then formats the headings, the entries and the lines of all of them through one
@@ -4395,7 +4470,7 @@ Private Sub AddNavigationBar(ByVal ws As Object)
 '   Daniele Penza
 '
 ' UPDATED
-'   2026-12-19
+'   2026-12-23
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -4445,14 +4520,8 @@ Private Sub AddNavigationBar(ByVal ws As Object)
     'Add one entry per sheet, with a heading where the section changes, and note the names
         For Position = 1 To NAV_COUNT
             EntryNumber = Position
-            'The other sections start below every frozen row
-            If Position = 3 Then
-                If Left$(ws.Name, Len(STAGING_PREFIX)) = STAGING_PREFIX Then
-                    BarTop = ws.Cells(STAGING_FIRST_DATA_ROW + 1, 1).Top
-                Else
-                    BarTop = ws.Cells(LAYOUT_FIRST_DATA_ROW + 1, 1).Top
-                End If
-            End If
+            'The other sections start at the same height on every sheet, below every frozen row
+            If Position = 3 Then BarTop = lowerTop
             Entry = NavEntry(EntryNumber)
             If CStr(Entry(0)) <> SectionName Then
                 SectionName = CStr(Entry(0))

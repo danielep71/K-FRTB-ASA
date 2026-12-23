@@ -47,6 +47,9 @@ Unreleased describe integrated work, not a published version.
 
 ### Changed
 
+- The sections of the navigation bar below Home start at the same height on every sheet, below
+  the frozen rows of the staging sheets, so the bar no longer moves when you change sheet and no
+  entry is cut by a freeze line (#674).
 - The Prototype checks job may take 45 minutes instead of 25: the whole suite, LibreOffice
   included, now takes about 25 minutes on the runner (#676).
 - `Cover` shows the entity and the classification of the file under its links, in `C42`, instead
