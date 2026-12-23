@@ -615,11 +615,15 @@ def run_engine(out_dir: Path, run: Mapping[str, Any], case_classes: Sequence[str
                "DRC_NONSEC": "DRC nonSec CapitalCharge", "RRAO": "RRAO Charge",
                "TOTAL_WITHOUT_MULTIPLIERS": "SA Charge"}
     values = _compute(dataset, list(summary.values()), [], [], calc)[0]
-    rows += [_row("summary", measure, values[name]) for measure, name in summary.items()]
-    scenarios = {scenario: float(values[f"SBM Charge {label}"])
-                 for scenario, label in SCENARIOS.items()}
-    rows.append({"level": "summary", "measure": "SBM_SCENARIO",
-                 "value": max(scenarios, key=lambda name: scenarios[name])})
+    # the engine gives no total when a class it sums has no rows (a case without DRC or RRAO):
+    # such a total is left out, so the comparison lists it as mine only rather than as 0
+    rows += [_row("summary", measure, values[name]) for measure, name in summary.items()
+             if values[name] is not None]
+    labels = {scenario: values[f"SBM Charge {label}"] for scenario, label in SCENARIOS.items()}
+    if all(value is not None for value in labels.values()):
+        scenarios = {scenario: float(value) for scenario, value in labels.items()}
+        rows.append({"level": "summary", "measure": "SBM_SCENARIO",
+                     "value": max(scenarios, key=lambda name: scenarios[name])})
     write_csv(out_dir / "results.csv", RESULT_COLUMNS, rows)
     return messages
 

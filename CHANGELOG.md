@@ -7,6 +7,11 @@ Unreleased describe integrated work, not a published version.
 
 ### Added
 
+- An analytical calculation of the delta charge written from the CRR text (`tests/analytical_delta.py`, #650)
+  and the [delta validation](docs/evidence/2026-12-23-validation-delta.md): the 30 delta cases of the suite
+  through it and the three external implementations, every difference classified; the coverage matrix
+  takes the analytical calculation and the third implementation as sources for the delta charge. It found
+  the krone √2 defect of #685.
 - A runner of the SBM validation portfolios of the EBA benchmarking ITS (`tools/eba_validation_portfolios.py`,
   #657) and its [record](docs/evidence/2026-12-23-validation-official-examples.md): every candidate
   official source with its version, reuse terms and decision; the 387 portfolios of Annex X run through
@@ -118,6 +123,9 @@ Unreleased describe integrated work, not a published version.
 
 ### Fixed
 
+- The adapter of the GPL implementation (`tools/benchmark_rust_gpl.py`) runs a case without DRC or RRAO
+  rows: the engine then gives no total, and the adapter leaves such a total out of its results instead
+  of stopping (#650).
 - A check of `TEST_Acceptance` that fails with an error reports the number and the description of
   that error. Its handler closed the write windows first, which cleared the error, so the line read
   `Error 0: ` (#668).

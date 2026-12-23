@@ -19,6 +19,8 @@ never copied from the VBA under test.
 | `frtb_reference.py` | Independent Python reference implementation of the prototype's scope |
 | `regulatory_defaults.py` | Regulatory parameters typed independently of `M_Setup` |
 | `test_reference.py` | Hand-calculated checks of the reference |
+| `analytical_delta.py` | An analytical calculation of the delta charge written from the CRR text, independent of `frtb_reference.py` (#650) |
+| `test_analytical_delta.py` | Hand-worked checks of the analytical calculation |
 | `test_vba_engine.py` | Headless LibreOffice runs of the VBA reconciled with the reference |
 | `test_benchmark_suite.py` | Every requirement of the coverage matrix has a suite case; every case exports and reconciles with the VBA engine in parallel LibreOffice sessions |
 | `test_tooling.py` | VBA lint and freshness of the embedded expected values |
