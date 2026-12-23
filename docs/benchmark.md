@@ -156,5 +156,6 @@ the workbook delivers under CRR3 (#647,
 from the CRR. The record classifies each difference as equal, different,
 absent or not comparable, and says whether a run can pass my value through
 the implementation's configuration, at run time or through the adapter, or
-only by a change to its code. A difference it lists belongs to the
-Parameters class in a later run.
+only by a change to its code. In a later run, a value it lists as different
+is a Parameters difference; a treatment one side does not have stays Scope,
+and a reading of mine or a rule of theirs keeps its own class.

@@ -79,7 +79,7 @@ Counts are elements; my values are the CRR3 defaults of the template, read on
 | Commodity weights, buckets 1 to 11 with 3a at 40% and 3b at 60% (Article 325as, Table 9) | Equal (13; 3a through its EU ETS weight) | Different: no bucket 3a; 60% for my 40%. No | Equal (13) |
 | Commodity correlations by bucket, tenor 99%, basis 99.9% (Article 325at) | Equal (15) | Equal (15) | Equal (15) |
 | EU ETS tenor divisor 99.1% (Delegated Regulation (EU) 2026/1221, Article 495r) | Equal | Absent. No | Absent. No |
-| Commodity γ, 75 pairs (Article 325au) | Equal (75) | Equal (75) | Equal (75) |
+| Commodity γ, 78 pairs (Article 325au) | Equal (75). Not comparable (3): 3a and 3b are inside its bucket 3, so 3, 3a and 3b are aggregated as one bucket, not with my γ of 20% (#488). No | Equal (75). Not comparable (3): no bucket 3a or 3b, all three go to bucket 3. No | Equal (75). Not comparable (3): 3a and 3b are sub-buckets of its bucket 3, which has one row in its γ matrix. No |
 | Commodity vertices without 0 years (Article 325p(2); decision O6) | Different: a 0-year vertex. No effect: my rows have no 0-year tenor | Not compared: one spot column | Different: a 0-year vertex. Configurable (`DeltaTenors`); no effect |
 | FX risk weight 15%, γ 60%, curvature divisor 1.5 (Articles 325av(1), 325aw and 325q(5) and (6)) | Equal (3) | Equal (3) | Different: no curvature divisor. No |
 | FX ERM II weight, DKK 2.25% (Article 325av(2) and (3)) | Absent: 15%. No | Equal; BGN and HRK at 5% too. Configurable (`fx_special_delta_weights_full`) | Equal; BGN at 5% too. Configurable (`ERMIICcys`) |
@@ -131,6 +131,13 @@ Counts are elements; my values are the CRR3 defaults of the template, read on
   parameter of mine. The one difference that is a reading is the γ between
   bucket 1 and the index buckets, my decision O3.
 - No value of mine is changed to match an external one.
-- The differences above are Parameters differences for #650 to #656. Where a
-  difference is configurable, a run can pass my value and look past it; the
-  adapters do it in a separate pull request, as #647 says.
+- In #650 to #656, a value listed here as different is a Parameters
+  difference. The other rows keep the classes of the
+  [benchmark](../benchmark.md): a treatment an implementation does not have
+  (the FX curvature divisor of C, the EU ETS divisor, the RRAO and SBM
+  multipliers, buckets 3a and 3b as separate buckets) is Scope; the γ between
+  bucket 1 and the index buckets is my Interpretation (decision O3); a rule
+  that departs from the text, as B's other-sector buckets and its bucket 25,
+  keeps the class #488 gave it.
+- Where a parameter difference is configurable, a run can pass my value and
+  look past it; the adapters do it in a separate pull request, as #647 says.
