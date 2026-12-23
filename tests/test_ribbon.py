@@ -320,12 +320,14 @@ def test_the_write_window_holds_screen_updating_off_and_gives_it_back_once():
 def test_the_bar_has_start_at_the_top_and_two_triangles_that_toggle_it():
     setup = SETUP.read_text(encoding="cp1252")
     bar = setup.split("Private Sub AddNavigationBar", 1)[1].split("End Sub", 1)[0]
-    # START, Cover and Home come first, in the rows that stay in view; the rest starts below every
-    # frozen row (#611)
+    # START, Cover and Home come first, in the rows that stay in view; the rest starts at the same
+    # height on every sheet, below the frozen rows of the sheet that freezes most (#611, #674)
     assert "BarTop = ws.Cells(1, 1).Top + 5" in bar
-    assert "If Position = 3 Then" in bar and "BarTop = ws.Cells(LAYOUT_FIRST_DATA_ROW + 1, 1).Top" in bar
-    # A staging sheet freezes more rows: its bar continues below them (#526)
-    assert "BarTop = ws.Cells(STAGING_FIRST_DATA_ROW + 1, 1).Top" in bar
+    assert "If Position = 3 Then BarTop = lowerTop" in bar
+    bars = setup.split("Public Sub AddNavigationBars", 1)[1].split("End Sub", 1)[0]
+    assert "FirstScrollingRow(CStr(SheetNames(Index))) + 1, 1).Top" in bars
+    assert "If SheetTop > LowerTop Then LowerTop = SheetTop" in bars
+    assert "AddNavigationBar GetSheet(CStr(SheetNames(Index))), LowerTop" in bars
     assert "For Position = 1 To NAV_COUNT" in bar
     # Two triangles in B1, turned left and right, that follow their cells and run the macro
     assert "ws.Shapes.AddShape(7," in bar and "ws.Cells(1, 2)" in bar
@@ -413,3 +415,15 @@ def test_the_bar_sets_each_common_property_once_per_sheet():
     assert ".Fill.ForeColor.RGB = COLOR_TITLE_BAR" in current and "COLOR_WHITE" in current
     # The current entry is drawn after the other entries, so their color does not cover it
     assert fmt.index("With ws.Shapes.Range(EntryNames)") < fmt.index('With ws.Shapes("Nav_Current")')
+
+
+def test_the_panes_and_the_bar_read_the_frozen_rows_from_one_rule():
+    """ApplyWindowSettings freezes the rows above FirstScrollingRow, which the bar reads too (#674)."""
+    setup = SETUP.read_text(encoding="cp1252")
+    panes = setup.split("Private Sub ApplyWindowSettings", 1)[1].split("End Sub", 1)[0]
+    assert "FirstRow = FirstScrollingRow(CurrentSheet.Name)" in panes
+    assert "CurrentSheet.Cells(FirstRow, LAYOUT_FIRST_COL).Select" in panes
+    rule = setup.split("Public Function FirstScrollingRow", 1)[1].split("End Function", 1)[0]
+    rows = re.findall(r"FirstScrollingRow = (\S.*)", rule)
+    assert [r.strip() for r in rows] == ["0", "LAYOUT_FIRST_DATA_ROW", "STAGING_FIRST_DATA_ROW",
+                                         "LAYOUT_HEADER_ROW + 2", "4"]
