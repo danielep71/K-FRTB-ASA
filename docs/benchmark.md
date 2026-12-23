@@ -147,3 +147,14 @@ has no transitional rule of Delegated Regulation (EU) 2026/1221, no FX
 curvature divisor and no total. It runs only in its own environment; its
 code, configuration and test data never enter this repository. Its
 parameters are reconciled with the CRR3 in #647 and its adapter is #648.
+
+### Parameters of the three implementations
+
+Each implementation's parameters are reconciled, value by value, with those
+the workbook delivers under CRR3 (#647,
+[record](evidence/2026-12-23-benchmark-parameters.md)). None of mine differs
+from the CRR. The record classifies each difference as equal, different,
+absent or not comparable, and says whether a run can pass my value through
+the implementation's configuration, at run time or through the adapter, or
+only by a change to its code. A difference it lists belongs to the
+Parameters class in a later run.
