@@ -7,6 +7,13 @@ Unreleased describe integrated work, not a published version.
 
 ### Added
 
+- An adapter for the third benchmark implementation, the AGPL-licensed Python project of #646
+  (`tools/benchmark_python_agpl.py`, #648): it writes the case in the implementation's documented
+  JSON format, runs its calculators in their own environment at the pinned commit and reads their
+  results back in the levels of the case, listing every row it cannot carry with the reason.
+  `--diagnostic` passes my CSR γ and ERM II currencies, the values #647 found configurable. Offline
+  tests on a synthetic case run in the repository gate; [benchmark](docs/benchmark.md) documents the
+  environment and the steps.
 - A reconciliation of the parameters of the three benchmark implementations with the CRR3
   parameters of the workbook ([record](docs/evidence/2026-12-23-benchmark-parameters.md), #647):
   every risk weight, correlation, bucket, specified currency and pair, vega, DRC, RRAO and

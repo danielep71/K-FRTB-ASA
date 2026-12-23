@@ -159,3 +159,53 @@ the implementation's configuration, at run time or through the adapter, or
 only by a change to its code. In a later run, a value it lists as different
 is a Parameters difference; a treatment one side does not have stays Scope,
 and a reading of mine or a rule of theirs keeps its own class.
+
+### The adapter of the third implementation
+
+`tools/benchmark_python_agpl.py` runs a case through the third
+implementation (#648). I wrote it from the implementation's documented input
+format and from reading its interfaces; it holds none of its code,
+configuration or data. It imports the implementation's modules, but only
+inside that environment, as the adapter of the Rust engine imports its
+engine: the implementation has no script that runs a portfolio of its own,
+so driving it only through files, the alternative the qualification record
+left open, would still need a runner that imports it. Its tests,
+`tests/tooling/test_benchmark_adapter_agpl.py`, use a synthetic case and run
+in the repository gate without the implementation.
+
+Create its environment outside this repository, at the commit of the
+[qualification record](evidence/2026-12-23-benchmark-agpl-qualification.md),
+and run the adapter with that environment's Python:
+
+```bash
+git clone <its repository> FRTB      # it finds its configuration through this folder name
+git -C FRTB checkout bdce773dc01868f61d8fdd65476c52193a2321e1
+python3.13 -m venv venv
+venv/bin/pip install -r FRTB/requirements.txt
+python3 tools/export_benchmark_case.py case
+venv/bin/python -s -E tools/benchmark_python_agpl.py case FRTB out [--diagnostic]
+python3 tools/compare_benchmark.py case out/results.csv
+```
+
+The adapter writes `out/inputs/case.json` in the implementation's format,
+loads it through the implementation's loader and runs its calculators under
+its EU configuration. It writes `out/results.csv` and `out/run.json`:
+- `not_carried`: every case row its input cannot carry, with the reason,
+  such as a tenor that is not one of its vertices or an RRAO category with a
+  multiplier of 0;
+- `checks`: the rows loaded against the rows written, any row left
+  without a risk weight, and any table whose run failed. A value the
+  implementation does not know either gets no weight without an error or
+  stops the run of its table; the other tables still run.
+
+`--diagnostic` passes, in the memory of the run only, the values #647 found
+configurable: my CSR γ between buckets and my ERM II currencies. Buckets 10A
+and 10B, and 3A and 3B, are the implementation's sub-buckets of one bucket;
+its result for such a bucket is named after the case buckets it holds, such
+as `3+3A+3B`. It has no SBM or overall total, so its summary holds only
+`DRC_NONSEC`, `DRC_SEC_NCTP`, `DRC_SEC_CTP` and `RRAO`.
+
+On December 23, 2026 the run on the sample case completed with Python 3.13
+and the packages of its requirements file. It translated every row: 95
+rows in 25 tables, none left out, and no check failed. Comparing its results
+is the work of #650 to #656.
