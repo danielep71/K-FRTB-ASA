@@ -3999,7 +3999,9 @@ Private Function CheckNavigation(ByRef detail As String) As String
 '   of buttons SheetButtons defines for it (none when it returns Empty), and requires a
 '   shape named btn_ plus the macro for each of them.
 '   Requires, on each sheet, the two triangles NAV_TOGGLE_HIDE and NAV_TOGGLE_SHOW, and the
-'   Home entry in the rows above the first scrolling row: START stays in view.
+'   Home entry in the rows above the first scrolling row: START stays in view. Requires the
+'   first section below Home, NAV_SECTION, at the same top on every sheet with a
+'   bar and not above the first row that scrolls on its sheet (#674).
 '   Cover has no bar (#611): it must have no hyperlink object, no marker and no triangle,
 '   and the toggle must leave its column A shown.
 '   Last, calls SetNavigationVisible with True to start from the shown bar, then with
@@ -4014,8 +4016,9 @@ Private Function CheckNavigation(ByRef detail As String) As String
 '   None. An error raised by the sheet calls is caught by RunCheck.
 '
 ' DEPENDENCIES
-'   ManagedSheets, GetSheet, ShapeExists, SheetButtons, SetNavigationVisible, SH_HOME,
-'   LAYOUT_NAV_WIDTH, LAYOUT_FIRST_DATA_ROW, LAYOUT_HEADER_ROW, NAV_TOGGLE_HIDE, NAV_TOGGLE_SHOW, mInExcel.
+'   ManagedSheets, GetSheet, ShapeExists, SheetButtons, SetNavigationVisible, FirstScrollingRow,
+'   SH_HOME, LAYOUT_NAV_WIDTH, LAYOUT_FIRST_DATA_ROW, LAYOUT_HEADER_ROW, NAV_TOGGLE_HIDE,
+'   NAV_TOGGLE_SHOW, NAV_SECTION, mInExcel.
 '
 ' NOTES
 '   None
@@ -4024,13 +4027,14 @@ Private Function CheckNavigation(ByRef detail As String) As String
 '   Daniele Penza
 '
 ' UPDATED
-'   2026-12-19
+'   2026-12-23
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
 ' DECLARE
 '-------------------------------------------------------------------------------
     Const PROC_NAME             As String = "TEST_Acceptance.CheckNavigation"
+    Const NAV_SECTION           As String = "NavSection_INPUTS"     'First section below Home
 
     Dim SheetNames              As Variant      'Names of the managed sheets
     Dim SheetIndex              As Long         'Position of the sheet being checked in the sheet names
@@ -4046,6 +4050,8 @@ Private Function CheckNavigation(ByRef detail As String) As String
     Dim ButtonShapes            As Long         'Shapes named btn_ on the sheet
     Dim ToggleStart             As Double       'Timer when a toggle started
     Dim ToggleSeconds           As Double       'Seconds the two toggles took, without the checks
+    Dim SectionTop              As Double       'Top of the first section below Home on the sheet
+    Dim LowerTop                As Double       'Top of that section on the first sheet with a bar
 
 '-------------------------------------------------------------------------------
 ' CHECK HOST
@@ -4063,6 +4069,7 @@ Private Function CheckNavigation(ByRef detail As String) As String
     'Read the managed sheets and count them
         SheetNames = ManagedSheets()
         SheetCount = UBound(SheetNames) - LBound(SheetNames) + 1
+        LowerTop = -1
 
 '-------------------------------------------------------------------------------
 ' CHECK BARS
@@ -4098,6 +4105,22 @@ Private Function CheckNavigation(ByRef detail As String) As String
             ElseIf ShapeExists(ManagedSheet, "Nav_" & SH_HOME) Then
                 If ManagedSheet.Shapes("Nav_" & SH_HOME).Top >= ManagedSheet.Cells(LAYOUT_FIRST_DATA_ROW + 1, 1).Top Then
                     Problems = Problems & ManagedSheet.Name & " has START below the rows that stay in view; "
+                End If
+            End If
+            'The sections below Home start at the same height on every sheet, below its frozen rows (#674)
+            If ManagedSheet.Name = SH_COVER Then
+                'No bar on the cover
+            ElseIf Not ShapeExists(ManagedSheet, NAV_SECTION) Then
+                Problems = Problems & ManagedSheet.Name & " has no " & NAV_SECTION & "; "
+            Else
+                SectionTop = ManagedSheet.Shapes(NAV_SECTION).Top
+                If LowerTop < 0 Then LowerTop = SectionTop
+                If Abs(SectionTop - LowerTop) > 0.5 Then
+                    Problems = Problems & ManagedSheet.Name & " starts the sections below Home at " & _
+                        Round(SectionTop, 2) & ", not " & Round(LowerTop, 2) & "; "
+                End If
+                If SectionTop < ManagedSheet.Cells(FirstScrollingRow(ManagedSheet.Name), 1).Top Then
+                    Problems = Problems & ManagedSheet.Name & " has a section above its first row that scrolls; "
                 End If
             End If
             For InnerIndex = LBound(SheetNames) To UBound(SheetNames)

@@ -41,6 +41,9 @@ Unreleased describe integrated work, not a published version.
 
 ### Changed
 
+- The sections of the navigation bar below Home start at the same height on every sheet, below
+  the frozen rows of the staging sheets, so the bar no longer moves when you change sheet and no
+  entry is cut by a freeze line (#674).
 - `Cover` shows the entity and the classification of the file under its links, in `C42`, instead
   of at the foot of the mosaic, where a laptop screen needed a scroll to show them. The button row
   of a sheet whose title bar is wider than a laptop screen, such as `Log`, now ends 720 points from
