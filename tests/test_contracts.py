@@ -439,12 +439,12 @@ DELIVERED_CODES = ("PARAM-MODIFIED", "PARAM-ADDED", "PARAM-REMOVED", "PARAM-TABL
 def test_a_table_that_breaks_a_rule_stops_the_run_with_its_message(parameter_runs, example):
     record = parameter_runs[example["name"]]
     message = STOPPED + example["message"]
-    # A rule checked once the parameters are loaded stops the run after the comparison with the
-    # delivered values, whose warnings stay on the Log (#534)
+    # A rule checked once the parameters are loaded stops the run after the line of the treatments
+    # (#669) and the comparison with the delivered values, whose warnings stay on the Log (#534)
     log = [line for line in record["log"] if line[5] not in DELIVERED_CODES]
     validation = [line for line in record["validation"] if line[5] not in DELIVERED_CODES]
-    assert [line[5] for line in log] == ["RUN-STARTED", "RUN-FAILED"]
-    assert log[1] == ("ERROR", "RunFRTB", message, None, None, "RUN-FAILED", None, "RUN")
+    assert [line[5] for line in log] in (["RUN-STARTED", "RUN-FAILED"], ["RUN-STARTED", "RUN-TREATMENT", "RUN-FAILED"])
+    assert log[-1] == ("ERROR", "RunFRTB", message, None, None, "RUN-FAILED", None, "RUN")
     # The outputs of the run before it do not stay behind
     note = DATA["empty"]["no_results"]
     assert record["outputs"] == {"Results": (DATA["empty"]["failed"] + example["message"], ""),
@@ -532,7 +532,12 @@ def test_out_summary_has_the_items_of_the_contract(lo_default_run):
     result = ref.run(ref.params_from_workbook(lo_default_run), ref.inputs_from_workbook(lo_default_run))
     assert list(result["summary"]) == [item["key"] for item in items
                                        if item["key"] not in ("ERRORS", "WARNINGS", "PARAMETERS", "LAST_RUN",
-                                                              "RESULT_STATUS", "REJECTED_ROWS")]
+                                                              "RESULT_STATUS", "REJECTED_ROWS", "COM_SPOT_TENOR",
+                                                              "OFFSHORE_CCY_MAP")]
+    # The treatments are those of the settings the reference reads (#669)
+    p = ref.params_from_workbook(lo_default_run)
+    assert (dict(row[:2] for row in rows)["COM_SPOT_TENOR"], dict(row[:2] for row in rows)["OFFSHORE_CCY_MAP"]) == \
+        (p.com_spot_tenor, "TRUE" if p.offshore_ccy_map else "FALSE")
     # The completeness of the results is that of the rows the reference leaves out (#640)
     assert {key: dict(row[:2] for row in rows)[key] for key in result["completeness"]} == result["completeness"]
     # The status of the parameters is that of the comparison with the delivered values (#534)

@@ -1179,6 +1179,9 @@ def modify_every_setting(wb):
     for key in ("GIRR_SPECIFIED_CCY_DISCRETION", "FX_SPECIFIED_PAIR_DISCRETION", "FX_CURVATURE_DIVISOR"):
         set_table_value(wb, "Control", "SETTINGS", key, 2, key != "FX_CURVATURE_DIVISOR")
     set_table_value(wb, "Control", "SETTINGS", "FX_CURVATURE_DIVISOR_ALL", 1, None)
+    # The two treatments of #669 the other way too
+    set_table_value(wb, "Control", "SETTINGS", "COM_SPOT_TENOR", 2, "MAR")
+    set_table_value(wb, "Control", "SETTINGS", "OFFSHORE_CCY_MAP", 2, False)
 
 
 def test_the_restore_writes_the_delivered_settings_and_keeps_the_reporting_currency(lo_default_path, tmp_path):
@@ -1189,7 +1192,8 @@ def test_the_restore_writes_the_delivered_settings_and_keeps_the_reporting_curre
                       macros=(restore, "M_Main.RunFRTB_Silent"), expected={restore: ""})
     assert settings(result) == {"REPORTING_CCY": "USD", "GIRR_SPECIFIED_CCY_DISCRETION": True,
                                 "FX_SPECIFIED_PAIR_DISCRETION": True, "FX_CURVATURE_DIVISOR": False,
-                                "FX_CURVATURE_DIVISOR_ALL": False, "MARKET_RISK_MULTIPLIER": 1}
+                                "FX_CURVATURE_DIVISOR_ALL": False, "MARKET_RISK_MULTIPLIER": 1,
+                                "COM_SPOT_TENOR": "CRR", "OFFSHORE_CCY_MAP": True}
     assert ref.parameter_findings(result) == ("AS DELIVERED", [])
     assert parameter_warnings(result) == [] and log_rows(result, "ERROR") == []
     summary = {r[0]: r[1] for r in sheet_rows(result, "Out_Summary")}

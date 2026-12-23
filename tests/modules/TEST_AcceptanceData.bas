@@ -726,6 +726,8 @@ Public Function AcceptanceValidation() As Collection
         Items.Add Array("Control", "D7", 7, 2, "Check the currency")
         Items.Add Array("Control", "D8", 3, 1, "Invalid flag")
         Items.Add Array("Control", "D12", 7, 1, "Invalid multiplier")
+        Items.Add Array("Control", "D13", 3, 1, "Invalid treatment")
+        Items.Add Array("Control", "D14", 3, 1, "Invalid flag")
         Items.Add Array("In_Delta", "D6", 3, 1, "Invalid risk class")
         Items.Add Array("In_Delta", "E6", 7, 1, "Invalid bucket")
         Items.Add Array("In_Delta", "G6", 7, 1, "Invalid sub-type")
@@ -910,7 +912,7 @@ Public Function AcceptanceKeyTables() As Collection
 ' BUILD THE DATA
 '-------------------------------------------------------------------------------
     'Add one entry per row of data
-        Items.Add Array("Control", 7, 13)
+        Items.Add Array("Control", 7, 15)
         Items.Add Array("P_General", 7, 9)
         Items.Add Array("P_General", 12, 13)
         Items.Add Array("P_General", 28, 32)
