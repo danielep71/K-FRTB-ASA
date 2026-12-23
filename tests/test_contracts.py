@@ -223,7 +223,7 @@ def test_engine_logs_each_example_row_with_its_rule_and_nothing_else(contract_ru
     levels = [line[0] for line in expected_lines(placed)]
     assert (summary["ERRORS"], summary["WARNINGS"]) == (levels.count("ERROR"), levels.count("WARN"))
     run_lines = [row[5] for row in log_rows(wb) if str(row[5]).startswith("RUN-")]
-    assert run_lines == ["RUN-STARTED", "RUN-FINISHED"]
+    assert run_lines == ["RUN-STARTED", "RUN-TREATMENT", "RUN-FINISHED"]
 
 
 def test_engine_and_reference_agree_on_the_example_rows(contract_run):
@@ -483,7 +483,7 @@ def test_the_examples_leave_the_default_workbook_as_it_was(parameter_runs, lo_de
                  for book in (wb, lo_default_run)]
         assert cells[0] == cells[1], name
     assert reconcile(wb) == []
-    assert [row[5] for row in log_rows(wb)] == ["RUN-STARTED", "RUN-FINISHED"]
+    assert [row[5] for row in log_rows(wb)] == ["RUN-STARTED", "RUN-TREATMENT", "RUN-FINISHED"]
     for name in ("Out_Summary", "Out_RiskClass", "Out_Buckets", "Out_DRC", "Out_DRC_SEC"):
         # The time of each run is its own (#611)
         rows = [[row for row in sheet_rows(book, name) if row[0] != "LAST_RUN"] for book in (wb, lo_default_run)]

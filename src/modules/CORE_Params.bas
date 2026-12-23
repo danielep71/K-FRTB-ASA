@@ -56,7 +56,7 @@ Option Private Module
 ' PUBLIC SURFACE
 '   LoadAllParameters; ParameterTableNames, DeliveredTableNames;
 '   CompareDeliveredParameters, ParametersStatus; ReportingCcy, FxCurvatureDivisor,
-'   MarketRiskMultiplier,
+'   MarketRiskMultiplier, ComSpotTenor, OffshoreCcyMapOn, TreatmentNote (#669),
 '   ScenarioCorrelation, SbmMultiplier, VegaAlpha, VegaRiskWeight; MappedCurrency,
 '   MappedCommodityBucket; IsValid* vertex and
 '   bucket checks, IsOtherBucket, IsAddedBucket; *RiskWeight; correlation accessors; BucketGamma; Drc*,
@@ -69,7 +69,7 @@ Option Private Module
 '   source, and M_Setup only writes their defaults.
 '
 ' UPDATED
-'   2026-12-21
+'   2026-12-23
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -94,6 +94,8 @@ Option Private Module
     Private mFxCurvDivisorOn    As Boolean  'True when the FX curvature divisor applies to options not referencing the reporting currency
     Private mFxCurvDivisorAllOn As Boolean  'True when the FX curvature divisor applies to all FX instruments
     Private mMarketRiskMult     As Double   'Multiplier of the total requirement (MARKET_RISK_MULTIPLIER)
+    Private mComSpotTenor       As String   'Treatment of a commodity tenor of 0: COM_SPOT_CRR or COM_SPOT_MAR (COM_SPOT_TENOR)
+    Private mOffshoreCcyMapOn   As Boolean  'True when the currency rows of CURRENCY_MAP apply (OFFSHORE_CCY_MAP)
 
     'General
     Private mHighMult       As Double       'Multiplier of the high correlation scenario
@@ -1380,7 +1382,8 @@ Private Sub LoadSettings(ByRef tables As Variant)
 '-------------------------------------------------------------------------------
 ' PURPOSE
 '   Reads the run settings of the Control sheet: the reporting currency, the discretion
-'   switches and the multiplier of the total requirement.
+'   switches, the multiplier of the total requirement and the two switches of treatment
+'   (#669).
 '
 ' WHY THIS EXISTS
 '   The reporting currency and the switches decide how the specified-currency and
@@ -1401,26 +1404,31 @@ Private Sub LoadSettings(ByRef tables As Variant)
 '       and FX_CURVATURE_DIVISOR_ALL, each False when the key is absent or its value is
 '       blank
 '     - MARKET_RISK_MULTIPLIER, a required number greater than zero
+'     - COM_SPOT_TENOR in upper case, CRR when the key is absent or its value is blank
+'     - OFFSHORE_CCY_MAP, True when the key is absent or its value is blank
 '
 ' ERROR POLICY
-'   Raises vbObjectError + ERR_APP when REPORTING_CCY has a row and a blank value, or
-'   MARKET_RISK_MULTIPLIER is zero or negative. ParameterKeyValues raises when the SETTINGS
-'   table is missing, KVBool when a switch is neither blank nor a flag, and KVNumber when
-'   MARKET_RISK_MULTIPLIER is missing, blank or not a number.
+'   Raises vbObjectError + ERR_APP when REPORTING_CCY has a row and a blank value,
+'   MARKET_RISK_MULTIPLIER is zero or negative, or COM_SPOT_TENOR is neither CRR nor MAR.
+'   ParameterKeyValues raises when the SETTINGS table is missing, KVBool when a switch is
+'   neither blank nor a flag, and KVNumber when MARKET_RISK_MULTIPLIER is missing, blank or
+'   not a number.
 '
 ' DEPENDENCIES
-'   ParameterKeyValues, KVText, KVBool, KVNumber (CORE_Util); SH_CONTROL, ERR_APP
-'   (CORE_Config).
+'   ParameterKeyValues, KVText, KVBool, KVNumber (CORE_Util); SH_CONTROL, ERR_APP,
+'   COM_SPOT_CRR, COM_SPOT_MAR (CORE_Config).
 '
 ' NOTES
-'   MARKET_RISK_MULTIPLIER is 1 unless the institution applies the multiplier of Article
-'   495v of Delegated Regulation (EU) 2026/1221, which it calibrates outside the workbook.
+'   A workbook built before #669 has neither switch: the run reads their defaults, which
+'   keep the treatment of the earlier releases. MARKET_RISK_MULTIPLIER is 1 unless the
+'   institution applies the multiplier of Article 495v of Delegated Regulation (EU)
+'   2026/1221, which it calibrates outside the workbook.
 '
 ' AUTHOR
 '   Daniele Penza
 '
 ' UPDATED
-'   2026-12-13
+'   2026-12-23
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -1452,6 +1460,15 @@ Private Sub LoadSettings(ByRef tables As Variant)
             Err.Raise vbObjectError + ERR_APP, "LoadSettings", _
                 "[SETTINGS] (" & SH_CONTROL & "): MARKET_RISK_MULTIPLIER must be greater than zero"
         End If
+    'Store the treatment of a commodity tenor of 0 and reject any other value (#669)
+        mComSpotTenor = UCase$(KVText(KeyValues, "COM_SPOT_TENOR", COM_SPOT_CRR))
+        If mComSpotTenor = vbNullString Then mComSpotTenor = COM_SPOT_CRR
+        If mComSpotTenor <> COM_SPOT_CRR And mComSpotTenor <> COM_SPOT_MAR Then
+            Err.Raise vbObjectError + ERR_APP, "LoadSettings", _
+                "[SETTINGS] (" & SH_CONTROL & "): COM_SPOT_TENOR must be CRR or MAR"
+        End If
+    'Store whether an offshore code is read as its currency (#669)
+        mOffshoreCcyMapOn = KVBool(KeyValues, "OFFSHORE_CCY_MAP", True, SH_CONTROL)
     'Release the object reference
         Set KeyValues = Nothing
 
@@ -2727,7 +2744,8 @@ Private Sub LoadCurrencyMap(ByRef tables As Variant)
 '     - stops the run when the code repeats, when the row has both a currency and a
 '       bucket, when it has neither, when the currency is not in CURRENCIES or when the
 '       bucket is not in COM_BUCKETS
-'     - logs a warning when the code is also in CURRENCIES: the map prevails
+'     - logs a warning when the code is also in CURRENCIES and the map prevails: for a
+'       commodity row always, for a currency row while OFFSHORE_CCY_MAP is on (#669)
 '
 ' ERROR POLICY
 '   Raises vbObjectError + ERR_APP on the stops above, RequireCurrency for a currency
@@ -2745,7 +2763,7 @@ Private Sub LoadCurrencyMap(ByRef tables As Variant)
 '   Daniele Penza
 '
 ' UPDATED
-'   2026-12-21
+'   2026-12-23
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -2801,8 +2819,9 @@ Private Sub LoadCurrencyMap(ByRef tables As Variant)
                     Place & ": the commodity bucket " & mMapBucket(RowIndex) & " is not in COM_BUCKETS (" & SH_P_COM & ")"
             End If
             AddKey mMapIdx, Code, RowIndex
-    'Warn when the code is also a currency of CURRENCIES, which the map overrides
-            If KeyExists(mCurrencies, Code) Then
+    'Warn when the code is also a currency of CURRENCIES, which the map overrides; with
+    'OFFSHORE_CCY_MAP off a currency row does not apply
+            If KeyExists(mCurrencies, Code) And (mOffshoreCcyMapOn Or Len(mMapBucket(RowIndex)) > 0) Then
                 LogMessage "WARN", SH_P_GENERAL, Place & ": the code " & Code & _
                     " is also in CURRENCIES; the map prevails", _
                     findingReference:=Code, findingCode:="PARAM-CURRENCY-MAPPED", findingField:="Code"
@@ -3504,6 +3523,120 @@ Public Function SbmMultiplier() As Double
 
 End Function
 
+Public Function ComSpotTenor() As String
+
+'
+'-------------------------------------------------------------------------------
+'          RETURN THE TREATMENT OF A COMMODITY SENSITIVITY AT TENOR 0
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the treatment of a commodity delta sensitivity with a tenor of 0 that the run
+'   uses: COM_SPOT_CRR or COM_SPOT_MAR.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   The COM_SPOT_TENOR value of the SETTINGS table of Control, in upper case; CRR when the
+'   key is absent or blank.
+'
+' ERROR POLICY
+'   None
+'
+' AUTHOR
+'   Daniele Penza
+'
+' UPDATED
+'   2026-12-23
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' RETURN VALUE
+'-------------------------------------------------------------------------------
+    'Return the stored value
+        ComSpotTenor = mComSpotTenor
+
+End Function
+
+Public Function OffshoreCcyMapOn() As Boolean
+
+'
+'-------------------------------------------------------------------------------
+'            RETURN WHETHER AN OFFSHORE CODE IS READ AS ITS CURRENCY
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Returns True when the currency rows of CURRENCY_MAP apply: an offshore code, such as
+'   CNH, is read as its currency.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   The OFFSHORE_CCY_MAP flag of the SETTINGS table of Control; True when the key is
+'   absent or blank.
+'
+' ERROR POLICY
+'   None
+'
+' AUTHOR
+'   Daniele Penza
+'
+' UPDATED
+'   2026-12-23
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' RETURN VALUE
+'-------------------------------------------------------------------------------
+    'Return the stored value
+        OffshoreCcyMapOn = mOffshoreCcyMapOn
+
+End Function
+
+Public Function TreatmentNote() As String
+
+'
+'-------------------------------------------------------------------------------
+'                     DESCRIBE THE TREATMENTS THE RUN USES
+'-------------------------------------------------------------------------------
+' PURPOSE
+'   Returns the line of the log that names the treatments COM_SPOT_TENOR and
+'   OFFSHORE_CCY_MAP choose.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   "Treatments: COM_SPOT_TENOR CRR, OFFSHORE_CCY_MAP TRUE" with the values of the run.
+'
+' ERROR POLICY
+'   None
+'
+' AUTHOR
+'   Daniele Penza
+'
+' UPDATED
+'   2026-12-23
+'-------------------------------------------------------------------------------
+
+'-------------------------------------------------------------------------------
+' DECLARE
+'-------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Params.TreatmentNote"
+
+    Dim MapFlag                 As String       'TRUE or FALSE, the value of OFFSHORE_CCY_MAP
+
+'-------------------------------------------------------------------------------
+' RETURN VALUE
+'-------------------------------------------------------------------------------
+    'Write the flag as the sheet shows it, whatever the language of the host
+        MapFlag = "FALSE"
+        If mOffshoreCcyMapOn Then MapFlag = "TRUE"
+    'Name both treatments
+        TreatmentNote = "Treatments: COM_SPOT_TENOR " & mComSpotTenor & ", OFFSHORE_CCY_MAP " & MapFlag
+
+End Function
+
 Public Function MarketRiskMultiplier() As Double
 
 '
@@ -3803,17 +3936,20 @@ Public Function IsValidComTenor(ByVal t As Double) As Boolean
 '                         TEST A COMMODITY VERTEX TENOR
 '-------------------------------------------------------------------------------
 ' PURPOSE
-'   Returns True when a tenor is one of the commodity vertex tenors.
+'   Returns True when a tenor is one of the commodity vertex tenors, or 0 under the MAR
+'   treatment of COM_SPOT_TENOR.
 '
 ' WHY THIS EXISTS
-'   Inputs are checked against the vertex list of the P_General sheet.
+'   Inputs are checked against the vertex list of the P_General sheet. Under MAR21.13 the
+'   vertices start at 0 years, so a spot sensitivity keeps its own vertex even when
+'   COM_TENORS, the CRR list, does not have it (#669).
 '
 ' INPUTS
 '   t
 '     Tenor or maturity in years
 '
 ' RETURNS
-'   True when t matches a listed vertex, False otherwise.
+'   True when t matches a listed vertex, or is 0 under the MAR treatment; False otherwise.
 '
 ' BEHAVIOR
 '   Compares t with each loaded vertex, with a tolerance of 0.000001.
@@ -3822,16 +3958,16 @@ Public Function IsValidComTenor(ByVal t As Double) As Boolean
 '   None
 '
 ' DEPENDENCIES
-'   InNumberList (CORE_Util).
+'   InNumberList (CORE_Util); COM_SPOT_MAR (CORE_Config).
 '
 ' NOTES
-'   The list is loaded by LoadGeneral from COM_TENORS.
+'   The list is loaded by LoadGeneral from COM_TENORS, the treatment by LoadSettings.
 '
 ' AUTHOR
 '   Daniele Penza
 '
 ' UPDATED
-'   2026-10-28
+'   2026-12-23
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -3839,6 +3975,8 @@ Public Function IsValidComTenor(ByVal t As Double) As Boolean
 '-------------------------------------------------------------------------------
     'Test the tenor against the loaded vertex list
         IsValidComTenor = InNumberList(t, mComTenors, mComTenorN)
+    'Accept the spot vertex under the MAR treatment
+        If t = 0# And mComSpotTenor = COM_SPOT_MAR Then IsValidComTenor = True
 
 End Function
 
@@ -4010,14 +4148,16 @@ Public Function MappedCurrency(ByVal code As String) As String
 '                 RETURN THE CURRENCY A MAPPED CODE STANDS FOR
 '-------------------------------------------------------------------------------
 ' PURPOSE
-'   Returns the regulatory currency that CURRENCY_MAP gives to a code.
+'   Returns the regulatory currency that CURRENCY_MAP gives to a code, while
+'   OFFSHORE_CCY_MAP is on.
 '
 ' INPUTS
 '   code
 '     Code read from a GIRR or FX bucket, in upper case
 '
 ' RETURNS
-'   The currency, or vbNullString when the map does not give the code a currency.
+'   The currency, or vbNullString when the map does not give the code a currency or
+'   OFFSHORE_CCY_MAP is off (#669).
 '
 ' ERROR POLICY
 '   None
@@ -4026,7 +4166,7 @@ Public Function MappedCurrency(ByVal code As String) As String
 '   Daniele Penza
 '
 ' UPDATED
-'   2026-12-21
+'   2026-12-23
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -4040,6 +4180,7 @@ Public Function MappedCurrency(ByVal code As String) As String
 ' RETURN VALUE
 '-------------------------------------------------------------------------------
     'Return the currency of the row of the code, if any
+        If Not mOffshoreCcyMapOn Then Exit Function
         MapRow = KeyIndex(mMapIdx, code)
         If MapRow > 0 Then MappedCurrency = mMapCcy(MapRow)
 
@@ -5902,16 +6043,18 @@ Public Function ComSpotVertex() As Double
 '
 ' WHY THIS EXISTS
 '   CRR Article 325p(2) has no 0-year vertex, so a spot sensitivity needs a vertex; the
-'   choice is a parameter (decision O6 of docs/crr3-differences.md).
+'   choice is a parameter (decision O6 of docs/crr3-differences.md). MAR21.13 has one, and
+'   COM_SPOT_TENOR chooses between the two treatments (#669).
 '
 ' INPUTS
 '   None
 '
 ' RETURNS
-'   The SPOT_VERTEX value of COM_PARAMS; 0 leaves a spot sensitivity at a tenor of 0.
+'   The SPOT_VERTEX value of COM_PARAMS under the CRR treatment, 0 under the MAR one; 0
+'   leaves a spot sensitivity at a tenor of 0.
 '
 ' BEHAVIOR
-'   Returns the value stored by LoadCommodity.
+'   Returns 0 when COM_SPOT_TENOR is MAR, otherwise the value stored by LoadCommodity.
 '
 ' ERROR POLICY
 '   None
@@ -5920,20 +6063,25 @@ Public Function ComSpotVertex() As Double
 '   None
 '
 ' NOTES
-'   LoadCommodity accepts 0 or a vertex of COM_TENORS.
+'   LoadCommodity accepts 0 or a vertex of COM_TENORS. SPOT_VERTEX stays the vertex of the
+'   CRR treatment whatever COM_SPOT_TENOR says.
 '
 ' AUTHOR
 '   Daniele Penza
 '
 ' UPDATED
-'   2026-12-12
+'   2026-12-23
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
 ' RETURN VALUE
 '-------------------------------------------------------------------------------
     'Return the stored value
-        ComSpotVertex = mComSpotVertex
+        If mComSpotTenor = COM_SPOT_MAR Then
+            ComSpotVertex = 0#
+        Else
+            ComSpotVertex = mComSpotVertex
+        End If
 
 End Function
 

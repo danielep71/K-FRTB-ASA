@@ -4629,8 +4629,9 @@ Private Sub BuildControl()
 '
 ' BEHAVIOR
 '   Writes the frame and the column widths, then the [SETTINGS] table with the reporting
-'   currency, four national-discretion flags and the multiplier of the total requirement,
-'   all with their defaults and references. The Value column is the editable one and is
+'   currency, four national-discretion flags, the multiplier of the total requirement and
+'   the two switches of treatment COM_SPOT_TENOR and OFFSHORE_CCY_MAP (#669), all with
+'   their defaults and references. The Value column is the editable one and is
 '   centered; repeated keys are highlighted. Below it, the [IDENTITY] table with ENTITY and
 '   CLASSIFICATION, blank and editable, which Cover shows under its links (#611, #670).
 '
@@ -4641,7 +4642,8 @@ Private Sub BuildControl()
 '   ApplyFrame, SetWidths, PutTable, PutRow, FormatParamRows; TAG_IDENTITY (CORE_Config).
 '
 ' NOTES
-'   The flags default to FALSE and the reporting currency to EUR. A description stays
+'   The discretion flags default to FALSE, OFFSHORE_CCY_MAP to TRUE, COM_SPOT_TENOR to CRR
+'   and the reporting currency to EUR. A description stays
 '   under about 170 characters: the Description column is 125 wide, and the acceptance
 '   check of Excel fails when a text does not fit (#495). The run does not read [IDENTITY]:
 '   it is not part of the fingerprint of the outputs nor of the comparison with the
@@ -4652,7 +4654,7 @@ Private Sub BuildControl()
 '   Daniele Penza
 '
 ' UPDATED
-'   2026-12-22
+'   2026-12-23
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -4677,23 +4679,26 @@ Private Sub BuildControl()
 '-------------------------------------------------------------------------------
     'Write the settings heading and the header row
         RowIndex = PutTable(ControlSheet, LAYOUT_HEADER_ROW, "SETTINGS", "Run settings", Array("Code", "Value", "Description", "Reference"))
-    'Write the six settings with their defaults and references
+    'Write the eight settings with their defaults and references
         PutRow ControlSheet, RowIndex, Array("REPORTING_CCY", "EUR", "Reporting currency; FX sensitivities are against this currency", "Article 325q(1)")
         PutRow ControlSheet, RowIndex + 1, Array("GIRR_SPECIFIED_CCY_DISCRETION", True, "TRUE, as the CRR requires: GIRR delta risk weights (tenor, inflation, XCCY basis) divided by sqrt(2) for the most liquid currencies of P_GIRR and the reporting currency", "Article 325ae(3)")
         PutRow ControlSheet, RowIndex + 2, Array("FX_SPECIFIED_PAIR_DISCRETION", True, "TRUE, as the CRR requires: FX risk weight divided by sqrt(2) for the most liquid currency pairs of P_FX", "Article 325av(4)")
         PutRow ControlSheet, RowIndex + 3, Array("FX_CURVATURE_DIVISOR", False, "TRUE: FX curvature CVRs divided by 1.5 for options that do not reference the reporting currency (In_Curvature References reporting ccy not TRUE)", "Article 325q(5)")
         PutRow ControlSheet, RowIndex + 4, Array("FX_CURVATURE_DIVISOR_ALL", False, "TRUE: all FX curvature CVRs divided by 1.5; needs supervisory approval and curvature sensitivities for all currencies, including the reporting currency", "Article 325q(6)")
         PutRow ControlSheet, RowIndex + 5, Array("MARKET_RISK_MULTIPLIER", 1, "Multiplier of the total requirement: 1, or the bank-specific multiplier of Delegated Regulation (EU) 2026/1221, calibrated every three months outside the workbook", "Article 495v")
+    'Write the two switches of treatment (#669)
+        PutRow ControlSheet, RowIndex + 6, Array("COM_SPOT_TENOR", COM_SPOT_CRR, "Commodity delta tenor 0. CRR: on the SPOT_VERTEX of P_COM, with a warning per row. MAR: kept at 0 as a vertex of its own, as in MAR21.13", "Article 325p(2)")
+        PutRow ControlSheet, RowIndex + 7, Array("OFFSHORE_CCY_MAP", True, "TRUE: an offshore code, such as CNH, is read as the currency CURRENCY_MAP of P_General gives it. FALSE: as a currency of its own", "Article 325q(4)")
     'Format the rows: the Value column is editable and repeated keys are highlighted
-        FormatParamRows ControlSheet, RowIndex, RowIndex + 5, 4, 2, 2, "", True
+        FormatParamRows ControlSheet, RowIndex, RowIndex + 7, 4, 2, 2, "", True
     'Center the Value column; ignore formatting errors
         On Error Resume Next
         ControlSheet.Range(TableCell(ControlSheet, RowIndex, 2), _
-            TableCell(ControlSheet, RowIndex + 5, 2)).HorizontalAlignment = -4108
+            TableCell(ControlSheet, RowIndex + 7, 2)).HorizontalAlignment = -4108
         On Error GoTo 0
 
     'Write the identity table, blank and editable, one row below the settings (#611)
-        RowIndex = PutTable(ControlSheet, RowIndex + 7, TAG_IDENTITY, "Identity shown on Cover", Array("Code", "Value", "Description"))
+        RowIndex = PutTable(ControlSheet, RowIndex + 9, TAG_IDENTITY, "Identity shown on Cover", Array("Code", "Value", "Description"))
         PutRow ControlSheet, RowIndex, Array("ENTITY", "", "Entity the results are for, shown on Cover; the run does not read it")
         PutRow ControlSheet, RowIndex + 1, Array("CLASSIFICATION", "", "Classification of the file, such as Internal or Confidential, shown on Cover; the run does not read it")
         FormatParamRows ControlSheet, RowIndex, RowIndex + 1, 3, 2, 2, ""

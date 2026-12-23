@@ -255,7 +255,7 @@ empty template's extent.
 | Purple | `Import_Delta`, `Import_Vega`, `Import_Curvature`, `Import_DRC`, `Import_DRC_SEC`, `Import_RRAO` | Staging sheets of the CSV import: the records of the file loaded last, as text, under a block with the file, the time, the count, the status and the fingerprint of the load; a run does not read them ([format](csv/CSV_CONTRACT.md#staging)); `ValidateStaging` checks them and marks the cells of its findings ([validation](csv/CSV_CONTRACT.md#validation)); `CommitStaging` copies validated rows to the input sheets ([commit](csv/CSV_CONTRACT.md#commit)) |
 | Gold | `P_General`, `P_GIRR`, `P_CSR`, `P_CSR_SEC`, `P_EQ`, `P_COM`, `P_FX`, `P_DRC`, `P_RRAO` | Regulatory parameters in tagged tables (`[TAG]` heading, header row, data rows), with CRR article references; the [contracts](contracts.md#settings-and-parameters) have the columns, the keys and the rules of each table |
 | Blue | `Results` | Capital by risk class, component and scenario; the binding correlation scenario, SBM, DRC, the RRAO before and after the multipliers of its categories, and the total; the run note, and a note when scenarios tie (#138) |
-| Blue | `Out_Summary` | Key/value results used by tests, `PARAMETERS`: whether the settings and parameters of the run are the delivered values, and `RESULT_STATUS` and `REJECTED_ROWS`: whether the run left input rows out ([incomplete results](#incomplete-results)) |
+| Blue | `Out_Summary` | Key/value results used by tests, `PARAMETERS`: whether the settings and parameters of the run are the delivered values, `RESULT_STATUS` and `REJECTED_ROWS`: whether the run left input rows out ([incomplete results](#incomplete-results)), and `COM_SPOT_TENOR` and `OFFSHORE_CCY_MAP`: the treatments the run used (#669) |
 | Blue | `Out_RiskClass` | Capital per risk class, component and scenario |
 | Blue | `Out_Buckets` | The aggregation of each bucket |
 | Blue | `Out_DRC` | Net long and short per obligor; hedge benefit ratio and requirement per bucket |
@@ -444,7 +444,7 @@ whatever the rules say.
 
 | Cells | Rule |
 | --- | --- |
-| `Control` settings | The [contract of `[SETTINGS]`](contracts.md#control-settings-run-settings) says, in its column `Cell rule`, whether the cell of a setting refuses another value or only warns, and, in `Accepts`, what the run reads. The switches have a drop-down of `TRUE` and `FALSE` and accept a blank; the reporting currency warns unless the text has three letters; the multiplier of the total must be a number greater than zero |
+| `Control` settings | The [contract of `[SETTINGS]`](contracts.md#control-settings-run-settings) says, in its column `Cell rule`, whether the cell of a setting refuses another value or only warns, and, in `Accepts`, what the run reads. The switches have a drop-down of `TRUE` and `FALSE` and accept a blank, and `COM_SPOT_TENOR` a drop-down of `CRR` and `MAR`; the reporting currency warns unless the text has three letters; the multiplier of the total must be a number greater than zero |
 | `In_*` columns | The [contract](contracts.md#inputs) of each input sheet says, in its column `Cell rule`, which columns have a rule and whether it refuses another value or only warns, and, in `Accepts`, the values. The rules differ from the run only as described below |
 | `P_*` numeric cells | Numbers only. A risk weight below zero and a correlation outside -1 to 1 only warn in the cell. What the run does with each table is in the [contracts](contracts.md#settings-and-parameters) |
 
@@ -463,7 +463,10 @@ A cell rule is narrower or wider than the run in these places:
   that stands for a currency, such as the offshore `CNH`, or that is a precious
   metal, such as `XAU`, goes to `CURRENCY_MAP` on `P_General` instead: the run
   reads `CNH` as `CNY` and skips a GIRR or FX row of a metal, which belongs to
-  commodity bucket 7 (#640, [methodology](methodology.md)).
+  commodity bucket 7 (#640, [methodology](methodology.md)). With
+  `OFFSHORE_CCY_MAP` = `FALSE` on `Control` it reads `CNH` as a currency of its
+  own, which `CURRENCIES` must then list; the metals are skipped either way
+  (#669).
 - Text lists are case-sensitive in Excel while the run ignores case.
 - A value of the `In_DRC` bucket, credit quality and seniority, of the
   `In_DRC_SEC` bucket and credit quality and of the `In_RRAO` category that
@@ -476,7 +479,8 @@ A cell rule is narrower or wider than the run in these places:
   is not a currency of `GIRR_XCCY_BASES` on `P_GIRR` or is the currency of
   its own bucket.
 - A commodity tenor of 0 passes the rule: the run moves it to the vertex
-  `SPOT_VERTEX` names and logs a warning.
+  `SPOT_VERTEX` names and logs a warning, or keeps it at 0 when
+  `COM_SPOT_TENOR` on `Control` is `MAR` (#669).
 
 `tools/input_validation.py` defines the rules once. `tools/build_template.py`
 writes them into the template after the headless build, and
@@ -640,8 +644,8 @@ names what it rewrites (#598). It then writes the nine `P_*` sheets and the
 deleted or added comes back as delivered, and a run after it reports
 `PARAMETERS` = `AS DELIVERED`:
 
-* the four switches and the multiplier of `[SETTINGS]` go back to their
-  delivered values;
+* the switches, the multiplier and the two treatments of `[SETTINGS]` go
+  back to their delivered values;
 * `[CURRENCIES]` is a parameter table of `P_General` and goes back to the
   delivered list;
 * `REPORTING_CCY` is a choice of the run, not a parameter, so it stays. When

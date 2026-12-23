@@ -178,6 +178,18 @@ The currency of a row must be in `CURRENCIES` and the bucket in
 `CURRENCIES` is read as the map says, with a warning
 (`PARAM-CURRENCY-MAPPED`).
 
+`OFFSHORE_CCY_MAP` on `Control`, `TRUE` by default, turns the currency rows
+of the map on or off (#669). With `FALSE` an offshore code is a currency of
+its own: a row of `CNH` is read on `CNH`, and is skipped as an invalid bucket
+(`SBM-BUCKET-INVALID`) unless `CURRENCIES` lists `CNH`. Then `CNH` and `CNY`
+are two GIRR buckets and two FX risk factors, correlated by the cross-bucket
+parameters instead of netting. The commodity rows of the map stay on: a metal
+is still skipped (`SBM-METAL-INVALID`). The Basel text keeps an onshore and an
+offshore curve of a currency apart in GIRR (MAR21.8(1)(c)), which the
+qualifier of a GIRR row already does with the map on, and asks no distinction
+between the two variants for the FX risk factors (MAR21.14(4)): the switch is
+a choice to see the effect, not a Basel treatment.
+
 GIRR inflation is one risk factor per currency (CRR Article 325l(5)): the
 run does not read the qualifier of an `INFLATION` row, and all inflation
 sensitivities of a currency net into one. `INFLATION_RISK_FACTOR` on `P_GIRR`
@@ -202,7 +214,12 @@ or without a tenor, is a spot sensitivity: it goes to the vertex that
 `SPOT_VERTEX` on `P_COM` names, 0.25 years, and the log records it as a
 warning (`SBM-COM-SPOT-VERTEX`; [decision O6](crr3-differences.md#open-points)).
 With `SPOT_VERTEX` = 0 the tenor stays 0, which then has to be a vertex of
-`COM_TENORS`.
+`COM_TENORS`. `COM_SPOT_TENOR` on `Control` chooses between this treatment,
+`CRR`, the default, and the one of MAR21.13, `MAR`, whose vertices start at 0
+years (#669): with `MAR` a spot sensitivity stays at 0, a vertex of its own
+even though `COM_TENORS` does not list it, without a warning, and `SPOT_VERTEX`
+is not read. A spot row and a 0.25-year row of the same commodity then stay
+two risk factors, correlated by `RHO_TENOR`, instead of netting on one.
 
 Vega and curvature take the delta sub-types that name the same risk factor,
 or none: CSR `BOND` or `CDS` and equity `SPOT`, merged into one risk factor
@@ -414,6 +431,8 @@ on `Out_Summary` says whether the run used the delivered CRR3 profile
 | `FX_SPECIFIED_PAIR_DISCRETION` | FX risk weight divided by sqrt(2) for the pairs of `FX_SPECIFIED_PAIRS`, the 202 most liquid pairs of Delegated Regulation (EU) 2022/2058, Annex II (Article 325av(4)). The first-order crosses of MAR21.88 footnote 23 qualify only with `FIRST_ORDER_CROSSES` = TRUE on `P_FX`, FALSE by default |
 | `FX_CURVATURE_DIVISOR` | FX CVRs of options that do not reference the reporting currency (`References reporting ccy` not TRUE on `In_Curvature`) divided by 1.5 (Article 325q(5)) |
 | `FX_CURVATURE_DIVISOR_ALL` | All FX CVRs divided by 1.5: the alternative of Article 325q(6), which needs supervisory approval and curvature sensitivities for all currencies, including shocks to the reporting currency; it overrides `FX_CURVATURE_DIVISOR` |
+| `COM_SPOT_TENOR` | `CRR`: a commodity delta sensitivity with a tenor of 0 goes to the vertex `SPOT_VERTEX` names on `P_COM`, with a warning per row (Article 325p(2); [decision O6](crr3-differences.md#open-points)). `MAR`: it stays at 0, the first vertex of MAR21.13 (#669) |
+| `OFFSHORE_CCY_MAP` | `TRUE`: an offshore code of `CURRENCY_MAP`, such as `CNH`, is read as its currency (Article 325q(4)). `FALSE`: as a currency of its own, which `CURRENCIES` must list; the metal rows of the map apply either way (#669) |
 | `MARKET_RISK_MULTIPLIER` | The total is multiplied by this number, greater than zero: 1, or the bank-specific multiplier of Delegated Regulation (EU) 2026/1221, Article 495v, which the institution may apply until December 31, 2029 and calibrates every three months ([decision O9](crr3-differences.md#open-points)) |
 
 ## 💳 Default risk capital, non-securitizations (CRR Articles 325w-325y)
