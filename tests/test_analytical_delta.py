@@ -332,6 +332,27 @@ def test_commodity_spot_nets_at_shortest_vertex() -> None:
     assert _capital(rows, "COM") == pytest.approx(105_000.0, rel=1e-12)
 
 
+def test_commodity_blank_tenor_is_spot(tmp_path: Path) -> None:
+    # A blank tenor is a spot sensitivity, as a tenor of 0: the same 105,000 as above, read from a case file.
+    case = tmp_path / "case"
+    case.mkdir()
+    (case / "delta.csv").write_text(
+        "id,risk_class,bucket,qualifier,sub_type,tenor,sensitivity\n"
+        "C1,COM,8,WHEAT,CHICAGO,,500000.0\n"
+        "C2,COM,8,WHEAT,CHICAGO,0.25,-200000.0\n",
+        encoding="utf-8",
+    )
+    (case / "params.csv").write_text("table,key,value\nsettings,com_spot_tenor,CRR\n", encoding="utf-8")
+    (case / "manifest.json").write_text(json.dumps({"rejected": {"delta": []}}), encoding="utf-8")
+    out = tmp_path / "out.csv"
+    run_case(case, out)
+    with out.open(newline="", encoding="utf-8") as handle:
+        records = list(csv.DictReader(handle))
+    capital = {r["scenario"]: float(r["value"]) for r in records
+               if r["level"] == "risk_class" and r["risk_class"] == "COM"}
+    assert capital["MEDIUM"] == pytest.approx(105_000.0, rel=1e-12)
+
+
 def test_commodity_gamma_and_other_bucket() -> None:
     # Bucket 1 (30 %) 100,000 -> 30,000; bucket 11 (50 %) 100,000 -> 50,000; gamma(1, 11) = 0.
     # Bucket 3b (60 %) 100,000 -> 60,000; gamma(1, 3b) = 20 %.

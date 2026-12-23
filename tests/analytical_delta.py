@@ -587,9 +587,10 @@ class CommoditySpec(RiskClassSpec):
     def factor(self, row: DeltaRow) -> Factor:
         if row.bucket not in COM_RW:
             raise ValueError(f"row {row.id}: unknown COM bucket {row.bucket}")
-        tenor = row.tenor
+        # a spot sensitivity has a tenor of 0 or blank (docs/contracts.md, In_Delta)
+        tenor = 0.0 if row.tenor is None else row.tenor
         allowed = COM_TENORS
-        if tenor is not None and tenor == 0.0:
+        if tenor == 0.0:
             if self.settings.com_spot_tenor.upper() == "CRR":
                 tenor = min(COM_TENORS)
             else:
