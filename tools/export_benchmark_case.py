@@ -13,7 +13,9 @@ results are the reference's (they reconcile with the VBA engine):
                                         scenario; bucket values; DRC per
                                         bucket and obligor; the summary
     manifest.json                       commit, workbook, variant, date, files
-                                        and the rows left out
+                                        and the rows left out; for a case of
+                                        the synthetic suite, its purpose,
+                                        articles and requirements
 
 A row the run rejects is left out of the input files and listed in the
 manifest, so every implementation gets only the rows my run accepts. The
@@ -24,6 +26,11 @@ Usage:
     python3 tools/export_benchmark_case.py OUT_DIR --variant invalid-rows
     python3 tools/export_benchmark_case.py OUT_DIR --variant crr3-coverage
     python3 tools/export_benchmark_case.py OUT_DIR --workbook path/to/run.xlsm
+    python3 tools/export_benchmark_case.py OUT_DIR --case GIRR-ERM2
+    python3 tools/export_benchmark_case.py OUT_DIR --suite
+
+--case writes one case of the synthetic suite of tests/benchmark_suite.py (#649),
+--suite every case, each in a folder named after it, with suite.json listing them.
 """
 
 from __future__ import annotations
@@ -44,11 +51,13 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "tests"))
 
 import acceptance_cases as cases  # noqa: E402
+import benchmark_suite as suite  # noqa: E402
 import frtb_reference as ref  # noqa: E402
 
 TEMPLATE = REPO_ROOT / "src" / "workbook" / "FRTB_Template.xlsx"
 FORMAT_VERSION = 1
 VARIANTS = ("sample", "invalid-rows", "crr3-coverage")
+SUITE_VARIANT = "suite"  # the variant of the manifest of a case of the synthetic suite
 
 # Rows the crr3-coverage variant adds to the sample, so the case reaches the CRR3 provisions
 # that the sample leaves untouched (#488): an ERM II currency for GIRR (Article 325ag(2)) and FX
@@ -305,9 +314,12 @@ def _write_csv(path: Path, header: Sequence[str], rows: Iterable[Sequence[Any]])
     return count
 
 
-def load_workbook(path: Path, variant: str) -> openpyxl.Workbook:
+def load_workbook(path: Path, variant: str, case_id: str | None = None) -> openpyxl.Workbook:
+    """The workbook of a variant, or of a case of the synthetic suite when case_id names one."""
     wb = openpyxl.load_workbook(path, data_only=True)
-    if variant == "invalid-rows":
+    if case_id is not None:
+        suite.apply_case(wb, suite.case_by_id(case_id))
+    elif variant == "invalid-rows":
         cases.apply_variant(wb)
     elif variant == "crr3-coverage":
         for sheet, rows in CRR3_COVERAGE_ROWS.items():
@@ -319,9 +331,10 @@ def load_workbook(path: Path, variant: str) -> openpyxl.Workbook:
     return wb
 
 
-def export(out_dir: Path, workbook: Path = TEMPLATE, variant: str = "sample") -> dict[str, Any]:
-    """Write the case into out_dir and return its manifest."""
-    wb = load_workbook(workbook, variant)
+def export(out_dir: Path, workbook: Path = TEMPLATE, variant: str = "sample",
+           case_id: str | None = None) -> dict[str, Any]:
+    """Write the case into out_dir and return its manifest; case_id names a case of the suite."""
+    wb = load_workbook(workbook, variant, case_id)
     p = ref.params_from_workbook(wb)
     inputs = ref.inputs_from_workbook(wb)
     result = ref.run(p, inputs)
@@ -341,15 +354,34 @@ def export(out_dir: Path, workbook: Path = TEMPLATE, variant: str = "sample") ->
         "format_version": FORMAT_VERSION,
         "commit": _commit(),
         "workbook": source,
-        "variant": variant,
+        "variant": SUITE_VARIANT if case_id is not None else variant,
         "reporting_ccy": p.reporting_ccy,
         "exported_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "reference": "tests/frtb_reference.py",
         "files": files,
         "rejected": rejected,
     }
+    if case_id is not None:
+        case = suite.case_by_id(case_id)
+        manifest["case"] = {"id": case.id, "purpose": case.purpose, "articles": list(case.articles),
+                            "requirements": list(case.requirements), "source": case.source or "#649"}
     (out_dir / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     return manifest
+
+
+def export_suite(out_dir: Path, workbook: Path = TEMPLATE) -> dict[str, Any]:
+    """Write every case of the synthetic suite into a folder of out_dir named after it, with
+    suite.json listing the cases; return that list."""
+    cases_written = []
+    for case in suite.CASES:
+        manifest = export(out_dir / case.id, workbook, case_id=case.id)
+        cases_written.append({**manifest["case"],
+                              "rejected": sorted(i for ids in manifest["rejected"].values() for i in ids)})
+    index = {"format_version": FORMAT_VERSION, "commit": _commit(), "reference": "tests/frtb_reference.py",
+             "definitions": "tests/benchmark_suite.py", "cases": cases_written}
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "suite.json").write_text(json.dumps(index, indent=2) + "\n", encoding="utf-8")
+    return index
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -357,11 +389,20 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("out_dir", type=Path, help="the folder to write the case into")
     parser.add_argument("--workbook", type=Path, default=TEMPLATE,
                         help="the workbook to read (default: the committed template)")
-    parser.add_argument("--variant", choices=VARIANTS, default="sample",
-                        help="invalid-rows applies the acceptance variant first; crr3-coverage "
-                             "adds rows for the CRR3 provisions the sample leaves untouched")
+    which = parser.add_mutually_exclusive_group()
+    which.add_argument("--variant", choices=VARIANTS, default="sample",
+                       help="invalid-rows applies the acceptance variant first; crr3-coverage "
+                            "adds rows for the CRR3 provisions the sample leaves untouched")
+    which.add_argument("--case", choices=suite.CASE_IDS, metavar="ID",
+                       help="one case of the synthetic suite of tests/benchmark_suite.py")
+    which.add_argument("--suite", action="store_true",
+                       help="every case of the synthetic suite, one folder per case")
     args = parser.parse_args(argv)
-    manifest = export(args.out_dir, args.workbook, args.variant)
+    if args.suite:
+        index = export_suite(args.out_dir, args.workbook)
+        print(f"Wrote {args.out_dir}: {len(index['cases'])} cases of the synthetic suite")
+        return 0
+    manifest = export(args.out_dir, args.workbook, args.variant, args.case)
     left_out = sum(len(ids) for ids in manifest["rejected"].values())
     print(f"Wrote {args.out_dir}: {sum(manifest['files'].values())} rows in "
           f"{len(manifest['files'])} files, {left_out} input rows left out")

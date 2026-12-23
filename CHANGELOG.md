@@ -7,6 +7,13 @@ Unreleased describe integrated work, not a published version.
 
 ### Added
 
+- A synthetic benchmark suite for the CRR3 validation (`tests/benchmark_suite.py`, #649): 54 small
+  portfolios, each aimed at one provision or interaction and named with its purpose, CRR articles
+  and the coverage matrix requirements it exercises. Every requirement has a case, the gaps of the
+  CRR3 benchmark and the currency map cases of #640 among them. `tools/export_benchmark_case.py
+  --case ID` and `--suite` write them as benchmark cases; the tests check every export and reconcile
+  the VBA engine with the reference on every case, in parallel LibreOffice sessions
+  (`lo_runner.run_many`). [Benchmark](docs/benchmark.md#the-synthetic-suite) describes the families.
 - An adapter for the third benchmark implementation, the AGPL-licensed Python project of #646
   (`tools/benchmark_python_agpl.py`, #648): it writes the case in the implementation's documented
   JSON format, runs its calculators in their own environment at the pinned commit and reads their
