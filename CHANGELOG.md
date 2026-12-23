@@ -7,6 +7,15 @@ Unreleased describe integrated work, not a published version.
 
 ### Added
 
+- A runner of the SBM validation portfolios of the EBA benchmarking ITS (`tools/eba_validation_portfolios.py`,
+  #657) and its [record](docs/evidence/2026-12-23-validation-official-examples.md): every candidate
+  official source with its version, reuse terms and decision; the 387 portfolios of Annex X run through
+  the workbook and compared with the distribution of the banks' results that the EBA published for the
+  2025 exercise, high correlation scenario. 363 of 397 results are at the median and none is outside the
+  range; the record explains the Bulgarian lev, the FX vega pairs and euro curvature the workbook cannot
+  take, and the CSR, GIRR and commodity results off the median. The tool reads local copies of the EBA
+  files, which are not committed. The [validation coverage matrix](docs/validation-coverage.md) gives the
+  source its cells.
 - A synthetic benchmark suite for the CRR3 validation (`tests/benchmark_suite.py`, #649): 54 small
   portfolios, each aimed at one provision or interaction and named with its purpose, CRR articles
   and the coverage matrix requirements it exercises. Every requirement has a case, the gaps of the

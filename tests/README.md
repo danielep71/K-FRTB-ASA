@@ -46,8 +46,9 @@ here; use ignored root `test-results/`.
 and PR-milestone audits, requirements, the prototype install, links, quality
 gates, traffic, the [traceability matrix](../docs/traceability.md), the
 [validation coverage matrix](../docs/validation-coverage.md), the
-check of the [input and output contracts](../docs/contracts.md) and the
-[map of worksheet access](../docs/sheet-access.md).
+check of the [input and output contracts](../docs/contracts.md), the
+[map of worksheet access](../docs/sheet-access.md) and the runner of the EBA
+validation portfolios, on synthetic data.
 The universal entry point `python tools/check_repository.py` runs them with
 the existing label commands; [Repository checks](../docs/CI.md) defines its
 maintenance-only coverage. The prototype pytest environment installs both
