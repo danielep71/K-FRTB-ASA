@@ -131,3 +131,16 @@ reference and the hand-calculated tests: the CSR non-securitization
 correlations as published, bucket 25 of the securitizations not in the
 ACTP, the other-sector bucket of the ACTP, the DRC securitization, the
 separate commodity buckets 3a and 3b, and the vega table to the last digit.
+
+### A third implementation
+
+A Python implementation under the GNU AGPL v3 is qualified as a third
+benchmark (#646, [record](evidence/2026-12-23-benchmark-agpl-qualification.md)).
+It shares no code, data or authorship with the other two, and its EU
+configuration has several of the provisions they leave out: the 20 CSR
+buckets with 10a and 10b, the other-sector buckets of the securitizations
+and the ACTP, the DRC securitization and the commodity buckets 3a and 3b. It
+has no transitional rule of Delegated Regulation (EU) 2026/1221, no FX
+curvature divisor and no total. It runs only in its own environment; its
+code, configuration and test data never enter this repository. Its
+parameters are reconciled with the CRR3 in #647 and its adapter is #648.
