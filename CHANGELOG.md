@@ -7,6 +7,11 @@ Unreleased describe integrated work, not a published version.
 
 ### Added
 
+- The qualification of a third benchmark implementation, a Python project under the GNU AGPL v3
+  ([record](docs/evidence/2026-12-23-benchmark-agpl-qualification.md), #646): its capabilities read
+  in its code at a pinned commit, its own tests run in an isolated environment (22,799 passed), its
+  independence from the two earlier implementations, what its license lets into this repository,
+  and a go decision on the overlap it can benchmark after #647.
 - A [validation coverage matrix](docs/validation-coverage.md) maps each requirement of the
   traceability matrix, and the input rules that change a result, to the evidence that covers it:
   the VBA engine, the Python reference and the hand-calculated tests, which share my reading of the
