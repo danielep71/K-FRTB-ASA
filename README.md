@@ -327,6 +327,7 @@ what is **not** validated yet.
 | Source layout, build, sheets, inputs, running | [Workbook guide](docs/workbook-guide.md) |
 | Automated checks and what is not validated | [Validation](docs/validation.md) |
 | Each requirement with its article, formula, parameters, VBA procedure, reference function and tests | [Traceability matrix](docs/traceability.md) |
+| Which evidence covers each requirement, and which of it is independent of my reading | [Validation coverage matrix](docs/validation-coverage.md) |
 | Every column of the input and output sheets, the rule and the `Log` code of every rejected row, every table of settings and parameters and what stops the run | [Input and output contracts](docs/contracts.md) |
 | Where the calculation modules still read or write a worksheet, and the plan that separates them from the sheets | [Worksheet access](docs/sheet-access.md) |
 | Recording a desktop Excel run and validating the record | [Excel evidence](docs/EXCEL_EVIDENCE.md) |

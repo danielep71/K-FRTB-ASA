@@ -43,6 +43,7 @@ here; use ignored root `test-results/`.
 `tooling/` contains offline repository-maintenance tests: integrity, issue
 and PR-milestone audits, requirements, the prototype install, links, quality
 gates, traffic, the [traceability matrix](../docs/traceability.md), the
+[validation coverage matrix](../docs/validation-coverage.md), the
 check of the [input and output contracts](../docs/contracts.md) and the
 [map of worksheet access](../docs/sheet-access.md).
 The universal entry point `python tools/check_repository.py` runs them with
