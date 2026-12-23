@@ -59,22 +59,22 @@ class ValidationCoverageTest(unittest.TestCase):
 
     def test_a_cell_without_evidence_or_with_an_unknown_status_fails(self) -> None:
         matrix = self.changed()
-        matrix["rows"]["SBM-NET"]["python-mit"] = ["covered", " "]
-        matrix["rows"]["SBM-WS"]["rust-gpl"] = ["matched", "{488}: matches"]
+        matrix["rows"]["SBM-NET"]["impl-a"] = ["covered", " "]
+        matrix["rows"]["SBM-WS"]["impl-b"] = ["matched", "{488}: matches"]
         del matrix["rows"]["SBM-KB"]["bank"]
         errors = self.errors(matrix)
-        self.assertIn("SBM-NET: python-mit: no evidence or reason", errors)
-        self.assertIn("SBM-WS: rust-gpl: unknown status 'matched'", errors)
+        self.assertIn("SBM-NET: impl-a: no evidence or reason", errors)
+        self.assertIn("SBM-WS: impl-b: unknown status 'matched'", errors)
         self.assertIn("SBM-KB: no cell for bank", errors)
 
     def test_a_planned_source_never_covers_and_a_recorded_source_is_never_planned(self) -> None:
         matrix = self.changed()
-        matrix["rows"]["SBM-NET"]["python-agpl"] = ["covered", "#646"]
-        matrix["rows"]["SBM-WS"]["python-mit"] = ["planned", "#645"]
+        matrix["rows"]["SBM-NET"]["impl-c"] = ["covered", "#646"]
+        matrix["rows"]["SBM-WS"]["impl-a"] = ["planned", "#645"]
         errors = self.errors(matrix)
-        self.assertIn("SBM-NET: python-agpl: a planned source cannot cover a requirement until its record exists",
+        self.assertIn("SBM-NET: impl-c: a planned source cannot cover a requirement until its record exists",
                       errors)
-        self.assertIn("SBM-WS: python-mit: a source with a record is not planned", errors)
+        self.assertIn("SBM-WS: impl-a: a source with a record is not planned", errors)
 
     def test_no_planned_source_is_shown_as_covering(self) -> None:
         planned = [s["id"] for s in self.matrix["sources"] if s["planned"]]
@@ -103,7 +103,7 @@ class ValidationCoverageTest(unittest.TestCase):
 
     def test_only_the_two_external_implementations_are_independent_evidence_today(self) -> None:
         recorded = [s["id"] for s in self.matrix["sources"] if s["independent"] and not s["planned"]]
-        self.assertEqual(recorded, ["python-mit", "rust-gpl"])
+        self.assertEqual(recorded, ["impl-a", "impl-b"])
         mine = [s["id"] for s in self.matrix["sources"] if not s["independent"]]
         self.assertEqual(mine, list(coverage.DERIVED))
 
