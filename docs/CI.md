@@ -249,7 +249,8 @@ packages. When that mirror does not answer, it installs again from
 runner could not resolve any ubuntu.com host, so neither another ubuntu.com
 mirror nor HTTPS helped. Apt still checks the Ubuntu archive signatures, so
 the other mirror changes where packages come from, not what is trusted. The
-step stops after 12 minutes, within the job's 25-minute limit, so a hung mirror still fails
+step stops after 12 minutes, within the job's 45-minute limit (#676: the whole suite takes
+about 25 minutes on the runner), so a hung mirror still fails
 early (#124). The
 universal job remains a separate, runtime-independent check.
 Do not require a check on a line before installing it there.
