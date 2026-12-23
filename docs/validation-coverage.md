@@ -48,8 +48,8 @@ requirement; `docs/validation-coverage.json` gives the reason.
 
 | Status | Meaning | Requirements |
 | --- | --- | ---: |
-| Independent | At least one independent source covers it | 52 |
-| Partly independent | Independent sources cover part of it; the rest rests on my reading | 18 |
+| Independent | At least one independent source covers it | 51 |
+| Partly independent | Independent sources cover part of it; the rest rests on my reading | 19 |
 | My reading only | Covered only by sources that share my reading | 26 |
 | Not covered | No source covers it | 0 |
 
@@ -160,9 +160,9 @@ provisions checked only by my reference and my tests.
 | Requirement | VBA engine | Python reference | Hand-calculated tests | Python implementation, MIT license | Rust/Python engine, GPL v3 | Planned | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `FX-RISK-FACTORS` Risk factors: one per currency against the reporting currency | ✅ 4 LibreOffice tests | ✅ 3 functions | ✅ 4 tests | ✅ [#488](evidence/2026-12-15-benchmark-crr3.md): matches | ✅ [#488](evidence/2026-12-15-benchmark-crr3.md): matches | Independent analytical calculations #650; Python implementation, AGPL #646 | Independent |
-| `FX-RW` Risk weight | ✅ 2 LibreOffice tests, Test_Expected | ✅ 1 function | ✅ 1 test | 🟡 [#488](evidence/2026-12-15-benchmark-crr3.md): matches but for ERM II, which it does not have (scope) | ✅ [#488](evidence/2026-12-15-benchmark-crr3.md): matches, ERM II included | Independent analytical calculations #650; Python implementation, AGPL #646 | Independent |
+| `FX-RW` Risk weight | ✅ 2 LibreOffice tests, Test_Expected | ✅ 1 function | ✅ 1 test | ✅ [#488](evidence/2026-12-15-benchmark-crr3.md): the 15% matches | ✅ [#488](evidence/2026-12-15-benchmark-crr3.md): the 15% matches | Independent analytical calculations #650; Python implementation, AGPL #646 | Independent |
 | `FX-SQRT2` Most liquid currency pairs | ✅ 3 LibreOffice tests | ✅ 2 functions | ✅ 3 tests | ✅ [#488](evidence/2026-12-15-benchmark-crr3.md): matches | ✅ [#488](evidence/2026-12-15-benchmark-crr3.md): matches | Independent analytical calculations #650; Python implementation, AGPL #646 | Independent |
-| `FX-RW-PAIRS` Risk weight of an ERM II currency against the euro, and of a permitted constant peg | ✅ 3 LibreOffice tests | ✅ 2 functions | ✅ 1 test | ✅ [#488](evidence/2026-12-15-benchmark-crr3.md): matches | ✅ [#488](evidence/2026-12-15-benchmark-crr3.md): matches | Independent analytical calculations #650; Python implementation, AGPL #646 | Independent |
+| `FX-RW-PAIRS` Risk weight of an ERM II currency against the euro, and of a permitted constant peg | ✅ 3 LibreOffice tests | ✅ 2 functions | ✅ 1 test | ❌ [#488](evidence/2026-12-15-benchmark-crr3.md): no ERM II treatment; the Danish krone gets 15% (scope) | 🟡 [#488](evidence/2026-12-15-benchmark-crr3.md): the ERM II weights match; the record does not show a permitted peg | Independent analytical calculations #650; Python implementation, AGPL #646 | Partly independent |
 | `FX-GAMMA` Correlation across currencies | ✅ 3 LibreOffice tests | ✅ 1 function | ✅ 2 tests | ✅ [#488](evidence/2026-12-15-benchmark-crr3.md): matches | ✅ [#488](evidence/2026-12-15-benchmark-crr3.md): matches | Independent analytical calculations #650; Python implementation, AGPL #646 | Independent |
 
 ## Vega

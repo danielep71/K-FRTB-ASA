@@ -450,8 +450,8 @@
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "FX-RW": {
-   "python-mit": ["partial", "{488}: matches but for ERM II, which it does not have (scope)"],
-   "rust-gpl": ["covered", "{488}: matches, ERM II included"],
+   "python-mit": ["covered", "{488}: the 15% matches"],
+   "rust-gpl": ["covered", "{488}: the 15% matches"],
    "analytical": ["planned", "#650"],
    "python-agpl": ["planned", "#646"],
    "official": ["none", "No source found yet isolates it (#657)"],
@@ -466,8 +466,8 @@
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "FX-RW-PAIRS": {
-   "python-mit": ["covered", "{488}: matches"],
-   "rust-gpl": ["covered", "{488}: matches"],
+   "python-mit": ["none", "{488}: no ERM II treatment; the Danish krone gets 15% (scope)"],
+   "rust-gpl": ["partial", "{488}: the ERM II weights match; the record does not show a permitted peg"],
    "analytical": ["planned", "#650"],
    "python-agpl": ["planned", "#646"],
    "official": ["none", "No source found yet isolates it (#657)"],
