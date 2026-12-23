@@ -22,6 +22,7 @@ calculation and runs the regression test.
 from __future__ import annotations
 
 import argparse
+import multiprocessing
 import os
 import re
 import shutil
@@ -30,7 +31,8 @@ import subprocess
 import sys
 import tempfile
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -216,6 +218,21 @@ def run(  # noqa: C901 -- one LibreOffice session: start, load, run, save, shut 
             proc.kill()
         shutil.rmtree(profile, ignore_errors=True)
     return errors
+
+
+def run_many(jobs: Sequence[tuple[Path, list[str], Path | None]], workers: int | None = None) -> list[list[str]]:
+    """Run independent jobs (output, macros, input book) and return their errors, in order.
+
+    Each job has its own LibreOffice session, with its own port and profile, as in run(); up to
+    workers sessions (default: the processors, at most 4) run at once, each in a process of its own,
+    so a suite of small workbooks takes a fraction of the time it takes one after the other.
+    """
+    workers = workers or min(4, os.cpu_count() or 1)
+    # a fresh interpreter per worker: a forked copy of a process that already used UNO is unsafe
+    context = multiprocessing.get_context("spawn")
+    with ProcessPoolExecutor(max_workers=workers, mp_context=context) as pool:
+        futures = [pool.submit(run, output, macros, input_book) for output, macros, input_book in jobs]
+        return [future.result() for future in futures]
 
 
 def main(argv: list[str]) -> int:

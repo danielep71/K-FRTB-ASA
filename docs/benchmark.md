@@ -56,6 +56,49 @@ equal the reference run, and that the reference run on the exported inputs
 alone gives the same results. This holds for the sample and for both
 variants.
 
+### The synthetic suite
+
+The sample and its variants test many provisions at once, so one difference can
+hide another, and a provision no row reaches is not tested at all.
+`tests/benchmark_suite.py` holds a suite of small synthetic portfolios, each
+aimed at one provision or one interaction (#649). A case names its purpose,
+the requirements of the [validation coverage matrix](validation-coverage.md) it
+exercises, the CRR articles it tests (the sources the
+[traceability matrix](traceability.md) gives those requirements) and, when it
+tests a rejection, the rows the run must leave out. It starts from the
+committed template with every input sheet empty, writes its rows and changes
+only the parameters it names: the market risk multiplier, the FX curvature
+divisor, the cash equity maturity.
+
+`python3 tools/export_benchmark_case.py OUT_DIR --case ID` writes one case in
+the format above, with the variant `suite`; its manifest adds `case`, with the
+ID, purpose, articles, requirements and the issue that asked for it.
+`--suite` writes every case in a folder named after it, with `suite.json`
+listing them. The adapters read a suite case as any other.
+
+| Family | Cases | What they reach |
+| --- | --- | --- |
+| Aggregation | `AGG-*` | A single risk factor whose three scenarios tie, netting to zero, the alternative S<sub>b</sub>, the low and the high scenario as the largest, every risk class empty, the total with both transitional multipliers |
+| GIRR delta | `GIRR-*` | One curve at every vertex, several curves with inflation and a basis, inflation curves that make one risk factor, an admitted and a refused basis, currencies across buckets, ERM II |
+| Currency map and metals | `CCY-*` | The cases of #640: the offshore yuan in GIRR and FX, gold and silver in commodity bucket 7, a metal and an unknown code refused in FX and GIRR |
+| CSR, securitizations, ACTP | `CSR-*`, `SEC-*`, `CTP-*` | Correlations within a bucket, every bucket and risk weight, bucket 10, the other-sector buckets 18, 25 and 18 of the ACTP, indices, vega and curvature |
+| Equity, commodity, FX | `EQ-*`, `COM-*`, `FX-*` | Spot and repo, every bucket, the spot vertex, buckets 3a and 3b, the EU ETS tenor correlation, the listed pairs and ERM II weights |
+| Vega and curvature | `VEGA-*`, `CURV-*` | Every vega risk class and weight, the GIRR volatility surface, curvature within and across buckets, negative in both directions, the FX divisor |
+| DRC | `DRC-*`, `DRCSEC-*` | Every seniority, LGD of a row, netting by seniority, maturity floor and cap, cash equity, every risk weight and bucket, two credit qualities; securitizations within and in the ACTP, the cap of a cash position, conflicting groups |
+| RRAO | `RRAO-*` | Every category and its multiplier |
+| Rejected rows | `REJECT-*` | One case per input sheet: the rows each rule refuses, beside a valid row |
+
+`tests/test_benchmark_suite.py` checks that every requirement of the matrix
+has a case, the gaps of the CRR3 benchmark and the cases of #640 among them;
+that every case exports with its purpose, leaves out exactly the rows it
+means to reject and gives its results again from its inputs alone; that the
+key cases reach their provision (a tie, the alternative S<sub>b</sub>, the
+scenario chosen, the divisor); and that the VBA engine, run in LibreOffice on
+every case, reconciles with the reference. The cases run in parallel
+LibreOffice sessions (`lo_runner.run_many`). Every value is mine: none comes
+from a bank file or from another implementation's fixtures. The independent
+expected values of each case come from #650 to #656.
+
 ## How I compare
 
 1. **Scope first.** I record which risk classes, components, DRC and RRAO
