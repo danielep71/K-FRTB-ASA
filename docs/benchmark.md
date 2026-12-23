@@ -131,6 +131,9 @@ reference and the hand-calculated tests: the CSR non-securitization
 correlations as published, bucket 25 of the securitizations not in the
 ACTP, the other-sector bucket of the ACTP, the DRC securitization, the
 separate commodity buckets 3a and 3b, and the vega table to the last digit.
+The [validation coverage matrix](validation-coverage.md) maps every
+requirement to these records, provision by provision, and names the issue of
+v0.6.0 that closes each gap (#645).
 
 ### A third implementation
 

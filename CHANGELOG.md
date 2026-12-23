@@ -12,6 +12,13 @@ Unreleased describe integrated work, not a published version.
   in its code at a pinned commit, its own tests run in an isolated environment (22,799 passed), its
   independence from the two earlier implementations, what its license lets into this repository,
   and a go decision on the overlap it can benchmark after #647.
+- A [validation coverage matrix](docs/validation-coverage.md) maps each requirement of the
+  traceability matrix, and the input rules that change a result, to the evidence that covers it:
+  the VBA engine, the Python reference and the hand-calculated tests, which share my reading of the
+  CRR, the two external implementations of the benchmarks, and the sources v0.6.0 plans. It names,
+  for each gap the CRR3 benchmark left, the issue that closes it. `tools/validation_coverage.py`
+  writes it from `docs/validation-coverage.json` and fails when a requirement has no row or a planned
+  source is shown as covering (#645).
 - Two settings of treatment on `Control` (#669). `COM_SPOT_TENOR`, `CRR` by default, puts a
   commodity delta sensitivity with a tenor of 0 on `SPOT_VERTEX`, or keeps it at 0 with `MAR`, as
   MAR21.13 does. `OFFSHORE_CCY_MAP`, `TRUE` by default, reads an offshore code of `CURRENCY_MAP`,

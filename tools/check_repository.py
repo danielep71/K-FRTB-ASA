@@ -589,6 +589,7 @@ def run_checks(root: Path, checks: list[dict[str, Any]]) -> int:
         ["node", ".github/scripts/labels-drift.mjs", "--self-test"],
         [sys.executable, "tools/check_issues.py", "--check-config"],
         [sys.executable, "tools/traceability.py"],
+        [sys.executable, "tools/validation_coverage.py"],
         [sys.executable, "tools/contracts.py"],
         [sys.executable, "tools/csv_contract.py"],
         [sys.executable, "tools/build_csv_modules.py", "--check"],

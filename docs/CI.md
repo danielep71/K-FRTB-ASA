@@ -73,6 +73,12 @@ after installation and all maintenance fixtures are offline.
   row names, and on a `docs/traceability.md` that no longer matches the JSON.
   It reads names: it does not prove that a procedure implements its formula
   or that a test exercises its row.
+- The [validation coverage matrix](validation-coverage.md) has a row for every
+  requirement (#645): `tools/validation_coverage.py` fails on a requirement of
+  `docs/traceability.json` without a row of `docs/validation-coverage.json`, on
+  a source without a status or its evidence, on a planned source shown as
+  covering, on a gap of the CRR3 benchmark that names no issue, and on a
+  `docs/validation-coverage.md` that no longer matches the JSON.
 - The [input and output contracts](contracts.md) name what the source logs
   and builds (#474): `tools/contracts.py` fails on a `LogMessage` call of
   `src/modules` without a code, on a code, level, field or message that is
