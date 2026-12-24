@@ -301,7 +301,8 @@ def build_params() -> Params:
     p.girr_rw = {float(k): v for k, v in GIRR_RW.items()}
     p.girr = {"THETA": 0.03, "RHO_FLOOR": 0.40, "RHO_DIFF_CURVE": 0.999, "RHO_INFLATION": 0.40, "RHO_XCCY": 0.0,
               "RW_INFLATION": 0.016, "RW_XCCY": 0.016, "GAMMA": 0.50, "SPECIFIED_DIVISOR": math.sqrt(2)}
-    p.girr_specified = set(MOST_LIQUID_CURRENCIES)
+    # Article 325ae(3): the most liquid currencies, and the ERM II currencies Article 325bd(5a) adds to them
+    p.girr_specified = set(MOST_LIQUID_CURRENCIES) | set(ERM2_BANDS)
     p.girr_inflation_factor = "CURRENCY"  # CRR Article 325l(5): one inflation risk factor per currency
     p.girr_xccy_bases = {"EUR", "USD"}  # CRR Article 325l(6): basis over euro and over US dollar
     p.girr_gamma_pairs = erm2_girr_gamma()

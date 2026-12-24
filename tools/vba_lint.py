@@ -21,7 +21,9 @@ Excel's "Debug > Compile" for the subset of VBA used in this project:
   writes such a number in exponent form (1E+15), so the exported module would
   differ from the source (#600);
 * every procedure header names its author: an AUTHOR field with the name on
-  the next line and a lone apostrophe right before the UPDATED field (#643).
+  the next line and a lone apostrophe right before the UPDATED field (#643),
+  or, in the later form of the house style, the inline lines
+  ' Author: Name and ' Updated: YYYY-MM-DD that end the header (#685).
 
 It is a heuristic, not a VBA parser. Usage: python3 tools/vba_lint.py
 """
@@ -157,12 +159,19 @@ def declared_names(decl_body: str) -> list[str]:
     return out
 
 
+#: The inline author and date lines of the later house style (#685)
+INLINE_AUTHOR_RE = re.compile(r"^' Author: \S")
+INLINE_UPDATED_RE = re.compile(r"^' Updated: \d{4}-\d{2}-\d{2}$")
+
+
 def header_errors(path: Path, text: str) -> list[str]:
     """Procedure headers without the AUTHOR field right before UPDATED.
 
     The header is the run of comment lines after the signature. Its UPDATED
     field must follow ' AUTHOR, a line with the name ('   Name) and a lone
-    apostrophe, as the house style of the modules writes it (#643).
+    apostrophe, as the house style of the modules writes it (#643). A header in
+    the later form of the house style ends instead with ' Author: Name and,
+    on the next line, ' Updated: YYYY-MM-DD (#685).
     """
     errors = []
     lines = text.splitlines()
@@ -180,6 +189,12 @@ def header_errors(path: Path, text: str) -> list[str]:
         while index < len(lines) and (not lines[index].strip() or lines[index].startswith("'")):
             header.append(lines[index].rstrip())
             index += 1
+        inline = [k for k, line in enumerate(header) if INLINE_UPDATED_RE.match(line)]
+        if inline:
+            k = inline[0]
+            if len(inline) != 1 or k == 0 or not INLINE_AUTHOR_RE.match(header[k - 1]):
+                errors.append(f"{path.name}:{start}: {match.group(1)} header needs ' Author: right before ' Updated:")
+            continue
         updated = [k for k, line in enumerate(header) if line == "' UPDATED"]
         if len(updated) != 1:
             errors.append(f"{path.name}:{start}: {match.group(1)} header needs one UPDATED field")

@@ -30,7 +30,7 @@
    "impl-b": ["covered", "{488}: with --diagnostic, the classes it carries match at every level and scenario but for the causes recorded"],
    "analytical": ["covered", "{650}: matches at every level and scenario on the delta cases"],
    "impl-c": ["covered", "{650}: matches at every level and scenario on the delta cases it carries, but for the causes recorded"],
-   "official": ["partial", "{657}: 28 of the 37 portfolio results that exercise it are at the median of the banks' results"],
+   "official": ["partial", "{657}, with #685: 29 of the 37 portfolio results that exercise it are at the median of the banks' results"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "SBM-WS": {
@@ -126,15 +126,15 @@
    "impl-b": ["covered", "{488}: matches"],
    "analytical": ["covered", "{650}: matches at every level and scenario on the delta cases"],
    "impl-c": ["covered", "{650}: matches at every level and scenario on the delta cases it carries"],
-   "official": ["partial", "{657}: 9 of the 11 portfolio results that exercise it are at the median of the banks' results"],
+   "official": ["partial", "{657}, with #685: 10 of the 11 portfolio results that exercise it are at the median of the banks' results"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "GIRR-SQRT2": {
    "impl-a": ["covered", "{488}: matches, the inflation and basis weights included"],
    "impl-b": ["partial", "{488}: on the tenor weights only; the scope of the √2 is an interpretation"],
-   "analytical": ["partial", "{650}: matches for the currencies of Annex I and the reporting currency; it also divides the weights of the Danish krone, an ERM II currency (Article 325bd(5a)), where I do not: #685"],
-   "impl-c": ["partial", "{650}: matches, but it does not divide the krone weights either (#685)"],
-   "official": ["partial", "{657}: 24 of the 26 portfolio results that exercise it are at the median of the banks' results"],
+   "analytical": ["covered", "{650}: matches for the currencies of Annex I and the reporting currency, and, since #685, for the Danish krone, an ERM II currency (Article 325bd(5a))"],
+   "impl-c": ["partial", "{650}: matches, but it does not divide the weights of the krone, an ERM II currency (Article 325bd(5a); #685)"],
+   "official": ["partial", "{657}: 24 of the 26 portfolio results that exercise it are at the median of the banks' results; with the krone divided (#685), one more result is at the median and one moves from the median to the minimum"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "GIRR-RHO-TENOR": {
@@ -142,7 +142,7 @@
    "impl-b": ["covered", "{488}: matches"],
    "analytical": ["covered", "{650}: matches at every level and scenario on the delta cases"],
    "impl-c": ["covered", "{650}: matches at every level and scenario on the delta cases it carries"],
-   "official": ["partial", "{657}: 7 of the 9 portfolio results that exercise it are at the median of the banks' results"],
+   "official": ["partial", "{657}, with #685: 8 of the 9 portfolio results that exercise it are at the median of the banks' results"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "GIRR-RHO-CURVE": {
@@ -150,7 +150,7 @@
    "impl-b": ["covered", "{488}: matches"],
    "analytical": ["covered", "{650}: matches at every level and scenario on the delta cases"],
    "impl-c": ["covered", "{650}: matches at every level and scenario on the delta cases it carries"],
-   "official": ["partial", "{657}: 3 of the 5 portfolio results that exercise it are at the median of the banks' results"],
+   "official": ["partial", "{657}, with #685: 4 of the 5 portfolio results that exercise it are at the median of the banks' results"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "GIRR-RHO-INFLATION": {
@@ -158,7 +158,7 @@
    "impl-b": ["covered", "{488}: matches"],
    "analytical": ["covered", "{650}: matches at every level and scenario on the delta cases"],
    "impl-c": ["covered", "{650}: matches at every level and scenario on the delta cases it carries"],
-   "official": ["partial", "{657}: 4 of the 6 portfolio results that exercise it are at the median of the banks' results"],
+   "official": ["partial", "{657}, with #685: 5 of the 6 portfolio results that exercise it are at the median of the banks' results"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "GIRR-RHO-XCCY": {
@@ -166,7 +166,7 @@
    "impl-b": ["covered", "{488}: matches"],
    "analytical": ["covered", "{650}: matches at every level and scenario on the delta cases"],
    "impl-c": ["covered", "{650}: matches at every level and scenario on the delta cases it carries"],
-   "official": ["partial", "{657}: 3 of the 5 portfolio results that exercise it are at the median of the banks' results"],
+   "official": ["partial", "{657}, with #685: 4 of the 5 portfolio results that exercise it are at the median of the banks' results"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "GIRR-INFLATION-FACTOR": {
@@ -174,7 +174,7 @@
    "impl-b": ["covered", "{488}: one factor per currency; matches"],
    "analytical": ["covered", "{650}: matches at every level and scenario on the delta cases"],
    "impl-c": ["covered", "{650}: matches at every level and scenario on the delta cases it carries"],
-   "official": ["partial", "{657}: 7 of the 9 portfolio results that exercise it are at the median of the banks' results"],
+   "official": ["partial", "{657}, with #685: 8 of the 9 portfolio results that exercise it are at the median of the banks' results"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "GIRR-XCCY-BASES": {
@@ -182,7 +182,7 @@
    "impl-b": ["covered", "{488}: matches but for the √2 above"],
    "analytical": ["covered", "{650}: matches at every level and scenario on the delta cases"],
    "impl-c": ["covered", "{650}: matches at every level and scenario on the delta cases it carries"],
-   "official": ["partial", "{657}: 5 of the 7 portfolio results that exercise it are at the median of the banks' results"],
+   "official": ["partial", "{657}, with #685: 6 of the 7 portfolio results that exercise it are at the median of the banks' results"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "GIRR-GAMMA": {
@@ -196,9 +196,9 @@
   "GIRR-GAMMA-ERM2": {
    "impl-a": ["none", "{488}: has no ERM II treatment (scope)"],
    "impl-b": ["covered", "{488}: the 80% of ERM II matches"],
-   "analytical": ["covered", "{650}: the 80% and its scenarios; GIRR-ERM2 differs only by the √2 of #685"],
+   "analytical": ["covered", "{650}: the 80% and its scenarios; on GIRR-ERM2 it matches since the √2 of #685"],
    "impl-c": ["covered", "{650}: matches with its published ERM II list"],
-   "official": ["none", "{657}: the three portfolios with the euro and the Danish krone do not tell 80% from 50% at the published rounding"],
+   "official": ["partial", "{657}: with the krone divided (#685), one of the three portfolios with the euro and the Danish krone is at the median with 80% and not with 50%; the other two do not tell them apart at the published rounding"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "CSR-RISK-FACTORS": {

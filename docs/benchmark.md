@@ -195,7 +195,7 @@ The delta cases of the suite were run on all three implementations and on an
 analytical calculation written from the CRR text (#650,
 [record](evidence/2026-12-23-validation-delta.md)): every difference is
 classified, none of the implementations shows a bug on my side, and the
-analytical calculation found one, the krone √2 of #685. The CSR
+analytical calculation found one, the krone √2, fixed by #685. The CSR
 correlations as published, bucket 25, the other-sector bucket of the ACTP
 and buckets 3a and 3b are now covered by the analytical calculation, and all
 but 3a and 3b by the third implementation.

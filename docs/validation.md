@@ -193,7 +193,7 @@ macros and saves the result as `.xlsx`.
   recorded there (#657). The [delta validation](evidence/2026-12-23-validation-delta.md)
   matches an analytical calculation written from the CRR text on 28 of the
   30 delta cases of the suite: one difference is my reading of decision O3,
-  the other a defect of mine on the krone, #685 (#650).
+  the other a defect of mine on the krone, fixed by #685 (#650).
 * **Real portfolios and performance.** Only the synthetic sample and small
   test cases have been run; the engine uses simple loops and has not been
   timed on large inputs.

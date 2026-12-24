@@ -600,7 +600,7 @@ Accepted as well:
 
 - `curve` in lower case.
 
-### `P_GIRR` `[GIRR_SPECIFIED_CCY]`: Most liquid currencies
+### `P_GIRR` `[GIRR_SPECIFIED_CCY]`: Most liquid currencies and ERM II currencies
 
 A list, read by `CORE_Params.LoadGirr`. One row per currency; a currency on two rows counts once. Without rows, only the reporting currency has its risk weights divided.
 

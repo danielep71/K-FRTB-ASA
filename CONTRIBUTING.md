@@ -120,8 +120,19 @@ procedure, then the `UPDATED` field, the date of its last change in behavior:
 '-------------------------------------------------------------------------------
 ```
 
+A procedure header written or reformatted since #685 ends instead with the
+two inline lines of the later house style:
+
+```vba
+'
+' Author: Daniele Penza
+' Updated: 2026-12-24
+'-------------------------------------------------------------------------------
+```
+
 `tools/vba_lint.py` rejects a procedure header without `AUTHOR` right before
-`UPDATED`. Keep the date when a change leaves the behavior as it was.
+`UPDATED`, or without `' Author:` right before `' Updated:`. Keep the date
+when a change leaves the behavior as it was.
 `tools/build_csv_modules.py` and `tools/build_acceptance_data.py` write both
 fields in the modules they generate.
 

@@ -72,6 +72,26 @@ def test_vba_lint_requires_the_author_right_before_updated(tmp_path):
         errors = vba_lint.header_errors(*_header_module(tmp_path, author_lines))
         assert errors == ["M_Sample.bas:5: Run header needs the AUTHOR field right before UPDATED"]
 
+
+def _inline_header_module(tmp_path, closing):
+    module = tmp_path / "M_Sample.bas"
+    lines = [
+        'Attribute VB_Name = "M_Sample"', "' MODULE: M_Sample", "Option Explicit", "",
+        "Public Sub Run( _", "    ByVal Value As Long)", "'", "' PURPOSE", "'   Runs the sample.", "'",
+        *closing, "'" + "-" * 79, "", "    Debug.Print Value", "", "End Sub", "",
+    ]
+    module.write_bytes("\r\n".join(lines).encode("ascii"))
+    return module, module.read_bytes().decode("cp1252")
+
+
+def test_vba_lint_accepts_the_inline_author_and_updated_lines(tmp_path):
+    # The later house style ends a header with ' Author: and ' Updated: (#685)
+    errors = vba_lint.header_errors(*_inline_header_module(tmp_path, ["' Author: Daniele Penza", "' Updated: 2026-12-24"]))
+    assert errors == []
+    for closing in (["' Updated: 2026-12-24"], ["' Author: Daniele Penza", "'", "' Updated: 2026-12-24"]):
+        errors = vba_lint.header_errors(*_inline_header_module(tmp_path, closing))
+        assert errors == ["M_Sample.bas:5: Run header needs ' Author: right before ' Updated:"]
+
 def test_expected_values_in_setup_are_current():
     require_libreoffice()
     proc = subprocess.run(

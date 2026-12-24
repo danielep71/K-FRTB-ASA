@@ -379,7 +379,7 @@ transformed per scenario: high `min(1.25 rho, 1)`, medium `rho`, low
 
 | Risk class | Risk weights | Within-bucket correlation | Cross-bucket |
 | --- | --- | --- | --- |
-| GIRR | 1.7%-1.1% by tenor (CRR Article 325ae(1), Table 3); inflation and cross-currency basis 1.6% (Article 325ae(2)); all divided by sqrt(2) for the most liquid currencies and the reporting currency (Article 325ae(3)) | `max(exp(-3% abs(Tk-Tl) / min(Tk,Tl)), 40%)`; x 99.9% across curves; inflation vs yield 40%; cross-currency basis 0% (Article 325af) | 50%; the pairs of `GIRR_GAMMA_PAIRS` take their own value: 80% between the euro and the Danish krone (Article 325ag) |
+| GIRR | 1.7%-1.1% by tenor (CRR Article 325ae(1), Table 3); inflation and cross-currency basis 1.6% (Article 325ae(2)); all divided by sqrt(2) for the most liquid currencies, the ERM II currencies (Article 325bd(5a)) and the reporting currency (Article 325ae(3)) | `max(exp(-3% abs(Tk-Tl) / min(Tk,Tl)), 40%)`; x 99.9% across curves; inflation vs yield 40%; cross-currency basis 0% (Article 325af) | 50%; the pairs of `GIRR_GAMMA_PAIRS` take their own value: 80% between the euro and the Danish krone (Article 325ag) |
 | CSR_NS | 0.5%-12% by bucket; bucket 10 1.5% for credit quality step 1 (`10A`) and 2.5% for steps 2 to 3 (`10B`) (CRR Article 325ah, Table 4) | name 35% (indices 80%) x tenor 65% x bond/CDS basis 99.9% (Article 325ai) | rating factor x sector (Article 325aj, Table 5). Rating factor 50% between different credit quality categories, otherwise 100%; 100% with bucket 18; bucket 1 counts as steps 1 to 3 against named buckets, but against the index buckets 19 and 20, and between 19 and 20, it is 50% ([decision O3](crr3-differences.md#open-points)). Each bucket has a rating group on `P_CSR`, and the rating factor is the `CSR_GAMMA_RATING` matrix of the two groups |
 | CSR_SEC_NCTP | 0.8%-3.5% by bucket, the same at every vertex (CRR Article 325am(1), Table 7): buckets 1-8 senior with credit quality steps 1 to 10, 9-16 non-senior with steps 1 to 10, 17-24 steps 11 to 17 and unrated, by sector; bucket 25, the other sector, 3.5% | tranche 40% x tenor 80% x bond/CDS basis 99.9% (Article 325an(1)); bucket 25: `K_b = sum abs(WS_k)` (Article 325an(2)) | 0% (Article 325ao(1)); bucket 25 added outside the square root (Article 325ao(2)) |
 | CSR_SEC_CTP | 2%-16% by bucket, the same at every vertex (CRR Article 325ak, Table 6): buckets 1-10 credit quality steps 1 to 10 (bucket 1, Member State central governments, any credit quality), 11-17 steps 11 to 17 and unrated, by sector; bucket 18, the other sector, 13% | name 35% x tenor 65% x bond/CDS basis 99% (Articles 325al(1) and 325ai); bucket 18: `K_b = sum abs(WS_k)` | rating factor x sector (Articles 325al(2) and 325aj, Table 5). Rating factor 50% between buckets 1-10 and 11-17, otherwise 100%; 100% with bucket 18. Each bucket has a rating group, and the rating factor is the `CSR_SEC_CTP_GAMMA_RATING` matrix of the two groups; the sector factor is `CSR_GAMMA_SECTOR` on `P_CSR` |
@@ -395,7 +395,10 @@ Each row carries the date I checked it and its source:
 * `GIRR_GAMMA_PAIRS` on `P_GIRR`: the correlation between two currencies, in
   place of the 50%. It holds the euro and the Danish krone at 80%: the krone
   is in ERM II with a band of +/-2.25%, narrower than the standard +/-15%
-  (Article 325ag(2); [decision O8](crr3-differences.md#open-points)).
+  (Article 325ag(2); [decision O8](crr3-differences.md#open-points)). The
+  krone is also a row of `GIRR_SPECIFIED_CCY`, so its GIRR delta weights are
+  divided by sqrt(2): Article 325bd(5a) puts the ERM II currencies in the most
+  liquid currencies sub-category of Article 325ae(3) (#685).
 * `FX_RW_PAIRS` on `P_FX`: the risk weight of a pair, given as a weight
   (`RW`) or as a divisor of the 15% (`DIVISOR`). It holds EUR/DKK at 2.25%,
   the agreed band (Article 325av(3)). An ERM II currency without a narrower
@@ -427,7 +430,7 @@ on `Out_Summary` says whether the run used the delivered CRR3 profile
 
 | Setting | Effect |
 | --- | --- |
-| `GIRR_SPECIFIED_CCY_DISCRETION` | GIRR delta risk weights, including the inflation and cross-currency basis weights, divided by sqrt(2) for the most liquid currencies of `GIRR_SPECIFIED_CCY` (EUR, USD, GBP, JPY, AUD, SEK, CAD; Delegated Regulation (EU) 2022/2058, Annex I) and the reporting currency, which stands for the domestic currency (Article 325ae(3); [decision O1](crr3-differences.md#open-points); #136) |
+| `GIRR_SPECIFIED_CCY_DISCRETION` | GIRR delta risk weights, including the inflation and cross-currency basis weights, divided by sqrt(2) for the currencies of `GIRR_SPECIFIED_CCY` (the most liquid currencies EUR, USD, GBP, JPY, AUD, SEK, CAD of Delegated Regulation (EU) 2022/2058, Annex I, and the ERM II currency DKK, which Article 325bd(5a) adds to them; #685) and the reporting currency, which stands for the domestic currency (Article 325ae(3); [decision O1](crr3-differences.md#open-points); #136) |
 | `FX_SPECIFIED_PAIR_DISCRETION` | FX risk weight divided by sqrt(2) for the pairs of `FX_SPECIFIED_PAIRS`, the 202 most liquid pairs of Delegated Regulation (EU) 2022/2058, Annex II (Article 325av(4)). The first-order crosses of MAR21.88 footnote 23 qualify only with `FIRST_ORDER_CROSSES` = TRUE on `P_FX`, FALSE by default |
 | `FX_CURVATURE_DIVISOR` | FX CVRs of options that do not reference the reporting currency (`References reporting ccy` not TRUE on `In_Curvature`) divided by 1.5 (Article 325q(5)) |
 | `FX_CURVATURE_DIVISOR_ALL` | All FX CVRs divided by 1.5: the alternative of Article 325q(6), which needs supervisory approval and curvature sensitivities for all currencies, including shocks to the reporting currency; it overrides `FX_CURVATURE_DIVISOR` |
