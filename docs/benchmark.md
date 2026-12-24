@@ -200,6 +200,13 @@ correlations as published, bucket 25, the other-sector bucket of the ACTP
 and buckets 3a and 3b are now covered by the analytical calculation, and all
 but 3a and 3b by the third implementation.
 
+The vega cases were run the same way (#651,
+[record](evidence/2026-12-24-validation-vega.md)): the analytical calculation
+matches on every case and every cell of the vega risk weight table, and no
+difference with the implementations is a bug on my side. All three still
+apply the liquidity-horizon formula that Regulation (EU) 2024/1623 deleted,
+77.7817% for the 77.78% of Article 325ax(2), Table 1.
+
 ### Parameters of the three implementations
 
 Each implementation's parameters are reconciled, value by value, with those

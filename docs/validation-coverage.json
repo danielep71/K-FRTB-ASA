@@ -5,12 +5,12 @@
   {"id": "hand", "name": "Hand-calculated tests", "independent": false, "planned": false, "from": "traceability", "evidence": "The tests of tests/test_reference.py the traceability matrix names"},
   {"id": "impl-a", "name": "Implementation A (Python)", "independent": true, "planned": false, "evidence": "#445 under Basel MAR, #488 with its EU regime"},
   {"id": "impl-b", "name": "Implementation B (Rust/Python)", "independent": true, "planned": false, "evidence": "#446 under Basel MAR, #488 with its CRR2 set"},
-  {"id": "analytical", "name": "Independent analytical calculations", "independent": true, "planned": false, "evidence": "#650 for the delta charge, written from the CRR text without the reference code; #651 to #656 for the other areas"},
-  {"id": "impl-c", "name": "Implementation C (Python)", "independent": true, "planned": false, "evidence": "#646 qualifies it, #648 writes its adapter; #650 runs it on the delta charge"},
+  {"id": "analytical", "name": "Independent analytical calculations", "independent": true, "planned": false, "evidence": "#650 for the delta charge and #651 for the vega charge, written from the CRR text without the reference code; #652 to #656 for the other areas"},
+  {"id": "impl-c", "name": "Implementation C (Python)", "independent": true, "planned": false, "evidence": "#646 qualifies it, #648 writes its adapter; #650 and #651 run it on the delta and vega charges"},
   {"id": "official", "name": "Official examples and EBA portfolios", "independent": true, "planned": false, "evidence": "{657}: the SBM validation portfolios of the EBA benchmarking ITS against the distribution of the 2025 exercise, high correlation scenario; a distribution is a range, not an expected value"},
   {"id": "bank", "name": "Bank portfolio", "independent": true, "planned": true, "evidence": "#641: the reconciliation with the bank's own capital figures, recorded without its data"}
  ],
- "records": {"445": "evidence/2026-12-11-benchmark-python-mit.md", "446": "evidence/2026-12-11-benchmark-rust-gpl.md", "488": "evidence/2026-12-15-benchmark-crr3.md", "657": "evidence/2026-12-23-validation-official-examples.md", "650": "evidence/2026-12-23-validation-delta.md"},
+ "records": {"445": "evidence/2026-12-11-benchmark-python-mit.md", "446": "evidence/2026-12-11-benchmark-rust-gpl.md", "488": "evidence/2026-12-15-benchmark-crr3.md", "657": "evidence/2026-12-23-validation-official-examples.md", "650": "evidence/2026-12-23-validation-delta.md", "651": "evidence/2026-12-24-validation-vega.md"},
  "extra": [
   {"id": "INPUT-REJECTED-ROWS", "area": "Inputs that change a result", "requirement": "A row that breaks an input rule is rejected, logged and left out of every charge", "source": "Input rules of the workbook", "vba": [], "reference": ["rejected_rows"], "tests": ["tests/test_reference.py::test_girr_and_csr_tenors_off_the_vertices_are_rejected", "tests/test_reference.py::test_drc_obligor_split_across_buckets_is_rejected", "tests/test_vba_engine.py::test_variant_run_logs_every_invalid_row"], "expected": []},
   {"id": "INPUT-COMPLETENESS", "area": "Inputs that change a result", "requirement": "A run that rejects rows says that its results are incomplete", "source": "#640", "vba": [], "reference": ["run"], "tests": ["tests/test_vba_engine.py::test_variant_run_logs_every_invalid_row"], "expected": []}
@@ -291,9 +291,9 @@
   },
   "CSR-SEC-VEGA-CURVATURE": {
    "impl-a": ["none", "{488}: the adapter carries no securitization"],
-   "impl-b": ["partial", "{488}: the curvature values match; the record does not show the vega"],
-   "analytical": ["none", "Not run yet: #651, #652"],
-   "impl-c": ["none", "Not run yet: #651, #652"],
+   "impl-b": ["partial", "{488}: the curvature values match; {651}: the vega differs by its tranche correlation (parameters)"],
+   "analytical": ["partial", "{651}: the vega matches, bucket 25 added outside the square root; the curvature is #652"],
+   "impl-c": ["partial", "{651}: the vega matches; the curvature is #652"],
    "official": ["none", "The validation portfolios hold no securitization"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
@@ -339,9 +339,9 @@
   },
   "CSR-CTP-VEGA-CURVATURE": {
    "impl-a": ["none", "{488}: the adapter carries no securitization"],
-   "impl-b": ["partial", "{488}: the curvature values match; the record does not show the vega"],
-   "analytical": ["none", "Not run yet: #651, #652"],
-   "impl-c": ["none", "Not run yet: #651, #652"],
+   "impl-b": ["partial", "{488}: the curvature values match; {651}: the vega matches"],
+   "analytical": ["partial", "{651}: the vega matches, the other-sector bucket included; the curvature is #652"],
+   "impl-c": ["partial", "{651}: the vega matches; the curvature is #652"],
    "official": ["none", "The validation portfolios hold no correlation trading portfolio"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
@@ -484,48 +484,48 @@
   "VEGA-RISK-FACTORS": {
    "impl-a": ["covered", "{488}: matches"],
    "impl-b": ["covered", "{488}: matches"],
-   "analytical": ["none", "Not run yet: #651"],
-   "impl-c": ["none", "Not run yet: #651"],
+   "analytical": ["covered", "{651}: matches on the six vega cases of the suite"],
+   "impl-c": ["covered", "{651}: matches on the vega cases it carries"],
    "official": ["partial", "{657}: 90 of the 98 portfolio results that exercise it are at the median of the banks' results"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "VEGA-GIRR-INFLATION-XCCY": {
-   "impl-a": ["none", "No case has a GIRR vega row of inflation or basis"],
-   "impl-b": ["none", "No case has such a row"],
-   "analytical": ["none", "Not run yet: #651"],
-   "impl-c": ["none", "Not run yet: #651"],
+   "impl-a": ["covered", "{651}: matches on the inflation and basis rows of VEGA-GIRR"],
+   "impl-b": ["covered", "{651}: matches on the inflation and basis rows of VEGA-GIRR"],
+   "analytical": ["covered", "{651}: matches, reading the delta correlation times the option-maturity correlation, as I do (decision O2)"],
+   "impl-c": ["covered", "{651}: matches on the inflation and basis rows of VEGA-GIRR"],
    "official": ["partial", "{657}: 4 of the 4 portfolio results that exercise it are at the median of the banks' results"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "VEGA-RW": {
    "impl-a": ["partial", "{488}: the liquidity horizon formula, 77.7817% for 77.78% (parameters)"],
    "impl-b": ["partial", "{488}: the same formula (parameters)"],
-   "analytical": ["none", "Not run yet: #651"],
-   "impl-c": ["none", "Not run yet: #651"],
+   "analytical": ["covered", "{651}: every cell of Article 325ax(2), Table 1, typed from the text and checked against the delivered table"],
+   "impl-c": ["partial", "{651}: 77.7817% for 77.78%, the formula CRR3 deleted (parameters)"],
    "official": ["partial", "{657}: 90 of the 98 portfolio results that exercise it are at the median of the banks' results"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "VEGA-RHO": {
    "impl-a": ["covered", "{488}: matches"],
    "impl-b": ["covered", "{488}: matches"],
-   "analytical": ["none", "Not run yet: #651"],
-   "impl-c": ["none", "Not run yet: #651"],
+   "analytical": ["covered", "{651}: the option-maturity correlation times the underlying one, GIRR by the residual maturity of the underlying"],
+   "impl-c": ["covered", "{651}: matches"],
    "official": ["partial", "{657}: 59 of the 65 portfolio results that exercise it are at the median of the banks' results"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "VEGA-GAMMA": {
    "impl-a": ["covered", "{488}: matches"],
    "impl-b": ["covered", "{488}: matches"],
-   "analytical": ["none", "Not run yet: #651"],
-   "impl-c": ["none", "Not run yet: #651"],
+   "analytical": ["covered", "{651}: matches in every risk class of VEGA-EVERY-CLASS"],
+   "impl-c": ["covered", "{651}: matches"],
    "official": ["partial", "{657}: 24 of the 29 portfolio results that exercise it are at the median of the banks' results"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "VEGA-OTHER-SECTOR": {
-   "impl-a": ["none", "The record does not show an other-sector vega bucket"],
-   "impl-b": ["none", "The record does not show it"],
-   "analytical": ["none", "Not run yet: #651"],
-   "impl-c": ["none", "Not run yet: #651"],
+   "impl-a": ["partial", "{651}: equity bucket 11 matches; it carries no CSR row"],
+   "impl-b": ["partial", "{651}: the charge matches; it reports S_b of CSR bucket 18 as the absolute sum"],
+   "analytical": ["covered", "{651}: CSR bucket 18, the other-sector buckets of both securitization classes and equity bucket 11, as the sum of the absolute values"],
+   "impl-c": ["covered", "{651}: matches on all four buckets"],
    "official": ["partial", "{657}: 7 of the 12 portfolio results that exercise it are at the median of the banks' results"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
