@@ -98,6 +98,10 @@ Unreleased describe integrated work, not a published version.
 
 ### Changed
 
+- Column I of `In_Vega` is captioned "Underlying maturity at expiry (years)", and the input contract and
+  the methodology say that a `GIRR` `YIELD` row takes the residual maturity of the underlying at the expiry of the
+  option, its maturity from today minus the option maturity (CRR Article 325ay(1)), with an example. The
+  calculation already read it so; no result changes (#689).
 - The sections of the navigation bar below Home start at the same height on every sheet, below
   the frozen rows of the staging sheets, so the bar no longer moves when you change sheet and no
   entry is cut by a freeze line (#674).

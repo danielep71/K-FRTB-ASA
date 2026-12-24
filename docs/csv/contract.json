@@ -152,7 +152,7 @@
         },
         {
           "name": "UnderlyingMaturity",
-          "sheet_header": "Underlying maturity (years)",
+          "sheet_header": "Underlying maturity at expiry (years)",
           "type": "number",
           "required": false,
           "validated_later": [
