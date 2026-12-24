@@ -7,6 +7,11 @@ Unreleased describe integrated work, not a published version.
 
 ### Added
 
+- An analytical calculation of the vega charge written from the CRR text (`tests/analytical_vega.py`, #651)
+  and the [vega validation](docs/evidence/2026-12-24-validation-vega.md): the 6 vega cases of the suite
+  through it and the three external implementations, every difference classified, and every cell of the
+  delivered vega risk weight table checked against Article 325ax(2), Table 1. The analytical calculation
+  matches on every case; the coverage matrix gives it and the third implementation their vega cells.
 - An analytical calculation of the delta charge written from the CRR text (`tests/analytical_delta.py`, #650)
   and the [delta validation](docs/evidence/2026-12-23-validation-delta.md): the 30 delta cases of the suite
   through it and the three external implementations, every difference classified; the coverage matrix
