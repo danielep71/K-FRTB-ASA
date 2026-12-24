@@ -70,7 +70,7 @@ Option Private Module
 '   CORE_Output.WriteLog writes the lines to the Log sheet (#475).
 '
 ' UPDATED
-'   2026-12-21
+'   2026-12-24
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -2141,11 +2141,8 @@ Public Function HeaderCaption(ByVal value As Variant) As Variant
 ' NOTES
 '   None
 '
-' AUTHOR
-'   Daniele Penza
-'
-' UPDATED
-'   2026-11-20
+' Author: Daniele Penza
+' Updated: 2026-12-24
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -2160,7 +2157,7 @@ Public Function HeaderCaption(ByVal value As Variant) As Variant
             Case "OptionMaturity"
                 HeaderCaption = "Option maturity (years)"
             Case "UnderlyingMaturity"
-                HeaderCaption = "Underlying maturity (years)"
+                HeaderCaption = "Underlying maturity at expiry (years)"
             Case "CreditQuality"
                 HeaderCaption = "Credit quality"
             Case "MarketValue"

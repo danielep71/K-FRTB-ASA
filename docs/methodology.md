@@ -235,7 +235,14 @@ Vega risk factors are the underlying and the option maturity (0.5, 1, 3, 5,
 10y). GIRR vega has three sub-types (MAR21.8(4) and its FAQ4):
 
 * `YIELD`, the default: one surface per currency, by option maturity and
-  underlying residual maturity on the same grid;
+  underlying residual maturity on the same grid. The underlying maturity is
+  the residual maturity of the underlying at the expiry of the option, its
+  maturity from today minus the option maturity (Article 325ay(1)): an
+  option that expires in 1 year on a swap that matures 6 years from today is
+  entered with an option maturity of 1 and an underlying maturity of 5, and
+  a 1-year option on a 10-year swap that starts at its expiry with 1 and 10.
+  A maturity off the grid is refused, so a sensitivity is allocated to the
+  vertices before it is entered;
 * `INFLATION`, one risk factor per currency as for delta, and `XCCY`, the
   cross-currency basis over the euro or the US dollar: the option maturity
   only. A row of either with an underlying maturity is rejected (#209). The

@@ -1784,12 +1784,12 @@
         },
         {
           "field": "UnderlyingMaturity",
-          "caption": "Underlying maturity (years)",
+          "caption": "Underlying maturity at expiry (years)",
           "type": "number",
           "presence": "Required for `GIRR` `YIELD`",
           "unit": "Years",
           "sign": "Zero or more",
-          "accepts": "A number or blank on every row. `GIRR` `YIELD`: a vertex of `VEGA_MATURITIES`. `GIRR` `INFLATION` and `XCCY`: blank. Other risk classes: not read",
+          "accepts": "A number or blank on every row. `GIRR` `YIELD`: the residual maturity of the underlying at the expiry of the option, its maturity from today minus the option maturity (CRR Article 325ay(1)), a vertex of `VEGA_MATURITIES`. `GIRR` `INFLATION` and `XCCY`: blank. Other risk classes: not read",
           "default": "",
           "values": null,
           "validation": {
