@@ -131,6 +131,22 @@ def test_girr_most_liquid_currencies_divide_by_sqrt2(p):
     assert infl[0].rw == approx(0.016)
 
 
+def test_girr_erm2_currency_divides_by_sqrt2(p):
+    # CRR Article 325bd(5a), inserted by Regulation (EU) 2024/1623: the ERM II currencies are in the most
+    # liquid currencies sub-category that Article 325ae(3) divides by sqrt(2); the krone at 5 years: 1.1%
+    assert "DKK" in p.girr_specified
+    rows = [["1", "GIRR", "DKK", "CIBOR", "YIELD", 5, 1_000_000], ["2", "GIRR", "DKK", "CPI", "INFLATION", None, 1]]
+    assert [f.rw for f in ref.delta_risk_factors(p, rows)] == [approx(0.011 / SQRT2), approx(0.016 / SQRT2)]
+    # The suite case GIRR-ERM2 (#650): 2,000,000 EUR and -1,800,000 DKK at 5 years, gamma 80% (Article 325ag(2))
+    rows = [["1", "GIRR", "EUR", "ESTR", "YIELD", 5, 2_000_000], ["2", "GIRR", "DKK", "CIBOR", "YIELD", 5, -1_800_000]]
+    capital, _, _ = run_delta(p, rows)
+    e, d = 22_000.0 / SQRT2, -19_800.0 / SQRT2
+    for scenario, gamma in (("LOW", 0.60), ("MEDIUM", 0.80), ("HIGH", 1.00)):
+        assert capital["GIRR"][scenario] == approx(math.sqrt(e * e + d * d + 2 * gamma * e * d))
+    # 13,291.35 / 9,462.56 / 1,555.63, the values of the analytical calculation of #650
+    assert round(capital["GIRR"]["MEDIUM"], 2) == 9_462.56
+
+
 def test_girr_inflation_is_one_risk_factor_per_currency(p):
     # CRR Article 325l(5): the inflation sensitivities of a currency net into one, whatever the curve
     rows = [["1", "GIRR", "EUR", "HICP", "INFLATION", None, 1_000_000],
@@ -188,7 +204,7 @@ def test_girr_gamma_between_the_euro_and_an_erm2_currency(p):
     assert ref.gamma(p, "GIRR", "EUR", "PLN") == ref.gamma(p, "GIRR", "USD", "DKK") == 0.50
     rows = [["1", "GIRR", "EUR", "ESTR", "YIELD", 10, 1_000_000], ["2", "GIRR", "DKK", "CIBOR", "YIELD", 10, -1_000_000]]
     capital, _, _ = run_delta(p, rows)
-    e, d = 11_000.0 / SQRT2, -11_000.0  # the krone is not a most liquid currency
+    e, d = 11_000.0 / SQRT2, -11_000.0 / SQRT2  # Article 325bd(5a): the krone, an ERM II currency, is divided too
     assert capital["GIRR"]["MEDIUM"] == approx(math.sqrt(e * e + d * d + 2 * 0.80 * e * d))
     assert capital["GIRR"]["HIGH"] == approx(math.sqrt(e * e + d * d + 2 * 1.00 * e * d))
     assert capital["GIRR"]["LOW"] == approx(math.sqrt(e * e + d * d + 2 * 0.60 * e * d))

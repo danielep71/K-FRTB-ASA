@@ -519,7 +519,7 @@ def test_girr_and_fx_crr_parameters_reconcile(lo_default_path, tmp_path):
     i, y = 0.016 / s2 * 600_000, 11_000.0 / s2
     k_eur, s_eur = math.sqrt(i * i + y * y + 2 * 0.40 * i * y), i + y
     x = 0.016 / s2 * 500_000         # the pound is a most liquid currency
-    d = -11_000.0                    # the krone is not
+    d = -11_000.0 / s2               # and the krone, an ERM II currency (Article 325bd(5a))
     buckets = bucket_rows(result, "GIRR", "DELTA")
     assert buckets["EUR"] == pytest.approx((k_eur, s_eur))
     assert buckets["GBP"] == pytest.approx((x, x)) and buckets["DKK"] == pytest.approx((-d, d))

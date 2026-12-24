@@ -123,6 +123,13 @@ Unreleased describe integrated work, not a published version.
 
 ### Fixed
 
+- The GIRR delta risk weights of the Danish krone, an ERM II currency, are divided by sqrt(2):
+  Article 325bd(5a) includes the ERM II currencies in the most liquid currencies sub-category of
+  Article 325ae(3), and `GIRR_SPECIFIED_CCY` on `P_GIRR` now holds DKK after the seven currencies of
+  Annex I (#685, found by the delta validation of #650). A GIRR position in the krone weighs about
+  29% less; the reading is decision O8, and removing the row restores the former result. The VBA
+  lint also accepts the inline `' Author:` and `' Updated:` lines of the later house style, which
+  the reformatted procedure header uses.
 - The adapter of the GPL implementation (`tools/benchmark_rust_gpl.py`) runs a case without DRC or RRAO
   rows: the engine then gives no total, and the adapter leaves such a total out of its results instead
   of stopping (#650).

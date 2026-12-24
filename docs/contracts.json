@@ -8670,7 +8670,7 @@
       {
         "sheet": "P_GIRR",
         "table": "GIRR_SPECIFIED_CCY",
-        "title": "Most liquid currencies",
+        "title": "Most liquid currencies and ERM II currencies",
         "kind": "list",
         "procedure": "CORE_Params.LoadGirr",
         "rows": "One row per currency; a currency on two rows counts once. Without rows, only the reporting currency has its risk weights divided",
@@ -8712,7 +8712,7 @@
               {
                 "clear": [
                   1,
-                  7
+                  8
                 ]
               }
             ]

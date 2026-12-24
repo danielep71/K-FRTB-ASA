@@ -373,7 +373,7 @@
       "id": "GIRR-SQRT2",
       "area": "GIRR delta",
       "requirement": "Most liquid currencies and the domestic currency",
-      "source": "CRR Article 325ae(3); Delegated Regulation (EU) 2022/2058, Annex I",
+      "source": "CRR Article 325ae(3); Delegated Regulation (EU) 2022/2058, Annex I; CRR Article 325bd(5a) for the ERM II currencies",
       "mar": "MAR21.44",
       "formula": "RW / sqrt(2), also for inflation and cross-currency basis",
       "parameters": [
@@ -391,6 +391,7 @@
       ],
       "tests": [
         "tests/test_reference.py::test_girr_most_liquid_currencies_divide_by_sqrt2",
+        "tests/test_reference.py::test_girr_erm2_currency_divides_by_sqrt2",
         "tests/test_vba_engine.py::test_parameter_sheets_match_regulatory_defaults",
         "tests/test_vba_engine.py::test_sqrt2_switches_off_multiply_the_girr_and_fx_delta",
         "tests/test_vba_engine.py::test_girr_and_fx_crr_parameters_reconcile"

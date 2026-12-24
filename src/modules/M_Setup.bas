@@ -6003,8 +6003,8 @@ Private Sub WriteParamGirr()
 '-------------------------------------------------------------------------------
 ' PURPOSE
 '   Writes the P_GIRR sheet: delta risk weights by tenor, correlations and other risk
-'   weights, the most liquid currencies, the admitted cross-currency bases and the currency
-'   pairs with a gamma of their own.
+'   weights, the currencies whose weights are divided by sqrt(2), the admitted
+'   cross-currency bases and the currency pairs with a gamma of their own.
 '
 ' WHY THIS EXISTS
 '   The engine reads these tagged tables from the sheet; the defaults are written here.
@@ -6022,7 +6022,8 @@ Private Sub WriteParamGirr()
 '       cross-currency risk weights, GAMMA, the divisor sqrt(2) shown to four decimals
 '       (#206) and the granularity of the inflation risk factor (Article 325l(5))
 '     - GIRR_SPECIFIED_CCY: the seven most liquid currencies (Article 325ae(3); Delegated
-'       Regulation (EU) 2022/2058, Annex I)
+'       Regulation (EU) 2022/2058, Annex I) and the ERM II currencies, which Article
+'       325bd(5a) puts in the same sub-category (#685)
 '     - GIRR_XCCY_BASES: the two admitted cross-currency bases (Article 325l(6))
 '     - GIRR_GAMMA_PAIRS: the gamma between the euro and each ERM II currency with a band
 '       narrower than the standard one (Article 325ag(2)), with the date of the reading
@@ -6034,14 +6035,12 @@ Private Sub WriteParamGirr()
 '   ParamSheet, SetWidths, PutTable, PutRow, FormatParamRows; TableCell (CORE_Sheet).
 '
 ' NOTES
-'   The ERM II currencies are in GIRR_GAMMA_PAIRS here and in FX_RW_PAIRS on P_FX: on
-'   December 12, 2026 the Danish krone, with the band +/-2.25%.
+'   The ERM II currencies are in GIRR_SPECIFIED_CCY and GIRR_GAMMA_PAIRS here and in
+'   FX_RW_PAIRS on P_FX: on December 12, 2026 the Danish krone, with the band +/-2.25%
+'   (decision O8).
 '
-' AUTHOR
-'   Daniele Penza
-'
-' UPDATED
-'   2026-12-12
+' Author: Daniele Penza
+' Updated: 2026-12-24
 '-------------------------------------------------------------------------------
 
 '-------------------------------------------------------------------------------
@@ -6097,9 +6096,9 @@ Private Sub WriteParamGirr()
 '-------------------------------------------------------------------------------
 ' GIRR_SPECIFIED_CCY
 '-------------------------------------------------------------------------------
-    'Write the most liquid currencies, in the order of the annex
-        Currencies = Array("EUR", "USD", "GBP", "JPY", "AUD", "SEK", "CAD")
-        RowIndex = PutTable(GirrSheet, RowIndex + 11, "GIRR_SPECIFIED_CCY", "Most liquid currencies (Article 325ae(3); Delegated Regulation (EU) 2022/2058, Annex I)", Array("Currency"))
+    'Write the most liquid currencies in the order of the annex, then the ERM II currencies
+        Currencies = Array("EUR", "USD", "GBP", "JPY", "AUD", "SEK", "CAD", "DKK")
+        RowIndex = PutTable(GirrSheet, RowIndex + 11, "GIRR_SPECIFIED_CCY", "Most liquid currencies and ERM II currencies (Article 325ae(3); Delegated Regulation (EU) 2022/2058, Annex I; Article 325bd(5a))", Array("Currency"))
         For Index = 0 To UBound(Currencies)
             TableCell(GirrSheet, RowIndex + Index, 1).Value = Currencies(Index)
         Next Index
