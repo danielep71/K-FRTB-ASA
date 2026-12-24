@@ -5,12 +5,12 @@
   {"id": "hand", "name": "Hand-calculated tests", "independent": false, "planned": false, "from": "traceability", "evidence": "The tests of tests/test_reference.py the traceability matrix names"},
   {"id": "impl-a", "name": "Implementation A (Python)", "independent": true, "planned": false, "evidence": "#445 under Basel MAR, #488 with its EU regime"},
   {"id": "impl-b", "name": "Implementation B (Rust/Python)", "independent": true, "planned": false, "evidence": "#446 under Basel MAR, #488 with its CRR2 set"},
-  {"id": "analytical", "name": "Independent analytical calculations", "independent": true, "planned": true, "evidence": "#650 to #656: written from the CRR text, without the reference code"},
-  {"id": "impl-c", "name": "Implementation C (Python)", "independent": true, "planned": true, "evidence": "#646 qualifies it; #648 writes its adapter"},
+  {"id": "analytical", "name": "Independent analytical calculations", "independent": true, "planned": false, "evidence": "#650 for the delta charge, written from the CRR text without the reference code; #651 to #656 for the other areas"},
+  {"id": "impl-c", "name": "Implementation C (Python)", "independent": true, "planned": false, "evidence": "#646 qualifies it, #648 writes its adapter; #650 runs it on the delta charge"},
   {"id": "official", "name": "Official examples and EBA portfolios", "independent": true, "planned": false, "evidence": "{657}: the SBM validation portfolios of the EBA benchmarking ITS against the distribution of the 2025 exercise, high correlation scenario; a distribution is a range, not an expected value"},
   {"id": "bank", "name": "Bank portfolio", "independent": true, "planned": true, "evidence": "#641: the reconciliation with the bank's own capital figures, recorded without its data"}
  ],
- "records": {"445": "evidence/2026-12-11-benchmark-python-mit.md", "446": "evidence/2026-12-11-benchmark-rust-gpl.md", "488": "evidence/2026-12-15-benchmark-crr3.md", "657": "evidence/2026-12-23-validation-official-examples.md"},
+ "records": {"445": "evidence/2026-12-11-benchmark-python-mit.md", "446": "evidence/2026-12-11-benchmark-rust-gpl.md", "488": "evidence/2026-12-15-benchmark-crr3.md", "657": "evidence/2026-12-23-validation-official-examples.md", "650": "evidence/2026-12-23-validation-delta.md"},
  "extra": [
   {"id": "INPUT-REJECTED-ROWS", "area": "Inputs that change a result", "requirement": "A row that breaks an input rule is rejected, logged and left out of every charge", "source": "Input rules of the workbook", "vba": [], "reference": ["rejected_rows"], "tests": ["tests/test_reference.py::test_girr_and_csr_tenors_off_the_vertices_are_rejected", "tests/test_reference.py::test_drc_obligor_split_across_buckets_is_rejected", "tests/test_vba_engine.py::test_variant_run_logs_every_invalid_row"], "expected": []},
   {"id": "INPUT-COMPLETENESS", "area": "Inputs that change a result", "requirement": "A run that rejects rows says that its results are incomplete", "source": "#640", "vba": [], "reference": ["run"], "tests": ["tests/test_vba_engine.py::test_variant_run_logs_every_invalid_row"], "expected": []}
@@ -28,79 +28,79 @@
   "SBM-NET": {
    "impl-a": ["covered", "{488}: the GIRR, equity, commodity and FX values match at every level and scenario"],
    "impl-b": ["covered", "{488}: with --diagnostic, the classes it carries match at every level and scenario but for the causes recorded"],
-   "analytical": ["planned", "#650"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["covered", "{650}: matches at every level and scenario on the delta cases"],
+   "impl-c": ["covered", "{650}: matches at every level and scenario on the delta cases it carries, but for the causes recorded"],
    "official": ["partial", "{657}: 28 of the 37 portfolio results that exercise it are at the median of the banks' results"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "SBM-WS": {
    "impl-a": ["covered", "{488}: the GIRR, equity, commodity and FX values match at every level and scenario"],
    "impl-b": ["covered", "{488}: with --diagnostic, the classes it carries match at every level and scenario but for the causes recorded"],
-   "analytical": ["planned", "#650"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["covered", "{650}: matches at every level and scenario on the delta cases"],
+   "impl-c": ["covered", "{650}: matches at every level and scenario on the delta cases it carries, but for the causes recorded"],
    "official": ["partial", "{657}: 258 of the 273 portfolio results that exercise it are at the median of the banks' results"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "SBM-KB": {
    "impl-a": ["covered", "{488}: the GIRR, equity, commodity and FX values match at every level and scenario"],
    "impl-b": ["covered", "{488}: with --diagnostic, the classes it carries match at every level and scenario but for the causes recorded"],
-   "analytical": ["planned", "#650"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["covered", "{650}: matches at every level and scenario on the delta cases"],
+   "impl-c": ["covered", "{650}: matches at every level and scenario on the delta cases it carries, but for the causes recorded"],
    "official": ["partial", "{657}: 258 of the 273 portfolio results that exercise it are at the median of the banks' results"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "SBM-ACROSS": {
    "impl-a": ["covered", "{488}: the GIRR, equity, commodity and FX values match at every level and scenario"],
    "impl-b": ["covered", "{488}: with --diagnostic, the classes it carries match at every level and scenario but for the causes recorded"],
-   "analytical": ["planned", "#650"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["covered", "{650}: matches at every level and scenario on the delta cases"],
+   "impl-c": ["covered", "{650}: matches at every level and scenario on the delta cases it carries, but for the causes recorded"],
    "official": ["partial", "{657}: 50 of the 62 portfolio results that exercise it are at the median of the banks' results"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "SBM-ALT-SB": {
    "impl-a": ["none", "No case triggers it: no bucket of the three cases has a negative sum under the square root"],
    "impl-b": ["none", "No case triggers it"],
-   "analytical": ["planned", "#650"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["covered", "{650}: matches at every level and scenario on the delta cases"],
+   "impl-c": ["covered", "{650}: the charge matches; it reports S_b before the replacement"],
    "official": ["partial", "{657}: 5 of the 5 portfolio results that exercise it are at the median of the banks' results"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "SBM-SCENARIOS": {
    "impl-a": ["covered", "{488}: the GIRR, equity, commodity and FX values match at every level and scenario"],
    "impl-b": ["covered", "{488}: with --diagnostic, the classes it carries match at every level and scenario but for the causes recorded"],
-   "analytical": ["planned", "#650"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["covered", "{650}: matches at every level and scenario on the delta cases"],
+   "impl-c": ["covered", "{650}: matches at every level and scenario on the delta cases it carries, but for the causes recorded"],
    "official": ["partial", "{657}: the high correlation scenario only, the one the report publishes"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "SBM-SCENARIO-TOTAL": {
    "impl-a": ["partial", "{488}: SBM differs by the classes it does not carry; the gap is explained, not matched"],
    "impl-b": ["partial", "{488}: SBM differs by the sum of the recorded causes; the binding scenario is LOW on both sides"],
-   "analytical": ["planned", "#650"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["none", "{650}: the calculation stops at the charge of each risk class and scenario"],
+   "impl-c": ["none", "{650}: the adapter gives no SBM total by scenario"],
    "official": ["none", "Each portfolio is reported for one risk class and component"],
    "bank": ["planned", "#641"]
   },
   "SBM-LARGEST": {
    "impl-a": ["partial", "{488}: SBM differs by the classes it does not carry; the gap is explained, not matched"],
    "impl-b": ["partial", "{488}: SBM differs by the sum of the recorded causes; the binding scenario is LOW on both sides"],
-   "analytical": ["planned", "#650"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["none", "{650}: the calculation stops at the charge of each risk class and scenario"],
+   "impl-c": ["none", "{650}: the adapter gives no SBM total by scenario"],
    "official": ["none", "The report publishes the high correlation scenario only"],
    "bank": ["planned", "#641"]
   },
   "SBM-TIE": {
    "impl-a": ["none", "No case has two equal scenario totals"],
    "impl-b": ["none", "No case has two equal scenario totals"],
-   "analytical": ["planned", "#650"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["none", "{650}: the calculation stops at the charge of each risk class and scenario"],
+   "impl-c": ["none", "{650}: the adapter gives no SBM total by scenario"],
    "official": ["none", "The report publishes the high correlation scenario only"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "SBM-MULTIPLIER": {
    "impl-a": ["none", "{488}: run with the multiplier at 1; the comparison is before it"],
    "impl-b": ["none", "{488}: the engine has no SBM multiplier"],
-   "analytical": ["planned", "#656"],
+   "analytical": ["none", "Not run yet: #656"],
    "impl-c": ["none", "#646: no transitional rule of Delegated Regulation (EU) 2026/1221"],
    "official": ["none", "The portfolios report the requirement of a risk class and component, before any multiplier"],
    "bank": ["planned", "#641"]
@@ -108,327 +108,327 @@
   "GIRR-RISK-FACTORS": {
    "impl-a": ["covered", "{488}: matches"],
    "impl-b": ["covered", "{488}: matches"],
-   "analytical": ["planned", "#650"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["covered", "{650}: matches at every level and scenario on the delta cases"],
+   "impl-c": ["covered", "{650}: matches at every level and scenario on the delta cases it carries"],
    "official": ["partial", "{657}: 36 of the 38 portfolio results that exercise it are at the median of the banks' results"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "GIRR-RW": {
    "impl-a": ["covered", "{488}: matches"],
    "impl-b": ["covered", "{488}: matches"],
-   "analytical": ["planned", "#650"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["covered", "{650}: matches at every level and scenario on the delta cases"],
+   "impl-c": ["covered", "{650}: matches at every level and scenario on the delta cases it carries"],
    "official": ["partial", "{657}: 31 of the 33 portfolio results that exercise it are at the median of the banks' results"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "GIRR-RW-INFLATION-XCCY": {
    "impl-a": ["covered", "{488}: the inflation and cross-currency basis weights match"],
    "impl-b": ["covered", "{488}: matches"],
-   "analytical": ["planned", "#650"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["covered", "{650}: matches at every level and scenario on the delta cases"],
+   "impl-c": ["covered", "{650}: matches at every level and scenario on the delta cases it carries"],
    "official": ["partial", "{657}: 9 of the 11 portfolio results that exercise it are at the median of the banks' results"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "GIRR-SQRT2": {
    "impl-a": ["covered", "{488}: matches, the inflation and basis weights included"],
    "impl-b": ["partial", "{488}: on the tenor weights only; the scope of the √2 is an interpretation"],
-   "analytical": ["planned", "#650"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["partial", "{650}: matches for the currencies of Annex I and the reporting currency; it also divides the weights of the Danish krone, an ERM II currency (Article 325bd(5a)), where I do not: #685"],
+   "impl-c": ["partial", "{650}: matches, but it does not divide the krone weights either (#685)"],
    "official": ["partial", "{657}: 24 of the 26 portfolio results that exercise it are at the median of the banks' results"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "GIRR-RHO-TENOR": {
    "impl-a": ["covered", "{488}: matches"],
    "impl-b": ["covered", "{488}: matches"],
-   "analytical": ["planned", "#650"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["covered", "{650}: matches at every level and scenario on the delta cases"],
+   "impl-c": ["covered", "{650}: matches at every level and scenario on the delta cases it carries"],
    "official": ["partial", "{657}: 7 of the 9 portfolio results that exercise it are at the median of the banks' results"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "GIRR-RHO-CURVE": {
    "impl-a": ["covered", "{488}: matches"],
    "impl-b": ["covered", "{488}: matches"],
-   "analytical": ["planned", "#650"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["covered", "{650}: matches at every level and scenario on the delta cases"],
+   "impl-c": ["covered", "{650}: matches at every level and scenario on the delta cases it carries"],
    "official": ["partial", "{657}: 3 of the 5 portfolio results that exercise it are at the median of the banks' results"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "GIRR-RHO-INFLATION": {
    "impl-a": ["partial", "{488}: one inflation factor per curve, not per currency (scope)"],
    "impl-b": ["covered", "{488}: matches"],
-   "analytical": ["planned", "#650"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["covered", "{650}: matches at every level and scenario on the delta cases"],
+   "impl-c": ["covered", "{650}: matches at every level and scenario on the delta cases it carries"],
    "official": ["partial", "{657}: 4 of the 6 portfolio results that exercise it are at the median of the banks' results"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "GIRR-RHO-XCCY": {
    "impl-a": ["covered", "{488}: matches"],
    "impl-b": ["covered", "{488}: matches"],
-   "analytical": ["planned", "#650"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["covered", "{650}: matches at every level and scenario on the delta cases"],
+   "impl-c": ["covered", "{650}: matches at every level and scenario on the delta cases it carries"],
    "official": ["partial", "{657}: 3 of the 5 portfolio results that exercise it are at the median of the banks' results"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "GIRR-INFLATION-FACTOR": {
    "impl-a": ["none", "{488}: one inflation factor per curve (scope)"],
    "impl-b": ["covered", "{488}: one factor per currency; matches"],
-   "analytical": ["planned", "#650"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["covered", "{650}: matches at every level and scenario on the delta cases"],
+   "impl-c": ["covered", "{650}: matches at every level and scenario on the delta cases it carries"],
    "official": ["partial", "{657}: 7 of the 9 portfolio results that exercise it are at the median of the banks' results"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "GIRR-XCCY-BASES": {
    "impl-a": ["covered", "{488}: matches"],
    "impl-b": ["covered", "{488}: matches but for the √2 above"],
-   "analytical": ["planned", "#650"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["covered", "{650}: matches at every level and scenario on the delta cases"],
+   "impl-c": ["covered", "{650}: matches at every level and scenario on the delta cases it carries"],
    "official": ["partial", "{657}: 5 of the 7 portfolio results that exercise it are at the median of the banks' results"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "GIRR-GAMMA": {
    "impl-a": ["covered", "{488}: matches"],
    "impl-b": ["covered", "{488}: matches"],
-   "analytical": ["planned", "#650"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["covered", "{650}: matches at every level and scenario on the delta cases"],
+   "impl-c": ["covered", "{650}: matches at every level and scenario on the delta cases it carries"],
    "official": ["partial", "{657}: 3 of the 5 portfolio results that exercise it are at the median of the banks' results"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "GIRR-GAMMA-ERM2": {
    "impl-a": ["none", "{488}: has no ERM II treatment (scope)"],
    "impl-b": ["covered", "{488}: the 80% of ERM II matches"],
-   "analytical": ["planned", "#650"],
-   "impl-c": ["planned", "#646, with an ERM II list older than 2026"],
+   "analytical": ["covered", "{650}: the 80% and its scenarios; GIRR-ERM2 differs only by the √2 of #685"],
+   "impl-c": ["covered", "{650}: matches with its published ERM II list"],
    "official": ["none", "{657}: the three portfolios with the euro and the Danish krone do not tell 80% from 50% at the published rounding"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "CSR-RISK-FACTORS": {
    "impl-a": ["partial", "{445}: under Basel MAR only; {488} leaves the class out (18 buckets)"],
    "impl-b": ["covered", "{488}: matches"],
-   "analytical": ["planned", "#650"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["covered", "{650}: matches at every level and scenario on the delta cases"],
+   "impl-c": ["covered", "{650}: matches at every level and scenario on the delta cases it carries"],
    "official": ["partial", "{657}: 43 of the 46 portfolio results that exercise it are at the median of the banks' results"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "CSR-BUCKETS-RW": {
    "impl-a": ["partial", "{445}: the 18 buckets of MAR only"],
    "impl-b": ["partial", "{488}: the CRR2 weights, which differ for buckets 9 and 10"],
-   "analytical": ["planned", "#650"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["covered", "{650}: matches at every level and scenario on the delta cases"],
+   "impl-c": ["covered", "{650}: matches at every level and scenario on the delta cases it carries"],
    "official": ["partial", "{657}: 43 of the 46 portfolio results that exercise it are at the median of the banks' results"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "CSR-BUCKET-10": {
    "impl-a": ["none", "{488}: not compared"],
    "impl-b": ["none", "{488}: one bucket 10 at 2.5%, without 10A and 10B"],
-   "analytical": ["planned", "#650"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["covered", "{650}: matches at every level and scenario on the delta cases"],
+   "impl-c": ["covered", "{650}: matches at every level and scenario on the delta cases it carries"],
    "official": ["partial", "{657}: 8 of the 8 portfolio results that exercise it are at the median of the banks' results"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "CSR-RHO": {
    "impl-a": ["partial", "{445}: the MAR correlations only"],
    "impl-b": ["partial", "{488}: matches only once given my γ; the published correlations are not compared"],
-   "analytical": ["planned", "#650"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["covered", "{650}: matches at every level and scenario on the delta cases"],
+   "impl-c": ["covered", "{650}: matches at every level and scenario on the delta cases it carries"],
    "official": ["partial", "{657}: 15 of the 15 portfolio results that exercise it are at the median of the banks' results"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "CSR-OTHER-SECTOR": {
    "impl-a": ["partial", "{445}: under MAR; the bug found there was fixed in #458"],
    "impl-b": ["partial", "{488}: the charge matches; the reported S_b departs from the text (other side)"],
-   "analytical": ["planned", "#650"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["covered", "{650}: matches at every level and scenario on the delta cases"],
+   "impl-c": ["covered", "{650}: matches at every level and scenario on the delta cases it carries"],
    "official": ["partial", "{657}: 5 of the 8 portfolio results that exercise it are at the median of the banks' results"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "CSR-GAMMA": {
    "impl-a": ["partial", "{445}: the MAR γ only"],
    "impl-b": ["partial", "{488}: the CRR2 γ differs; matches once given my γ"],
-   "analytical": ["planned", "#650"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["partial", "{650}: matches on every pair but buckets 1 and 19, a reading of Article 325aj(c) (decision O3)"],
+   "impl-c": ["partial", "{650}: as published, matches on every pair but buckets 1 and 19 (decision O3)"],
    "official": ["partial", "{657}: 10 of the 13 portfolio results that exercise it are at the median of the banks' results"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "CSR-SEC-RISK-FACTORS": {
    "impl-a": ["none", "{488}: the adapter carries no securitization"],
    "impl-b": ["partial", "{488}: compared; the bucket values differ by the correlations"],
-   "analytical": ["planned", "#650"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["covered", "{650}: matches at every level and scenario on the delta cases"],
+   "impl-c": ["covered", "{650}: matches at every level and scenario on the delta cases it carries"],
    "official": ["none", "The validation portfolios hold no securitization"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "CSR-SEC-BUCKETS-RW": {
    "impl-a": ["none", "{488}: the adapter carries no securitization"],
    "impl-b": ["partial", "{488}: compared; bucket 1 differs by the correlations within it"],
-   "analytical": ["planned", "#650"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["covered", "{650}: matches at every level and scenario on the delta cases"],
+   "impl-c": ["covered", "{650}: matches at every level and scenario on the delta cases it carries"],
    "official": ["none", "The validation portfolios hold no securitization"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "CSR-SEC-RHO": {
    "impl-a": ["none", "{488}: the adapter carries no securitization"],
    "impl-b": ["none", "{488}: the correlations within a bucket depart from the text (other side)"],
-   "analytical": ["planned", "#650"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["covered", "{650}: matches at every level and scenario on the delta cases"],
+   "impl-c": ["covered", "{650}: matches at every level and scenario on the delta cases it carries"],
    "official": ["none", "The validation portfolios hold no securitization"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "CSR-SEC-GAMMA": {
    "impl-a": ["none", "{488}: the adapter carries no securitization"],
    "impl-b": ["none", "{488}: its γ departs from the text (other side)"],
-   "analytical": ["planned", "#650"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["covered", "{650}: matches at every level and scenario on the delta cases"],
+   "impl-c": ["covered", "{650}: matches at every level and scenario on the delta cases it carries"],
    "official": ["none", "The validation portfolios hold no securitization"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "CSR-SEC-OTHER-SECTOR": {
    "impl-a": ["none", "{488}: the adapter carries no securitization"],
    "impl-b": ["none", "{488}: bucket 25 is not added outside the square root (other side)"],
-   "analytical": ["planned", "#650"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["covered", "{650}: matches at every level and scenario on the delta cases"],
+   "impl-c": ["covered", "{650}: matches at every level and scenario on the delta cases it carries"],
    "official": ["none", "The validation portfolios hold no securitization"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "CSR-SEC-VEGA-CURVATURE": {
    "impl-a": ["none", "{488}: the adapter carries no securitization"],
    "impl-b": ["partial", "{488}: the curvature values match; the record does not show the vega"],
-   "analytical": ["planned", "#651, #652"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["none", "Not run yet: #651, #652"],
+   "impl-c": ["none", "Not run yet: #651, #652"],
    "official": ["none", "The validation portfolios hold no securitization"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "CSR-CTP-RISK-FACTORS": {
    "impl-a": ["none", "{488}: the adapter carries no securitization"],
    "impl-b": ["partial", "{488}: compared; bucket 4 differs by the basis correlation"],
-   "analytical": ["planned", "#650"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["covered", "{650}: matches at every level and scenario on the delta cases"],
+   "impl-c": ["covered", "{650}: matches at every level and scenario on the delta cases it carries"],
    "official": ["none", "The validation portfolios hold no correlation trading portfolio"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "CSR-CTP-BUCKETS-RW": {
    "impl-a": ["none", "{488}: the adapter carries no securitization"],
    "impl-b": ["partial", "{488}: compared, with the differences of the correlations"],
-   "analytical": ["planned", "#650"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["covered", "{650}: matches at every level and scenario on the delta cases"],
+   "impl-c": ["covered", "{650}: matches at every level and scenario on the delta cases it carries"],
    "official": ["none", "The validation portfolios hold no correlation trading portfolio"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "CSR-CTP-RHO": {
    "impl-a": ["none", "{488}: the adapter carries no securitization"],
    "impl-b": ["none", "{488}: the bond/CDS basis correlation departs from the text (other side)"],
-   "analytical": ["planned", "#650"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["covered", "{650}: matches at every level and scenario on the delta cases"],
+   "impl-c": ["covered", "{650}: matches at every level and scenario on the delta cases it carries"],
    "official": ["none", "The validation portfolios hold no correlation trading portfolio"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "CSR-CTP-GAMMA": {
    "impl-a": ["none", "{488}: the adapter carries no securitization"],
    "impl-b": ["partial", "{488}: compared; the class differs by the other-sector bucket"],
-   "analytical": ["planned", "#650"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["covered", "{650}: matches at every level and scenario on the delta cases"],
+   "impl-c": ["covered", "{650}: matches at every level and scenario on the delta cases it carries"],
    "official": ["none", "The validation portfolios hold no correlation trading portfolio"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "CSR-CTP-OTHER-SECTOR": {
    "impl-a": ["none", "{488}: the adapter carries no securitization"],
    "impl-b": ["none", "{488}: bucket 18 of the ACTP departs from the text (other side)"],
-   "analytical": ["planned", "#650"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["covered", "{650}: matches at every level and scenario on the delta cases"],
+   "impl-c": ["covered", "{650}: matches at every level and scenario on the delta cases it carries"],
    "official": ["none", "The validation portfolios hold no correlation trading portfolio"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "CSR-CTP-VEGA-CURVATURE": {
    "impl-a": ["none", "{488}: the adapter carries no securitization"],
    "impl-b": ["partial", "{488}: the curvature values match; the record does not show the vega"],
-   "analytical": ["planned", "#651, #652"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["none", "Not run yet: #651, #652"],
+   "impl-c": ["none", "Not run yet: #651, #652"],
    "official": ["none", "The validation portfolios hold no correlation trading portfolio"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "EQ-RISK-FACTORS": {
    "impl-a": ["covered", "{488}: matches"],
    "impl-b": ["covered", "{488}: matches"],
-   "analytical": ["planned", "#650"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["covered", "{650}: matches at every level and scenario on the delta cases"],
+   "impl-c": ["covered", "{650}: matches at every level and scenario on the delta cases it carries"],
    "official": ["partial", "{657}: 50 of the 51 portfolio results that exercise it are at the median of the banks' results"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "EQ-BUCKETS-RW": {
    "impl-a": ["covered", "{488}: matches"],
    "impl-b": ["covered", "{488}: matches"],
-   "analytical": ["planned", "#650"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["covered", "{650}: matches at every level and scenario on the delta cases"],
+   "impl-c": ["covered", "{650}: matches at every level and scenario on the delta cases it carries"],
    "official": ["partial", "{657}: 50 of the 51 portfolio results that exercise it are at the median of the banks' results"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "EQ-RHO": {
    "impl-a": ["covered", "{488}: matches"],
    "impl-b": ["covered", "{488}: matches"],
-   "analytical": ["planned", "#650"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["covered", "{650}: matches at every level and scenario on the delta cases"],
+   "impl-c": ["covered", "{650}: matches at every level and scenario on the delta cases it carries"],
    "official": ["partial", "{657}: 20 of the 21 portfolio results that exercise it are at the median of the banks' results"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "EQ-OTHER-SECTOR": {
    "impl-a": ["covered", "{488}: matches"],
    "impl-b": ["partial", "{488}: the charge matches; the reported S_b of an other-sector bucket departs ({446})"],
-   "analytical": ["planned", "#650"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["covered", "{650}: matches at every level and scenario on the delta cases"],
+   "impl-c": ["covered", "{650}: matches at every level and scenario on the delta cases it carries"],
    "official": ["partial", "{657}: 5 of the 6 portfolio results that exercise it are at the median of the banks' results"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "EQ-GAMMA": {
    "impl-a": ["covered", "{488}: matches"],
    "impl-b": ["covered", "{488}: matches"],
-   "analytical": ["planned", "#650"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["covered", "{650}: matches at every level and scenario on the delta cases"],
+   "impl-c": ["covered", "{650}: matches at every level and scenario on the delta cases it carries"],
    "official": ["partial", "{657}: 6 of the 7 portfolio results that exercise it are at the median of the banks' results"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "COM-RISK-FACTORS": {
    "impl-a": ["covered", "{488}: matches"],
    "impl-b": ["covered", "{488}: matches"],
-   "analytical": ["planned", "#650"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["covered", "{650}: matches at every level and scenario on the delta cases"],
+   "impl-c": ["covered", "{650}: matches at every level and scenario on the delta cases it carries"],
    "official": ["partial", "{657}: 32 of the 32 portfolio results that exercise it are at the median of the banks' results"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "COM-SPOT-VERTEX": {
    "impl-a": ["none", "No case has a spot row: the case carries the tenor my run reads"],
    "impl-b": ["none", "No case has a spot row"],
-   "analytical": ["planned", "#650"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["covered", "{650}: matches at every level and scenario on the delta cases"],
+   "impl-c": ["none", "{650}: a 0-year vertex (parameters)"],
    "official": ["partial", "{657}: 29 of the 29 portfolio results that exercise it are at the median of the banks' results"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "COM-BUCKETS-RW": {
    "impl-a": ["partial", "{488}: the EU ETS and non-EU ETS weights match; 3a and 3b are one bucket with 3 (scope)"],
    "impl-b": ["partial", "{488}: no bucket 3a; both go to bucket 3 at 60% (parameters)"],
-   "analytical": ["planned", "#650"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["covered", "{650}: matches at every level and scenario on the delta cases, buckets 3a and 3b included"],
+   "impl-c": ["partial", "{650}: the weights match; 3a and 3b are sub-buckets of its bucket 3 (scope)"],
    "official": ["partial", "{657}: 32 of the 32 portfolio results that exercise it are at the median of the banks' results"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "COM-PRECIOUS-METALS": {
    "impl-a": ["covered", "{488}: matches"],
    "impl-b": ["covered", "{488}: matches"],
-   "analytical": ["planned", "#650"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["covered", "{650}: matches at every level and scenario on the delta cases"],
+   "impl-c": ["covered", "{650}: matches at every level and scenario on the delta cases it carries"],
    "official": ["partial", "{657}: 5 of the 5 portfolio results that exercise it are at the median of the banks' results"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "COM-RHO": {
    "impl-a": ["covered", "{488}: matches"],
    "impl-b": ["covered", "{488}: matches"],
-   "analytical": ["planned", "#650"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["covered", "{650}: matches at every level and scenario on the delta cases, the EU ETS tenor divisor included"],
+   "impl-c": ["partial", "{650}: matches without the EU ETS tenor divisor, which it does not have (scope)"],
    "official": ["partial", "{657}: 19 of the 19 portfolio results that exercise it are at the median of the banks' results"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "COM-RHO-TENOR-ETS": {
    "impl-a": ["covered", "{488}: the divisor of 99.1% of its EU regime matches"],
    "impl-b": ["none", "{488}: the CRR2 set has no such divisor"],
-   "analytical": ["planned", "#656"],
+   "analytical": ["none", "Not run yet: #656"],
    "impl-c": ["none", "#646: no transitional rule of Delegated Regulation (EU) 2026/1221"],
    "official": ["none", "No validation portfolio holds EU ETS carbon trading"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
@@ -436,255 +436,255 @@
   "COM-GAMMA": {
    "impl-a": ["covered", "{488}: matches"],
    "impl-b": ["covered", "{488}: matches"],
-   "analytical": ["planned", "#650"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["covered", "{650}: matches at every level and scenario on the delta cases"],
+   "impl-c": ["partial", "{650}: matches but between 3, 3a and 3b, one bucket for it (scope)"],
    "official": ["partial", "{657}: 5 of the 5 portfolio results that exercise it are at the median of the banks' results"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "FX-RISK-FACTORS": {
    "impl-a": ["covered", "{488}: matches"],
    "impl-b": ["covered", "{488}: matches"],
-   "analytical": ["planned", "#650"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["covered", "{650}: matches at every level and scenario on the delta cases"],
+   "impl-c": ["covered", "{650}: matches at every level and scenario on the delta cases it carries"],
    "official": ["partial", "{657}: 7 of the 8 portfolio results that exercise it are at the median of the banks' results"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "FX-RW": {
    "impl-a": ["covered", "{488}: the 15% matches"],
    "impl-b": ["covered", "{488}: the 15% matches"],
-   "analytical": ["planned", "#650"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["covered", "{650}: matches at every level and scenario on the delta cases"],
+   "impl-c": ["covered", "{650}: matches at every level and scenario on the delta cases it carries"],
    "official": ["partial", "{657}: 7 of the 8 portfolio results that exercise it are at the median of the banks' results"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "FX-SQRT2": {
    "impl-a": ["covered", "{488}: matches"],
    "impl-b": ["covered", "{488}: matches"],
-   "analytical": ["planned", "#650"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["covered", "{650}: matches at every level and scenario on the delta cases"],
+   "impl-c": ["partial", "{650}: the pairs of the suite match; its rule by a list of currencies differs from Annex II on 12 pairs (#647)"],
    "official": ["partial", "{657}: 4 of the 5 portfolio results that exercise it are at the median of the banks' results"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "FX-RW-PAIRS": {
    "impl-a": ["none", "{488}: no ERM II treatment; the Danish krone gets 15% (scope)"],
    "impl-b": ["partial", "{488}: the ERM II weights match; the record does not show a permitted peg"],
-   "analytical": ["planned", "#650"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["covered", "{650}: matches at every level and scenario on the delta cases"],
+   "impl-c": ["covered", "{650}: matches at every level and scenario on the delta cases it carries"],
    "official": ["partial", "{657}: 3 of the 4 portfolio results that exercise it are at the median of the banks' results, the Danish krone as delivered and the Bulgarian lev with its weight at the date of the exercise"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "FX-GAMMA": {
    "impl-a": ["covered", "{488}: matches"],
    "impl-b": ["covered", "{488}: matches"],
-   "analytical": ["planned", "#650"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["covered", "{650}: matches at every level and scenario on the delta cases"],
+   "impl-c": ["covered", "{650}: matches at every level and scenario on the delta cases it carries"],
    "official": ["partial", "{657}: 2 of the 3 portfolio results that exercise it are at the median of the banks' results"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "VEGA-RISK-FACTORS": {
    "impl-a": ["covered", "{488}: matches"],
    "impl-b": ["covered", "{488}: matches"],
-   "analytical": ["planned", "#651"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["none", "Not run yet: #651"],
+   "impl-c": ["none", "Not run yet: #651"],
    "official": ["partial", "{657}: 90 of the 98 portfolio results that exercise it are at the median of the banks' results"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "VEGA-GIRR-INFLATION-XCCY": {
    "impl-a": ["none", "No case has a GIRR vega row of inflation or basis"],
    "impl-b": ["none", "No case has such a row"],
-   "analytical": ["planned", "#651"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["none", "Not run yet: #651"],
+   "impl-c": ["none", "Not run yet: #651"],
    "official": ["partial", "{657}: 4 of the 4 portfolio results that exercise it are at the median of the banks' results"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "VEGA-RW": {
    "impl-a": ["partial", "{488}: the liquidity horizon formula, 77.7817% for 77.78% (parameters)"],
    "impl-b": ["partial", "{488}: the same formula (parameters)"],
-   "analytical": ["planned", "#651"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["none", "Not run yet: #651"],
+   "impl-c": ["none", "Not run yet: #651"],
    "official": ["partial", "{657}: 90 of the 98 portfolio results that exercise it are at the median of the banks' results"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "VEGA-RHO": {
    "impl-a": ["covered", "{488}: matches"],
    "impl-b": ["covered", "{488}: matches"],
-   "analytical": ["planned", "#651"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["none", "Not run yet: #651"],
+   "impl-c": ["none", "Not run yet: #651"],
    "official": ["partial", "{657}: 59 of the 65 portfolio results that exercise it are at the median of the banks' results"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "VEGA-GAMMA": {
    "impl-a": ["covered", "{488}: matches"],
    "impl-b": ["covered", "{488}: matches"],
-   "analytical": ["planned", "#651"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["none", "Not run yet: #651"],
+   "impl-c": ["none", "Not run yet: #651"],
    "official": ["partial", "{657}: 24 of the 29 portfolio results that exercise it are at the median of the banks' results"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "VEGA-OTHER-SECTOR": {
    "impl-a": ["none", "The record does not show an other-sector vega bucket"],
    "impl-b": ["none", "The record does not show it"],
-   "analytical": ["planned", "#651"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["none", "Not run yet: #651"],
+   "impl-c": ["none", "Not run yet: #651"],
    "official": ["partial", "{657}: 7 of the 12 portfolio results that exercise it are at the median of the banks' results"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "CURV-RISK-FACTORS": {
    "impl-a": ["covered", "{445}, {488}: matches"],
    "impl-b": ["covered", "{446}, {488}: matches"],
-   "analytical": ["planned", "#652"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["none", "Not run yet: #652"],
+   "impl-c": ["none", "Not run yet: #652"],
    "official": ["partial", "{657}: 105 of the 122 portfolio results that exercise it are at the median of the banks' results"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "CURV-KB": {
    "impl-a": ["covered", "{445}, {488}: matches"],
    "impl-b": ["covered", "{446}, {488}: matches"],
-   "analytical": ["planned", "#652"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["none", "Not run yet: #652"],
+   "impl-c": ["none", "Not run yet: #652"],
    "official": ["partial", "{657}: 105 of the 122 portfolio results that exercise it are at the median of the banks' results"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "CURV-OTHER-SECTOR": {
    "impl-a": ["covered", "{445}: matches"],
    "impl-b": ["partial", "{488}: the charge matches; the reported S_b departs ({446})"],
-   "analytical": ["planned", "#652"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["none", "Not run yet: #652"],
+   "impl-c": ["none", "Not run yet: #652"],
    "official": ["partial", "{657}: 7 of the 13 portfolio results that exercise it are at the median of the banks' results"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "CURV-ACROSS": {
    "impl-a": ["covered", "{445}, {488}: matches"],
    "impl-b": ["covered", "{446}, {488}: matches"],
-   "analytical": ["planned", "#652"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["none", "Not run yet: #652"],
+   "impl-c": ["none", "Not run yet: #652"],
    "official": ["partial", "{657}: 25 of the 38 portfolio results that exercise it are at the median of the banks' results; 6 of them have two negative bucket sums"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "CURV-RHO": {
    "impl-a": ["covered", "{445}, {488}: matches"],
    "impl-b": ["covered", "{446}, {488}: matches"],
-   "analytical": ["planned", "#652"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["none", "Not run yet: #652"],
+   "impl-c": ["none", "Not run yet: #652"],
    "official": ["partial", "{657}: 35 of the 46 portfolio results that exercise it are at the median of the banks' results"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "CURV-SCENARIOS": {
    "impl-a": ["covered", "{445}, {488}: matches"],
    "impl-b": ["covered", "{446}, {488}: matches"],
-   "analytical": ["planned", "#652"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["none", "Not run yet: #652"],
+   "impl-c": ["none", "Not run yet: #652"],
    "official": ["partial", "{657}: the high correlation scenario only, the one the report publishes"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "CURV-FX-DIVISOR": {
    "impl-a": ["none", "{445}: run with the divisor off"],
    "impl-b": ["partial", "{446}: the variant ran with the divisor on, under MAR"],
-   "analytical": ["planned", "#652"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["none", "Not run yet: #652"],
+   "impl-c": ["none", "Not run yet: #652"],
    "official": ["partial", "{657}: 4 of the 10 portfolio results that exercise it are at the median of the banks' results; they agree with the divisor off, the default, and the other six are incomplete"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "DRC-GROSS-JTD": {
    "impl-a": ["covered", "{488}: every DRC value matches, with the 0% sovereigns"],
    "impl-b": ["none", "The adapter computes the gross JTD with my LGD"],
-   "analytical": ["planned", "#653"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["none", "Not run yet: #653"],
+   "impl-c": ["none", "Not run yet: #653"],
    "official": ["none", "The validation portfolios have no default risk charge"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "DRC-LGD": {
    "impl-a": ["covered", "{488}: every DRC value matches, with the 0% sovereigns"],
    "impl-b": ["none", "The adapter computes the gross JTD with my LGD"],
-   "analytical": ["planned", "#653"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["none", "Not run yet: #653"],
+   "impl-c": ["none", "Not run yet: #653"],
    "official": ["none", "The validation portfolios have no default risk charge"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "DRC-LGD-ROW": {
    "impl-a": ["none", "It has no LGD input; no case sets one"],
    "impl-b": ["none", "No case sets one"],
-   "analytical": ["planned", "#653"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["none", "Not run yet: #653"],
+   "impl-c": ["none", "Not run yet: #653"],
    "official": ["none", "The validation portfolios have no default risk charge"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "DRC-NETTING": {
    "impl-a": ["covered", "{488}: every DRC value matches, with the 0% sovereigns"],
    "impl-b": ["covered", "{488}: with --diagnostic, every DRC value matches"],
-   "analytical": ["planned", "#653"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["none", "Not run yet: #653"],
+   "impl-c": ["none", "Not run yet: #653"],
    "official": ["none", "The validation portfolios have no default risk charge"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "DRC-MATURITY": {
    "impl-a": ["covered", "{488}: every DRC value matches, with the 0% sovereigns"],
    "impl-b": ["partial", "{488}: its maturity floor and cap depart from the text; matches once given mine"],
-   "analytical": ["planned", "#653"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["none", "Not run yet: #653"],
+   "impl-c": ["none", "Not run yet: #653"],
    "official": ["none", "The validation portfolios have no default risk charge"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "DRC-BLANK-MATURITY": {
    "impl-a": ["none", "The case carries the maturity my run assigns"],
    "impl-b": ["none", "The case carries the maturity my run assigns"],
-   "analytical": ["planned", "#653"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["none", "Not run yet: #653"],
+   "impl-c": ["none", "Not run yet: #653"],
    "official": ["none", "The validation portfolios have no default risk charge"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "DRC-EQUITY-MATURITY": {
    "impl-a": ["none", "The case carries the maturity my run assigns"],
    "impl-b": ["none", "The case carries the maturity my run assigns"],
-   "analytical": ["planned", "#653"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["none", "Not run yet: #653"],
+   "impl-c": ["none", "Not run yet: #653"],
    "official": ["none", "The validation portfolios have no default risk charge"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "DRC-RW": {
    "impl-a": ["covered", "{488}: every DRC value matches, with the 0% sovereigns"],
    "impl-b": ["covered", "{488}: with --diagnostic, every DRC value matches"],
-   "analytical": ["planned", "#653"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["none", "Not run yet: #653"],
+   "impl-c": ["none", "Not run yet: #653"],
    "official": ["none", "The validation portfolios have no default risk charge"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "DRC-CREDIT-QUALITY": {
    "impl-a": ["partial", "{488}: the invalid-rows variant differs for one obligor (interpretation)"],
    "impl-b": ["partial", "{488}: the invalid-rows variant differs for one obligor (interpretation)"],
-   "analytical": ["planned", "#653"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["none", "Not run yet: #653"],
+   "impl-c": ["none", "Not run yet: #653"],
    "official": ["none", "The validation portfolios have no default risk charge"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "DRC-ZERO-RW": {
    "impl-a": ["covered", "{488}: every DRC value matches, with the 0% sovereigns"],
    "impl-b": ["covered", "{488}: with --diagnostic, every DRC value matches"],
-   "analytical": ["planned", "#653"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["none", "Not run yet: #653"],
+   "impl-c": ["none", "Not run yet: #653"],
    "official": ["none", "The validation portfolios have no default risk charge"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "DRC-BUCKETS": {
    "impl-a": ["covered", "{488}: every DRC value matches, with the 0% sovereigns"],
    "impl-b": ["covered", "{488}: with --diagnostic, every DRC value matches"],
-   "analytical": ["planned", "#653"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["none", "Not run yet: #653"],
+   "impl-c": ["none", "Not run yet: #653"],
    "official": ["none", "The validation portfolios have no default risk charge"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "DRC-BUCKET-CHARGE": {
    "impl-a": ["covered", "{488}: every DRC value matches, with the 0% sovereigns"],
    "impl-b": ["covered", "{488}: with --diagnostic, every DRC value matches"],
-   "analytical": ["planned", "#653"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["none", "Not run yet: #653"],
+   "impl-c": ["none", "Not run yet: #653"],
    "official": ["none", "The validation portfolios have no default risk charge"],
    "bank": ["planned", "#641"]
   },
   "DRC-SEC-JTD": {
    "impl-a": ["none", "{488}: no securitization DRC"],
    "impl-b": ["none", "{488}: derives the weight from a rating table; the adapter does not map it"],
-   "analytical": ["planned", "#654"],
+   "analytical": ["none", "Not run yet: #654"],
    "impl-c": ["none", "#646: the JTD is an input"],
    "official": ["none", "The validation portfolios hold no securitization"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
@@ -692,15 +692,15 @@
   "DRC-SEC-RW": {
    "impl-a": ["none", "{488}: no securitization DRC"],
    "impl-b": ["none", "{488}: derives the weight from a rating table; the adapter does not map it"],
-   "analytical": ["planned", "#654"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["none", "Not run yet: #654"],
+   "impl-c": ["none", "Not run yet: #654"],
    "official": ["none", "The validation portfolios hold no securitization"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "DRC-SEC-GROUP": {
    "impl-a": ["none", "{488}: no securitization DRC"],
    "impl-b": ["none", "{488}: derives the weight from a rating table; the adapter does not map it"],
-   "analytical": ["planned", "#654"],
+   "analytical": ["none", "Not run yet: #654"],
    "impl-c": ["none", "#646: the JTD is an input"],
    "official": ["none", "The validation portfolios hold no securitization"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
@@ -708,7 +708,7 @@
   "DRC-SEC-CAP": {
    "impl-a": ["none", "{488}: no securitization DRC"],
    "impl-b": ["none", "{488}: derives the weight from a rating table; the adapter does not map it"],
-   "analytical": ["planned", "#654"],
+   "analytical": ["none", "Not run yet: #654"],
    "impl-c": ["none", "#646: the JTD is an input"],
    "official": ["none", "The validation portfolios hold no securitization"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
@@ -716,31 +716,31 @@
   "DRC-SEC-BUCKETS": {
    "impl-a": ["none", "{488}: no securitization DRC"],
    "impl-b": ["none", "{488}: derives the weight from a rating table; the adapter does not map it"],
-   "analytical": ["planned", "#654"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["none", "Not run yet: #654"],
+   "impl-c": ["none", "Not run yet: #654"],
    "official": ["none", "The validation portfolios hold no securitization"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "DRC-SEC-NCTP-CHARGE": {
    "impl-a": ["none", "{488}: no securitization DRC"],
    "impl-b": ["none", "{488}: derives the weight from a rating table; the adapter does not map it"],
-   "analytical": ["planned", "#654"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["none", "Not run yet: #654"],
+   "impl-c": ["none", "Not run yet: #654"],
    "official": ["none", "The validation portfolios hold no securitization"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "DRC-SEC-ACTP-CHARGE": {
    "impl-a": ["none", "{488}: no securitization DRC"],
    "impl-b": ["none", "{488}: derives the weight from a rating table; the adapter does not map it"],
-   "analytical": ["planned", "#654"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["none", "Not run yet: #654"],
+   "impl-c": ["none", "Not run yet: #654"],
    "official": ["none", "The validation portfolios hold no securitization"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "DRC-SEC-TOTAL": {
    "impl-a": ["none", "{488}: no securitization DRC"],
    "impl-b": ["none", "{488}: derives the weight from a rating table; the adapter does not map it"],
-   "analytical": ["planned", "#654"],
+   "analytical": ["none", "Not run yet: #654"],
    "impl-c": ["none", "#646: no total across the components"],
    "official": ["none", "The validation portfolios hold no securitization"],
    "bank": ["planned", "#641"]
@@ -748,15 +748,15 @@
   "RRAO-CHARGE": {
    "impl-a": ["covered", "{488}: matches"],
    "impl-b": ["covered", "{488}: matches"],
-   "analytical": ["planned", "#655"],
-   "impl-c": ["planned", "#646"],
+   "analytical": ["none", "Not run yet: #655"],
+   "impl-c": ["none", "Not run yet: #655"],
    "official": ["none", "The validation portfolios have no residual risk add-on"],
    "bank": ["planned", "#641"]
   },
   "RRAO-MULTIPLIER": {
    "impl-a": ["covered", "{488}: matches, through its exemption flag"],
    "impl-b": ["none", "{488}: no such multiplier; the adapter leaves those rows out"],
-   "analytical": ["planned", "#656"],
+   "analytical": ["none", "Not run yet: #656"],
    "impl-c": ["none", "#646: no transitional rule of Delegated Regulation (EU) 2026/1221"],
    "official": ["none", "The validation portfolios have no residual risk add-on"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
@@ -764,7 +764,7 @@
   "TOTAL-SUM": {
    "impl-a": ["partial", "{488}: the total differs by the classes it does not carry; explained, not matched"],
    "impl-b": ["partial", "{488}: the total differs by the sum of the recorded causes and the DRC securitization"],
-   "analytical": ["planned", "#656"],
+   "analytical": ["none", "Not run yet: #656"],
    "impl-c": ["none", "#646: no total across the components"],
    "official": ["none", "The portfolios report no total"],
    "bank": ["planned", "#641"]
@@ -772,7 +772,7 @@
   "TOTAL-MULTIPLIER": {
    "impl-a": ["none", "{488}: run with the multiplier at 1"],
    "impl-b": ["none", "{488}: the engine has no such multiplier"],
-   "analytical": ["planned", "#656"],
+   "analytical": ["none", "Not run yet: #656"],
    "impl-c": ["none", "#646: no transitional rule of Delegated Regulation (EU) 2026/1221"],
    "official": ["none", "The portfolios report no total"],
    "bank": ["planned", "#641"]

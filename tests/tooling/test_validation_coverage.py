@@ -69,10 +69,10 @@ class ValidationCoverageTest(unittest.TestCase):
 
     def test_a_planned_source_never_covers_and_a_recorded_source_is_never_planned(self) -> None:
         matrix = self.changed()
-        matrix["rows"]["SBM-NET"]["impl-c"] = ["covered", "#646"]
+        matrix["rows"]["SBM-NET"]["bank"] = ["covered", "#641"]
         matrix["rows"]["SBM-WS"]["impl-a"] = ["planned", "#645"]
         errors = self.errors(matrix)
-        self.assertIn("SBM-NET: impl-c: a planned source cannot cover a requirement until its record exists",
+        self.assertIn("SBM-NET: bank: a planned source cannot cover a requirement until its record exists",
                       errors)
         self.assertIn("SBM-WS: impl-a: a source with a record is not planned", errors)
 
@@ -101,9 +101,10 @@ class ValidationCoverageTest(unittest.TestCase):
         self.assertIn(f"{name}: no test tests/test_reference.py::test_that_does_not_exist", errors)
         self.assertIn(f"{name}: no reference function no_such_function", errors)
 
-    def test_the_independent_evidence_today_is_two_implementations_and_the_eba_portfolios(self) -> None:
+    def test_the_independent_evidence_today_is_three_implementations_the_analytical_and_the_eba_portfolios(
+            self) -> None:
         recorded = [s["id"] for s in self.matrix["sources"] if s["independent"] and not s["planned"]]
-        self.assertEqual(recorded, ["impl-a", "impl-b", "official"])
+        self.assertEqual(recorded, ["impl-a", "impl-b", "analytical", "impl-c", "official"])
         mine = [s["id"] for s in self.matrix["sources"] if not s["independent"]]
         self.assertEqual(mine, list(coverage.DERIVED))
 
