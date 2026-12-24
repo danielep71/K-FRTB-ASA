@@ -175,11 +175,16 @@ class CurvatureRow:
 
 @dataclass(frozen=True)
 class CurvatureFactor:
-    """A curvature risk factor: the identity under which CVR net."""
+    """A curvature risk factor: the identity under which CVR net.
+
+    The bucket label as typed (``10A``, ``10B`` or ``10``) is kept for the
+    output only: it is not part of the identity, so the same issuer under
+    two labels of one bucket nets (Article 325g(1) and (2)).
+    """
 
     bucket: str
-    label: str
-    name: str
+    label: str = field(compare=False)
+    name: str = ""
 
 
 @dataclass(frozen=True)
@@ -506,14 +511,17 @@ def net_positions(spec: CurvatureSpec, rows: Iterable[CurvatureRow]) -> dict[str
     """Net the CVR per risk factor (Article 325g(1) and (2)), after the divisor."""
     up: dict[CurvatureFactor, float] = {}
     down: dict[CurvatureFactor, float] = {}
+    labels: dict[CurvatureFactor, set[str]] = {}
     for row in rows:
         factor = spec.factor(row)
         divisor = spec.divisor(row)
         up[factor] = up.get(factor, 0.0) + row.cvr_up / divisor
         down[factor] = down.get(factor, 0.0) + row.cvr_down / divisor
+        labels.setdefault(factor, set()).add(factor.label)
     buckets: dict[str, list[NetCurvature]] = {}
     for factor in up:
-        buckets.setdefault(factor.bucket, []).append(NetCurvature(factor, up[factor], down[factor]))
+        shown = CurvatureFactor(factor.bucket, "+".join(sorted(labels[factor])), factor.name)
+        buckets.setdefault(factor.bucket, []).append(NetCurvature(shown, up[factor], down[factor]))
     return buckets
 
 

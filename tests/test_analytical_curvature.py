@@ -226,6 +226,15 @@ def test_csr_bucket_10_sub_buckets_share_a_bucket() -> None:
     assert result.capital == pytest.approx(149.83324063771698)
 
 
+def test_csr_one_issuer_under_two_labels_of_bucket_10_nets() -> None:
+    # Article 325g(1) and (2): issuer X under 10 and 10A is one risk factor of bucket 10, so
+    # 100 - 50 = 50 net upward, 0 downward: K_b = 50, the capital 50 (not 100 - 50 kept apart: 100).
+    rows = [_row(1, "CSR_NS", "10", "X", 100.0, 0.0), _row(2, "CSR_NS", "10A", "X", -50.0, 0.0)]
+    result = _result(rows, "CSR_NS")
+    assert [b.label for b in result.buckets] == ["10+10A"]
+    assert result.capital == pytest.approx(50.0)
+
+
 def test_ctp_name_correlation() -> None:
     # Article 325al(1) -> 325ai(1): 35 %^2 -> sqrt(22450).
     rows = [_row(1, "CSR_SEC_CTP", "4", "U1", 100.0, 0.0), _row(2, "CSR_SEC_CTP", "4", "U2", 100.0, 0.0)]
