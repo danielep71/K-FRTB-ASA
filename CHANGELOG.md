@@ -7,6 +7,11 @@ Unreleased describe integrated work, not a published version.
 
 ### Added
 
+- An analytical calculation of the curvature aggregation written from the CRR text (`tests/analytical_curvature.py`,
+  #652) and the [curvature validation](docs/evidence/2026-12-24-validation-curvature.md): the 6 curvature cases of
+  the suite through it and the three external implementations, every difference classified. The analytical
+  calculation matches on every case; the coverage matrix gives it and the third implementation their curvature
+  cells. The CVR are inputs: neither the repricing nor the CVR computation is validated.
 - An analytical calculation of the vega charge written from the CRR text (`tests/analytical_vega.py`, #651)
   and the [vega validation](docs/evidence/2026-12-24-validation-vega.md): the 6 vega cases of the suite
   through it and the three external implementations, every difference classified, and every cell of the

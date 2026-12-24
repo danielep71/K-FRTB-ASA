@@ -10,7 +10,7 @@
   {"id": "official", "name": "Official examples and EBA portfolios", "independent": true, "planned": false, "evidence": "{657}: the SBM validation portfolios of the EBA benchmarking ITS against the distribution of the 2025 exercise, high correlation scenario; a distribution is a range, not an expected value"},
   {"id": "bank", "name": "Bank portfolio", "independent": true, "planned": true, "evidence": "#641: the reconciliation with the bank's own capital figures, recorded without its data"}
  ],
- "records": {"445": "evidence/2026-12-11-benchmark-python-mit.md", "446": "evidence/2026-12-11-benchmark-rust-gpl.md", "488": "evidence/2026-12-15-benchmark-crr3.md", "657": "evidence/2026-12-23-validation-official-examples.md", "650": "evidence/2026-12-23-validation-delta.md", "651": "evidence/2026-12-24-validation-vega.md"},
+ "records": {"445": "evidence/2026-12-11-benchmark-python-mit.md", "446": "evidence/2026-12-11-benchmark-rust-gpl.md", "488": "evidence/2026-12-15-benchmark-crr3.md", "657": "evidence/2026-12-23-validation-official-examples.md", "650": "evidence/2026-12-23-validation-delta.md", "651": "evidence/2026-12-24-validation-vega.md", "652": "evidence/2026-12-24-validation-curvature.md"},
  "extra": [
   {"id": "INPUT-REJECTED-ROWS", "area": "Inputs that change a result", "requirement": "A row that breaks an input rule is rejected, logged and left out of every charge", "source": "Input rules of the workbook", "vba": [], "reference": ["rejected_rows"], "tests": ["tests/test_reference.py::test_girr_and_csr_tenors_off_the_vertices_are_rejected", "tests/test_reference.py::test_drc_obligor_split_across_buckets_is_rejected", "tests/test_vba_engine.py::test_variant_run_logs_every_invalid_row"], "expected": []},
   {"id": "INPUT-COMPLETENESS", "area": "Inputs that change a result", "requirement": "A run that rejects rows says that its results are incomplete", "source": "#640", "vba": [], "reference": ["run"], "tests": ["tests/test_vba_engine.py::test_variant_run_logs_every_invalid_row"], "expected": []}
@@ -291,9 +291,9 @@
   },
   "CSR-SEC-VEGA-CURVATURE": {
    "impl-a": ["none", "{488}: the adapter carries no securitization"],
-   "impl-b": ["partial", "{488}: the curvature values match; {651}: the vega differs by its tranche correlation (parameters)"],
-   "analytical": ["partial", "{651}: the vega matches, bucket 25 added outside the square root; the curvature is #652"],
-   "impl-c": ["partial", "{651}: the vega matches; the curvature is #652"],
+   "impl-b": ["partial", "{651}: the vega differs by its tranche correlation (parameters); {652}: the curvature puts bucket 25 inside the square root (interpretation)"],
+   "analytical": ["covered", "{651}, {652}: the vega and the curvature match, bucket 25 added outside the square root"],
+   "impl-c": ["covered", "{651}, {652}: the vega and the curvature match"],
    "official": ["none", "The validation portfolios hold no securitization"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
@@ -339,9 +339,9 @@
   },
   "CSR-CTP-VEGA-CURVATURE": {
    "impl-a": ["none", "{488}: the adapter carries no securitization"],
-   "impl-b": ["partial", "{488}: the curvature values match; {651}: the vega matches"],
-   "analytical": ["partial", "{651}: the vega matches, the other-sector bucket included; the curvature is #652"],
-   "impl-c": ["partial", "{651}: the vega matches; the curvature is #652"],
+   "impl-b": ["covered", "{488}, {652}: the curvature matches; {651}: the vega matches"],
+   "analytical": ["covered", "{651}, {652}: the vega and the curvature match, the other-sector bucket included"],
+   "impl-c": ["covered", "{651}, {652}: the vega and the curvature match"],
    "official": ["none", "The validation portfolios hold no correlation trading portfolio"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
@@ -532,56 +532,56 @@
   "CURV-RISK-FACTORS": {
    "impl-a": ["covered", "{445}, {488}: matches"],
    "impl-b": ["covered", "{446}, {488}: matches"],
-   "analytical": ["none", "Not run yet: #652"],
-   "impl-c": ["none", "Not run yet: #652"],
+   "analytical": ["covered", "{652}: matches at every level and scenario"],
+   "impl-c": ["covered", "{652}: matches at every level and scenario on the curvature cases"],
    "official": ["partial", "{657}: 105 of the 122 portfolio results that exercise it are at the median of the banks' results"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "CURV-KB": {
    "impl-a": ["covered", "{445}, {488}: matches"],
    "impl-b": ["covered", "{446}, {488}: matches"],
-   "analytical": ["none", "Not run yet: #652"],
-   "impl-c": ["none", "Not run yet: #652"],
+   "analytical": ["covered", "{652}: matches at every level and scenario"],
+   "impl-c": ["covered", "{652}: matches at every level and scenario on the curvature cases"],
    "official": ["partial", "{657}: 105 of the 122 portfolio results that exercise it are at the median of the banks' results"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "CURV-OTHER-SECTOR": {
-   "impl-a": ["covered", "{445}: matches"],
+   "impl-a": ["partial", "{445}: matches; {652}: stops on equity bucket 11, for which it has no curvature treatment (scope)"],
    "impl-b": ["partial", "{488}: the charge matches; the reported S_b departs ({446})"],
-   "analytical": ["none", "Not run yet: #652"],
-   "impl-c": ["none", "Not run yet: #652"],
+   "analytical": ["covered", "{652}: matches, the four other-sector buckets as the sum of the positive CVR"],
+   "impl-c": ["covered", "{652}: matches"],
    "official": ["partial", "{657}: 7 of the 13 portfolio results that exercise it are at the median of the banks' results"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "CURV-ACROSS": {
    "impl-a": ["covered", "{445}, {488}: matches"],
    "impl-b": ["covered", "{446}, {488}: matches"],
-   "analytical": ["none", "Not run yet: #652"],
-   "impl-c": ["none", "Not run yet: #652"],
+   "analytical": ["covered", "{652}: matches at every level and scenario"],
+   "impl-c": ["covered", "{652}: matches at every level and scenario on the curvature cases"],
    "official": ["partial", "{657}: 25 of the 38 portfolio results that exercise it are at the median of the banks' results; 6 of them have two negative bucket sums"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "CURV-RHO": {
    "impl-a": ["covered", "{445}, {488}: matches"],
    "impl-b": ["covered", "{446}, {488}: matches"],
-   "analytical": ["none", "Not run yet: #652"],
-   "impl-c": ["none", "Not run yet: #652"],
+   "analytical": ["covered", "{652}: matches at every level and scenario"],
+   "impl-c": ["covered", "{652}: matches at every level and scenario on the curvature cases"],
    "official": ["partial", "{657}: 35 of the 46 portfolio results that exercise it are at the median of the banks' results"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "CURV-SCENARIOS": {
    "impl-a": ["covered", "{445}, {488}: matches"],
    "impl-b": ["covered", "{446}, {488}: matches"],
-   "analytical": ["none", "Not run yet: #652"],
-   "impl-c": ["none", "Not run yet: #652"],
+   "analytical": ["covered", "{652}: matches at every level and scenario"],
+   "impl-c": ["covered", "{652}: matches at every level and scenario on the curvature cases"],
    "official": ["partial", "{657}: the high correlation scenario only, the one the report publishes"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "CURV-FX-DIVISOR": {
-   "impl-a": ["none", "{445}: run with the divisor off"],
-   "impl-b": ["partial", "{446}: the variant ran with the divisor on, under MAR"],
-   "analytical": ["none", "Not run yet: #652"],
-   "impl-c": ["none", "Not run yet: #652"],
+   "impl-a": ["covered", "{652}: matches with the divisor on"],
+   "impl-b": ["covered", "{446}: the variant ran with the divisor on, under MAR; {652}: matches with the divisor on"],
+   "analytical": ["covered", "{652}: matches with the divisor on and a row that references the reporting currency kept out"],
+   "impl-c": ["partial", "{652}: it has no divisor (scope); matches on the CVR divided beforehand"],
    "official": ["partial", "{657}: 4 of the 10 portfolio results that exercise it are at the median of the banks' results; they agree with the divisor off, the default, and the other six are incomplete"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
