@@ -207,6 +207,13 @@ difference with the implementations is a bug on my side. All three still
 apply the liquidity-horizon formula that Regulation (EU) 2024/1623 deleted,
 77.7817% for the 77.78% of Article 325ax(2), Table 1.
 
+The curvature cases followed (#652,
+[record](evidence/2026-12-24-validation-curvature.md)): the analytical
+calculation matches on every case, and no difference with the
+implementations is a bug on my side. The third implementation has no FX
+curvature divisor and matches on the CVR divided beforehand; the first stops
+on equity bucket 11.
+
 ### Parameters of the three implementations
 
 Each implementation's parameters are reconciled, value by value, with those
