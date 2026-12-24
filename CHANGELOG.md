@@ -7,6 +7,11 @@ Unreleased describe integrated work, not a published version.
 
 ### Added
 
+- An analytical calculation of the default risk charge for non-securitizations written from the CRR text
+  (`tests/analytical_drc.py`, #653) and the [default risk validation](docs/evidence/2026-12-24-validation-drc.md):
+  the 10 default risk cases of the suite through it and the three external implementations, every difference
+  classified. The analytical calculation matches on every case; the coverage matrix gives it and the third
+  implementation their default risk cells. An obligor with two credit qualities stays my reading.
 - An analytical calculation of the curvature aggregation written from the CRR text (`tests/analytical_curvature.py`,
   #652) and the [curvature validation](docs/evidence/2026-12-24-validation-curvature.md): the 6 curvature cases of
   the suite through it and the three external implementations, every difference classified. The analytical
