@@ -277,6 +277,14 @@ The residual risk cases followed (#655,
 and the three implementations match on every case. Only the first applies the
 multipliers of 0, through an exemption flag the adapter sets.
 
+The aggregation closed the series (#656,
+[record](evidence/2026-12-25-validation-aggregation.md)): the analytical
+calculation matches the scenario totals, the multipliers and the total on
+every case but the one of decision O3, and on each transitional rule switched
+on and off. The first and second implementations match the scenario totals
+and the total wherever they carry every component; none has the multipliers,
+and the third gives no total.
+
 ### Parameters of the three implementations
 
 Each implementation's parameters are reconciled, value by value, with those

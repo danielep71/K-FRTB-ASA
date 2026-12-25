@@ -7,6 +7,12 @@ Unreleased describe integrated work, not a published version.
 
 ### Added
 
+- An analytical calculation of the final aggregation written from CRR Articles 325c(2) and 325h(3) and (4) and
+  Articles 495s and 495v of Delegated Regulation (EU) 2026/1221 (`tests/analytical_total.py`, #656) and the
+  [aggregation validation](docs/evidence/2026-12-25-validation-aggregation.md): the 54 cases of the suite through
+  it, the aggregation cases also through the three external implementations, and each transitional rule switched
+  on and off. It matches on every case but the one of decision O3 and on every variant; no implementation has the
+  multipliers.
 - An analytical calculation of the residual risk add-on written from CRR Article 325u and Article 495p of
   Delegated Regulation (EU) 2026/1221 (`tests/analytical_rrao.py`, #655) and the
   [residual risk validation](docs/evidence/2026-12-25-validation-rrao.md): the 4 residual risk cases of the suite
