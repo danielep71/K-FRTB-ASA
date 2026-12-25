@@ -27,8 +27,9 @@ python tools/validation_runs.py SUITE OUT --env ENV.json
 
 `ENV.json` names the Python of the isolated environment of each
 implementation and the checkout of A; it is not part of the repository. The
-run took about two minutes. The report was then rebuilt with `--reuse` while
-I wrote the classification file, without running the sources again.
+run took about two minutes. While I wrote the classification file I rebuilt
+the report with `--reuse`, without running the sources again; the report
+recorded here is that of a last run from scratch.
 
 ## 📋 Status by source
 

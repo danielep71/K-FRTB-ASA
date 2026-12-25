@@ -51,6 +51,7 @@ import csv
 import fnmatch
 import hashlib
 import json
+import os
 import subprocess
 import sys
 from collections.abc import Iterable, Mapping, Sequence
@@ -311,6 +312,10 @@ def _command(source: str, case_dir: Path, out_dir: Path, env: Mapping[str, Any])
     if not isinstance(config, dict) or not config.get("python"):
         raise LookupError(f"no environment for {base}")
     python = str(config["python"])
+    if os.sep in python or "/" in python:
+        # a path, not a name looked up on PATH: absolute, as the adapter of C runs in its own folder;
+        # not resolved, so that the Python of a virtual environment stays that of the environment
+        python = os.path.abspath(python)
     # absolute paths, as the adapter of C runs in its own folder
     case_dir, out_dir = case_dir.resolve(), out_dir.resolve()
     diagnostic = ["--diagnostic"] if source.endswith("-diagnostic") else []
@@ -361,6 +366,7 @@ def run_source(source: str, case_dir: Path, out_dir: Path, env: Mapping[str, Any
         try:
             run_analytical(case_dir, out_dir)
         except RuntimeError as error:
+            (out_dir / "results.csv").unlink(missing_ok=True)  # no stale results for --reuse
             return str(error)
         return ""
     try:

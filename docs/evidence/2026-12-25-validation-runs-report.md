@@ -1202,7 +1202,7 @@ Levels by status, over every case.
 
 ### `CURV-ACROSS-BUCKETS`, impl-a: NOT RUN
 
-- no results; see run.log
+- the adapter failed (exit 1); see run.log
 
 ### `CURV-ACROSS-BUCKETS`, impl-b: NOT COVERED
 

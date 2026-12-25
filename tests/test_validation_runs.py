@@ -295,8 +295,25 @@ def test_an_environment_that_cannot_start_is_not_run(tmp_path: Path) -> None:
 
 def test_the_adapter_gets_absolute_paths(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.chdir(tmp_path)
-    env = {"impl-c": {"python": "python", "cwd": str(tmp_path / "elsewhere")}}
+    env = {"impl-c": {"python": "env/bin/python", "cwd": str(tmp_path / "elsewhere")}}
     command, cwd = vr._command("impl-c", Path("suite/CASE"), Path("out/CASE/impl-c"), env)
     assert cwd == tmp_path / "elsewhere"
+    assert command[0] == str(tmp_path / "env" / "bin" / "python")
+    assert vr._command("impl-c", Path("CASE"), Path("out"), {"impl-c": {"python": "python3", "cwd": "."}})[0][0] \
+        == "python3"
     assert str(tmp_path / "suite" / "CASE") in command
     assert str(tmp_path / "out" / "CASE" / "impl-c") in command
+
+
+def test_a_failed_analytical_run_leaves_no_results_to_reuse(tmp_path: Path,
+                                                            monkeypatch: pytest.MonkeyPatch) -> None:
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / "results.csv").write_text("stale\n", encoding="utf-8")
+
+    def fail(case_dir: Path, out_dir: Path) -> None:
+        raise RuntimeError("analytical_delta.py failed")
+
+    monkeypatch.setattr(vr, "run_analytical", fail)
+    assert vr.run_source("analytical", tmp_path / "CASE", out, {}) == "analytical_delta.py failed"
+    assert not (out / "results.csv").exists()
