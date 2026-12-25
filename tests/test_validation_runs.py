@@ -121,6 +121,20 @@ def test_a_value_only_the_source_gives_is_not_covered_never_a_pass() -> None:
     assert level.only_theirs == ["COM DELTA LOW capital"]
 
 
+def test_a_level_only_the_source_gives_is_not_covered_never_a_pass() -> None:
+    theirs = rows(*MINE, ("drc_obligor", "", "", "", "CORP", "ISSUER", "net_long_jtd", "5.0"))
+    result = classify(theirs)
+    assert result.status == vr.NOT_COVERED
+    level = {item.level: item for item in result.levels}["drc_obligor"]
+    assert level.status == vr.NOT_COVERED
+    assert level.only_theirs == ["CORP ISSUER net_long_jtd"]
+
+
+def test_a_level_outside_the_benchmark_format_is_not_compared() -> None:
+    theirs = rows(*MINE, ("rrao_category", "", "", "", "EXOTIC", "", "addon", "5.0"))
+    assert classify(theirs).status == vr.PASS
+
+
 def test_a_zero_only_the_source_gives_is_ignored() -> None:
     theirs = rows(*MINE, ("risk_class", "COM", "DELTA", "LOW", "", "", "capital", "0.0"))
     assert classify(theirs).status == vr.PASS
@@ -271,3 +285,18 @@ def test_the_report_names_the_workbook_commit_and_each_source_version(tmp_path: 
     assert {item["case"]: item["status"] for item in data["cases"]} == {"CASE": vr.PASS, "REJECT": vr.INCOMPLETE}
     text = (out / "validation-report.md").read_text(encoding="utf-8")
     assert "abc123" in text and "commit 4abda9a" in text
+
+
+def test_an_environment_that_cannot_start_is_not_run(tmp_path: Path) -> None:
+    env = {"impl-b": {"python": str(tmp_path / "missing" / "python")}}
+    reason = vr.run_source("impl-b", tmp_path / "CASE", tmp_path / "out", env)
+    assert reason.startswith("the adapter could not start")
+
+
+def test_the_adapter_gets_absolute_paths(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    env = {"impl-c": {"python": "python", "cwd": str(tmp_path / "elsewhere")}}
+    command, cwd = vr._command("impl-c", Path("suite/CASE"), Path("out/CASE/impl-c"), env)
+    assert cwd == tmp_path / "elsewhere"
+    assert str(tmp_path / "suite" / "CASE") in command
+    assert str(tmp_path / "out" / "CASE" / "impl-c") in command

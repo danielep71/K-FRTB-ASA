@@ -257,7 +257,10 @@ def classify_case(case: str, source: str, mine: Mapping[cb.Key, tuple[str, str]]
                   manifest: Mapping[str, Any], explanations: Sequence[Explanation],
                   not_run: str = "") -> CaseResult:
     """The status of one case and source, level by level, from the two results files."""
-    levels = sorted({key[0] for key in mine}, key=lambda name: (cb.LEVELS + (name,)).index(name))
+    # a level of the benchmark that only the source gives is compared too; the source's own levels
+    # outside the format (such as the detail of the analytical calculations) are not
+    found = {key[0] for key in mine} | {key[0] for key in theirs or {} if key[0] in cb.LEVELS}
+    levels = sorted(found, key=lambda name: (cb.LEVELS + (name,)).index(name))
     if theirs is None:
         reason = not_run or "no results"
         return CaseResult(case, source, NOT_RUN, [LevelResult(level, NOT_RUN) for level in levels], [reason])
@@ -308,6 +311,8 @@ def _command(source: str, case_dir: Path, out_dir: Path, env: Mapping[str, Any])
     if not isinstance(config, dict) or not config.get("python"):
         raise LookupError(f"no environment for {base}")
     python = str(config["python"])
+    # absolute paths, as the adapter of C runs in its own folder
+    case_dir, out_dir = case_dir.resolve(), out_dir.resolve()
     diagnostic = ["--diagnostic"] if source.endswith("-diagnostic") else []
     if base == "impl-a":
         return [python, str(TOOLS / "benchmark_python_mit.py"), str(case_dir), str(config["implementation"]),
@@ -363,7 +368,11 @@ def run_source(source: str, case_dir: Path, out_dir: Path, env: Mapping[str, Any
     except LookupError as error:
         return str(error)
     out_dir.mkdir(parents=True, exist_ok=True)
-    done = subprocess.run(command, cwd=cwd, capture_output=True, text=True, check=False)
+    try:
+        done = subprocess.run(command, cwd=cwd, capture_output=True, text=True, check=False)
+    except OSError as error:  # the Python or the folder of the environment is missing
+        (out_dir / "results.csv").unlink(missing_ok=True)
+        return f"the adapter could not start: {error}"
     (out_dir / "run.log").write_text(done.stdout + done.stderr, encoding="utf-8")
     if done.returncode != 0:
         (out_dir / "results.csv").unlink(missing_ok=True)
