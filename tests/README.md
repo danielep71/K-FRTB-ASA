@@ -31,6 +31,8 @@ never copied from the VBA under test.
 | `test_analytical_drc_sec.py` | Hand-worked checks of the securitization default risk calculation |
 | `analytical_rrao.py` | An analytical calculation of the residual risk add-on written from CRR Article 325u and Article 495p of Delegated Regulation (EU) 2026/1221, independent of `frtb_reference.py` (#655) |
 | `test_analytical_rrao.py` | Hand-worked checks of the residual risk calculation |
+| `analytical_total.py` | An analytical calculation of the final aggregation written from CRR Articles 325c(2) and 325h(3) and (4) and Articles 495s and 495v of Delegated Regulation (EU) 2026/1221, on the six analytical modules, independent of `frtb_reference.py` (#656) |
+| `test_analytical_total.py` | Hand-worked checks of the aggregation |
 | `test_vba_engine.py` | Headless LibreOffice runs of the VBA reconciled with the reference |
 | `test_benchmark_suite.py` | Every requirement of the coverage matrix has a suite case; every case exports and reconciles with the VBA engine in parallel LibreOffice sessions |
 | `test_tooling.py` | VBA lint and freshness of the embedded expected values |

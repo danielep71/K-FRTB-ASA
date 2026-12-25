@@ -10,7 +10,7 @@
   {"id": "official", "name": "Official examples and EBA portfolios", "independent": true, "planned": false, "evidence": "{657}: the SBM validation portfolios of the EBA benchmarking ITS against the distribution of the 2025 exercise, high correlation scenario; a distribution is a range, not an expected value"},
   {"id": "bank", "name": "Bank portfolio", "independent": true, "planned": true, "evidence": "#641: the reconciliation with the bank's own capital figures, recorded without its data"}
  ],
- "records": {"445": "evidence/2026-12-11-benchmark-python-mit.md", "446": "evidence/2026-12-11-benchmark-rust-gpl.md", "488": "evidence/2026-12-15-benchmark-crr3.md", "657": "evidence/2026-12-23-validation-official-examples.md", "650": "evidence/2026-12-23-validation-delta.md", "651": "evidence/2026-12-24-validation-vega.md", "652": "evidence/2026-12-24-validation-curvature.md", "653": "evidence/2026-12-24-validation-drc.md", "654": "evidence/2026-12-25-validation-drc-sec.md", "655": "evidence/2026-12-25-validation-rrao.md"},
+ "records": {"445": "evidence/2026-12-11-benchmark-python-mit.md", "446": "evidence/2026-12-11-benchmark-rust-gpl.md", "488": "evidence/2026-12-15-benchmark-crr3.md", "657": "evidence/2026-12-23-validation-official-examples.md", "650": "evidence/2026-12-23-validation-delta.md", "651": "evidence/2026-12-24-validation-vega.md", "652": "evidence/2026-12-24-validation-curvature.md", "653": "evidence/2026-12-24-validation-drc.md", "654": "evidence/2026-12-25-validation-drc-sec.md", "655": "evidence/2026-12-25-validation-rrao.md", "656": "evidence/2026-12-25-validation-aggregation.md"},
  "extra": [
   {"id": "INPUT-REJECTED-ROWS", "area": "Inputs that change a result", "requirement": "A row that breaks an input rule is rejected, logged and left out of every charge", "source": "Input rules of the workbook", "vba": [], "reference": ["rejected_rows"], "tests": ["tests/test_reference.py::test_girr_and_csr_tenors_off_the_vertices_are_rejected", "tests/test_reference.py::test_drc_obligor_split_across_buckets_is_rejected", "tests/test_vba_engine.py::test_variant_run_logs_every_invalid_row"], "expected": []},
   {"id": "INPUT-COMPLETENESS", "area": "Inputs that change a result", "requirement": "A run that rejects rows says that its results are incomplete", "source": "#640", "vba": [], "reference": ["run"], "tests": ["tests/test_vba_engine.py::test_variant_run_logs_every_invalid_row"], "expected": []}
@@ -74,33 +74,33 @@
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "SBM-SCENARIO-TOTAL": {
-   "impl-a": ["partial", "{488}: SBM differs by the classes it does not carry; the gap is explained, not matched"],
-   "impl-b": ["partial", "{488}: SBM differs by the sum of the recorded causes; the binding scenario is LOW on both sides"],
-   "analytical": ["none", "{650}: the calculation stops at the charge of each risk class and scenario"],
-   "impl-c": ["none", "{650}: the adapter gives no SBM total by scenario"],
+   "impl-a": ["covered", "{656}: matches on the aggregation cases within the classes it carries; {488} differs by the classes it leaves out"],
+   "impl-b": ["partial", "{656}: matches, but the engine gives the totals only when the case also holds DRC and RRAO rows"],
+   "analytical": ["covered", "{656}: matches on the 54 cases of the suite but CSR-EVERY-BUCKET, by decision O3 of {650}"],
+   "impl-c": ["none", "{656}: the adapter gives no SBM total by scenario"],
    "official": ["none", "Each portfolio is reported for one risk class and component"],
    "bank": ["planned", "#641"]
   },
   "SBM-LARGEST": {
-   "impl-a": ["partial", "{488}: SBM differs by the classes it does not carry; the gap is explained, not matched"],
-   "impl-b": ["partial", "{488}: SBM differs by the sum of the recorded causes; the binding scenario is LOW on both sides"],
-   "analytical": ["none", "{650}: the calculation stops at the charge of each risk class and scenario"],
-   "impl-c": ["none", "{650}: the adapter gives no SBM total by scenario"],
+   "impl-a": ["covered", "{656}: the largest total matches on the aggregation cases within the classes it carries"],
+   "impl-b": ["partial", "{656}: matches, but only when the case also holds DRC and RRAO rows"],
+   "analytical": ["covered", "{656}: the binding scenario and the amount match on the 54 cases but CSR-EVERY-BUCKET, by decision O3 of {650}"],
+   "impl-c": ["none", "{656}: the adapter gives no SBM total by scenario"],
    "official": ["none", "The report publishes the high correlation scenario only"],
    "bank": ["planned", "#641"]
   },
   "SBM-TIE": {
-   "impl-a": ["none", "No case has two equal scenario totals"],
-   "impl-b": ["none", "No case has two equal scenario totals"],
-   "analytical": ["none", "{650}: the calculation stops at the charge of each risk class and scenario"],
-   "impl-c": ["none", "{650}: the adapter gives no SBM total by scenario"],
+   "impl-a": ["none", "{656}: the engine gives the amount, not the scenario; the adapter names it"],
+   "impl-b": ["none", "{656}: the engine gives the amount, not the scenario; the adapter names it"],
+   "analytical": ["covered", "{656}: names LOW on every tie; the text is silent and it chose the order of interpretation 5 on its own"],
+   "impl-c": ["none", "{656}: the adapter gives no SBM total by scenario"],
    "official": ["none", "The report publishes the high correlation scenario only"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "SBM-MULTIPLIER": {
    "impl-a": ["none", "{488}: run with the multiplier at 1; the comparison is before it"],
    "impl-b": ["none", "{488}: the engine has no SBM multiplier"],
-   "analytical": ["none", "Not run yet: #656"],
+   "analytical": ["covered", "{656}: applied after the scenario selection; matches at 0.9 and at 1"],
    "impl-c": ["none", "#646: no transitional rule of Delegated Regulation (EU) 2026/1221"],
    "official": ["none", "The portfolios report the requirement of a risk class and component, before any multiplier"],
    "bank": ["planned", "#641"]
@@ -428,7 +428,7 @@
   "COM-RHO-TENOR-ETS": {
    "impl-a": ["covered", "{488}: the divisor of 99.1% of its EU regime matches"],
    "impl-b": ["none", "{488}: the CRR2 set has no such divisor"],
-   "analytical": ["none", "Not run yet: #656"],
+   "analytical": ["covered", "{656}: matches with the divisor of Article 495r on and off"],
    "impl-c": ["none", "#646: no transitional rule of Delegated Regulation (EU) 2026/1221"],
    "official": ["none", "No validation portfolio holds EU ETS carbon trading"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
@@ -762,17 +762,17 @@
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "TOTAL-SUM": {
-   "impl-a": ["partial", "{488}: the total differs by the classes it does not carry; explained, not matched"],
-   "impl-b": ["partial", "{488}: the total differs by the sum of the recorded causes and the DRC securitization"],
-   "analytical": ["none", "Not run yet: #656"],
-   "impl-c": ["none", "#646: no total across the components"],
+   "impl-a": ["partial", "{656}: matches where it carries every component; AGG-TRANSITIONAL differs by the DRC securitization it does not carry"],
+   "impl-b": ["partial", "{656}: matches where it carries every component; AGG-TRANSITIONAL differs by the DRC securitization it does not carry"],
+   "analytical": ["covered", "{656}: matches on the 54 cases but CSR-EVERY-BUCKET, by decision O3 of {650}"],
+   "impl-c": ["none", "#646, {656}: no total across the components"],
    "official": ["none", "The portfolios report no total"],
    "bank": ["planned", "#641"]
   },
   "TOTAL-MULTIPLIER": {
    "impl-a": ["none", "{488}: run with the multiplier at 1"],
    "impl-b": ["none", "{488}: the engine has no such multiplier"],
-   "analytical": ["none", "Not run yet: #656"],
+   "analytical": ["covered", "{656}: applied to the whole total; matches at 1.2, 0.95 and 1"],
    "impl-c": ["none", "#646: no transitional rule of Delegated Regulation (EU) 2026/1221"],
    "official": ["none", "The portfolios report no total"],
    "bank": ["planned", "#641"]
