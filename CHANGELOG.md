@@ -7,6 +7,12 @@ Unreleased describe integrated work, not a published version.
 
 ### Added
 
+- An analytical calculation of the default risk charge for securitizations, not in the ACTP and in it, written
+  from the CRR text (`tests/analytical_drc_sec.py`, #654) and the
+  [securitization default risk validation](docs/evidence/2026-12-25-validation-drc-sec.md): the 5 securitization
+  cases of the suite through it and the third external implementation, the only one with this charge. The
+  analytical calculation matches on every case, at every tranche and bucket; a tranche with two risk weights stays
+  my reading. The tranche risk weight of the non-trading book is an input and is not validated.
 - An analytical calculation of the default risk charge for non-securitizations written from the CRR text
   (`tests/analytical_drc.py`, #653) and the [default risk validation](docs/evidence/2026-12-24-validation-drc.md):
   the 10 default risk cases of the suite through it and the three external implementations, every difference

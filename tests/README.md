@@ -27,6 +27,8 @@ never copied from the VBA under test.
 | `test_analytical_curvature.py` | Hand-worked checks of the curvature calculation |
 | `analytical_drc.py` | An analytical calculation of the default risk charge for non-securitizations written from the CRR text and Delegated Regulation (EU) 2022/2257, independent of `frtb_reference.py` (#653) |
 | `test_analytical_drc.py` | Hand-worked checks of the default risk calculation |
+| `analytical_drc_sec.py` | An analytical calculation of the default risk charge for securitizations, not in the ACTP and in it, written from the CRR text, independent of `frtb_reference.py` (#654) |
+| `test_analytical_drc_sec.py` | Hand-worked checks of the securitization default risk calculation |
 | `test_vba_engine.py` | Headless LibreOffice runs of the VBA reconciled with the reference |
 | `test_benchmark_suite.py` | Every requirement of the coverage matrix has a suite case; every case exports and reconciles with the VBA engine in parallel LibreOffice sessions |
 | `test_tooling.py` | VBA lint and freshness of the embedded expected values |
