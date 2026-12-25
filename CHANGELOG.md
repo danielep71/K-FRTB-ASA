@@ -7,6 +7,12 @@ Unreleased describe integrated work, not a published version.
 
 ### Added
 
+- Automated validation runs (`tools/validation_runs.py`, #658): every case of a suite through the analytical
+  calculations and each external implementation that has an isolated environment, with a status per case, source
+  and level, PASS, FAIL, EXPLAINED DIFFERENCE, NOT COVERED, NOT RUN or INCOMPLETE INPUT, and a report in Markdown
+  and JSON with the workbook commit and the version of each source. A difference is explained only by a reviewed
+  entry of `docs/validation-explained.json`, which holds those of the records #650 to #656. The
+  [first run](docs/evidence/2026-12-25-validation-runs.md) on the 54 cases of the suite has no FAIL.
 - An analytical calculation of the final aggregation written from CRR Articles 325c(2) and 325h(3) and (4) and
   Articles 495s and 495v of Delegated Regulation (EU) 2026/1221 (`tests/analytical_total.py`, #656) and the
   [aggregation validation](docs/evidence/2026-12-25-validation-aggregation.md): the 54 cases of the suite through
@@ -159,6 +165,10 @@ Unreleased describe integrated work, not a published version.
   `CORE_Params.LoadGirr` instead of `LoadGirr`. The message of the error is unchanged (#668).
 
 ### Fixed
+
+- The adapter of the second external implementation (`tools/benchmark_rust_gpl.py`) no longer stops on a case
+  holding only securitization rows, which the engine does not carry: it leaves the total out, and the comparison
+  lists it as mine only (#658).
 
 - The GIRR delta risk weights of the Danish krone, an ERM II currency, are divided by sqrt(2):
   Article 325bd(5a) includes the ERM II currencies in the most liquid currencies sub-category of

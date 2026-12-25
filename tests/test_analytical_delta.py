@@ -417,5 +417,5 @@ def test_cli_writes_every_class_and_skips_rejected(tmp_path: Path) -> None:
     assert capital[("GIRR", "LOW")] == pytest.approx(11_000.0 / R2, rel=1e-12)
     assert capital[("FX", "HIGH")] == 0.0
     buckets = [r for r in records if r["level"] == "bucket"]
-    assert {r["measure"] for r in buckets} == {"K_b", "S_b"}
+    assert {r["measure"] for r in buckets} == {"K_b", "S_b", "risk_factors"}
     assert {r["bucket"] for r in buckets} == {"EUR"}

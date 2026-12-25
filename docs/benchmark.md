@@ -147,6 +147,7 @@ can reach and gives each case, source and level a status (#658):
 ```
 python3 tools/export_benchmark_case.py SUITE --suite
 python3 tools/validation_runs.py SUITE OUT [--env ENV.json] [--reuse] [--cases ID ...] [--sources ID ...]
+    [--explained FILE] [--report BASE]
 ```
 
 The sources are the analytical calculations of `tests/` (`analytical`), which
@@ -155,9 +156,13 @@ their adapters: `impl-a`, `impl-b` and `impl-c`, the last two also with
 `--diagnostic` (`impl-b-diagnostic`, `impl-c-diagnostic`). An implementation
 runs only when `ENV.json` names its isolated environment; the format is in the
 header of the tool. Nothing installs one, and CI runs none of them. The run
-writes `OUT/validation-report.json` and `.md`, with the commit of the workbook,
-the version or commit of each source and the rows behind every status that is
-not a pass.
+writes `OUT/validation-report.json` and `.md` (or `BASE.json` and `.md`): the
+commit of the workbook, the version of each source (the commit or package
+version of an implementation, the SHA-256 of the analytical modules), the cases
+and the levels of each source by status, a table of every case by level, and
+the rows behind every status that is not a pass. `--reuse` rebuilds the report
+from the results already in `OUT`. The run on the suite of #649 is in
+[the validation runs record](evidence/2026-12-25-validation-runs.md).
 
 | Status | When |
 | --- | --- |

@@ -129,7 +129,7 @@ def test_a_zero_only_the_source_gives_is_ignored() -> None:
 def test_rows_the_source_did_not_carry_are_not_covered_even_when_values_agree() -> None:
     result = classify(rows(*MINE), run={"not_carried": ["AG21: risk class CSR_NS (not mapped)"]})
     assert result.status == vr.NOT_COVERED
-    assert "1 rows not carried by the source" in result.reasons
+    assert "1 row not carried by the source" in result.reasons
 
 
 def test_an_unsupported_treatment_is_not_covered_even_when_values_agree() -> None:
@@ -148,7 +148,7 @@ def test_an_unsupported_treatment_does_not_hide_a_fail() -> None:
 def test_rows_the_workbook_rejected_make_the_input_incomplete() -> None:
     result = classify(rows(*MINE), manifest={"rejected": {"delta": ["A9"], "vega": []}})
     assert result.status == vr.INCOMPLETE
-    assert result.reasons == ["the workbook rejected 1 rows"]
+    assert result.reasons == ["the workbook rejected 1 row"]
 
 
 @pytest.mark.parametrize("name", ["validation", "checks"])

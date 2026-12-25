@@ -285,10 +285,12 @@ def test_rows_names_and_order() -> None:
     assert [r[6] for r in rows] == [
         "SBM_LOW", "SBM_MEDIUM", "SBM_HIGH", "SBM_SCENARIO", "SBM", "SBM_AFTER_MULTIPLIER", "DRC_NONSEC",
         "DRC_SEC_NCTP", "DRC_SEC_CTP", "DRC", "RRAO_BEFORE_MULTIPLIER", "RRAO", "TOTAL_BEFORE_MULTIPLIER", "TOTAL",
+        "TOTAL_WITHOUT_MULTIPLIERS",
     ]
     assert all(r[0] == "summary" and r[1:6] == [""] * 5 for r in rows)
     assert rows[3][7] == "MEDIUM"
     assert float(rows[13][7]) == pytest.approx(0.9 * 3.0 + 4.0 + 5.0)
+    assert float(rows[14][7]) == pytest.approx(3.0 + 4.0 + 5.0)
 
 
 def test_run_case_with_empty_sensitivities(tmp_path: Path) -> None:

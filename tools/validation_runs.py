@@ -49,6 +49,7 @@ from __future__ import annotations
 import argparse
 import csv
 import fnmatch
+import hashlib
 import json
 import subprocess
 import sys
@@ -191,11 +192,15 @@ def _label(key: cb.Key) -> str:
     return " ".join(part for part in key[1:] if part)
 
 
+def _count(number: int, noun: str) -> str:
+    return f"{number} {noun}" + ("" if number == 1 else "s")
+
+
 def _gaps(run: Mapping[str, Any]) -> list[str]:
     """What the adapter reports it could not carry or apply: never a pass."""
     reasons = []
     if run.get("not_carried"):
-        reasons.append(f"{len(run['not_carried'])} rows not carried by the source")
+        reasons.append(f"{_count(len(run['not_carried']), 'row')} not carried by the source")
     if run.get("unsupported_settings"):
         reasons.append("settings the source does not apply: " + "; ".join(map(str, run["unsupported_settings"])))
     return reasons
@@ -205,7 +210,7 @@ def _rejections(manifest: Mapping[str, Any], run: Mapping[str, Any]) -> list[str
     reasons = []
     rejected = sum(len(rows) for rows in manifest.get("rejected", {}).values())
     if rejected:
-        reasons.append(f"the workbook rejected {rejected} rows")
+        reasons.append(f"the workbook rejected {_count(rejected, 'row')}")
     for name in ("validation", "checks"):
         if run.get(name):
             reasons.append(f"the source reported {len(run[name])} {name} messages")
@@ -267,10 +272,10 @@ def classify_case(case: str, source: str, mine: Mapping[cb.Key, tuple[str, str]]
             statuses.append(FAIL)
         if result.missing:
             statuses.append(NOT_COVERED)
-            result.reasons.append(f"{len(result.missing)} values of mine missing")
+            result.reasons.append(f"{_count(len(result.missing), 'value')} of mine missing")
         if result.only_theirs:
             statuses.append(NOT_COVERED)
-            result.reasons.append(f"{len(result.only_theirs)} values only the source gives")
+            result.reasons.append(f"{_count(len(result.only_theirs), 'value')} only the source gives")
         if result.compared == 0:
             statuses.append(NOT_COVERED)
             result.reasons.append("nothing to compare")
@@ -339,7 +344,8 @@ def run_analytical(case_dir: Path, out_dir: Path) -> None:
         writer.writerow([*cb.KEY_COLUMNS, "value", "note"])
         for key, (text, note) in rows.items():
             writer.writerow([*key, text, note])
-    run = {"modules": [f"tests/analytical_{m}.py" for m in ANALYTICAL_MODULES], "commit": git_commit()}
+    run = {"modules": [f"tests/analytical_{m}.py" for m in ANALYTICAL_MODULES], "commit": git_commit(),
+           "modules_sha256": analytical_digest()}
     (out_dir / "run.json").write_text(json.dumps(run, indent=1), encoding="utf-8")
     (out_dir / "run.log").write_text("".join(log), encoding="utf-8")
 
@@ -365,6 +371,14 @@ def run_source(source: str, case_dir: Path, out_dir: Path, env: Mapping[str, Any
     return ""
 
 
+def analytical_digest() -> str:
+    """SHA-256 of the analytical modules, in order: their version whatever the commit."""
+    digest = hashlib.sha256()
+    for module in ANALYTICAL_MODULES:
+        digest.update((REPO_ROOT / "tests" / f"analytical_{module}.py").read_bytes())
+    return digest.hexdigest()
+
+
 def git_commit() -> str:
     done = subprocess.run(["git", "-C", str(REPO_ROOT), "rev-parse", "HEAD"], capture_output=True, text=True,
                           check=False)
@@ -373,7 +387,7 @@ def git_commit() -> str:
 
 def source_version(source: str, run: Mapping[str, Any]) -> str:
     if source == "analytical":
-        return f"tests/analytical_*.py at {run.get('commit', '')}".strip()
+        return f"tests/analytical_*.py, SHA-256 {run.get('modules_sha256', '')[:16]}"
     if run.get("implementation_commit"):
         return f"commit {run['implementation_commit']}"
     packages = run.get("packages", {})
@@ -402,7 +416,7 @@ def evaluate(suite: Path, out: Path, cases: Sequence[str], sources: Sequence[str
             theirs_path = target / "results.csv"
             theirs = cb.read_results(theirs_path) if not reason and theirs_path.exists() else None
             if theirs is None and not reason:
-                reason = "no results"
+                reason = "no results; see run.log" if (target / "run.log").exists() else "no results"
             run = _read_json(target / "run.json")
             result = classify_case(case, source, mine, theirs, run, manifest, explanations, reason)
             result.version = source_version(source, run) if theirs is not None else ""
@@ -424,6 +438,10 @@ def report_json(results: Sequence[CaseResult], suite: Path, workbook: str) -> di
         "totals": {source: {status: sum(1 for r in results if r.source == source and r.status == status)
                             for status in STATUSES}
                    for source in dict.fromkeys(r.source for r in results)},
+        "level_totals": {source: {status: sum(1 for r in results if r.source == source
+                                              for level in r.levels if level.status == status)
+                                  for status in STATUSES}
+                         for source in dict.fromkeys(r.source for r in results)},
         "cases": [
             {"case": r.case, "source": r.source, "status": r.status, "reasons": r.reasons,
              "levels": [{"level": lv.level, "status": lv.status, "compared": lv.compared, "matched": lv.matched,
@@ -431,6 +449,12 @@ def report_json(results: Sequence[CaseResult], suite: Path, workbook: str) -> di
                          "explained": lv.explained, "reasons": lv.reasons} for lv in r.levels]}
             for r in results],
     }
+
+
+def _listed(names: Sequence[str], shown: int = 6) -> str:
+    """The first names of a list and how many more; the JSON report has them all."""
+    text = ", ".join(names[:shown])
+    return f"{text} and {len(names) - shown} more" if len(names) > shown else text
 
 
 def report_markdown(data: Mapping[str, Any]) -> str:
@@ -445,6 +469,11 @@ def report_markdown(data: Mapping[str, Any]) -> str:
         counts = data["totals"][source]
         lines.append(f"| {source} | {data['sources'][source]} | "
                      + " | ".join(str(counts[status]) for status in STATUSES) + " |")
+    lines += ["", "Levels by status, over every case.", "",
+              "| Source | " + " | ".join(STATUSES) + " |", "| --- | " + " | ".join("---:" for _ in STATUSES) + " |"]
+    for source in sources:
+        counts = data["level_totals"][source]
+        lines.append(f"| {source} | " + " | ".join(str(counts[status]) for status in STATUSES) + " |")
     levels = [lv for lv in cb.LEVELS if any(lv == x["level"] for i in data["cases"] for x in i["levels"])]
     for source in sources:
         lines += ["", f"## {source}", "", "| Case | Status | " + " | ".join(levels) + " |",
@@ -453,7 +482,7 @@ def report_markdown(data: Mapping[str, Any]) -> str:
             found = {x["level"]: x["status"] for x in item["levels"]}
             lines.append(f"| `{item['case']}` | {item['status']} | "
                          + " | ".join(found.get(level, "") for level in levels) + " |")
-    details = [item for item in data["cases"] if item["status"] not in (PASS, NOT_RUN)]
+    details = [item for item in data["cases"] if item["status"] != PASS]
     if details:
         lines += ["", "## Details", ""]
     for item in details:
@@ -462,19 +491,21 @@ def report_markdown(data: Mapping[str, Any]) -> str:
         for reason in item["reasons"]:
             lines.append(f"- {reason}")
         for level in item["levels"]:
-            if level["status"] == PASS:
+            if level["status"] in (PASS, NOT_RUN):
                 continue
             lines.append(f"- {level['level']}: {level['status']}, {level['matched']} of {level['compared']} "
                          f"matched" + "".join(f"; {r}" for r in level["reasons"]))
             for row in level["failed"]:
                 lines.append(f"  - FAIL {row['row']}: mine {row['mine'] or 'none'}, theirs {row['theirs']}")
+            causes: dict[tuple[str, str, str], list[str]] = {}
             for row in level["explained"]:
-                lines.append(f"  - EXPLAINED {row['row']}: mine {row['mine'] or 'none'}, theirs {row['theirs']}"
-                             f" ({row['cause']}; {row['article']}; record {row['record']})")
-            for row in level["missing"]:
-                lines.append(f"  - MISSING {row}")
-            for row in level["only_theirs"]:
-                lines.append(f"  - ONLY THEIRS {row}")
+                causes.setdefault((row["cause"], row["article"], row["record"]), []).append(row["row"])
+            for (cause, article, record), names in causes.items():
+                lines.append(f"  - EXPLAINED {_listed(names)}: {cause} ({article}; record {record})")
+            if level["missing"]:
+                lines.append(f"  - MISSING {_listed(level['missing'])}")
+            if level["only_theirs"]:
+                lines.append(f"  - ONLY THEIRS {_listed(level['only_theirs'])}")
         lines.append("")
     return "\n".join(lines).rstrip() + "\n"
 
@@ -498,7 +529,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     data = report_json(results, args.suite, ", ".join(sorted(m for m in manifests if m)) or "unknown")
     base = args.report or args.out / "validation-report"
     base.parent.mkdir(parents=True, exist_ok=True)
-    Path(f"{base}.json").write_text(json.dumps(data, indent=1) + "\n", encoding="utf-8")
+    Path(f"{base}.json").write_text(json.dumps(data, separators=(",", ":")) + "\n", encoding="utf-8")
     Path(f"{base}.md").write_text(report_markdown(data), encoding="utf-8")
     print(f"Wrote {base}.json and {base}.md")
     for source, counts in data["totals"].items():
