@@ -226,6 +226,11 @@ calculation matches on every case, and the third implementation, the only one
 with this charge, matches but for a tranche entered with two risk weights,
 which it weighs row by row where I take the highest.
 
+The residual risk cases followed (#655,
+[record](evidence/2026-12-25-validation-rrao.md)): the analytical calculation
+and the three implementations match on every case. Only the first applies the
+multipliers of 0, through an exemption flag the adapter sets.
+
 ### Parameters of the three implementations
 
 Each implementation's parameters are reconciled, value by value, with those

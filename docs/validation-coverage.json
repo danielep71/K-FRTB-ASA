@@ -10,7 +10,7 @@
   {"id": "official", "name": "Official examples and EBA portfolios", "independent": true, "planned": false, "evidence": "{657}: the SBM validation portfolios of the EBA benchmarking ITS against the distribution of the 2025 exercise, high correlation scenario; a distribution is a range, not an expected value"},
   {"id": "bank", "name": "Bank portfolio", "independent": true, "planned": true, "evidence": "#641: the reconciliation with the bank's own capital figures, recorded without its data"}
  ],
- "records": {"445": "evidence/2026-12-11-benchmark-python-mit.md", "446": "evidence/2026-12-11-benchmark-rust-gpl.md", "488": "evidence/2026-12-15-benchmark-crr3.md", "657": "evidence/2026-12-23-validation-official-examples.md", "650": "evidence/2026-12-23-validation-delta.md", "651": "evidence/2026-12-24-validation-vega.md", "652": "evidence/2026-12-24-validation-curvature.md", "653": "evidence/2026-12-24-validation-drc.md", "654": "evidence/2026-12-25-validation-drc-sec.md"},
+ "records": {"445": "evidence/2026-12-11-benchmark-python-mit.md", "446": "evidence/2026-12-11-benchmark-rust-gpl.md", "488": "evidence/2026-12-15-benchmark-crr3.md", "657": "evidence/2026-12-23-validation-official-examples.md", "650": "evidence/2026-12-23-validation-delta.md", "651": "evidence/2026-12-24-validation-vega.md", "652": "evidence/2026-12-24-validation-curvature.md", "653": "evidence/2026-12-24-validation-drc.md", "654": "evidence/2026-12-25-validation-drc-sec.md", "655": "evidence/2026-12-25-validation-rrao.md"},
  "extra": [
   {"id": "INPUT-REJECTED-ROWS", "area": "Inputs that change a result", "requirement": "A row that breaks an input rule is rejected, logged and left out of every charge", "source": "Input rules of the workbook", "vba": [], "reference": ["rejected_rows"], "tests": ["tests/test_reference.py::test_girr_and_csr_tenors_off_the_vertices_are_rejected", "tests/test_reference.py::test_drc_obligor_split_across_buckets_is_rejected", "tests/test_vba_engine.py::test_variant_run_logs_every_invalid_row"], "expected": []},
   {"id": "INPUT-COMPLETENESS", "area": "Inputs that change a result", "requirement": "A run that rejects rows says that its results are incomplete", "source": "#640", "vba": [], "reference": ["run"], "tests": ["tests/test_vba_engine.py::test_variant_run_logs_every_invalid_row"], "expected": []}
@@ -748,16 +748,16 @@
   "RRAO-CHARGE": {
    "impl-a": ["covered", "{488}: matches"],
    "impl-b": ["covered", "{488}: matches"],
-   "analytical": ["none", "Not run yet: #655"],
-   "impl-c": ["none", "Not run yet: #655"],
+   "analytical": ["covered", "{655}: matches on every case, the weights of Article 325u(3) read from the text"],
+   "impl-c": ["covered", "{655}: matches on every case; the adapter leaves out the rows with a multiplier of 0"],
    "official": ["none", "The validation portfolios have no residual risk add-on"],
    "bank": ["planned", "#641"]
   },
   "RRAO-MULTIPLIER": {
    "impl-a": ["covered", "{488}: matches, through its exemption flag"],
    "impl-b": ["none", "{488}: no such multiplier; the adapter leaves those rows out"],
-   "analytical": ["none", "Not run yet: #656"],
-   "impl-c": ["none", "#646: no transitional rule of Delegated Regulation (EU) 2026/1221"],
+   "analytical": ["covered", "{655}: matches; the multiplier of 0 of Article 495p and of Article 325u(4a) read from the text"],
+   "impl-c": ["none", "#646, {655}: no such multiplier; the adapter leaves those rows out"],
    "official": ["none", "The validation portfolios have no residual risk add-on"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
