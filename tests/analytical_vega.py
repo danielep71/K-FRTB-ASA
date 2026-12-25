@@ -625,6 +625,7 @@ def aggregate(spec: VegaSpec, risk_class: str, buckets: Mapping[str, Sequence[We
             s_b_used=used[b],
             other=spec.is_other(b),
             outside=spec.is_outside(b),
+            factors=len(buckets[b]),
         )
         for b in keys
     )
@@ -717,6 +718,7 @@ def result_rows(results: Iterable[ClassResult]) -> list[list[str]]:
             prefix = ["bucket", result.risk_class, "VEGA", result.scenario, bucket.label, ""]
             out.append(prefix + ["K_b", repr(bucket.k_b), k_note])
             out.append(prefix + ["S_b", repr(bucket.s_b_used), s_note])
+            out.append(prefix + ["risk_factors", str(bucket.factors), ""])
     return out
 
 

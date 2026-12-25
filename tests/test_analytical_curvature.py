@@ -553,14 +553,15 @@ def test_cli_skips_rejected_rows_and_writes_csv(tmp_path: Path) -> None:
     assert records[0] == ["level", "risk_class", "component", "scenario", "bucket", "name", "measure", "value",
                           "note"]
     body = records[1:]
-    # 2 classes * 3 scenarios * (1 capital + K_b + S_b of one bucket) = 18.
-    assert len(body) == 18
+    # 2 classes * 3 scenarios * (1 capital + K_b, S_b and risk_factors of one bucket) = 24.
+    assert len(body) == 24
     assert {r[2] for r in body} == {"CURVATURE"}
     values = {(r[1], r[3], r[4], r[6]): float(r[7]) for r in body}
     assert values[("EQ", "MEDIUM", "", "capital")] == 100.0
     assert values[("EQ", "LOW", "5", "K_b")] == 100.0
     assert values[("EQ", "HIGH", "5", "S_b")] == 100.0
     assert values[("FX", "MEDIUM", "USD", "K_b")] == 300.0
+    assert values[("EQ", "LOW", "5", "risk_factors")] == 1.0
     notes = {(r[1], r[3], r[4], r[6]): r[8] for r in body}
     assert notes[("EQ", "MEDIUM", "5", "K_b")] == "UP"
 

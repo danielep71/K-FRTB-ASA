@@ -614,9 +614,10 @@ def run_engine(out_dir: Path, run: Mapping[str, Any], case_classes: Sequence[str
                "SBM_HIGH": "SBM Charge High", "SBM": "SBM Charge",
                "DRC_NONSEC": "DRC nonSec CapitalCharge", "RRAO": "RRAO Charge",
                "TOTAL_WITHOUT_MULTIPLIERS": "SA Charge"}
-    values = _compute(dataset, list(summary.values()), [], [], calc)[0]
-    # the engine gives no total when a class it sums has no rows (a case without DRC or RRAO):
-    # such a total is left out, so the comparison lists it as mine only rather than as 0
+    # the engine gives no total when a class it sums has no rows (a case without DRC or RRAO),
+    # and no row at all when the case holds none it carries (securitizations only): such a total
+    # is left out, so the comparison lists it as mine only rather than as 0
+    values = (_compute(dataset, list(summary.values()), [], [], calc) or [dict.fromkeys(summary.values())])[0]
     rows += [_row("summary", measure, values[name]) for measure, name in summary.items()
              if values[name] is not None]
     labels = {scenario: values[f"SBM Charge {label}"] for scenario, label in SCENARIOS.items()}

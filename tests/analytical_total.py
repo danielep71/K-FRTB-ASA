@@ -214,6 +214,9 @@ class Summary:
             ("RRAO", number(self.rrao), ""),
             ("TOTAL_BEFORE_MULTIPLIER", number(self.total_before_multiplier), ""),
             ("TOTAL", number(self.total), self.market_risk_multiplier_note),
+            # The total the external implementations report (docs/benchmark.md): SBM plus the DRC plus
+            # the RRAO, without the multipliers of Articles 495s(1) and 495v
+            ("TOTAL_WITHOUT_MULTIPLIERS", number(self.sbm + self.drc + self.rrao), ""),
         ]
         return [["summary", "", "", "", "", "", measure, value, note] for measure, value, note in values]
 

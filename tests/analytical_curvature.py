@@ -210,6 +210,7 @@ class CurvatureBucket:
     s_b: float
     other: bool
     outside: bool
+    factors: int = 0  # the net risk factors of the bucket
 
 
 @dataclass(frozen=True)
@@ -558,6 +559,7 @@ def bucket_result(spec: CurvatureSpec, bucket: str, factors: Sequence[NetCurvatu
         s_b=s_b,
         other=other,
         outside=spec.is_outside(bucket),
+        factors=len(factors),
     )
 
 
@@ -685,6 +687,7 @@ def result_rows(results: Iterable[CurvatureClass]) -> list[list[str]]:
             prefix = ["bucket", result.risk_class, "CURVATURE", result.scenario, bucket.label, ""]
             out.append(prefix + ["K_b", repr(bucket.k_b), k_note])
             out.append(prefix + ["S_b", repr(bucket.s_b), ";".join(flags)])
+            out.append(prefix + ["risk_factors", str(bucket.factors), ""])
     return out
 
 
