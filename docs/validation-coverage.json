@@ -10,7 +10,7 @@
   {"id": "official", "name": "Official examples and EBA portfolios", "independent": true, "planned": false, "evidence": "{657}: the SBM validation portfolios of the EBA benchmarking ITS against the distribution of the 2025 exercise, high correlation scenario; a distribution is a range, not an expected value"},
   {"id": "bank", "name": "Bank portfolio", "independent": true, "planned": true, "evidence": "#641: the reconciliation with the bank's own capital figures, recorded without its data"}
  ],
- "records": {"445": "evidence/2026-12-11-benchmark-python-mit.md", "446": "evidence/2026-12-11-benchmark-rust-gpl.md", "488": "evidence/2026-12-15-benchmark-crr3.md", "657": "evidence/2026-12-23-validation-official-examples.md", "650": "evidence/2026-12-23-validation-delta.md", "651": "evidence/2026-12-24-validation-vega.md", "652": "evidence/2026-12-24-validation-curvature.md"},
+ "records": {"445": "evidence/2026-12-11-benchmark-python-mit.md", "446": "evidence/2026-12-11-benchmark-rust-gpl.md", "488": "evidence/2026-12-15-benchmark-crr3.md", "657": "evidence/2026-12-23-validation-official-examples.md", "650": "evidence/2026-12-23-validation-delta.md", "651": "evidence/2026-12-24-validation-vega.md", "652": "evidence/2026-12-24-validation-curvature.md", "653": "evidence/2026-12-24-validation-drc.md"},
  "extra": [
   {"id": "INPUT-REJECTED-ROWS", "area": "Inputs that change a result", "requirement": "A row that breaks an input rule is rejected, logged and left out of every charge", "source": "Input rules of the workbook", "vba": [], "reference": ["rejected_rows"], "tests": ["tests/test_reference.py::test_girr_and_csr_tenors_off_the_vertices_are_rejected", "tests/test_reference.py::test_drc_obligor_split_across_buckets_is_rejected", "tests/test_vba_engine.py::test_variant_run_logs_every_invalid_row"], "expected": []},
   {"id": "INPUT-COMPLETENESS", "area": "Inputs that change a result", "requirement": "A run that rejects rows says that its results are incomplete", "source": "#640", "vba": [], "reference": ["run"], "tests": ["tests/test_vba_engine.py::test_variant_run_logs_every_invalid_row"], "expected": []}
@@ -588,96 +588,96 @@
   "DRC-GROSS-JTD": {
    "impl-a": ["covered", "{488}: every DRC value matches, with the 0% sovereigns"],
    "impl-b": ["none", "The adapter computes the gross JTD with my LGD"],
-   "analytical": ["none", "Not run yet: #653"],
-   "impl-c": ["none", "Not run yet: #653"],
+   "analytical": ["covered", "{653}: matches on every case, from Article 325w and Delegated Regulation (EU) 2022/2257"],
+   "impl-c": ["none", "{653}: the adapter computes the gross JTD and the maturity weight with my reading; not independent here"],
    "official": ["none", "The validation portfolios have no default risk charge"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "DRC-LGD": {
    "impl-a": ["covered", "{488}: every DRC value matches, with the 0% sovereigns"],
    "impl-b": ["none", "The adapter computes the gross JTD with my LGD"],
-   "analytical": ["none", "Not run yet: #653"],
-   "impl-c": ["none", "Not run yet: #653"],
+   "analytical": ["covered", "{653}: matches, every seniority"],
+   "impl-c": ["none", "{653}: the adapter computes the gross JTD and the maturity weight with my reading; not independent here"],
    "official": ["none", "The validation portfolios have no default risk charge"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "DRC-LGD-ROW": {
-   "impl-a": ["none", "It has no LGD input; no case sets one"],
+   "impl-a": ["none", "{653}: it has no LGD input and applies the LGD of the seniority (scope)"],
    "impl-b": ["none", "No case sets one"],
-   "analytical": ["none", "Not run yet: #653"],
-   "impl-c": ["none", "Not run yet: #653"],
+   "analytical": ["covered", "{653}: matches with the LGD of the row in place of that of the seniority"],
+   "impl-c": ["none", "{653}: the adapter computes the gross JTD and the maturity weight with my reading; not independent here"],
    "official": ["none", "The validation portfolios have no default risk charge"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "DRC-NETTING": {
    "impl-a": ["covered", "{488}: every DRC value matches, with the 0% sovereigns"],
    "impl-b": ["covered", "{488}: with --diagnostic, every DRC value matches"],
-   "analytical": ["none", "Not run yet: #653"],
-   "impl-c": ["none", "Not run yet: #653"],
+   "analytical": ["covered", "{653}: matches, the seniority condition of Article 325x(1) included"],
+   "impl-c": ["covered", "{653}: matches on the netting and seniority cases"],
    "official": ["none", "The validation portfolios have no default risk charge"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "DRC-MATURITY": {
    "impl-a": ["covered", "{488}: every DRC value matches, with the 0% sovereigns"],
-   "impl-b": ["partial", "{488}: its maturity floor and cap depart from the text; matches once given mine"],
-   "analytical": ["none", "Not run yet: #653"],
-   "impl-c": ["none", "Not run yet: #653"],
+   "impl-b": ["partial", "{488}, {653}: its default run scales without the floor and the cap; with --diagnostic it matches"],
+   "analytical": ["covered", "{653}: matches, the floor and the cap of Article 325x"],
+   "impl-c": ["none", "{653}: the adapter computes the gross JTD and the maturity weight with my reading; not independent here"],
    "official": ["none", "The validation portfolios have no default risk charge"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "DRC-BLANK-MATURITY": {
    "impl-a": ["none", "The case carries the maturity my run assigns"],
    "impl-b": ["none", "The case carries the maturity my run assigns"],
-   "analytical": ["none", "Not run yet: #653"],
-   "impl-c": ["none", "Not run yet: #653"],
+   "analytical": ["covered", "{653}: matches, a row without a maturity taken at one year"],
+   "impl-c": ["none", "{653}: the adapter computes the gross JTD and the maturity weight with my reading; not independent here"],
    "official": ["none", "The validation portfolios have no default risk charge"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "DRC-EQUITY-MATURITY": {
    "impl-a": ["none", "The case carries the maturity my run assigns"],
    "impl-b": ["none", "The case carries the maturity my run assigns"],
-   "analytical": ["none", "Not run yet: #653"],
-   "impl-c": ["none", "Not run yet: #653"],
+   "analytical": ["covered", "{653}: matches, with the derogation of Article 495q(a) on"],
+   "impl-c": ["none", "{653}: the adapter computes the gross JTD and the maturity weight with my reading; not independent here"],
    "official": ["none", "The validation portfolios have no default risk charge"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "DRC-RW": {
    "impl-a": ["covered", "{488}: every DRC value matches, with the 0% sovereigns"],
    "impl-b": ["covered", "{488}: with --diagnostic, every DRC value matches"],
-   "analytical": ["none", "Not run yet: #653"],
-   "impl-c": ["none", "Not run yet: #653"],
+   "analytical": ["covered", "{653}: matches on every case"],
+   "impl-c": ["covered", "{653}: matches on every case it carries"],
    "official": ["none", "The validation portfolios have no default risk charge"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "DRC-CREDIT-QUALITY": {
-   "impl-a": ["partial", "{488}: the invalid-rows variant differs for one obligor (interpretation)"],
-   "impl-b": ["partial", "{488}: the invalid-rows variant differs for one obligor (interpretation)"],
-   "analytical": ["none", "Not run yet: #653"],
-   "impl-c": ["none", "Not run yet: #653"],
+   "impl-a": ["partial", "{488}, {653}: weighs each position at its own quality (interpretation)"],
+   "impl-b": ["partial", "{488}, {653}: weighs each position at its own quality (interpretation)"],
+   "analytical": ["covered", "{653}: matches; the highest weight for an obligor with two qualities, read from Article 325v(1)(f), a rule the contract also states"],
+   "impl-c": ["partial", "{653}: weighs each position at its own quality and does not net across them (interpretation)"],
    "official": ["none", "The validation portfolios have no default risk charge"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "DRC-ZERO-RW": {
    "impl-a": ["covered", "{488}: every DRC value matches, with the 0% sovereigns"],
    "impl-b": ["covered", "{488}: with --diagnostic, every DRC value matches"],
-   "analytical": ["none", "Not run yet: #653"],
-   "impl-c": ["none", "Not run yet: #653"],
+   "analytical": ["covered", "{653}: matches on every case"],
+   "impl-c": ["covered", "{653}: matches on every case it carries"],
    "official": ["none", "The validation portfolios have no default risk charge"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "DRC-BUCKETS": {
    "impl-a": ["covered", "{488}: every DRC value matches, with the 0% sovereigns"],
    "impl-b": ["covered", "{488}: with --diagnostic, every DRC value matches"],
-   "analytical": ["none", "Not run yet: #653"],
-   "impl-c": ["none", "Not run yet: #653"],
+   "analytical": ["covered", "{653}: matches on every case"],
+   "impl-c": ["covered", "{653}: matches on every case it carries"],
    "official": ["none", "The validation portfolios have no default risk charge"],
    "bank": ["none", "A bank figure is a total; it does not isolate this provision"]
   },
   "DRC-BUCKET-CHARGE": {
    "impl-a": ["covered", "{488}: every DRC value matches, with the 0% sovereigns"],
    "impl-b": ["covered", "{488}: with --diagnostic, every DRC value matches"],
-   "analytical": ["none", "Not run yet: #653"],
-   "impl-c": ["none", "Not run yet: #653"],
+   "analytical": ["covered", "{653}: matches on every case"],
+   "impl-c": ["covered", "{653}: matches on every case it carries"],
    "official": ["none", "The validation portfolios have no default risk charge"],
    "bank": ["planned", "#641"]
   },

@@ -214,6 +214,12 @@ implementations is a bug on my side. The third implementation has no FX
 curvature divisor and matches on the CVR divided beforehand; the first stops
 on equity bucket 11.
 
+The default risk cases of the non-securitizations followed (#653,
+[record](evidence/2026-12-24-validation-drc.md)): the analytical calculation
+matches on every case, and no difference with the implementations is a bug
+on my side. All three weigh an obligor with two credit qualities at each
+position's own, where I take the highest weight; the first has no LGD input.
+
 ### Parameters of the three implementations
 
 Each implementation's parameters are reconciled, value by value, with those
