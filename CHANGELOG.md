@@ -7,6 +7,12 @@ Unreleased describe integrated work, not a published version.
 
 ### Added
 
+- An analytical calculation of the residual risk add-on written from CRR Article 325u and Article 495p of
+  Delegated Regulation (EU) 2026/1221 (`tests/analytical_rrao.py`, #655) and the
+  [residual risk validation](docs/evidence/2026-12-25-validation-rrao.md): the 4 residual risk cases of the suite
+  through it and the three external implementations, with the eligibility conditions of each category. Every
+  source matches on every case; the analytical calculation also covers the multipliers of 0. The category of an
+  instrument is an input and is not validated.
 - An analytical calculation of the default risk charge for securitizations, not in the ACTP and in it, written
   from the CRR text (`tests/analytical_drc_sec.py`, #654) and the
   [securitization default risk validation](docs/evidence/2026-12-25-validation-drc-sec.md): the 5 securitization
