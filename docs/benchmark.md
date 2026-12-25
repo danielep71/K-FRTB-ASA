@@ -139,6 +139,52 @@ Every difference beyond the tolerance gets exactly one class and a reason:
 | Scope | One side does not implement the treatment | Recorded; the overlap is compared without it |
 | Other side | The other implementation departs from the regulatory text | Recorded with the paragraph; reported to its authors when its license and channels allow |
 
+## Automated runs and statuses
+
+`tools/validation_runs.py` runs every case of a suite through every source it
+can reach and gives each case, source and level a status (#658):
+
+```
+python3 tools/export_benchmark_case.py SUITE --suite
+python3 tools/validation_runs.py SUITE OUT [--env ENV.json] [--reuse] [--cases ID ...] [--sources ID ...]
+```
+
+The sources are the analytical calculations of `tests/` (`analytical`), which
+need nothing outside the repository, and the three implementations through
+their adapters: `impl-a`, `impl-b` and `impl-c`, the last two also with
+`--diagnostic` (`impl-b-diagnostic`, `impl-c-diagnostic`). An implementation
+runs only when `ENV.json` names its isolated environment; the format is in the
+header of the tool. Nothing installs one, and CI runs none of them. The run
+writes `OUT/validation-report.json` and `.md`, with the commit of the workbook,
+the version or commit of each source and the rows behind every status that is
+not a pass.
+
+| Status | When |
+| --- | --- |
+| PASS | Every value of mine at the level is given by the source and within the tolerance; at least one value is compared |
+| FAIL | A value is outside the tolerance and no reviewed record explains it |
+| EXPLAINED DIFFERENCE | Every value outside the tolerance is covered by an entry of `docs/validation-explained.json` |
+| NOT COVERED | A value of mine is missing, the source gives a value I do not (such as a bucket it labels otherwise), nothing is compared at the level, or the adapter reports rows it did not carry or settings the source does not apply (`not_carried`, `unsupported_settings` of its `run.json`), even when the values agree |
+| NOT RUN | The source has no environment, its run failed or it wrote no results |
+| INCOMPLETE INPUT | The workbook rejected rows of the case (the run is marked `INCOMPLETE`, #640), or the source reported rejected or lost rows (`validation`, `checks` of its `run.json`) |
+
+The status of a level is the worst that applies, in the order NOT RUN,
+FAIL, INCOMPLETE INPUT, NOT COVERED, EXPLAINED DIFFERENCE, PASS, and that of a
+case is the worst of its levels. A missing value, a treatment the source does
+not apply and an incomplete input are never a pass. A value of mine that is
+exactly zero and that the source leaves out, such as an empty bucket, is
+counted and not compared; a level where every value of mine is zero and the
+source gives none is left out. The tolerance is that of
+[How I compare](#how-i-compare); changing it needs its own decision.
+
+A difference is never explained automatically. Each entry of
+`docs/validation-explained.json` names the source, the cases and the rows
+(shell wildcards), with the class of [How I classify a
+difference](#how-i-classify-a-difference) and its reason, the article and
+the record that reviewed it, a key of the records of the
+[coverage matrix](validation-coverage.md); an entry without them, or citing
+an unknown record, stops the run.
+
 ## Records
 
 Each run is recorded as `docs/evidence/<date>-benchmark-<label>.md`. The record

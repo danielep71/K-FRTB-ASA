@@ -33,6 +33,7 @@ never copied from the VBA under test.
 | `test_analytical_rrao.py` | Hand-worked checks of the residual risk calculation |
 | `test_vba_engine.py` | Headless LibreOffice runs of the VBA reconciled with the reference |
 | `test_benchmark_suite.py` | Every requirement of the coverage matrix has a suite case; every case exports and reconciles with the VBA engine in parallel LibreOffice sessions |
+| `test_validation_runs.py` | The statuses of `tools/validation_runs.py` on results written by hand: a missing value, a level not given, rows not carried, an unsupported setting and rejected rows are never a pass; a difference is explained only by a reviewed entry; a source without an environment is NOT RUN |
 | `test_tooling.py` | VBA lint and freshness of the embedded expected values |
 | `test_template.py` | The committed template matches a fresh build and a build from it runs and reconciles |
 | `test_compare_vba_export.py` | Offline tests of `tools/compare_vba_export.py` on synthetic exports of the source at `HEAD`, and static checks of `tools/Export-FRTB-VBA.ps1` |
