@@ -220,6 +220,12 @@ matches on every case, and no difference with the implementations is a bug
 on my side. All three weigh an obligor with two credit qualities at each
 position's own, where I take the highest weight; the first has no LGD input.
 
+The securitization cases followed (#654,
+[record](evidence/2026-12-25-validation-drc-sec.md)): the analytical
+calculation matches on every case, and the third implementation, the only one
+with this charge, matches but for a tranche entered with two risk weights,
+which it weighs row by row where I take the highest.
+
 ### Parameters of the three implementations
 
 Each implementation's parameters are reconciled, value by value, with those
