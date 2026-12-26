@@ -7,6 +7,11 @@ Unreleased describe integrated work, not a published version.
 
 ### Added
 
+- A draft of the [consolidated validation report of v0.6.0](docs/evidence/2026-12-26-v0.6.0-validation-report.md)
+  (#659): the outcome of the records of #645 to #658 for each part of the CRR3 profile, the final state of the
+  coverage matrix (92 of 96 requirements with independent evidence), every difference, defect and exclusion, and
+  the parts of the exit condition still open: the bank portfolio (#641), two EBA findings without a cause and the
+  independent review.
 - Automated validation runs (`tools/validation_runs.py`, #658): every case of a suite through the analytical
   calculations and each external implementation that has an isolated environment, with a status per case, source
   and level, PASS, FAIL, EXPLAINED DIFFERENCE, NOT COVERED, NOT RUN or INCOMPLETE INPUT, and a report in Markdown
