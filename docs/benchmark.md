@@ -192,6 +192,9 @@ an unknown record, stops the run.
 
 ## Records
 
+The [consolidated validation report of v0.6.0](evidence/2026-12-26-v0.6.0-validation-report.md)
+(#659, a draft) brings the records of the independent validation together.
+
 Each run is recorded as `docs/evidence/<date>-benchmark-<label>.md`. The record
 gives:
 - the implementation's license, language and exact version or commit;
