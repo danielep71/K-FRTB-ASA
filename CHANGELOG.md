@@ -132,6 +132,9 @@ Unreleased describe integrated work, not a published version.
 
 ### Changed
 
+- The methodology says that gold and the other precious metals are commodities of bucket 7 whatever the
+  instrument (physical or financial, physically or cash settled), that the other risk factors of such an
+  instrument keep their class, and that EBA Q&A 2026_7993 on unallocated gold was rejected without an answer.
 - Column I of `In_Vega` is captioned "Underlying maturity at expiry (years)", and the input contract and
   the methodology say that a `GIRR` `YIELD` row takes the residual maturity of the underlying at the expiry of the
   option, its maturity from today minus the option maturity (CRR Article 325ay(1)), with an example. The
