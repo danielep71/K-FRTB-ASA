@@ -173,6 +173,20 @@ commodity bucket, never both:
   it to the commodity risk class: the price sensitivity of the metal is a
   `COM` row of bucket 7, which the run accepts.
 
+  Table 9 makes no distinction between physical and financial gold, or
+  between physical and cash settlement: a gold account, allocated or not, a
+  spot, forward, future or swap and an option on gold all have their
+  sensitivity to the gold price in bucket 7, as delta, vega and curvature. A
+  system that books gold under the code `XAU` in its FX module does not change
+  that class, and the workbook makes no exception for financial gold. The
+  other risk factors of such an instrument keep their own class: for an option
+  on gold quoted in USD and held by a bank that reports in EUR, the EUR/USD
+  rate is FX and the USD discount curve is GIRR. EBA Q&A 2026_7993
+  (Article 325p, submitted on 2026-09-16) asked whether the gold sensitivities
+  of instruments on unallocated gold belong to commodity or FX risk. The EBA
+  rejected it on 2026-09-22 because guidance was not needed, so it gives no
+  answer; the reading above rests on the text of Table 9.
+
 The currency of a row must be in `CURRENCIES` and the bucket in
 `COM_BUCKETS`, or the run stops. A code on both `CURRENCY_MAP` and
 `CURRENCIES` is read as the map says, with a warning
