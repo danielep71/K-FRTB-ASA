@@ -5,8 +5,9 @@
 """The conversion of a long-format sensitivity file into the input CSV files (#639).
 
 The example of docs/csv/long_format converts into the rows its mapping says, every source row is written or left
-out with its reason, a mapping the tool cannot use stops it, and the sample portfolio, exploded into one row per
-instrument and converted back, gives the result of the sample in the workbook.
+out with its reason, a class rule moves a row to another risk class (#704), a mapping the tool cannot use stops it,
+and the sample portfolio, exploded into one row per instrument and converted back, gives the result of the sample
+in the workbook.
 """
 
 from __future__ import annotations
@@ -71,10 +72,13 @@ def test_the_example_converts_into_the_rows_of_its_mapping(example: tuple[cs.Res
     assert ("COM", "3A", "EUA_DEC27", "FINANCIAL", "1") in delta
     assert ("COM", "3", "POWER_DE", "FINANCIAL", "0.5") in delta
     assert ("FX", "USD", "", "", "") in delta
-    # A bucket outside CURRENCIES goes to a file of its own
+    # Gold booked as FX XAU is moved by the class rule to commodity bucket 7, at the tenor the rule gives (#704)
+    assert delta[("COM", "7", "GOLD", "", "0")]["Sensitivity"] == "60"
+    # A bucket outside CURRENCIES goes to a file of its own; the GIRR XAU curve matches no class rule
     assert list(keyed(out / "Delta_unlisted.csv", "RiskClass", "Bucket")) == [("GIRR", "XAU")]
     vega = keyed(out / "Vega.csv", "RiskClass", "Bucket", "Qualifier", "OptionMaturity", "UnderlyingMaturity")
-    assert set(vega) == {("GIRR", "EUR", "", "1", "5"), ("EQ", "8", "STOCK_A", "0.5", ""), ("FX", "USD", "", "1", "")}
+    assert set(vega) == {("GIRR", "EUR", "", "1", "5"), ("EQ", "8", "STOCK_A", "0.5", ""), ("FX", "USD", "", "1", ""),
+                         ("COM", "7", "GOLD", "1", "")}
     curvature = keyed(out / "Curvature.csv", "RiskClass", "Bucket", "Qualifier", "RefReportingCcy")
     # The up and down rows of a risk factor are paired, and GIRR adds up the curves of a currency
     girr = curvature[("GIRR", "EUR", "", "")]
@@ -82,6 +86,11 @@ def test_the_example_converts_into_the_rows_of_its_mapping(example: tuple[cs.Res
     # An FX option on a pair with the reporting currency is flagged, the others are not
     assert curvature[("FX", "USD", "", "TRUE")]["CVR_Up"] == "-8"
     assert curvature[("FX", "USD", "", "FALSE")]["CVR_Up"] == "2"
+    # A moved FX curvature row has no currency pair to flag
+    gold = curvature[("COM", "7", "GOLD", "")]
+    assert (gold["CVR_Up"], gold["CVR_Down"]) == ("-3", "2")
+    assert not any(r["RiskClass"] == "FX" and r["Bucket"] == "XAU"
+                   for name in ("Delta", "Vega", "Curvature") for r in rows(out / f"{name}.csv"))
 
 
 def test_every_source_row_is_written_or_left_out_with_its_reason(example: tuple[cs.Result, Path]) -> None:
@@ -102,7 +111,8 @@ def test_every_source_row_is_written_or_left_out_with_its_reason(example: tuple[
         33: "value 'n/a' is not a number",
     }
     record = json.loads((out / "conversion_record.json").read_text(encoding="utf-8"))
-    assert record["rows_read"] == 32 and record["rows_left_out"] == 4 and record["accepted"] is True
+    assert record["rows_read"] == 36 and record["rows_left_out"] == 4 and record["accepted"] is True
+    assert record["moved_by_rule"] == {"FX XAU -> COM 7": 4} and result.moved == record["moved_by_rule"]
 
 
 def mapping_with(tmp_path: Path, change: dict[str, Any]) -> Path:
@@ -165,6 +175,20 @@ def test_a_value_that_is_not_finite_or_a_vertex_the_row_reads_leaves_the_row_out
     assert [r["Sensitivity"] for r in rows(tmp_path / "out" / "Vega.csv")] == ["3"]
 
 
+def test_a_class_rule_needs_the_vertex_of_the_new_class_and_matches_its_qualifier(tmp_path: Path) -> None:
+    """Without tenor_to a moved FX delta has no tenor for COM and is left out with its reason, while the vega and
+    curvature rows still move; a rule whose qualifier does not match leaves the row where risk_classes puts it."""
+    rule = {"risk_class": "FX", "bucket": "XAU", "risk_class_to": "COM", "bucket_to": "7", "qualifier_to": "GOLD"}
+    result = cs.convert(SOURCE, mapping_with(tmp_path, {"class_rules": [rule]}), tmp_path / "out")
+    assert (34, "moved to COM 7 by a class rule, without the tenor it reads") in result.left_out
+    assert result.moved == {"FX XAU -> COM 7": 3}
+    # The qualifier of an FX row is blank: a rule that asks for a prefix does not match it
+    unmatched = dict(rule, qualifier_starts_with="GOLD", tenor_to=0)
+    result = cs.convert(SOURCE, mapping_with(tmp_path, {"class_rules": [unmatched]}), tmp_path / "unmatched")
+    assert result.moved == {}
+    assert ("FX", "XAU") in keyed(tmp_path / "unmatched" / "Delta_unlisted.csv", "RiskClass", "Bucket")
+
+
 @pytest.mark.parametrize(("change", "message"), [
     ({"columns": {"value": "Value"}}, "missing ['risk_class', 'sensitivity_type']"),
     ({"risk_classes": {"GIRR": "IR"}}, "'GIRR' maps to 'IR'"),
@@ -172,6 +196,13 @@ def test_a_value_that_is_not_finite_or_a_vertex_the_row_reads_leaves_the_row_out
     ({"reporting_currency": ""}, "reporting_currency is required"),
     ({"scale": {"CVA": 1}}, "'CVA' is not a risk class"),
     ({"fx_reference": {"column": "pair"}}, "reads the column 'pair'"),
+    ({"class_rules": [{"risk_class": "FX", "bucket": "XAU", "risk_class_to": "COM"}]}, "rule 1 has no bucket_to"),
+    ({"class_rules": [{"risk_class": "FX", "bucket": "XAU", "risk_class_to": "GOLD", "bucket_to": "7"}]},
+     "risk_class_to 'GOLD' is not one of"),
+    ({"class_rules": [{"risk_class": "COM", "bucket": "3", "risk_class_to": "COM", "bucket_to": "3A"}]},
+     "keeps the risk class COM: use bucket_rules"),
+    ({"class_rules": [{"risk_class": "FX", "bucket": "XAU", "risk_class_to": "COM", "bucket_to": "7",
+                       "tenor_to": "spot"}]}, "tenor_to 'spot' is not a number"),
 ])
 def test_a_mapping_the_tool_cannot_use_stops_it(tmp_path: Path, change: dict[str, Any], message: str) -> None:
     with pytest.raises(cs.MappingError, match=message.replace("[", r"\[").replace("]", r"\]")):

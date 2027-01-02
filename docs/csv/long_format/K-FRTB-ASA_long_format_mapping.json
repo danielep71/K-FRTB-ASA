@@ -59,6 +59,9 @@
     "bucket": {"column": "risk_factor", "first": 3},
     "basis_over": {"default": "USD", "by_bucket": {"USD": "EUR"}}
   },
+  "class_rules": [
+    {"risk_class": "FX", "bucket": "XAU", "risk_class_to": "COM", "bucket_to": "7", "qualifier_to": "GOLD", "tenor_to": 0}
+  ],
   "bucket_rules": [
     {"risk_class": "COM", "bucket": "3", "qualifier_starts_with": "EUA", "bucket_to": "3A"}
   ],

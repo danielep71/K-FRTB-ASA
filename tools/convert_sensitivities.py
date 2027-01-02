@@ -10,7 +10,9 @@ sensitivity type (delta, vega, curvature up or down) and the value. The
 workbook reads one row per risk factor, in its own codes, and a CSV file takes
 at most 100,000 records. This tool maps each source row with a mapping file,
 adds up the rows of the same risk factor and writes the Delta, Vega and
-Curvature files of the CSV contract (docs/csv/CSV_CONTRACT.md).
+Curvature files of the CSV contract (docs/csv/CSV_CONTRACT.md). A class rule
+of the mapping can move a row to another risk class, such as gold booked in
+the FX module as XAU to commodity bucket 7 (#704).
 
 Every source row is either aggregated into an output row or listed in
 left_out.csv with its line and the reason. The tool reads and writes files
@@ -77,6 +79,7 @@ class Result:
     rows_read: int = 0
     rows_used: int = 0
     left_out: list[tuple[int, str]] = field(default_factory=list)
+    moved: dict[str, int] = field(default_factory=dict)
     files: dict[str, int] = field(default_factory=dict)
     findings: dict[str, list[str]] = field(default_factory=dict)
 
@@ -127,7 +130,37 @@ def load_mapping(path: Path) -> dict[str, Any]:
     for code in mapping.get("scale", {}):
         if code not in CLASSES:
             raise MappingError(f"scale: '{code}' is not a risk class")
+    for number, rule in enumerate(mapping.get("class_rules", []), start=1):
+        _check_class_rule(number, rule)
     return mapping
+
+
+def _check_class_rule(number: int, rule: dict[str, Any]) -> None:
+    """Refuse a class rule the tool cannot apply: two risk classes, two buckets, a tenor that is a number."""
+    where = f"class_rules: rule {number}"
+    for key in ("risk_class", "bucket", "risk_class_to", "bucket_to"):
+        if not str(rule.get(key, "")).strip():
+            raise MappingError(f"{where} has no {key}")
+    for key in ("risk_class", "risk_class_to"):
+        if rule[key] not in CLASSES:
+            raise MappingError(f"{where}: {key} '{rule[key]}' is not one of {CLASSES}")
+    if rule["risk_class"] == rule["risk_class_to"]:
+        raise MappingError(f"{where} keeps the risk class {rule['risk_class']}: use bucket_rules")
+    if "tenor_to" in rule:
+        try:
+            tenor = float(rule["tenor_to"])
+        except (TypeError, ValueError):
+            raise MappingError(f"{where}: tenor_to '{rule['tenor_to']}' is not a number") from None
+        if not math.isfinite(tenor) or tenor < 0:
+            raise MappingError(f"{where}: tenor_to '{rule['tenor_to']}' is not a tenor")
+
+
+def rule_label(rule: dict[str, Any]) -> str:
+    """A class rule as the record names it, such as 'FX XAU -> COM 7'."""
+    start = f"{rule['risk_class']} {rule['bucket']}"
+    if rule.get("qualifier_starts_with"):
+        start += f" {rule['qualifier_starts_with']}*"
+    return f"{start} -> {rule['risk_class_to']} {rule['bucket_to']}"
 
 
 def _specs(mapping: dict[str, Any]) -> list[dict[str, Any]]:
@@ -223,6 +256,7 @@ class Converter:
         self.delta: dict[tuple[str, ...], list[float]] = defaultdict(lambda: [0.0, 0])
         self.vega: dict[tuple[str, ...], list[float]] = defaultdict(lambda: [0.0, 0])
         self.curvature: dict[tuple[str, ...], list[float]] = defaultdict(lambda: [0.0, 0.0, 0, 0])
+        self.moved: Counter[str] = Counter()
 
     def column(self, row: dict[str, object], name: str) -> str:
         header = self.mapping["columns"].get(name)
@@ -249,8 +283,9 @@ class Converter:
             value = spec["map"][value]
         return value.upper() if spec.get("upper") else value
 
-    def classify(self, row: dict[str, object]) -> tuple[str, str, float, str, str, str]:
-        """The sensitivity type, risk class, value, bucket, sub-type and qualifier of a source row."""
+    def classify(self, row: dict[str, object]) -> tuple[str, str, float, str, str, str, dict[str, Any] | None]:
+        """The sensitivity type, risk class, value, bucket, sub-type and qualifier of a source row, and the class
+        rule that moved it to another risk class, if one did."""
         mapping = self.mapping
         kind = mapping["sensitivity_types"].get(self.column(row, "sensitivity_type"))
         if kind is None:
@@ -281,6 +316,16 @@ class Converter:
             if sub_type == "XCCY" and "basis_over" in special:
                 over = special["basis_over"]
                 qualifier = over.get("by_bucket", {}).get(bucket, over.get("default", ""))
+        moved = None
+        for rule in mapping.get("class_rules", []):  # the first rule that matches wins, before the bucket rules
+            if (rule["risk_class"] == cls and str(rule["bucket"]) == bucket
+                    and qualifier.upper().startswith(str(rule.get("qualifier_starts_with", "")).upper())):
+                moved = rule
+                cls, bucket = rule["risk_class_to"], str(rule["bucket_to"])
+                # the sub-type of the source class means nothing in the new one; the qualifier is kept unless given
+                sub_type = str(rule.get("sub_type_to", ""))
+                qualifier = str(rule.get("qualifier_to", qualifier))
+                break
         for rule in mapping.get("bucket_rules", []):  # the first rule that matches wins
             if (rule["risk_class"] == cls and rule["bucket"] == bucket
                     and qualifier.upper().startswith(rule["qualifier_starts_with"].upper())):
@@ -290,17 +335,24 @@ class Converter:
             raise RowLeftOut("no bucket")
         if cls == "FX" and bucket == self.reporting:
             raise RowLeftOut(f"FX bucket is the reporting currency {self.reporting}")
-        return kind, cls, value, bucket, sub_type, qualifier
+        return kind, cls, value, bucket, sub_type, qualifier, moved
 
     def add(self, row: dict[str, object]) -> str | None:
         """Add one source row to its risk factor; return the reason when it is left out."""
         try:
-            kind, cls, value, bucket, sub_type, qualifier = self.classify(row)
+            kind, cls, value, bucket, sub_type, qualifier, moved = self.classify(row)
             yield_curve = cls == "GIRR" and sub_type in ("", "YIELD")
             # Only the vertices the risk factor reads are parsed, so a placeholder in an unused one is harmless
             reads_first = kind == "VEGA" or (kind == "DELTA" and (cls in TENOR_CLASSES or yield_curve))
-            first = self.vertex(row, "vertex_1") if reads_first else ""
-            second = self.vertex(row, "vertex_2") if kind == "VEGA" and yield_curve else ""
+            reads_second = kind == "VEGA" and yield_curve
+            if moved and kind == "DELTA" and reads_first and "tenor_to" in moved:
+                first = vertex(moved["tenor_to"])  # the tenor the class rule gives, such as 0 for spot
+            else:
+                first = self.vertex(row, "vertex_1") if reads_first else ""
+            second = self.vertex(row, "vertex_2") if reads_second else ""
+            if moved and ((reads_first and not first) or (reads_second and not second)):
+                needs = "tenor" if kind == "DELTA" else "maturity"
+                raise RowLeftOut(f"moved to {cls} {bucket} by a class rule, without the {needs} it reads")
         except RowLeftOut as exc:
             return str(exc)
         unlisted = "1" if cls in CURRENCY_CLASSES and bucket not in self.currencies else ""
@@ -320,6 +372,8 @@ class Converter:
             side = 0 if kind == "CURVATURE_UP" else 1
             self.curvature[key][side] += value
             self.curvature[key][2 + side] += 1
+        if moved:
+            self.moved[rule_label(moved)] += 1
         return None
 
     def vertex(self, row: dict[str, object], name: str) -> str:
@@ -380,6 +434,7 @@ def convert(source: Path, mapping_path: Path, outdir: Path, book: Path = TEMPLAT
             result.left_out.append((line, reason))
         else:
             result.rows_used += 1
+    result.moved = dict(converter.moved.most_common())
     outdir.mkdir(parents=True, exist_ok=True)
     contract = csv_contract.load_contract()
     for name, rows in converter.tables().items():
@@ -405,6 +460,7 @@ def convert(source: Path, mapping_path: Path, outdir: Path, book: Path = TEMPLAT
         "rows_used": result.rows_used,
         "rows_left_out": len(result.left_out),
         "left_out_by_reason": dict(Counter(reason for _, reason in result.left_out).most_common()),
+        "moved_by_rule": result.moved,
         "files": result.files,
         "accepted": result.accepted,
         "findings": {k: v for k, v in result.findings.items() if v},
@@ -430,6 +486,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Mapping: {exc}", file=sys.stderr)
         return 2
     print(f"rows read {result.rows_read}, used {result.rows_used}, left out {len(result.left_out)}")
+    for label, count in result.moved.items():
+        print(f"moved by the class rule {label}: {count} rows")
     for name, count in result.files.items():
         print(f"{name}: {count} records")
     for name, findings in result.findings.items():
