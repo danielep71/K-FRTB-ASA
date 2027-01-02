@@ -7,6 +7,9 @@ Unreleased describe integrated work, not a published version.
 
 ### Added
 
+- The long-format converter takes class rules (`class_rules`, #704): a rule moves a source row to another risk class,
+  such as gold booked in the FX module as `XAU` to commodity bucket 7 with a qualifier and the tenor it gives; a moved
+  row without a vertex its new class reads is left out with its reason, and the record counts the rows each rule moved.
 - Automated validation runs (`tools/validation_runs.py`, #658): every case of a suite through the analytical
   calculations and each external implementation that has an isolated environment, with a status per case, source
   and level, PASS, FAIL, EXPLAINED DIFFERENCE, NOT COVERED, NOT RUN or INCOMPLETE INPUT, and a report in Markdown

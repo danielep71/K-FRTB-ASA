@@ -31,3 +31,7 @@ OPT2;STOCK_A;;;EQ;8;;;;;;Curvature Down;2;EUR
 SWAP3;USDSOFR;2;;GIRR;USD;Interest Rate;;;;;Delta;75;USD
 CVA1;CPTY_X;;;CVA;1;;;;;;Delta;1;EUR
 SWAP4;EURIBOR6M;2;;GIRR;EUR;Interest Rate;;;;;Delta;n/a;EUR
+GLD2;XAU;;;FX;XAU;;;;;;Delta;60;EUR
+GLD3;XAU;1;;FX;XAU;;;;;;Vega;5;EUR
+GLD3;XAU;;;FX;XAU;;;;;;Curvature Up;-3;EUR
+GLD3;XAU;;;FX;XAU;;;;;;Curvature Down;2;EUR
